@@ -273,7 +273,7 @@ The `mysql` image changes only in a manual, announced window. Deploys never buil
 
 **Window.** No deploy is running or queued (`gh run list --workflow release-deploy.yml --status in_progress`, and again with `--status queued`), no `main` CI run is in progress (its success starts a deploy), and nothing merges until the window ends. Keep well clear of the nightly backup (23:40 WIB) and the Sunday restore dry run (04:07 WIB), both of which share the `deploy-prod` lock. Users see the maintenance page from step 3 to step 8.
 
-Run each command on its own, on the host, from a fresh checkout of `main` at the merge commit. The 9.7 → 9.7.4 values are shown; set `OLD` to the tag mysql runs now and `NEW` to the tag `compose.prod.yaml` pins. Compose reads `/opt/temari/.env`, which a personal login cannot read, so `COMPOSE` runs it through `sudo` from an interactive SSH session.
+Run each command on its own, on the host, from a fresh checkout of `main` at the merge commit. The 9.7 → 9.7.4 values are shown; set `OLD` to the tag mysql runs now and `NEW` to the tag `compose.prod.yaml` pins. Compose reads `/opt/temari/.env`, which a personal login cannot read, so `COMPOSE` runs it through `sudo` from an interactive SSH session. Every `exec -T` reads `</dev/null` or a file: with the terminal on its stdin and its output piped, `compose exec -T` waits on the terminal and never returns.
 
 ```bash
 git clone https://github.com/nukipratama/temari.git /tmp/temari-mysql && cd /tmp/temari-mysql
@@ -291,7 +291,7 @@ $COMPOSE build mysql
 docker run --rm --entrypoint mysqld "$NEW" --version
 
 # 3. Maintenance on, writers off.
-$COMPOSE exec -T app php artisan down
+$COMPOSE exec -T app php artisan down </dev/null
 $COMPOSE stop scheduler horizon pulse
 
 # 4. Verified backup, run from your machine. The dry run restores the dump into a throwaway $NEW
@@ -311,19 +311,19 @@ $COMPOSE up -d --no-deps --wait --wait-timeout 600 mysql
 $COMPOSE logs --no-log-prefix mysql | grep -E 'upgrad|ERROR'
 
 # 7. Checks. Every one must pass before step 8.
-$COMPOSE exec -T mysql sh -c 'MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -N -u"$DB_USERNAME" -e "SELECT VERSION()"'
+$COMPOSE exec -T mysql sh -c 'MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -N -u"$DB_USERNAME" -e "SELECT VERSION()"' </dev/null
 $COMPOSE run --rm --no-deps app php artisan migrate:status --pending=1 && echo "default: none pending"
 $COMPOSE run --rm --no-deps app php artisan migrate:status --database=analytics --path=database/migrations/analytics --pending=1 && echo "analytics: none pending"
-$COMPOSE exec -T mysql sh -c 'MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -N -B -u"$DB_USERNAME" "$DB_DATABASE" -e "SHOW TABLES"' | scripts/deploy/count-rows-query.sh > /tmp/count-rows.sql
+$COMPOSE exec -T mysql sh -c 'MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -N -B -u"$DB_USERNAME" "$DB_DATABASE" -e "SHOW TABLES"' </dev/null | scripts/deploy/count-rows-query.sh > /tmp/count-rows.sql
 $COMPOSE exec -T mysql sh -c 'MYSQL_PWD="$DB_PASSWORD" mysql -h 127.0.0.1 -N -B -u"$DB_USERNAME" "$DB_DATABASE"' < /tmp/count-rows.sql | sort > /tmp/live-counts.tsv
 sudo sort "$APP_MANIFEST" | diff - /tmp/live-counts.tsv && echo "row counts match the manifest"
 # Step 6 recreated mysql from /opt/temari/.env, so its own DB_BACKUP_PASSWORD is current; sudo would drop a host export.
-$COMPOSE exec -T mysql sh -c 'export MYSQL_PWD="$DB_BACKUP_PASSWORD"; mysqldump -h 127.0.0.1 --single-transaction --quick --no-tablespaces --set-gtid-purged=COMMENTED --loose-skip-masking-policies -utemari_backup "$DB_DATABASE"' | gzip > /tmp/mysql-check.sql.gz; [ "${PIPESTATUS[0]}" -eq 0 ] && gzip -t /tmp/mysql-check.sql.gz && ls -l /tmp/mysql-check.sql.gz && echo "dump OK"
+$COMPOSE exec -T mysql sh -c 'export MYSQL_PWD="$DB_BACKUP_PASSWORD"; mysqldump -h 127.0.0.1 --single-transaction --quick --no-tablespaces --set-gtid-purged=COMMENTED --loose-skip-masking-policies -utemari_backup "$DB_DATABASE"' </dev/null | gzip > /tmp/mysql-check.sql.gz; [ "${PIPESTATUS[0]}" -eq 0 ] && gzip -t /tmp/mysql-check.sql.gz && ls -l /tmp/mysql-check.sql.gz && echo "dump OK"
 
 # 8. Services back. `/up` fails until Horizon registers its supervisor, so it is retried.
 $COMPOSE restart app
 $COMPOSE start scheduler horizon pulse
-$COMPOSE exec -T app php artisan up
+$COMPOSE exec -T app php artisan up </dev/null
 curl -fsS http://127.0.0.1:7001/ready && curl -fsS -o /dev/null --retry 6 --retry-delay 5 --retry-all-errors http://127.0.0.1:7001/up && echo "up OK"
 rm -f /tmp/mysql-check.sql.gz /tmp/count-rows.sql /tmp/live-counts.tsv
 ```
@@ -339,3 +339,11 @@ $COMPOSE -f /tmp/mysql-rollback.yml up -d --no-deps --wait mysql
 ```
 
 Until that revert lands, deploys only warn that mysql runs `$OLD`. If the cold copy is unusable, start `$OLD` on an empty volume, then restore the step-4 dumps with `./scripts/restore-db.sh`. Keep `$COPY` and `$OLD` for a week of normal running, then remove them with `docker volume rm "$COPY"` and `docker rmi "$OLD"`.
+
+### Digest-only bumps
+
+A bump that changes only the base digest in [docker/mysql/Dockerfile](docker/mysql/Dockerfile) keeps the `temari/mysql:9.7.4` tag. Deploy step 1 compares tag names, so it never warns, and prod keeps the old base until this window runs. The mysqld version is unchanged, so step 6 upgrades no data dictionary and `$OLD` can still open the volume. Run the window above with these changes:
+
+- Set `OLD=temari/mysql:9.7.4-rollback; NEW=temari/mysql:9.7.4`, and end step 1 with `docker tag "$NEW" "$OLD"`. `$COMPOSE build mysql` moves the `9.7.4` tag onto the new build, so without this no rollback image is left. In step 2, `mysqld --version` must print the same version for `$NEW` and `$OLD`.
+- Skip step 5. The step-4 backup is the fallback.
+- Roll back with the rollback block minus its volume-restore line, then step 8. There is no merge to revert.
