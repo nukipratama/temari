@@ -28,7 +28,7 @@
 ## Stack notes
 
 - UI is **Inertia 3 + React 19 + TypeScript + Tailwind v4** (Laravel React Starter Kit conventions). Routes go through controllers (`Inertia::render('PageName', $props)`); pages live in `resources/js/pages/`, components in `resources/js/components/`. `livewire/livewire` is reserved for Pulse internals.
-- `openai-php/laravel` is wired as an **Azure OpenAI** client. `inertiajs/inertia-laravel` v3 speaks the **Inertia 3** protocol.
+- `openai-php/laravel` is wired as an **Azure OpenAI** client, pointed at the owner's **tokengate** LiteLLM gateway ([docs/decisions/llm-calls-go-through-tokengate.md](docs/decisions/llm-calls-go-through-tokengate.md)). `inertiajs/inertia-laravel` v3 speaks the **Inertia 3** protocol.
 - App ships **two grounds**, switched by `data-theme` on `<html>`: the default follows `prefers-color-scheme`, and Settings can store an explicit light/dark choice. Use the ground-reactive semantic classes (`text-foreground`, `bg-card`, `text-leaf-ink`); fixed-dark surfaces such as sky cards pin their text explicitly. The fixed-vs-reactive token rules live in the `temari` skill and [docs/design-tokens.md](docs/design-tokens.md).
 - Write UI copy, prompt strings, route paths, identifiers, enum values, and environment variable names in English; there is no i18n layer. Deliberate regression assertions retain the Indonesian phrases they prove absent: `maksimal 90 kata` / `maksimal 100 kata` in `NarratorsCoverageTest`, `lanjutkan benang` in `NarratorContinuityTest`. The badge-rename migration also retains old slugs as migration inputs.
 - The **`analytics`** DB connection's migrations run via `--database=analytics --path=...`; in tests it shares the default test DB (see [tests/TestCase.php](tests/TestCase.php)).

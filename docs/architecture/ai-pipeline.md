@@ -107,7 +107,7 @@ A `Failed` block gets a bounded automatic retry from `ai:self-heal` (above) and 
 
 ## Rule-based fallback (Azure unconfigured)
 
-LLM calls go through an Azure OpenAI client configured by [config/azure_openai.php](config/azure_openai.php) (host + key + per-narrator deployment overrides; routing detail in [[azure-openai-routing]]). When `azure_openai.uri` or `azure_openai.api_key` is empty, `autoDispatchEnabled()` returns false and **no job is dispatched** — rows stay `Pending` (dev/demo without credentials).
+LLM calls go through an Azure OpenAI client, pointed at the tokengate gateway ([[llm-calls-go-through-tokengate]]), configured by [config/azure_openai.php](config/azure_openai.php) (host + key + per-narrator deployment overrides; routing detail in [[azure-openai-routing]]). When `azure_openai.uri` or `azure_openai.api_key` is empty, `autoDispatchEnabled()` returns false and **no job is dispatched** — rows stay `Pending` (dev/demo without credentials).
 
 Two distinct things still produce content without the LLM:
 

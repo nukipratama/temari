@@ -7,9 +7,10 @@ declare(strict_types=1);
 // falls back to rule-based; no degraded chip shown).
 
 return [
-    // Azure resource endpoint (host only), e.g. https://my-res.openai.azure.com.
-    // AzureOpenAIClient appends /openai/v1; the deployment is sent as the request
-    // body `model`, not in the URL path.
+    // Endpoint host only: the tokengate gateway (http://tokengate:4000 in prod)
+    // or an Azure resource (https://my-res.openai.azure.com). AzureOpenAIClient
+    // appends /openai/v1; the deployment is sent as the request body `model`,
+    // not in the URL path.
     'uri' => (string) env('AZURE_OPENAI_URI', ''),
     'api_key' => (string) env('AZURE_OPENAI_API_KEY', ''),
     // A Guzzle timeout drops the connection but Azure still bills the completion
@@ -53,6 +54,9 @@ return [
         'nuki-5.2' => ['input_per_1m' => 1.75, 'cached_input_per_1m' => 0.17, 'output_per_1m' => 14.00],
         // gpt-5.4-mini
         'nuki-5.4-mini' => ['input_per_1m' => 0.75, 'cached_input_per_1m' => 0.075, 'output_per_1m' => 4.50],
+        // tokengate aliases for the two deployments above
+        'smart' => ['input_per_1m' => 1.75, 'cached_input_per_1m' => 0.17, 'output_per_1m' => 14.00],
+        'fast' => ['input_per_1m' => 0.75, 'cached_input_per_1m' => 0.075, 'output_per_1m' => 4.50],
     ],
 
     // USD/day spend ceiling for a SINGLE athlete, on by default. Once their own
