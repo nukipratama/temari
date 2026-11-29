@@ -344,6 +344,6 @@ Until that revert lands, deploys only warn that mysql runs `$OLD`. If the cold c
 
 A bump that changes only the base digest in [docker/mysql/Dockerfile](docker/mysql/Dockerfile) keeps the `temari/mysql:9.7.4` tag. Deploy step 1 compares tag names, so it never warns, and prod keeps the old base until this window runs. The mysqld version is unchanged, so step 6 upgrades no data dictionary and `$OLD` can still open the volume. Run the window above with these changes:
 
-- Set `OLD=temari/mysql:9.7.4-rollback; NEW=temari/mysql:9.7.4`, and end step 1 with `docker tag "$NEW" "$OLD"`. `$COMPOSE build mysql` moves the `9.7.4` tag onto the new build, so without this no rollback image is left. In step 2, `mysqld --version` must print the same version for `$NEW` and `$OLD`.
+- Set `OLD=temari/mysql:9.7.4-rollback; NEW=temari/mysql:9.7.4`, and start step 1 with `docker tag "$(docker inspect --format '{{.Image}}' "$($COMPOSE ps -q mysql)")" "$OLD"`, which tags the image mysql runs now. `$COMPOSE build mysql` moves the `9.7.4` tag onto the new build, so without this no rollback image is left. In step 2, run `mysqld --version` against `$OLD` too; both must print the same version.
 - Skip step 5. The step-4 backup is the fallback.
-- Roll back with the rollback block minus its volume-restore line, then step 8. There is no merge to revert.
+- Roll back with the rollback block minus its volume-restore line, then step 8. There is no merge to revert: deploys warn that mysql runs `$OLD` until the window runs again, and only `$OLD` is left to remove afterwards.
