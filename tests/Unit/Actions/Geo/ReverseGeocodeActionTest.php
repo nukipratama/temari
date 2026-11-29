@@ -178,6 +178,6 @@ it('ignores the old cache key version', function (): void {
         ]),
     ]);
 
-    expect((new ReverseGeocodeAction())(-6.2, 106.8)?->name)->toBe('Bogor, Indonesia');
+    expect(new ReverseGeocodeAction()(-6.2, 106.8)?->name)->toBe('Bogor, Indonesia');
     Http::assertSentCount(1);
 });

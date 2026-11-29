@@ -133,10 +133,6 @@ it('does not let a stalled browsing tier hold back live ingest', function (): vo
             $this->releaseCount++;
         }
 
-        public function fail(Throwable $e): void
-        {
-        }
-
         public function uuid(): string
         {
             return 'job-uuid';
