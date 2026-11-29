@@ -13,6 +13,8 @@ code_refs:
 
 **Status:** Accepted (documented 2026-06-20)
 
+> **Fact update, 2026-11-29.** The decision stands. Calls now go through the tokengate gateway, so the deployment values are its aliases `fast` (the mini) and `smart` (the stronger model); see [[llm-calls-go-through-tokengate]].
+
 > **Fact update, 2026-09-04.** The decision and its reasoning stand unchanged. `pr_context`, named
 > below as one of the high-value kinds pointed at the stronger model, no longer exists: the surface
 > was cut for narrating on every ingest while rendering nowhere, and its `narrators` config entry
