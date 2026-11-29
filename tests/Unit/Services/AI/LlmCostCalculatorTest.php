@@ -93,8 +93,6 @@ it('bills cached input at the configured discount for the real deployments', fun
         ->toBe(1.2);
 });
 
-// Usage rows record the requested name, so an unpriced alias would cost nothing
-// and the daily ceilings would never trip.
 it('prices the tokengate aliases at the rates of the deployments they route to', function (): void {
     $prices = (require base_path('config/azure_openai.php'))['prices'];
 
