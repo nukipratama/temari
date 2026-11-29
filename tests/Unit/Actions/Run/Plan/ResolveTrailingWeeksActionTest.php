@@ -71,7 +71,7 @@ it('excludes a snapshot ending later in the same week as the date', function ():
     WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-09-13']);
     WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-09-06']);
 
-    $weeks = (new ResolveTrailingWeeksAction())($user->id, $wednesday->toDateString(), 6);
+    $weeks = new ResolveTrailingWeeksAction()($user->id, $wednesday->toDateString(), 6);
 
     expect($weeks)->toHaveCount(1)
         ->and(nonNull($weeks->first())->week_ending->toDateString())->toBe('2026-09-06');

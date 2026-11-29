@@ -22,7 +22,7 @@ it('returns the longest analyzed run inside the trailing window', function (): v
         ]);
     }
 
-    expect((new ResolveRecentLongestRunAction())($user->id, Carbon::today(), 30))->toBe(12_000.0);
+    expect(new ResolveRecentLongestRunAction()($user->id, Carbon::today(), 30))->toBe(12_000.0);
 });
 
 it('reads identical questions once', function (): void {
@@ -51,5 +51,5 @@ it("leaves out runs from the day it is asked about, so a day's own run never siz
         ActivityDetail::factory()->for($activity)->create(['distance' => $distanceM, 'start_date_local' => $startedAt]);
     }
 
-    expect((new ResolveRecentLongestRunAction())($user->id, Carbon::today(), 30))->toBe(10_400.0);
+    expect(new ResolveRecentLongestRunAction()($user->id, Carbon::today(), 30))->toBe(10_400.0);
 });
