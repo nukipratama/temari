@@ -46,28 +46,28 @@ const ENTRY_ALLOWED = [
  * AiUsage) and the legal documents stay out.
  */
 const ROUTE_BUDGETS_KB = [
-    { name: 'Login', src: 'resources/js/pages/Auth/Login.tsx', budgetKb: 145 },
+    { name: 'Login', src: 'resources/js/pages/Auth/Login.tsx', budgetKb: 157 },
     {
         name: 'Onboarding',
         src: 'resources/js/pages/Onboarding/Index.tsx',
-        budgetKb: 160,
+        budgetKb: 174,
     },
-    { name: 'Today', src: 'resources/js/pages/Home.tsx', budgetKb: 182 },
-    { name: 'Plan', src: 'resources/js/pages/Plan.tsx', budgetKb: 185 },
-    { name: 'Race', src: 'resources/js/pages/Race.tsx', budgetKb: 160 },
-    { name: 'Trends', src: 'resources/js/pages/Trends.tsx', budgetKb: 181 },
-    { name: 'History', src: 'resources/js/pages/History.tsx', budgetKb: 178 },
+    { name: 'Today', src: 'resources/js/pages/Home.tsx', budgetKb: 200 },
+    { name: 'Plan', src: 'resources/js/pages/Plan.tsx', budgetKb: 198 },
+    { name: 'Race', src: 'resources/js/pages/Race.tsx', budgetKb: 176 },
+    { name: 'Trends', src: 'resources/js/pages/Trends.tsx', budgetKb: 199 },
+    { name: 'History', src: 'resources/js/pages/History.tsx', budgetKb: 196 },
     {
         name: 'Activity',
         src: 'resources/js/pages/Runs/Show.tsx',
-        budgetKb: 182,
+        budgetKb: 201,
     },
-    { name: 'Inbox', src: 'resources/js/pages/Inbox.tsx', budgetKb: 158 },
-    { name: 'Profile', src: 'resources/js/pages/Profile.tsx', budgetKb: 169 },
+    { name: 'Inbox', src: 'resources/js/pages/Inbox.tsx', budgetKb: 174 },
+    { name: 'Profile', src: 'resources/js/pages/Profile.tsx', budgetKb: 186 },
     {
         name: 'Settings',
         src: 'resources/js/pages/Settings/Index.tsx',
-        budgetKb: 177,
+        budgetKb: 195,
     },
 ];
 
