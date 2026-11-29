@@ -25,7 +25,7 @@ temari sends every LLM call to tokengate instead of to Azure.
 - **No client change.** LiteLLM serves `/openai/v1/responses` and accepts the `api-key` header, so [AzureOpenAIClient::client()](app/Services/AI/AzureOpenAIClient.php) works unchanged. Only the env values differ: `AZURE_OPENAI_URI` is tokengate, `AZURE_OPENAI_API_KEY` is temari's tokengate key, and deployments are tokengate's aliases `fast` and `smart`.
 - **Prod reaches it over a shared Docker network.** The app tier in [compose.prod.yaml](compose.prod.yaml) joins the external `tokengate` network, which tokengate creates and where it exposes only its ingress, and calls `http://tokengate:4000`. tokengate must be up before a temari deploy.
 - **Local dev reaches it over the tailnet**, with the `temari-dev` key. That key is live, so the local `.env` keeps it blank like every other live key: the owner pastes it for a run and blanks it again.
-- **Keys:** `temari-prod` ($50 per 30 days) and `temari-dev` ($5 per 30 days). temari's own daily ceilings still bind per athlete and per day, and tokengate's budget is the backstop above them.
+- **Keys:** `temari-prod` ($50 per 30 days) and `temari-dev` ($5 per 30 days). temari's own daily ceilings still bind per athlete and per day, and tokengate's monthly budget caps the total on top of them.
 - **Cost:** metering still records the requested name, now `fast` or `smart`, and [config/azure_openai.php](config/azure_openai.php) `prices` carries both aliases at their deployments' rates.
 
 ## Consequences
