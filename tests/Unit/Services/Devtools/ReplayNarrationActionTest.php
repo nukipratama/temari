@@ -18,10 +18,7 @@ use Illuminate\Support\Carbon;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config([
-        'azure_openai.prices' => ['gpt-test' => ['input_per_1m' => 1000.0, 'output_per_1m' => 2000.0]],
-        'azure_openai.replay_daily_cap' => 0.50,
-    ]);
+    config(['azure_openai.replay_daily_cap' => 0.50]);
 });
 
 function replayBlock(User $user): Analysis
@@ -39,7 +36,6 @@ function replayBlock(User $user): Analysis
 
 function replaySpend(float $dollars): void
 {
-    // $1 per 1k prompt tokens under the price map above.
     TokenUsage::query()->create([
         'user_id' => null,
         'kind' => 'trend_read',
@@ -47,6 +43,7 @@ function replaySpend(float $dollars): void
         'prompt_tokens' => (int) round($dollars * 1000),
         'completion_tokens' => 0,
         'total_tokens' => (int) round($dollars * 1000),
+        'cost_usd' => $dollars,
         'model' => 'gpt-test',
         'created_at' => Carbon::now(),
     ]);

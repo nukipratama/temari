@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Pulse;
 
-use App\Services\AI\LlmCostCalculator;
+use App\Services\AI\TokenUsageQuery;
 use App\Services\Strava\StravaClient;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Support\Facades\View;
@@ -25,12 +25,12 @@ class BurnDown extends Card
 
     private const int STRAVA_DAILY_MAX = 2000;
 
-    public function render(LlmCostCalculator $cost, StravaClient $strava): Renderable
+    public function render(TokenUsageQuery $usage, StravaClient $strava): Renderable
     {
         $totalCeiling = config('azure_openai.daily_cost_ceiling_total');
         assert($totalCeiling === null || is_numeric($totalCeiling));
         $totalCeiling = $totalCeiling === null ? null : (float) $totalCeiling;
-        $spent = $cost->dailyCost();
+        $spent = $usage->dailyCost();
 
         $remaining = $strava->rateLimitRemaining();
 

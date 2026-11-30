@@ -137,13 +137,12 @@ it('shows AI generation as paused when the config circuit breaker is tripped', f
 it('stays healthy when one athlete has spent their own ceiling, since nothing shared has stopped', function (): void {
     $user = User::factory()->create();
     config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
-    // 1M input @ 2.50/1M = $2.50 spent today by this athlete, over their $1.00.
+    // $2.50 spent today by this athlete, over their $1.00.
     TokenUsage::query()->create([
         'user_id' => $user->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
     ]);
 
     // The ceiling is per athlete, so one of them running out is ordinary
@@ -156,12 +155,11 @@ it('stays healthy when one athlete has spent their own ceiling, since nothing sh
 
 it('shows today spend against the app-wide ceiling', function (): void {
     config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
     ]);
 
     Livewire::test(AiPipelineHealth::class)
@@ -172,7 +170,6 @@ it('shows today spend against the app-wide ceiling', function (): void {
 
 it('measures the heaviest athlete today against the per-athlete ceiling', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     $heavy = User::factory()->create();
     $light = User::factory()->create();
@@ -180,12 +177,12 @@ it('measures the heaviest athlete today against the per-athlete ceiling', functi
     TokenUsage::query()->create([
         'user_id' => $heavy->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
     ]);
     TokenUsage::query()->create([
         'user_id' => $light->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000, 'model' => 'gpt-4o', 'created_at' => now(),
+        'total_tokens' => 1_000, 'cost_usd' => 0.0025, 'model' => 'gpt-4o', 'created_at' => now(),
     ]);
 
     Livewire::test(AiPipelineHealth::class)

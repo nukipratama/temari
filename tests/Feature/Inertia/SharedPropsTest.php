@@ -146,7 +146,6 @@ it('runs no queries at all for a guest request', function (): void {
 it('makes no outbound call while resolving props, even when it trips a maintainer alert', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 6.00, 'output_per_1m' => 10.00]]]);
     config(['services.telegram.bot_token' => 'test-bot-token']);
 
     $admin = User::factory()->admin()->create();
@@ -159,6 +158,7 @@ it('makes no outbound call while resolving props, even when it trips a maintaine
         'prompt_tokens' => 1_000_000,
         'completion_tokens' => 0,
         'total_tokens' => 1_000_000,
+        'cost_usd' => 6.00,
         'model' => 'gpt-4o',
         'created_at' => Carbon::now(),
     ]);

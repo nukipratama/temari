@@ -31,6 +31,7 @@ class TokenUsageQuery
                 'kind, model, SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, '.
                 'SUM(total_tokens) as total, COUNT(*) as calls, '.
                 'SUM(cached_tokens) as cached, SUM(reasoning_tokens) as reasoning, SUM(steps) as steps, '.
+                'SUM(cost_usd) as cost, '.
                 'SUM(CASE WHEN truncated = 1 THEN 1 ELSE 0 END) as truncated_calls, '.
                 'AVG(latency_ms) as avg_latency_ms, MAX(latency_ms) as max_latency_ms'
             )
@@ -46,10 +47,27 @@ class TokenUsageQuery
         return $this->scoped($from, $to, $kind, $origin)
             ->selectRaw(
                 'origin, model, SUM(prompt_tokens) AS prompt, SUM(cached_tokens) AS cached, '
-                .'SUM(completion_tokens) AS completion, SUM(total_tokens) AS total, COUNT(*) AS calls'
+                .'SUM(completion_tokens) AS completion, SUM(total_tokens) AS total, COUNT(*) AS calls, '
+                .'SUM(cost_usd) AS cost'
             )
             ->groupBy('origin', 'model')
             ->get();
+    }
+
+    /**
+     * USD spent on one calendar day, today unless `$day` names another. `$userId` scopes the sum to
+     * one athlete and `$origin` to one origin.
+     */
+    public function dailyCost(?int $userId = null, ?AnalysisOrigin $origin = null, ?Carbon $day = null): float
+    {
+        $originValue = $origin?->value;
+        $day ??= Carbon::today();
+
+        return (float) TokenUsage::query()->toBase()
+            ->whereBetween('created_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId))
+            ->when($originValue !== null, fn (Builder $query): Builder => $query->where('origin', $originValue))
+            ->sum('cost_usd');
     }
 
     public function todayTokens(): ?stdClass
@@ -115,7 +133,7 @@ class TokenUsageQuery
             ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId))
             ->selectRaw(
                 'DATE(created_at) as day, kind, model, SUM(prompt_tokens) as prompt, '.
-                'SUM(completion_tokens) as completion, SUM(cached_tokens) as cached'
+                'SUM(completion_tokens) as completion, SUM(cached_tokens) as cached, SUM(cost_usd) as cost'
             )
             ->groupByRaw('DATE(created_at), kind, model')
             ->orderBy('day')
@@ -133,7 +151,7 @@ class TokenUsageQuery
             ->selectRaw(
                 'user_id, DATE(created_at) as day, model, MAX(user_name) as snapshot_name, '.
                 'SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, '.
-                'SUM(cached_tokens) as cached, COUNT(*) as calls'
+                'SUM(cached_tokens) as cached, SUM(cost_usd) as cost, COUNT(*) as calls'
             )
             ->groupByRaw('user_id, DATE(created_at), model')
             ->get();

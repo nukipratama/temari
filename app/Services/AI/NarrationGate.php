@@ -33,7 +33,7 @@ class NarrationGate
 
     public function __construct(
         private readonly AppConfig $config,
-        private readonly LlmCostCalculator $costCalculator,
+        private readonly TokenUsageQuery $usage,
         private readonly AzureConfigCircuitBreaker $configBreaker,
         private readonly MaintainerAlerter $alerter,
         private readonly CostCeilingLedger $ceilingLedger,
@@ -229,7 +229,7 @@ class NarrationGate
             return false;
         }
 
-        return $this->costCalculator->dailyCost(origin: AnalysisOrigin::Replay) >= $cap;
+        return $this->usage->dailyCost(origin: AnalysisOrigin::Replay) >= $cap;
     }
 
     private static function configCeiling(string $configKey): ?float
@@ -256,7 +256,7 @@ class NarrationGate
             return $this->costCeilingMemo[$memoKey] = false;
         }
 
-        $todayCost = $this->costCalculator->dailyCost($userId);
+        $todayCost = $this->usage->dailyCost($userId);
         if ($todayCost <= $ceiling) {
             if ($appWide) {
                 $this->alerter->totalCeilingApproaching($todayCost, $ceiling);

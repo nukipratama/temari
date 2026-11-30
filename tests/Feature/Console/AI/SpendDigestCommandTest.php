@@ -13,13 +13,11 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->freezeTime();
 
-    config()->set('azure_openai.prices', [
-        'gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00],
-    ]);
     config()->set('azure_openai.daily_cost_ceiling_per_user', 1.0);
     config()->set('azure_openai.daily_cost_ceiling_total', 5.0);
 });
 
+/** A row costing $2.50/1M prompt tokens plus $10/1M completion. */
 function seedSpend(?int $userId, int $prompt, int $completion, ?Carbon $at = null): void
 {
     TokenUsage::query()->create([
@@ -30,6 +28,7 @@ function seedSpend(?int $userId, int $prompt, int $completion, ?Carbon $at = nul
         'total_tokens' => $prompt + $completion,
         'cached_tokens' => 0,
         'reasoning_tokens' => 0,
+        'cost_usd' => ($prompt * 2.50 + $completion * 10.00) / 1_000_000,
         'steps' => 1,
         'model' => 'gpt-4o',
         'created_at' => $at ?? Carbon::now(),

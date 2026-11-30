@@ -40,27 +40,8 @@ return [
         'plan_clamp_voice' => (string) env('AZURE_OPENAI_PLAN_CLAMP_VOICE_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
     ],
 
-    // Manual per-1M-token USD rates keyed by DEPLOYMENT name (the value recorded
-    // in ai_token_usages.model), for the /devtools/narration cost estimate,
-    // maintained by hand from
-    // https://azure.microsoft.com/pricing/details/cognitive-services/openai-service/.
-    // Values are Global Standard; map the deployment to its model's published rate.
-    //
-    // 'cached_input_per_1m' prices the slice of input the provider served from its
-    // prompt cache. Omit it for a deployment and its cached input bills as
-    // ordinary input, so a missing entry only ever overstates the estimate.
-    'prices' => [
-        // gpt-5.2
-        'nuki-5.2' => ['input_per_1m' => 1.75, 'cached_input_per_1m' => 0.17, 'output_per_1m' => 14.00],
-        // gpt-5.4-mini
-        'nuki-5.4-mini' => ['input_per_1m' => 0.75, 'cached_input_per_1m' => 0.075, 'output_per_1m' => 4.50],
-        // tokengate aliases for the two deployments above
-        'smart' => ['input_per_1m' => 1.75, 'cached_input_per_1m' => 0.17, 'output_per_1m' => 14.00],
-        'fast' => ['input_per_1m' => 0.75, 'cached_input_per_1m' => 0.075, 'output_per_1m' => 4.50],
-    ],
-
     // USD/day spend ceiling for a SINGLE athlete, on by default. Once their own
-    // estimated spend today exceeds it, AnalysisService stops dispatching to the
+    // spend today exceeds it, AnalysisService stops dispatching to the
     // LLM for them and serves their narration from the deterministic rule-based
     // filler until midnight resets the daily cost. Everyone else is unaffected.
     //

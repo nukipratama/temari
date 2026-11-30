@@ -22,6 +22,14 @@ use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
+/** Deterministic stored costs: gpt-4o = 2.50 in / 10.00 out, gpt-4o-mini = 0.15 / 0.60 per 1M, anything else 0. */
+function reportTestCostUsd(string $model, int $prompt, int $completion): float
+{
+    [$input, $output] = ['gpt-4o' => [2.50, 10.00], 'gpt-4o-mini' => [0.15, 0.60]][$model] ?? [0.0, 0.0];
+
+    return ($prompt * $input + $completion * $output) / 1_000_000;
+}
+
 /** Seed one instrumented call, i.e. a row written after the agent columns landed. */
 function seedAgentUsage(string $kind, int $prompt, int $completion, int $cached, int $reasoning, int $steps): void
 {
@@ -32,6 +40,7 @@ function seedAgentUsage(string $kind, int $prompt, int $completion, int $cached,
         'total_tokens' => $prompt + $completion,
         'cached_tokens' => $cached,
         'reasoning_tokens' => $reasoning,
+        'cost_usd' => reportTestCostUsd('gpt-4o', $prompt, $completion),
         'steps' => $steps,
         'model' => 'gpt-4o',
         'created_at' => Carbon::today(),
@@ -45,13 +54,6 @@ beforeEach(function (): void {
 
     config()->set('azure_openai.daily_cost_ceiling_per_user');
     config()->set('azure_openai.daily_cost_ceiling_total');
-
-    // Deterministic manual rates: gpt-4o = 2.50 in / 10.00 out, gpt-4o-mini =
-    // 0.15 / 0.60 (per 1M).
-    config()->set('azure_openai.prices', [
-        'gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00],
-        'gpt-4o-mini' => ['input_per_1m' => 0.15, 'output_per_1m' => 0.60],
-    ]);
 });
 
 function tokenUsageReport(): TokenUsageReport
@@ -77,6 +79,7 @@ function seedReportUsage(
         'prompt_tokens' => $prompt,
         'completion_tokens' => $completion,
         'total_tokens' => $prompt + $completion,
+        'cost_usd' => reportTestCostUsd($model, $prompt, $completion),
         'model' => $model,
         'latency_ms' => $latencyMs,
         'truncated' => $truncated,

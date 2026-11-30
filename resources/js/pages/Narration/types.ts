@@ -35,8 +35,6 @@ export interface DeploymentRow {
     total: number;
     calls: number;
     cost: number;
-    inputPer1m: number | null;
-    outputPer1m: number | null;
 }
 
 export interface KindOption {

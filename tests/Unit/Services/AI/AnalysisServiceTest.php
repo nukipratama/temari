@@ -241,8 +241,7 @@ it('offers today\'s spend to the early-warning alert while under the app-wide ce
     $snap = WeeklySnapshot::factory()->create();
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 4.00, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000);
+    spend($snap->user_id, 4.00);
 
     $alerter->shouldReceive('totalCeilingApproaching')->once()->with(4.0, 5.0);
 
@@ -322,7 +321,6 @@ it('rejects a duplicate row with a NULL discriminator at the DB level', function
 it('runs the daily cost aggregate once per scope no matter how many rows one athlete dispatches', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_per_user' => 50.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     $user = User::factory()->create();
     $snaps = WeeklySnapshot::factory()->for($user)->count(4)->create();
@@ -349,7 +347,6 @@ it('runs the daily cost aggregate once per scope no matter how many rows one ath
 
 it('reads each athlete\'s slice once, so a scope touching several does not re-read one of them', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     // Each snapshot brings its own athlete, as a command looping them would.
     $snaps = WeeklySnapshot::factory()->count(4)->create();
@@ -375,7 +372,6 @@ it('reads each athlete\'s slice once, so a scope touching several does not re-re
 
 it('re-reads the ceiling in a fresh scope, so a memo never outlives its request or job', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     $aggregates = 0;
     DB::listen(function (QueryExecuted $query) use (&$aggregates): void {
@@ -479,8 +475,7 @@ it('refuses a replay once today replay spend has reached its cap', function (): 
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
     config(['azure_openai.replay_daily_cap' => 0.50]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 0.60, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000, AnalysisOrigin::Replay);
+    spend($snap->user_id, 0.60, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     $row = analysisService()->request(
@@ -502,8 +497,7 @@ it('refuses a replay whose spend lands exactly on the cap', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
     config(['azure_openai.replay_daily_cap' => 0.50]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 0.50, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000, AnalysisOrigin::Replay);
+    spend($snap->user_id, 0.50, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     analysisService()->request(

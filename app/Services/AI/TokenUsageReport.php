@@ -11,9 +11,6 @@ use Illuminate\Support\Carbon;
  * Builds the /devtools/narration reporting payload from the rows {@see TokenUsageQuery} reads:
  * totals, per-kind, per-deployment, per-origin, the filter options, the stacked daily cost series,
  * and the per-athlete rows.
- *
- * Rates are per-deployment, so any cross-deployment row is grouped by the `model` column first,
- * costed per deployment, then rolled up.
  */
 class TokenUsageReport
 {
@@ -32,7 +29,6 @@ class TokenUsageReport
 
     public function __construct(
         private readonly TokenUsageQuery $query,
-        private readonly LlmCostCalculator $costCalculator,
         private readonly CostCeilingLedger $ceilingLedger,
         private readonly CeilingOverride $ceilingOverride,
         private readonly RecentlyActiveUsers $activeUsers,
@@ -43,7 +39,7 @@ class TokenUsageReport
      * @return array{
      *     totals: array{prompt:int, completion:int, total:int, cached:int, calls:int, truncated_calls:int, cost:float},
      *     byKind: list<array{kind:string, prompt:int, completion:int, total:int, cached:int, calls:int, truncated_calls:int, avg_latency_ms:int|null, max_latency_ms:int|null, cost:float, avg_steps:float|null, cached_pct:float|null, reasoning_pct:float|null}>,
-     *     byDeployment: list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float, inputPer1m:float|null, outputPer1m:float|null}>,
+     *     byDeployment: list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float}>,
      *     byOrigin: list<array{origin:string, label:string, prompt:int, completion:int, total:int, calls:int, cost:float}>,
  *     availableKinds: list<array{value:string, label:string}>,
  *     availableOrigins: list<array{value:string, label:string}>,
@@ -71,13 +67,13 @@ class TokenUsageReport
             'availableKinds' => $this->availableKinds($from, $to),
             'availableOrigins' => $this->availableOrigins($from, $to),
             'budget' => [
-                'todayCost' => $this->costCalculator->dailyCost(),
+                'todayCost' => $this->query->dailyCost(),
                 'tokens' => $this->todayTokens(),
                 'dailyCeiling' => $perUserCeiling === null ? null : (float) $perUserCeiling * $athletes,
                 'perUserCeiling' => $perUserCeiling === null ? null : (float) $perUserCeiling,
                 'totalCeiling' => $totalCeiling === null ? null : (float) $totalCeiling,
                 'athletes' => $athletes,
-                'currency' => 'USD', // Prices are quoted in USD.
+                'currency' => 'USD', // The gateway reports cost in USD.
                 ...$this->ceilingLedger->today(),
             ],
             'contentFilter' => $this->contentFilter($from, $to, $aggregate['totals']['calls']),
@@ -86,7 +82,7 @@ class TokenUsageReport
 
     /**
      * Raw token totals for today, app-wide, decoupled from the selected range the
-     * same way {@see LlmCostCalculator::dailyCost()} is: it always answers "how
+     * same way {@see TokenUsageQuery::dailyCost()} is: it always answers "how
      * much did today cost", not "how much did the selected window cost".
      *
      * @return array{prompt:int, completion:int, cached:int, total:int}
@@ -129,7 +125,7 @@ class TokenUsageReport
      * @return array{
      *     totals: array{prompt:int, completion:int, total:int, cached:int, calls:int, truncated_calls:int, cost:float},
      *     byKind: list<array{kind:string, prompt:int, completion:int, total:int, cached:int, calls:int, truncated_calls:int, avg_latency_ms:int|null, max_latency_ms:int|null, cost:float, avg_steps:float|null, cached_pct:float|null, reasoning_pct:float|null}>,
-     *     byDeployment: list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float, inputPer1m:float|null, outputPer1m:float|null}>,
+     *     byDeployment: list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float}>,
      * }
      */
     private function aggregate(Carbon $from, Carbon $to, ?string $kind, ?string $origin): array
@@ -140,7 +136,7 @@ class TokenUsageReport
 
         /** @var array<string, array{kind:string, prompt:int, completion:int, total:int, calls:int, truncated_calls:int, cached:int, reasoning:int, steps:int, avg_sum:float, latency_calls:int, max_latency_ms:int|null, cost:float}> $kinds */
         $kinds = [];
-        /** @var array<string, array{prompt:int, completion:int, total:int, calls:int, cached:int}> $models */
+        /** @var array<string, array{prompt:int, completion:int, total:int, calls:int, cost:float}> $models */
         $models = [];
         foreach ($rows as $row) {
             $kindKey = (string) $row->kind;
@@ -148,7 +144,7 @@ class TokenUsageReport
             $prompt = (int) $row->prompt;
             $completion = (int) $row->completion;
             $cached = (int) $row->cached;
-            $cost = $this->costCalculator->costFor($modelKey, $prompt, $completion, $cached);
+            $cost = (float) $row->cost;
 
             $kinds[$kindKey] ??= [
                 'kind' => $kindKey,
@@ -180,12 +176,12 @@ class TokenUsageReport
                 );
             }
 
-            $models[$modelKey] ??= ['prompt' => 0, 'completion' => 0, 'total' => 0, 'calls' => 0, 'cached' => 0];
+            $models[$modelKey] ??= ['prompt' => 0, 'completion' => 0, 'total' => 0, 'calls' => 0, 'cost' => 0.0];
             $models[$modelKey]['prompt'] += $prompt;
             $models[$modelKey]['completion'] += $completion;
             $models[$modelKey]['total'] += (int) $row->total;
             $models[$modelKey]['calls'] += (int) $row->calls;
-            $models[$modelKey]['cached'] += $cached;
+            $models[$modelKey]['cost'] += $cost;
 
             $totals['prompt'] += $prompt;
             $totals['completion'] += $completion;
@@ -216,7 +212,7 @@ class TokenUsageReport
         // Preserve the original "order by total tokens descending" contract.
         usort($byKind, fn (array $a, array $b): int => $b['total'] <=> $a['total']);
 
-        return ['totals' => $totals, 'byKind' => $byKind, 'byDeployment' => $this->byDeployment($models)];
+        return ['totals' => $totals, 'byKind' => $byKind, 'byDeployment' => self::byDeployment($models)];
     }
 
     /**
@@ -246,24 +242,14 @@ class TokenUsageReport
      * Per-deployment (model) breakdown with $ cost, ordered by total tokens,
      * built from the already-scanned (kind, model) rows.
      *
-     * @param  array<string, array{prompt:int, completion:int, total:int, calls:int, cached:int}>  $models
-     * @return list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float, inputPer1m:float|null, outputPer1m:float|null}>
+     * @param  array<string, array{prompt:int, completion:int, total:int, calls:int, cost:float}>  $models
+     * @return list<array{deployment:string, prompt:int, completion:int, total:int, calls:int, cost:float}>
      */
-    private function byDeployment(array $models): array
+    private static function byDeployment(array $models): array
     {
         $byDeployment = [];
         foreach ($models as $deployment => $m) {
-            $rate = $this->costCalculator->priceFor($deployment);
-            $byDeployment[] = [
-                'deployment' => $deployment,
-                'prompt' => $m['prompt'],
-                'completion' => $m['completion'],
-                'total' => $m['total'],
-                'calls' => $m['calls'],
-                'cost' => $this->costCalculator->costFor($deployment, $m['prompt'], $m['completion'], $m['cached']),
-                'inputPer1m' => $rate['input_per_1m'] ?? null,
-                'outputPer1m' => $rate['output_per_1m'] ?? null,
-            ];
+            $byDeployment[] = ['deployment' => (string) $deployment, ...$m];
         }
 
         usort($byDeployment, fn (array $a, array $b): int => $b['total'] <=> $a['total']);
@@ -281,8 +267,7 @@ class TokenUsageReport
     /**
      * Spend split by what started the call, the dimension `kind` cannot express:
      * one narrator answers the ingest cascade, a user's "Reread" and the hourly
-     * self-heal alike. Costed per (origin, model), since deployments price
-     * differently and an origin can span several.
+     * self-heal alike.
      *
      * @return list<array{origin:string, label:string, prompt:int, completion:int, total:int, calls:int, cost:float}>
      */
@@ -298,12 +283,7 @@ class TokenUsageReport
             $byOrigin[$key]['completion'] += (int) $row->completion;
             $byOrigin[$key]['total'] += (int) $row->total;
             $byOrigin[$key]['calls'] += (int) $row->calls;
-            $byOrigin[$key]['cost'] += $this->costCalculator->costFor(
-                (string) $row->model,
-                (int) $row->prompt,
-                (int) $row->completion,
-                (int) $row->cached,
-            );
+            $byOrigin[$key]['cost'] += (float) $row->cost;
         }
 
         $out = [];
@@ -351,9 +331,8 @@ class TokenUsageReport
     }
 
     /**
-     * Daily $ cost split by narrator kind, for the stacked chart: one scan grouped by (day, kind,
-     * model), so each segment bills against its own deployment rate. `$userId` narrows the chart to
-     * one athlete; kinds that cost nothing in range are left out of the stack and the legend.
+     * Daily $ cost split by narrator kind, for the stacked chart, from one scan grouped by (day,
+     * kind, model). `$userId` narrows the chart to one athlete; kinds that cost nothing in range are left out of the stack and the legend.
      *
      * @return array{
      *     kinds: list<array{kind:string, label:string, cost:float}>,
@@ -372,12 +351,7 @@ class TokenUsageReport
         foreach ($rows as $row) {
             $day = (string) $row->day;
             $kind = (string) $row->kind;
-            $cost = $this->costCalculator->costFor(
-                (string) $row->model,
-                (int) $row->prompt,
-                (int) $row->completion,
-                (int) $row->cached,
-            );
+            $cost = (float) $row->cost;
 
             $days[$day] ??= ['day' => $day, 'cost' => 0.0, 'tokens' => 0, 'byKind' => []];
             $days[$day]['cost'] += $cost;
@@ -535,12 +509,7 @@ class TokenUsageReport
         foreach ($rows as $row) {
             $userId = (int) $row->user_id;
             $day = (string) $row->day;
-            $cost = $this->costCalculator->costFor(
-                (string) $row->model,
-                (int) $row->prompt,
-                (int) $row->completion,
-                (int) $row->cached,
-            );
+            $cost = (float) $row->cost;
 
             $spend[$userId] ??= [
                 'name' => $row->snapshot_name,

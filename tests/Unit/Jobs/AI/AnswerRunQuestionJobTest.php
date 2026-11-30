@@ -201,12 +201,11 @@ it('serves the deterministic answer when the daily cost ceiling is the only stop
     $row = questionRow();
     config([
         'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-        'azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]],
     ]);
     TokenUsage::query()->create([
         'user_id' => $row->user_id,
         'kind' => 'run_question', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 
     /** @var RunQuestionNarrator&MockInterface $narrator */

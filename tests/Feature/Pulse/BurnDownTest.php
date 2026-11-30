@@ -14,14 +14,13 @@ uses(RefreshDatabase::class);
 
 function spendToday(float $inputMillions): void
 {
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
-
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
         'kind' => 'briefing',
         'prompt_tokens' => (int) ($inputMillions * 1_000_000),
         'completion_tokens' => 0,
         'total_tokens' => (int) ($inputMillions * 1_000_000),
+        'cost_usd' => $inputMillions * 2.50,
         'model' => 'gpt-4o',
         'created_at' => now(),
     ]);

@@ -278,11 +278,10 @@ it('reverts the row to Pending without billing when generation is paused', funct
 function breachTheCeilingForRowJobTest(): void
 {
     config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
     TokenUsage::query()->create([
         'user_id' => 1,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 }
 

@@ -211,12 +211,11 @@ it('answers a real question rule-based when only the cost ceiling stops it', fun
     $user = User::factory()->create();
     config([
         'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-        'azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]],
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,
         'kind' => 'run_question', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
     $activity = runFor($user, ['stream_summary' => ['drift_metric_version' => 2, 'steady_effort_hr_drift_bpm' => 6.4]]);
 
@@ -351,12 +350,11 @@ it('refuses at the cap before the cost ceiling could answer rule-based', functio
     $user = User::factory()->create();
     config([
         'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-        'azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]],
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,
         'kind' => 'run_question', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
     $activity = runFor($user);
     askedEarlier($user, $activity, 10);
@@ -402,12 +400,11 @@ it('offers the seeds nobody has asked yet as a rule-based answer follow-ups', fu
     $user = User::factory()->create();
     config([
         'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-        'azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]],
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,
         'kind' => 'run_question', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
     $activity = runFor($user, [
         'weather_temp_c' => 32,
