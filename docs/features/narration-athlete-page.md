@@ -58,8 +58,7 @@ design.
 The athlete's last 50 `ai_analyses` rows, newest first, with an "older" cursor link
 keyed on the row id. Each row carries what the analysis table knows (kind, status,
 `served_by`, the narration text, a flag and its reason) joined *in PHP* to what the
-analytics schema knows (cost via
-[LlmCostCalculator](app/Services/AI/LlmCostCalculator.php), tokens in/out, latency,
+analytics schema knows (the stored `cost_usd`, tokens in/out, latency,
 agent steps and the `tool_calls` trace). A row with no usage row shows zero cost and no
 origin — the honest reading of "nothing was billed for this", which is what a rule-based
 fill looks like.

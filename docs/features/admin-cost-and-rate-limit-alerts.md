@@ -49,9 +49,10 @@ sync, and an errored sync is often exactly the moment the budget is gone.
 
 ## What the digest contains
 
-Today's calls, tokens and estimated cost per athlete, heaviest first, plus the app-wide total and
-the headroom left against each ceiling. Cost comes from `LlmCostCalculator` — the same source the
-two ceilings are measured against ([[cost-ceiling-degrades-to-rule-based]],
+Today's calls, tokens and cost per athlete, heaviest first, plus the app-wide total and
+the headroom left against each ceiling. Cost is the stored `cost_usd` the gateway reported per call
+([[llm-cost-comes-from-the-gateway]]) — the same column the
+two ceilings sum through `TokenUsageQuery::dailyCost()` ([[cost-ceiling-degrades-to-rule-based]],
 [[app-wide-ceiling-above-the-per-athlete-one]]), so the digest can never disagree with the gate
 about what a day cost. A closing "yesterday, final" line gives the previous day's complete spend,
 covering the 21:00-24:00 hours after yesterday's digest went out. Rows whose athlete has been erased carry a null `user_id`; they count in the
