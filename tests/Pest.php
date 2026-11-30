@@ -119,6 +119,7 @@ function fakeAzureResponse(
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     return CreateResponse::from([
         'id' => 'resp_test', 'object' => 'response', 'created_at' => 0, 'status' => $status, 'error' => null,
@@ -138,7 +139,13 @@ function fakeAzureResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
+}
+
+/** Response meta as tokengate sends it: the call's USD cost as a header, or no header for null. */
+function fakeGatewayMeta(?string $reportedCost): MetaInformation
+{
+    return MetaInformation::from($reportedCost === null ? [] : [AgentLoop::COST_HEADER => [$reportedCost]]);
 }
 
 /**
@@ -192,6 +199,7 @@ function fakeAzureToolCallResponse(
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     $output = [];
     foreach ($calls as $index => $call) {
@@ -220,7 +228,7 @@ function fakeAzureToolCallResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
 }
 
 /**

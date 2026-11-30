@@ -337,7 +337,7 @@ it('RecordTokenUsageAction logs a warning when the DB insert throws', function (
     $log = Log::spy();
 
     $usage = new AgentBudget(8, 30_000);
-    $usage->recordStep(10, 5, 15);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
 
     app(RecordTokenUsageAction::class)('briefing', $usage, str_repeat('m', 129));
 
@@ -360,12 +360,50 @@ it('RecordTokenUsageAction alerts the maintainer once when the DB insert throws,
         ->with(QueryException::class, 42, 'briefing', $oversizedModel);
 
     $usage = new AgentBudget(8, 30_000);
-    $usage->recordStep(10, 5, 15);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
 
     expect(fn () => app(RecordTokenUsageAction::class)('briefing', $usage, $oversizedModel, userId: 42))
         ->not->toThrow(Throwable::class);
 
     $log->shouldHaveReceived('warning')->once()->with('token_usage.record_failed', Mockery::any());
+});
+
+it('RecordTokenUsageAction stores the gateway-reported cost summed over the run, without alerting', function (): void {
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $alerter->shouldNotReceive('meteringFailed');
+
+    $usage = new AgentBudget(8, 30_000);
+    $usage->recordStep(10, 5, 15, costUsd: 0.00002925);
+    $usage->recordStep(10, 5, 15, costUsd: 0.0012);
+
+    app(RecordTokenUsageAction::class)('briefing', $usage, 'smart', userId: 42);
+
+    expect(nonNull(TokenUsage::query()->first())->cost_usd)->toEqualWithDelta(0.00122925, 1e-8);
+});
+
+it('RecordTokenUsageAction writes the row but alerts when a step reported no cost', function (): void {
+    $log = Log::spy();
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $alerter->shouldReceive('meteringFailed')
+        ->once()
+        ->with('no x-litellm-response-cost header', 42, 'briefing', 'smart');
+
+    $usage = new AgentBudget(8, 30_000);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
+    $usage->recordStep(10, 5, 15);
+
+    app(RecordTokenUsageAction::class)('briefing', $usage, 'smart', userId: 42);
+
+    expect(nonNull(TokenUsage::query()->first())->cost_usd)->toEqualWithDelta(0.001, 1e-8);
+    $log->shouldHaveReceived('warning')->once()->with('token_usage.cost_unreported', [
+        'kind' => 'briefing',
+        'model' => 'smart',
+        'unpriced_steps' => 1,
+    ]);
 });
 
 // ── transient vs terminal Azure-failure classification ────────────

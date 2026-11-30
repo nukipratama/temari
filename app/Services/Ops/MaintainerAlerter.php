@@ -274,13 +274,14 @@ class MaintainerAlerter
     }
 
     /**
-     * A token-usage insert failed. The row is swallowed by
-     * {@see \App\Actions\AI\RecordTokenUsageAction} so the successful Azure call
-     * that produced it is never lost, but the per-athlete cost ceiling reads
-     * spend from that same table, so a broken insert silently under-counts it.
+     * A token-usage insert failed, or a call came back without its cost. The row
+     * is swallowed by {@see \App\Actions\AI\RecordTokenUsageAction} so the
+     * successful Azure call that produced it is never lost, but the per-athlete
+     * cost ceiling reads spend from that same table, so a broken insert or a
+     * missing cost silently under-counts it.
      * `Cache::add()` gates the push to once per cooldown window.
      */
-    public function meteringFailed(string $exceptionClass, ?int $userId, string $kind, ?string $model): void
+    public function meteringFailed(string $reason, ?int $userId, string $kind, ?string $model): void
     {
         $user = $userId !== null ? (string) $userId : 'unknown';
         $modelLabel = $model ?? 'unknown';
@@ -288,7 +289,7 @@ class MaintainerAlerter
         $this->broadcastOnce(
             self::METERING_ALERT_COOLDOWN_CACHE_KEY,
             self::METERING_ALERT_COOLDOWN_SECONDS,
-            "Token usage metering failed ({$exceptionClass}) for user {$user}, kind {$kind}, model {$modelLabel}. The cost ceiling is under-counting spend until this is fixed.",
+            "Token usage metering failed ({$reason}) for user {$user}, kind {$kind}, model {$modelLabel}. The cost ceiling is under-counting spend until this is fixed.",
         );
     }
 
