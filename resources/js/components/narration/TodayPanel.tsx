@@ -135,7 +135,7 @@ export default function TodayPanel({
             </div>
 
             <p className="mt-4 text-xs text-text-3">
-                Estimate uses list price from config, not the final bill.
+                cost is what tokengate reported for each call.
             </p>
         </section>
     );
