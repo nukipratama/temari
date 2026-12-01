@@ -31,6 +31,7 @@ use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentTool;
 use App\Services\AI\AzureCallThrottle;
 use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\NarrationOrigin;
 use App\Services\AI\StructuredChatCaller;
@@ -563,22 +564,20 @@ function cardFacts(
     );
 }
 
-/** Push ONE athlete's estimated spend to $2.50, over a $1.00 per-athlete ceiling, with app-wide headroom. */
+/** Push ONE athlete's spend to $2.50, over a $1.00 per-athlete ceiling. */
 function breachTheCeilingFor(int $userId): void
 {
     config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
 
     spend($userId, 2.50);
 }
 
-/** Push the app-wide spend to $6.00, over a $5.00 total ceiling, leaving the per-athlete slice untouched. */
-function breachTheTotalCeilingWith(int $userId): void
+/** Trip the pause tokengate's spent key budget imposes, leaving every athlete's own slice untouched. */
+function tripTheGatewayBudget(): void
 {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
 
-    spend($userId, 6.00);
+    app(GatewayBudgetPause::class)->trip();
 }
 
 function spend(int $userId, float $costUsd, ?AnalysisOrigin $origin = null): void

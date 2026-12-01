@@ -51,22 +51,10 @@ class MaintainerAlerter
 
     private const string METERING_ALERT_COOLDOWN_CACHE_KEY = 'ai.metering.record_failed_alert_cooldown';
 
-    /** Cooldown so an app-wide ceiling that stays tripped alerts once per window, not once per gated dispatch. */
-    private const int TOTAL_CEILING_ALERT_COOLDOWN_SECONDS = 3600;
-
-    private const string TOTAL_CEILING_ALERT_COOLDOWN_CACHE_KEY = 'ai.cost_ceiling.total_alert_cooldown';
-
     /** Cooldown backing up the once-per-trip gateway budget alert, should the pause trip and lift in quick succession. */
     private const int GATEWAY_BUDGET_ALERT_COOLDOWN_SECONDS = 3600;
 
     private const string GATEWAY_BUDGET_ALERT_COOLDOWN_CACHE_KEY = 'ai.gateway_budget.alert_cooldown';
-
-    /** Share of the app-wide ceiling that turns today's spend into an early warning. */
-    private const float TOTAL_CEILING_WARNING_FRACTION = 0.8;
-
-    private const int TOTAL_CEILING_WARNING_COOLDOWN_SECONDS = 3600;
-
-    private const string TOTAL_CEILING_WARNING_CACHE_KEY = 'ai.cost_ceiling.total_warning_cooldown';
 
     private const float STRAVA_BUDGET_LOW_FRACTION = 0.1;
 
@@ -299,27 +287,6 @@ class MaintainerAlerter
     }
 
     /**
-     * The app-wide daily spend ceiling has been passed, so every athlete's
-     * narration is now served rule-based until midnight. Unlike one athlete
-     * exhausting their own slice, this is worth waking the maintainer for.
-     */
-    public function totalCeilingReached(float $todayCost, float $ceiling, int $athletes): void
-    {
-        $degraded = $athletes === 1 ? '1 athlete is' : "{$athletes} athletes are";
-
-        $this->broadcastOnce(
-            self::TOTAL_CEILING_ALERT_COOLDOWN_CACHE_KEY,
-            self::TOTAL_CEILING_ALERT_COOLDOWN_SECONDS,
-            sprintf(
-                'App-wide AI spend passed the daily ceiling: $%.2f of $%.2f. %s now served rule-based until midnight.',
-                $todayCost,
-                $ceiling,
-                $degraded,
-            ),
-        );
-    }
-
-    /**
      * tokengate refused a call because temari's key budget is spent, so every athlete's narration
      * is served rule-based until the budget resets. Sent by the refusal that trips
      * {@see \App\Services\AI\GatewayBudgetPause}.
@@ -350,29 +317,6 @@ class MaintainerAlerter
             $todayCost,
             $ceiling,
         ));
-    }
-
-    /**
-     * Today's app-wide spend, offered on every gated dispatch while there is still headroom. A
-     * warning at {@see self::TOTAL_CEILING_WARNING_FRACTION} of the ceiling buys the time that
-     * {@see self::totalCeilingReached()} no longer has.
-     */
-    public function totalCeilingApproaching(float $todayCost, float $ceiling): void
-    {
-        if ($ceiling <= 0.0 || $todayCost < $ceiling * self::TOTAL_CEILING_WARNING_FRACTION) {
-            return;
-        }
-
-        $this->broadcastOnce(
-            self::TOTAL_CEILING_WARNING_CACHE_KEY,
-            self::TOTAL_CEILING_WARNING_COOLDOWN_SECONDS,
-            sprintf(
-                'App-wide AI spend is at $%.2f of the $%.2f daily ceiling (%d%%). Past it every athlete is served rule-based.',
-                $todayCost,
-                $ceiling,
-                (int) round($todayCost / $ceiling * 100),
-            ),
-        );
     }
 
     /**
