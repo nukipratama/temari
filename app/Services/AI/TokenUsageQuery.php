@@ -42,15 +42,14 @@ class TokenUsageQuery
     /**
      * @return Collection<int, stdClass>
      */
-    public function originModelRows(Carbon $from, Carbon $to, ?string $kind, ?string $origin): Collection
+    public function originRows(Carbon $from, Carbon $to, ?string $kind, ?string $origin): Collection
     {
         return $this->scoped($from, $to, $kind, $origin)
             ->selectRaw(
-                'origin, model, SUM(prompt_tokens) AS prompt, SUM(cached_tokens) AS cached, '
-                .'SUM(completion_tokens) AS completion, SUM(total_tokens) AS total, COUNT(*) AS calls, '
-                .'SUM(cost_usd) AS cost'
+                'origin, SUM(prompt_tokens) AS prompt, SUM(completion_tokens) AS completion, '
+                .'SUM(total_tokens) AS total, COUNT(*) AS calls, SUM(cost_usd) AS cost'
             )
-            ->groupBy('origin', 'model')
+            ->groupBy('origin')
             ->get();
     }
 
@@ -126,16 +125,16 @@ class TokenUsageQuery
     /**
      * @return Collection<int, stdClass>
      */
-    public function dailyKindModelRows(Carbon $from, Carbon $to, ?int $userId): Collection
+    public function dailyKindRows(Carbon $from, Carbon $to, ?int $userId): Collection
     {
         return TokenUsage::query()->toBase()
             ->whereBetween('created_at', [$from, $to])
             ->when($userId !== null, fn (Builder $query): Builder => $query->where('user_id', $userId))
             ->selectRaw(
-                'DATE(created_at) as day, kind, model, SUM(prompt_tokens) as prompt, '.
-                'SUM(completion_tokens) as completion, SUM(cached_tokens) as cached, SUM(cost_usd) as cost'
+                'DATE(created_at) as day, kind, SUM(prompt_tokens) as prompt, '.
+                'SUM(completion_tokens) as completion, SUM(cost_usd) as cost'
             )
-            ->groupByRaw('DATE(created_at), kind, model')
+            ->groupByRaw('DATE(created_at), kind')
             ->orderBy('day')
             ->get();
     }
@@ -149,11 +148,11 @@ class TokenUsageQuery
             ->where('created_at', '>=', $windowStart)
             ->whereNotNull('user_id')
             ->selectRaw(
-                'user_id, DATE(created_at) as day, model, MAX(user_name) as snapshot_name, '.
+                'user_id, DATE(created_at) as day, MAX(user_name) as snapshot_name, '.
                 'SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, '.
-                'SUM(cached_tokens) as cached, SUM(cost_usd) as cost, COUNT(*) as calls'
+                'SUM(cost_usd) as cost, COUNT(*) as calls'
             )
-            ->groupByRaw('user_id, DATE(created_at), model')
+            ->groupByRaw('user_id, DATE(created_at)')
             ->get();
     }
 

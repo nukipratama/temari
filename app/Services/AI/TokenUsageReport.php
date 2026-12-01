@@ -273,7 +273,7 @@ class TokenUsageReport
      */
     private function byOrigin(Carbon $from, Carbon $to, ?string $kind, ?string $origin): array
     {
-        $rows = $this->query->originModelRows($from, $to, $kind, $origin);
+        $rows = $this->query->originRows($from, $to, $kind, $origin);
 
         $byOrigin = [];
         foreach ($rows as $row) {
@@ -332,7 +332,7 @@ class TokenUsageReport
 
     /**
      * Daily $ cost split by narrator kind, for the stacked chart, from one scan grouped by (day,
-     * kind, model). `$userId` narrows the chart to one athlete; kinds that cost nothing in range are left out of the stack and the legend.
+     * kind). `$userId` narrows the chart to one athlete; kinds that cost nothing in range are left out of the stack and the legend.
      *
      * @return array{
      *     kinds: list<array{kind:string, label:string, cost:float}>,
@@ -341,7 +341,7 @@ class TokenUsageReport
      */
     public function dailyCostByKind(Carbon $from, Carbon $to, ?int $userId = null): array
     {
-        $rows = $this->query->dailyKindModelRows($from, $to, $userId);
+        $rows = $this->query->dailyKindRows($from, $to, $userId);
 
         /** @var array<string, array{day:string, cost:float, tokens:int, byKind: array<string, float>}> $days */
         $days = [];
@@ -493,7 +493,7 @@ class TokenUsageReport
 
     /**
      * Per-athlete spend over the athlete window, in one scan grouped by
-     * (user_id, day, model).
+     * (user_id, day).
      *
      * @return array<int, array{name:mixed, today:float, last7:float, last30:float, calls:int, tokens:int, daily: array<string, float>}>
      */
