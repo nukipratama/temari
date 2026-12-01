@@ -546,7 +546,7 @@ active user per week). It ranks surfaces against each other; it is not a dollar 
 **`run_insight`** (merged into `post_run_speech` 2026-11-09, #2428). The run page drew two
 narrations blind to each other: a thin story and 1-3 independent claims. `PostRunSpeechNarrator`
 now writes both in one call, a headline, a story and the claims, with the union of the two
-toolboxes. `RunInsightNarrator`, its `LLM_RUN_INSIGHT_DEPLOYMENT` routing key and every
+toolboxes. `RunInsightNarrator`, its `AZURE_OPENAI_RUN_INSIGHT_DEPLOYMENT` routing key and every
 path that created or narrated a row (ingest, chain resume, self-heal, early-narration settle,
 the pause-lift retry, `ai:recover`, devtools re-arm and replay, the trigger endpoint, the rule-based
 arm, the demo's rule-based backfill and the `narration:eval` fixtures) are gone. Unlike the cuts below, the enum case stays and its rows stay

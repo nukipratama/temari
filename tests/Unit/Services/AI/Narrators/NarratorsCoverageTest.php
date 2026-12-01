@@ -90,7 +90,7 @@ function fakeCaller(string $content): StructuredChatCaller
 
 /**
  * Like {@see fakeCaller} but also returns the underlying ClientFake so a test can
- * assert on the exact request payload sent to LLM.
+ * assert on the exact request payload sent to the LLM.
  *
  * @return array{0: StructuredChatCaller, 1: ClientFake}
  */

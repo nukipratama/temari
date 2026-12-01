@@ -31,8 +31,8 @@ return [
     // Per-user ceiling (sliding minute) on "ask about this run". Lower than the
     // trigger limit above: every accepted question is a real tool-calling agent
     // run, where a trigger usually collapses to a no-op on an already-Done row.
-    // Still a rate limit, not a cost cap — app-wide spend stays the
-    // llm.daily_cost_ceiling's job.
+    // Still a rate limit, not a cost cap — spend stays the job of
+    // llm.daily_cost_ceiling_per_user and tokengate's key budget.
     'run_question_rate_limit_per_minute' => (int) env('AI_RUN_QUESTION_RATE_LIMIT_PER_MINUTE', 4),
 
     // Questions one athlete may ask about one run per local day. Past it the
