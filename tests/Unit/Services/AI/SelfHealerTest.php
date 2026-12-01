@@ -31,6 +31,9 @@ use Illuminate\Support\Facades\Log;
 use OpenAI\Resources\Responses;
 use OpenAI\Testing\ClientFake;
 use OpenAI\Exceptions\ErrorException;
+use OpenAI\Exceptions\TransporterException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request as Psr7Request;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -1148,6 +1151,17 @@ it('lifts the pause on any probe outcome but a refusal, since tokengate let the 
     'a server error' => [fn () => new ErrorException(['message' => 'bad gateway', 'type' => 'server_error'], new Psr7Response(502)), 'bad gateway'],
     'a config or auth failure' => [fn () => new ErrorException(['message' => 'unauthorized', 'type' => 'invalid_api_key'], new Psr7Response(401)), 'unauthorized'],
 ]);
+
+it('stays tripped when the probe never reaches tokengate, since no answer proves the budget is back', function (): void {
+    $log = Log::spy();
+    $unreachable = new TransporterException(new ConnectException('Connection refused', new Psr7Request('POST', '/openai/v1/responses')));
+    $healer = probingSelfHealer(new ClientFake([$unreachable]));
+
+    expect($healer->probeGatewayBudget())->toBeFalse()
+        ->and(app(GatewayBudgetPause::class)->isTripped())->toBeTrue();
+    $log->shouldHaveReceived('warning')->with('ai.gateway_budget_probe_unreachable', Mockery::any());
+    $log->shouldNotHaveReceived('info', ['ai.gateway_budget_resumed', Mockery::any()]);
+});
 
 it('logs no probe failure when the probe is answered cleanly', function (): void {
     $log = Log::spy();

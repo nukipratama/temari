@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use OpenAI\Exceptions\TransporterException;
 use Throwable;
 
 /**
@@ -64,7 +65,7 @@ class SelfHealer
 
     /**
      * Send one small call through the gateway and lift the budget pause unless tokengate refuses it
-     * again. Any other outcome, a failed decode, a 429, a 5xx, a timeout or a 401/403 included,
+     * again or never answers. Any other outcome, a failed decode, a 429, a 5xx or a 401/403 included,
      * means the call got past the budget check; the config breaker gates narration on its own.
      */
     public function probeGatewayBudget(): bool
@@ -83,6 +84,12 @@ class SelfHealer
         } catch (GatewayBudgetExceededException) {
             return false;
         } catch (Throwable $e) {
+            if (self::neverReachedGateway($e)) {
+                Log::warning('ai.gateway_budget_probe_unreachable', ['error' => $e->getMessage()]);
+
+                return false;
+            }
+
             $failure = $e->getMessage();
         }
 
@@ -91,6 +98,17 @@ class SelfHealer
         Log::info('ai.gateway_budget_resumed', ['tripped_at' => $trippedAt, 'probe_failure' => $failure]);
 
         return true;
+    }
+
+    private static function neverReachedGateway(Throwable $e): bool
+    {
+        for ($cause = $e; $cause instanceof Throwable; $cause = $cause->getPrevious()) {
+            if ($cause instanceof TransporterException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
