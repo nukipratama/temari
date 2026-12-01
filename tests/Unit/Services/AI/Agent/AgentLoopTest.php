@@ -44,8 +44,8 @@ function agentLoopWith(array $responses): array
 }
 
 /**
- * An AgentLoop whose gateway budget pause reports $alreadyTripped on every refusal, with the
- * ledger and alerter it would reach on a first trip mocked so the test stays DB-free.
+ * An AgentLoop whose gateway budget pause, unless $pause is given, reports already tripped on every
+ * refusal, with the ledger and alerter it would reach on a first trip mocked so the test stays DB-free.
  */
 function agentLoop(AzureOpenAIClient $azure, AzureConfigCircuitBreaker $breaker, AzureCallThrottle $throttle, ?GatewayBudgetPause $pause = null): AgentLoop
 {
