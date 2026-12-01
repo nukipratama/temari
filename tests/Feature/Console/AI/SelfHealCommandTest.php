@@ -9,6 +9,7 @@ use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisRowState;
 use App\Services\AI\NarrationGate;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\NarrationOrigin;
@@ -130,3 +131,50 @@ it('does not treat the app-wide cost ceiling lifting as a resume', function (): 
 
     $this->artisan('ai:self-heal')->assertSuccessful();
 });
+
+it('probes the gateway while its budget pause is the only stop, then sweeps once the probe lifts it', function (): void {
+    app(GatewayBudgetPause::class)->trip();
+
+    $healer = Mockery::mock(SelfHealer::class);
+    $healer->shouldReceive('probeGatewayBudget')->once()->andReturnUsing(function (): bool {
+        app(GatewayBudgetPause::class)->lift();
+
+        return true;
+    });
+    $healer->shouldReceive('run')->once()->andReturn(2);
+    $this->app->instance(SelfHealer::class, $healer);
+
+    $this->artisan('ai:self-heal')
+        ->expectsOutputToContain('Resumed 2 blocks.')
+        ->assertSuccessful();
+});
+
+it('stays paused and skips the sweep when the probe is refused', function (): void {
+    app(GatewayBudgetPause::class)->trip();
+
+    $healer = Mockery::mock(SelfHealer::class);
+    $healer->shouldReceive('probeGatewayBudget')->once()->andReturnFalse();
+    $healer->shouldNotReceive('run');
+    $this->app->instance(SelfHealer::class, $healer);
+
+    $this->artisan('ai:self-heal')
+        ->expectsOutputToContain('Skipped: AI generation is paused')
+        ->assertSuccessful();
+});
+
+it('bills no probe while another stop holds alongside the budget pause, or while the pause is lifted', function (Closure $state): void {
+    $state();
+
+    $healer = Mockery::mock(SelfHealer::class);
+    $healer->shouldNotReceive('probeGatewayBudget');
+    $healer->shouldReceive('run')->andReturn(0);
+    $this->app->instance(SelfHealer::class, $healer);
+
+    $this->artisan('ai:self-heal')->assertSuccessful();
+})->with([
+    'kill switch off' => [function (): void {
+        app(GatewayBudgetPause::class)->trip();
+        app(AppConfig::class)->set(AppConfigKey::AiEnabled, false);
+    }],
+    'pause lifted' => [fn () => null],
+]);

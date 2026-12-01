@@ -23,6 +23,15 @@ use App\Services\AI\ChainResolver;
 use App\Services\Run\Ingest\HydrationBacklog;
 use App\Services\AI\RecapHydrationReadiness;
 use App\Services\AI\SelfHealer;
+use App\Services\AI\GatewayBudgetPause;
+use App\Services\AI\StructuredChatCaller;
+use App\Models\AI\TokenUsage;
+use App\Services\Ops\MaintainerAlerter;
+use Illuminate\Support\Facades\Log;
+use OpenAI\Resources\Responses;
+use OpenAI\Testing\ClientFake;
+use OpenAI\Exceptions\ErrorException;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -86,9 +95,17 @@ function nonDispatchingResumeService(): AnalysisService
     return $service;
 }
 
-function selfHealer(AnalysisService $service): SelfHealer
+function selfHealer(AnalysisService $service, ?StructuredChatCaller $caller = null): SelfHealer
 {
-    return new SelfHealer($service, app(AnalysisRowState::class), new ChainResolver(), new BackfillAgeGate(), new RecapHydrationReadiness(new HydrationBacklog()), new RecentlyActiveUsers(), new HydrationBacklog());
+    return new SelfHealer($service, app(AnalysisRowState::class), new ChainResolver(), new BackfillAgeGate(), new RecapHydrationReadiness(new HydrationBacklog()), new RecentlyActiveUsers(), new HydrationBacklog(), app(GatewayBudgetPause::class), $caller ?? app(StructuredChatCaller::class));
+}
+
+/** A healer whose probe call $client answers, with the gateway budget pause tripped. */
+function probingSelfHealer(ClientFake $client): SelfHealer
+{
+    app(GatewayBudgetPause::class)->trip();
+
+    return selfHealer(nonDispatchingResumeService(), fakeStructuredCaller($client));
 }
 
 /** Seed an activity for $user dated $startDate whose post-run speech is Pending. */
@@ -1068,4 +1085,61 @@ it('resumes both a briefing and a profile-voice row for a long-connected athlete
 
     expect(selfHealer(captureResumeRequests($captured))->run())->toBe(2);
     expect(array_column($captured, 'type'))->toEqualCanonicalizing([AnalysisType::BriefingMascotVoice, AnalysisType::ProfileVoice]);
+});
+
+// ── gateway budget probe ──────────────────────────────────────────────
+
+it('lifts the gateway budget pause when the probe is answered, metering the probe at its reported cost', function (): void {
+    $log = Log::spy();
+    $healer = probingSelfHealer(new ClientFake([fakeAzureResponse('{"ok":"yes"}', reportedCost: '0.00002')]));
+
+    expect($healer->probeGatewayBudget())->toBeTrue()
+        ->and(app(GatewayBudgetPause::class)->isTripped())->toBeFalse();
+
+    $usage = nonNull(TokenUsage::query()->sole());
+    expect($usage->kind)->toBe('budget_probe')
+        ->and($usage->cost_usd)->toBe(0.00002)
+        ->and($usage->user_id)->toBeNull();
+    $log->shouldHaveReceived('info')->with('ai.gateway_budget_resumed', Mockery::any());
+});
+
+it('sends the probe as one small structured call', function (): void {
+    $client = new ClientFake([fakeAzureResponse('{"ok":"yes"}')]);
+    $healer = probingSelfHealer($client);
+
+    $healer->probeGatewayBudget();
+
+    $client->assertSent(Responses::class, function (string $method, array $parameters): bool {
+        $schema = data_get($parameters, 'text.format.schema');
+
+        return $method === 'create'
+            && $parameters['max_output_tokens'] === 16
+            && is_array($schema)
+            && $schema['required'] === ['ok'];
+    });
+});
+
+it('stays tripped without a second alert when tokengate refuses the probe too', function (): void {
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    $alerter->shouldNotReceive('gatewayBudgetSpent');
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $trippedAt = Carbon::now()->toIso8601String();
+    $healer = probingSelfHealer(new ClientFake([gatewayBudgetRefusal()]));
+
+    Carbon::setTestNow(Carbon::now()->addHour());
+
+    expect($healer->probeGatewayBudget())->toBeFalse()
+        ->and(app(GatewayBudgetPause::class)->trippedAt())->toBe($trippedAt);
+});
+
+it('stays tripped and logs it when the probe fails for another reason', function (): void {
+    $log = Log::spy();
+    $healer = probingSelfHealer(new ClientFake([new ErrorException(['message' => 'bad gateway', 'type' => 'server_error'], new Psr7Response(502))]));
+
+    expect($healer->probeGatewayBudget())->toBeFalse()
+        ->and(app(GatewayBudgetPause::class)->isTripped())->toBeTrue();
+    $log->shouldHaveReceived('warning')->with('ai.gateway_budget_probe_failed', Mockery::on(
+        fn (array $context): bool => str_contains((string) $context['error'], 'bad gateway'),
+    ));
 });
