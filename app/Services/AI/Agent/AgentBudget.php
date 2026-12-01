@@ -72,7 +72,7 @@ final class AgentBudget
 
     /**
      * Whether the run has spent its wall clock and must not start another
-     * Azure request.
+     * LLM request.
      */
     public function deadlinePassed(): bool
     {

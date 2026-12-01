@@ -45,7 +45,7 @@ function fakeUnavailableRowJob(int $id): AnalyzeRowJob
     return new class ($id) extends AnalyzeRowJob {
         protected function generateContent(Analysis $row): string
         {
-            throw new UnavailableException('Azure down');
+            throw new UnavailableException('upstream down');
         }
     };
 }
@@ -85,7 +85,7 @@ function fakeGatewayBudgetRowJob(int $id): AnalyzeRowJob
     return new class ($id) extends AnalyzeRowJob {
         protected function generateContent(Analysis $row): string
         {
-            throw new GatewayBudgetExceededException('Azure OpenAI call failed: Budget has been exceeded!');
+            throw new GatewayBudgetExceededException('LLM call failed: Budget has been exceeded!');
         }
     };
 }
@@ -211,8 +211,8 @@ it('marks row Done with content on successful generation', function (): void {
 
 it('does not reclaim a Processing row on a duplicate delivery but permits a queue retry', function (): void {
     config([
-        'azure_openai.uri' => 'https://x.openai.azure.com',
-        'azure_openai.api_key' => 'fake',
+        'llm.uri' => 'https://x.openai.azure.com',
+        'llm.api_key' => 'fake',
     ]);
     $row = makeRowForRowJobTest();
     $row->update(['status' => AnalysisStatus::Processing, 'attempts' => Analysis::MAX_SELF_HEAL_ATTEMPTS]);
@@ -269,9 +269,9 @@ it('does not record or advance a fallback after a newer generation takes ownersh
 });
 
 it('reverts the row to Pending without billing when generation is paused', function (): void {
-    // Azure unset -> generationPaused true. A job dispatched just before the
+    // gateway unset -> generationPaused true. A job dispatched just before the
     // pause must not call the LLM; it reverts to Pending for ai:self-heal.
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+    config(['llm.uri' => '', 'llm.api_key' => '']);
     $row = makeRowForRowJobTest();
 
     fakeSuccessRowJob($row->id)->handle(app(AnalysisService::class), app(AnalysisRowState::class));
@@ -283,13 +283,13 @@ it('reverts the row to Pending without billing when generation is paused', funct
 });
 
 /**
- * Azure stays configured, so the budget is the only thing stopping this job.
+ * The gateway stays configured, so the budget is the only thing stopping this job.
  * Attributed to user 1, which is the owner {@see makeRowForRowJobTest()} implies:
  * a `*_user_*` subject type stores the athlete's id as its subject_id.
  */
 function breachTheCeilingForRowJobTest(): void
 {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
     TokenUsage::query()->create([
         'user_id' => 1,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
@@ -333,7 +333,7 @@ it('marks row Failed without rethrowing for UnavailableException', function (): 
 
     $fresh = $row->refresh();
     expect($fresh->status)->toBe(AnalysisStatus::Failed)
-        ->and($fresh->error)->toBe('Azure down');
+        ->and($fresh->error)->toBe('upstream down');
 });
 
 it('falls back to rule-based content (row Done) when generation content-filters', function (): void {
@@ -464,12 +464,12 @@ it('bounds total billed runs at MAX_SELF_HEAL_ATTEMPTS across self-heal re-dispa
     // UnavailableException is never retried by the queue, so each of these costs
     // exactly one call and leaves the row stalled-but-under-budget. The first is
     // the original dispatch, the second a self-heal re-dispatch.
-    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('Azure down'))->handle($service, $rowState);
+    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('upstream down'))->handle($service, $rowState);
     expect($row->refresh()->attempts)->toBe(1)
         ->and(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeTrue();
 
     $rowState->markQueued($row->refresh());
-    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('Azure down'))->handle($service, $rowState);
+    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('upstream down'))->handle($service, $rowState);
     expect($row->refresh()->attempts)->toBe(2);
 
     // Last re-dispatch still under budget, now failing transiently with a full
@@ -495,7 +495,7 @@ it('bounds total billed runs at MAX_SELF_HEAL_ATTEMPTS across self-heal re-dispa
 });
 
 it('never spends the retry budget while generation is paused, so a pause cannot dead-letter a block', function (): void {
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+    config(['llm.uri' => '', 'llm.api_key' => '']);
     $row = makeRowForRowJobTest();
     $calls = new ArrayObject();
     $service = app(AnalysisService::class);
@@ -513,7 +513,7 @@ it('never spends the retry budget while generation is paused, so a pause cannot 
         ->and($paused->status)->toBe(AnalysisStatus::Pending)
         ->and(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeTrue();
 
-    config(['azure_openai.uri' => 'https://azure.test', 'azure_openai.api_key' => 'key']);
+    config(['llm.uri' => 'https://llm.test', 'llm.api_key' => 'key']);
     $rowState->markQueued($row->refresh());
     fakeSuccessRowJob($row->id)->handle($service, $rowState);
 

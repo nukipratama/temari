@@ -230,9 +230,9 @@ return [
         ],
 
         // Narration runs on its own supervisor: a tool-calling agent takes several
-        // Azure round trips, which does not fit the 60 s the rest of the queue
+        // LLM round trips, which does not fit the 60 s the rest of the queue
         // lives by. The timeout is the outer safety margin and must stay above
-        // `ai.agent.deadline_seconds` plus `azure_openai.timeout` for the
+        // `ai.agent.deadline_seconds` plus `llm.timeout` for the
         // deadline to fire first.
         'supervisor-ai' => [
             'connection' => 'redis',

@@ -23,7 +23,7 @@ class SpendDigestCommand extends Command
         $alerter->spendDigest(
             $rows,
             $usage->dailyCost(),
-            self::ceiling('azure_openai.daily_cost_ceiling_per_user'),
+            self::ceiling('llm.daily_cost_ceiling_per_user'),
             $usage->dailyCost(day: Carbon::yesterday()),
         );
 

@@ -57,7 +57,7 @@ class AnalysisDispatcher
         $row = $this->rowState->upsertRow($subjectType, $subjectId, $type, $discriminator);
         $justCreated = $row->wasRecentlyCreated;
 
-        // Generation paused (AI off / Azure unset / broken / demo seed): stay
+        // Generation paused (AI off / gateway unset / broken / demo seed): stay
         // honest -> a fresh row rests Pending for the empty state, an existing
         // Done keeps its real prose, and ai:self-heal resumes it once generation
         // is back. The spend ceiling is the one pause that degrades instead.

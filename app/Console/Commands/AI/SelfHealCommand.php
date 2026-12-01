@@ -35,10 +35,10 @@ class SelfHealCommand extends Command
         $liftedPauseStartedAt = $alerter->syncPauseState($gate->pauseReason());
 
         // Nothing this run can dispatch would bill while generation is paused
-        // (cost ceiling / AI off / Azure unset) - every request() would no-op -
+        // (cost ceiling / AI off / gateway unset) - every request() would no-op -
         // so skip the per-user queries until it clears.
         if ($gate->generationPaused()) {
-            $this->info('Skipped: AI generation is paused (cost ceiling / AI off / Azure unset).');
+            $this->info('Skipped: AI generation is paused (cost ceiling / AI off / gateway unset).');
 
             return self::SUCCESS;
         }

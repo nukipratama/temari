@@ -135,8 +135,8 @@ export const PAUSE_LABEL: Record<string, string> = {
     suppressed: 'dispatch suppressed',
     kill_switch: 'kill switch off',
     auto_dispatch: 'auto-dispatch off',
-    unconfigured: 'azure not configured',
-    config: 'azure config breaker tripped',
+    unconfigured: 'gateway not configured',
+    config: 'gateway config breaker tripped',
     cost_ceiling: 'tokengate budget spent',
 };
 

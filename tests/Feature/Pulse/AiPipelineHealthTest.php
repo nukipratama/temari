@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Services\AI\GatewayBudgetPause;
-use App\Services\AI\AzureConfigCircuitBreaker;
+use App\Services\AI\LlmConfigCircuitBreaker;
 use App\Models\Activity;
 use App\Livewire\Pulse\AiPipelineHealth;
 use App\Models\AI\Analysis;
@@ -53,7 +53,7 @@ it('shows an alert health badge when an analysis has failed', function (): void 
 });
 
 it('surfaces a recent failed analysis with its error', function (): void {
-    Analysis::factory()->failed('Azure timed out')->create([
+    Analysis::factory()->failed('upstream timed out')->create([
         'subject_type' => Activity::class,
         'subject_id' => 42,
         'analysis_type' => AnalysisType::PostRunSpeech,
@@ -63,7 +63,7 @@ it('surfaces a recent failed analysis with its error', function (): void {
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
         ->assertSee('Activity #42')
-        ->assertSee('Azure timed out');
+        ->assertSee('upstream timed out');
 });
 
 it('shows no dead-letter attention link when nothing is dead-lettered', function (): void {
@@ -122,19 +122,19 @@ it('shows AI generation as paused on a spent tokengate budget', function (): voi
         ->assertSee('paused: tokengate budget spent');
 });
 
-it('shows AI generation as paused when Azure is unconfigured', function (): void {
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+it('shows AI generation as paused when the gateway is unconfigured', function (): void {
+    config(['llm.uri' => '', 'llm.api_key' => '']);
 
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
-        ->assertSee('paused: Azure unconfigured');
+        ->assertSee('paused: gateway unconfigured');
 });
 
 it('shows AI generation as paused when the config circuit breaker is tripped', function (): void {
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'wrong-key']);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'wrong-key']);
 
     // Three consecutive config/auth failures trip the breaker open.
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
@@ -146,7 +146,7 @@ it('shows AI generation as paused when the config circuit breaker is tripped', f
 
 it('stays healthy when one athlete has spent their own ceiling, since nothing shared has stopped', function (): void {
     $user = User::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
 
     // $2.50 spent today by this athlete, over their $1.00.
     TokenUsage::query()->create([
@@ -176,7 +176,7 @@ it('leaves app-wide spend to the tokengate dashboard in Grafana', function (): v
 });
 
 it('measures the heaviest athlete today against the per-athlete ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
 
     $heavy = User::factory()->create();
     $light = User::factory()->create();
@@ -199,7 +199,7 @@ it('measures the heaviest athlete today against the per-athlete ceiling', functi
 });
 
 it('does not count an athlete as capped while their raised ceiling for today still covers their spend', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
     $raised = User::factory()->create();
     app(CeilingOverride::class)->set($raised->id, 5.0);
 
@@ -215,7 +215,7 @@ it('does not count an athlete as capped while their raised ceiling for today sti
 });
 
 it('does not count an athlete whose spend sits exactly on their ceiling, as the gate still lets them through', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 2.5]);
+    config(['llm.daily_cost_ceiling_per_user' => 2.5]);
 
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
@@ -229,7 +229,7 @@ it('does not count an athlete whose spend sits exactly on their ceiling, as the 
 });
 
 it('counts an athlete capped by their ceiling for today even with no configured ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => null]);
+    config(['llm.daily_cost_ceiling_per_user' => null]);
     $limited = User::factory()->create();
     app(CeilingOverride::class)->set($limited->id, 1.0);
 
@@ -244,7 +244,7 @@ it('counts an athlete capped by their ceiling for today even with no configured 
         ->assertSeeHtmlInOrder(['top athlete, no ceiling', '>1</div>', 'athletes capped today']);
 });
 
-it('reports Azure latency percentiles from the usage rows', function (): void {
+it('reports LLM latency percentiles from the usage rows', function (): void {
     foreach ([100, 200, 300, 400, 5000] as $latency) {
         TokenUsage::query()->create([
             'kind' => 'briefing', 'prompt_tokens' => 10, 'completion_tokens' => 10,

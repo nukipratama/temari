@@ -40,7 +40,7 @@ Every call funnels through one chokepoint —
 [`StructuredChatCaller`](../../app/Services/AI/StructuredChatCaller.php). If a code path does
 not reach it, it does not cost money. That is enforced, not merely intended:
 [`LlmCallBoundaryTest`](../../tests/Unit/Architecture/LlmCallBoundaryTest.php) fails the
-structure group if any class outside it builds an OpenAI client, reaches `AzureOpenAIClient`, or
+structure group if any class outside it builds an OpenAI client, reaches `LlmClient`, or
 reaches the `AgentLoop` transport it owns — the three ways a call could be made with no ceiling,
 no breaker and no metering row behind it.
 
@@ -322,7 +322,7 @@ is the one people misremember.
 | stop | row ends up | costs | self-heal resumes it |
 |---|---|---|---|
 | `AiEnabled` off | `Pending` | no | yes |
-| Azure unconfigured | `Pending` (dispatch skipped) | no | yes |
+| Gateway unconfigured | `Pending` (dispatch skipped) | no | yes |
 | config circuit breaker | `Pending` | no | yes |
 | **daily cost ceiling** | **`Done`, rule-based** | no | **no — clears on the clock** |
 
@@ -395,7 +395,7 @@ whole prefix. That single fact drives everything below.
 | `TrendReadNarrator` | 2, or 3 with a race | **8** | 2500 | 0.7 | `trend_read` |
 | `PlanClampVoiceNarrator` | 0 | 1 (plain call) | 200 | 0.7 | `plan_clamp_voice` |
 
-Every kind has an explicit `azure_openai.narrators.*` entry naming its `smart` or `fast` tier, with no
+Every kind has an explicit `llm.narrators.*` entry naming its `smart` or `fast` tier, with no
 default and no env override; an unmapped kind throws ([[narrator-tiers-are-reviewed-config]]).
 
 **Read the step budget as a ceiling, not as consumption.** A one-tool narrator spends about two
@@ -668,7 +668,7 @@ all of them one-offs worth knowing before the day:
   7 days of it narrate automatically on ingest, exactly as a first-time backfill's do, and the rest
   hydrates in full and narrates on demand, one run at a time ([[history-narrates-on-demand]]).
 - **The backfill is staggered, not bursty.** `ai.backfill_stagger_seconds` spaces successive cascades
-  6 minutes apart per user, so a large re-sync spreads over hours rather than firehosing Azure. The
+  6 minutes apart per user, so a large re-sync spreads over hours rather than firehosing the LLM. The
   reserved slot is cached as a Unix timestamp, not a Carbon instance — every serializing cache store
   (redis/database/file) unserializes through `config('cache.serializable_classes')`'s allow-list, which
   Carbon isn't in ([StaggerBackfillAction](app/Actions/AI/StaggerBackfillAction.php)).

@@ -317,7 +317,7 @@ it('writes only allowlisted keys to a private env file, read from the throwaway 
         'APP_KEY' => 'base64:prod-key',
         'REDIS_PASSWORD' => 'redis-secret',
         'STRAVA_CLIENT_SECRET' => 'strava-secret',
-        'AZURE_OPENAI_API_KEY' => 'azure-secret',
+        'LLM_API_KEY' => 'llm-secret',
         'TELEGRAM_BOT_TOKEN' => 'telegram-secret',
         'VAPID_PRIVATE_KEY' => 'vapid-secret',
     ];

@@ -43,7 +43,7 @@ A third case renders the same run for its own owner, so a clean sweep can never 
 
 ## AI: inference, not training
 
-Strava's terms bar using its data to train AI models. Temari sends run stats to Azure OpenAI and renders the text that comes back — inference only, no training or fine-tuning on either side. Because that claim has to be said the same way everywhere it appears, the wording is a single shared constant, [DataUseStatement](app/Support/DataUseStatement.php), rendered today on [Settings](resources/js/pages/Settings/Index.tsx) and available to the terms and privacy pages when they land. See [[ai-pipeline]] for what is actually sent.
+Strava's terms bar using its data to train AI models. Temari sends run stats to an LLM gateway (tokengate, in front of Azure OpenAI) and renders the text that comes back — inference only, no training or fine-tuning on either side. Because that claim has to be said the same way everywhere it appears, the wording is a single shared constant, [DataUseStatement](app/Support/DataUseStatement.php), rendered today on [Settings](resources/js/pages/Settings/Index.tsx) and available to the terms and privacy pages when they land. See [[ai-pipeline]] for what is actually sent.
 
 ## Dated obligations
 

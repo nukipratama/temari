@@ -9,7 +9,7 @@ code_refs:
   - app/Services/AI/AnalysisService.php
   - app/Services/Ops/MaintainerAlerter.php
   - app/Services/AI/TokenUsageReport.php
-  - config/azure_openai.php
+  - config/llm.php
   - resources/js/components/narration/TodayPanel.tsx
 ---
 
@@ -33,7 +33,7 @@ sharing it, and the first signal would be the Azure bill.
 
 ## Decision
 
-**1. A second, app-wide ceiling.** [`daily_cost_ceiling_total`](config/azure_openai.php#L80), env
+**1. A second, app-wide ceiling.** [`daily_cost_ceiling_total`](config/llm.php#L80), env
 `AZURE_OPENAI_DAILY_COST_CEILING_TOTAL`, default **$5.00/day**, `null` to disable. It is today's
 spend across every athlete, the same `ai_token_usages` sum the per-athlete check runs with one
 predicate dropped.

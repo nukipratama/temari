@@ -57,7 +57,7 @@ class RecordTokenUsageAction
                 'created_at' => Carbon::now(),
             ]);
         } catch (Throwable $e) {
-            // Metering must never tank the job after a successful Azure call —
+            // Metering must never tank the job after a successful LLM call —
             // otherwise the retry would double-bill.
             Log::warning('token_usage.record_failed', [
                 'kind' => $kind,

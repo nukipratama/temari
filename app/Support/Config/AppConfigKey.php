@@ -25,7 +25,7 @@ enum AppConfigKey: string
     case AiConfigBreakerThreshold = 'ai.config_breaker.threshold';
     case AiConfigBreakerCooldownSeconds = 'ai.config_breaker.cooldown_seconds';
 
-    // Breaker runtime state — managed by AzureConfigCircuitBreaker, not user-tuned.
+    // Breaker runtime state — managed by LlmConfigCircuitBreaker, not user-tuned.
     case AiConfigBreakerState = 'ai.config_breaker.state';
     case AiConfigBreakerFailures = 'ai.config_breaker.failures';
     case AiConfigBreakerOpenedAt = 'ai.config_breaker.opened_at';

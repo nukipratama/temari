@@ -13,7 +13,7 @@ uses(RefreshDatabase::class);
 
 function failedBlock(int $attempts, int $subjectId): Analysis
 {
-    return Analysis::factory()->failed('Azure timed out')->create([
+    return Analysis::factory()->failed('upstream timed out')->create([
         'subject_type' => Activity::class,
         'subject_id' => $subjectId,
         'analysis_type' => AnalysisType::PostRunSpeech,

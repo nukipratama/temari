@@ -5,7 +5,7 @@ tags: [decision, ai, cost]
 status: accepted
 reviewed: 2026-12-01
 code_refs:
-  - app/Services/AI/AzureFailureMapper.php
+  - app/Services/AI/LlmFailureMapper.php
   - app/Exceptions/AI/GatewayBudgetExceededException.php
   - app/Services/AI/GatewayBudgetPause.php
   - app/Services/AI/Agent/AgentLoop.php
@@ -40,7 +40,7 @@ and dead-lettered.
 
 ## Decision
 
-**1. The refusal is its own failure.** [`AzureFailureMapper::map()`](app/Services/AI/AzureFailureMapper.php)
+**1. The refusal is its own failure.** [`AzureFailureMapper::map()`](app/Services/AI/LlmFailureMapper.php)
 maps an `ErrorException` whose error type is `budget_exceeded` to
 [GatewayBudgetExceededException](app/Exceptions/AI/GatewayBudgetExceededException.php). It matches
 the type, never the message, and the exception is neither transient nor terminal. It never counts

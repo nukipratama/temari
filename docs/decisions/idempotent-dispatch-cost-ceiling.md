@@ -6,7 +6,7 @@ status: accepted
 reviewed: 2026-06-20
 code_refs:
   - app/Services/AI/AnalysisService.php
-  - config/azure_openai.php
+  - config/llm.php
   - app/Models/AI/TokenUsage.php
 ---
 
@@ -30,7 +30,7 @@ We decided dispatch is **idempotent** and **budget-gated**, both enforced in [An
 
 - **Rows are upserted, not duplicated.** Both paths key on `(subject_type, subject_id, analysis_type, discriminator)`: `upsertRow()` uses `firstOrCreate`; `upsertGroupRows()` bulk-inserts a group's missing rows with one `insertOrIgnore` against the same unique index (over the stored `discriminator_key` generated column), then re-reads them and flags them as created by that call.
 - **Dispatch skips rows that don't need it.** Only a freshly created row, or one whose status is `Pending`/`Failed` (`rowNeedsDispatch()`), is queued. A re-run over already-`Done` or in-flight rows enqueues nothing. (Jobs additionally early-exit if the row is already `Done`, so a UI retry racing a Horizon retry can't double-bill.)
-- **A daily USD ceiling caps auto-dispatch.** `autoDispatchEnabled()` is false once `dailyCostCeilingExceeded()` is true — it compares `LlmCostCalculator::dailyCost()` against `azure_openai.daily_cost_ceiling` ([config/azure_openai.php](config/azure_openai.php)) and logs `ai.daily_cost_ceiling_exceeded`. `dailyCost()` sums today's [TokenUsage](app/Models/AI/TokenUsage.php) rows on the `analytics` connection, grouped by deployment so each bills at its own rate.
+- **A daily USD ceiling caps auto-dispatch.** `autoDispatchEnabled()` is false once `dailyCostCeilingExceeded()` is true — it compares `LlmCostCalculator::dailyCost()` against `azure_openai.daily_cost_ceiling` ([config/azure_openai.php](config/llm.php)) and logs `ai.daily_cost_ceiling_exceeded`. `dailyCost()` sums today's [TokenUsage](app/Models/AI/TokenUsage.php) rows on the `analytics` connection, grouped by deployment so each bills at its own rate.
 
 A null ceiling means dispatch is never budget-gated. `autoDispatchEnabled()` also requires the AI feature flag, `ai.auto_dispatch`, and non-empty Azure URI + key — so an unconfigured environment stages rows as `Pending` without dispatching at all.
 

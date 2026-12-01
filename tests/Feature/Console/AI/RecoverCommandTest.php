@@ -77,8 +77,8 @@ it('leaves under-budget Failed blocks for self-heal (only dead-letters are re-ar
 
 it('leaves a dead-lettered run insight block as it is, since the type is never narrated again', function (): void {
     Bus::fake();
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
     $activity = Activity::factory()->for(User::factory()->create())->create();
     $insight = Analysis::factory()->failed()->create([
         'subject_type' => Activity::class,

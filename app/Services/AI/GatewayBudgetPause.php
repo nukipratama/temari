@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Cache;
 /**
  * The app-wide narration pause tokengate's key budget imposes: tripped when the gateway refuses a
  * call because the budget is spent, lifted by ai:self-heal once a probe call is answered. State is
- * durable (app_config), like {@see AzureConfigCircuitBreaker}.
+ * durable (app_config), like {@see LlmConfigCircuitBreaker}.
  */
 class GatewayBudgetPause
 {

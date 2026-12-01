@@ -25,7 +25,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Carbon::setTestNow('2026-09-10 09:00:00');
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
 });
 
 afterEach(function (): void {
@@ -109,7 +109,7 @@ describe('header', function (): void {
     });
 
     it('leaves the ceiling null when none is configured', function (): void {
-        config(['azure_openai.daily_cost_ceiling_per_user' => null]);
+        config(['llm.daily_cost_ceiling_per_user' => null]);
 
         expect(athleteReport()->header(User::factory()->create())['ceiling']['value'])->toBeNull();
     });

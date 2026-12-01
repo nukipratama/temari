@@ -5,8 +5,8 @@ tags: [decision, ai]
 status: accepted
 reviewed: 2026-11-29
 code_refs:
-  - app/Services/AI/AzureOpenAIClient.php
-  - config/azure_openai.php
+  - app/Services/AI/LlmClient.php
+  - config/llm.php
   - compose.prod.yaml
 ---
 
@@ -24,11 +24,11 @@ The owner runs tokengate, a LiteLLM proxy that holds the only Azure OpenAI key, 
 
 temari sends every LLM call to tokengate instead of to Azure.
 
-- **No client change.** LiteLLM serves `/openai/v1/responses` and accepts the `api-key` header, so [AzureOpenAIClient::client()](app/Services/AI/AzureOpenAIClient.php) works unchanged. Only the env values differ: `AZURE_OPENAI_URI` is tokengate, `AZURE_OPENAI_API_KEY` is temari's tokengate key, and deployments are tokengate's aliases `fast` and `smart`.
+- **No client change.** LiteLLM serves `/openai/v1/responses` and accepts the `api-key` header, so [AzureOpenAIClient::client()](app/Services/AI/LlmClient.php) works unchanged. Only the env values differ: `AZURE_OPENAI_URI` is tokengate, `AZURE_OPENAI_API_KEY` is temari's tokengate key, and deployments are tokengate's aliases `fast` and `smart`.
 - **Prod reaches it over a shared Docker network.** The app tier in [compose.prod.yaml](compose.prod.yaml) joins the external `tokengate` network, which tokengate creates and where it exposes only its ingress, and calls `http://tokengate:4000`. tokengate must be up before a temari deploy.
 - **Local dev reaches it over the tailnet**, with the `temari-dev` key. That key is live, so the local `.env` keeps it blank like every other live key: the owner pastes it for a run and blanks it again.
 - **Keys:** service-account keys under a tokengate team `temari`, limited to `smart` and `fast`: `temari-prod` with a $2/day budget and `temari-dev` with $1/day. temari's own ceilings are separate, and the app-wide default ($5/day) sits above tokengate's $2/day, so tokengate's budget binds first unless the prod ceiling is set below it.
-- **Cost:** metering still records the requested name, now `fast` or `smart`, and [config/azure_openai.php](config/azure_openai.php) `prices` carries both aliases at their deployments' rates.
+- **Cost:** metering still records the requested name, now `fast` or `smart`, and [config/azure_openai.php](config/llm.php) `prices` carries both aliases at their deployments' rates.
 
 ## Consequences
 

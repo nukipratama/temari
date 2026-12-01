@@ -25,8 +25,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Bus::fake();
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/');
+    config()->set('llm.api_key', 'fake-key');
 });
 
 /** @param  array<string, mixed>  $detail */
@@ -210,7 +210,7 @@ it('serves the demo even while generation is paused, since it never bills', func
 it('answers a real question rule-based when only the cost ceiling stops it', function (): void {
     $user = User::factory()->create();
     config([
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
+        'llm.daily_cost_ceiling_per_user' => 1.0,
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,
@@ -349,7 +349,7 @@ it('says the run is capped when the thread is read at the cap, and not below it'
 it('refuses at the cap before the cost ceiling could answer rule-based', function (): void {
     $user = User::factory()->create();
     config([
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
+        'llm.daily_cost_ceiling_per_user' => 1.0,
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,
@@ -399,7 +399,7 @@ it('leaves the demo path uncapped', function (): void {
 it('offers the seeds nobody has asked yet as a rule-based answer follow-ups', function (): void {
     $user = User::factory()->create();
     config([
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
+        'llm.daily_cost_ceiling_per_user' => 1.0,
     ]);
     TokenUsage::query()->create([
         'user_id' => $user->id,

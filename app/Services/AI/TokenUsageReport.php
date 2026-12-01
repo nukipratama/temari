@@ -51,7 +51,7 @@ class TokenUsageReport
     public function build(Carbon $from, Carbon $to, ?string $kind, ?string $origin = null): array
     {
         $aggregate = $this->aggregate($from, $to, $kind, $origin);
-        $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
+        $perUserCeiling = config('llm.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
         // `dailyCeiling` is the per-athlete slice times the athlete count: what
         // the bill would reach if every athlete spent theirs.
@@ -420,7 +420,7 @@ class TokenUsageReport
         $served = $this->servedByCounts($from, $to, $demoUserIds);
         $flags = $this->query->flagCounts($from, $to);
         $deadLettered = $this->query->deadLetterCounts();
-        $configCeiling = config('azure_openai.daily_cost_ceiling_per_user');
+        $configCeiling = config('llm.daily_cost_ceiling_per_user');
         assert($configCeiling === null || is_numeric($configCeiling));
 
         foreach ($spend as $userId => $entry) {

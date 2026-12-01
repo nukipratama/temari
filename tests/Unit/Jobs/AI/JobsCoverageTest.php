@@ -238,9 +238,9 @@ it('AnalyzeWeeklyRecapJob throws when snapshot missing', function (): void {
 });
 
 it('AnalyzeWeeklyRecapJob advances the chain to the next Pending week on completion', function (): void {
-    // Auto-dispatch needs configured Azure creds + ai.enabled (default true).
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    // Auto-dispatch needs configured LLM creds + ai.enabled (default true).
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     config()->set('ai.backfill_stagger_seconds', 7);
     Bus::fake();
 
@@ -267,8 +267,8 @@ it('AnalyzeWeeklyRecapJob advances the chain to the next Pending week on complet
 });
 
 it('AnalyzeWeeklyRecapJob does not advance when no later Pending week exists', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     Bus::fake();
 
     $user = User::factory()->create();
@@ -285,8 +285,8 @@ it('AnalyzeWeeklyRecapJob does not advance when no later Pending week exists', f
 
 it('AnalyzeWeeklyRecapJob does not advance into the still-open current week', function (): void {
     Carbon::setTestNow('2026-05-18'); // latest fully-closed week ends 2026-05-17
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     Bus::fake();
 
     $user = User::factory()->create();
@@ -312,8 +312,8 @@ it('AnalyzeWeeklyRecapJob does not advance into the still-open current week', fu
 
 it('AnalyzeMonthlyRecapJob does not advance into the still-open current month', function (): void {
     Carbon::setTestNow('2026-05-18'); // latest fully-closed month is 2026-04
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     Bus::fake();
 
     $user = User::factory()->create();
@@ -380,8 +380,8 @@ it('AnalyzeMonthlyRecapJob fails when discriminator is missing', function (): vo
 });
 
 it('AnalyzeMonthlyRecapJob advances the chain to the next Pending month on completion', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     config()->set('ai.backfill_stagger_seconds', 7);
     Bus::fake();
 
@@ -406,8 +406,8 @@ it('AnalyzeMonthlyRecapJob advances the chain to the next Pending month on compl
 });
 
 it('AnalyzeMonthlyRecapJob does not advance when no later Pending month exists', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake-key');
     Bus::fake();
 
     $user = User::factory()->create();

@@ -34,7 +34,7 @@ class NarrationGate
     public function __construct(
         private readonly AppConfig $config,
         private readonly TokenUsageQuery $usage,
-        private readonly AzureConfigCircuitBreaker $configBreaker,
+        private readonly LlmConfigCircuitBreaker $configBreaker,
         private readonly MaintainerAlerter $alerter,
         private readonly CostCeilingLedger $ceilingLedger,
         private readonly NarrationOrigin $origin,
@@ -99,7 +99,7 @@ class NarrationGate
 
     /**
      * True when nothing may be billed to the LLM for anyone right now: the
-     * gateway budget pause tripped, the AiEnabled kill-switch off, Azure
+     * gateway budget pause tripped, the AiEnabled kill-switch off, gateway
      * unconfigured, or a demo-seed suppression. ai:self-heal early-exits on it, manual triggers are
      * refused on it, and the analyze jobs refuse to bill on it. Rows rest Pending
      * until generation resumes, except under the ceiling, which serves them from
@@ -153,7 +153,7 @@ class NarrationGate
             return 'auto_dispatch';
         }
 
-        if (blank(config('azure_openai.uri')) || blank(config('azure_openai.api_key'))) {
+        if (blank(config('llm.uri')) || blank(config('llm.api_key'))) {
             return 'unconfigured';
         }
 
@@ -212,7 +212,7 @@ class NarrationGate
     public function perUserCeiling(int $userId): ?float
     {
         return $this->ceilingOverride->get($userId)
-            ?? self::configCeiling('azure_openai.daily_cost_ceiling_per_user');
+            ?? self::configCeiling('llm.daily_cost_ceiling_per_user');
     }
 
     /**
@@ -225,7 +225,7 @@ class NarrationGate
      */
     private function replayCapExceeded(): bool
     {
-        $cap = self::configCeiling('azure_openai.replay_daily_cap');
+        $cap = self::configCeiling('llm.replay_daily_cap');
         if ($cap === null) {
             return false;
         }

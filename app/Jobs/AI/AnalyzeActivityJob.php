@@ -180,7 +180,7 @@ class AnalyzeActivityJob extends AnalyzeGroupJob
             throw new UnavailableException("StoryLine for activity {$subject->id} missing");
         }
 
-        $availableWorkerSeconds = $this->remainingWorkerSeconds() - config()->integer('azure_openai.timeout');
+        $availableWorkerSeconds = $this->remainingWorkerSeconds() - config()->integer('llm.timeout');
         if ($availableWorkerSeconds < self::MINIMUM_SPEECH_DEADLINE_SECONDS) {
             $speech = Analysis::query()
                 ->forSubject(Activity::class, $subject->id, AnalysisType::PostRunSpeech)

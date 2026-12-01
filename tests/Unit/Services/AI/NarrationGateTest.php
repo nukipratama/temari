@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\WeeklySnapshot;
-use App\Services\AI\AzureConfigCircuitBreaker;
+use App\Services\AI\LlmConfigCircuitBreaker;
 use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarrationGate;
 use App\Support\Config\AppConfig;
@@ -57,7 +57,7 @@ it('resumes generation once the gateway budget pause lifts', function (): void {
 
 it('never pauses everyone on temari\'s own count of app-wide spend', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1_000.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1_000.0]);
     spend($snap->user_id, 500.00);
 
     expect(narrationGate()->generationPaused())->toBeFalse()
@@ -66,9 +66,9 @@ it('never pauses everyone on temari\'s own count of app-wide spend', function ()
 
 it('pauses generation and reports the config reason when the config breaker is tripped', function (): void {
     // Configured (not blank) so the reason is "config", not "unconfigured".
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'wrong-key']);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'wrong-key']);
 
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
@@ -78,9 +78,9 @@ it('pauses generation and reports the config reason when the config breaker is t
 });
 
 it('resumes generation for free once the config breaker resets (env fixed)', function (): void {
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'fixed-key']);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'fixed-key']);
 
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
@@ -108,24 +108,24 @@ it('names a reason for every stop that pauses generation', function (Closure $st
         fn () => config(['ai.auto_dispatch' => false]),
         'auto_dispatch',
     ],
-    'azure unconfigured' => [
-        fn () => config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']),
+    'gateway unconfigured' => [
+        fn () => config(['llm.uri' => '', 'llm.api_key' => '']),
         'unconfigured',
     ],
 ]);
 
 it('reads the breaker without consuming its half-open probe when only reporting', function (): void {
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
     Carbon::setTestNow(Carbon::now()->addHour());
 
     expect(narrationGate()->pauseReason())->toBeNull()
-        ->and($breaker->state())->toBe(AzureConfigCircuitBreaker::STATE_OPEN);
+        ->and($breaker->state())->toBe(LlmConfigCircuitBreaker::STATE_OPEN);
 
     expect(narrationGate()->generationPaused())->toBeFalse()
-        ->and($breaker->state())->toBe(AzureConfigCircuitBreaker::STATE_HALF_OPEN);
+        ->and($breaker->state())->toBe(LlmConfigCircuitBreaker::STATE_HALF_OPEN);
 
     Carbon::setTestNow();
 });

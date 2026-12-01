@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config(['azure_openai.replay_daily_cap' => 0.50]);
+    config(['llm.replay_daily_cap' => 0.50]);
 });
 
 function replayBlock(User $user): Analysis
@@ -66,7 +66,7 @@ it('refuses at the cap, not past it', function (): void {
 });
 
 it('never reaches a cap that is not configured', function (): void {
-    config(['azure_openai.replay_daily_cap' => null]);
+    config(['llm.replay_daily_cap' => null]);
     replaySpend(9.0);
 
     $action = app(ReplayNarrationAction::class);

@@ -29,8 +29,8 @@ use Mockery\MockInterface;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/');
+    config()->set('llm.api_key', 'fake-key');
 });
 
 /** @param  array{user?: array<string, mixed>, question?: array<string, mixed>}  $attributes */
@@ -201,7 +201,7 @@ it('refuses to bill while generation is paused, and says so on the row', functio
 it('serves the deterministic answer when the daily cost ceiling is the only stop', function (): void {
     $row = questionRow();
     config([
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
+        'llm.daily_cost_ceiling_per_user' => 1.0,
     ]);
     TokenUsage::query()->create([
         'user_id' => $row->user_id,
@@ -233,7 +233,7 @@ it('serves the deterministic answer when tokengate refuses the call for a spent 
 
     new AnswerRunQuestionJob($row->id)->handle(
         app(NarrationGate::class),
-        fakeQuestionNarrator(new GatewayBudgetExceededException('Azure OpenAI call failed: Budget has been exceeded!')),
+        fakeQuestionNarrator(new GatewayBudgetExceededException('LLM call failed: Budget has been exceeded!')),
     );
 
     expect($row->refresh()->status)->toBe(AnalysisStatus::Done)
@@ -260,7 +260,7 @@ it('fails the question on a terminal upstream error without rethrowing', functio
 
     new AnswerRunQuestionJob($row->id)->handle(
         app(NarrationGate::class),
-        fakeQuestionNarrator(new UnavailableException('Azure OpenAI returned non-JSON')),
+        fakeQuestionNarrator(new UnavailableException('LLM returned non-JSON')),
     );
 
     expect($row->refresh()->status)->toBe(AnalysisStatus::Failed)

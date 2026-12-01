@@ -42,7 +42,7 @@
                             paused: kill switch off
                             @break
                         @case('unconfigured')
-                            paused: Azure unconfigured
+                            paused: gateway unconfigured
                             @break
                         @case('config')
                             paused: check API key / base URL
@@ -74,7 +74,7 @@
         </div>
 
         <div class="mb-4">
-            <div class="text-label-micro text-text-3 mb-1">Azure latency, last {{ $this->periodForHumans() }}</div>
+            <div class="text-label-micro text-text-3 mb-1">LLM latency, last {{ $this->periodForHumans() }}</div>
             <div class="grid grid-cols-3 gap-2">
                 @include('livewire.pulse.partials.stat-tile', [
                     'label' => 'p50',
