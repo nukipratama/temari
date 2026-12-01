@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
 use App\Services\AI\Agent\AgentBudget;
@@ -11,6 +12,9 @@ use App\Services\AI\Agent\AgentToolbox;
 use App\Services\AI\AzureCallThrottle;
 use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
+use App\Services\Ops\MaintainerAlerter;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +40,27 @@ function agentLoopWith(array $responses): array
     $breaker->shouldReceive('recordSuccess')->andReturnNull();
     $breaker->shouldReceive('recordFailure')->andReturnNull();
 
-    return [new AgentLoop($azure, $breaker, new AzureCallThrottle()), $client, $breaker];
+    return [agentLoop($azure, $breaker, new AzureCallThrottle()), $client, $breaker];
+}
+
+/**
+ * An AgentLoop whose gateway budget pause reports $alreadyTripped on every refusal, with the
+ * ledger and alerter it would reach on a first trip mocked so the test stays DB-free.
+ */
+function agentLoop(AzureOpenAIClient $azure, AzureConfigCircuitBreaker $breaker, AzureCallThrottle $throttle, ?GatewayBudgetPause $pause = null): AgentLoop
+{
+    if (! $pause instanceof GatewayBudgetPause) {
+        /** @var GatewayBudgetPause&MockInterface $pause */
+        $pause = Mockery::mock(GatewayBudgetPause::class);
+        $pause->shouldReceive('trip')->andReturnFalse();
+    }
+
+    /** @var CostCeilingLedger&MockInterface $ledger */
+    $ledger = Mockery::mock(CostCeilingLedger::class);
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+
+    return new AgentLoop($azure, $breaker, $throttle, $pause, $ledger, $alerter);
 }
 
 /**
@@ -263,7 +287,7 @@ it('blocks on the local throttle before every Azure call', function (): void {
     /** @var AzureCallThrottle&MockInterface $throttle */
     $throttle = Mockery::mock(AzureCallThrottle::class);
     $throttle->shouldReceive('block')->twice();
-    $loop = new AgentLoop($azure, $breaker, $throttle);
+    $loop = agentLoop($azure, $breaker, $throttle);
 
     $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true));
     $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true));
@@ -339,6 +363,31 @@ it('leaves the breaker alone for a transient rate limit', function (): void {
         ->toThrow(TransientUpstreamException::class);
 
     $breaker->shouldNotHaveReceived('recordFailure');
+});
+
+it('trips the gateway budget pause on a budget refusal and throws it as its own type, leaving the breaker alone', function (): void {
+    /** @var GatewayBudgetPause&MockInterface $pause */
+    $pause = Mockery::mock(GatewayBudgetPause::class);
+    $pause->shouldReceive('trip')->once()->andReturnFalse();
+    $client = new ClientFake([gatewayBudgetRefusal()]);
+    /** @var AzureOpenAIClient&MockInterface $azure */
+    $azure = Mockery::mock(AzureOpenAIClient::class);
+    $azure->shouldReceive('client')->andReturn($client);
+    /** @var AzureConfigCircuitBreaker&MockInterface $breaker */
+    $breaker = Mockery::mock(AzureConfigCircuitBreaker::class);
+    $loop = agentLoop($azure, $breaker, new AzureCallThrottle(), $pause);
+
+    expect(fn () => $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
+        ->toThrow(GatewayBudgetExceededException::class);
+
+    $breaker->shouldNotHaveReceived('recordFailure');
+});
+
+it('records no second trip and sends no second alert while the pause is already tripped', function (): void {
+    [$loop] = agentLoopWith([gatewayBudgetRefusal()]);
+
+    expect(fn () => $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
+        ->toThrow(GatewayBudgetExceededException::class);
 });
 
 it('resets the breaker streak on a call that reached Azure', function (): void {
@@ -448,7 +497,7 @@ it('gives up when the wait for a throttle slot is what spends the deadline', fun
     $throttle->shouldReceive('block')->once()->andReturnUsing(function (): void {
         Carbon::setTestNow(Carbon::now()->addSeconds(241));
     });
-    $loop = new AgentLoop($azure, $breaker, $throttle);
+    $loop = agentLoop($azure, $breaker, $throttle);
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 30_000, deadlineSeconds: 240);
 
     expect(fn () => $loop->converse('run_insight', agentLoopPayload(), null, $budget, microtime(true)))

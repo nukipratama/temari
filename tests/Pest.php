@@ -30,7 +30,6 @@ use App\Services\Run\Plan\PlanInputs;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentTool;
 use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Services\AI\AzureOpenAIClient;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\NarrationOrigin;
@@ -258,7 +257,7 @@ function fakeStructuredCaller(ClientFake $client, string $deployment = 'gpt-test
     return new StructuredChatCaller(
         $azure,
         app(RecordTokenUsageAction::class),
-        new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)),
+        app(AgentLoop::class, ['azure' => $azure]),
         app(NarrationOrigin::class),
         app(NarratedAnalysis::class),
     );

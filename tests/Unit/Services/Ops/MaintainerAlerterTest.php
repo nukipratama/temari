@@ -416,36 +416,36 @@ it('a dead-letter after a flush schedules its own new flush instead of being los
     Bus::assertDispatchedTimes(FlushDeadLetterAlertJob::class, 2);
 });
 
-it('totalCeilingReached names the spend, the ceiling and how many athletes degraded', function (): void {
+it('gatewayBudgetSpent says tokengate refused the calls, how many athletes degraded, and that the budget reset resumes it', function (): void {
     $client = fakeTelegram();
     adminWithChat(7003);
 
     $client->shouldReceive('sendMessage')->once()->with(
         7003,
-        'App-wide AI spend passed the daily ceiling: $6.20 of $5.00. 4 athletes are now served rule-based until midnight.',
+        "tokengate refused Temari's AI calls: the key budget is spent. 4 athletes are now served rule-based, and narration resumes when the budget resets.",
     );
 
-    app(MaintainerAlerter::class)->totalCeilingReached(6.2, 5.0, 4);
+    app(MaintainerAlerter::class)->gatewayBudgetSpent(4);
 });
 
-it('totalCeilingReached singularises a lone degraded athlete', function (): void {
+it('gatewayBudgetSpent singularises a lone degraded athlete', function (): void {
     $client = fakeTelegram();
     adminWithChat(7004);
 
     $client->shouldReceive('sendMessage')->once()->with(7004, Mockery::pattern('/1 athlete is now served rule-based/'));
 
-    app(MaintainerAlerter::class)->totalCeilingReached(6.0, 5.0, 1);
+    app(MaintainerAlerter::class)->gatewayBudgetSpent(1);
 });
 
-it('totalCeilingReached pushes once per cooldown, not once per gated dispatch', function (): void {
+it('gatewayBudgetSpent pushes once per cooldown as a backstop to the once-per-trip caller', function (): void {
     $client = fakeTelegram();
     adminWithChat(7005);
 
     $client->shouldReceive('sendMessage')->once();
 
     $alerter = app(MaintainerAlerter::class);
-    $alerter->totalCeilingReached(6.0, 5.0, 2);
-    $alerter->totalCeilingReached(7.5, 5.0, 2);
+    $alerter->gatewayBudgetSpent(2);
+    $alerter->gatewayBudgetSpent(2);
 });
 
 it('userCeilingReached names the athlete, the spend and the slice', function (): void {
@@ -471,38 +471,6 @@ it('userCeilingReached pushes once per athlete per day, not once per gated dispa
     $alerter->userCeilingReached(42, 1.2, 1.0);
     $alerter->userCeilingReached(42, 1.4, 1.0);
     $alerter->userCeilingReached(43, 1.1, 1.0);
-});
-
-it('totalCeilingApproaching warns once the app-wide ceiling is 80 per cent spent', function (): void {
-    $client = fakeTelegram();
-    adminWithChat(7201);
-
-    $client->shouldReceive('sendMessage')->once()->with(
-        7201,
-        'App-wide AI spend is at $4.00 of the $5.00 daily ceiling (80%). Past it every athlete is served rule-based.',
-    );
-
-    app(MaintainerAlerter::class)->totalCeilingApproaching(4.0, 5.0);
-});
-
-it('totalCeilingApproaching stays quiet below the warning threshold', function (): void {
-    $client = fakeTelegram();
-    adminWithChat(7202);
-
-    $client->shouldNotReceive('sendMessage');
-
-    app(MaintainerAlerter::class)->totalCeilingApproaching(3.9, 5.0);
-});
-
-it('totalCeilingApproaching pushes once per cooldown', function (): void {
-    $client = fakeTelegram();
-    adminWithChat(7203);
-
-    $client->shouldReceive('sendMessage')->once();
-
-    $alerter = app(MaintainerAlerter::class);
-    $alerter->totalCeilingApproaching(4.1, 5.0);
-    $alerter->totalCeilingApproaching(4.6, 5.0);
 });
 
 it('stravaBudgetLow warns when under a tenth of the shared 15-minute budget is left', function (): void {
@@ -617,9 +585,9 @@ it('queues the Telegram send instead of calling the client inline', function ():
 
     $client->shouldNotReceive('sendMessage');
 
-    app(MaintainerAlerter::class)->totalCeilingApproaching(4.0, 5.0);
+    app(MaintainerAlerter::class)->gatewayBudgetSpent(3);
 
-    Bus::assertDispatched(fn (SendMaintainerAlertJob $job): bool => str_contains($job->message, '80%'));
+    Bus::assertDispatched(fn (SendMaintainerAlertJob $job): bool => str_contains($job->message, 'key budget is spent'));
 });
 
 it('telegramBotRejected names the status and pushes once per cooldown window', function (): void {
@@ -639,8 +607,8 @@ it('gates the job dispatch itself on the dedupe window, not just the eventual se
     adminWithChat(8002);
 
     $alerter = app(MaintainerAlerter::class);
-    $alerter->totalCeilingApproaching(4.1, 5.0);
-    $alerter->totalCeilingApproaching(4.6, 5.0);
+    $alerter->gatewayBudgetSpent(2);
+    $alerter->gatewayBudgetSpent(3);
 
     // Not zero (the first trigger is not lost) and not two (no duplicate).
     Bus::assertDispatchedTimes(SendMaintainerAlertJob::class, 1);

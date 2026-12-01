@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Services\AI\Agent;
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\UnavailableException;
+use App\Models\User;
 use App\Services\AI\AzureCallThrottle;
 use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Services\AI\AzureFailureMapper;
 use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarratorCallStatus;
+use App\Services\Ops\MaintainerAlerter;
 use Illuminate\Support\Facades\Log;
 use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
@@ -30,6 +35,9 @@ final readonly class AgentLoop
         private AzureOpenAIClient $azure,
         private AzureConfigCircuitBreaker $configBreaker,
         private AzureCallThrottle $throttle,
+        private GatewayBudgetPause $budgetPause,
+        private CostCeilingLedger $ceilingLedger,
+        private MaintainerAlerter $alerter,
     ) {
     }
 
@@ -118,7 +126,8 @@ final readonly class AgentLoop
 
     /**
      * Issue one Responses API request, folding its usage into the budget and mapping any Azure
-     * failure into the caller's transient/terminal exception taxonomy.
+     * failure into the caller's transient/terminal exception taxonomy. A gateway budget refusal
+     * trips the app-wide pause, and the refusal that trips it records the trip and alerts.
      *
      * A run past its wall-clock deadline starts no further request: it gives up terminally here, at
      * a step boundary.
@@ -147,7 +156,14 @@ final readonly class AgentLoop
                 $this->configBreaker->recordFailure();
             }
 
-            throw AzureFailureMapper::map($e);
+            $mapped = AzureFailureMapper::map($e);
+
+            if ($mapped instanceof GatewayBudgetExceededException && $this->budgetPause->trip()) {
+                $this->ceilingLedger->recordTrip();
+                $this->alerter->gatewayBudgetSpent(User::query()->notDemo()->count());
+            }
+
+            throw $mapped;
         }
 
         $this->configBreaker->recordSuccess();

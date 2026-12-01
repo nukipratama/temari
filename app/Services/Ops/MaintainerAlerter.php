@@ -56,6 +56,11 @@ class MaintainerAlerter
 
     private const string TOTAL_CEILING_ALERT_COOLDOWN_CACHE_KEY = 'ai.cost_ceiling.total_alert_cooldown';
 
+    /** Cooldown backing up the once-per-trip gateway budget alert, should the pause trip and lift in quick succession. */
+    private const int GATEWAY_BUDGET_ALERT_COOLDOWN_SECONDS = 3600;
+
+    private const string GATEWAY_BUDGET_ALERT_COOLDOWN_CACHE_KEY = 'ai.gateway_budget.alert_cooldown';
+
     /** Share of the app-wide ceiling that turns today's spend into an early warning. */
     private const float TOTAL_CEILING_WARNING_FRACTION = 0.8;
 
@@ -311,6 +316,22 @@ class MaintainerAlerter
                 $ceiling,
                 $degraded,
             ),
+        );
+    }
+
+    /**
+     * tokengate refused a call because temari's key budget is spent, so every athlete's narration
+     * is served rule-based until the budget resets. Sent by the refusal that trips
+     * {@see \App\Services\AI\GatewayBudgetPause}.
+     */
+    public function gatewayBudgetSpent(int $athletes): void
+    {
+        $degraded = $athletes === 1 ? '1 athlete is' : "{$athletes} athletes are";
+
+        $this->broadcastOnce(
+            self::GATEWAY_BUDGET_ALERT_COOLDOWN_CACHE_KEY,
+            self::GATEWAY_BUDGET_ALERT_COOLDOWN_SECONDS,
+            "tokengate refused Temari's AI calls: the key budget is spent. {$degraded} now served rule-based, and narration resumes when the budget resets.",
         );
     }
 

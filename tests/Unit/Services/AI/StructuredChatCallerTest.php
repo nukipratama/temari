@@ -8,6 +8,10 @@ use OpenAI\Responses\Responses\CreateResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
+use App\Models\User;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
 use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
@@ -15,7 +19,6 @@ use App\Services\AI\Narrators\NarratorContinuity;
 use App\Models\AI\TokenUsage;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentToolbox;
-use App\Services\AI\AzureCallThrottle;
 use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Services\AI\AzureOpenAIClient;
 use App\Services\Ops\MaintainerAlerter;
@@ -250,7 +253,7 @@ it('meters the call against the origin the entry point declared, not the narrato
 
     app(NarrationOrigin::class)->set(AnalysisOrigin::Recovery);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['azure' => $azure]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->origin)->toBe(AnalysisOrigin::Recovery);
@@ -288,7 +291,7 @@ it('meters an undeclared entry point as unattributed rather than guessing', func
     $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
     $azure->shouldReceive('client')->andReturn($client);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['azure' => $azure]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->origin)->toBe(AnalysisOrigin::Unknown);
@@ -300,7 +303,7 @@ it('does not record usage when Azure call fails', function (): void {
     $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
     $azure->shouldReceive('client')->andThrow(new RuntimeException('network down'));
 
-    $caller = new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class));
+    $caller = new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['azure' => $azure]), app(NarrationOrigin::class), app(NarratedAnalysis::class));
 
     expect(fn () => $caller->call('briefing', 'sys', [], 'schema', ['headline']))
         ->toThrow(UnavailableException::class);
@@ -319,7 +322,7 @@ it('routes the per-kind client and records the resolved deployment', function ()
     $azure->shouldReceive('deploymentFor')->with('briefing')->andReturn('gpt-4o-briefing');
     $azure->shouldReceive('client')->andReturn($client);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['azure' => $azure]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->model)->toBe('gpt-4o-briefing');
@@ -961,4 +964,23 @@ it('leaves tool_calls null for a one-shot call that used no tools', function ():
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->tool_calls)->toBeNull();
+});
+
+it('trips the gateway budget pause on the first refusal only, recording the trip and alerting with the non-demo athlete count', function (): void {
+    User::factory()->count(2)->create();
+    User::factory()->demo()->create();
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    $alerter->shouldReceive('gatewayBudgetSpent')->once()->with(2);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $caller = callerWithResponses([gatewayBudgetRefusal(), gatewayBudgetRefusal()]);
+
+    foreach ([1, 2] as $ignored) {
+        expect(fn () => $caller->call('briefing', 'sys', [], 'schema', ['headline']))
+            ->toThrow(GatewayBudgetExceededException::class);
+    }
+
+    expect(app(GatewayBudgetPause::class)->isTripped())->toBeTrue()
+        ->and(app(CostCeilingLedger::class)->today()['trippedAt'])->toBe(app(GatewayBudgetPause::class)->trippedAt())
+        ->and(TokenUsage::query()->count())->toBe(0);
 });
