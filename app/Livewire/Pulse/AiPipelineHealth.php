@@ -62,7 +62,7 @@ class AiPipelineHealth extends Card
             ['label' => 'failed',      'count' => $failed,                                                         'alert' => $failed > 0],
         ];
 
-        $spend = $this->spend();
+        $spend = $this->spend($gate);
         $latency = $this->latency();
         $queue = $this->queueSnapshot();
 
@@ -91,12 +91,12 @@ class AiPipelineHealth extends Card
 
     /**
      * The per-athlete ceiling shown as the heaviest athlete today measured
-     * against it, plus how many athletes hit it. App-wide spend and its budget
-     * live in tokengate and its Grafana dashboard.
+     * against it, plus how many athletes spent past their own ceiling for today.
+     * App-wide spend and its budget live in tokengate and its Grafana dashboard.
      *
      * @return array{topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
-    private function spend(): array
+    private function spend(NarrationGate $gate): array
     {
         $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
@@ -117,9 +117,11 @@ class AiPipelineHealth extends Card
         return [
             'topAthlete' => $perAthlete === [] ? 0.0 : max($perAthlete),
             'perUserCeiling' => $perUserCeiling,
-            'cappedAthletes' => $perUserCeiling === null
-                ? 0
-                : count(array_filter($perAthlete, fn (float $spent): bool => $spent >= $perUserCeiling)),
+            'cappedAthletes' => count(array_filter(
+                $perAthlete,
+                fn (float $spent, int $userId): bool => $spent > ($gate->perUserCeiling($userId) ?? INF),
+                ARRAY_FILTER_USE_BOTH,
+            )),
         ];
     }
 

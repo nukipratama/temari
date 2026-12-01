@@ -9,6 +9,7 @@ use App\Livewire\Pulse\AiPipelineHealth;
 use App\Models\AI\Analysis;
 use App\Models\AI\TokenUsage;
 use App\Models\User;
+use App\Services\AI\CeilingOverride;
 use App\Services\AI\AnalysisType;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
@@ -195,6 +196,52 @@ it('measures the heaviest athlete today against the per-athlete ceiling', functi
         ->assertOk()
         ->assertSeeHtmlInOrder(['top athlete of $1.00', '>1</div>', 'athletes capped today'])
         ->assertDontSee('served rule-based');
+});
+
+it('does not count an athlete as capped while their raised ceiling for today still covers their spend', function (): void {
+    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    $raised = User::factory()->create();
+    app(CeilingOverride::class)->set($raised->id, 5.0);
+
+    TokenUsage::query()->create([
+        'user_id' => $raised->id,
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
+    ]);
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['top athlete of $1.00', '>0</div>', 'athletes capped today']);
+});
+
+it('does not count an athlete whose spend sits exactly on their ceiling, as the gate still lets them through', function (): void {
+    config(['azure_openai.daily_cost_ceiling_per_user' => 2.5]);
+
+    TokenUsage::query()->create([
+        'user_id' => User::factory()->create()->id,
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
+    ]);
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['top athlete of $2.50', '>0</div>', 'athletes capped today']);
+});
+
+it('counts an athlete capped by their ceiling for today even with no configured ceiling', function (): void {
+    config(['azure_openai.daily_cost_ceiling_per_user' => null]);
+    $limited = User::factory()->create();
+    app(CeilingOverride::class)->set($limited->id, 1.0);
+
+    TokenUsage::query()->create([
+        'user_id' => $limited->id,
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
+    ]);
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['top athlete, no ceiling', '>1</div>', 'athletes capped today']);
 });
 
 it('reports Azure latency percentiles from the usage rows', function (): void {
