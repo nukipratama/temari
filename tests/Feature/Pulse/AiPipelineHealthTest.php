@@ -193,8 +193,7 @@ it('measures the heaviest athlete today against the per-athlete ceiling', functi
 
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
-        ->assertSee('top athlete of $1.00')
-        ->assertSeeInOrder(['athletes capped today', '1'])
+        ->assertSeeHtmlInOrder(['top athlete of $1.00', '>1</div>', 'athletes capped today'])
         ->assertDontSee('served rule-based');
 });
 
