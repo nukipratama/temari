@@ -10,7 +10,6 @@ use App\Models\AI\Analysis;
 use App\Models\AI\TokenUsage;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\AnalysisStatus;
-use App\Services\AI\TokenUsageQuery;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Queue\RedisQueue;
@@ -33,7 +32,7 @@ class AiPipelineHealth extends Card
 {
     use SumsPulseTotals;
 
-    public function render(NarrationGate $gate, TokenUsageQuery $usage): Renderable
+    public function render(NarrationGate $gate): Renderable
     {
         $statusCounts = Analysis::query()
             ->selectRaw('status, COUNT(*) as total')
@@ -63,7 +62,7 @@ class AiPipelineHealth extends Card
             ['label' => 'failed',      'count' => $failed,                                                         'alert' => $failed > 0],
         ];
 
-        $spend = $this->spend($usage);
+        $spend = $this->spend();
         $latency = $this->latency();
         $queue = $this->queueSnapshot();
 
@@ -91,14 +90,13 @@ class AiPipelineHealth extends Card
     }
 
     /**
-     * Today's app-wide LLM spend, and the per-athlete ceiling shown as the
-     * heaviest athlete today measured against it (the ceiling binds per
-     * athlete, so the app total never reveals it). The app-wide budget lives
-     * in tokengate.
+     * The per-athlete ceiling shown as the heaviest athlete today measured
+     * against it, plus how many athletes hit it. App-wide spend and its budget
+     * live in tokengate and its Grafana dashboard.
      *
-     * @return array{today: float, topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
+     * @return array{topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
-    private function spend(TokenUsageQuery $usage): array
+    private function spend(): array
     {
         $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
@@ -117,7 +115,6 @@ class AiPipelineHealth extends Card
         }
 
         return [
-            'today' => $usage->dailyCost(),
             'topAthlete' => $perAthlete === [] ? 0.0 : max($perAthlete),
             'perUserCeiling' => $perUserCeiling,
             'cappedAthletes' => $perUserCeiling === null
