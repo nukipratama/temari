@@ -27,8 +27,8 @@ class BurnDown extends Card
         $remaining = $strava->rateLimitRemaining();
 
         $bars = [
-            $this->bar('Strava reads, 15 min', self::STRAVA_15MIN_MAX - $remaining['15min'], (float) self::STRAVA_15MIN_MAX, ''),
-            $this->bar('Strava reads, today', self::STRAVA_DAILY_MAX - $remaining['daily'], (float) self::STRAVA_DAILY_MAX, ''),
+            $this->bar('Strava reads, 15 min', self::STRAVA_15MIN_MAX - $remaining['15min'], self::STRAVA_15MIN_MAX),
+            $this->bar('Strava reads, today', self::STRAVA_DAILY_MAX - $remaining['daily'], self::STRAVA_DAILY_MAX),
         ];
 
         return View::make('livewire.pulse.burn-down', [
@@ -37,29 +37,28 @@ class BurnDown extends Card
             'class' => $this->class,
             'bars' => $bars,
             'severity' => match (true) {
-                collect($bars)->contains(fn (array $bar): bool => $bar['pct'] !== null && $bar['pct'] >= 100) => 'alert',
-                collect($bars)->contains(fn (array $bar): bool => $bar['pct'] !== null && $bar['pct'] >= 80) => 'warn',
+                collect($bars)->contains(fn (array $bar): bool => $bar['pct'] >= 100) => 'alert',
+                collect($bars)->contains(fn (array $bar): bool => $bar['pct'] >= 80) => 'warn',
                 default => 'ok',
             },
         ]);
     }
 
     /**
-     * @return array{label: string, used: string, ceiling: string|null, pct: float|null, width: float, tone: string}
+     * @return array{label: string, used: string, ceiling: string, pct: float, width: float, tone: string}
      */
-    private function bar(string $label, float $used, ?float $ceiling, string $prefix): array
+    private function bar(string $label, int $used, int $ceiling): array
     {
-        $pct = $ceiling === null || $ceiling <= 0.0 ? null : round(($used / $ceiling) * 100, 1);
+        $pct = round(($used / $ceiling) * 100, 1);
 
         return [
             'label' => $label,
-            'used' => $prefix.($prefix === '$' ? number_format($used, 2) : number_format($used)),
-            'ceiling' => $ceiling === null ? null : $prefix.($prefix === '$' ? number_format($ceiling, 2) : number_format($ceiling)),
+            'used' => number_format($used),
+            'ceiling' => number_format($ceiling),
             'pct' => $pct,
             // A sliver of a bar reads as "some" where a hairline reads as none.
-            'width' => $pct === null || $pct <= 0.0 ? 0.0 : min(100.0, max(2.0, $pct)),
+            'width' => $pct <= 0.0 ? 0.0 : min(100.0, max(2.0, $pct)),
             'tone' => match (true) {
-                $pct === null => 'neutral',
                 $pct >= 100 => 'alert',
                 $pct >= 80 => 'warn',
                 default => 'neutral',
