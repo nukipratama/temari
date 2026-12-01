@@ -355,21 +355,19 @@ class MaintainerAlerter
     }
 
     /**
-     * The evening spend digest: what today cost app-wide, what is left against
-     * each ceiling, a line per athlete who spent anything, and yesterday's
+     * The evening spend digest: what today cost app-wide, a line per athlete who
+     * spent anything with what is left of their ceiling, and yesterday's
      * complete spend, including the hours after yesterday's digest. Sent once by
      * {@see \App\Console\Commands\AI\SpendDigestCommand}, so no dedupe of its own.
      *
      * @param  list<array{userId: int, calls: int, tokens: int, cost: float}>  $rows
      */
-    public function spendDigest(array $rows, float $todayCost, ?float $perUserCeiling, ?float $totalCeiling, float $yesterdayCost): void
+    public function spendDigest(array $rows, float $todayCost, ?float $perUserCeiling, float $yesterdayCost): void
     {
         $calls = array_sum(array_column($rows, 'calls'));
         $tokens = array_sum(array_column($rows, 'tokens'));
 
-        $against = $totalCeiling === null ? '' : sprintf(' of $%.2f', $totalCeiling);
-
-        $headline = sprintf('AI spend today: $%.2f%s%s. ', $todayCost, $against, $this->headroom($todayCost, $totalCeiling))
+        $headline = sprintf('AI spend today: $%.2f. ', $todayCost)
             .($rows === []
                 ? 'No athlete spent anything today.'
                 : sprintf('%d calls, %s tokens.', $calls, number_format($tokens)));

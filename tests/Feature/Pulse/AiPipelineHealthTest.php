@@ -153,9 +153,7 @@ it('stays healthy when one athlete has spent their own ceiling, since nothing sh
         ->assertSee('healthy');
 });
 
-it('shows today spend against the app-wide ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-
+it('shows today app-wide spend with no ceiling of its own, since tokengate holds that budget', function (): void {
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
@@ -164,7 +162,8 @@ it('shows today spend against the app-wide ceiling', function (): void {
 
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
-        ->assertSee('app-wide of $5.00')
+        ->assertSee('app-wide today')
+        ->assertDontSee('no ceiling')
         ->assertSee('$2.50');
 });
 

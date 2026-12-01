@@ -4,20 +4,17 @@ declare(strict_types=1);
 
 namespace App\Livewire\Pulse;
 
-use App\Services\AI\TokenUsageQuery;
 use App\Services\Strava\StravaClient;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Support\Facades\View;
 use Laravel\Pulse\Livewire\Card;
 
 /**
- * The two budgets that stop the app when they run out, as bars: today's LLM
- * spend against the app-wide ceiling, and the shared Strava read allocation
- * against its 15-minute and daily buckets. Both are per-client / app-wide, so
- * one bar each is the whole picture.
+ * The shared Strava read allocation as bars against its 15-minute and daily
+ * buckets. The limit is per client app, so one bar each is the whole picture.
+ * LLM spend has no bar here: its app-wide budget lives in tokengate.
  *
- * Not lazy: one grouped scan of today's usage rows plus two rate-limiter reads,
- * so deferring buys nothing.
+ * Not lazy: two rate-limiter reads, so deferring buys nothing.
  */
 class BurnDown extends Card
 {
@@ -25,17 +22,11 @@ class BurnDown extends Card
 
     private const int STRAVA_DAILY_MAX = 2000;
 
-    public function render(TokenUsageQuery $usage, StravaClient $strava): Renderable
+    public function render(StravaClient $strava): Renderable
     {
-        $totalCeiling = config('azure_openai.daily_cost_ceiling_total');
-        assert($totalCeiling === null || is_numeric($totalCeiling));
-        $totalCeiling = $totalCeiling === null ? null : (float) $totalCeiling;
-        $spent = $usage->dailyCost();
-
         $remaining = $strava->rateLimitRemaining();
 
         $bars = [
-            $this->bar('LLM spend today', $spent, $totalCeiling, '$'),
             $this->bar('Strava reads, 15 min', self::STRAVA_15MIN_MAX - $remaining['15min'], (float) self::STRAVA_15MIN_MAX, ''),
             $this->bar('Strava reads, today', self::STRAVA_DAILY_MAX - $remaining['daily'], (float) self::STRAVA_DAILY_MAX, ''),
         ];

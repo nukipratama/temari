@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 
 #[Signature('ai:spend-digest')]
-#[Description("Push today's LLM spend, per athlete and against both ceilings, plus yesterday's final total, to every admin on Telegram")]
+#[Description("Push today's LLM spend, per athlete and against the per-athlete ceiling, plus yesterday's final total, to every admin on Telegram")]
 class SpendDigestCommand extends Command
 {
     public function handle(TokenUsageQuery $usage, MaintainerAlerter $alerter): int
@@ -24,7 +24,6 @@ class SpendDigestCommand extends Command
             $rows,
             $usage->dailyCost(),
             self::ceiling('azure_openai.daily_cost_ceiling_per_user'),
-            self::ceiling('azure_openai.daily_cost_ceiling_total'),
             $usage->dailyCost(day: Carbon::yesterday()),
         );
 
