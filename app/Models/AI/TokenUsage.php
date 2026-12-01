@@ -25,6 +25,7 @@ use Override;
  * @property int $total_tokens
  * @property int $cached_tokens  Subset of prompt_tokens served from the prompt cache.
  * @property int $reasoning_tokens  Subset of completion_tokens spent thinking, billed as output.
+ * @property float $cost_usd  What the gateway reported the run cost, summed over its steps.
  * @property int $steps  Model turns in the run; above 1 whenever the agent loop called tools.
  * @property list<array{tool: string, arguments_summary: string, duration_ms: int}>|null $tool_calls  The run's tool trace, in order; null when it called none.
  * @property string|null $model
@@ -34,7 +35,7 @@ use Override;
  * @property bool $truncated
  * @property Carbon $created_at
  */
-#[Fillable(['user_id', 'analysis_id', 'run_question_id', 'user_name', 'strava_athlete_id', 'kind', 'origin', 'prompt_tokens', 'completion_tokens', 'total_tokens', 'cached_tokens', 'reasoning_tokens', 'steps', 'tool_calls', 'model', 'latency_ms', 'truncated', 'created_at'])]
+#[Fillable(['user_id', 'analysis_id', 'run_question_id', 'user_name', 'strava_athlete_id', 'kind', 'origin', 'prompt_tokens', 'completion_tokens', 'total_tokens', 'cached_tokens', 'reasoning_tokens', 'cost_usd', 'steps', 'tool_calls', 'model', 'latency_ms', 'truncated', 'created_at'])]
 // The analytics schema keeps cost history safe from a `migrate:fresh` of the app DB.
 #[Connection('analytics')]
 #[Table(name: 'ai_token_usages')]
@@ -56,6 +57,7 @@ class TokenUsage extends Model
             'total_tokens' => 'integer',
             'cached_tokens' => 'integer',
             'reasoning_tokens' => 'integer',
+            'cost_usd' => 'float',
             'steps' => 'integer',
             'tool_calls' => 'array',
             'latency_ms' => 'integer',

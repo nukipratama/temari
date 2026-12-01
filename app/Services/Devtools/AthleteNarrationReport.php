@@ -16,7 +16,6 @@ use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisSubjectMap;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\CeilingOverride;
-use App\Services\AI\LlmCostCalculator;
 use App\Services\AI\Narrators\NarrationContent;
 use Illuminate\Support\Carbon;
 
@@ -36,7 +35,6 @@ class AthleteNarrationReport
     public const int AUDIT_LIMIT = 20;
 
     public function __construct(
-        private readonly LlmCostCalculator $costs,
         private readonly CostForecast $forecast,
         private readonly CeilingOverride $override,
         private readonly RecentlyActiveUsers $activeUsers,
@@ -147,8 +145,8 @@ class AthleteNarrationReport
         $rows = TokenUsage::query()->toBase()
             ->where('user_id', $userId)
             ->whereBetween('created_at', [$from->copy()->startOfDay(), $today->copy()->endOfDay()])
-            ->selectRaw('kind, model, DATE(created_at) as day, COUNT(*) as calls, SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, SUM(cached_tokens) as cached')
-            ->groupBy('kind', 'model', 'day')
+            ->selectRaw('kind, DATE(created_at) as day, COUNT(*) as calls, SUM(cost_usd) as cost')
+            ->groupBy('kind', 'day')
             ->get();
 
         $todayString = $today->toDateString();
@@ -159,7 +157,7 @@ class AthleteNarrationReport
         foreach ($rows as $row) {
             $kind = (string) $row->kind;
             $day = (string) $row->day;
-            $cost = $this->costs->costFor((string) $row->model, (int) $row->prompt, (int) $row->completion, (int) $row->cached);
+            $cost = (float) $row->cost;
 
             foreach (['month', $day >= $weekStart ? 'week' : null, $day === $todayString ? 'today' : null] as $bucket) {
                 if ($bucket === null) {
@@ -294,7 +292,7 @@ class AthleteNarrationReport
                 'tool_calls' => [],
                 'origin' => $row->origin->value,
             ];
-            $cost = $this->costs->costFor((string) $row->model, $row->prompt_tokens, $row->completion_tokens, $row->cached_tokens);
+            $cost = $row->cost_usd;
             $out[$id]['cost'] += $cost;
             $out[$id]['last_cost'] = $cost;
             $out[$id]['prompt_tokens'] += $row->prompt_tokens;
@@ -371,15 +369,13 @@ class AthleteNarrationReport
         $rows = TokenUsage::query()->toBase()
             ->where('user_id', $userId)
             ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
-            ->selectRaw('DATE(created_at) as day, model, SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, SUM(cached_tokens) as cached')
-            ->groupBy('day', 'model')
+            ->selectRaw('DATE(created_at) as day, SUM(cost_usd) as cost')
+            ->groupBy('day')
             ->get();
 
         $daily = [];
         foreach ($rows as $row) {
-            $day = (string) $row->day;
-            $daily[$day] = ($daily[$day] ?? 0.0)
-                + $this->costs->costFor((string) $row->model, (int) $row->prompt, (int) $row->completion, (int) $row->cached);
+            $daily[(string) $row->day] = (float) $row->cost;
         }
 
         return $daily;

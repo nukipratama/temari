@@ -8,7 +8,6 @@ import { fmt, formatCost } from '@/pages/Narration/helpers';
 
 const COLUMNS = [
     'deployment',
-    'price in/out /1M',
     'calls',
     'prompt',
     'completion',
@@ -35,11 +34,6 @@ export default function DeploymentTable({
                 <>
                     <Td className="font-medium text-foreground">
                         {row.deployment}
-                    </Td>
-                    <Td className="whitespace-nowrap text-text-2">
-                        {row.inputPer1m === null || row.outputPer1m === null
-                            ? '—'
-                            : `${formatCost(row.inputPer1m, currency)} / ${formatCost(row.outputPer1m, currency)}`}
                     </Td>
                     <Td>{fmt(row.calls)}</Td>
                     <Td>{fmt(row.prompt)}</Td>

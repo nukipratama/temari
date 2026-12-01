@@ -13,8 +13,6 @@ function row(overrides: Partial<DeploymentRow> = {}): DeploymentRow {
         total: 880,
         calls: 3,
         cost: 0.05,
-        inputPer1m: 0.15,
-        outputPer1m: 0.6,
         ...overrides,
     };
 }
@@ -28,73 +26,25 @@ describe('DeploymentTable', () => {
         expect(screen.getByText('$0.05')).toBeInTheDocument();
     });
 
-    it('keeps a min-width floor so the 7-col table scrolls (not clips) on mobile', () => {
+    it('keeps a min-width floor so the 6-col table scrolls (not clips) on mobile', () => {
         render(<DeploymentTable rows={[row()]} currency="USD" />);
 
         expect(screen.getByRole('table').style.minWidth).toBe('640px');
     });
 
-    it('shows the per-deployment input/output rate as a paired cell', () => {
-        render(
-            <DeploymentTable
-                rows={[
-                    row({
-                        deployment: 'nuki-5.2',
-                        inputPer1m: 1.75,
-                        outputPer1m: 14,
-                    }),
-                ]}
-                currency="USD"
-            />,
-        );
+    it('heads the table with the stored cost and no per-1M rate column', () => {
+        render(<DeploymentTable rows={[row()]} currency="USD" />);
 
-        const rateCell = screen
-            .getByText('nuki-5.2')
-            .closest('tr')
-            ?.querySelector('td:nth-child(2)');
-        expect(rateCell?.textContent).toBe('$1.75 / $14.00');
-    });
-
-    it('shows an em dash for a deployment with no configured rate', () => {
-        render(
-            <DeploymentTable
-                rows={[
-                    row({
-                        deployment: 'mystery-deploy',
-                        inputPer1m: null,
-                        outputPer1m: null,
-                    }),
-                ]}
-                currency="USD"
-            />,
-        );
-
-        const rateCell = screen
-            .getByText('mystery-deploy')
-            .closest('tr')
-            ?.querySelector('td:nth-child(2)');
-        expect(rateCell?.textContent).toBe('—');
-    });
-
-    it('shows an em dash when only one side of the rate pair is configured', () => {
-        render(
-            <DeploymentTable
-                rows={[
-                    row({
-                        deployment: 'half-priced',
-                        inputPer1m: 1.75,
-                        outputPer1m: null,
-                    }),
-                ]}
-                currency="USD"
-            />,
-        );
-
-        const rateCell = screen
-            .getByText('half-priced')
-            .closest('tr')
-            ?.querySelector('td:nth-child(2)');
-        expect(rateCell?.textContent).toBe('—');
+        expect(
+            screen.getAllByRole('columnheader').map((th) => th.textContent),
+        ).toEqual([
+            'deployment',
+            'calls',
+            'prompt',
+            'completion',
+            'total',
+            'cost',
+        ]);
     });
 
     it('falls back to the empty state when no deployment billed in the window', () => {

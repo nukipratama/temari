@@ -119,6 +119,7 @@ function fakeAzureResponse(
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     return CreateResponse::from([
         'id' => 'resp_test', 'object' => 'response', 'created_at' => 0, 'status' => $status, 'error' => null,
@@ -138,7 +139,13 @@ function fakeAzureResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
+}
+
+/** Response meta as tokengate sends it: the call's USD cost as a header, or no header for null. */
+function fakeGatewayMeta(?string $reportedCost): MetaInformation
+{
+    return MetaInformation::from($reportedCost === null ? [] : [AgentLoop::COST_HEADER => [$reportedCost]]);
 }
 
 /**
@@ -192,6 +199,7 @@ function fakeAzureToolCallResponse(
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     $output = [];
     foreach ($calls as $index => $call) {
@@ -220,7 +228,7 @@ function fakeAzureToolCallResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
 }
 
 /**
@@ -548,9 +556,8 @@ function breachTheCeilingFor(int $userId): void
 {
     config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
-    spend($userId, 1_000_000);
+    spend($userId, 2.50);
 }
 
 /** Push the app-wide spend to $6.00, over a $5.00 total ceiling, leaving the per-athlete slice untouched. */
@@ -558,18 +565,17 @@ function breachTheTotalCeilingWith(int $userId): void
 {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
     config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 6.00, 'output_per_1m' => 10.00]]]);
 
-    spend($userId, 1_000_000);
+    spend($userId, 6.00);
 }
 
-function spend(int $userId, int $promptTokens, ?AnalysisOrigin $origin = null): void
+function spend(int $userId, float $costUsd, ?AnalysisOrigin $origin = null): void
 {
     TokenUsage::query()->create([
         'user_id' => $userId,
         ...($origin instanceof AnalysisOrigin ? ['origin' => $origin] : []),
-        'kind' => 'briefing', 'prompt_tokens' => $promptTokens, 'completion_tokens' => 0,
-        'total_tokens' => $promptTokens, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => $costUsd, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 }
 

@@ -32,6 +32,10 @@ final class AgentBudget
 
     private int $reasoningTokens = 0;
 
+    private float $costUsd = 0.0;
+
+    private int $unpricedSteps = 0;
+
     /** @var list<array{tool: string, arguments_summary: string, duration_ms: int}> */
     private array $toolCalls = [];
 
@@ -78,7 +82,7 @@ final class AgentBudget
     /**
      * Fold one model turn's usage into the run. `total` is trusted when the provider reports it;
      * `cached` and `reasoning` are subsets of input and output, so they are never added to the
-     * totals.
+     * totals. `$costUsd` is the gateway's reported cost for the turn; null counts the turn as unpriced.
      */
     public function recordStep(
         int $inputTokens,
@@ -86,6 +90,7 @@ final class AgentBudget
         int $totalTokens,
         int $cachedTokens = 0,
         int $reasoningTokens = 0,
+        ?float $costUsd = null,
     ): void {
         $this->steps++;
         $this->inputTokens += $inputTokens;
@@ -93,6 +98,12 @@ final class AgentBudget
         $this->totalTokens += $totalTokens > 0 ? $totalTokens : $inputTokens + $outputTokens;
         $this->cachedTokens += $cachedTokens;
         $this->reasoningTokens += $reasoningTokens;
+
+        if ($costUsd === null) {
+            $this->unpricedSteps++;
+        } else {
+            $this->costUsd += $costUsd;
+        }
     }
 
     /**
@@ -145,6 +156,18 @@ final class AgentBudget
     public function reasoningTokens(): int
     {
         return $this->reasoningTokens;
+    }
+
+    /** USD the gateway reported across the run's priced steps. */
+    public function costUsd(): float
+    {
+        return $this->costUsd;
+    }
+
+    /** Steps whose response carried no cost, so {@see self::costUsd()} under-counts the run. */
+    public function unpricedSteps(): int
+    {
+        return $this->unpricedSteps;
     }
 
     /**

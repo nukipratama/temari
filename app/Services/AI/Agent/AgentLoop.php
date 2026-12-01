@@ -24,6 +24,8 @@ use Throwable;
  */
 final readonly class AgentLoop
 {
+    public const string COST_HEADER = 'x-litellm-response-cost';
+
     public function __construct(
         private AzureOpenAIClient $azure,
         private AzureConfigCircuitBreaker $configBreaker,
@@ -190,19 +192,23 @@ final readonly class AgentLoop
     }
 
     /**
-     * The turn's usage, in the order {@see AgentBudget::recordStep()} takes it. The last two are
-     * breakdowns the provider reports alongside the totals: cached input and reasoning output.
+     * The turn's usage, in the order {@see AgentBudget::recordStep()} takes it. Cached input and
+     * reasoning output are breakdowns the provider reports alongside the totals; the cost is the
+     * gateway's `x-litellm-response-cost` header, null when it is missing or not a number.
      *
-     * @return array{0: int, 1: int, 2: int, 3: int, 4: int} input, output, total, cached, reasoning
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int, 5: float|null} input, output, total, cached, reasoning, cost
      */
     private static function usageOf(CreateResponse $response): array
     {
+        $cost = $response->meta()->custom->toArray()[self::COST_HEADER] ?? null;
+
         return [
             $response->usage->inputTokens ?? 0,
             $response->usage->outputTokens ?? 0,
             $response->usage->totalTokens ?? 0,
             $response->usage->inputTokensDetails->cachedTokens ?? 0,
             $response->usage->outputTokensDetails->reasoningTokens ?? 0,
+            is_numeric($cost) ? (float) $cost : null,
         ];
     }
 

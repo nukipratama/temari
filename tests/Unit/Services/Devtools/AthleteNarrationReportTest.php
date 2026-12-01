@@ -25,11 +25,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Carbon::setTestNow('2026-09-10 09:00:00');
-    // $1/1k prompt tokens, $2/1k completion, so every cost below is exact.
-    config([
-        'azure_openai.prices' => ['gpt-test' => ['input_per_1m' => 1000.0, 'output_per_1m' => 2000.0]],
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-    ]);
+    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
 });
 
 afterEach(function (): void {
@@ -56,7 +52,11 @@ function athleteBlock(User $user, AnalysisType $type = AnalysisType::BriefingMas
     ]);
 }
 
-/** @param array<string, mixed> $attributes */
+/**
+ * A row costing $1/1k prompt tokens plus $2/1k completion, so every cost below is exact.
+ *
+ * @param array<string, mixed> $attributes
+ */
 function usageRow(User $user, ?Analysis $block, Carbon $when, int $prompt = 1000, int $completion = 500, array $attributes = []): TokenUsage
 {
     return TokenUsage::query()->create([
@@ -67,6 +67,7 @@ function usageRow(User $user, ?Analysis $block, Carbon $when, int $prompt = 1000
         'prompt_tokens' => $prompt,
         'completion_tokens' => $completion,
         'total_tokens' => $prompt + $completion,
+        'cost_usd' => ($prompt + 2 * $completion) / 1000,
         'model' => 'gpt-test',
         'latency_ms' => 400,
         'created_at' => $when,

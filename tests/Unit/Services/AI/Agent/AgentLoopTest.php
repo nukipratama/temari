@@ -86,6 +86,33 @@ it('folds the cached and reasoning breakdown of a turn into the budget', functio
     expect($budget->cachedTokens())->toBe(25)->and($budget->reasoningTokens())->toBe(4);
 });
 
+it('folds the gateway-reported cost of every turn into the budget', function (): void {
+    [$loop] = agentLoopWith([
+        fakeAzureToolCallResponse([['name' => 'get_thing']], reportedCost: '2.925e-05'),
+        fakeAzureResponse('{}', reportedCost: '0.0012'),
+    ]);
+    $budget = agentLoopBudget();
+    $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['ok' => true])]);
+
+    $loop->converse('briefing', agentLoopPayload(), $toolbox, $budget, microtime(true));
+
+    expect($budget->costUsd())->toEqualWithDelta(0.00122925, 1e-12)
+        ->and($budget->unpricedSteps())->toBe(0);
+});
+
+it('counts a turn without a numeric cost header as unpriced', function (?string $header): void {
+    [$loop] = agentLoopWith([fakeAzureResponse('{}', reportedCost: $header)]);
+    $budget = agentLoopBudget();
+
+    $loop->converse('briefing', agentLoopPayload(), null, $budget, microtime(true));
+
+    expect($budget->costUsd())->toBe(0.0)
+        ->and($budget->unpricedSteps())->toBe(1);
+})->with([
+    'no header' => [null],
+    'not a number' => ['n/a'],
+]);
+
 it('meters a recorded reasoning-model response carrying cache-write token details', function (): void {
     $recorded = json_decode(<<<'JSON'
         {

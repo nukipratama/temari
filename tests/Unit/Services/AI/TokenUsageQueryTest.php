@@ -34,6 +34,7 @@ function seedQueryUsage(
     ?int $userId = null,
     string $model = 'gpt-4o',
     AnalysisOrigin $origin = AnalysisOrigin::Unknown,
+    float $costUsd = 0.0,
 ): void {
     TokenUsage::query()->create([
         'user_id' => $userId,
@@ -42,6 +43,7 @@ function seedQueryUsage(
         'prompt_tokens' => $prompt,
         'completion_tokens' => $completion,
         'total_tokens' => $prompt + $completion,
+        'cost_usd' => $costUsd,
         'model' => $model,
         'created_at' => $when,
     ]);
@@ -72,8 +74,8 @@ it('narrows the kind and origin rows to the kind and origin asked for', function
 
     expect(tokenUsageQuery()->kindModelRows($from, $to, 'briefing', null)->pluck('kind')->all())->toBe(['briefing'])
         ->and(tokenUsageQuery()->kindModelRows($from, $to, null, 'recovery')->pluck('kind')->all())->toBe(['run-insight'])
-        ->and(tokenUsageQuery()->originModelRows($from, $to, 'briefing', null)->pluck('origin')->all())->toBe(['ingest'])
-        ->and(tokenUsageQuery()->originModelRows($from, $to, null, 'recovery')->pluck('origin')->all())->toBe(['recovery']);
+        ->and(tokenUsageQuery()->originRows($from, $to, 'briefing', null)->pluck('origin')->all())->toBe(['ingest'])
+        ->and(tokenUsageQuery()->originRows($from, $to, null, 'recovery')->pluck('origin')->all())->toBe(['recovery']);
 });
 
 it('lists the distinct kinds and origins present in range, in order', function () use ($range): void {
@@ -98,7 +100,7 @@ it('sums today\'s tokens only, whatever else was billed', function (): void {
         ->and((int) $row->completion)->toBe(50);
 });
 
-it('splits the daily rows by day, kind and model and narrows them to one athlete', function () use ($range): void {
+it('splits the daily rows by day and kind and narrows them to one athlete', function () use ($range): void {
     $alice = User::factory()->create();
     seedQueryUsage('briefing', 100, 50, Carbon::parse('2026-05-10 09:00'), userId: $alice->id);
     seedQueryUsage('run-insight', 100, 50, Carbon::parse('2026-05-10 17:00'));
@@ -106,8 +108,8 @@ it('splits the daily rows by day, kind and model and narrows them to one athlete
 
     [$from, $to] = $range();
 
-    expect(tokenUsageQuery()->dailyKindModelRows($from, $to, null))->toHaveCount(3)
-        ->and(tokenUsageQuery()->dailyKindModelRows($from, $to, $alice->id)->pluck('day')->all())
+    expect(tokenUsageQuery()->dailyKindRows($from, $to, null))->toHaveCount(3)
+        ->and(tokenUsageQuery()->dailyKindRows($from, $to, $alice->id)->pluck('day')->all())
         ->toBe(['2026-05-10', '2026-05-11']);
 });
 
@@ -121,6 +123,32 @@ it('reads athlete spend from the window start and skips calls with no athlete', 
 
     expect($rows)->toHaveCount(1)
         ->and((int) nonNull($rows->first())->user_id)->toBe($alice->id);
+});
+
+it('carries the stored cost summed per group on every grouped read', function () use ($range): void {
+    $alice = User::factory()->create();
+    seedQueryUsage('briefing', 100, 50, Carbon::parse('2026-05-10 09:00'), userId: $alice->id, costUsd: 0.25);
+    seedQueryUsage('briefing', 100, 50, Carbon::parse('2026-05-10 17:00'), userId: $alice->id, costUsd: 0.125);
+
+    [$from, $to] = $range();
+
+    expect((float) nonNull(tokenUsageQuery()->kindModelRows($from, $to, null, null)->first())->cost)->toBe(0.375)
+        ->and((float) nonNull(tokenUsageQuery()->originRows($from, $to, null, null)->first())->cost)->toBe(0.375)
+        ->and((float) nonNull(tokenUsageQuery()->dailyKindRows($from, $to, null)->first())->cost)->toBe(0.375)
+        ->and((float) nonNull(tokenUsageQuery()->athleteSpendRows(Carbon::parse('2026-05-01'))->first())->cost)->toBe(0.375);
+});
+
+it('sums one day\'s stored cost, narrowed to an athlete, an origin or another day', function (): void {
+    $alice = User::factory()->create();
+    seedQueryUsage('briefing', 100, 50, Carbon::today(), userId: $alice->id, costUsd: 1.25);
+    seedQueryUsage('briefing', 100, 50, Carbon::today(), origin: AnalysisOrigin::Replay, costUsd: 0.5);
+    seedQueryUsage('briefing', 100, 50, Carbon::yesterday(), userId: $alice->id, costUsd: 2.0);
+
+    expect(tokenUsageQuery()->dailyCost())->toBe(1.75)
+        ->and(tokenUsageQuery()->dailyCost($alice->id))->toBe(1.25)
+        ->and(tokenUsageQuery()->dailyCost(origin: AnalysisOrigin::Replay))->toBe(0.5)
+        ->and(tokenUsageQuery()->dailyCost(day: Carbon::yesterday()))->toBe(2.0)
+        ->and(tokenUsageQuery()->dailyCost(day: Carbon::today()->subDays(2)))->toBe(0.0);
 });
 
 it('counts every athlete but the demo account', function (): void {

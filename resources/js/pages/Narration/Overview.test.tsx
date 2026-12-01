@@ -49,8 +49,6 @@ const baseProps: NarrationOverviewProps = {
             total: 1400,
             calls: 6,
             cost: 0.42,
-            inputPer1m: 0.15,
-            outputPer1m: 0.6,
         },
     ],
     byOrigin: [

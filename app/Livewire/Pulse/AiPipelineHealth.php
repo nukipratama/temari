@@ -10,7 +10,7 @@ use App\Models\AI\Analysis;
 use App\Models\AI\TokenUsage;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\AnalysisStatus;
-use App\Services\AI\LlmCostCalculator;
+use App\Services\AI\TokenUsageQuery;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Queue\RedisQueue;
@@ -33,7 +33,7 @@ class AiPipelineHealth extends Card
 {
     use SumsPulseTotals;
 
-    public function render(NarrationGate $gate, LlmCostCalculator $cost): Renderable
+    public function render(NarrationGate $gate, TokenUsageQuery $usage): Renderable
     {
         $statusCounts = Analysis::query()
             ->selectRaw('status, COUNT(*) as total')
@@ -63,7 +63,7 @@ class AiPipelineHealth extends Card
             ['label' => 'failed',      'count' => $failed,                                                         'alert' => $failed > 0],
         ];
 
-        $spend = $this->spend($cost);
+        $spend = $this->spend($usage);
         $latency = $this->latency();
         $queue = $this->queueSnapshot();
 
@@ -97,7 +97,7 @@ class AiPipelineHealth extends Card
      *
      * @return array{today: float, totalCeiling: float|null, topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
-    private function spend(LlmCostCalculator $cost): array
+    private function spend(TokenUsageQuery $usage): array
     {
         $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
@@ -108,19 +108,17 @@ class AiPipelineHealth extends Card
         $rows = TokenUsage::query()->toBase()
             ->whereBetween('created_at', [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()])
             ->whereNotNull('user_id')
-            ->selectRaw('user_id, model, SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, SUM(cached_tokens) as cached')
-            ->groupBy('user_id', 'model')
+            ->selectRaw('user_id, SUM(cost_usd) as cost')
+            ->groupBy('user_id')
             ->get();
 
         $perAthlete = [];
         foreach ($rows as $row) {
-            $userId = (int) $row->user_id;
-            $perAthlete[$userId] = ($perAthlete[$userId] ?? 0.0)
-                + $cost->costFor((string) $row->model, (int) $row->prompt, (int) $row->completion, (int) $row->cached);
+            $perAthlete[(int) $row->user_id] = (float) $row->cost;
         }
 
         return [
-            'today' => $cost->dailyCost(),
+            'today' => $usage->dailyCost(),
             'totalCeiling' => $totalCeiling === null ? null : (float) $totalCeiling,
             'topAthlete' => $perAthlete === [] ? 0.0 : max($perAthlete),
             'perUserCeiling' => $perUserCeiling,

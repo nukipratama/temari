@@ -19,11 +19,11 @@ use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\CostCeilingLedger;
-use App\Services\AI\LlmCostCalculator;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\NarrationOrigin;
 use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\AI\ServedBy;
+use App\Services\AI\TokenUsageQuery;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -570,7 +570,7 @@ it('degrades an athlete who has spent nothing once the app-wide ceiling is passe
     );
 
     // Their own slice is untouched: only the app-wide stop above it degrades them.
-    expect(app(LlmCostCalculator::class)->dailyCost($bystander->user_id))->toBe(0.0)
+    expect(app(TokenUsageQuery::class)->dailyCost($bystander->user_id))->toBe(0.0)
         ->and($bystanderRow->status)->toBe(AnalysisStatus::Done)
         ->and($bystanderRow->content)->toBe(
             app(RuleBasedNarrationFiller::class)->fillFor($bystanderRow),
@@ -618,11 +618,10 @@ it('does not degrade a staged row under withoutDispatching', function (): void {
 
 it('still dispatches when today\'s LLM cost is under the daily ceiling', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
 
     TokenUsage::query()->create([
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 
     $snap = WeeklySnapshot::factory()->create();
