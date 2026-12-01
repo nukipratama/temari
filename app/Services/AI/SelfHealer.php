@@ -63,12 +63,14 @@ class SelfHealer
     }
 
     /**
-     * Send one small call through the gateway and lift the budget pause when it is answered.
-     * A refusal leaves the pause tripped (and, already tripped, raises no second alert); any other
-     * failure leaves it tripped too, for the next hourly sweep to try again.
+     * Send one small call through the gateway and lift the budget pause unless tokengate refuses it
+     * again. Any other outcome, a failed decode, a 429, a 5xx, a timeout or a 401/403 included,
+     * means the call got past the budget check; the config breaker gates narration on its own.
      */
     public function probeGatewayBudget(): bool
     {
+        $failure = null;
+
         try {
             $this->caller->call(
                 kind: self::BUDGET_PROBE_KIND,
@@ -81,14 +83,12 @@ class SelfHealer
         } catch (GatewayBudgetExceededException) {
             return false;
         } catch (Throwable $e) {
-            Log::warning('ai.gateway_budget_probe_failed', ['error' => $e->getMessage()]);
-
-            return false;
+            $failure = $e->getMessage();
         }
 
         $trippedAt = $this->budgetPause->trippedAt();
         $this->budgetPause->lift();
-        Log::info('ai.gateway_budget_resumed', ['tripped_at' => $trippedAt]);
+        Log::info('ai.gateway_budget_resumed', ['tripped_at' => $trippedAt, 'probe_failure' => $failure]);
 
         return true;
     }

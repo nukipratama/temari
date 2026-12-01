@@ -129,6 +129,16 @@ it('lifts the pause on the next self-heal when the probe is answered, metering t
         ->and(gatewayBudgetAlerts())->toBe(1);
 });
 
+it('lifts the pause on the next self-heal when the probe is let through but its answer will not decode', function (): void {
+    gatewayAnswering(gatewayBudgetRefusal(), fakeAzureResponse('not json'));
+    runIntoTheSpentBudget(narratedRunAwaitingItsSpeech(), otherAthletesQueuedRecap());
+
+    $this->artisan('ai:self-heal')->assertSuccessful();
+
+    expect(app(GatewayBudgetPause::class)->isTripped())->toBeFalse()
+        ->and(gatewayBudgetAlerts())->toBe(1);
+});
+
 it('stays paused without a second alert when the next self-heal\'s probe is refused too', function (): void {
     gatewayAnswering(gatewayBudgetRefusal(), gatewayBudgetRefusal());
     runIntoTheSpentBudget(narratedRunAwaitingItsSpeech(), otherAthletesQueuedRecap());

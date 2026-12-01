@@ -1,6 +1,6 @@
 ---
 title: tokengate's key budget is the app-wide cap
-description: The app-wide daily ceiling is deleted; a budget refusal from tokengate pauses narration app-wide, serves every block rule-based, alerts once, and lifts when an hourly probe is answered.
+description: The app-wide daily ceiling is deleted; a budget refusal from tokengate pauses narration app-wide, serves every block rule-based, alerts once, and lifts when an hourly probe is not refused.
 tags: [decision, ai, cost]
 status: accepted
 reviewed: 2026-12-01
@@ -75,9 +75,10 @@ caller with nothing to degrade: it records the refusal as that fixture's failure
 ([SelfHealCommand](app/Console/Commands/AI/SelfHealCommand.php)) calls
 [`SelfHealer::probeGatewayBudget()`](app/Services/AI/SelfHealer.php): one `budget_probe` call
 through `StructuredChatCaller`, so it is throttled, metered at its reported cost and breaker-aware.
-An answer lifts the pause and logs `ai.gateway_budget_resumed`. A refusal leaves it tripped, and
-`trip()` returning false keeps it from alerting again. Any other failure leaves it tripped and is
-logged. The pause no longer lifts at midnight, because tokengate resets the budget on its own
+Any outcome but a refusal lifts the pause and logs `ai.gateway_budget_resumed`, with the probe's
+failure, if any, as `probe_failure`: a failed decode, a 429, a 5xx, a timeout or a 401/403 all
+mean tokengate let the call past its budget check, and the config breaker gates narration on its
+own. A refusal leaves it tripped, and `trip()` returning false keeps it from alerting again. The pause no longer lifts at midnight, because tokengate resets the budget on its own
 clock. Blocks already served rule-based are not re-dispatched, as with every ceiling-degraded block
 ([[failed-during-a-pause-retried-once-on-resume]]).
 

@@ -278,7 +278,7 @@ active athlete's block that failed from one sweep before the pause began one mor
 [[failed-during-a-pause-retried-once-on-resume]]. While tokengate's budget pause is the only stop,
 the sweep first sends one `budget_probe` call through
 [`SelfHealer::probeGatewayBudget()`](../../app/Services/AI/SelfHealer.php), metered under the
-recovery origin, and an answered probe lifts the pause
+recovery origin, and any outcome but another refusal lifts the pause
 ([[gateway-budget-is-the-app-wide-cap]]).
 
 ### 5. Return

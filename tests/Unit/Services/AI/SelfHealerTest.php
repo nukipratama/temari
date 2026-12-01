@@ -1133,13 +1133,29 @@ it('stays tripped without a second alert when tokengate refuses the probe too', 
         ->and(app(GatewayBudgetPause::class)->trippedAt())->toBe($trippedAt);
 });
 
-it('stays tripped and logs it when the probe fails for another reason', function (): void {
+it('lifts the pause on any probe outcome but a refusal, since tokengate let the call past its budget check', function (Closure $answer, string $reason): void {
     $log = Log::spy();
-    $healer = probingSelfHealer(new ClientFake([new ErrorException(['message' => 'bad gateway', 'type' => 'server_error'], new Psr7Response(502))]));
+    $healer = probingSelfHealer(new ClientFake([$answer()]));
 
-    expect($healer->probeGatewayBudget())->toBeFalse()
-        ->and(app(GatewayBudgetPause::class)->isTripped())->toBeTrue();
-    $log->shouldHaveReceived('warning')->with('ai.gateway_budget_probe_failed', Mockery::on(
-        fn (array $context): bool => str_contains((string) $context['error'], 'bad gateway'),
+    expect($healer->probeGatewayBudget())->toBeTrue()
+        ->and(app(GatewayBudgetPause::class)->isTripped())->toBeFalse();
+    $log->shouldHaveReceived('info')->with('ai.gateway_budget_resumed', Mockery::on(
+        fn (array $context): bool => str_contains((string) $context['probe_failure'], $reason),
+    ));
+})->with([
+    'an answer that will not decode' => [fn () => fakeAzureResponse('not json'), 'non-JSON'],
+    'a rate limit' => [fn () => new ErrorException(['message' => 'slow down', 'type' => 'rate_limit_exceeded'], new Psr7Response(429)), 'slow down'],
+    'a server error' => [fn () => new ErrorException(['message' => 'bad gateway', 'type' => 'server_error'], new Psr7Response(502)), 'bad gateway'],
+    'a config or auth failure' => [fn () => new ErrorException(['message' => 'unauthorized', 'type' => 'invalid_api_key'], new Psr7Response(401)), 'unauthorized'],
+]);
+
+it('logs no probe failure when the probe is answered cleanly', function (): void {
+    $log = Log::spy();
+    $healer = probingSelfHealer(new ClientFake([fakeAzureResponse('{"ok":"yes"}')]));
+
+    $healer->probeGatewayBudget();
+
+    $log->shouldHaveReceived('info')->with('ai.gateway_budget_resumed', Mockery::on(
+        fn (array $context): bool => $context['probe_failure'] === null,
     ));
 });
