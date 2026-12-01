@@ -110,8 +110,8 @@ export default function FaultStrip({
 
 /**
  * Every open fault, most severe first: a pause blocks generation outright, a
- * spent tokengate budget degrades everyone, then per-athlete caps, dead letters
- * and content-filter trips.
+ * spent tokengate budget degrades everyone (its own tile, not a pause tile),
+ * then per-athlete caps, dead letters and content-filter trips.
  */
 function buildFaults(
     pauseReason: string | null,
@@ -122,7 +122,7 @@ function buildFaults(
 ): Fault[] {
     const faults: Fault[] = [];
 
-    if (pauseReason !== null) {
+    if (pauseReason !== null && pauseReason !== 'cost_ceiling') {
         faults.push({
             key: 'pause',
             head: 'generation paused',

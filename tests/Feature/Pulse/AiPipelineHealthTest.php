@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Models\Activity;
 use App\Livewire\Pulse\AiPipelineHealth;
@@ -110,6 +111,14 @@ it('shows AI generation as paused by the kill-switch', function (): void {
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
         ->assertSee('paused: kill switch off');
+});
+
+it('shows AI generation as paused on a spent tokengate budget', function (): void {
+    app(GatewayBudgetPause::class)->trip();
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSee('paused: tokengate budget spent');
 });
 
 it('shows AI generation as paused when Azure is unconfigured', function (): void {

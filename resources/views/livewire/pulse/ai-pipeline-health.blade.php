@@ -47,6 +47,9 @@
                         @case('config')
                             paused: check API key / base URL
                             @break
+                        @case('cost_ceiling')
+                            paused: tokengate budget spent
+                            @break
                         @default
                             paused: {{ $pauseReason }}
                     @endswitch

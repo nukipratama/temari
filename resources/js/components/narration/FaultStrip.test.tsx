@@ -94,6 +94,17 @@ describe('FaultStrip', () => {
         ).toBeInTheDocument();
     });
 
+    it('leaves a spent tokengate budget to its own tile instead of a pause tile', () => {
+        renderStrip({
+            pauseReason: 'cost_ceiling',
+            budget: { ...BUDGET, gatewayPausedAt: '2026-09-17T14:22:00+07:00' },
+        });
+
+        expect(screen.queryByText('generation paused')).not.toBeInTheDocument();
+        expect(screen.getAllByText('tokengate budget spent')).toHaveLength(1);
+        expect(screen.getByText('1 thing needs you')).toBeInTheDocument();
+    });
+
     it('shows an unmapped pause reason as-is rather than hiding it', () => {
         renderStrip({ pauseReason: 'something_new' });
 

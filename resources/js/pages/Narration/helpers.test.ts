@@ -242,4 +242,8 @@ describe('reason and pause labels', () => {
     it('translates a known pause reason', () => {
         expect(PAUSE_LABEL.kill_switch).toBe('kill switch off');
     });
+
+    it('names the cost-ceiling pause as the spent tokengate budget it now is', () => {
+        expect(PAUSE_LABEL.cost_ceiling).toBe('tokengate budget spent');
+    });
 });
