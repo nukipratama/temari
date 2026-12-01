@@ -91,8 +91,8 @@ class AiPipelineHealth extends Card
 
     /**
      * The per-athlete ceiling shown as the heaviest athlete today measured
-     * against it, plus how many athletes hit it. App-wide spend and its budget
-     * live in tokengate and its Grafana dashboard.
+     * against it, plus how many athletes spent past their own ceiling for today.
+     * App-wide spend and its budget live in tokengate and its Grafana dashboard.
      *
      * @return array{topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
@@ -119,7 +119,7 @@ class AiPipelineHealth extends Card
             'perUserCeiling' => $perUserCeiling,
             'cappedAthletes' => count(array_filter(
                 $perAthlete,
-                fn (float $spent, int $userId): bool => $spent >= ($gate->perUserCeiling($userId) ?? INF),
+                fn (float $spent, int $userId): bool => $spent > ($gate->perUserCeiling($userId) ?? INF),
                 ARRAY_FILTER_USE_BOTH,
             )),
         ];

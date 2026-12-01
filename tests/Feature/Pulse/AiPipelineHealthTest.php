@@ -214,6 +214,20 @@ it('does not count an athlete as capped while their raised ceiling for today sti
         ->assertSeeHtmlInOrder(['top athlete of $1.00', '>0</div>', 'athletes capped today']);
 });
 
+it('does not count an athlete whose spend sits exactly on their ceiling, as the gate still lets them through', function (): void {
+    config(['azure_openai.daily_cost_ceiling_per_user' => 2.5]);
+
+    TokenUsage::query()->create([
+        'user_id' => User::factory()->create()->id,
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => now(),
+    ]);
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['top athlete of $2.50', '>0</div>', 'athletes capped today']);
+});
+
 it('counts an athlete capped by their ceiling for today even with no configured ceiling', function (): void {
     config(['azure_openai.daily_cost_ceiling_per_user' => null]);
     $limited = User::factory()->create();
