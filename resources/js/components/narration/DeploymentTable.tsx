@@ -23,7 +23,7 @@ export default function DeploymentTable({
         <DataTable
             icon={Server}
             title="by deployment"
-            subtitle="Cost per Azure model called."
+            subtitle="Cost per tokengate tier called."
             tone="accent"
             columns={COLUMNS}
             minWidth={640}

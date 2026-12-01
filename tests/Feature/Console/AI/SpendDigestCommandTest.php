@@ -13,7 +13,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->freezeTime();
 
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 1.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 1.0);
 });
 
 /** A row costing $2.50/1M prompt tokens plus $10/1M completion. */

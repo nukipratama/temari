@@ -56,8 +56,8 @@ it('rejects unknown analysis types with 422', function (): void {
 });
 
 it('refuses a run insight trigger on an old run without dispatching or touching its row', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create();
@@ -406,8 +406,8 @@ it('chained post_run_speech resume does not re-bill an already-Done sibling row 
     Carbon::setTestNow('2026-06-17 05:30:00');
     // Enable auto-dispatch so the group invalidation path actually runs; without
     // it dispatchGroup short-circuits and the re-bill bug can't manifest.
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
     $user = User::factory()->create();
 
     // Earliest activity: its post-run speech is Pending but a run-insight sibling
@@ -436,7 +436,7 @@ it('chained post_run_speech resume does not re-bill an already-Done sibling row 
 /**
  * The cooldown key embeds the discriminator, so an unconstrained value would
  * find no existing row, skip the cooldown entirely, and firstOrCreate a fresh
- * row plus a real billed Azure call on every request.
+ * row plus a real billed LLM call on every request.
  */
 it('does not dispatch a billed job for a novel discriminator', function (): void {
     $user = User::factory()->create();
@@ -453,7 +453,7 @@ it('does not dispatch a billed job for a novel discriminator', function (): void
 /**
  * The demo login is public, so its trigger is served from the rule-based filler:
  * the reviewer keeps a working "Reread" and no anonymous visitor can spend
- * Azure tokens.
+ * LLM tokens.
  */
 it('serves the demo account a rule-based narration instead of dispatching a billed job, and stays re-triggerable', function (): void {
     $user = User::factory()->create(['is_demo' => true]);

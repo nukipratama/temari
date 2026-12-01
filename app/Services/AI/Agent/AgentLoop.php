@@ -8,10 +8,10 @@ use App\Exceptions\AI\ContentFilterException;
 use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\User;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
-use App\Services\AI\AzureFailureMapper;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmCallThrottle;
+use App\Services\AI\LlmConfigCircuitBreaker;
+use App\Services\AI\LlmFailureMapper;
+use App\Services\AI\LlmClient;
 use App\Services\AI\CostCeilingLedger;
 use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarratorCallStatus;
@@ -32,9 +32,9 @@ final readonly class AgentLoop
     public const string COST_HEADER = 'x-litellm-response-cost';
 
     public function __construct(
-        private AzureOpenAIClient $azure,
-        private AzureConfigCircuitBreaker $configBreaker,
-        private AzureCallThrottle $throttle,
+        private LlmClient $llm,
+        private LlmConfigCircuitBreaker $configBreaker,
+        private LlmCallThrottle $throttle,
         private GatewayBudgetPause $budgetPause,
         private CostCeilingLedger $ceilingLedger,
         private MaintainerAlerter $alerter,
@@ -125,7 +125,7 @@ final readonly class AgentLoop
     }
 
     /**
-     * Issue one Responses API request, folding its usage into the budget and mapping any Azure
+     * Issue one Responses API request, folding its usage into the budget and mapping any LLM
      * failure into the caller's transient/terminal exception taxonomy. A gateway budget refusal
      * trips the app-wide pause, and the refusal that trips it records the trip and alerts.
      *
@@ -143,7 +143,7 @@ final readonly class AgentLoop
         $this->failIfDeadlinePassed($kind, $budget, $startedAt);
 
         try {
-            $response = $this->azure->client()->responses()->create($payload);
+            $response = $this->llm->client()->responses()->create($payload);
         } catch (Throwable $e) {
             Log::warning('narrator.ai.call', [
                 'kind' => $kind,
@@ -152,11 +152,11 @@ final readonly class AgentLoop
                 'latency_ms' => self::latencyMs($startedAt),
             ]);
 
-            if (AzureFailureMapper::isConfigAuthFailure($e)) {
+            if (LlmFailureMapper::isConfigAuthFailure($e)) {
                 $this->configBreaker->recordFailure();
             }
 
-            $mapped = AzureFailureMapper::map($e);
+            $mapped = LlmFailureMapper::map($e);
 
             if ($mapped instanceof GatewayBudgetExceededException && $this->budgetPause->trip()) {
                 $this->ceilingLedger->recordTrip();
@@ -169,8 +169,8 @@ final readonly class AgentLoop
         $this->configBreaker->recordSuccess();
         $budget->recordStep(...self::usageOf($response));
 
-        if (AzureFailureMapper::isOutputContentFiltered($response)) {
-            throw new ContentFilterException('Azure OpenAI call failed: output filtered by content management policy');
+        if (LlmFailureMapper::isOutputContentFiltered($response)) {
+            throw new ContentFilterException('LLM call failed: output filtered by content management policy');
         }
 
         return $response;
@@ -190,7 +190,7 @@ final readonly class AgentLoop
         ]);
 
         throw new UnavailableException(
-            'Azure OpenAI run gave up at its wall-clock deadline after '.$budget->steps().' steps',
+            'LLM run gave up at its wall-clock deadline after '.$budget->steps().' steps',
         );
     }
 

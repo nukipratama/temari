@@ -168,8 +168,8 @@ describe('NarrationRow', () => {
     });
 
     it('shows the error a failed block carries', () => {
-        renderRow({ status: 'failed', content: null, error: 'Azure down' });
+        renderRow({ status: 'failed', content: null, error: 'upstream down' });
 
-        expect(screen.getByText('Azure down')).toBeInTheDocument();
+        expect(screen.getByText('upstream down')).toBeInTheDocument();
     });
 });

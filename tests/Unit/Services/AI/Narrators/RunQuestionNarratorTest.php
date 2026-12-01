@@ -24,9 +24,9 @@ use OpenAI\Testing\ClientFake;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21');
-    config()->set('azure_openai.api_key', 'fake-key');
-    config()->set('azure_openai.max_completion_tokens', 400);
+    config()->set('llm.uri', 'https://x.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21');
+    config()->set('llm.api_key', 'fake-key');
+    config()->set('llm.max_completion_tokens', 400);
 });
 
 /**
@@ -35,7 +35,7 @@ beforeEach(function (): void {
  */
 function runQuestionNarrator(string|array $responses, ?ClientFake &$client = null): RunQuestionNarrator
 {
-    $client = new ClientFake(is_string($responses) ? [fakeAzureResponse($responses)] : $responses);
+    $client = new ClientFake(is_string($responses) ? [fakeLlmResponse($responses)] : $responses);
 
     return new RunQuestionNarrator(
         fakeStructuredCaller($client),
@@ -90,7 +90,7 @@ it('returns the answer and the follow-ups from the structured payload', function
 
 it('sends the fast tier as the request model', function (): void {
     [$activity, $detail] = runQuestionFixture();
-    $client = new ClientFake([fakeAzureResponse(json_encode(['answer' => 'steady.', 'follow_ups' => []], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['answer' => 'steady.', 'follow_ups' => []], JSON_THROW_ON_ERROR))]);
     $narrator = new RunQuestionNarrator(
         tierRoutedCaller($client),
         app(TrainingLoad::class),
@@ -136,8 +136,8 @@ it('answers a follow-up in the context of the earlier exchange it reads through 
     $followUp = askedAbout($activity, 'why that one?');
 
     $narrator = runQuestionNarrator([
-        fakeAzureToolCallResponse([['name' => 'get_thread', 'arguments' => json_encode(['activity_id' => $otherRun->id], JSON_THROW_ON_ERROR)]]),
-        fakeAzureResponse(json_encode(['answer' => 'km 4 was the climb.', 'follow_ups' => []], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thread', 'arguments' => json_encode(['activity_id' => $otherRun->id], JSON_THROW_ON_ERROR)]]),
+        fakeLlmResponse(json_encode(['answer' => 'km 4 was the climb.', 'follow_ups' => []], JSON_THROW_ON_ERROR)),
     ], $client);
 
     expect($narrator->generate($activity, $detail, $followUp)['answer'])->toBe('km 4 was the climb.');

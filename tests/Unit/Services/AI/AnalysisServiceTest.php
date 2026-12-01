@@ -289,8 +289,8 @@ it('rejects a duplicate row with a NULL discriminator at the DB level', function
 });
 
 it('runs the daily cost aggregate once per scope no matter how many rows one athlete dispatches', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_per_user' => 50.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 50.0]);
 
     $user = User::factory()->create();
     $snaps = WeeklySnapshot::factory()->for($user)->count(4)->create();
@@ -316,7 +316,7 @@ it('runs the daily cost aggregate once per scope no matter how many rows one ath
 });
 
 it('reads each athlete\'s slice once, so a scope touching several does not re-read one of them', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     // Each snapshot brings its own athlete, as a command looping them would.
     $snaps = WeeklySnapshot::factory()->count(4)->create();
@@ -341,7 +341,7 @@ it('reads each athlete\'s slice once, so a scope touching several does not re-re
 });
 
 it('re-reads the ceiling in a fresh scope, so a memo never outlives its request or job', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     $aggregates = 0;
     DB::listen(function (QueryExecuted $query) use (&$aggregates): void {
@@ -388,7 +388,7 @@ it('honours a ceiling that is already breached when the scope starts', function 
 });
 
 it('keeps withoutDispatching suppressing after the memo is already warm', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     $warm = WeeklySnapshot::factory()->create();
     analysisService()->request(
@@ -427,7 +427,7 @@ it('keeps withoutDispatching suppressing after the memo is already warm', functi
 it('spends a replay against the replay cap rather than the athlete slice', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     breachTheCeilingFor($snap->user_id);
-    config(['azure_openai.replay_daily_cap' => 100.0]);
+    config(['llm.replay_daily_cap' => 100.0]);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     $row = analysisService()->request(
@@ -442,8 +442,8 @@ it('spends a replay against the replay cap rather than the athlete slice', funct
 
 it('refuses a replay once today replay spend has reached its cap', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.replay_daily_cap' => 0.50]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.replay_daily_cap' => 0.50]);
     spend($snap->user_id, 0.60, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
@@ -463,8 +463,8 @@ it('refuses a replay once today replay spend has reached its cap', function (): 
 // be tidied away as an inconsistency.
 it('refuses a replay whose spend lands exactly on the cap', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.replay_daily_cap' => 0.50]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.replay_daily_cap' => 0.50]);
     spend($snap->user_id, 0.50, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
@@ -480,7 +480,7 @@ it('refuses a replay whose spend lands exactly on the cap', function (): void {
 it('still stops a replay while the gateway budget pause is tripped', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     tripTheGatewayBudget();
-    config(['azure_openai.replay_daily_cap' => 100.0]);
+    config(['llm.replay_daily_cap' => 100.0]);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     analysisService()->request(

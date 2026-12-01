@@ -65,7 +65,7 @@ it('delegates the sweep to SelfHealer and prints the resumed count', function ()
 });
 
 it('gives a block that failed during a pause one fresh attempt when generation resumes, then dead-letters it again', function (): void {
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'test-key']);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'test-key']);
     Bus::fake();
     $config = app(AppConfig::class);
 

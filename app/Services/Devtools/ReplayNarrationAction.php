@@ -29,7 +29,7 @@ class ReplayNarrationAction
 
     public function cap(): ?float
     {
-        $cap = config('azure_openai.replay_daily_cap');
+        $cap = config('llm.replay_daily_cap');
 
         return is_numeric($cap) ? (float) $cap : null;
     }

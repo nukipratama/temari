@@ -108,11 +108,11 @@ it('markFailed records error message without clearing prior content', function (
         'discriminator' => '2026-05-18',
     ]);
 
-    analysisRowState()->markFailed($row, 'Azure 500');
+    analysisRowState()->markFailed($row, 'upstream 500');
 
     $fresh = nonNull($row->fresh());
     expect($fresh->status)->toBe(AnalysisStatus::Failed)
-        ->and($fresh->error)->toBe('Azure 500')
+        ->and($fresh->error)->toBe('upstream 500')
         ->and($fresh->content)->toBe('prior content');
 });
 
@@ -133,7 +133,7 @@ it('markFailed alerts maintainers exactly at the dead-letter crossing', function
 
     $alerter->shouldReceive('deadLettered')->once();
 
-    $rowState->markFailed($row, 'Azure 500');
+    $rowState->markFailed($row, 'upstream 500');
 });
 
 it('markFailed does not alert while a Failed row is still under the retry budget', function (): void {
@@ -153,7 +153,7 @@ it('markFailed does not alert while a Failed row is still under the retry budget
 
     $alerter->shouldNotReceive('deadLettered');
 
-    $rowState->markFailed($row, 'Azure 500');
+    $rowState->markFailed($row, 'upstream 500');
 });
 
 it('increments attempts atomically from a stale row model', function (): void {

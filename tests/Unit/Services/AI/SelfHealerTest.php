@@ -40,7 +40,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use App\Actions\AI\RecordTokenUsageAction;
 use App\Services\AI\Agent\AgentLoop;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmClient;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\NarrationOrigin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -464,8 +464,8 @@ it('fills a stalled per-activity link older than the backfill depth cap rule-bas
 
 it('resumes or fills a stalled run through its speech alone, minting no run insight row', function (string $startDate, bool $dispatched): void {
     config()->set('ai.backfill_max_age_days', 365);
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
     Bus::fake();
     $user = User::factory()->create(['last_seen_at' => Carbon::now()]);
     $run = pendingActivityChainLink($user, $startDate);
@@ -1102,7 +1102,7 @@ it('resumes both a briefing and a profile-voice row for a long-connected athlete
 
 it('lifts the gateway budget pause when the probe is answered, metering the probe at its reported cost', function (): void {
     $log = Log::spy();
-    $healer = probingSelfHealer(new ClientFake([fakeAzureResponse('{"ok":"yes"}', reportedCost: '0.00002')]));
+    $healer = probingSelfHealer(new ClientFake([fakeLlmResponse('{"ok":"yes"}', reportedCost: '0.00002')]));
 
     expect($healer->probeGatewayBudget())->toBeTrue()
         ->and(app(GatewayBudgetPause::class)->isTripped())->toBeFalse();
@@ -1115,7 +1115,7 @@ it('lifts the gateway budget pause when the probe is answered, metering the prob
 });
 
 it('sends the probe on the fast tier', function (): void {
-    $client = new ClientFake([fakeAzureResponse('{"ok":"yes"}')]);
+    $client = new ClientFake([fakeLlmResponse('{"ok":"yes"}')]);
     app(GatewayBudgetPause::class)->trip();
     $healer = selfHealer(nonDispatchingResumeService(), tierRoutedCaller($client));
 
@@ -1125,7 +1125,7 @@ it('sends the probe on the fast tier', function (): void {
 });
 
 it('sends the probe as one small structured call', function (): void {
-    $client = new ClientFake([fakeAzureResponse('{"ok":"yes"}')]);
+    $client = new ClientFake([fakeLlmResponse('{"ok":"yes"}')]);
     $healer = probingSelfHealer($client);
 
     $healer->probeGatewayBudget();
@@ -1164,7 +1164,7 @@ it('lifts the pause on any probe outcome but a refusal, since tokengate let the 
         fn (array $context): bool => str_contains((string) $context['probe_failure'], $reason),
     ));
 })->with([
-    'an answer that will not decode' => [fn () => fakeAzureResponse('not json'), 'non-JSON'],
+    'an answer that will not decode' => [fn () => fakeLlmResponse('not json'), 'non-JSON'],
     'a rate limit' => [fn () => new ErrorException(['message' => 'slow down', 'type' => 'rate_limit_exceeded'], new Psr7Response(429)), 'slow down'],
     'a server error' => [fn () => new ErrorException(['message' => 'bad gateway', 'type' => 'server_error'], new Psr7Response(502)), 'bad gateway'],
     'a config or auth failure' => [fn () => new ErrorException(['message' => 'unauthorized', 'type' => 'invalid_api_key'], new Psr7Response(401)), 'unauthorized'],
@@ -1189,15 +1189,15 @@ function probingSelfHealerOverHttp(Psr7Response|Throwable $answer): SelfHealer
         ->withBaseUri('https://gateway.test/openai/v1')
         ->withHttpClient(new GuzzleClient(['handler' => HandlerStack::create(new MockHandler([$answer]))]))
         ->make();
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
 
     return selfHealer(nonDispatchingResumeService(), new StructuredChatCaller(
-        $azure,
+        $llm,
         app(RecordTokenUsageAction::class),
-        app(AgentLoop::class, ['azure' => $azure]),
+        app(AgentLoop::class, ['llm' => $llm]),
         app(NarrationOrigin::class),
         app(NarratedAnalysis::class),
     ));
@@ -1218,7 +1218,7 @@ it('reads the probe outcome off the real transporter, lifting only on an answer 
 
 it('logs no probe failure when the probe is answered cleanly', function (): void {
     $log = Log::spy();
-    $healer = probingSelfHealer(new ClientFake([fakeAzureResponse('{"ok":"yes"}')]));
+    $healer = probingSelfHealer(new ClientFake([fakeLlmResponse('{"ok":"yes"}')]));
 
     $healer->probeGatewayBudget();
 

@@ -18,7 +18,7 @@ use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmClient;
 use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\SelfHealer;
 use App\Services\AI\ServedBy;
@@ -34,7 +34,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config([
         'services.telegram.bot_token' => 'test-bot-token',
-        'azure_openai.timeout' => 5,
+        'llm.timeout' => 5,
         'ai.agent.deadline_seconds' => 20,
         'horizon.defaults.supervisor-ai.timeout' => 90,
     ]);
@@ -45,11 +45,11 @@ beforeEach(function (): void {
 function gatewayAnswering(CreateResponse|Throwable ...$responses): void
 {
     $client = new ClientFake($responses);
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
-    app()->instance(AzureOpenAIClient::class, $azure);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    app()->instance(LlmClient::class, $llm);
 }
 
 function narratedRunAwaitingItsSpeech(): Activity
@@ -117,7 +117,7 @@ it('pauses narration on a budget refusal, serving the refused block and other at
 });
 
 it('lifts the pause on the next self-heal when the probe is answered, metering the probe', function (): void {
-    gatewayAnswering(gatewayBudgetRefusal(), fakeAzureResponse('{"ok":"yes"}', reportedCost: '0.00003'));
+    gatewayAnswering(gatewayBudgetRefusal(), fakeLlmResponse('{"ok":"yes"}', reportedCost: '0.00003'));
     runIntoTheSpentBudget(narratedRunAwaitingItsSpeech(), otherAthletesQueuedRecap());
 
     $this->artisan('ai:self-heal')->assertSuccessful();
@@ -130,7 +130,7 @@ it('lifts the pause on the next self-heal when the probe is answered, metering t
 });
 
 it('lifts the pause on the next self-heal when the probe is let through but its answer will not decode', function (): void {
-    gatewayAnswering(gatewayBudgetRefusal(), fakeAzureResponse('not json'));
+    gatewayAnswering(gatewayBudgetRefusal(), fakeLlmResponse('not json'));
     runIntoTheSpentBudget(narratedRunAwaitingItsSpeech(), otherAthletesQueuedRecap());
 
     $this->artisan('ai:self-heal')->assertSuccessful();

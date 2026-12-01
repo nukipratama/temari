@@ -106,7 +106,7 @@ it('builds the post run briefing against a run logged today', function (): void 
 
 it('hands the post run briefing to the eval as a plain headline over its body', function (): void {
     $demo = User::factory()->demo()->create();
-    $client = new ClientFake([fakeAzureResponse(json_encode(['reading' => 'just_ran', 'title' => '8.0 km done as planned.', 'body' => 'Recovery is the rest of the day.', 'session_type' => 'rest'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['reading' => 'just_ran', 'title' => '8.0 km done as planned.', 'body' => 'Recovery is the rest of the day.', 'session_type' => 'rest'], JSON_THROW_ON_ERROR))]);
     app()->instance(StructuredChatCaller::class, fakeStructuredCaller($client));
     $fixtures = collect(app(NarrationEvalFixtures::class)->for($demo, ['briefing_mascot_voice']))->keyBy('name');
 

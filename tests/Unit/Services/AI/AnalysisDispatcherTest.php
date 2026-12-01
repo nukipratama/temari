@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\AI\AzureConfigCircuitBreaker;
+use App\Services\AI\LlmConfigCircuitBreaker;
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
@@ -409,8 +409,8 @@ it('leaves the row Pending when the kill switch, not the budget, stopped generat
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('does not dispatch, and leaves the row Pending rather than degraded, when Azure is unconfigured', function (): void {
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+it('does not dispatch, and leaves the row Pending rather than degraded, when the gateway is unconfigured', function (): void {
+    config(['llm.uri' => '', 'llm.api_key' => '']);
 
     $snap = WeeklySnapshot::factory()->create();
     $row = dispatchAnalysisRow(
@@ -453,8 +453,8 @@ it('degrades only the athlete who spent, and leaves everyone else billing normal
 it('leaves the row Pending when a breached budget sits behind a tripped config breaker', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     breachTheCeilingFor($snap->user_id);
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'wrong-key']);
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'wrong-key']);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
@@ -544,7 +544,7 @@ it('records the trip time and the degraded-fill count for /devtools/narration', 
 
 it('keeps dispatching on any app-wide spend until tokengate refuses the key budget', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
     spend($snap->user_id, 6.00);
 
     $row = dispatchAnalysisRow(
@@ -618,7 +618,7 @@ it('does not degrade a staged row under withoutDispatching', function (): void {
 });
 
 it('still dispatches when today\'s LLM cost is under the daily ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     TokenUsage::query()->create([
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,

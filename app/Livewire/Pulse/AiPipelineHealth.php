@@ -98,7 +98,7 @@ class AiPipelineHealth extends Card
      */
     private function spend(NarrationGate $gate): array
     {
-        $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
+        $perUserCeiling = config('llm.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
         $perUserCeiling = $perUserCeiling === null ? null : (float) $perUserCeiling;
 
@@ -126,7 +126,7 @@ class AiPipelineHealth extends Card
     }
 
     /**
-     * Azure round-trip latency over the card's range, from the `latency_ms` each
+     * LLM round-trip latency over the card's range, from the `latency_ms` each
      * usage row already carries. Percentiles are picked by offset over the
      * ordered rows: MySQL has no PERCENTILE_CONT, and Pulse's own
      * slow_outgoing_requests never sees these calls.

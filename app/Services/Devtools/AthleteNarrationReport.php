@@ -58,7 +58,7 @@ class AthleteNarrationReport
         $daily = $this->dailyCost($athlete->id, $windowStart, $today);
 
         $overridden = $this->override->get($athlete->id);
-        $configured = config('azure_openai.daily_cost_ceiling_per_user');
+        $configured = config('llm.daily_cost_ceiling_per_user');
 
         return [
             'athlete' => [

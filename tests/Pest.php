@@ -29,8 +29,8 @@ use App\Enums\AdaptationReason;
 use App\Services\Run\Plan\PlanInputs;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentTool;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmCallThrottle;
+use App\Services\AI\LlmClient;
 use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\NarrationOrigin;
@@ -75,13 +75,13 @@ pest()->beforeEach(function (): void {
     fake()->seed(crc32($this::class.$this->name()));
     WeeklySnapshotFactory::resetSequence();
     TrendDailySnapshotFactory::resetSequence();
-    $this->app->bind(AzureCallThrottle::class, fn (): AzureCallThrottle => new AzureCallThrottle(function (int $seconds): void {
+    $this->app->bind(LlmCallThrottle::class, fn (): LlmCallThrottle => new LlmCallThrottle(function (int $seconds): void {
     }));
 
     Http::preventStrayRequests();
-    // The local Azure call throttle shares one rate-limit bucket across every
+    // The local LLM call throttle shares one rate-limit bucket across every
     // call; clear it so one test's calls never count against the next.
-    RateLimiter::clear('azure-openai-calls');
+    RateLimiter::clear('llm-calls');
     // Same for the dead-letter alert coalescing window — a test that fakes the
     // queue (so the flush never actually pulls/resets it) must not leave a
     // stale count behind for the next test's dead-letter assertions.
@@ -94,11 +94,11 @@ pest()->beforeEach(function (): void {
     $this->withoutVite();
 
     // openai-php uses Guzzle directly, so Http::preventStrayRequests can't catch it.
-    // Bind a default ClientFake so any unmocked AzureOpenAIClient::client() call
+    // Bind a default ClientFake so any unmocked LlmClient::client() call
     // fails deterministically instead of hitting the network.
-    $this->app->bind(AzureOpenAIClient::class, function (): AzureOpenAIClient {
-        /** @var AzureOpenAIClient&MockInterface $mock */
-        $mock = Mockery::mock(AzureOpenAIClient::class);
+    $this->app->bind(LlmClient::class, function (): LlmClient {
+        /** @var LlmClient&MockInterface $mock */
+        $mock = Mockery::mock(LlmClient::class);
         $mock->shouldReceive('client')->andReturnUsing(fn () => new ClientFake([]));
         $mock->shouldReceive('deploymentFor')->andReturn('test-deployment');
 
@@ -107,13 +107,13 @@ pest()->beforeEach(function (): void {
 })->in('Feature', 'Unit');
 
 /**
- * Build a clean Azure Responses-API result for ClientFake. `from()` is used (not
+ * Build a clean LLM Responses-API result for ClientFake. `from()` is used (not
  * ::fake(), whose recursive merge mangles outputText) so the decoded text is
  * exactly $content.
  *
  * @param  'completed'|'failed'|'in_progress'|'incomplete'  $status
  */
-function fakeAzureResponse(
+function fakeLlmResponse(
     string $content,
     string $status = 'completed',
     ?string $truncateReason = null,
@@ -206,7 +206,7 @@ function fakeAgentTool(string $name, callable $handler): AgentTool
  *
  * @param  list<array{name: string, arguments?: string}>  $calls
  */
-function fakeAzureToolCallResponse(
+function fakeLlmToolCallResponse(
     array $calls,
     int $inputTokens = 10,
     int $outputTokens = 5,
@@ -245,20 +245,20 @@ function fakeAzureToolCallResponse(
 }
 
 /**
- * Wrap a scripted ClientFake in a mocked AzureOpenAIClient + StructuredChatCaller —
+ * Wrap a scripted ClientFake in a mocked LlmClient + StructuredChatCaller —
  * the shared LLM-boundary fake reused across narrator/caller unit tests.
  */
 function fakeStructuredCaller(ClientFake $client): StructuredChatCaller
 {
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
 
     return new StructuredChatCaller(
-        $azure,
+        $llm,
         app(RecordTokenUsageAction::class),
-        app(AgentLoop::class, ['azure' => $azure]),
+        app(AgentLoop::class, ['llm' => $llm]),
         app(NarrationOrigin::class),
         app(NarratedAnalysis::class),
     );
@@ -266,11 +266,11 @@ function fakeStructuredCaller(ClientFake $client): StructuredChatCaller
 
 /**
  * Like {@see fakeStructuredCaller} but resolves the request `model` through the real
- * AzureOpenAIClient::deploymentFor(), so a test sees the tier config/azure_openai.php maps.
+ * LlmClient::deploymentFor(), so a test sees the tier config/llm.php maps.
  */
 function tierRoutedCaller(ClientFake $client): StructuredChatCaller
 {
-    $azure = new class ($client) extends AzureOpenAIClient {
+    $llm = new class ($client) extends LlmClient {
         public function __construct(private readonly ClientFake $fake)
         {
         }
@@ -282,9 +282,9 @@ function tierRoutedCaller(ClientFake $client): StructuredChatCaller
     };
 
     return new StructuredChatCaller(
-        $azure,
+        $llm,
         app(RecordTokenUsageAction::class),
-        app(AgentLoop::class, ['azure' => $azure]),
+        app(AgentLoop::class, ['llm' => $llm]),
         app(NarrationOrigin::class),
         app(NarratedAnalysis::class),
     );
@@ -593,7 +593,7 @@ function cardFacts(
 /** Push ONE athlete's spend to $2.50, over a $1.00 per-athlete ceiling. */
 function breachTheCeilingFor(int $userId): void
 {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
 
     spend($userId, 2.50);
 }
@@ -601,7 +601,7 @@ function breachTheCeilingFor(int $userId): void
 /** Trip the pause tokengate's spent key budget imposes, leaving every athlete's own slice untouched. */
 function tripTheGatewayBudget(): void
 {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     app(GatewayBudgetPause::class)->trip();
 }

@@ -31,7 +31,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
 
     /**
      * Narration runs on its own queue under its own Horizon supervisor: a
-     * tool-calling agent takes several Azure round trips, which does not fit
+     * tool-calling agent takes several LLM round trips, which does not fit
      * the timeout the rest of the queue lives by, and holding a shared worker
      * that long would stall Strava ingest behind it.
      */
@@ -184,7 +184,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
     }
 
     /**
-     * Refuse to bill while generation is paused (cost ceiling / AI off / Azure
+     * Refuse to bill while generation is paused (cost ceiling / AI off / gateway
      * unset). Returns true to tell handle() to stop.
      *
      * The ceiling is asked about the athlete these rows belong to (a group's rows

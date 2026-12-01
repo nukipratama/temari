@@ -273,7 +273,7 @@ class MaintainerAlerter
     /**
      * A token-usage insert failed, or a call came back without its cost. The row
      * is swallowed by {@see \App\Actions\AI\RecordTokenUsageAction} so the
-     * successful Azure call that produced it is never lost, but the per-athlete
+     * successful LLM call that produced it is never lost, but the per-athlete
      * cost ceiling reads spend from that same table, so a broken insert or a
      * missing cost silently under-counts it.
      * `Cache::add()` gates the push to once per cooldown window.
@@ -492,8 +492,8 @@ class MaintainerAlerter
         return match ($reason) {
             'kill_switch' => 'Temari stopped narrating: the AI kill switch is off.',
             'auto_dispatch' => 'Temari stopped narrating: AI_AUTO_DISPATCH is off.',
-            'unconfigured' => 'Temari stopped narrating: Azure OpenAI is unset (URI/API key empty).',
-            'config' => 'Temari stopped narrating: the Azure config looks wrong, check the API key and base URL.',
+            'unconfigured' => 'Temari stopped narrating: the LLM gateway is unset (URI/API key empty).',
+            'config' => 'Temari stopped narrating: the gateway config looks wrong, check the API key and base URL.',
             null => 'Temari is narrating again, the pause is over.',
             default => "Temari stopped narrating: {$reason}.",
         };

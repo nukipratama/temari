@@ -9,15 +9,15 @@ use LogicException;
 use OpenAI;
 use OpenAI\Contracts\ClientContract;
 
-class AzureOpenAIClient
+class LlmClient
 {
     public function client(): ClientContract
     {
-        $endpoint = rtrim(config()->string('azure_openai.uri'), '/');
-        $timeout = config()->integer('azure_openai.timeout');
+        $endpoint = rtrim(config()->string('llm.uri'), '/');
+        $timeout = config()->integer('llm.timeout');
 
         $factory = OpenAI::factory()
-            ->withHttpHeader('api-key', config()->string('azure_openai.api_key'))
+            ->withHttpHeader('api-key', config()->string('llm.api_key'))
             // Azure's OpenAI-compatible v1 GA surface needs no api-version; the
             // deployment is selected by the request body's `model` field.
             ->withHttpHeader('User-Agent', 'Temari/1.0');
@@ -34,10 +34,10 @@ class AzureOpenAIClient
 
     public function deploymentFor(string $kind): string
     {
-        $tier = config("azure_openai.narrators.{$kind}");
+        $tier = config("llm.narrators.{$kind}");
 
         if (! is_string($tier) || $tier === '') {
-            throw new LogicException("No gateway tier is mapped for LLM kind [{$kind}] in config/azure_openai.php.");
+            throw new LogicException("No gateway tier is mapped for LLM kind [{$kind}] in config/llm.php.");
         }
 
         return $tier;

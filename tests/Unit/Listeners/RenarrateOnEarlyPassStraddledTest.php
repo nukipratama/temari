@@ -71,7 +71,7 @@ it('re-requests a straddling row once instead of marking it early', function ():
 
     // No unhydrated backlog exists right now, so isEarlyPassRow() alone would
     // say this row is not early — but its generation started while it was
-    // (e.g. a slow Azure call spanning the moment the drain emptied). The
+    // (e.g. a slow LLM call spanning the moment the drain emptied). The
     // replay that would ever regenerate an early row has already run by now,
     // so this row asks for itself again instead of being left early.
     app(AnalysisRowState::class)->markDone($row, 'Run story.', ServedBy::Llm, startedEarly: true);

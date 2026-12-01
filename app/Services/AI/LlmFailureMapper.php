@@ -17,20 +17,20 @@ use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 /**
- * The Azure failure taxonomy every request is read through: which throwables are
+ * The LLM failure taxonomy every request is read through: which throwables are
  * transient, which are terminal, which are content-filter rejections, which are
  * tokengate's key-budget refusals, and which count as a config/auth misconfiguration.
  */
-final class AzureFailureMapper
+final class LlmFailureMapper
 {
     /**
-     * Classify an Azure OpenAI throwable. Rate-limit (429), server error (5xx),
+     * Classify an LLM call throwable. Rate-limit (429), server error (5xx),
      * and connection/timeout failures are transient and should let the queue
      * retry; everything else is terminal and fails the row.
      */
     public static function map(Throwable $e): Throwable
     {
-        $message = 'Azure OpenAI call failed: '.$e->getMessage();
+        $message = 'LLM call failed: '.$e->getMessage();
 
         if ($e instanceof ErrorException && $e->getErrorType() === 'budget_exceeded') {
             return new GatewayBudgetExceededException($message, previous: $e);
@@ -58,7 +58,7 @@ final class AzureFailureMapper
     }
 
     /**
-     * Whether $e is an Azure *config/auth* failure: a permanent 401/403 (wrong
+     * Whether $e is an LLM *config/auth* failure: a permanent 401/403 (wrong
      * API key / deployment access) or a connection/DNS/timeout failure (wrong
      * base URL/host). These feed the config circuit breaker; a single one is
      * still transient, the breaker's consecutive-failure streak is what
@@ -80,7 +80,7 @@ final class AzureFailureMapper
      */
     public static function isOutputContentFiltered(CreateResponse $response): bool
     {
-        return $response->status === AzureResponseStatus::Incomplete->value
+        return $response->status === LlmResponseStatus::Incomplete->value
             && $response->incompleteDetails?->reason === 'content_filter';
     }
 

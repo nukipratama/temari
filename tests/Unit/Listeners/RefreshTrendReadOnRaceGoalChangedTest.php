@@ -109,7 +109,7 @@ it('leaves the read alone', function (Closure $arrange): void {
 ]);
 
 it('dispatches one trend read job when the athlete revises the race through the race service', function (): void {
-    config(['azure_openai.uri' => 'https://example.test', 'azure_openai.api_key' => 'test-key']);
+    config(['llm.uri' => 'https://example.test', 'llm.api_key' => 'test-key']);
     $user = User::factory()->seenToday()->create();
     RaceGoal::factory()->for($user)->create(['race_date' => '2026-10-11', 'distance_m' => 21_097, 'goal_time_sec' => 7_200]);
     $row = stampedTrendRead($user);

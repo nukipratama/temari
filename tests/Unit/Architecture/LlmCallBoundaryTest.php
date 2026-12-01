@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Services\AI\Agent\AgentLoop;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmClient;
 use App\Services\AI\StructuredChatCaller;
 use Illuminate\Support\Facades\File;
 
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\File;
  *
  * `StructuredChatCaller` is where the cost ceiling, the config breaker, the
  * exception taxonomy and the `ai_token_usages` row live. A class that builds its
- * own OpenAI client, or reaches the transport directly, would bill Azure with
+ * own OpenAI client, or reaches the transport directly, would bill the LLM with
  * none of that — which no ceiling could then see.
  *
  * `AgentLoop` is the transport half of that boundary, not a second entry point:
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\File;
  *
  * In the `structure` group, so it runs in the fast DB-free gate.
  */
-const LLM_FACTORY_OWNER = AzureOpenAIClient::class;
+const LLM_FACTORY_OWNER = LlmClient::class;
 
 const LLM_CLIENT_CALLERS = [
     StructuredChatCaller::class,
@@ -47,8 +47,8 @@ function llmBoundaryViolations(array $sources): array
 
         if ($class !== LLM_FACTORY_OWNER
             && ! in_array($class, LLM_CLIENT_CALLERS, true)
-            && str_contains($contents, 'AzureOpenAIClient')) {
-            $violations[] = "{$class} reaches AzureOpenAIClient directly";
+            && str_contains($contents, 'LlmClient')) {
+            $violations[] = "{$class} reaches LlmClient directly";
         }
 
         if (! in_array($class, LLM_TRANSPORT_CALLERS, true)
@@ -87,12 +87,12 @@ it('funnels every model call through StructuredChatCaller', function (): void {
 it('fails when a class outside the boundary reaches the model', function (): void {
     $sources = [
         'App\\Services\\Run\\SneakyNarrator' => '<?php $client = OpenAI::factory()->make();',
-        'App\\Http\\Controllers\\SneakyController' => '<?php use App\Services\AI\AzureOpenAIClient;',
+        'App\\Http\\Controllers\\SneakyController' => '<?php use App\Services\AI\LlmClient;',
         'App\\Jobs\\SneakyJob' => '<?php use App\Services\AI\Agent\AgentLoop;',
     ];
 
     expect(llmBoundaryViolations($sources))->toBe([
-        'App\Http\Controllers\SneakyController reaches AzureOpenAIClient directly',
+        'App\Http\Controllers\SneakyController reaches LlmClient directly',
         'App\Jobs\SneakyJob reaches AgentLoop, bypassing StructuredChatCaller\'s metering',
         'App\Services\Run\SneakyNarrator builds its own OpenAI client (OpenAI::)',
     ]);

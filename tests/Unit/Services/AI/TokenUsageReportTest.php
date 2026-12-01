@@ -53,7 +53,7 @@ beforeEach(function (): void {
     // can't straddle the Asia/Jakarta midnight boundary and flake the todayCost.
     $this->freezeTime();
 
-    config()->set('azure_openai.daily_cost_ceiling_per_user');
+    config()->set('llm.daily_cost_ceiling_per_user');
 });
 
 function tokenUsageReport(): TokenUsageReport
@@ -165,7 +165,7 @@ it('breaks usage down by deployment with per-deployment cost', function () use (
 });
 
 it('reports total spend against a combined ceiling derived from the per-athlete one', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 5.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 5.0);
     User::factory()->count(3)->create();
     User::factory()->create(['is_demo' => true]); // spends nothing, so it is not counted
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), model: 'gpt-4o'); // 2.50 today
@@ -182,7 +182,7 @@ it('reports total spend against a combined ceiling derived from the per-athlete 
 });
 
 it('reports when tokengate\'s spent budget paused narration alongside the derived combined figure', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 5.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 5.0);
     User::factory()->count(3)->create();
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), model: 'gpt-4o'); // 2.50 today
     app(GatewayBudgetPause::class)->trip();
@@ -479,7 +479,7 @@ it('gives the sparkline one slot per day of the window, silent days included, an
 });
 
 it('marks an athlete capped once today reaches their ceiling, and reads a today-only override in its place', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 2.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 2.0);
     $alice = User::factory()->create();
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), userId: $alice->id); // 2.50
 

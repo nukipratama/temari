@@ -30,7 +30,7 @@ function evalClient(array $voices): ClientFake
         function (string $voice): mixed {
             [$title, $body] = explode("\n\n", $voice, 2);
 
-            return fakeAzureResponse(json_encode(['reading' => 'just_ran', 'title' => $title, 'body' => $body, 'session_type' => 'rest'], JSON_THROW_ON_ERROR));
+            return fakeLlmResponse(json_encode(['reading' => 'just_ran', 'title' => $title, 'body' => $body, 'session_type' => 'rest'], JSON_THROW_ON_ERROR));
         },
         $voices,
     ));
@@ -133,11 +133,11 @@ it('rolls back everything it built', function (): void {
 
 it('rolls back after the model call throws', function (): void {
     $demo = User::factory()->demo()->create();
-    $client = new ClientFake([new RuntimeException('azure down')]);
+    $client = new ClientFake([new RuntimeException('upstream down')]);
     app()->instance(StructuredChatCaller::class, fakeStructuredCaller($client));
 
     $this->artisan('narration:eval', ['--max-calls' => 1, '--kind' => ['briefing_mascot_voice']])
-        ->expectsOutputToContain('azure down')
+        ->expectsOutputToContain('upstream down')
         ->assertFailed();
 
     expect(PlannedSession::query()->where('user_id', $demo->id)->count())->toBe(0)
@@ -183,9 +183,9 @@ it('runs every kind and reports each fixture against the demo history', function
     $json = static fn (array $payload): string => json_encode($payload, JSON_THROW_ON_ERROR);
     $claims = $json(['reading' => 'effort_vs_usual', 'title' => 'a quicker one than usual.', 'body' => 'The pace sat ahead of your normal from the start.', 'claims' => [['anchor' => 'split:1', 'text' => 'km 1 was quicker than your usual.', 'value' => '6:00/km', 'delta' => null]]]);
     $client = new ClientFake([
-        ...array_fill(0, 2, fakeAzureResponse($json(['reading' => 'just_ran', 'title' => '8 km done.', 'body' => "Rest up.\n\nEat well.", 'session_type' => 'rest']))),
-        ...array_fill(0, 3, fakeAzureResponse($claims)),
-        fakeAzureResponse($json(['evidence_primary' => 'consistent mornings', 'evidence_secondary' => 'steady weeks', 'profile_voice' => 'a steady runner.'])),
+        ...array_fill(0, 2, fakeLlmResponse($json(['reading' => 'just_ran', 'title' => '8 km done.', 'body' => "Rest up.\n\nEat well.", 'session_type' => 'rest']))),
+        ...array_fill(0, 3, fakeLlmResponse($claims)),
+        fakeLlmResponse($json(['evidence_primary' => 'consistent mornings', 'evidence_secondary' => 'steady weeks', 'profile_voice' => 'a steady runner.'])),
     ]);
     app()->instance(StructuredChatCaller::class, fakeStructuredCaller($client));
 
