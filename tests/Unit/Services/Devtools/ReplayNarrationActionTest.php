@@ -83,6 +83,7 @@ it('counts only replay spend, not the athlete\'s own narration', function (): vo
         'prompt_tokens' => 900_000,
         'completion_tokens' => 0,
         'total_tokens' => 900_000,
+        'cost_usd' => 900.0,
         'model' => 'gpt-test',
         'created_at' => Carbon::now(),
     ]);
