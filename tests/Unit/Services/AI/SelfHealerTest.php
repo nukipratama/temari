@@ -35,6 +35,14 @@ use OpenAI\Exceptions\TransporterException;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as Psr7Request;
 use GuzzleHttp\Psr7\Response as Psr7Response;
+use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use App\Actions\AI\RecordTokenUsageAction;
+use App\Services\AI\Agent\AgentLoop;
+use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\NarratedAnalysis;
+use App\Services\AI\NarrationOrigin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -1162,6 +1170,41 @@ it('stays tripped when the probe never reaches tokengate, since no answer proves
     $log->shouldHaveReceived('warning')->with('ai.gateway_budget_probe_unreachable', Mockery::any());
     $log->shouldNotHaveReceived('info', ['ai.gateway_budget_resumed', Mockery::any()]);
 });
+
+/** A healer whose probe goes through openai-php's own HTTP transporter, answered by $answer, with the pause tripped. */
+function probingSelfHealerOverHttp(Psr7Response|Throwable $answer): SelfHealer
+{
+    app(GatewayBudgetPause::class)->trip();
+    $client = OpenAI::factory()
+        ->withBaseUri('https://gateway.test/openai/v1')
+        ->withHttpClient(new GuzzleClient(['handler' => HandlerStack::create(new MockHandler([$answer]))]))
+        ->make();
+    /** @var AzureOpenAIClient&MockInterface $azure */
+    $azure = Mockery::mock(AzureOpenAIClient::class);
+    $azure->shouldReceive('client')->andReturn($client);
+    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
+
+    return selfHealer(nonDispatchingResumeService(), new StructuredChatCaller(
+        $azure,
+        app(RecordTokenUsageAction::class),
+        app(AgentLoop::class, ['azure' => $azure]),
+        app(NarrationOrigin::class),
+        app(NarratedAnalysis::class),
+    ));
+}
+
+it('reads the probe outcome off the real transporter, lifting only on an answer that is not a refusal', function (Closure $answer, bool $lifts): void {
+    $healer = probingSelfHealerOverHttp($answer());
+
+    expect($healer->probeGatewayBudget())->toBe($lifts)
+        ->and(app(GatewayBudgetPause::class)->isTripped())->toBe(! $lifts);
+})->with([
+    'connection refused' => [fn () => new ConnectException('Connection refused', new Psr7Request('POST', '/openai/v1/responses')), false],
+    'a budget refusal' => [fn () => new Psr7Response(422, ['Content-Type' => 'application/json'], '{"error":{"message":"Budget has been exceeded!","type":"budget_exceeded","param":null,"code":"422"}}'), false],
+    'a 408 with a JSON error' => [fn () => new Psr7Response(408, ['Content-Type' => 'application/json'], '{"error":{"message":"Request timed out","type":"timeout","param":null,"code":"408"}}'), true],
+    'a 408 with an HTML body' => [fn () => new Psr7Response(408, ['Content-Type' => 'text/html'], '<html>408 Request Timeout</html>'), true],
+    'a 504 with an HTML body' => [fn () => new Psr7Response(504, ['Content-Type' => 'text/html'], '<html>504 Gateway Timeout</html>'), true],
+]);
 
 it('logs no probe failure when the probe is answered cleanly', function (): void {
     $log = Log::spy();
