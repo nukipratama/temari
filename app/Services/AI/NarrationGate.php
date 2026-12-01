@@ -209,7 +209,7 @@ class NarrationGate
      * This athlete's ceiling for today: an operator's today-only override when
      * one is set, otherwise the configured slice.
      */
-    private function perUserCeiling(int $userId): ?float
+    public function perUserCeiling(int $userId): ?float
     {
         return $this->ceilingOverride->get($userId)
             ?? self::configCeiling('azure_openai.daily_cost_ceiling_per_user');
