@@ -16,7 +16,7 @@ code_refs:
 
 > **Fact update, 2026-11-30.** The decision stands. Cost is no longer priced from `azure_openai.prices`, which is gone: each row stores the cost tokengate reports, so going back to direct Azure is no longer env-only; see [[llm-cost-comes-from-the-gateway]].
 
-> **Fact update, 2026-12-01.** The decision stands. tokengate no longer falls back from `smart` to `fast` for temari: both keys carry `disable_fallbacks: true`, so a failed `smart` call fails instead of being served by the cheaper model, and the Gotchas' fallback note no longer applies.
+> **Fact update, 2026-12-01.** The decision stands. tokengate no longer falls back from `smart` to `fast` for temari: both keys carry `disable_fallbacks: true`, so a `smart` call that errors returns the error instead of being served by the cheaper model, and the Gotchas' fallback note covers only earlier rows.
 
 ## Context
 
