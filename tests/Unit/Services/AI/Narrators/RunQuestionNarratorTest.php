@@ -26,7 +26,6 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config()->set('azure_openai.uri', 'https://x.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21');
     config()->set('azure_openai.api_key', 'fake-key');
-    config()->set('azure_openai.deployment', 'x');
     config()->set('azure_openai.max_completion_tokens', 400);
 });
 
@@ -87,6 +86,24 @@ it('returns the answer and the follow-ups from the structured payload', function
         'answer' => 'your heart rate climbed 6 bpm while pace held.',
         'follow_ups' => ['what about km 5?', 'was it the heat?'],
     ]);
+});
+
+it('sends the fast tier as the request model', function (): void {
+    [$activity, $detail] = runQuestionFixture();
+    $client = new ClientFake([fakeAzureResponse(json_encode(['answer' => 'steady.', 'follow_ups' => []], JSON_THROW_ON_ERROR))]);
+    $narrator = new RunQuestionNarrator(
+        tierRoutedCaller($client),
+        app(TrainingLoad::class),
+        app(ResolveRunBaselineAction::class),
+        app(VdotEstimator::class),
+        app(TrainingPaceCalculator::class),
+        app(RelativeEffort::class),
+        app(TrainingBaseline::class),
+    );
+
+    $narrator->generate($activity, $detail, askedAbout($activity));
+
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $params['model'] === 'fast');
 });
 
 it('keeps at most two non-blank follow-ups', function (): void {

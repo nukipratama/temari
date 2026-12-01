@@ -248,12 +248,38 @@ function fakeAzureToolCallResponse(
  * Wrap a scripted ClientFake in a mocked AzureOpenAIClient + StructuredChatCaller —
  * the shared LLM-boundary fake reused across narrator/caller unit tests.
  */
-function fakeStructuredCaller(ClientFake $client, string $deployment = 'gpt-test'): StructuredChatCaller
+function fakeStructuredCaller(ClientFake $client): StructuredChatCaller
 {
     /** @var AzureOpenAIClient&MockInterface $azure */
     $azure = Mockery::mock(AzureOpenAIClient::class);
     $azure->shouldReceive('client')->andReturn($client);
-    $azure->shouldReceive('deploymentFor')->andReturn($deployment);
+    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
+
+    return new StructuredChatCaller(
+        $azure,
+        app(RecordTokenUsageAction::class),
+        app(AgentLoop::class, ['azure' => $azure]),
+        app(NarrationOrigin::class),
+        app(NarratedAnalysis::class),
+    );
+}
+
+/**
+ * Like {@see fakeStructuredCaller} but resolves the request `model` through the real
+ * AzureOpenAIClient::deploymentFor(), so a test sees the tier config/azure_openai.php maps.
+ */
+function tierRoutedCaller(ClientFake $client): StructuredChatCaller
+{
+    $azure = new class ($client) extends AzureOpenAIClient {
+        public function __construct(private readonly ClientFake $fake)
+        {
+        }
+
+        public function client(): ClientFake
+        {
+            return $this->fake;
+        }
+    };
 
     return new StructuredChatCaller(
         $azure,

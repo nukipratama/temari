@@ -2,7 +2,8 @@
 title: Per-narrator Azure OpenAI deployment routing
 description: Each narrator kind picks its Azure deployment via config/env; cheap mini by default, stronger model only for high-value kinds.
 tags: [decision, ai]
-status: accepted
+status: superseded
+superseded_by: narrator-tiers-are-reviewed-config
 reviewed: 2026-06-20
 code_refs:
   - config/azure_openai.php
@@ -12,6 +13,8 @@ code_refs:
 # Per-narrator Azure OpenAI deployment routing
 
 **Status:** Accepted (documented 2026-06-20)
+
+> **Superseded (2026-12-01) by [[narrator-tiers-are-reviewed-config]].** The tier per narrator is reviewed config with no default and no env override.
 
 > **Fact update, 2026-11-29.** The decision stands. Calls now go through the tokengate gateway, so the deployment values are its aliases `fast` (the mini) and `smart` (the stronger model); see [[llm-calls-go-through-tokengate]].
 

@@ -11,7 +11,6 @@ beforeEach(function (): void {
     config()->set('azure_openai.api_key', 'fake');
     config()->set('azure_openai.timeout', 8);
     config()->set('azure_openai.uri', 'https://my-res.openai.azure.com');
-    config()->set('azure_openai.deployment', 'gpt-default');
 });
 
 // ── client() ─────────────────────────────────────────────────────────────
@@ -48,23 +47,22 @@ it('targets the v1 GA surface with no api-version query parameter', function ():
         ->and($queryParams->toArray())->not->toHaveKey('api-version');
 });
 
-// ── deploymentFor(): per-narrator override vs general fallback ────────────
+// ── deploymentFor(): the tier mapped to the kind, never a fallback ────────
 
-it('prefers the per-kind override over the general deployment', function (): void {
-    config()->set('azure_openai.deployment', 'gpt-general');
-    config()->set('azure_openai.narrators.briefing', 'gpt-4o');
+it('returns the tier mapped to the kind', function (string $tier): void {
+    config()->set('azure_openai.narrators.briefing', $tier);
 
-    expect(new AzureOpenAIClient()->deploymentFor('briefing'))->toBe('gpt-4o');
+    expect(new AzureOpenAIClient()->deploymentFor('briefing'))->toBe($tier);
+})->with(['smart', 'fast']);
+
+it('throws naming the kind when it has no tier', function (): void {
+    expect(fn (): string => new AzureOpenAIClient()->deploymentFor('no-such-kind'))
+        ->toThrow(LogicException::class, 'no-such-kind');
 });
 
-it('falls back to the general deployment when the override is empty', function (): void {
-    config()->set('azure_openai.deployment', 'gpt-general');
+it('throws for a kind whose tier is empty', function (): void {
     config()->set('azure_openai.narrators.briefing', '');
 
-    expect(new AzureOpenAIClient()->deploymentFor('briefing'))->toBe('gpt-general');
-});
-
-it('uses the general deployment for an unmapped kind and for null', function (): void {
-    expect(new AzureOpenAIClient()->deploymentFor('no-such-kind'))->toBe('gpt-default')
-        ->and(new AzureOpenAIClient()->deploymentFor(null))->toBe('gpt-default');
+    expect(fn (): string => new AzureOpenAIClient()->deploymentFor('briefing'))
+        ->toThrow(LogicException::class, 'briefing');
 });

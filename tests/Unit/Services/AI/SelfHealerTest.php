@@ -1114,6 +1114,16 @@ it('lifts the gateway budget pause when the probe is answered, metering the prob
     $log->shouldHaveReceived('info')->with('ai.gateway_budget_resumed', Mockery::any());
 });
 
+it('sends the probe on the fast tier', function (): void {
+    $client = new ClientFake([fakeAzureResponse('{"ok":"yes"}')]);
+    app(GatewayBudgetPause::class)->trip();
+    $healer = selfHealer(nonDispatchingResumeService(), tierRoutedCaller($client));
+
+    $healer->probeGatewayBudget();
+
+    $client->assertSent(Responses::class, fn (string $method, array $parameters): bool => $parameters['model'] === 'fast');
+});
+
 it('sends the probe as one small structured call', function (): void {
     $client = new ClientFake([fakeAzureResponse('{"ok":"yes"}')]);
     $healer = probingSelfHealer($client);

@@ -131,5 +131,5 @@ The same filler serves real athletes wherever the LLM is not worth it: a run pas
 ## See also
 
 - [[ai-pipeline]] — the row lifecycle these internals plug into.
-- [[narration-devtools]] / [[azure-openai-routing]] — token metering and per-narrator deployment routing.
+- [[narration-devtools]] / [[narrator-tiers-are-reviewed-config]] — token metering and per-narrator tier routing.
 - [[recaps]] / [[chained-narration]] — the weekly/monthly recap kinds the filler and chain advance both cover.

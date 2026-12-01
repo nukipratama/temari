@@ -383,7 +383,7 @@ a run-question limit of 4/min, and a per-run agent budget of 8 steps / 30k token
 single-turn call with no toolbox; every other block is a multi-turn loop, and each turn re-sends the
 whole prefix. That single fact drives everything below.
 
-| narrator | tools | max steps | max output | temp | deployment key |
+| narrator | tools | max steps | max output | temp | tier key |
 |---|---|---|---|---|---|
 | `RunQuestionNarrator` | up to 12 | default (10) | 1200 | 0.7 | `run_question` |
 | `CardFlavorNarrator` | up to 6 | default (10) | 400 | 0.8 | `card_flavor` |
@@ -395,8 +395,8 @@ whole prefix. That single fact drives everything below.
 | `TrendReadNarrator` | 2, or 3 with a race | **8** | 2500 | 0.7 | `trend_read` |
 | `PlanClampVoiceNarrator` | 0 | 1 (plain call) | 200 | 0.7 | `plan_clamp_voice` |
 
-Every kind has its own `azure_openai.narrators.*` override key, each defaulting to
-`AZURE_OPENAI_DEPLOYMENT`. Routing is env-only; no code decides which model a narrator gets.
+Every kind has an explicit `azure_openai.narrators.*` entry naming its `smart` or `fast` tier, with no
+default and no env override; an unmapped kind throws ([[narrator-tiers-are-reviewed-config]]).
 
 **Read the step budget as a ceiling, not as consumption.** A one-tool narrator spends about two
 turns whatever its budget says, so a tighter number bounds a runaway loop rather than lowering a
@@ -680,7 +680,7 @@ all of them one-offs worth knowing before the day:
 
 - [[ai-pipeline]] — the machinery each dispatch flows through.
 - [[ai-narration-internals]] — prompt construction and the rule-based filler.
-- [[azure-openai-routing]] — which model each kind routes to.
+- [[narrator-tiers-are-reviewed-config]] — which tier each kind runs on.
 - [[bounded-self-heal-and-dead-letter]] · [[cost-ceiling-degrades-to-rule-based]] ·
   [[twelve-week-narration-cutoff]] · [[demo-user-billing-exclusion]] ·
   [[scoped-run-qa-not-an-analysis-row]] · [[narration-spends-only-on-active-athletes]] ·

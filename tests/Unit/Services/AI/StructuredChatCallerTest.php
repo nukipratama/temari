@@ -40,7 +40,6 @@ use PHPUnit\Framework\Assert;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.deployment', 'gpt-test');
     config()->set('azure_openai.max_completion_tokens', 200);
 });
 
@@ -326,14 +325,6 @@ it('routes the per-kind client and records the resolved deployment', function ()
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->model)->toBe('gpt-4o-briefing');
-});
-
-it('records null deployment when the resolved deployment is empty', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 1, 1)]);
-
-    fakeStructuredCaller($client, deployment: '')->call('briefing', 'sys', [], 'schema', ['headline']);
-
-    expect(nonNull(TokenUsage::query()->first())->model)->toBeNull();
 });
 
 it('RecordTokenUsageAction logs a warning when the DB insert throws', function (): void {

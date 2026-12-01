@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 // Raw env values only — closures break `php artisan config:cache`.
-// Empty AZURE_OPENAI_URI/DEPLOYMENT = LLM narration silently disabled (Briefing
+// Empty AZURE_OPENAI_URI/API_KEY = LLM narration silently disabled (Briefing
 // falls back to rule-based; no degraded chip shown).
 
 return [
     // Endpoint host only: the tokengate gateway (http://tokengate:4000 in prod)
     // or an Azure resource (https://my-res.openai.azure.com). AzureOpenAIClient
-    // appends /openai/v1; the deployment is sent as the request body `model`,
-    // not in the URL path.
+    // appends /openai/v1; the tier is sent as the request body `model`, not in
+    // the URL path.
     'uri' => (string) env('AZURE_OPENAI_URI', ''),
     'api_key' => (string) env('AZURE_OPENAI_API_KEY', ''),
     // A Guzzle timeout drops the connection but Azure still bills the completion
@@ -22,22 +22,18 @@ return [
     'timeout' => (int) env('AZURE_OPENAI_TIMEOUT', 90),
     'max_completion_tokens' => (int) env('AZURE_OPENAI_MAX_COMPLETION_TOKENS', 700),
 
-    // Primary/default deployment (model) name — the fallback for every narrator.
-    'deployment' => (string) env('AZURE_OPENAI_DEPLOYMENT', ''),
-
-    // Per-narrator model override (deployment name only; host + key are shared).
-    // Each defaults to the general AZURE_OPENAI_DEPLOYMENT, so an unset kind just
-    // uses the primary model.
+    // Gateway tier (`smart` or `fast`) per LLM kind.
     'narrators' => [
-        'briefing_mascot_voice' => (string) env('AZURE_OPENAI_BRIEFING_MASCOT_VOICE_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'post_run_speech' => (string) env('AZURE_OPENAI_POST_RUN_SPEECH_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'weekly_recap' => (string) env('AZURE_OPENAI_WEEKLY_RECAP_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'monthly_recap' => (string) env('AZURE_OPENAI_MONTHLY_RECAP_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'profile_voice' => (string) env('AZURE_OPENAI_PROFILE_VOICE_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'card_flavor' => (string) env('AZURE_OPENAI_CARD_FLAVOR_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'run_question' => (string) env('AZURE_OPENAI_RUN_QUESTION_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'trend_read' => (string) env('AZURE_OPENAI_TREND_READ_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
-        'plan_clamp_voice' => (string) env('AZURE_OPENAI_PLAN_CLAMP_VOICE_DEPLOYMENT', env('AZURE_OPENAI_DEPLOYMENT')),
+        'post_run_speech' => 'smart',
+        'weekly_recap' => 'smart',
+        'monthly_recap' => 'smart',
+        'profile_voice' => 'smart',
+        'trend_read' => 'smart',
+        'briefing_mascot_voice' => 'fast',
+        'card_flavor' => 'fast',
+        'run_question' => 'fast',
+        'plan_clamp_voice' => 'fast',
+        'budget_probe' => 'fast',
     ],
 
     // USD/day spend ceiling for a SINGLE athlete, on by default. Once their own
