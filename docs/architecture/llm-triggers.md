@@ -275,7 +275,11 @@ first, as the kickoffs do. Failed rows are bounded by
 [[bounded-self-heal-and-dead-letter]]. On the sweep that sees a non-ceiling pause lift,
 [`SelfHealer::retryFailedDuringPause()`](../../app/Services/AI/SelfHealer.php) first gives every
 active athlete's block that failed from one sweep before the pause began one more attempt; see
-[[failed-during-a-pause-retried-once-on-resume]].
+[[failed-during-a-pause-retried-once-on-resume]]. While tokengate's budget pause is the only stop,
+the sweep first sends one `budget_probe` call through
+[`SelfHealer::probeGatewayBudget()`](../../app/Services/AI/SelfHealer.php), metered under the
+recovery origin, and an answered probe lifts the pause
+([[gateway-budget-is-the-app-wide-cap]]).
 
 ### 5. Return
 
@@ -332,9 +336,9 @@ from the rule-based filler and marked `Done` by
 day of empty blocks. A `Failed` row is explicitly excluded and stays failed, keeping its dead-letter
 visibility. And a *manual* trigger past the ceiling is refused with a 409 rather than degraded,
 because [`generationPaused()`](../../app/Services/AI/NarrationGate.php) asks with the budget
-included while auto-dispatch asks without it. Two ceilings reach that behaviour through the same
-path — the per-athlete slice and the app-wide total above it, which gates callers holding no
-athlete at all ([[app-wide-ceiling-above-the-per-athlete-one]]). See
+included while auto-dispatch asks without it. Two spend stops reach that behaviour through the same
+path — the per-athlete slice, and the pause tokengate's spent key budget trips, which gates callers
+holding no athlete at all and lifts on an hourly probe ([[gateway-budget-is-the-app-wide-cap]]). See
 [[cost-ceiling-degrades-to-rule-based]] and [[cost-ceiling-answers-run-questions-rule-based]].
 
 Three more limits:
