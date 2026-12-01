@@ -112,7 +112,7 @@ it('alerts a resume when the reason clears back to null', function (): void {
     $client = fakeTelegram();
     adminWithChat(3002);
 
-    app(AppConfig::class)->set(AppConfigKey::AiLastPauseReason, 'cost_ceiling');
+    app(AppConfig::class)->set(AppConfigKey::AiLastPauseReason, 'config');
 
     $client->shouldReceive('sendMessage')->once()->with(3002, Mockery::pattern('/narrating again/'));
 
@@ -148,6 +148,20 @@ it('returns the pause start once when a non-ceiling pause lifts, then nothing on
         ->and(app(AppConfig::class)->get(AppConfigKey::AiPauseStartedAt))->toBeNull();
 
     Carbon::setTestNow();
+});
+
+it('sends no pause push when the gateway budget pause starts or lifts, since gatewayBudgetSpent is its alert', function (): void {
+    $client = fakeTelegram();
+    adminWithChat(3003);
+
+    $client->shouldNotReceive('sendMessage');
+
+    $alerter = app(MaintainerAlerter::class);
+    $alerter->syncPauseState('cost_ceiling');
+    expect(app(AppConfig::class)->get(AppConfigKey::AiLastPauseReason))->toBe('cost_ceiling');
+
+    $alerter->syncPauseState(null);
+    expect(app(AppConfig::class)->get(AppConfigKey::AiLastPauseReason))->toBeNull();
 });
 
 it('does not report a resume when the app-wide cost ceiling lifts', function (): void {

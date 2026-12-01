@@ -150,5 +150,6 @@ it('stays paused without a second alert when the next self-heal\'s probe is refu
 
     expect(app(GatewayBudgetPause::class)->trippedAt())->toBe($trippedAt)
         ->and(TokenUsage::query()->count())->toBe(0)
-        ->and(gatewayBudgetAlerts())->toBe(1);
+        ->and(gatewayBudgetAlerts())->toBe(1)
+        ->and(Bus::dispatched(SendMaintainerAlertJob::class)->count())->toBe(1);
 });

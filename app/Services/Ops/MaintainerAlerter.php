@@ -143,7 +143,8 @@ class MaintainerAlerter
     /**
      * Alert on a generation pause on/off transition, with the reason. Compares the current
      * {@see \App\Services\AI\NarrationGate::pauseReason()} to the last one alerted (stored durably)
-     * and pushes only on a change. A null reason means generation resumed.
+     * and pushes only on a change. A null reason means generation resumed. The gateway budget pause
+     * (`cost_ceiling`) is recorded but never pushed: {@see self::gatewayBudgetSpent()} is its alert.
      *
      * Returns when the pause began on the one sweep that sees it lift, and null
      * otherwise, including when the lifting pause was the app-wide cost ceiling.
@@ -167,7 +168,10 @@ class MaintainerAlerter
                 default => $startedAt,
             }],
         ]);
-        $this->broadcast($this->pauseMessage($reason));
+
+        if ($reason !== 'cost_ceiling' && ($reason !== null || $previous !== 'cost_ceiling')) {
+            $this->broadcast($this->pauseMessage($reason));
+        }
 
         if ($reason !== null || $previous === 'cost_ceiling' || ! is_string($startedAt)) {
             return null;

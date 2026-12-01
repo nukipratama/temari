@@ -54,8 +54,9 @@ on a refusal. `trip()` returns true only for the call that moves it from lifted 
 lock, so concurrent workers raise one alert between them: that call records the
 [CostCeilingLedger](app/Services/AI/CostCeilingLedger.php) trip and sends
 [`MaintainerAlerter::gatewayBudgetSpent()`](app/Services/Ops/MaintainerAlerter.php), naming how
-many non-demo athletes are now served rule-based. homeward also alerts and names the key; both are
-intended.
+many non-demo athletes are now served rule-based. It is temari's only push for the event:
+`syncPauseState()` records the `cost_ceiling` pause but sends no "stopped narrating" or "narrating
+again" push for it. homeward also alerts and names the key; both are intended.
 
 **3. The gate reads the pause.** `NarrationGate::dailyCostCeilingExceeded()` asks
 `GatewayBudgetPause::isTripped()` where it used to sum app-wide spend. Everything the old total

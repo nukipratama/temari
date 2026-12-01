@@ -36,7 +36,8 @@ configured. It bypasses `ChannelRouter` and the channel mutes on purpose
 
 Every threshold and every dedupe key lives inside the alerter, so a call site hands it one number
 and never decides whether that number is worth a push. The budget alert is the exception: the pause
-decides it once per trip, and the alerter's cooldown only backs that up. Its 80% early warning
+decides it once per trip, the alerter's cooldown only backs that up, and the pause-transition push
+stays silent for it. Its 80% early warning
 comes from homeward, which watches the key, not from temari. A cache error on a cooldown key sends the
 alert anyway.
 
