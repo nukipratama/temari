@@ -137,7 +137,7 @@ function buildFaults(
             key: 'gateway-budget',
             head: 'tokengate budget spent',
             value: `since ${formatTimestamp(budget.gatewayPausedAt)}`,
-            body: `${plural(budget.degradedFills, 'answer')} served rule-based since.`,
+            body: `${plural(budget.degradedFills, 'answer')} served rule-based today.`,
         });
     }
 

@@ -111,7 +111,7 @@ describe('FaultStrip', () => {
         expect(screen.getByText('something_new')).toBeInTheDocument();
     });
 
-    it('names when the tokengate budget ran out and how much degraded since', () => {
+    it('names when the tokengate budget ran out and how much degraded today', () => {
         renderStrip({
             budget: {
                 ...BUDGET,
@@ -129,7 +129,7 @@ describe('FaultStrip', () => {
             ),
         ).toBeInTheDocument();
         expect(
-            screen.getByText('41 answers served rule-based since.'),
+            screen.getByText('41 answers served rule-based today.'),
         ).toBeInTheDocument();
     });
 
