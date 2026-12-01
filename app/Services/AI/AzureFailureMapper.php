@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AI;
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
 use OpenAI\Exceptions\ErrorException;
@@ -17,8 +18,8 @@ use Throwable;
 
 /**
  * The Azure failure taxonomy every request is read through: which throwables are
- * transient, which are terminal, which are content-filter rejections, and which
- * count as a config/auth misconfiguration.
+ * transient, which are terminal, which are content-filter rejections, which are
+ * tokengate's key-budget refusals, and which count as a config/auth misconfiguration.
  */
 final class AzureFailureMapper
 {
@@ -30,6 +31,10 @@ final class AzureFailureMapper
     public static function map(Throwable $e): Throwable
     {
         $message = 'Azure OpenAI call failed: '.$e->getMessage();
+
+        if ($e instanceof ErrorException && $e->getErrorType() === 'budget_exceeded') {
+            return new GatewayBudgetExceededException($message, previous: $e);
+        }
 
         // A content-filter rejection is an input-driven terminal 400: retrying
         // the same prompt just re-trips the filter. Surface the distinct type so
@@ -80,9 +85,10 @@ final class AzureFailureMapper
     }
 
     /**
-     * Whether $e is an Azure content-filter rejection. Detected primarily by the
-     * error code (`content_filter`), with a defensive substring fallback on the
-     * message for the prose forms Azure sometimes returns without the code.
+     * Whether $e is an Azure content-filter rejection. Detected by the error code
+     * (`content_filter`) on a direct Azure call; through tokengate the code is the
+     * HTTP status, so the `ContentPolicyViolationError` prefix LiteLLM adds to the
+     * message and Azure's own prose forms are matched instead.
      */
     private static function isContentFilter(Throwable $e): bool
     {
@@ -96,7 +102,8 @@ final class AzureFailureMapper
 
         $message = strtolower($e->getMessage());
 
-        return str_contains($message, 'content management policy')
+        return str_contains($message, 'contentpolicyviolationerror')
+            || str_contains($message, 'content management policy')
             || str_contains($message, 'content_filter');
     }
 

@@ -52,6 +52,8 @@ use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery\MockInterface;
 use OpenAI\Testing\ClientFake;
+use OpenAI\Exceptions\ErrorException;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Tests\TestCase;
 
 /*
@@ -146,6 +148,17 @@ function fakeAzureResponse(
 function fakeGatewayMeta(?string $reportedCost): MetaInformation
 {
     return MetaInformation::from($reportedCost === null ? [] : [AgentLoop::COST_HEADER => [$reportedCost]]);
+}
+
+/** tokengate's refusal for a key whose budget is spent, as openai-php raises it. */
+function gatewayBudgetRefusal(): ErrorException
+{
+    return new ErrorException([
+        'message' => 'Budget has been exceeded! Key=temari-test (sk-...test) Current cost: 5.01, Max budget: 5.0',
+        'type' => 'budget_exceeded',
+        'param' => null,
+        'code' => '422',
+    ], new Psr7Response(422));
 }
 
 /**
