@@ -265,6 +265,32 @@ function fakeStructuredCaller(ClientFake $client, string $deployment = 'gpt-test
 }
 
 /**
+ * Like {@see fakeStructuredCaller} but resolves the request `model` through the real
+ * AzureOpenAIClient::deploymentFor(), so a test sees the tier config/azure_openai.php maps.
+ */
+function tierRoutedCaller(ClientFake $client): StructuredChatCaller
+{
+    $azure = new class ($client) extends AzureOpenAIClient {
+        public function __construct(private readonly ClientFake $fake)
+        {
+        }
+
+        public function client(): ClientFake
+        {
+            return $this->fake;
+        }
+    };
+
+    return new StructuredChatCaller(
+        $azure,
+        app(RecordTokenUsageAction::class),
+        app(AgentLoop::class, ['azure' => $azure]),
+        app(NarrationOrigin::class),
+        app(NarratedAnalysis::class),
+    );
+}
+
+/**
  * Mocks AnalysisService::request() to capture every call's arguments instead
  * of hitting the real narration pipeline. Shared by the AI backfill/resume
  * command tests, which assert on the request() call shape (subject, type,

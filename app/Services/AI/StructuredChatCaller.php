@@ -242,7 +242,7 @@ final readonly class StructuredChatCaller
         ($this->recordUsage)(
             kind: $kind,
             usage: $budget,
-            model: $deployment !== '' ? $deployment : null,
+            model: $deployment,
             latencyMs: self::latencyMs($startedAt),
             truncated: $response instanceof CreateResponse && self::isTruncated($response),
             userId: $userId,

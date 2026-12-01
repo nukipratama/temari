@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AI;
 
 use GuzzleHttp\Client;
+use LogicException;
 use OpenAI;
 use OpenAI\Contracts\ClientContract;
 
@@ -31,16 +32,14 @@ class AzureOpenAIClient
         return $factory->make();
     }
 
-    /**
-     * The Azure deployment (model) name for $kind, used as the request body's
-     * `model`. The per-narrator override already falls back to the general
-     * AZURE_OPENAI_DEPLOYMENT in config; a null/unmapped kind uses it directly.
-     */
-    public function deploymentFor(?string $kind): string
+    public function deploymentFor(string $kind): string
     {
-        $perKind = $kind === null ? null : config("azure_openai.narrators.{$kind}");
-        assert($perKind === null || is_string($perKind));
+        $tier = config("azure_openai.narrators.{$kind}");
 
-        return $perKind ?: config()->string('azure_openai.deployment');
+        if (! is_string($tier) || $tier === '') {
+            throw new LogicException("No gateway tier is mapped for LLM kind [{$kind}] in config/azure_openai.php.");
+        }
+
+        return $tier;
     }
 }
