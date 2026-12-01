@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\TransientUpstreamException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\UnavailableException;
 use App\Jobs\AI\AnswerRunQuestionJob;
 use App\Models\Activity;
@@ -222,6 +223,22 @@ it('serves the deterministic answer when the daily cost ceiling is the only stop
             fn (RunQuestionTopic $topic): string => $topic->question(),
             RunQuestionSeeds::for(nonNull($row->activity->detail)),
         ))
+        ->and(app(CostCeilingLedger::class)->today()['degradedBreakdown'])->toBe([
+            ['kind' => 'run_question', 'userId' => $row->user_id, 'count' => 1],
+        ]);
+});
+
+it('serves the deterministic answer when tokengate refuses the call for a spent key budget', function (): void {
+    $row = questionRow();
+
+    new AnswerRunQuestionJob($row->id)->handle(
+        app(NarrationGate::class),
+        fakeQuestionNarrator(new GatewayBudgetExceededException('Azure OpenAI call failed: Budget has been exceeded!')),
+    );
+
+    expect($row->refresh()->status)->toBe(AnalysisStatus::Done)
+        ->and($row->error)->toBeNull()
+        ->and($row->answer)->not->toBeEmpty()
         ->and(app(CostCeilingLedger::class)->today()['degradedBreakdown'])->toBe([
             ['kind' => 'run_question', 'userId' => $row->user_id, 'count' => 1],
         ]);

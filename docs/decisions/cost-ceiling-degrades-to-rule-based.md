@@ -15,6 +15,8 @@ code_refs:
 
 **Status:** Accepted (decided 2026-08-14)
 
+> **2026-12-01:** the app-wide total in the banner below is deleted; tokengate's key budget pauses every athlete through this decision's rules instead ([[gateway-budget-is-the-app-wide-cap]]).
+
 > **2026-09-10 — an app-wide total now sits ABOVE the per-athlete ceiling.** The 2026-09-07
 > banner below says the per-athlete slice is "the only enforced ceiling" and that
 > `pauseReason()` cannot return `cost_ceiling`; both facts have changed.

@@ -35,6 +35,9 @@ enum AppConfigKey: string
     case AiLastPauseReason = 'ai.last_pause_reason';
     case AiPauseStartedAt = 'ai.pause_started_at';
 
+    // Gateway budget pause state — managed by GatewayBudgetPause; null while lifted.
+    case AiGatewayBudgetTrippedAt = 'ai.gateway_budget.tripped_at';
+
     public function cacheKey(): string
     {
         return 'app-config:'.$this->value;
@@ -60,6 +63,7 @@ enum AppConfigKey: string
             self::AiConfigBreakerOpenedAt => null,
             self::AiLastPauseReason => null,
             self::AiPauseStartedAt => null,
+            self::AiGatewayBudgetTrippedAt => null,
         };
     }
 
@@ -86,6 +90,7 @@ enum AppConfigKey: string
             self::AiConfigBreakerOpenedAt => $value === null ? null : (string) $value,
             self::AiLastPauseReason => $value === null ? null : (string) $value,
             self::AiPauseStartedAt => $value === null ? null : (string) $value,
+            self::AiGatewayBudgetTrippedAt => $value === null ? null : (string) $value,
         };
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
 use App\Services\AI\AzureFailureMapper;
@@ -58,6 +59,17 @@ it('detects the content_filter substring in the message as a fallback', function
 it('never treats a non-ErrorException as a content filter', function (): void {
     expect(AzureFailureMapper::map(new RuntimeException('content management policy')))
         ->toBeInstanceOf(UnavailableException::class);
+});
+
+it('detects the ContentPolicyViolationError prefix tokengate adds to a filtered call', function (): void {
+    $mapped = AzureFailureMapper::map(azureError(400, 'litellm.ContentPolicyViolationError: The prompt was rejected.', ['code' => '400']));
+
+    expect($mapped)->toBeInstanceOf(ContentFilterException::class);
+});
+
+it('matches the ContentPolicyViolationError prefix case-insensitively', function (): void {
+    expect(AzureFailureMapper::map(azureError(400, 'litellm.contentpolicyviolationerror: rejected', ['code' => '400'])))
+        ->toBeInstanceOf(ContentFilterException::class);
 });
 
 it('keeps the original throwable as the previous exception', function (): void {
@@ -151,4 +163,25 @@ it('does not flag a length-truncated incomplete response as output-filtered', fu
 
 it('does not flag a completed response as output-filtered', function (): void {
     expect(AzureFailureMapper::isOutputContentFiltered(fakeAzureResponse('{}')))->toBeFalse();
+});
+
+// ── gateway budget refusal ────────────────────────────────────────────
+
+it('maps tokengate\'s budget refusal to its own exception, neither transient nor terminal', function (): void {
+    $refusal = gatewayBudgetRefusal();
+    $mapped = AzureFailureMapper::map($refusal);
+
+    expect($mapped)->toBeInstanceOf(GatewayBudgetExceededException::class)
+        ->and($mapped)->not->toBeInstanceOf(UnavailableException::class)
+        ->and($mapped)->not->toBeInstanceOf(TransientUpstreamException::class)
+        ->and($mapped->getPrevious())->toBe($refusal);
+});
+
+it('matches the budget refusal by its error type, not its message', function (): void {
+    expect(AzureFailureMapper::map(azureError(422, 'Budget has been exceeded! Key=x')))
+        ->toBeInstanceOf(UnavailableException::class);
+});
+
+it('does not count a budget refusal as a config/auth failure', function (): void {
+    expect(AzureFailureMapper::isConfigAuthFailure(gatewayBudgetRefusal()))->toBeFalse();
 });

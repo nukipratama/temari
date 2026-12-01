@@ -542,10 +542,10 @@ it('records the trip time and the degraded-fill count for /devtools/narration', 
         ->and($today['degradedFills'])->toBe(2);
 });
 
-it('keeps dispatching while app-wide spend is still under the total ceiling', function (): void {
+it('keeps dispatching on any app-wide spend until tokengate refuses the key budget', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($snap->user_id);
-    config(['azure_openai.daily_cost_ceiling_total' => 10.0]);
+    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    spend($snap->user_id, 6.00);
 
     $row = dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,
@@ -558,10 +558,11 @@ it('keeps dispatching while app-wide spend is still under the total ceiling', fu
     Bus::assertDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('degrades an athlete who has spent nothing once the app-wide ceiling is passed', function (): void {
+it('degrades an athlete who has spent nothing once the gateway budget pause is tripped', function (): void {
     $heavy = WeeklySnapshot::factory()->create();
     $bystander = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($heavy->user_id);
+    spend($heavy->user_id, 6.00);
+    tripTheGatewayBudget();
 
     $bystanderRow = dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,
@@ -569,7 +570,7 @@ it('degrades an athlete who has spent nothing once the app-wide ceiling is passe
         type: AnalysisType::WeeklyRecap,
     );
 
-    // Their own slice is untouched: only the app-wide stop above it degrades them.
+    // Their own slice is untouched: only the app-wide pause degrades them.
     expect(app(TokenUsageQuery::class)->dailyCost($bystander->user_id))->toBe(0.0)
         ->and($bystanderRow->status)->toBe(AnalysisStatus::Done)
         ->and($bystanderRow->content)->toBe(
@@ -579,7 +580,7 @@ it('degrades an athlete who has spent nothing once the app-wide ceiling is passe
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('leaves a Failed row Failed once the app-wide ceiling is passed', function (): void {
+it('leaves a Failed row Failed once the gateway budget pause is tripped', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     $row = Analysis::factory()->failed('narrator exploded')->create([
         'subject_type' => WeeklySnapshot::class,
@@ -587,7 +588,7 @@ it('leaves a Failed row Failed once the app-wide ceiling is passed', function ()
         'analysis_type' => AnalysisType::WeeklyRecap,
         'discriminator' => null,
     ]);
-    breachTheTotalCeilingWith($snap->user_id);
+    tripTheGatewayBudget();
 
     dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,

@@ -137,7 +137,7 @@ export const PAUSE_LABEL: Record<string, string> = {
     auto_dispatch: 'auto-dispatch off',
     unconfigured: 'azure not configured',
     config: 'azure config breaker tripped',
-    cost_ceiling: 'cost ceiling hit',
+    cost_ceiling: 'tokengate budget spent',
 };
 
 /** Why a rule-based fill happened, for the served-rule-based ledger. */

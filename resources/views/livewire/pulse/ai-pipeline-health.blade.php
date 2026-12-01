@@ -47,6 +47,9 @@
                         @case('config')
                             paused: check API key / base URL
                             @break
+                        @case('cost_ceiling')
+                            paused: tokengate budget spent
+                            @break
                         @default
                             paused: {{ $pauseReason }}
                     @endswitch
@@ -58,9 +61,9 @@
             <div class="text-label-micro text-text-3 mb-1">Spend today</div>
             <div class="grid grid-cols-2 gap-2">
                 @include('livewire.pulse.partials.stat-tile', [
-                    'label' => $spend['totalCeiling'] === null ? 'app-wide, no ceiling' : 'app-wide of $'.number_format($spend['totalCeiling'], 2),
+                    'label' => 'app-wide today',
                     'value' => '$'.number_format($spend['today'], 2),
-                    'tone' => $spend['totalCeiling'] !== null && $spend['today'] >= $spend['totalCeiling'] ? 'alert' : 'neutral',
+                    'tone' => 'neutral',
                 ])
                 @include('livewire.pulse.partials.stat-tile', [
                     'label' => $spend['perUserCeiling'] === null ? 'top athlete, no ceiling' : 'top athlete of $'.number_format($spend['perUserCeiling'], 2),

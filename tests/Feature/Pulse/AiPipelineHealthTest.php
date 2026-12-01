@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\AzureConfigCircuitBreaker;
 use App\Models\Activity;
 use App\Livewire\Pulse\AiPipelineHealth;
@@ -112,6 +113,14 @@ it('shows AI generation as paused by the kill-switch', function (): void {
         ->assertSee('paused: kill switch off');
 });
 
+it('shows AI generation as paused on a spent tokengate budget', function (): void {
+    app(GatewayBudgetPause::class)->trip();
+
+    Livewire::test(AiPipelineHealth::class)
+        ->assertOk()
+        ->assertSee('paused: tokengate budget spent');
+});
+
 it('shows AI generation as paused when Azure is unconfigured', function (): void {
     config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
 
@@ -153,9 +162,7 @@ it('stays healthy when one athlete has spent their own ceiling, since nothing sh
         ->assertSee('healthy');
 });
 
-it('shows today spend against the app-wide ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-
+it('shows today app-wide spend with no ceiling of its own, since tokengate holds that budget', function (): void {
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
@@ -164,7 +171,8 @@ it('shows today spend against the app-wide ceiling', function (): void {
 
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
-        ->assertSee('app-wide of $5.00')
+        ->assertSee('app-wide today')
+        ->assertDontSee('no ceiling')
         ->assertSee('$2.50');
 });
 

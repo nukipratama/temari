@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\UnavailableException;
 use App\Jobs\AI\AnalyzeActivityJob;
@@ -392,7 +393,7 @@ it('marks a speech the LLM answered as LLM-served, its call attributed to its ow
         ->and($speech->served_by)->toBe(ServedBy::Llm);
 });
 
-it('fills the speech rule-based when it was filtered or rejected twice, minting no run-insight row', function (Throwable $thrown, AnalysisOrigin $reason): void {
+it('fills the speech rule-based when it was filtered, rejected twice or refused for a spent budget, minting no run-insight row', function (Throwable $thrown, AnalysisOrigin $reason): void {
     $activity = seedActivityForJob();
 
     $speechMock = Mockery::mock(PostRunSpeechNarrator::class);
@@ -409,4 +410,5 @@ it('fills the speech rule-based when it was filtered or rejected twice, minting 
 })->with([
     'content filter' => [new ContentFilterException('filtered'), AnalysisOrigin::ContentFilter],
     'rejected twice' => [new RejectedOutputException('rejected twice'), AnalysisOrigin::RejectedOutput],
+    'gateway budget spent' => [new GatewayBudgetExceededException('budget spent'), AnalysisOrigin::Capped],
 ]);

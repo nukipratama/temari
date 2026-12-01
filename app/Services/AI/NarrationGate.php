@@ -14,18 +14,18 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Whether narration may be billed to the LLM right now: the pause reasons, the
- * per-athlete and app-wide cost ceilings, and the open-recap and demo checks
- * that decide how a trigger is served.
+ * per-athlete cost ceiling, tokengate's key budget pause, and the open-recap and
+ * demo checks that decide how a trigger is served.
  */
 class NarrationGate
 {
     private bool $dispatchSuppressed = false;
 
     /**
-     * Memoized {@see self::dailyCostCeilingExceeded()} answers, keyed by the athlete the question
-     * was asked about (`'total'` for the app-wide one). The service is `scoped`, so this lives one
-     * HTTP request or one queue job. Only the cost read is memoized: the kill switch and the config
-     * breaker stay live, so a breaker reset still resumes generation within the scope.
+     * Memoized per-athlete {@see self::dailyCostCeilingExceeded()} answers, keyed by the athlete
+     * the question was asked about. The service is `scoped`, so this lives one HTTP request or one
+     * queue job. Only the cost read is memoized: the kill switch, the config breaker and the
+     * gateway budget pause stay live, so a reset or a lift still resumes generation within the scope.
      *
      * @var array<string, bool>
      */
@@ -39,6 +39,7 @@ class NarrationGate
         private readonly CostCeilingLedger $ceilingLedger,
         private readonly NarrationOrigin $origin,
         private readonly CeilingOverride $ceilingOverride,
+        private readonly GatewayBudgetPause $budgetPause,
     ) {
     }
 
@@ -97,9 +98,9 @@ class NarrationGate
     }
 
     /**
-     * True when nothing may be billed to the LLM for anyone right now: daily
-     * cost ceiling hit, the AiEnabled kill-switch off, Azure unconfigured, or a
-     * demo-seed suppression. ai:self-heal early-exits on it, manual triggers are
+     * True when nothing may be billed to the LLM for anyone right now: the
+     * gateway budget pause tripped, the AiEnabled kill-switch off, Azure
+     * unconfigured, or a demo-seed suppression. ai:self-heal early-exits on it, manual triggers are
      * refused on it, and the analyze jobs refuse to bill on it. Rows rest Pending
      * until generation resumes, except under the ceiling, which serves them from
      * the filler instead ({@see self::costCeilingDegraded()}).
@@ -113,7 +114,7 @@ class NarrationGate
      * Why generation is paused right now, for the /pulse dashboard's status
      * line — null when healthy. The same list {@see self::autoDispatchEnabled()}
      * decides on, reported as a reason instead of a single boolean so "kill
-     * switch off" reads differently from "cost ceiling hit today".
+     * switch off" reads differently from "gateway budget spent" (`cost_ceiling`).
      */
     public function pauseReason(): ?string
     {
@@ -132,7 +133,7 @@ class NarrationGate
 
     /**
      * The first condition stopping an auto-dispatch, or null when none does. `withBudget: false`
-     * drops the daily spend ceiling so the caller can tell a budget stop from every other one.
+     * drops the spend stops so the caller can tell a budget stop from every other one.
      *
      * The breaker half-opens after a cooldown to allow a single probe: a caller about to dispatch
      * passes `probeBreaker: true` to take it, a caller only reporting passes false and reads the
@@ -168,11 +169,11 @@ class NarrationGate
     }
 
     /**
-     * True when the daily spend ceiling is the *only* reason nothing may be
-     * billed right now. Every other stop is a fault or an explicit switch, which
-     * a Pending row honestly represents and ai:self-heal resumes for free; the
-     * budget instead resolves on a clock, so waiting buys nothing and the block
-     * is served from the deterministic filler.
+     * True when a spend stop is the *only* reason nothing may be billed right
+     * now. Every other stop is a fault or an explicit switch, which a Pending
+     * row honestly represents and ai:self-heal resumes for free; a budget
+     * instead resolves on a clock, so waiting buys nothing and the block is
+     * served from the deterministic filler.
      */
     public function costCeilingDegraded(?int $userId = null): bool
     {
@@ -180,16 +181,16 @@ class NarrationGate
     }
 
     /**
-     * True when spend has already passed a ceiling that gates this caller: the app-wide total,
-     * which gates everyone including a caller with no athlete in hand, or this athlete's own slice
-     * underneath it. A ceiling left null never gates.
+     * True when a spend stop gates this caller: tokengate's key budget pause, which gates everyone
+     * including a caller with no athlete in hand, or this athlete's own ceiling underneath it. A
+     * ceiling left null never gates.
      *
-     * A replay swaps the athlete's slice for its own app-wide cap
-     * ({@see self::replayCapExceeded()}); the total still gates it.
+     * A replay swaps the athlete's ceiling for its own app-wide cap
+     * ({@see self::replayCapExceeded()}); the budget pause still gates it.
      */
     private function dailyCostCeilingExceeded(?int $userId = null): bool
     {
-        if ($this->ceilingExceeded('total', self::configCeiling('azure_openai.daily_cost_ceiling_total'), null, appWide: true)) {
+        if ($this->budgetPause->isTripped()) {
             return true;
         }
 
@@ -217,10 +218,10 @@ class NarrationGate
     /**
      * Whether today's replay spend has reached its own cap. A replay is an
      * operator's QA tool rather than an athlete's narration, so it is measured
-     * against this cap and the app-wide total, and deliberately never against
+     * against this cap and the gateway budget, and deliberately never against
      * the athlete's own slice — replaying their block must not cost them the
      * budget their real narration needs. Refused *at* the cap rather than past
-     * it, unlike the two ceilings, since a replay is discretionary.
+     * it, unlike the athlete's ceiling, since a replay is discretionary.
      */
     private function replayCapExceeded(): bool
     {
@@ -240,13 +241,10 @@ class NarrationGate
     }
 
     /**
-     * A ceiling with today's spend already past it, memoized under `$memoKey` for the life of the
-     * scope. A null ceiling never gates dispatch.
-     *
-     * Both ceilings share this path so they can never diverge in what "past the ceiling" does;
-     * `$appWide` marks the total, whose trip is an incident worth a maintainer push.
+     * This athlete's ceiling with today's spend already past it, memoized under `$memoKey` for the
+     * life of the scope. A null ceiling never gates dispatch.
      */
-    private function ceilingExceeded(string $memoKey, ?float $ceiling, ?int $userId, bool $appWide = false): bool
+    private function ceilingExceeded(string $memoKey, ?float $ceiling, int $userId): bool
     {
         if (isset($this->costCeilingMemo[$memoKey])) {
             return $this->costCeilingMemo[$memoKey];
@@ -258,10 +256,6 @@ class NarrationGate
 
         $todayCost = $this->usage->dailyCost($userId);
         if ($todayCost <= $ceiling) {
-            if ($appWide) {
-                $this->alerter->totalCeilingApproaching($todayCost, $ceiling);
-            }
-
             return $this->costCeilingMemo[$memoKey] = false;
         }
 
@@ -271,12 +265,7 @@ class NarrationGate
             'user_id' => $userId,
         ]);
         $this->ceilingLedger->recordTrip();
-
-        if ($appWide) {
-            $this->alerter->totalCeilingReached($todayCost, $ceiling, User::query()->notDemo()->count());
-        } elseif ($userId !== null) {
-            $this->alerter->userCeilingReached($userId, $todayCost, $ceiling);
-        }
+        $this->alerter->userCeilingReached($userId, $todayCost, $ceiling);
 
         return $this->costCeilingMemo[$memoKey] = true;
     }

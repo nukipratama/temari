@@ -91,19 +91,18 @@ class AiPipelineHealth extends Card
     }
 
     /**
-     * Today's LLM spend against both stops: the app-wide total, and the
-     * per-athlete ceiling shown as the heaviest athlete today measured against
-     * it (the ceiling binds per athlete, so the app total never reveals it).
+     * Today's app-wide LLM spend, and the per-athlete ceiling shown as the
+     * heaviest athlete today measured against it (the ceiling binds per
+     * athlete, so the app total never reveals it). The app-wide budget lives
+     * in tokengate.
      *
-     * @return array{today: float, totalCeiling: float|null, topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
+     * @return array{today: float, topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
     private function spend(TokenUsageQuery $usage): array
     {
         $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
         $perUserCeiling = $perUserCeiling === null ? null : (float) $perUserCeiling;
-        $totalCeiling = config('azure_openai.daily_cost_ceiling_total');
-        assert($totalCeiling === null || is_numeric($totalCeiling));
 
         $rows = TokenUsage::query()->toBase()
             ->whereBetween('created_at', [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()])
@@ -119,7 +118,6 @@ class AiPipelineHealth extends Card
 
         return [
             'today' => $usage->dailyCost(),
-            'totalCeiling' => $totalCeiling === null ? null : (float) $totalCeiling,
             'topAthlete' => $perAthlete === [] ? 0.0 : max($perAthlete),
             'perUserCeiling' => $perUserCeiling,
             'cappedAthletes' => $perUserCeiling === null

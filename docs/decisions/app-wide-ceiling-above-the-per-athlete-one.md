@@ -2,7 +2,8 @@
 title: An app-wide daily ceiling sits above the per-athlete one
 description: A configured total stop (default $5.00/day) bounds the whole app's LLM spend absolutely; the per-athlete slice keeps one athlete from spending everyone's budget underneath it.
 tags: [decision, ai]
-status: accepted
+status: superseded
+superseded_by: gateway-budget-is-the-app-wide-cap
 reviewed: 2026-09-10
 code_refs:
   - app/Services/AI/AnalysisService.php
@@ -13,6 +14,8 @@ code_refs:
 ---
 
 # An app-wide daily ceiling sits above the per-athlete one
+
+> **Superseded (2026-12-01) by [[gateway-budget-is-the-app-wide-cap]].** `daily_cost_ceiling_total` is deleted; tokengate's key budget is the app-wide cap.
 
 **Status:** Accepted (decided 2026-09-10)
 

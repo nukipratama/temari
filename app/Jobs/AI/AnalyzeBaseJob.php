@@ -205,9 +205,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
             : null;
 
         if ($service->costCeilingDegraded($ownerId)) {
-            foreach ($rows as $row) {
-                $rowState->degradeToRuleBased($row, $this->generationToken);
-            }
+            $this->degradeToRuleBased($rowState, $rows);
 
             return true;
         }
@@ -223,5 +221,18 @@ abstract class AnalyzeBaseJob implements ShouldQueue
         }
 
         return true;
+    }
+
+    /**
+     * Serve these rows from the deterministic filler, as under the spend ceiling: at job start,
+     * and when tokengate refuses the call mid-run because its key budget is spent.
+     *
+     * @param  iterable<array-key, Analysis>  $rows
+     */
+    protected function degradeToRuleBased(AnalysisRowState $rowState, iterable $rows): void
+    {
+        foreach ($rows as $row) {
+            $rowState->degradeToRuleBased($row, $this->generationToken);
+        }
     }
 }

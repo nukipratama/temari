@@ -7,8 +7,8 @@ import { athletePath, OVERVIEW_PATH } from '@/pages/Narration/helpers';
 /**
  * One-shot "resume everything": re-arms every dead-lettered block across
  * athletes and runs the self-heal sweep immediately, instead of an N-click,
- * up-to-60-min-cadence scavenger hunt. Shown on whichever fault tile it
- * resolves (a pause, an app-wide ceiling trip).
+ * up-to-60-min-cadence scavenger hunt. Shown on the generation-paused fault
+ * tile.
  */
 export function RecoverAllButton() {
     const { post, processing } = useForm();

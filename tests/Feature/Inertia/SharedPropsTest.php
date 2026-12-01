@@ -2,17 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Jobs\AI\SendMaintainerAlertJob;
-use App\Models\AI\TokenUsage;
 use App\Models\RunnerProfile;
 use App\Models\StravaConnection;
 use App\Models\TelegramConnection;
 use App\Models\User;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\Inertia\SharedProps;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -139,36 +137,16 @@ it('runs no queries at all for a guest request', function (): void {
     expect($queries)->toBe(0);
 });
 
-// HandleInertiaRequests resolves every shared prop on a full page load,
-// which reaches NarrationGate::ceilingExceeded() and, past the app-wide
-// ceiling, a maintainer alert. That alert must never make an outbound call
-// itself — it only queues one (see MaintainerAlerter::broadcast()).
-it('makes no outbound call while resolving props, even when it trips a maintainer alert', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['services.telegram.bot_token' => 'test-bot-token']);
-
-    $admin = User::factory()->admin()->create();
-    TelegramConnection::factory()->for($admin)->create();
-
+// HandleInertiaRequests resolves every shared prop on a full page load, which
+// reaches the gateway budget pause; reading it must never make an outbound call.
+it('reports the gateway budget pause without an outbound call', function (): void {
     $user = User::factory()->create();
-    TokenUsage::query()->create([
-        'user_id' => $user->id,
-        'kind' => 'briefing',
-        'prompt_tokens' => 1_000_000,
-        'completion_tokens' => 0,
-        'total_tokens' => 1_000_000,
-        'cost_usd' => 6.00,
-        'model' => 'gpt-4o',
-        'created_at' => Carbon::now(),
-    ]);
+    app(GatewayBudgetPause::class)->trip();
 
     Http::fake();
-    Bus::fake();
 
     $props = sharedPropsFor($user);
 
     expect(resolvedSharedProp($props, 'aiPaused'))->toBeTrue();
     Http::assertNothingSent();
-    Bus::assertDispatched(SendMaintainerAlertJob::class);
 });

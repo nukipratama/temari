@@ -13,6 +13,7 @@ use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\CeilingOverride;
 use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\ServedBy;
 use App\Services\AI\TokenUsageQuery;
 use App\Services\AI\TokenUsageReport;
@@ -53,7 +54,6 @@ beforeEach(function (): void {
     $this->freezeTime();
 
     config()->set('azure_openai.daily_cost_ceiling_per_user');
-    config()->set('azure_openai.daily_cost_ceiling_total');
 });
 
 function tokenUsageReport(): TokenUsageReport
@@ -181,15 +181,15 @@ it('reports total spend against a combined ceiling derived from the per-athlete 
         ->and($result['budget']['todayCost'])->toBe(2.50);
 });
 
-it('reports the enforced app-wide ceiling alongside the derived combined figure', function (): void {
+it('reports when tokengate\'s spent budget paused narration alongside the derived combined figure', function (): void {
     config()->set('azure_openai.daily_cost_ceiling_per_user', 5.0);
-    config()->set('azure_openai.daily_cost_ceiling_total', 8.0);
     User::factory()->count(3)->create();
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), model: 'gpt-4o'); // 2.50 today
+    app(GatewayBudgetPause::class)->trip();
 
     $result = tokenUsageReport()->build(Carbon::today()->subDay(), Carbon::today()->addDay(), null);
 
-    expect($result['budget']['totalCeiling'])->toBe(8.0)
+    expect($result['budget']['gatewayPausedAt'])->toBe(Carbon::now()->toIso8601String())
         ->and($result['budget']['dailyCeiling'])->toBe(15.0)
         ->and($result['budget']['todayCost'])->toBe(2.50);
 });
@@ -305,7 +305,7 @@ it('returns zeroed figures, empty breakdowns and no ceilings when nothing billed
 
     expect($result['budget']['dailyCeiling'])->toBeNull()
         ->and($result['budget']['perUserCeiling'])->toBeNull()
-        ->and($result['budget']['totalCeiling'])->toBeNull()
+        ->and($result['budget']['gatewayPausedAt'])->toBeNull()
         ->and($result['budget']['tokens'])->toBe([
             'prompt' => 0, 'completion' => 0, 'cached' => 0, 'total' => 0,
         ]);

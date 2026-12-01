@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AzureConfigCircuitBreaker;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarrationGate;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
@@ -36,12 +37,31 @@ it('never reports a spent athlete as a global pause, since nothing shared has st
         ->and(narrationGate()->pauseReason())->toBeNull();
 });
 
-it('reports the app-wide ceiling as a genuine global pause', function (): void {
+it('reports the gateway budget pause as a genuine global pause, under the cost-ceiling reason', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($snap->user_id);
+    tripTheGatewayBudget();
 
     expect(narrationGate()->generationPaused())->toBeTrue()
+        ->and(narrationGate()->generationPaused($snap->user_id))->toBeTrue()
+        ->and(narrationGate()->costCeilingDegraded($snap->user_id))->toBeTrue()
         ->and(narrationGate()->pauseReason())->toBe('cost_ceiling');
+});
+
+it('resumes generation once the gateway budget pause lifts', function (): void {
+    tripTheGatewayBudget();
+    app(GatewayBudgetPause::class)->lift();
+
+    expect(narrationGate()->generationPaused())->toBeFalse()
+        ->and(narrationGate()->pauseReason())->toBeNull();
+});
+
+it('never pauses everyone on temari\'s own count of app-wide spend', function (): void {
+    $snap = WeeklySnapshot::factory()->create();
+    config(['azure_openai.daily_cost_ceiling_per_user' => 1_000.0]);
+    spend($snap->user_id, 500.00);
+
+    expect(narrationGate()->generationPaused())->toBeFalse()
+        ->and(narrationGate()->pauseReason())->toBeNull();
 });
 
 it('pauses generation and reports the config reason when the config breaker is tripped', function (): void {
