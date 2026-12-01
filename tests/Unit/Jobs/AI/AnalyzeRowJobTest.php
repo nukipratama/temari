@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\ObsoleteAnalysisException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
@@ -15,6 +16,7 @@ use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\CostCeilingLedger;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\AI\ServedBy;
@@ -74,6 +76,16 @@ function fakeContentFilterRowJob(int $id): AnalyzeRowJob
         protected function generateContent(Analysis $row): string
         {
             throw new ContentFilterException('content filtered');
+        }
+    };
+}
+
+function fakeGatewayBudgetRowJob(int $id): AnalyzeRowJob
+{
+    return new class ($id) extends AnalyzeRowJob {
+        protected function generateContent(Analysis $row): string
+        {
+            throw new GatewayBudgetExceededException('Azure OpenAI call failed: Budget has been exceeded!');
         }
     };
 }
@@ -335,6 +347,23 @@ it('falls back to rule-based content (row Done) when generation content-filters'
         ->and($fresh->error)->toBeNull()
         ->and($fresh->served_by)->toBe(ServedBy::RuleBased)
         ->and($fresh->rule_based_reason)->toBe(AnalysisOrigin::ContentFilter);
+});
+
+it('serves the row rule-based, neither failed nor retried, when tokengate refuses the call for a spent key budget', function (): void {
+    $row = makeRowForRowJobTest();
+    $job = fakeGatewayBudgetRowJob($row->id);
+    $released = attachFakeJob($job, 1);
+
+    $job->handle(app(AnalysisService::class), app(AnalysisRowState::class));
+
+    $fresh = $row->refresh();
+    expect($fresh->status)->toBe(AnalysisStatus::Done)
+        ->and($fresh->error)->toBeNull()
+        ->and($fresh->content)->toBe(app(RuleBasedNarrationFiller::class)->fillFor($fresh))
+        ->and($fresh->served_by)->toBe(ServedBy::RuleBased)
+        ->and($fresh->rule_based_reason)->toBe(AnalysisOrigin::Capped)
+        ->and($released->getArrayCopy())->toBe([])
+        ->and(app(CostCeilingLedger::class)->today()['degradedFills'])->toBe(1);
 });
 
 it('records a content-filter event on fallback so the rate is queryable', function (): void {

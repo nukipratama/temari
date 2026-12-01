@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Jobs\AI;
 
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\Activity;
+use App\Models\ActivityDetail;
 use App\Models\AI\RunQuestion;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\AnalysisOrigin;
@@ -34,8 +36,8 @@ use Throwable;
  * Not an {@see AnalyzeRowJob}: that hierarchy settles Analysis rows and draws on
  * their self-heal budget, neither of which a question has. What it does share is
  * the queue, the tries/backoff shape, the refusal to bill while generation is
- * paused, and the fall back to {@see RuleBasedRunAnswer} when the daily spend
- * ceiling is the only thing stopping it.
+ * paused, and the fall back to {@see RuleBasedRunAnswer} when a spend stop is the
+ * only thing stopping it, found at the start or as tokengate's budget refusal.
  */
 #[Backoff(self::BACKOFF_SECONDS)]
 #[Queue(AnalyzeBaseJob::QUEUE)]
@@ -81,17 +83,7 @@ class AnswerRunQuestionJob implements ShouldQueue
         }
 
         if ($gate->costCeilingDegraded($activity->user_id)) {
-            if ($this->settle($question, $claimToken, [
-                'status' => AnalysisStatus::Done,
-                'answer' => RuleBasedRunAnswer::for($detail, $question->question),
-                'follow_ups' => json_encode(
-                    RunQuestionSeeds::unasked($detail, RunQuestion::askedAbout($question->activity_id)),
-                    JSON_THROW_ON_ERROR,
-                ),
-                'error' => null,
-            ])) {
-                app(CostCeilingLedger::class)->recordDegradedFill('run_question', $activity->user_id);
-            }
+            $this->settleRuleBased($question, $claimToken, $activity, $detail);
 
             return;
         }
@@ -113,6 +105,8 @@ class AnswerRunQuestionJob implements ShouldQueue
                 'follow_ups' => json_encode($reply['follow_ups'], JSON_THROW_ON_ERROR),
                 'error' => null,
             ]);
+        } catch (GatewayBudgetExceededException) {
+            $this->settleRuleBased($question, $claimToken, $activity, $detail);
         } catch (TransientUpstreamException $e) {
             if ($this->attempts() >= self::TRIES) {
                 $this->settleFailed($question, $e->getMessage(), $claimToken);
@@ -200,6 +194,21 @@ class AnswerRunQuestionJob implements ShouldQueue
             ->where('claim_token', $claimToken)
             ->where('status', AnalysisStatus::Processing)
             ->update($attributes) === 1;
+    }
+
+    private function settleRuleBased(RunQuestion $question, string $claimToken, Activity $activity, ActivityDetail $detail): void
+    {
+        if ($this->settle($question, $claimToken, [
+            'status' => AnalysisStatus::Done,
+            'answer' => RuleBasedRunAnswer::for($detail, $question->question),
+            'follow_ups' => json_encode(
+                RunQuestionSeeds::unasked($detail, RunQuestion::askedAbout($question->activity_id)),
+                JSON_THROW_ON_ERROR,
+            ),
+            'error' => null,
+        ])) {
+            app(CostCeilingLedger::class)->recordDegradedFill('run_question', $activity->user_id);
+        }
     }
 
     private function settleFailed(RunQuestion $question, string $error, string $claimToken): void

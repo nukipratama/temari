@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs\AI;
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\ObsoleteAnalysisException;
 use App\Models\AI\Analysis;
 use App\Models\AI\ContentFilterEvent;
@@ -105,6 +106,8 @@ abstract class AnalyzeRowJob extends AnalyzeBaseJob
                 $this->recordContentFilterFallback($row);
                 $this->afterDone($row, $service);
             }
+        } catch (GatewayBudgetExceededException) {
+            $this->degradeToRuleBased($rowState, [$row]);
         } catch (Throwable $e) {
             $this->settleFailure(
                 $e,
