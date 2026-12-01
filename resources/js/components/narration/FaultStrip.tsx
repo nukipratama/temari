@@ -10,7 +10,12 @@ import {
     RecoverAllButton,
     RetryFailedButton,
 } from '@/components/narration/actions';
-import { athleteLabel, PAUSE_LABEL, plural } from '@/pages/Narration/helpers';
+import {
+    athleteLabel,
+    formatTimestamp,
+    PAUSE_LABEL,
+    plural,
+} from '@/pages/Narration/helpers';
 
 interface FaultStripProps {
     pauseReason: string | null;
@@ -104,8 +109,8 @@ export default function FaultStrip({
 }
 
 /**
- * Every open fault, most severe first: a pause blocks generation outright, an
- * app-wide ceiling trip degrades everyone, then per-athlete caps, dead letters
+ * Every open fault, most severe first: a pause blocks generation outright, a
+ * spent tokengate budget degrades everyone, then per-athlete caps, dead letters
  * and content-filter trips.
  */
 function buildFaults(
@@ -127,11 +132,11 @@ function buildFaults(
         });
     }
 
-    if (budget.trippedAt !== null) {
+    if (budget.gatewayPausedAt !== null) {
         faults.push({
-            key: 'ceiling',
-            head: 'app-wide ceiling tripped',
-            value: `${budget.trippedAt.slice(11, 16)} today`,
+            key: 'gateway-budget',
+            head: 'tokengate budget spent',
+            value: `since ${formatTimestamp(budget.gatewayPausedAt)}`,
             body: `${plural(budget.degradedFills, 'answer')} served rule-based since.`,
         });
     }

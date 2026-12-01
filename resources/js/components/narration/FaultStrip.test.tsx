@@ -7,6 +7,7 @@ import type {
     ContentFilterSummary,
 } from '@/pages/Narration/types';
 
+import { formatTimestamp } from '@/pages/Narration/helpers';
 import { defined } from '@/test/defined';
 import { formMock } from '@/test/setup';
 
@@ -17,7 +18,7 @@ const BUDGET: Budget = {
     tokens: { prompt: 3000, completion: 1000, cached: 500, total: 4000 },
     dailyCeiling: 3,
     perUserCeiling: 1,
-    totalCeiling: 5,
+    gatewayPausedAt: null,
     athletes: 3,
     currency: 'USD',
     trippedAt: null,
@@ -99,23 +100,41 @@ describe('FaultStrip', () => {
         expect(screen.getByText('something_new')).toBeInTheDocument();
     });
 
-    it('names the app-wide ceiling trip time and how much degraded since', () => {
+    it('names when the tokengate budget ran out and how much degraded since', () => {
         renderStrip({
             budget: {
                 ...BUDGET,
+                gatewayPausedAt: '2026-09-17T14:22:00+07:00',
                 trippedAt: '2026-09-17T14:22:00+07:00',
                 degradedFills: 41,
                 degradedBreakdown: [],
             },
         });
 
+        expect(screen.getByText('tokengate budget spent')).toBeInTheDocument();
         expect(
-            screen.getByText('app-wide ceiling tripped'),
+            screen.getByText(
+                `since ${formatTimestamp('2026-09-17T14:22:00+07:00')}`,
+            ),
         ).toBeInTheDocument();
-        expect(screen.getByText('14:22 today')).toBeInTheDocument();
         expect(
             screen.getByText('41 answers served rule-based since.'),
         ).toBeInTheDocument();
+    });
+
+    it('raises no budget fault for a per-athlete ceiling trip alone', () => {
+        renderStrip({
+            budget: {
+                ...BUDGET,
+                trippedAt: '2026-09-17T14:22:00+07:00',
+                degradedFills: 3,
+                degradedBreakdown: [],
+            },
+        });
+
+        expect(
+            screen.queryByText('tokengate budget spent'),
+        ).not.toBeInTheDocument();
     });
 
     it('names every athlete capped today', () => {
@@ -161,6 +180,7 @@ describe('FaultStrip', () => {
             pauseReason: 'config',
             budget: {
                 ...BUDGET,
+                gatewayPausedAt: '2026-09-17T14:22:00+07:00',
                 trippedAt: '2026-09-17T14:22:00+07:00',
                 degradedFills: 41,
                 degradedBreakdown: [],

@@ -32,6 +32,7 @@ class TokenUsageReport
         private readonly CostCeilingLedger $ceilingLedger,
         private readonly CeilingOverride $ceilingOverride,
         private readonly RecentlyActiveUsers $activeUsers,
+        private readonly GatewayBudgetPause $budgetPause,
     ) {
     }
 
@@ -43,7 +44,7 @@ class TokenUsageReport
      *     byOrigin: list<array{origin:string, label:string, prompt:int, completion:int, total:int, calls:int, cost:float}>,
  *     availableKinds: list<array{value:string, label:string}>,
  *     availableOrigins: list<array{value:string, label:string}>,
-     *     budget: array{todayCost:float, tokens:array{prompt:int, completion:int, cached:int, total:int}, dailyCeiling:float|null, perUserCeiling:float|null, totalCeiling:float|null, athletes:int, currency:string, trippedAt:string|null, degradedFills:int, degradedBreakdown:list<array{kind:string, userId:int|null, count:int}>},
+     *     budget: array{todayCost:float, tokens:array{prompt:int, completion:int, cached:int, total:int}, dailyCeiling:float|null, perUserCeiling:float|null, gatewayPausedAt:string|null, athletes:int, currency:string, trippedAt:string|null, degradedFills:int, degradedBreakdown:list<array{kind:string, userId:int|null, count:int}>},
      *     contentFilter: array{trips:int, pct:float|null},
      * }
      */
@@ -52,11 +53,8 @@ class TokenUsageReport
         $aggregate = $this->aggregate($from, $to, $kind, $origin);
         $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
-        $totalCeiling = config('azure_openai.daily_cost_ceiling_total');
-        assert($totalCeiling === null || is_numeric($totalCeiling));
         // `dailyCeiling` is the per-athlete slice times the athlete count: what
-        // the bill would reach if every athlete spent theirs. `totalCeiling` is
-        // the configured app-wide stop that binds before it.
+        // the bill would reach if every athlete spent theirs.
         $athletes = $this->query->athleteCount();
 
         return [
@@ -71,7 +69,7 @@ class TokenUsageReport
                 'tokens' => $this->todayTokens(),
                 'dailyCeiling' => $perUserCeiling === null ? null : (float) $perUserCeiling * $athletes,
                 'perUserCeiling' => $perUserCeiling === null ? null : (float) $perUserCeiling,
-                'totalCeiling' => $totalCeiling === null ? null : (float) $totalCeiling,
+                'gatewayPausedAt' => $this->budgetPause->trippedAt(),
                 'athletes' => $athletes,
                 'currency' => 'USD', // The gateway reports cost in USD.
                 ...$this->ceilingLedger->today(),
