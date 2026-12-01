@@ -2,7 +2,7 @@
 
 A self-hosted, Strava-connected personal running dashboard with a built-in companion (**Temari**) that narrates each run. Containerized end-to-end — Laravel Sail in dev, FrankenPHP behind a Cloudflare Tunnel in prod — and continuously deployed to a single self-hosted host on every merge to `main`.
 
-> **Status**: Live in prod. Strava OAuth + activity sync, briefing/verdict narration (Azure OpenAI with rule-based fallback), training-load (CTL/ATL/Form), per-run RunCards, weekly snapshots, and Temari's narration are all shipping. design-token palette (gold `horizon` + warm linen canvas + deep indigo `sky`), intentionally far from Strava orange. Two grounds, dark by default.
+> **Status**: Live in prod. Strava OAuth + activity sync, briefing/verdict narration (LLM gateway with rule-based fallback), training-load (CTL/ATL/Form), per-run RunCards, weekly snapshots, and Temari's narration are all shipping. design-token palette (gold `horizon` + warm linen canvas + deep indigo `sky`), intentionally far from Strava orange. Two grounds, dark by default.
 
 ## What it is
 
@@ -28,7 +28,7 @@ Full feature map: [docs/features/index.md](docs/features/index.md).
 - **Data**: MySQL 9.7 + Redis (separate dev / test / prod stacks for parity)
 - **Async**: Horizon (queues) · Scheduler
 - **Observability**: Pulse (perf) · Horizon (queues)
-- **LLM**: Azure OpenAI via `openai-php/laravel` for briefing/verdict narration; when credentials are unset, narration silently falls back to deterministic rule-based content. Per-block `AnalysisStatus` (pending / failed + a "Try again" retry button) is the source of truth — there is no global emergency-mode chip
+- **LLM**: the tokengate gateway via `openai-php/laravel` for briefing/verdict narration; when credentials are unset, narration silently falls back to deterministic rule-based content. Per-block `AnalysisStatus` (pending / failed + a "Try again" retry button) is the source of truth — there is no global emergency-mode chip
 - **Tests**: Pest 5 (95% line coverage gate) · Vitest (95% lines + functions, 93% branches gate)
 - **AI dev**: Laravel Boost — `CLAUDE.md` + `.claude/skills/*` for AI-paired work
 
@@ -171,8 +171,8 @@ Create `/opt/temari/.env` with:
 | `MYSQL_ROOT_PASSWORD` | strong random — used on first mysql init only; cannot be changed after the volume exists            |
 | `STRAVA_CLIENT_ID`    | from your Strava developer app                                                                       |
 | `STRAVA_CLIENT_SECRET`| from your Strava developer app                                                                       |
-| `AZURE_OPENAI_URI`    | Optional. `http://tokengate:4000`, the LLM gateway on the shared `tokengate` network (an Azure OpenAI host also works). Empty = rule-based narration silently |
-| `AZURE_OPENAI_API_KEY`| Optional. The `temari-prod` tokengate key. Pairs with `AZURE_OPENAI_URI`. Empty = rule-based silently. Job failures mark that Analysis block `failed` with a per-block retry button |
+| `LLM_URI`    | Optional. `http://tokengate:4000`, the LLM gateway on the shared `tokengate` network (an Azure OpenAI host also works). Empty = rule-based narration silently |
+| `LLM_API_KEY`| Optional. The `temari-prod` tokengate key. Pairs with `LLM_URI`. Empty = rule-based silently. Job failures mark that Analysis block `failed` with a per-block retry button |
 | `DEMO_LOGIN_ENABLED`  | Optional. `true` renders the "Try the demo" button on `/login`. Default `true`                       |
 | `ONBOARDING_FORCE_SHOW` | Optional. `true` re-renders the dashboard first-run tooltip on every mount (QA / demos). Default `false` |
 

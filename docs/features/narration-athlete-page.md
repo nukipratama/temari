@@ -31,7 +31,7 @@ are exactly the ones an operator most often has to look at.
 
 Today's spend against **whichever ceiling is actually in force** — an operator's
 today-only [CeilingOverride](app/Services/AI/CeilingOverride.php) when one is set,
-otherwise `azure_openai.daily_cost_ceiling_per_user` — labelled with which of the two it
+otherwise `llm.daily_cost_ceiling_per_user` — labelled with which of the two it
 is, so a raised ceiling never reads as the configured one. Beside it, thirty days of
 daily spend as an inline SVG path
 ([Sparkline](resources/js/components/narration/athlete/Sparkline.tsx)), and
@@ -111,7 +111,7 @@ diff against what it replaced (the snapshot is automatic in
 [`markDone()`](app/Services/AI/AnalysisRowState.php)).
 
 A replay is the operator's spend, not the athlete's, so it is measured against its own
-app-wide `azure_openai.replay_daily_cap` and never against the athlete's slice —
+app-wide `llm.replay_daily_cap` and never against the athlete's slice —
 [`ReplayNarrationAction`](app/Services/Devtools/ReplayNarrationAction.php) reads the same
 numbers [AnalysisDispatcher](app/Services/AI/AnalysisDispatcher.php) enforces at dispatch,
 so the confirm step can quote the block's last cost and today's replay total, and the

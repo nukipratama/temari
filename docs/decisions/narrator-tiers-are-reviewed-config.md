@@ -5,8 +5,8 @@ tags: [decision, ai]
 status: accepted
 reviewed: 2026-12-01
 code_refs:
-  - config/azure_openai.php
-  - app/Services/AI/AzureOpenAIClient.php
+  - config/llm.php
+  - app/Services/AI/LlmClient.php
   - app/Services/AI/StructuredChatCaller.php
   - app/Services/AI/SelfHealer.php
   - tests/Unit/Services/AI/Narrators/NarratorsCoverageTest.php
@@ -24,9 +24,9 @@ code_refs:
 
 ## Decision
 
-[config/azure_openai.php](config/azure_openai.php) `narrators` maps every LLM kind to a plain `smart` or `fast`, with no `env()` read. There is no default tier and no override, and the `azure_openai.deployment` key and every `AZURE_OPENAI_*_DEPLOYMENT` env var are gone.
+[config/azure_openai.php](config/llm.php) `narrators` maps every LLM kind to a plain `smart` or `fast`, with no `env()` read. There is no default tier and no override, and the `azure_openai.deployment` key and every `AZURE_OPENAI_*_DEPLOYMENT` env var are gone.
 
-[AzureOpenAIClient::deploymentFor()](app/Services/AI/AzureOpenAIClient.php) returns the mapped tier, sent as the request body's `model`, and throws a `LogicException` naming the kind when it has none. [StructuredChatCaller](app/Services/AI/StructuredChatCaller.php) is its only caller and always passes a kind.
+[AzureOpenAIClient::deploymentFor()](app/Services/AI/LlmClient.php) returns the mapped tier, sent as the request body's `model`, and throws a `LogicException` naming the kind when it has none. [StructuredChatCaller](app/Services/AI/StructuredChatCaller.php) is its only caller and always passes a kind.
 
 Prod's map, which differs from [[azure-openai-routing]]: `post_run_speech`, `weekly_recap`, `monthly_recap`, `profile_voice` and `trend_read` run on `smart`; `briefing_mascot_voice`, `card_flavor`, `run_question`, `plan_clamp_voice` and the self-heal `budget_probe` run on `fast`. The exact map lives in config.
 

@@ -6,7 +6,7 @@ status: accepted
 reviewed: 2026-08-14
 code_refs:
   - app/Services/AI/AnalysisService.php
-  - app/Services/AI/AzureConfigCircuitBreaker.php
+  - app/Services/AI/LlmConfigCircuitBreaker.php
   - app/Livewire/Pulse/AiPipelineHealth.php
   - app/Services/Ops/MaintainerAlerter.php
 ---
@@ -40,7 +40,7 @@ It shipped because the tests asserted `pauseReason()` for the reasons it *did* i
 **2. The two real asymmetries are parameters, not duplicated code.** The lists differed for two legitimate reasons, and collapsing them naively would have broken both:
 
 - **The budget is optional.** `costCeilingDegraded()` ([`costCeilingDegraded()`](app/Services/AI/NarrationGate.php#L180)) must know whether the ceiling is the *only* stop, per [[cost-ceiling-degrades-to-rule-based]], so it asks the list to leave the budget out. `withBudget: false`.
-- **Reporting must not consume the breaker's probe.** The config breaker half-opens after a cooldown to let exactly one request through. `allowsRequest()` ([`allowsRequest()`](app/Services/AI/AzureConfigCircuitBreaker.php#L45)) performs that transition as a side effect; `isTripped()` ([`isTripped()`](app/Services/AI/AzureConfigCircuitBreaker.php#L71)) exists precisely so a reader can look without taking the probe. A caller about to dispatch passes `probeBreaker: true` and takes it; a caller only reporting passes `false`. Without this, **rendering `/pulse` would spend the recovery probe**, and a dashboard refresh would silently consume the breaker's one chance to notice a fixed key.
+- **Reporting must not consume the breaker's probe.** The config breaker half-opens after a cooldown to let exactly one request through. `allowsRequest()` ([`allowsRequest()`](app/Services/AI/LlmConfigCircuitBreaker.php#L45)) performs that transition as a side effect; `isTripped()` ([`isTripped()`](app/Services/AI/LlmConfigCircuitBreaker.php#L71)) exists precisely so a reader can look without taking the probe. A caller about to dispatch passes `probeBreaker: true` and takes it; a caller only reporting passes `false`. Without this, **rendering `/pulse` would spend the recovery probe**, and a dashboard refresh would silently consume the breaker's one chance to notice a fixed key.
 
 **3. Two new reasons become reportable.** `auto_dispatch` for the env switch, and `suppressed` for the `withoutDispatching()` scope. `suppressed` is unreachable from any reporting caller — the flag lives inside a closure in a seeding or degrade path — but it is in the list because the list's value is being total. The renderer handles an unrecognised reason generically rather than each case needing a UI arm.
 
