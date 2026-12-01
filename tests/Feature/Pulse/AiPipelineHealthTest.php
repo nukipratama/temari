@@ -162,7 +162,7 @@ it('stays healthy when one athlete has spent their own ceiling, since nothing sh
         ->assertSee('healthy');
 });
 
-it('shows today app-wide spend with no ceiling of its own, since tokengate holds that budget', function (): void {
+it('leaves app-wide spend to the tokengate dashboard in Grafana', function (): void {
     TokenUsage::query()->create([
         'user_id' => User::factory()->create()->id,
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
@@ -171,9 +171,7 @@ it('shows today app-wide spend with no ceiling of its own, since tokengate holds
 
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
-        ->assertSee('app-wide today')
-        ->assertDontSee('no ceiling')
-        ->assertSee('$2.50');
+        ->assertDontSee('app-wide');
 });
 
 it('measures the heaviest athlete today against the per-athlete ceiling', function (): void {
@@ -196,7 +194,8 @@ it('measures the heaviest athlete today against the per-athlete ceiling', functi
     Livewire::test(AiPipelineHealth::class)
         ->assertOk()
         ->assertSee('top athlete of $1.00')
-        ->assertSee('1 athlete capped today');
+        ->assertSeeInOrder(['athletes capped today', '1'])
+        ->assertDontSee('served rule-based');
 });
 
 it('reports Azure latency percentiles from the usage rows', function (): void {
