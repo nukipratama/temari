@@ -1,6 +1,5 @@
 import type { router as inertiaRouter } from '@inertiajs/react';
 
-import { HttpNetworkError } from '@inertiajs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { showToast } from '@/hooks/useToast';
@@ -10,9 +9,6 @@ import {
     NETWORK_ERROR_TOAST,
 } from './networkErrorToast';
 
-vi.mock('@inertiajs/core', () => ({
-    HttpNetworkError: class HttpNetworkError extends Error {},
-}));
 vi.mock('@/hooks/useToast', () => ({ showToast: vi.fn() }));
 
 type Listener = (event: { detail: { error: Error } }) => unknown;
@@ -43,7 +39,11 @@ describe('installNetworkErrorToast', () => {
 
         expect(
             listener({
-                detail: { error: new HttpNetworkError('Network error') },
+                detail: {
+                    error: Object.assign(new Error('Network error'), {
+                        name: 'HttpNetworkError',
+                    }),
+                },
             }),
         ).toBe(false);
         expect(showToast).toHaveBeenCalledWith(NETWORK_ERROR_TOAST);
