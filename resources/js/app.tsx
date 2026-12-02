@@ -11,6 +11,7 @@ import { recoverFromStaleChunks } from '@/lib/chunkRecovery';
 import { installGlobalErrorReporting } from '@/lib/clientErrorReporter';
 import { captureInstallPrompt } from '@/lib/installPrompt';
 import { startContextualBackSession } from '@/lib/navigationMemory';
+import { installNetworkErrorToast } from '@/lib/networkErrorToast';
 import { registerServiceWorker } from '@/lib/registerServiceWorker';
 import { reportSeen } from '@/lib/webPush';
 
@@ -29,6 +30,7 @@ router.on('navigate', (event) => {
 });
 
 installGlobalErrorReporting();
+installNetworkErrorToast(router);
 captureInstallPrompt();
 
 let inFlightVisit: { url: string; method: string } | null = null;
