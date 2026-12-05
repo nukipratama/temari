@@ -33,7 +33,6 @@ code_refs:
   - config/octane.php
   - config/database.php
   - routes/console.php
-  - README.md
 ---
 
 # Deployment & runtime
@@ -62,6 +61,20 @@ The runtime stage serves on **`:7001`** plain HTTP — TLS terminates at Cloudfl
 [docker/Caddyfile](docker/Caddyfile) handles static caching (`/build/*` immutable, favicons 7d) and sets **no** caching on dynamic responses; the only HTTP caching on an app page is the app-layer conditional GET that `/activities/{activity}` alone opts into, described in [[frontend-architecture]] ("Conditional GET on run detail"). The ops dashboards (`/devtools/horizon`, `/devtools/pulse`, `/devtools/narration`) and the Livewire update endpoint they POST through are authorized inside Laravel by HTTP Basic Auth against a shared devtools password ([[narration-devtools]] Access section) in every environment except `local`, independent of any Strava session; Cloudflare Access fronts the edge as well. Request bodies are capped at 1MB with `request_body` (the app takes no file uploads), and the server times out a slow header after 10s, a slow body after 30s and a response after 120s, above Cloudflare's 100s origin timeout. Statically served files (`/build/*`, the favicons and icons, `sw.js`, the manifest) carry `X-Content-Type-Options: nosniff`. The prod app environment pins `SESSION_SECURE_COOKIE` to `true` and `SESSION_SAME_SITE` to `lax`. App and ops responses carry a `Permissions-Policy` that allows only `web-share` and `clipboard-write`, the two features the share-card sheet uses, plus `Cross-Origin-Opener-Policy: same-origin`. `trusted_proxies static private_ranges` is set, and the app narrows both *which peers* (loopback + RFC1918 ranges) and *which headers* (`X-Forwarded-For`/`Proto`/`Port` only, `Host` and `Prefix` dropped) it trusts via `bootstrap/app.php` `trustProxies(at: [...], headers: ...)` — see [[narrow-trusted-proxy-headers]].
 
 ## The prod stack
+
+```
+Internet → Cloudflare edge (TLS terminates) → Cloudflare Tunnel
+                                                   ↓
+                  existing host-level cloudflared (out of scope)
+                                                   ↓ http://127.0.0.1:7001
+                                       ┌──────────────────────────┐
+                                       │  app (FrankenPHP)        │
+                                       │  horizon (queue worker)  │
+                                       │  scheduler, pulse        │
+                                       │  mysql (persistent vol)  │
+                                       │  redis, redis-cache      │
+                                       └──────────────────────────┘
+```
 
 [compose.prod.yaml](compose.prod.yaml) (project `temari-prod`) runs seven services; the four app-tier services share the `*app-image` and `*app-env` anchors, while mysql and both redis instances stand on their own images. The app tier also joins the external `tokengate` network to reach the LLM gateway at `http://tokengate:4000` ([[llm-calls-go-through-tokengate]]); the tokengate project on the same host creates that network, so it must be up before a deploy. Secrets load from `/opt/temari/.env` on the host via `env_file:` (nothing flows through GitHub Actions secrets):
 
@@ -101,7 +114,7 @@ Why this matters: the daily briefing, the weekly recap and the weekly profile cl
 
 ## The homelab runner
 
-Every `[self-hosted, homelab]` job runs on one runner container on the prod host, defined by a compose project kept on the host outside this repo. It drives the host's Docker daemon through the mounted socket, so the containers a job starts (the prod stack, the restore dry-run services) run beside it, outside its own limits; that is why the dry-run composes carry their own `deploy.resources` caps. Besides the socket it bind-mounts `/opt/temari/.env` read-only, which `compose.prod.yaml`'s `env_file:` reads through the runner's compose client, and `/var/lib/temari-backups` read-write, so backups live on the host and survive a runner recreate.
+Every `[self-hosted, homelab]` job runs on one runner container on the prod host, defined by a compose project kept on the host outside this repo. It connects out to GitHub, so the host opens no inbound port for it. It drives the host's Docker daemon through the mounted socket, so the containers a job starts (the prod stack, the restore dry-run services) run beside it, outside its own limits; that is why the dry-run composes carry their own `deploy.resources` caps. Besides the socket it bind-mounts `/opt/temari/.env` read-only, which `compose.prod.yaml`'s `env_file:` reads through the runner's compose client, and `/var/lib/temari-backups` read-write, so backups live on the host and survive a runner recreate.
 
 - **Limits.** The container is capped at 1 CPU, 2 GB of memory and 512 pids. With the prod stack's memory limits and a restore dry-run's 1.5 GB, that stays inside the host's 11 GB; CPU limits are only ceilings, and the prod stack's alone add up to more than the host's 4 cores.
 - **One job per container start.** The runner registers `--ephemeral`, so it exits after one job, and `restart: unless-stopped` starts it again with a fresh registration. Its workspace, `/home/runner/_work`, is a 1 GB `tmpfs` mounted `exec`, so every job starts from an empty checkout and a job can't grow the workspace past that cap. The tmpfs counts against the memory limit.
@@ -118,6 +131,30 @@ This exists because the build used to run *inside* the deploy job on the homelab
 On pull requests, the `changes` job in [.github/workflows/ci.yml](.github/workflows/ci.yml) compares the PR diff with its merge base and passes changed paths to [scripts/ci/classify-checks.sh](scripts/ci/classify-checks.sh), which sends each path to the jobs whose checks read it. A change to `ci.yml` itself runs every check. Backend CI runs for backend source, anything under `public/` (its structure tests check the layout and PWA assets exist), PHP/config/tooling inputs, shell helpers including the worktree tools, `Dockerfile`, Compose manifests, `.env.example`, `.nvmrc`, `deploy/`, `docker/`, every workflow and composite action under `.github/`, and the token-mirror inputs, because its tests read all of them. Frontend CI runs for frontend source, browser assets (`sw.js`, `offline.html`, `manifest.webmanifest`, and `robots.txt`), Vite/Vitest/Prettier/ESLint configuration including `.prettierignore` and `.editorconfig`, frontend package or TypeScript configuration, `resources/brand/` and `tests/fixtures/` (both read by Vitest), `.github/actions/` and `ci-frontend.yml`. `.gitignore` and `.gitattributes` run both suites. The image build runs on any backend or frontend input, and on `.dockerignore` or `public/.htaccess`. When no backend input changed but a file that only the DB-free structure tests read did (`resources/js/`, which `DesignTokenContrastTest` scans, `.dockerignore`, which `ProdImageAllowListTest` reads, and the docs that `DesignTokenDocsTest` and `LlmInventoryDocTest` read), `ci-backend.yml` runs with `full: false`, so only its `backend / structure` job runs `pest --group=structure` and feeds `ci-gate`, so a docs-only PR skips the backend shards, static analysis, coverage and the image build. [CiPathFilterTest](tests/Unit/Architecture/CiPathFilterTest.php) fails when a test reads a repo file through `base_path()`, `resource_path()` or `public_path()` and changing that file alone would not run a job that executes the test. A change under `scripts/worktree*` or `tests/scripts/`, or to `ci-repo.yml`, also runs `repo / worktree-races`, which executes `tests/scripts/worktree-races.sh` for both lock backends on a hosted runner and feeds `ci-gate`. Other documentation, and `.github/` files that no check reads (`labeler.yml`, `dependabot.yml`, the PR template), run only the unconditional jobs. The diff disables rename detection so a renamed input's old path remains classified, and deletions continue to appear in the changed-path list. Pushes to `main` run every check.
 
 > **Unverified in prod.** The GHCR split has never run against the real homelab host. The first deploy after it merges should be watched: GHCR package permissions, `ghcr.io` egress from the host, and the pull's effect on deploy wall-clock are all untested assumptions.
+
+## First-time host setup
+
+Prod secrets and per-host config live in `/opt/temari/.env` on the host (root-owned, `640`, readable by the runner), never in the repository or GitHub Actions secrets. Create it with:
+
+| Key                   | Value                                                                                                |
+|:----------------------|:-----------------------------------------------------------------------------------------------------|
+| `APP_KEY`             | `base64:...` (generate: `php -r 'echo "base64:".base64_encode(random_bytes(32))."\n";'`)             |
+| `APP_URL`             | The Cloudflare-fronted public URL (`https://<your-domain>`)                                          |
+| `DB_DATABASE`         | e.g. `temari`                                                                                        |
+| `DB_USERNAME`         | e.g. `temari`                                                                                        |
+| `DB_PASSWORD`         | strong random                                                                                        |
+| `DB_BACKUP_PASSWORD`  | strong random: the read-only `temari_backup` user's password; every deploy resets that user to it and every dump runs as it |
+| `MYSQL_ROOT_PASSWORD` | strong random: used on first mysql init only; cannot be changed after the volume exists             |
+| `STRAVA_CLIENT_ID`    | from your Strava developer app                                                                       |
+| `STRAVA_CLIENT_SECRET`| from your Strava developer app                                                                       |
+| `LLM_URI`             | Optional. `http://tokengate:4000`, the LLM gateway on the shared `tokengate` network (an Azure OpenAI host also works). Empty = rule-based narration silently |
+| `LLM_API_KEY`         | Optional. The `temari-prod` tokengate key. Pairs with `LLM_URI`. Empty = rule-based silently. Job failures mark that Analysis block `failed` with a per-block retry button |
+| `DEMO_LOGIN_ENABLED`  | Optional. `true` renders the "Try the demo" button on `/login`. Default `true`                       |
+| `ONBOARDING_FORCE_SHOW` | Optional. `true` re-renders the dashboard first-run tooltip on every mount (QA / demos). Default `false` |
+
+The Strava redirect URL is derived from `APP_URL` plus the `auth.strava.callback` route, so it needs no separate key; the Strava app's "Authorization Callback Domain" must match the host portion of `APP_URL`. In **Cloudflare Zero Trust → tunnel → Public Hostnames**, route `<your-domain>` to `http://localhost:7001`.
+
+With both in place, start mysql once by hand from a checkout on the host (`docker compose -f compose.prod.yaml up -d --wait mysql`, which builds `temari/mysql` and initializes its volume with `MYSQL_ROOT_PASSWORD`; deploys never create or recreate mysql), then merge to `main`: the first deploy pulls the image, migrates and brings the stack up, and every later deploy is automatic.
 
 ## How a deploy runs
 
@@ -222,9 +259,18 @@ A backup that never starts has no failed job to react to. [.github/workflows/dat
 
 ### Manual rollback
 
-Every successful deploy leaves `temari/app:previous` and `temari/app:<git-sha>` on the host. To roll back the most recent deploy by hand, re-tag `:previous` → `:latest`, `up -d --no-deps app horizon scheduler`, `exec -T app php artisan optimize` (the image bakes no config cache, so a recreated `app` runs uncached until this), and `horizon:terminate`. The full commands and the `/opt/temari/.env` setup table live in the Deployment section of [README.md](README.md).
+Every successful deploy leaves `temari/app:previous` and `temari/app:<git-sha>` on the host. To roll back the most recent deploy by hand, re-tag `:previous` → `:latest`, `up -d --no-deps app horizon scheduler`, `exec -T app php artisan optimize` (the image bakes no config cache, so a recreated `app` runs uncached until this), and `horizon:terminate`:
 
-The `Release · Rollback prod` workflow ([.github/workflows/release-rollback.yml](.github/workflows/release-rollback.yml)) re-tags a local image by default: with its `sha` input empty it rolls back to `temari/app:previous` and never reaches the network, because a rollback that has to reach the network can fail when the network is why you're rolling back. Given a full commit `sha`, it logs in to GHCR and pulls `ghcr.io/<owner>/<repo>/app:<sha>` first, for an image older than `:previous`.
+```bash
+docker tag temari/app:previous temari/app:latest
+docker compose -f compose.prod.yaml up -d --no-deps app horizon scheduler
+docker compose -f compose.prod.yaml exec -T app php artisan optimize
+docker compose -f compose.prod.yaml exec -T app php artisan horizon:terminate
+```
+
+The host env file these commands read is described in [First-time host setup](#first-time-host-setup).
+
+The `Release · Rollback prod` workflow ([.github/workflows/release-rollback.yml](.github/workflows/release-rollback.yml)) re-tags a local image by default: with its `sha` input empty it rolls back to `temari/app:previous` and never reaches the network, because a rollback that has to reach the network can fail when the network is why you're rolling back. Given a full commit `sha`, it logs in to GHCR and pulls `ghcr.io/<owner>/<repo>/app:<sha>` first, for an image older than `:previous`. Start it with `gh workflow run release-rollback.yml`, adding `-f sha=<full commit sha>` for an older image.
 
 **On the host you can still only go back one deploy.** The prune step runs `if: always()` on every deploy and deletes every `temari/app` tag except `:latest`, `:previous` and the SHA just deployed ([.github/workflows/release-deploy.yml](.github/workflows/release-deploy.yml)), so the host holds exactly two recoverable images. What is new is that GHCR keeps a `:<git-sha>` per deploy, so recovering further back is now a `docker pull ghcr.io/<owner>/<repo>/app:<sha>` + local re-tag instead of a rebuild from source.
 

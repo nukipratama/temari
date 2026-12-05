@@ -7,7 +7,7 @@ Thanks for wanting to help. Temari is a running companion app: it syncs your Str
 By opening a pull request, you agree that:
 
 - your contribution is licensed under AGPL-3.0-only, the same license as Temari;
-- you grant the maintainer a perpetual, worldwide, non-exclusive, royalty-free, irrevocable right to use your contribution and to relicense it under other terms, including proprietary ones;
+- you grant Nuki Pratama, Temari's maintainer, a perpetual, worldwide, non-exclusive, royalty-free, irrevocable right to use your contribution and to relicense it under other terms, including proprietary ones;
 - you wrote the contribution, or otherwise have the right to submit it under these terms.
 
 ## Before you start
@@ -22,8 +22,6 @@ Everything runs in Docker through [Laravel Sail](https://laravel.com/docs/sail);
 
 ```bash
 cp .env.example .env
-# Set WWWUSER and WWWGROUP in .env to the output of `id -u` and `id -g`.
-
 docker compose up -d
 docker compose exec app composer install
 ./vendor/bin/sail artisan key:generate
@@ -42,18 +40,21 @@ The app runs at <http://localhost:7001>, and Vite's dev server at port 7002 when
 ./vendor/bin/sail composer gate           # fast pre-push gate; run it before every push
 ./vendor/bin/sail composer check:full     # everything CI runs (slow)
 ./vendor/bin/sail bin pest                # PHP tests
+./vendor/bin/sail bin pest --parallel     # PHP tests in parallel
 ./vendor/bin/sail npm run test            # frontend tests (Vitest)
+./vendor/bin/sail npm run test:coverage   # frontend tests with the coverage gate
 ./vendor/bin/sail bin pint                # format PHP
 ./vendor/bin/sail bin phpstan analyse     # static analysis
+./vendor/bin/sail bin rector --dry-run    # refactor suggestions
 ```
 
 Pages live in [resources/js/pages/](resources/js/pages/) and components in [resources/js/components/](resources/js/components/). Routes go through Laravel controllers that render Inertia pages.
 
 ## Tests
 
-- **PHP:** Pest against a dedicated, ephemeral MySQL and Redis test stack, with a 95% line coverage gate in CI.
-- **Frontend:** Vitest with jsdom against the React components, gated at 95% lines and functions.
-- **One test per class:** every class file has its own test file, and a structural check enforces it.
+- **PHP:** Pest against a dedicated, ephemeral MySQL and Redis test stack, with a 95% line coverage gate in CI. Coverage measures all of `app/`, service providers included.
+- **Frontend:** Vitest with jsdom against the React components, gated at 95% lines and functions and 93% branches. Branches stay below 95 because covering every defensive `?? null` fallback adds tests without adding signal; the floor only stops them sliding.
+- **One test per class:** every class file has its own test file, and a structural check enforces it. That check, not the coverage config, is what exempts service providers from needing a test of their own.
 
 What each layer runs (git hooks, `composer gate`, CI) is described in [docs/architecture/toolchain-gate-and-ci.md](docs/architecture/toolchain-gate-and-ci.md).
 

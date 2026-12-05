@@ -14,6 +14,8 @@ code_refs:
 
 > **Fact update, 2026-10-04.** The deploy job, including the `php artisan optimize` step below, now lives in [release-deploy.yml](../../.github/workflows/release-deploy.yml), triggered after CI succeeds on `main` ([#1742](https://github.com/nukipratama/temari/issues/1742)). The decision is unchanged.
 
+> **Fact update, 2026-12-05.** The deploy walkthrough moved from the README to [[deployment]].
+
 **Status:** Accepted (documented 2026-06-20)
 
 ## Context
