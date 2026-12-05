@@ -81,9 +81,9 @@ Cleanup:
   clean, no process has its working directory inside it (`lsof`), and nothing in it or its git dir
   changed for `RECLAIM_IDLE_MINUTES` (30), ignoring the `index` refresh a read-only `git status`
   makes. Removal then goes through `remove` as usual, which deletes only the generated
-  `worktree-<name>` branch, so a feature branch the session switched to stays. Missing `gh` or `lsof`, or any error, counts as "keep". When no slot qualifies, the error
-  lists each holder's slot, path, branch and the first rule that keeps it, so you can pick one to
-  release.
+  `worktree-<name>` branch, so a feature branch the session switched to stays. Missing `gh` or
+  `lsof`, or any error, counts as "keep". When no slot qualifies, the error lists each holder's slot,
+  path, branch and the first rule that keeps it, so you can pick one to release.
 - An agent or workflow started with `isolation: "worktree"` gets a full slot through `WorktreeCreate`,
   but Claude Code keeps that worktree when the agent finishes and never runs `WorktreeRemove`, even
   when nothing changed (measured). Reclaim frees it only once a PR from its current branch has merged,

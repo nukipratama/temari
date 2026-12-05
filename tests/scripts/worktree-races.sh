@@ -594,6 +594,7 @@ export FAKE_MERGED_HEADS="${case_dir}/merged-heads"
 for slot in 1 2 3; do make_finished_owner "$slot"; done
 mkdir -p "${FAKE_COMMON}/worktrees/owner-1/logs"
 touch "${FAKE_COMMON}/worktrees/owner-1/logs/HEAD"
+touch -t 202601010000 "${FAKE_COMMON}/worktrees/owner-1/logs"
 touch "${FAKE_COMMON}/worktrees/owner-2/HEAD"
 touch "${FAKE_COMMON}/worktrees/owner-3/index"
 
