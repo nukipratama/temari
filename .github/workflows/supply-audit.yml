@@ -22,8 +22,8 @@ env:
 
 jobs:
   composer-audit:
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 2
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -40,7 +40,7 @@ jobs:
   # A separate job, not a second step: one ecosystem going red must not hide
   # whether the other one is clean.
   npm-audit:
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

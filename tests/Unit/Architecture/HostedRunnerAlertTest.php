@@ -29,7 +29,7 @@ it('pushes the maintainer alert from a hosted runner with the Telegram repositor
 
     expect(data_get($workflow, 'on'))->toHaveKey('workflow_call')
         ->and(array_keys(arrayOf(data_get($workflow, 'on.workflow_call.secrets'))))->toBe(['TELEGRAM_BOT_TOKEN', 'TELEGRAM_MAINTAINER_CHAT_ID'])
-        ->and(data_get($job, 'runs-on'))->toBe('ubuntu-26.04-arm')
+        ->and(data_get($job, 'runs-on'))->toBe('ubuntu-slim')
         ->and(data_get($job, 'timeout-minutes'))->toBeInt();
 })->group('structure');
 
@@ -73,7 +73,7 @@ it('watches the newest successful nightly backup daily with a lowerable threshol
     expect(data_get($workflow, 'on.schedule.0.cron'))->toBe('37 1 * * *')
         ->and(data_get($workflow, 'on.workflow_dispatch.inputs.max_age_hours.default'))->toBe(26)
         ->and(data_get($workflow, 'permissions'))->toBe(['actions' => 'read'])
-        ->and(data_get($check, 'runs-on'))->toBe('ubuntu-26.04-arm')
+        ->and(data_get($check, 'runs-on'))->toBe('ubuntu-slim')
         ->and(data_get($check, 'timeout-minutes'))->toBeInt()
         ->and(data_get($measure, 'env.MAX_AGE_HOURS'))->toBe('${{ inputs.max_age_hours || 26 }}')
         ->and(data_get($measure, 'run'))->toContain("gh run list --workflow data-backup.yml --status success --limit 1")

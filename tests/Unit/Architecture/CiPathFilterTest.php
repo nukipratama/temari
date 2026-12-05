@@ -298,14 +298,14 @@ it('exposes every decided flag as a changes output, and feeds the repo worktree 
         ->and(data_get($workflow, 'jobs.repo.with.worktree'))->toBe("\${{ needs.changes.outputs.run_worktree == 'true' }}");
 })->group('structure');
 
-it('requires changes, repo and supply on every run', function (): void {
+it('requires changes and repo on every run', function (): void {
     $workflow = Yaml::parseFile(base_path(CI_WORKFLOW));
     $gate = data_get($workflow, 'jobs.ci-gate.steps.0.run');
 
     expect(data_get($workflow, 'jobs.changes'))->not->toHaveKey('if')
+        ->and(data_get($workflow, 'jobs.repo'))->not->toHaveKey('if')
         ->and($gate)->toBeString()->toContain('require_if_changed true "${{ needs.changes.result }}" changes')
-        ->toContain('require_if_changed true "${{ needs.repo.result }}" repo')
-        ->toContain('require_if_changed true "${{ needs.supply.result }}" supply');
+        ->toContain('require_if_changed true "${{ needs.repo.result }}" repo');
 })->group('structure');
 
 it('uses the tested classifier and runs every check when the workflow itself changes', function (): void {
@@ -420,7 +420,6 @@ it('routes GitHub configuration to the checks that read it', function (string $p
     '.github/workflows/ci-backend.yml' => ['.github/workflows/ci-backend.yml', ciChecks(backend: true)],
     '.github/workflows/ci-frontend.yml' => ['.github/workflows/ci-frontend.yml', ciChecks(backend: true, frontend: true)],
     '.github/workflows/ci-repo.yml' => ['.github/workflows/ci-repo.yml', ciChecks(backend: true, worktree: true)],
-    '.github/workflows/ci-supply.yml' => ['.github/workflows/ci-supply.yml', ciChecks(backend: true)],
     '.github/workflows/ci-image.yml' => ['.github/workflows/ci-image.yml', ciChecks(backend: true, image: true)],
     '.github/actions/setup-node/action.yml' => ['.github/actions/setup-node/action.yml', ciChecks(backend: true, frontend: true)],
 ])->group('structure');

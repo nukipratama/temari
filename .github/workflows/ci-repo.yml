@@ -15,43 +15,70 @@ env:
   PHP_VERSION: '8.5'
 
 jobs:
-  lint:
-    name: lint
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Lint GitHub Actions workflows
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color -config-file=.github/actionlint.yaml -shellcheck=shellcheck
-
   # Unfiltered: a deletion anywhere can orphan a doc citation, so this has to see the whole tree.
-  doc-citations:
-    name: doc-citations
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 2
+  checks:
+    name: checks
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
+      - name: Lint GitHub Actions workflows
+        if: ${{ !cancelled() }}
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          SHELLCHECK_VERSION: 0.11.0
+          SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/lint-bin"
+          mkdir -p "$bin"
+
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$bin" actionlint
+
+          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.gz" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/shellcheck.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/shellcheck.tar.gz" -C "$bin" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+
+          "$bin/actionlint" -color -config-file=.github/actionlint.yaml -shellcheck="$bin/shellcheck"
+
       - name: Set up PHP
+        if: ${{ !cancelled() }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ env.PHP_VERSION }}
+
       - name: Check doc citations resolve
+        if: ${{ !cancelled() }}
         run: php scripts/check-doc-citations.php
 
-  worktree-races:
-    name: worktree-races (${{ matrix.backend }})
-    if: inputs.worktree
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        backend: [perl, flock]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run the worktree race harness
+      - name: Reject unmarked destructive migrations
+        if: ${{ !cancelled() }}
         env:
-          LOCK_BACKEND: ${{ matrix.backend }}
+          MIGRATION_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: php scripts/check-migration-safety.php --base "$MIGRATION_DIFF_BASE"
+
+      - name: Run the worktree race harness (perl)
+        if: ${{ !cancelled() && inputs.worktree }}
         run: |
-          tests/scripts/worktree-races.sh "$LOCK_BACKEND" | tee "$RUNNER_TEMP/races.out"
-          grep -qx "PASS: lock backend $LOCK_BACKEND" "$RUNNER_TEMP/races.out"
+          tests/scripts/worktree-races.sh perl | tee "$RUNNER_TEMP/races-perl.out"
+          grep -qx "PASS: lock backend perl" "$RUNNER_TEMP/races-perl.out"
+
+      - name: Run the worktree race harness (flock)
+        if: ${{ !cancelled() && inputs.worktree }}
+        run: |
+          tests/scripts/worktree-races.sh flock | tee "$RUNNER_TEMP/races-flock.out"
+          grep -qx "PASS: lock backend flock" "$RUNNER_TEMP/races-flock.out"

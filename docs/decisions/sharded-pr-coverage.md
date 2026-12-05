@@ -43,6 +43,8 @@ code_refs:
 
 > **Fact update, 2026-10-22.** Backend tests run in four shards again. The 2026-10-07 cut to three saved billed minutes, which no longer apply since the repository went public (a full PR run bills 0 ms). The backend shards are the PR's critical path, and the trial against that path is recorded in [#2264](https://github.com/nukipratama/temari/pull/2264). `compare-shards.php` simulates the same count by default.
 
+> **Fact update, 2026-12-05.** The repository is going private, so hosted runs draw from GitHub Free's $12 monthly Actions credit again; the four backend shards stay.
+
 Coverage roughly doubled backend tests on every pull request (186–340s vs ~145s on a push),
 making them the PR's critical path by two to three minutes. Frontend tests were also near the
 critical path because per-file jsdom setup dominated their runtime. Both suites now use the same

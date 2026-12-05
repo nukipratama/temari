@@ -18,7 +18,7 @@ permissions: {}
 
 jobs:
   busy:
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       actions: read
@@ -150,7 +150,7 @@ jobs:
   failures:
     needs: [busy, check]
     if: always() && inputs.dry_run != true
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
       alert: ${{ steps.failures.outputs.alert }}

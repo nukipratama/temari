@@ -25,7 +25,7 @@ jobs:
   # read the same run_* outputs. A PR diffs against its *own* base branch, so
   # filtering is correct whatever the target; a push has no base and runs everything.
   changes:
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     outputs:
       run_backend: ${{ steps.decide.outputs.run_backend }}
@@ -117,10 +117,6 @@ jobs:
     with:
       worktree: ${{ needs.changes.outputs.run_worktree == 'true' }}
 
-  supply:
-    name: supply
-    uses: ./.github/workflows/ci-supply.yml
-
   image:
     name: image
     needs: [changes]
@@ -134,9 +130,9 @@ jobs:
 
   # Single required check for branch protection.
   ci-gate:
-    needs: [changes, backend, frontend, repo, supply, image]
+    needs: [changes, backend, frontend, repo, image]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 2
     steps:
       - name: Require upstream jobs to have succeeded (or cleanly skipped)
@@ -155,4 +151,3 @@ jobs:
           require_if_changed "${{ needs.changes.outputs.run_frontend }}" "${{ needs.frontend.result }}" frontend
           require_if_changed "${{ needs.changes.outputs.run_image }}" "${{ needs.image.result }}" image
           require_if_changed true "${{ needs.repo.result }}" repo
-          require_if_changed true "${{ needs.supply.result }}" supply

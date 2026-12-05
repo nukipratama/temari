@@ -38,3 +38,32 @@ it('calls only reusable workflows whose own jobs carry the timeout', function ()
 
     expect($external)->toBe([]);
 })->group('structure');
+
+it('runs every hosted job on ubuntu-slim except the ones that need Docker', function (): void {
+    $twoCore = workflowJobs()
+        ->reject(fn (array $job): bool => isset($job['uses']))
+        ->reject(fn (array $job): bool => in_array('self-hosted', (array) ($job['runs-on'] ?? []), true))
+        ->reject(fn (array $job): bool => ($job['runs-on'] ?? null) === 'ubuntu-slim')
+        ->map(fn (array $job): mixed => $job['runs-on'] ?? null)
+        ->all();
+
+    expect($twoCore)->toBe([
+        'ci-backend.yml: tests' => 'ubuntu-26.04-arm',
+        'ci-backend.yml: structure' => 'ubuntu-26.04-arm',
+        'ci-backend.yml: static-analysis' => 'ubuntu-26.04-arm',
+        'ci-image.yml: build' => 'ubuntu-26.04',
+        'data-restore-dry-run.yml: build' => 'ubuntu-26.04',
+        'data-restore-exercise.yml: restore-db-exercise' => 'ubuntu-26.04-arm',
+        'upkeep-refresh-shards.yml: refresh-shards' => 'ubuntu-26.04-arm',
+    ]);
+})->group('structure');
+
+it('keeps every ubuntu-slim job inside that runner\'s 15-minute limit', function (): void {
+    $over = workflowJobs()
+        ->filter(fn (array $job): bool => ($job['runs-on'] ?? null) === 'ubuntu-slim')
+        ->reject(fn (array $job): bool => is_int($job['timeout-minutes'] ?? null) && $job['timeout-minutes'] <= 15)
+        ->keys()
+        ->all();
+
+    expect($over)->toBe([]);
+})->group('structure');

@@ -45,7 +45,7 @@ it('lets ci-gate require each context workflow as a unit, with no gate job insid
         ->and(data_get($jobs, 'ci-gate.steps.0.run'))->toContain("\"\${{ needs.{$caller}.result }}\" {$caller}")
         ->and(array_keys(arrayOf(data_get(ciWorkflow($file), 'jobs'))))->not->toContain('gate')
         ->and(data_get(ciWorkflow($file), 'on'))->toHaveKey('workflow_call');
-})->with(['ci-backend.yml', 'ci-frontend.yml', 'ci-repo.yml', 'ci-supply.yml', 'ci-image.yml'])->group('structure');
+})->with(['ci-backend.yml', 'ci-frontend.yml', 'ci-repo.yml', 'ci-image.yml'])->group('structure');
 
 it('merges each suite\'s PR coverage in its own job after the shards', function (string $file, string $condition): void {
     $coverage = data_get(ciWorkflow($file), 'jobs.coverage');
@@ -58,13 +58,16 @@ it('merges each suite\'s PR coverage in its own job after the shards', function 
     'frontend' => ['ci-frontend.yml', "github.event_name == 'pull_request'"],
 ])->group('structure');
 
-it('builds frontend assets beside the test shards, on every event', function (): void {
-    $build = data_get(ciWorkflow('ci-frontend.yml'), 'jobs.build');
-    $runs = collect(arrayOf(data_get($build, 'steps')))->pluck('run')->filter()->values()->all();
+it('builds frontend assets in the static-analysis job beside the test shards, on every event', function (): void {
+    $jobs = arrayOf(data_get(ciWorkflow('ci-frontend.yml'), 'jobs'));
+    $analysis = data_get($jobs, 'static-analysis');
+    $runs = collect(arrayOf(data_get($analysis, 'steps')))->pluck('run')->filter()->values()->all();
 
-    expect($build)->not->toHaveKey('needs')
-        ->and($build)->not->toHaveKey('if')
-        ->and($runs)->toBe(['npm run build', 'npm run check:chunks']);
+    expect($jobs)->not->toHaveKey('build')
+        ->and($analysis)->not->toHaveKey('needs')
+        ->and($analysis)->not->toHaveKey('if')
+        ->and($runs)->toContain('npm run build')
+        ->and($runs)->toContain('npm run check:chunks');
 })->group('structure');
 
 it('leaves test shards on the default matrix name and counts them from the matrix alone', function (string $file, string $total): void {

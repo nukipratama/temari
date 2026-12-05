@@ -136,8 +136,8 @@ jobs:
     name: coverage
     needs: [tests]
     if: inputs.full && github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
+    runs-on: ubuntu-slim
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -192,27 +192,6 @@ jobs:
             fi
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
-
-  # Full git history: the guard diffs the migrations against the PR base or the pushed-over commit.
-  migration-guard:
-    name: migration-guard
-    if: inputs.full
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-
-      - name: Reject unmarked destructive migrations
-        env:
-          MIGRATION_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: php scripts/check-migration-safety.php --base "$MIGRATION_DIFF_BASE"
 
   # When the full suite is skipped but a file only the DB-free structure tests read changed.
   # A full run covers these tests in static analysis.

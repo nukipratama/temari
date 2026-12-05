@@ -27,7 +27,7 @@ coverage is CI's (locally `./vendor/bin/sail bin pest --parallel --coverage --mi
 files paired with the PHP classes changed since the merge base, plus changed test files
 ([scripts/changed-tests.sh](../../../../scripts/changed-tests.sh), the same basename pairing as
 `EveryClassHasATestTest`); the `structure` group still runs in full. The whole suite and coverage are
-CI's, on free GitHub-hosted runners, so a change that breaks some *other* class's test is caught
+CI's, on GitHub-hosted runners, so a change that breaks some *other* class's test is caught
 there, not locally. There is no test impact analysis: Pest 5's TIA was removed because it silently
 fell back to full runs and its CI baseline never published a usable graph (#1226). A re-bench on Pest
 5.3.5 (#2465) still found whole-suite runs and re-records after lockfile bumps, so it stays out (#2464).

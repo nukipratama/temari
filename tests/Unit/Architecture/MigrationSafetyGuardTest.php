@@ -19,12 +19,12 @@ function migrationGuard(array $files): Process
     return $process;
 }
 
-it('runs the migration guard in every full backend run with full git history', function (): void {
-    $job = data_get(Yaml::parseFile(base_path('.github/workflows/ci-backend.yml')), 'jobs.migration-guard');
+it('runs the migration guard in every CI run with full git history', function (): void {
+    $job = data_get(Yaml::parseFile(base_path('.github/workflows/ci-repo.yml')), 'jobs.checks');
     $checkout = data_get($job, 'steps.0');
     $guard = collect(arrayOf(data_get($job, 'steps')))->firstWhere('name', 'Reject unmarked destructive migrations');
 
-    expect(data_get($job, 'if'))->toBe('inputs.full')
+    expect($job)->not->toHaveKey('if')
         ->and(data_get($checkout, 'with.fetch-depth'))->toBe(0)
         ->and(data_get($guard, 'run'))->toContain('scripts/check-migration-safety.php --base');
 });

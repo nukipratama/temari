@@ -3,7 +3,7 @@ title: Local gate vs. CI
 description: What composer gate / check:full run locally, what pre-commit runs, and what CI runs — and why they differ
 tags: [architecture, toolchain]
 status: living
-reviewed: 2026-10-09
+reviewed: 2026-12-05
 code_refs:
   - scripts/gate.sh
   - .githooks/pre-commit
@@ -12,7 +12,6 @@ code_refs:
   - .github/workflows/ci-backend.yml
   - .github/workflows/ci-frontend.yml
   - .github/workflows/ci-repo.yml
-  - .github/workflows/ci-supply.yml
   - .github/workflows/ci-image.yml
   - composer.json
 ---
@@ -74,21 +73,29 @@ rather than falling back to `main`.
 once which contexts run, as `run_*` outputs (a PR from the classified diff, a push runs every
 context), and both the context calls and `ci-gate` read those same flags. It calls one reusable
 workflow per context, so the PR checks list reads `<context> / <check>`. [ci-backend.yml](../../.github/workflows/ci-backend.yml) (`tests`,
-`coverage`, `static analysis`, `migration-guard`, `structure`) and
-[ci-frontend.yml](../../.github/workflows/ci-frontend.yml) (`tests`, `coverage`, `build`,
-`static analysis`) run each suite; [ci-repo.yml](../../.github/workflows/ci-repo.yml) runs `lint`
-(actionlint), `doc-citations` and `worktree-races`; [ci-supply.yml](../../.github/workflows/ci-supply.yml)
-runs `secrets` (gitleaks) and `dependency-review`; [ci-image.yml](../../.github/workflows/ci-image.yml)
+`coverage`, `static analysis`, `structure`) and
+[ci-frontend.yml](../../.github/workflows/ci-frontend.yml) (`tests`, `coverage`,
+`static analysis`) run each suite; [ci-repo.yml](../../.github/workflows/ci-repo.yml) runs one
+`checks` job whose steps are the gitleaks secret scan, actionlint, the doc-citation check, the
+migration guard and, when the worktree tooling changed, the worktree race harness for both lock
+backends; [ci-image.yml](../../.github/workflows/ci-image.yml)
 runs `build`, the prod image. None shell out to `gate.sh`, so every check gets its own cache and
-log. **CI is the authoritative full gate** — a green `composer gate` locally is a fast pre-push
+log. Each job is billed at least a whole minute, so few-second checks run as steps of one job,
+each under `if: ${{ !cancelled() }}` so one red step still lets the rest report, and any red step
+fails its job and so `ci-gate`. Jobs that start a Docker container (backend `tests`, `static analysis`
+and `structure`, which start MySQL or Redis with `docker run`, and the image build) run on 2-core
+runners; every other CI job runs on the 1-core `ubuntu-slim` runner, which has no Docker and caps
+a job at 15 minutes. [WorkflowJobTimeoutTest](../../tests/Unit/Architecture/WorkflowJobTimeoutTest.php)
+pins that split. actionlint and its shellcheck are pinned release binaries checked against their
+SHA-256, since slim cannot run the actionlint image. **CI is the authoritative full gate** — a green `composer gate` locally is a fast pre-push
 signal, not a substitute for CI passing. On `push` to `main`, a successful CI run triggers
 [release-deploy.yml](../../.github/workflows/release-deploy.yml), which rolls the built image; see [[deployment]]
 for that half.
 
 The backend suite runs four parallel shards and the frontend suite three, on PRs and main pushes. A suite's shard count is its `matrix.shard` list alone: `--shard` reads `strategy.job-total`, and shard jobs take GitHub's default matrix names (`tests (1)`), since a templated name shows unrendered when the job is skipped. Every context workflow needs only `changes`, so nothing waits on another context. Backend shards start MySQL with a backgrounded `docker run` right after checkout and wait for it just before the tests, so its pull and init overlap PHP setup. PR shards collect coverage;
 each suite's `coverage` job merges the whole-suite totals after its shards and applies the configured
-thresholds exactly once. The frontend `build` (asset build and chunk check) runs beside the shards on
-both events. Main-push shards skip instrumentation and the merge is skipped,
+thresholds exactly once. The frontend asset build and chunk check run at the end of the frontend
+`static analysis` job, beside the shards on both events. Main-push shards skip instrumentation and the merge is skipped,
 because the change was already coverage-gated before merge. Each side's single static-analysis job runs its tools in
 sequence (Pint, PHPStan and Rector; TypeScript, ESLint and Prettier) and then that side's 1:1
 structure check and source guard (`{@see}` references; the raw-palette guard), so the structure
