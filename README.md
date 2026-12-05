@@ -63,4 +63,4 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## License
 
-Copyright (C) 2026 Nuki Pratama. Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only); see [LICENSE](LICENSE). Code published before the switch to AGPL stays available under MIT to anyone who obtained it under those terms.
+Copyright (C) 2026 Nuki Pratama. Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only); see [LICENSE](LICENSE).
