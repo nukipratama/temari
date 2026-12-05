@@ -244,7 +244,8 @@ worktree_recently_active() {
     -o -mmin "-${RECLAIM_IDLE_MINUTES}" -print -quit 2>/dev/null)" ] || return 0
   git_dir="$(git_dir_for "$worktree" 2>/dev/null)" || return 0
   [ -d "$git_dir" ] || return 0
-  [ -n "$(find "$git_dir" -maxdepth 1 -mmin "-${RECLAIM_IDLE_MINUTES}" -print -quit 2>/dev/null)" ]
+  # A read-only git status rewrites the index and touches the git dir itself, so neither counts as activity.
+  [ -n "$(find "$git_dir" -mindepth 1 -maxdepth 2 ! -name index -mmin "-${RECLAIM_IDLE_MINUTES}" -print -quit 2>/dev/null)" ]
 }
 
 merged_pr_head_for() {
