@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { Budget, CostChart } from '@/pages/Narration/types';
 
+import { formatTimestamp } from '@/pages/Narration/helpers';
+
 import TodayPanel from './TodayPanel';
 
 const BUDGET: Budget = {
@@ -10,7 +12,7 @@ const BUDGET: Budget = {
     tokens: { prompt: 8000, completion: 2000, cached: 6000, total: 10000 },
     dailyCeiling: 2,
     perUserCeiling: 1,
-    totalCeiling: 5,
+    gatewayPausedAt: null,
     athletes: 2,
     currency: 'USD',
     trippedAt: null,
@@ -29,12 +31,33 @@ const CHART: CostChart = {
 };
 
 describe('TodayPanel', () => {
-    it('reads today against the app-wide ceiling', () => {
+    it("reads today's spend with no app-wide meter, since tokengate holds the budget", () => {
         render(<TodayPanel budget={BUDGET} chart={CHART} />);
 
         expect(screen.getByText('$1.87')).toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(screen.queryByText(/ceiling/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/paused/)).not.toBeInTheDocument();
+    });
+
+    it('says narration is paused on a spent tokengate budget, and since when', () => {
+        render(
+            <TodayPanel
+                budget={{
+                    ...BUDGET,
+                    gatewayPausedAt: '2026-09-17T14:22:00+07:00',
+                }}
+                chart={CHART}
+            />,
+        );
+
         expect(
-            screen.getByText('37% of the app-wide ceiling'),
+            screen.getByText('paused: tokengate budget spent'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                `since ${formatTimestamp('2026-09-17T14:22:00+07:00')}`,
+            ),
         ).toBeInTheDocument();
     });
 
@@ -46,24 +69,8 @@ describe('TodayPanel', () => {
         ).toBeInTheDocument();
     });
 
-    it('says so plainly when no app-wide ceiling is configured', () => {
-        render(
-            <TodayPanel
-                budget={{ ...BUDGET, totalCeiling: null }}
-                chart={CHART}
-            />,
-        );
-
-        expect(
-            screen.getByText('No app-wide ceiling set.'),
-        ).toBeInTheDocument();
-    });
-
-    it('labels the enforced ceiling, median, yesterday and the busiest prior day', () => {
+    it('labels the median, yesterday and the busiest prior day', () => {
         render(<TodayPanel budget={BUDGET} chart={CHART} />);
-
-        expect(screen.getByText('app-wide ceiling')).toBeInTheDocument();
-        expect(screen.getByText('$5.00')).toBeInTheDocument();
 
         expect(screen.getByText('median day, 30d')).toBeInTheDocument();
         expect(screen.getByText('$1.05')).toBeInTheDocument();

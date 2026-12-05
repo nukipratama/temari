@@ -12,7 +12,7 @@ use Closure;
  *
  * - `temperature` null = send no `temperature`, for a deployment that rejects
  *   or ignores one.
- * - `maxTokens` null = the global `azure_openai.max_completion_tokens` default.
+ * - `maxTokens` null = the global `llm.max_completion_tokens` default.
  * - `toolbox` null = one-shot call; supplying one turns the call into an agent
  *   run.
  * - `maxSteps` null = the global `ai.agent.max_steps` default; an override must

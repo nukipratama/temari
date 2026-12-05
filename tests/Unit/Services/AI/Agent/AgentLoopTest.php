@@ -3,14 +3,18 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
 use App\Services\AI\Agent\AgentBudget;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentToolbox;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmCallThrottle;
+use App\Services\AI\LlmConfigCircuitBreaker;
+use App\Services\AI\LlmClient;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
+use App\Services\Ops\MaintainerAlerter;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -28,15 +32,35 @@ use OpenAI\Testing\ClientFake;
 function agentLoopWith(array $responses): array
 {
     $client = new ClientFake($responses);
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    /** @var AzureConfigCircuitBreaker&MockInterface $breaker */
-    $breaker = Mockery::mock(AzureConfigCircuitBreaker::class);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    /** @var LlmConfigCircuitBreaker&MockInterface $breaker */
+    $breaker = Mockery::mock(LlmConfigCircuitBreaker::class);
     $breaker->shouldReceive('recordSuccess')->andReturnNull();
     $breaker->shouldReceive('recordFailure')->andReturnNull();
 
-    return [new AgentLoop($azure, $breaker, new AzureCallThrottle()), $client, $breaker];
+    return [agentLoop($llm, $breaker, new LlmCallThrottle()), $client, $breaker];
+}
+
+/**
+ * An AgentLoop whose gateway budget pause, unless $pause is given, reports already tripped on every
+ * refusal, with the ledger and alerter it would reach on a first trip mocked so the test stays DB-free.
+ */
+function agentLoop(LlmClient $llm, LlmConfigCircuitBreaker $breaker, LlmCallThrottle $throttle, ?GatewayBudgetPause $pause = null): AgentLoop
+{
+    if (! $pause instanceof GatewayBudgetPause) {
+        /** @var GatewayBudgetPause&MockInterface $pause */
+        $pause = Mockery::mock(GatewayBudgetPause::class);
+        $pause->shouldReceive('trip')->andReturnFalse();
+    }
+
+    /** @var CostCeilingLedger&MockInterface $ledger */
+    $ledger = Mockery::mock(CostCeilingLedger::class);
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+
+    return new AgentLoop($llm, $breaker, $throttle, $pause, $ledger, $alerter);
 }
 
 /**
@@ -62,7 +86,7 @@ function agentLoopBudget(int $maxSteps = 8, int $maxTokens = 30_000): AgentBudge
 // ── one-shot: no toolbox ──────────────────────────────────────────────
 
 it('issues exactly one request and records one step when there is no toolbox', function (): void {
-    [$loop, $client] = agentLoopWith([fakeAzureResponse('{}', 'completed', null, 40, 10)]);
+    [$loop, $client] = agentLoopWith([fakeLlmResponse('{}', 'completed', null, 40, 10)]);
     $budget = agentLoopBudget();
 
     [$response, $input] = $loop->converse('briefing', agentLoopPayload(), null, $budget, microtime(true));
@@ -78,13 +102,40 @@ it('issues exactly one request and records one step when there is no toolbox', f
 });
 
 it('folds the cached and reasoning breakdown of a turn into the budget', function (): void {
-    [$loop] = agentLoopWith([fakeAzureResponse('{}', 'completed', null, 40, 10, 25, 4)]);
+    [$loop] = agentLoopWith([fakeLlmResponse('{}', 'completed', null, 40, 10, 25, 4)]);
     $budget = agentLoopBudget();
 
     $loop->converse('briefing', agentLoopPayload(), null, $budget, microtime(true));
 
     expect($budget->cachedTokens())->toBe(25)->and($budget->reasoningTokens())->toBe(4);
 });
+
+it('folds the gateway-reported cost of every turn into the budget', function (): void {
+    [$loop] = agentLoopWith([
+        fakeLlmToolCallResponse([['name' => 'get_thing']], reportedCost: '2.925e-05'),
+        fakeLlmResponse('{}', reportedCost: '0.0012'),
+    ]);
+    $budget = agentLoopBudget();
+    $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['ok' => true])]);
+
+    $loop->converse('briefing', agentLoopPayload(), $toolbox, $budget, microtime(true));
+
+    expect($budget->costUsd())->toEqualWithDelta(0.00122925, 1e-12)
+        ->and($budget->unpricedSteps())->toBe(0);
+});
+
+it('counts a turn without a numeric cost header as unpriced', function (?string $header): void {
+    [$loop] = agentLoopWith([fakeLlmResponse('{}', reportedCost: $header)]);
+    $budget = agentLoopBudget();
+
+    $loop->converse('briefing', agentLoopPayload(), null, $budget, microtime(true));
+
+    expect($budget->costUsd())->toBe(0.0)
+        ->and($budget->unpricedSteps())->toBe(1);
+})->with([
+    'no header' => [null],
+    'not a number' => ['n/a'],
+]);
 
 it('meters a recorded reasoning-model response carrying cache-write token details', function (): void {
     $recorded = json_decode(<<<'JSON'
@@ -156,8 +207,8 @@ it('meters a recorded reasoning-model response carrying cache-write token detail
 
 it('feeds a tool reading back into the conversation before the model answers', function (): void {
     [$loop, $client] = agentLoopWith([
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureResponse('{}'),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmResponse('{}'),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 42])]);
     $budget = agentLoopBudget();
@@ -174,7 +225,7 @@ it('feeds a tool reading back into the conversation before the model answers', f
 });
 
 it('returns the first turn that asks for no tools', function (): void {
-    [$loop] = agentLoopWith([fakeAzureResponse('{"headline":"straight to it"}')]);
+    [$loop] = agentLoopWith([fakeLlmResponse('{"headline":"straight to it"}')]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => [])]);
     $budget = agentLoopBudget();
 
@@ -188,8 +239,8 @@ it('forbids tools once the step ceiling is hit and returns the forced answer', f
     $log = Log::spy();
 
     [$loop, $client] = agentLoopWith([
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureResponse('{"headline":"capped"}'),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmResponse('{"headline":"capped"}'),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
     $budget = agentLoopBudget(maxSteps: 1);
@@ -212,7 +263,7 @@ it('forbids tools once the step ceiling is hit and returns the forced answer', f
 
 it('keeps the turns it already billed when a later turn throws', function (): void {
     [$loop] = agentLoopWith([
-        fakeAzureToolCallResponse([['name' => 'get_thing']], 100, 20),
+        fakeLlmToolCallResponse([['name' => 'get_thing']], 100, 20),
         new RuntimeException('upstream blew up on turn two'),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
@@ -225,18 +276,18 @@ it('keeps the turns it already billed when a later turn throws', function (): vo
         ->and($budget->totalTokens())->toBe(120);
 });
 
-it('blocks on the local throttle before every Azure call', function (): void {
-    $client = new ClientFake([fakeAzureResponse('{}'), fakeAzureResponse('{}')]);
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    /** @var AzureConfigCircuitBreaker&MockInterface $breaker */
-    $breaker = Mockery::mock(AzureConfigCircuitBreaker::class);
+it('blocks on the local throttle before every LLM call', function (): void {
+    $client = new ClientFake([fakeLlmResponse('{}'), fakeLlmResponse('{}')]);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    /** @var LlmConfigCircuitBreaker&MockInterface $breaker */
+    $breaker = Mockery::mock(LlmConfigCircuitBreaker::class);
     $breaker->shouldReceive('recordSuccess')->andReturnNull();
-    /** @var AzureCallThrottle&MockInterface $throttle */
-    $throttle = Mockery::mock(AzureCallThrottle::class);
+    /** @var LlmCallThrottle&MockInterface $throttle */
+    $throttle = Mockery::mock(LlmCallThrottle::class);
     $throttle->shouldReceive('block')->twice();
-    $loop = new AgentLoop($azure, $breaker, $throttle);
+    $loop = agentLoop($llm, $breaker, $throttle);
 
     $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true));
     $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true));
@@ -245,7 +296,7 @@ it('blocks on the local throttle before every Azure call', function (): void {
 // ── the forced answer (truncation replay) ─────────────────────────────
 
 it('replays the conversation at the raised cap with tools forbidden', function (): void {
-    [$loop, $client] = agentLoopWith([fakeAzureResponse('{"headline":"full"}', 'completed', null, 50, 20)]);
+    [$loop, $client] = agentLoopWith([fakeLlmResponse('{"headline":"full"}', 'completed', null, 50, 20)]);
     $payload = agentLoopPayload() + ['tools' => [['name' => 'get_thing']]];
     $input = [...agentLoopPayload()['input'], ['type' => 'function_call_output', 'call_id' => 'call_0', 'output' => '{}']];
     $budget = agentLoopBudget();
@@ -263,7 +314,7 @@ it('replays the conversation at the raised cap with tools forbidden', function (
 });
 
 it('sends no tool_choice on a forced answer for a payload that carries no tools', function (): void {
-    [$loop, $client] = agentLoopWith([fakeAzureResponse('{}')]);
+    [$loop, $client] = agentLoopWith([fakeLlmResponse('{}')]);
 
     $loop->forceAnswer('briefing', agentLoopPayload(), agentLoopPayload()['input'], 300, agentLoopBudget(), microtime(true));
 
@@ -283,11 +334,11 @@ it('records no step when the forced answer itself throws', function (): void {
 
 // ── failure mapping and the config breaker ────────────────────────────
 
-it('maps an upstream failure through the Azure failure taxonomy', function (): void {
+it('maps an upstream failure through the LLM failure taxonomy', function (): void {
     [$loop] = agentLoopWith([new ErrorException(['message' => 'slow down', 'type' => 'rate_limit_exceeded'], new Psr7Response(429))]);
 
     expect(fn () => $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
-        ->toThrow(TransientUpstreamException::class, 'Azure OpenAI call failed');
+        ->toThrow(TransientUpstreamException::class, 'LLM call failed');
 });
 
 it('counts a config/auth failure toward the breaker and logs the failed call', function (): void {
@@ -314,8 +365,33 @@ it('leaves the breaker alone for a transient rate limit', function (): void {
     $breaker->shouldNotHaveReceived('recordFailure');
 });
 
-it('resets the breaker streak on a call that reached Azure', function (): void {
-    [$loop, , $breaker] = agentLoopWith([fakeAzureResponse('{}')]);
+it('trips the gateway budget pause on a budget refusal and throws it as its own type, leaving the breaker alone', function (): void {
+    /** @var GatewayBudgetPause&MockInterface $pause */
+    $pause = Mockery::mock(GatewayBudgetPause::class);
+    $pause->shouldReceive('trip')->once()->andReturnFalse();
+    $client = new ClientFake([gatewayBudgetRefusal()]);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    /** @var LlmConfigCircuitBreaker&MockInterface $breaker */
+    $breaker = Mockery::mock(LlmConfigCircuitBreaker::class);
+    $loop = agentLoop($llm, $breaker, new LlmCallThrottle(), $pause);
+
+    expect(fn () => $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
+        ->toThrow(GatewayBudgetExceededException::class);
+
+    $breaker->shouldNotHaveReceived('recordFailure');
+});
+
+it('records no second trip and sends no second alert while the pause is already tripped', function (): void {
+    [$loop] = agentLoopWith([gatewayBudgetRefusal()]);
+
+    expect(fn () => $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
+        ->toThrow(GatewayBudgetExceededException::class);
+});
+
+it('resets the breaker streak on a call that reached the LLM', function (): void {
+    [$loop, , $breaker] = agentLoopWith([fakeLlmResponse('{}')]);
 
     $loop->converse('briefing', agentLoopPayload(), null, agentLoopBudget(), microtime(true));
 
@@ -325,14 +401,14 @@ it('resets the breaker streak on a call that reached Azure', function (): void {
 // ── output-side content filter: 200 + incomplete + content_filter ─────
 
 it('throws a ContentFilterException for an output-filtered 200 response', function (): void {
-    [$loop] = agentLoopWith([fakeAzureResponse('', 'incomplete', 'content_filter')]);
+    [$loop] = agentLoopWith([fakeLlmResponse('', 'incomplete', 'content_filter')]);
 
     expect(fn () => $loop->converse('briefing_mascot_voice', agentLoopPayload(), null, agentLoopBudget(), microtime(true)))
         ->toThrow(ContentFilterException::class, 'output filtered by content management policy');
 });
 
 it('records the step for an output-filtered turn, which Azure processed and billed', function (): void {
-    [$loop] = agentLoopWith([fakeAzureResponse('', 'incomplete', 'content_filter', 60, 15)]);
+    [$loop] = agentLoopWith([fakeLlmResponse('', 'incomplete', 'content_filter', 60, 15)]);
     $budget = agentLoopBudget();
 
     expect(fn () => $loop->converse('briefing_mascot_voice', agentLoopPayload(), null, $budget, microtime(true)))
@@ -345,7 +421,7 @@ it('records the step for an output-filtered turn, which Azure processed and bill
 
 // ── the wall-clock deadline ───────────────────────────────────────────
 
-/** A toolbox whose single read costs a whole Azure request timeout of wall clock. */
+/** A toolbox whose single read costs a whole LLM request timeout of wall clock. */
 function agentLoopSlowToolbox(int $secondsPerStep = 90): AgentToolbox
 {
     return new AgentToolbox([fakeAgentTool('get_thing', function () use ($secondsPerStep): array {
@@ -360,8 +436,8 @@ it('runs every step it is allowed when no deadline bounds the wall clock', funct
     $start = Carbon::now();
 
     [$loop, $client] = agentLoopWith([
-        ...array_fill(0, 10, fakeAzureToolCallResponse([['name' => 'get_thing']])),
-        fakeAzureResponse('{"headline":"finally"}'),
+        ...array_fill(0, 10, fakeLlmToolCallResponse([['name' => 'get_thing']])),
+        fakeLlmResponse('{"headline":"finally"}'),
     ]);
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 30_000);
 
@@ -377,7 +453,7 @@ it('gives up before starting a step once the run passes its deadline', function 
     $log = Log::spy();
     Carbon::setTestNow('2026-09-09 06:00:00');
 
-    [$loop, $client] = agentLoopWith(array_fill(0, 10, fakeAzureToolCallResponse([['name' => 'get_thing']])));
+    [$loop, $client] = agentLoopWith(array_fill(0, 10, fakeLlmToolCallResponse([['name' => 'get_thing']])));
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 30_000, deadlineSeconds: 240);
 
     expect(fn () => $loop->converse('run_insight', agentLoopPayload(), agentLoopSlowToolbox(), $budget, microtime(true)))
@@ -395,7 +471,7 @@ it('gives up before starting a step once the run passes its deadline', function 
 it('refuses the forced answer replay once the deadline has passed', function (): void {
     Carbon::setTestNow('2026-09-09 06:00:00');
 
-    [$loop, $client] = agentLoopWith([fakeAzureResponse('{}')]);
+    [$loop, $client] = agentLoopWith([fakeLlmResponse('{}')]);
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 30_000, deadlineSeconds: 240);
 
     Carbon::setTestNow(Carbon::now()->addSeconds(241));
@@ -409,19 +485,19 @@ it('refuses the forced answer replay once the deadline has passed', function ():
 it('gives up when the wait for a throttle slot is what spends the deadline', function (): void {
     Carbon::setTestNow('2026-09-09 06:00:00');
 
-    $client = new ClientFake([fakeAzureResponse('{}')]);
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    /** @var AzureConfigCircuitBreaker&MockInterface $breaker */
-    $breaker = Mockery::mock(AzureConfigCircuitBreaker::class);
+    $client = new ClientFake([fakeLlmResponse('{}')]);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    /** @var LlmConfigCircuitBreaker&MockInterface $breaker */
+    $breaker = Mockery::mock(LlmConfigCircuitBreaker::class);
     $breaker->shouldReceive('recordSuccess')->andReturnNull();
-    /** @var AzureCallThrottle&MockInterface $throttle */
-    $throttle = Mockery::mock(AzureCallThrottle::class);
+    /** @var LlmCallThrottle&MockInterface $throttle */
+    $throttle = Mockery::mock(LlmCallThrottle::class);
     $throttle->shouldReceive('block')->once()->andReturnUsing(function (): void {
         Carbon::setTestNow(Carbon::now()->addSeconds(241));
     });
-    $loop = new AgentLoop($azure, $breaker, $throttle);
+    $loop = agentLoop($llm, $breaker, $throttle);
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 30_000, deadlineSeconds: 240);
 
     expect(fn () => $loop->converse('run_insight', agentLoopPayload(), null, $budget, microtime(true)))

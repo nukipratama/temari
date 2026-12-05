@@ -12,6 +12,7 @@ code_refs:
   - app/Http/Controllers/ClientErrorController.php
   - bootstrap/app.php
   - app/Services/AI/AnalysisService.php
+  - app/Services/AI/Agent/AgentLoop.php
   - app/Services/Run/Ingest/SyncOrchestrator.php
   - routes/console.php
 ---
@@ -30,11 +31,14 @@ configured. It bypasses `ChannelRouter` and the channel mutes on purpose
 | Evening spend digest | [SpendDigestCommand](../../app/Console/Commands/AI/SpendDigestCommand.php), scheduled daily at 21:00 in [routes/console.php](../../routes/console.php) | None needed — the scheduler runs it once |
 | Evening new-exception digest | [ExceptionDigestCommand](../../app/Console/Commands/ExceptionDigestCommand.php), scheduled daily at 21:00 in [routes/console.php](../../routes/console.php); silent on a day with nothing new | A fingerprint is listed once per 30-day seen window ([NewExceptionLedger](../../app/Support/NewExceptionLedger.php)) |
 | Per-athlete ceiling trip | [`NarrationGate::ceilingExceeded()`](../../app/Services/AI/NarrationGate.php) | `Cache::add` on a date-and-athlete key: once per athlete per day, not once per gated dispatch |
-| App-wide ceiling at 80% | same gate, on the *under*-ceiling branch | `Cache::add` on one global key, 1h cooldown |
+| tokengate key budget spent | [`AgentLoop::createResponse()`](../../app/Services/AI/Agent/AgentLoop.php), on the refusal that trips [GatewayBudgetPause](../../app/Services/AI/GatewayBudgetPause.php) ([[gateway-budget-is-the-app-wide-cap]]) | Once per trip, since only the call that trips the pause sends it; a `Cache::add` on one global key with a 1h cooldown backs that up |
 | Strava 15-minute budget under 10% | [`SyncOrchestrator::logSync()`](../../app/Services/Run/Ingest/SyncOrchestrator.php) | `Cache::add` on a **global** key naming the quarter-hour window: once per window, and the next window may warn again |
 
 Every threshold and every dedupe key lives inside the alerter, so a call site hands it one number
-and never decides whether that number is worth a push. A cache error on a cooldown key sends the
+and never decides whether that number is worth a push. The budget alert is the exception: the pause
+decides it once per trip, the alerter's cooldown only backs that up, and the pause-transition push
+stays silent for it. Its 80% early warning
+comes from homeward, which watches the key, not from temari. A cache error on a cooldown key sends the
 alert anyway.
 
 ## Why the Strava key is global
@@ -49,11 +53,12 @@ sync, and an errored sync is often exactly the moment the budget is gone.
 
 ## What the digest contains
 
-Today's calls, tokens and estimated cost per athlete, heaviest first, plus the app-wide total and
-the headroom left against each ceiling. Cost comes from `LlmCostCalculator` — the same source the
-two ceilings are measured against ([[cost-ceiling-degrades-to-rule-based]],
-[[app-wide-ceiling-above-the-per-athlete-one]]), so the digest can never disagree with the gate
-about what a day cost. A closing "yesterday, final" line gives the previous day's complete spend,
+Today's calls, tokens and cost per athlete, heaviest first, each with the headroom left against
+the per-athlete ceiling, plus the app-wide total. The total has no ceiling beside it: the app-wide
+budget lives in tokengate ([[gateway-budget-is-the-app-wide-cap]]). Cost is the stored `cost_usd`
+the gateway reported per call ([[llm-cost-comes-from-the-gateway]]) — the same column the
+per-athlete ceiling sums through `TokenUsageQuery::dailyCost()` ([[cost-ceiling-degrades-to-rule-based]]),
+so the digest can never disagree with the gate about what a day cost. A closing "yesterday, final" line gives the previous day's complete spend,
 covering the 21:00-24:00 hours after yesterday's digest went out. Rows whose athlete has been erased carry a null `user_id`; they count in the
 app-wide total and get no per-athlete line.
 
@@ -87,5 +92,5 @@ exception. Anything past a cap is picked up after the next digest clears the que
 ## See also
 
 [[telegram-notifications]] · [[cost-ceiling-degrades-to-rule-based]] ·
-[[app-wide-ceiling-above-the-per-athlete-one]] · [[strava-circuit-breaker-rate-limit]] ·
+[[gateway-budget-is-the-app-wide-cap]] · [[strava-circuit-breaker-rate-limit]] ·
 [[llm-triggers]]

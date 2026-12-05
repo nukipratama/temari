@@ -11,7 +11,7 @@ code_refs:
   - resources/js/hooks/useAnalysisTrigger.ts
   - resources/js/hooks/useRunQuestions.ts
   - resources/js/components/run/RunHydratingNotice.tsx
-  - config/azure_openai.php
+  - config/llm.php
   - config/horizon.php
   - routes/console.php
   - app/Listeners/DispatchPostRunAnalysis.php

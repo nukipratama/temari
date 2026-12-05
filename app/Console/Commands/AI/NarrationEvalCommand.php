@@ -6,7 +6,6 @@ namespace App\Console\Commands\AI;
 
 use App\Models\AI\TokenUsage;
 use App\Models\User;
-use App\Services\AI\LlmCostCalculator;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -21,7 +20,7 @@ class NarrationEvalCommand extends Command
 
     private const array CHECKS = ['validators', 'outcome_labels', 'raw_enum', 'markdown', 'numbers', 'direction'];
 
-    public function handle(NarrationEvalFixtures $fixtureSet, LlmCostCalculator $costs): int
+    public function handle(NarrationEvalFixtures $fixtureSet): int
     {
         if (app()->isProduction()) {
             $this->error('narration:eval spends model tokens and refuses to run in production.');
@@ -64,7 +63,7 @@ class NarrationEvalCommand extends Command
                 continue;
             }
 
-            $outcome = $this->evaluate($fixture, $demo, $costs);
+            $outcome = $this->evaluate($fixture, $demo);
             if ($outcome === null) {
                 $rows[] = [$fixture->kind, $fixture->name, ...array_fill(0, count(self::CHECKS), '-'), 'skipped (no history)', '-', '-'];
 
@@ -140,7 +139,7 @@ class NarrationEvalCommand extends Command
     /**
      * @return array{called: bool, failures: array<string, string>, text: string, spend: array{requests: int, input: int, output: int, cost: float}}|null
      */
-    private function evaluate(NarrationEvalFixture $fixture, User $demo, LlmCostCalculator $costs): ?array
+    private function evaluate(NarrationEvalFixture $fixture, User $demo): ?array
     {
         $maxUsageId = TokenUsage::query()->max('id');
         assert($maxUsageId === null || is_numeric($maxUsageId));
@@ -170,13 +169,13 @@ class NarrationEvalCommand extends Command
             DB::rollBack();
         }
 
-        return ['called' => $called, 'failures' => $failures, 'text' => $text, 'spend' => $this->spendSince($lastUsageId, $demo, $costs)];
+        return ['called' => $called, 'failures' => $failures, 'text' => $text, 'spend' => $this->spendSince($lastUsageId, $demo)];
     }
 
     /**
      * @return array{requests: int, input: int, output: int, cost: float}
      */
-    private function spendSince(int $lastUsageId, User $demo, LlmCostCalculator $costs): array
+    private function spendSince(int $lastUsageId, User $demo): array
     {
         $spend = ['requests' => 0, 'input' => 0, 'output' => 0, 'cost' => 0.0];
 
@@ -185,7 +184,7 @@ class NarrationEvalCommand extends Command
             $spend['requests'] += $usage->steps;
             $spend['input'] += $usage->prompt_tokens;
             $spend['output'] += $usage->completion_tokens;
-            $spend['cost'] += $costs->costFor((string) $usage->model, $usage->prompt_tokens, $usage->completion_tokens, $usage->cached_tokens);
+            $spend['cost'] += $usage->cost_usd;
         }
 
         return $spend;

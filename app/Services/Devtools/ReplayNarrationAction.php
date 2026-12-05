@@ -7,8 +7,8 @@ namespace App\Services\Devtools;
 use App\Models\AI\Analysis;
 use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisService;
-use App\Services\AI\LlmCostCalculator;
 use App\Services\AI\NarrationOrigin;
+use App\Services\AI\TokenUsageQuery;
 
 /**
  * Re-narrate one flagged block as a QA replay: same subject, same narrator, a fresh answer to
@@ -23,20 +23,20 @@ class ReplayNarrationAction
     public function __construct(
         private readonly AnalysisService $service,
         private readonly NarrationOrigin $origin,
-        private readonly LlmCostCalculator $costs,
+        private readonly TokenUsageQuery $usage,
     ) {
     }
 
     public function cap(): ?float
     {
-        $cap = config('azure_openai.replay_daily_cap');
+        $cap = config('llm.replay_daily_cap');
 
         return is_numeric($cap) ? (float) $cap : null;
     }
 
     public function spentToday(): float
     {
-        return $this->costs->dailyCost(origin: AnalysisOrigin::Replay);
+        return $this->usage->dailyCost(origin: AnalysisOrigin::Replay);
     }
 
     /** Refused *at* the cap rather than past it: a replay is discretionary. */

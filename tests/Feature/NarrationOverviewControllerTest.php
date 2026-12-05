@@ -162,7 +162,7 @@ it('renders the narration overview with totals + per-kind breakdown filtered by 
 });
 
 it('passes the report blocks through, counts the capped athletes from its rows and scopes the chart to the athlete filter', function (): void {
-    $budget = ['totalCeiling' => 8.5, 'perUserCeiling' => 1.25];
+    $budget = ['gatewayPausedAt' => '2026-12-01T09:30:00+07:00', 'perUserCeiling' => 1.25];
     $contentFilter = ['trips' => 1, 'pct' => 50];
     $athletes = [
         ['user_id' => 11, 'capped' => true],

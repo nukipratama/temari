@@ -203,7 +203,7 @@ return [
         SlowOutgoingRequests::class => [
             'enabled' => env('PULSE_SLOW_OUTGOING_REQUESTS_ENABLED', true),
             'sample_rate' => env('PULSE_SLOW_OUTGOING_REQUESTS_SAMPLE_RATE', 1),
-            // openai-php calls Guzzle directly, so Pulse never records an Azure
+            // openai-php calls Guzzle directly, so Pulse never records an LLM
             // request and no threshold here can cover one. See
             // docs/decisions/narration-agents-on-openai-php.md.
             'threshold' => env('PULSE_SLOW_OUTGOING_REQUESTS_THRESHOLD', 1000),

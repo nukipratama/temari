@@ -9,7 +9,7 @@ namespace App\Services\AI;
  * `incompleteDetails.reason` that says whether the cap or the content filter
  * stopped it.
  */
-enum AzureResponseStatus: string
+enum LlmResponseStatus: string
 {
     case Incomplete = 'incomplete';
 }

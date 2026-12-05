@@ -6,13 +6,13 @@ use App\Jobs\AI\AnalyzeActivityJob;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * A narrator's deadline can overshoot by one Azure request. Activity groups
+ * A narrator's deadline can overshoot by one LLM request. Activity groups
  * share the worker's safe window, so each call receives only the deadline that
  * remains after reserving its request timeout.
  */
 it('fits one narrator and the minimum speech pass inside the worker', function (): void {
     $deadline = config()->integer('ai.agent.deadline_seconds');
-    $requestTimeout = config()->integer('azure_openai.timeout');
+    $requestTimeout = config()->integer('llm.timeout');
     $workerTimeout = config()->integer('horizon.defaults.supervisor-ai.timeout');
     $safetyMargin = AnalyzeActivityJob::WORKER_TIMEOUT_SAFETY_MARGIN_SECONDS;
     $singleCallWorstCase = $deadline + $requestTimeout;
@@ -22,7 +22,7 @@ it('fits one narrator and the minimum speech pass inside the worker', function (
         ->and($requestTimeout)->toBeGreaterThan(0)
         ->and($singleCallWorstCase + $safetyMargin)->toBeLessThan(
             $workerTimeout,
-            "ai.agent.deadline_seconds ({$deadline}) + azure_openai.timeout ({$requestTimeout}) + the activity safety margin ({$safetyMargin}) must stay under supervisor-ai timeout ({$workerTimeout}).",
+            "ai.agent.deadline_seconds ({$deadline}) + llm.timeout ({$requestTimeout}) + the activity safety margin ({$safetyMargin}) must stay under supervisor-ai timeout ({$workerTimeout}).",
         )
         ->and($minimumSpeechCall + $safetyMargin)->toBeLessThan(
             $workerTimeout,
@@ -54,7 +54,7 @@ it('gives Horizon a stop grace above the ai worker timeout', function (): void {
     $grace = is_string($configured) ? $configured : throw new InvalidArgumentException('horizon stop_grace_period is not a string.');
     $graceSeconds = (int) rtrim($grace, 's');
     $workerTimeout = config()->integer('horizon.defaults.supervisor-ai.timeout');
-    $singleCallWorstCase = config()->integer('ai.agent.deadline_seconds') + config()->integer('azure_openai.timeout');
+    $singleCallWorstCase = config()->integer('ai.agent.deadline_seconds') + config()->integer('llm.timeout');
 
     expect($grace)->toMatch('/^\d+s$/')
         ->and($graceSeconds)->toBeGreaterThan($workerTimeout, "horizon stop_grace_period ({$grace}) must exceed the supervisor-ai timeout ({$workerTimeout}).")

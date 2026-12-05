@@ -23,7 +23,7 @@ it('returns the latest run start', function () use ($seedRun): void {
     $seedRun($user, '2026-09-01 06:00:00');
     $seedRun($user, '2026-09-08 06:00:00');
 
-    $start = (new ResolveLastRunStartAction())($user->id);
+    $start = new ResolveLastRunStartAction()($user->id);
 
     expect($start?->toDateTimeString())->toBe('2026-09-08 06:00:00');
 });
@@ -31,8 +31,8 @@ it('returns the latest run start', function () use ($seedRun): void {
 it('returns null when the athlete has no dated run', function (): void {
     $user = User::factory()->create();
 
-    expect((new ResolveLastRunStartAction())($user->id))->toBeNull()
-        ->and((new ResolveLastRunStartAction())($user->id, Carbon::parse('2026-09-08 23:59:59')))->toBeNull();
+    expect(new ResolveLastRunStartAction()($user->id))->toBeNull()
+        ->and(new ResolveLastRunStartAction()($user->id, Carbon::parse('2026-09-08 23:59:59')))->toBeNull();
 });
 
 it('reads once for the unbounded question and any ceiling the latest run clears', function () use ($seedRun): void {

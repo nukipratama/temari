@@ -29,7 +29,7 @@ it('returns the summaries of the athlete\'s runs on or after the start of the wi
     streamRun($user, '2026-05-09 23:59:59', ['best_5min_pace' => '4:50']);
     streamRun(User::factory()->create(), '2026-05-31 06:00:00', ['best_5min_pace' => '3:00']);
 
-    $paces = collect((new ResolveRecentStreamSummariesAction())($user, Carbon::parse('2026-06-01'), 22))
+    $paces = collect(new ResolveRecentStreamSummariesAction()($user, Carbon::parse('2026-06-01'), 22))
         ->map(fn ($summary): ?string => $summary->bestPace('5min'))
         ->sort()
         ->values()
@@ -42,7 +42,7 @@ it('skips runs without a stream summary', function (): void {
     $user = User::factory()->create();
     streamRun($user, '2026-05-31 06:00:00', null);
 
-    expect((new ResolveRecentStreamSummariesAction())($user, Carbon::parse('2026-06-01'), 22))->toBe([]);
+    expect(new ResolveRecentStreamSummariesAction()($user, Carbon::parse('2026-06-01'), 22))->toBe([]);
 });
 
 it('reads the widest window any consumer asks for up front', function (): void {

@@ -14,7 +14,7 @@ function block(overrides: Partial<AttentionBlock> = {}): AttentionBlock {
         kind: 'weekly_recap',
         status: 'failed',
         attempts: 1,
-        error: 'Azure down',
+        error: 'upstream down',
         at: '2026-09-10T08:00:00Z',
         ...overrides,
     };
@@ -45,7 +45,7 @@ describe('AttentionTab', () => {
     it('lists the failed blocks and confirms before retrying them', () => {
         renderTab();
 
-        expect(screen.getByText('Azure down')).toBeInTheDocument();
+        expect(screen.getByText('upstream down')).toBeInTheDocument();
 
         fireEvent.click(
             screen.getByRole('button', { name: /retry all failed/i }),

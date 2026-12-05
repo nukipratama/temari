@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\UnavailableException;
 use App\Jobs\AI\AnalyzeActivityJob;
@@ -84,9 +85,9 @@ it('groups the post-run speech alone', function (): void {
 
 it('writes the merged speech row Done from one job run and creates no run-insight row', function (): void {
     config([
-        'azure_openai.uri' => 'https://x.openai.azure.com',
-        'azure_openai.api_key' => 'fake',
-        'azure_openai.timeout' => 5,
+        'llm.uri' => 'https://x.openai.azure.com',
+        'llm.api_key' => 'fake',
+        'llm.timeout' => 5,
         'ai.agent.deadline_seconds' => 20,
         'horizon.defaults.supervisor-ai.timeout' => 90,
     ]);
@@ -110,9 +111,9 @@ it('writes the merged speech row Done from one job run and creates no run-insigh
 
 it('caps the speech deadline at what the worker has left after its request timeout', function (): void {
     config([
-        'azure_openai.uri' => 'https://x.openai.azure.com',
-        'azure_openai.api_key' => 'fake',
-        'azure_openai.timeout' => 5,
+        'llm.uri' => 'https://x.openai.azure.com',
+        'llm.api_key' => 'fake',
+        'llm.timeout' => 5,
         'ai.agent.deadline_seconds' => 90,
         'horizon.defaults.supervisor-ai.timeout' => 100,
     ]);
@@ -137,9 +138,9 @@ it('caps the speech deadline at what the worker has left after its request timeo
 
 it('leaves the speech Pending without an attempt when less than its minimum deadline remains', function (): void {
     config([
-        'azure_openai.uri' => 'https://x.openai.azure.com',
-        'azure_openai.api_key' => 'fake',
-        'azure_openai.timeout' => 5,
+        'llm.uri' => 'https://x.openai.azure.com',
+        'llm.api_key' => 'fake',
+        'llm.timeout' => 5,
         'ai.agent.deadline_seconds' => 20,
         'horizon.defaults.supervisor-ai.timeout' => 60,
     ]);
@@ -194,7 +195,7 @@ it('stamps the speech row with the activity material fingerprint at generation',
 });
 
 it('reverts the speech row to Pending without billing when generation is paused', function (): void {
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+    config(['llm.uri' => '', 'llm.api_key' => '']);
     $activity = seedActivityForJob();
     foreach (AnalyzeActivityJob::groupedTypes() as $type) {
         Analysis::factory()->queued()->create([
@@ -329,8 +330,8 @@ function pendingActivityGroup(User $user, string $startDate): Activity
 }
 
 it('advances the chain to the next chronological Pending activity group on completion', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
 
     $user = User::factory()->create();
     $first = pendingActivityGroup($user, '2026-05-01 06:00:00');
@@ -344,8 +345,8 @@ it('advances the chain to the next chronological Pending activity group on compl
 });
 
 it('advances the chain past an old run whose run-insight row never resolves', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
 
     $user = User::factory()->create();
     $first = pendingActivityGroup($user, '2026-05-01 06:00:00');
@@ -360,8 +361,8 @@ it('advances the chain past an old run whose run-insight row never resolves', fu
 });
 
 it('does not advance the chain when no later activity group is Pending', function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/x');
-    config()->set('azure_openai.api_key', 'fake');
+    config()->set('llm.uri', 'https://x.openai.azure.com/x');
+    config()->set('llm.api_key', 'fake');
 
     $user = User::factory()->create();
     $only = pendingActivityGroup($user, '2026-05-01 06:00:00');
@@ -392,7 +393,7 @@ it('marks a speech the LLM answered as LLM-served, its call attributed to its ow
         ->and($speech->served_by)->toBe(ServedBy::Llm);
 });
 
-it('fills the speech rule-based when it was filtered or rejected twice, minting no run-insight row', function (Throwable $thrown, AnalysisOrigin $reason): void {
+it('fills the speech rule-based when it was filtered, rejected twice or refused for a spent budget, minting no run-insight row', function (Throwable $thrown, AnalysisOrigin $reason): void {
     $activity = seedActivityForJob();
 
     $speechMock = Mockery::mock(PostRunSpeechNarrator::class);
@@ -409,4 +410,5 @@ it('fills the speech rule-based when it was filtered or rejected twice, minting 
 })->with([
     'content filter' => [new ContentFilterException('filtered'), AnalysisOrigin::ContentFilter],
     'rejected twice' => [new RejectedOutputException('rejected twice'), AnalysisOrigin::RejectedOutput],
+    'gateway budget spent' => [new GatewayBudgetExceededException('budget spent'), AnalysisOrigin::Capped],
 ]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Services\Run\Plan\IntentOutcome;
 use App\Models\AI\Analysis;
+use App\Services\AI\SelfHealer;
 use App\Services\AI\StructuredChatCaller;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\Activity;
@@ -76,11 +77,10 @@ use OpenAI\Testing\ClientFake;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21');
-    config()->set('azure_openai.api_key', 'fake-key');
-    config()->set('azure_openai.deployment', 'x');
-    config()->set('azure_openai.timeout', 8);
-    config()->set('azure_openai.max_completion_tokens', 400);
+    config()->set('llm.uri', 'https://x.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21');
+    config()->set('llm.api_key', 'fake-key');
+    config()->set('llm.timeout', 8);
+    config()->set('llm.max_completion_tokens', 400);
 });
 
 function fakeCaller(string $content): StructuredChatCaller
@@ -90,13 +90,13 @@ function fakeCaller(string $content): StructuredChatCaller
 
 /**
  * Like {@see fakeCaller} but also returns the underlying ClientFake so a test can
- * assert on the exact request payload sent to Azure.
+ * assert on the exact request payload sent to the LLM.
  *
  * @return array{0: StructuredChatCaller, 1: ClientFake}
  */
 function capturingCaller(string $content): array
 {
-    $client = new ClientFake([fakeAzureResponse($content)]);
+    $client = new ClientFake([fakeLlmResponse($content)]);
 
     return [fakeStructuredCaller($client), $client];
 }
@@ -1150,8 +1150,8 @@ function sentSystemPromptCarriesPlanVerdictRule(ClientFake $client): void
 it('PostRunSpeechNarrator re-asks a story whose title or body quotes a distance no tool returned', function (string $title, string $body): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $client = new ClientFake([
-        fakeAzureResponse(speechAnswer($title, $body)),
-        fakeAzureResponse(speechAnswer('5 km on a quiet morning', 'Nothing more to it.')),
+        fakeLlmResponse(speechAnswer($title, $body)),
+        fakeLlmResponse(speechAnswer('5 km on a quiet morning', 'Nothing more to it.')),
     ]);
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->title)
@@ -1181,8 +1181,8 @@ it('PostRunSpeechNarrator re-asks a story that turns the day\'s verdict around',
         'intent_verdict' => IntentVerdict::TooHard,
     ]);
     $client = new ClientFake([
-        fakeAzureResponse(speechAnswer('this one came in easier than written', 'The block sat calm.')),
-        fakeAzureResponse(speechAnswer('the block ran past what it asked', 'The block ran hot.')),
+        fakeLlmResponse(speechAnswer('this one came in easier than written', 'The block sat calm.')),
+        fakeLlmResponse(speechAnswer('the block ran past what it asked', 'The block ran hot.')),
     ]);
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'overloaded')))->title)
@@ -1214,8 +1214,8 @@ it('BriefingMascotVoiceNarrator re-asks a post-run block that labels the intent'
         'intent_evidence' => ['pace_sec' => 449, 'ceiling_pace_sec' => 408, 'basis' => 'pace'],
     ]);
     $client = new ClientFake([
-        fakeAzureResponse(briefingAnswer('6.2 km done as planned, intent hit.', 'Recovery is the rest of the day.', reading: 'just_ran')),
-        fakeAzureResponse(briefingAnswer('6.2 km done as planned, and it stayed easy.', 'Recovery is the rest of the day.', reading: 'just_ran')),
+        fakeLlmResponse(briefingAnswer('6.2 km done as planned, intent hit.', 'Recovery is the rest of the day.', reading: 'just_ran')),
+        fakeLlmResponse(briefingAnswer('6.2 km done as planned, and it stayed easy.', 'Recovery is the rest of the day.', reading: 'just_ran')),
     ]);
 
     expect(nonNull(NarrationContent::fromStored(bootMascotNarratorWithCaller(fakeStructuredCaller($client))->generate($user, Carbon::today())))->title)
@@ -1227,8 +1227,8 @@ it('BriefingMascotVoiceNarrator re-asks a post-run block that labels the intent 
     $activity = Activity::factory()->for($user)->create();
     ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::today(), 'distance' => 6_200]);
     $client = new ClientFake([
-        fakeAzureResponse(briefingAnswer('6.2 km done, and it stayed easy.', 'The day came to intent hit, so recovery is the rest of it.', reading: 'just_ran')),
-        fakeAzureResponse(briefingAnswer('6.2 km done, and it stayed easy.', 'Recovery is the rest of the day.', reading: 'just_ran')),
+        fakeLlmResponse(briefingAnswer('6.2 km done, and it stayed easy.', 'The day came to intent hit, so recovery is the rest of it.', reading: 'just_ran')),
+        fakeLlmResponse(briefingAnswer('6.2 km done, and it stayed easy.', 'Recovery is the rest of the day.', reading: 'just_ran')),
     ]);
 
     $stored = bootMascotNarratorWithCaller(fakeStructuredCaller($client))->generate($user, Carbon::today());
@@ -1723,8 +1723,8 @@ it('MonthlyRecapNarrator reads the plan window for a shorter month when the cloc
     PlannedSession::factory()->for($user)->create(['date' => '2026-09-01']);
 
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_planned_sessions']]),
-        fakeAzureResponse('{"reading":"plan","title":"t","body":"b"}'),
+        fakeLlmToolCallResponse([['name' => 'get_planned_sessions']]),
+        fakeLlmResponse('{"reading":"plan","title":"t","body":"b"}'),
     ]);
 
     monthlyRecapNarrator(fakeStructuredCaller($client))->generate($user, '2026-09');
@@ -1898,8 +1898,8 @@ it('ProfileVoiceNarrator lets the paragraph quote persona window and total figur
     }
 
     $client = new ClientFake([
-        fakeAzureResponse(profileVoiceJson($paragraph)),
-        fakeAzureResponse(profileVoiceJson($paragraph)),
+        fakeLlmResponse(profileVoiceJson($paragraph)),
+        fakeLlmResponse(profileVoiceJson($paragraph)),
     ]);
     $narrator = new ProfileVoiceNarrator(fakeStructuredCaller($client), app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
 
@@ -1913,8 +1913,8 @@ it('ProfileVoiceNarrator lets the paragraph quote persona window and total figur
 it('ProfileVoiceNarrator re-asks once when the paragraph quotes a figure no slot holds', function (): void {
     $user = User::factory()->create();
     $client = new ClientFake([
-        fakeAzureResponse(profileVoiceJson('6247.5 km, and a 28 week streak behind it.')),
-        fakeAzureResponse(profileVoiceJson('6247.5 km, and the habit behind it.')),
+        fakeLlmResponse(profileVoiceJson('6247.5 km, and a 28 week streak behind it.')),
+        fakeLlmResponse(profileVoiceJson('6247.5 km, and the habit behind it.')),
     ]);
     $narrator = new ProfileVoiceNarrator(fakeStructuredCaller($client), app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
 
@@ -1934,8 +1934,8 @@ it('ProfileVoiceNarrator re-asks once when the paragraph quotes a figure no slot
 it('ProfileVoiceNarrator throws when the rewrite leaks a figure too', function (): void {
     $user = User::factory()->create();
     $client = new ClientFake([
-        fakeAzureResponse(profileVoiceJson('6247.5 km, and a 28 week streak behind it.')),
-        fakeAzureResponse(profileVoiceJson('6247.5 km, and 41 sessions behind it.')),
+        fakeLlmResponse(profileVoiceJson('6247.5 km, and a 28 week streak behind it.')),
+        fakeLlmResponse(profileVoiceJson('6247.5 km, and 41 sessions behind it.')),
     ]);
     $narrator = new ProfileVoiceNarrator(fakeStructuredCaller($client), app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
 
@@ -2386,18 +2386,59 @@ it('per-narrator step budgets cover two full read passes and only exist where th
     ]);
 });
 
-// Model routing is env-owned: config/azure_openai.php maps each kind to its own
-// AZURE_OPENAI_*_DEPLOYMENT var, falling back to the default. The map and the
-// kind strings are kept in sync by hand, so a renamed kind would silently drop
-// that narrator back to the default deployment with no error anywhere — and a
-// key left behind reads as configurable when nothing consumes it. Both
-// directions matter, so assert the two sets are identical.
-it('the deployment map and the narrator kinds are the same set', function (): void {
-    $kinds = narratorKinds();
+it('the tier map and the kinds the code sends to the LLM are the same set', function (): void {
+    $kinds = [...narratorKinds(), SelfHealer::BUDGET_PROBE_KIND];
 
-    expect($kinds)->not->toBeEmpty()
-        ->and(array_keys((array) config('azure_openai.narrators')))->toEqualCanonicalizing($kinds);
+    expect(narratorKinds())->not->toBeEmpty()
+        ->and(array_keys((array) config('llm.narrators')))->toEqualCanonicalizing($kinds);
 });
+
+it('every kind maps to the smart or the fast tier', function (): void {
+    expect(array_values((array) config('llm.narrators')))->each->toBeIn(['smart', 'fast']);
+});
+
+it('each narrator sends its mapped tier as the request model', function (string $answer, Closure $generate, string $tier): void {
+    $client = new ClientFake([fakeLlmResponse($answer)]);
+
+    $generate(tierRoutedCaller($client));
+
+    $client->assertSent(Responses::class, 1);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $params['model'] === $tier);
+})->with(fn (): array => [
+    'post_run_speech' => [speechAnswer(), function (StructuredChatCaller $caller): void {
+        ['activity' => $a, 'detail' => $d] = postRunFixture();
+        postRunNarrator($caller)->generate($a, $d, 'easy');
+    }, 'smart'],
+    'weekly_recap' => [json_encode(['reading' => 'plan', 'title' => 't', 'body' => 'b'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
+        weeklyRecapNarrator($caller)->generate(WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']));
+    }, 'smart'],
+    'monthly_recap' => [json_encode(['reading' => 'plan', 'title' => 't', 'body' => 'b'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
+        monthlyRecapNarrator($caller)->generate(User::factory()->create(), '2026-05');
+    }, 'smart'],
+    'profile_voice' => [profileVoiceJson('x'), function (StructuredChatCaller $caller): void {
+        new ProfileVoiceNarrator($caller, app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class))->generate(User::factory()->create());
+    }, 'smart'],
+    'trend_read' => [trendReadAnswer(), function (StructuredChatCaller $caller): void {
+        Carbon::setTestNow('2026-08-19 12:00:00');
+        trendReadNarrator($caller)->generate(User::factory()->create());
+    }, 'smart'],
+    'briefing_mascot_voice' => [briefingAnswer(), function (StructuredChatCaller $caller): void {
+        bootMascotNarratorWithCaller($caller)->generate(User::factory()->create(), Carbon::today());
+    }, 'fast'],
+    'card_flavor' => [json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
+        cardFlavorNarrator($caller)->generate(cardFixture());
+    }, 'fast'],
+    'plan_clamp_voice' => [json_encode(['voice' => 'You ran long yesterday, so today is an easy day.'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
+        new PlanClampVoiceNarrator($caller)->generate([
+            'ceiling' => ReadinessCeiling::ModerateOk,
+            'original' => SessionType::Interval,
+            'clamped_to' => SessionType::Easy,
+            'has_run_today' => false,
+            'readiness_reasons' => ['demanding_session_within_24h'],
+            'readiness_inputs' => [],
+        ], 7, Carbon::parse('2026-11-09'));
+    }, 'fast'],
+]);
 
 it('MonthlyRecapNarrator prompt skips the mood posture silently when mood_mix is empty', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(MonthlyRecapNarrator::class));

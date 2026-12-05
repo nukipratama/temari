@@ -44,14 +44,14 @@ it('surfaces a failed command with its message', function (): void {
         'expression' => '30 5 * * 1',
         'last_status' => 'failed',
         'last_run_at' => Carbon::now()->subMinutes(5),
-        'failure_message' => 'Azure timed out',
+        'failure_message' => 'upstream timed out',
     ]);
 
     Livewire::test(SchedulerHealth::class)
         ->assertOk()
         ->assertSee('ai:weekly-recap')
         ->assertSee('failed')
-        ->assertSee('Azure timed out');
+        ->assertSee('upstream timed out');
 });
 
 it('flags a command that has missed its cadence as late', function (): void {

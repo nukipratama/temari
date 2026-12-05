@@ -1,8 +1,12 @@
 import type { Budget, CostChart } from '@/pages/Narration/types';
 
-import ProgressBar from '@/components/ui/ProgressBar';
 import { cn } from '@/lib/cn';
-import { fmt, formatCost, median } from '@/pages/Narration/helpers';
+import {
+    fmt,
+    formatCost,
+    formatTimestamp,
+    median,
+} from '@/pages/Narration/helpers';
 
 interface TodayPanelProps {
     budget: Budget;
@@ -10,19 +14,18 @@ interface TodayPanelProps {
 }
 
 /**
- * Today's spend at display size against the app-wide ceiling, with four
- * labelled references beside it so "is that normal" is answered by comparison
- * rather than a lone percentage. The capped-athlete count, pause reason and
- * recover action live on {@link FaultStrip}.
+ * Today's spend at display size, with three labelled references beside it so
+ * "is that normal" is answered by comparison. The app-wide budget lives in
+ * tokengate, so the panel shows only whether it has paused narration. The
+ * capped-athlete count, pause reason and recover action live on
+ * {@link FaultStrip}.
  */
 export default function TodayPanel({
     budget,
     chart,
 }: Readonly<TodayPanelProps>) {
-    const { todayCost, totalCeiling, currency, tokens } = budget;
-    const hasCeiling = totalCeiling !== null && totalCeiling > 0;
-    const ratio = hasCeiling ? todayCost / totalCeiling : 0;
-    const over = hasCeiling && todayCost > totalCeiling;
+    const { todayCost, gatewayPausedAt, currency, tokens } = budget;
+    const paused = gatewayPausedAt !== null;
 
     const days = chart.days;
     const medianCost = median(days.map((day) => day.cost));
@@ -49,7 +52,7 @@ export default function TodayPanel({
                     <div
                         className={cn(
                             'mt-1 font-mono text-display-xs font-bold tabular-nums',
-                            over ? 'text-ember-ink' : 'text-foreground',
+                            paused ? 'text-ember-ink' : 'text-foreground',
                         )}
                     >
                         {formatCost(todayCost, currency)}
@@ -57,36 +60,19 @@ export default function TodayPanel({
                     <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
                         {fmt(tokens.total)} tokens · {fmt(tokens.cached)} cached
                     </p>
-                    {hasCeiling ? (
+                    {paused && (
                         <>
-                            <ProgressBar
-                                value={ratio}
-                                tone={over ? 'sky' : 'horizon'}
-                                ariaLabel={`today against the app-wide ceiling: ${Math.round(ratio * 100)}% used`}
-                                className="mt-3"
-                            />
-                            <p className="mt-2 font-mono text-xs text-text-2 tabular-nums">
-                                {Math.round(ratio * 100)}% of the app-wide
-                                ceiling
+                            <p className="mt-3 text-sm font-bold text-ember-ink">
+                                paused: tokengate budget spent
+                            </p>
+                            <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
+                                since {formatTimestamp(gatewayPausedAt)}
                             </p>
                         </>
-                    ) : (
-                        <p className="mt-3 text-xs text-text-3">
-                            No app-wide ceiling set.
-                        </p>
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
-                    <Fact
-                        label="app-wide ceiling"
-                        value={
-                            hasCeiling
-                                ? formatCost(totalCeiling, currency)
-                                : 'none set'
-                        }
-                        note="enforced stop"
-                    />
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
                     <Fact
                         label="median day, 30d"
                         value={
@@ -135,7 +121,7 @@ export default function TodayPanel({
             </div>
 
             <p className="mt-4 text-xs text-text-3">
-                Estimate uses list price from config, not the final bill.
+                cost is what tokengate reported for each call.
             </p>
         </section>
     );

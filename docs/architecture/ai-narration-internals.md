@@ -90,7 +90,7 @@ Recovery hours is "hours since the most recent activity start", sharper than day
 
 ### Narration eval — what the model writes back
 
-The narrator tests fake the model, so they prove the payload and never the prose. `narration:eval` ([NarrationEvalCommand](app/Console/Commands/AI/NarrationEvalCommand.php)) is the manual check for the three kinds that have shipped inverted or leaked reads: `briefing_mascot_voice` (the post-run block), `post_run_speech` (which carries the run insight's claims since the merge) and `profile_voice`. **Run it before closing a PR that changes a narrator prompt, a validator or one of their tools**, from a checkout that has Azure credentials, and paste the table and spend into the PR. It is not in CI or the scheduler.
+The narrator tests fake the model, so they prove the payload and never the prose. `narration:eval` ([NarrationEvalCommand](app/Console/Commands/AI/NarrationEvalCommand.php)) is the manual check for the three kinds that have shipped inverted or leaked reads: `briefing_mascot_voice` (the post-run block), `post_run_speech` (which carries the run insight's claims since the merge) and `profile_voice`. **Run it before closing a PR that changes a narrator prompt, a validator or one of their tools**, from a checkout that has gateway credentials, and paste the table and spend into the PR. It is not in CI or the scheduler.
 
 ```
 ./vendor/bin/sail artisan narration:eval --max-calls=60 [--kind=post_run_speech ...]
@@ -106,7 +106,7 @@ The command prints one row per fixture and a spend line (calls, requests, tokens
 
 ## The demo filler — copy without the LLM
 
-**Every live `AnalysisType` is narrated.** There is no longer a class of types that skips the model: the run-insight blocks were the last holdout, filled inline from threshold arithmetic even with Azure configured, and their claims now come from [PostRunSpeechNarrator](app/Services/AI/Narrators/PostRunSpeechNarrator.php) like the rest. `run_insight` itself is retired: its stored rows stay readable for old runs, and nothing creates, narrates or fills one. A block that cannot be narrated stays honestly `Pending` or `Failed` rather than being quietly templated — see [[ai-pipeline]].
+**Every live `AnalysisType` is narrated.** There is no longer a class of types that skips the model: the run-insight blocks were the last holdout, filled inline from threshold arithmetic even with the gateway configured, and their claims now come from [PostRunSpeechNarrator](app/Services/AI/Narrators/PostRunSpeechNarrator.php) like the rest. `run_insight` itself is retired: its stored rows stay readable for old runs, and nothing creates, narrates or fills one. A block that cannot be narrated stays honestly `Pending` or `Failed` rather than being quietly templated — see [[ai-pipeline]].
 
 What remains is a **rule-based producer**: the demo's content, and a cheaper stand-in for real athletes wherever the LLM is not worth spending on (see *Beyond the demo*). It is never a fallback for a failure.
 
@@ -120,7 +120,7 @@ No failure path falls back to the filler: a paused or failing block stays `Pendi
 
 ### The demo seed path
 
-The demo seeder stages and fills all Analysis rows under [`AnalysisService::withoutDispatching()`](app/Services/AI/AnalysisService.php), which suppresses every job dispatch ([DemoRunSeeder::seed](database/seeders/Demo/DemoRunSeeder.php)). Rows are staged `Pending` inside that closure and then flat-filled afterward by walking them through the filler ([`backfillWithFiller`](database/seeders/Demo/DemoRunSeeder.php)), so seeding spends zero LLM tokens. `trend_read` is filled the same way but bypasses that walk, going straight through `AnalysisService::requestRuleBased()` instead (since it has no demo-reachable dispatch path otherwise). The "Reread" button stays live for the demo, but its trigger is filled through the same filler rather than dispatched, so no demo click reaches Azure — see [[demo-triggers-served-rule-based]]. The demo user is also held out of billing schedulers — see [[demo-user-billing-exclusion]].
+The demo seeder stages and fills all Analysis rows under [`AnalysisService::withoutDispatching()`](app/Services/AI/AnalysisService.php), which suppresses every job dispatch ([DemoRunSeeder::seed](database/seeders/Demo/DemoRunSeeder.php)). Rows are staged `Pending` inside that closure and then flat-filled afterward by walking them through the filler ([`backfillWithFiller`](database/seeders/Demo/DemoRunSeeder.php)), so seeding spends zero LLM tokens. `trend_read` is filled the same way but bypasses that walk, going straight through `AnalysisService::requestRuleBased()` instead (since it has no demo-reachable dispatch path otherwise). The "Reread" button stays live for the demo, but its trigger is filled through the same filler rather than dispatched, so no demo click reaches the LLM — see [[demo-triggers-served-rule-based]]. The demo user is also held out of billing schedulers — see [[demo-user-billing-exclusion]].
 
 ### Beyond the demo
 
@@ -131,5 +131,5 @@ The same filler serves real athletes wherever the LLM is not worth it: a run pas
 ## See also
 
 - [[ai-pipeline]] — the row lifecycle these internals plug into.
-- [[narration-devtools]] / [[azure-openai-routing]] — token metering and per-narrator deployment routing.
+- [[narration-devtools]] / [[narrator-tiers-are-reviewed-config]] — token metering and per-narrator tier routing.
 - [[recaps]] / [[chained-narration]] — the weekly/monthly recap kinds the filler and chain advance both cover.

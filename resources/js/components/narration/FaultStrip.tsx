@@ -10,7 +10,12 @@ import {
     RecoverAllButton,
     RetryFailedButton,
 } from '@/components/narration/actions';
-import { athleteLabel, PAUSE_LABEL, plural } from '@/pages/Narration/helpers';
+import {
+    athleteLabel,
+    formatTimestamp,
+    PAUSE_LABEL,
+    plural,
+} from '@/pages/Narration/helpers';
 
 interface FaultStripProps {
     pauseReason: string | null;
@@ -104,9 +109,9 @@ export default function FaultStrip({
 }
 
 /**
- * Every open fault, most severe first: a pause blocks generation outright, an
- * app-wide ceiling trip degrades everyone, then per-athlete caps, dead letters
- * and content-filter trips.
+ * Every open fault, most severe first: a pause blocks generation outright, a
+ * spent tokengate budget degrades everyone (its own tile, not a pause tile),
+ * then per-athlete caps, dead letters and content-filter trips.
  */
 function buildFaults(
     pauseReason: string | null,
@@ -117,7 +122,7 @@ function buildFaults(
 ): Fault[] {
     const faults: Fault[] = [];
 
-    if (pauseReason !== null) {
+    if (pauseReason !== null && pauseReason !== 'cost_ceiling') {
         faults.push({
             key: 'pause',
             head: 'generation paused',
@@ -127,12 +132,12 @@ function buildFaults(
         });
     }
 
-    if (budget.trippedAt !== null) {
+    if (budget.gatewayPausedAt !== null) {
         faults.push({
-            key: 'ceiling',
-            head: 'app-wide ceiling tripped',
-            value: `${budget.trippedAt.slice(11, 16)} today`,
-            body: `${plural(budget.degradedFills, 'answer')} served rule-based since.`,
+            key: 'gateway-budget',
+            head: 'tokengate budget spent',
+            value: `since ${formatTimestamp(budget.gatewayPausedAt)}`,
+            body: `${plural(budget.degradedFills, 'answer')} served rule-based today.`,
         });
     }
 

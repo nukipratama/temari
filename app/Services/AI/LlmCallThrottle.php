@@ -8,16 +8,16 @@ use App\Exceptions\AI\TransientUpstreamException;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Local ceiling on outbound Azure OpenAI calls, checked before every request so concurrent workers
+ * Local ceiling on outbound LLM calls, checked before every request so concurrent workers
  * self-throttle instead of eating 429s. Contention blocks briefly; sustained oversubscription past
  * the block cap throws, and {@see \App\Jobs\AI\AnalyzeBaseJob::settleFailure()} takes it from
  * there.
  *
  * The sleep step is an injectable callable so tests can fake time passing.
  */
-class AzureCallThrottle
+class LlmCallThrottle
 {
-    private const string KEY = 'azure-openai-calls';
+    private const string KEY = 'llm-calls';
 
     /** @var callable(int): void */
     private $sleeper;
@@ -32,8 +32,8 @@ class AzureCallThrottle
 
     public function block(): void
     {
-        $maxPerMinute = max(1, config()->integer('ai.azure_calls_per_minute'));
-        $blockCapSeconds = max(1, config()->integer('ai.azure_block_cap_seconds'));
+        $maxPerMinute = max(1, config()->integer('ai.llm_calls_per_minute'));
+        $blockCapSeconds = max(1, config()->integer('ai.llm_block_cap_seconds'));
         $waited = 0;
 
         while (! RateLimiter::attempt(self::KEY, $maxPerMinute, fn (): bool => true, 60)) {
@@ -41,7 +41,7 @@ class AzureCallThrottle
 
             if ($waited >= $blockCapSeconds) {
                 throw new TransientUpstreamException(
-                    'Locally throttled before calling Azure OpenAI.',
+                    'Locally throttled before calling the LLM.',
                     retryAfterSeconds: $availableIn,
                 );
             }

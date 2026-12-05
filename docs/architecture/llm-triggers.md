@@ -40,7 +40,7 @@ Every call funnels through one chokepoint —
 [`StructuredChatCaller`](../../app/Services/AI/StructuredChatCaller.php). If a code path does
 not reach it, it does not cost money. That is enforced, not merely intended:
 [`LlmCallBoundaryTest`](../../tests/Unit/Architecture/LlmCallBoundaryTest.php) fails the
-structure group if any class outside it builds an OpenAI client, reaches `AzureOpenAIClient`, or
+structure group if any class outside it builds an OpenAI client, reaches `LlmClient`, or
 reaches the `AgentLoop` transport it owns — the three ways a call could be made with no ceiling,
 no breaker and no metering row behind it.
 
@@ -275,7 +275,12 @@ first, as the kickoffs do. Failed rows are bounded by
 [[bounded-self-heal-and-dead-letter]]. On the sweep that sees a non-ceiling pause lift,
 [`SelfHealer::retryFailedDuringPause()`](../../app/Services/AI/SelfHealer.php) first gives every
 active athlete's block that failed from one sweep before the pause began one more attempt; see
-[[failed-during-a-pause-retried-once-on-resume]].
+[[failed-during-a-pause-retried-once-on-resume]]. While tokengate's budget pause is the only stop,
+the sweep first sends one `budget_probe` call through
+[`SelfHealer::probeGatewayBudget()`](../../app/Services/AI/SelfHealer.php), metered under the
+recovery origin, and any answer from tokengate but another refusal lifts the pause (a probe that never
+reaches tokengate leaves it tripped)
+([[gateway-budget-is-the-app-wide-cap]]).
 
 ### 5. Return
 
@@ -317,7 +322,7 @@ is the one people misremember.
 | stop | row ends up | costs | self-heal resumes it |
 |---|---|---|---|
 | `AiEnabled` off | `Pending` | no | yes |
-| Azure unconfigured | `Pending` (dispatch skipped) | no | yes |
+| Gateway unconfigured | `Pending` (dispatch skipped) | no | yes |
 | config circuit breaker | `Pending` | no | yes |
 | **daily cost ceiling** | **`Done`, rule-based** | no | **no — clears on the clock** |
 
@@ -332,9 +337,9 @@ from the rule-based filler and marked `Done` by
 day of empty blocks. A `Failed` row is explicitly excluded and stays failed, keeping its dead-letter
 visibility. And a *manual* trigger past the ceiling is refused with a 409 rather than degraded,
 because [`generationPaused()`](../../app/Services/AI/NarrationGate.php) asks with the budget
-included while auto-dispatch asks without it. Two ceilings reach that behaviour through the same
-path — the per-athlete slice and the app-wide total above it, which gates callers holding no
-athlete at all ([[app-wide-ceiling-above-the-per-athlete-one]]). See
+included while auto-dispatch asks without it. Two spend stops reach that behaviour through the same
+path — the per-athlete slice, and the pause tokengate's spent key budget trips, which gates callers
+holding no athlete at all and lifts on an hourly probe ([[gateway-budget-is-the-app-wide-cap]]). See
 [[cost-ceiling-degrades-to-rule-based]] and [[cost-ceiling-answers-run-questions-rule-based]].
 
 Three more limits:
@@ -378,7 +383,7 @@ a run-question limit of 4/min, and a per-run agent budget of 8 steps / 30k token
 single-turn call with no toolbox; every other block is a multi-turn loop, and each turn re-sends the
 whole prefix. That single fact drives everything below.
 
-| narrator | tools | max steps | max output | temp | deployment key |
+| narrator | tools | max steps | max output | temp | tier key |
 |---|---|---|---|---|---|
 | `RunQuestionNarrator` | up to 12 | default (10) | 1200 | 0.7 | `run_question` |
 | `CardFlavorNarrator` | up to 6 | default (10) | 400 | 0.8 | `card_flavor` |
@@ -390,8 +395,8 @@ whole prefix. That single fact drives everything below.
 | `TrendReadNarrator` | 2, or 3 with a race | **8** | 2500 | 0.7 | `trend_read` |
 | `PlanClampVoiceNarrator` | 0 | 1 (plain call) | 200 | 0.7 | `plan_clamp_voice` |
 
-Every kind has its own `azure_openai.narrators.*` override key, each defaulting to
-`AZURE_OPENAI_DEPLOYMENT`. Routing is env-only; no code decides which model a narrator gets.
+Every kind has an explicit `llm.narrators.*` entry naming its `smart` or `fast` tier, with no
+default and no env override; an unmapped kind throws ([[narrator-tiers-are-reviewed-config]]).
 
 **Read the step budget as a ceiling, not as consumption.** A one-tool narrator spends about two
 turns whatever its budget says, so a tighter number bounds a runaway loop rather than lowering a
@@ -663,7 +668,7 @@ all of them one-offs worth knowing before the day:
   7 days of it narrate automatically on ingest, exactly as a first-time backfill's do, and the rest
   hydrates in full and narrates on demand, one run at a time ([[history-narrates-on-demand]]).
 - **The backfill is staggered, not bursty.** `ai.backfill_stagger_seconds` spaces successive cascades
-  6 minutes apart per user, so a large re-sync spreads over hours rather than firehosing Azure. The
+  6 minutes apart per user, so a large re-sync spreads over hours rather than firehosing the LLM. The
   reserved slot is cached as a Unix timestamp, not a Carbon instance — every serializing cache store
   (redis/database/file) unserializes through `config('cache.serializable_classes')`'s allow-list, which
   Carbon isn't in ([StaggerBackfillAction](app/Actions/AI/StaggerBackfillAction.php)).
@@ -675,7 +680,7 @@ all of them one-offs worth knowing before the day:
 
 - [[ai-pipeline]] — the machinery each dispatch flows through.
 - [[ai-narration-internals]] — prompt construction and the rule-based filler.
-- [[azure-openai-routing]] — which model each kind routes to.
+- [[narrator-tiers-are-reviewed-config]] — which tier each kind runs on.
 - [[bounded-self-heal-and-dead-letter]] · [[cost-ceiling-degrades-to-rule-based]] ·
   [[twelve-week-narration-cutoff]] · [[demo-user-billing-exclusion]] ·
   [[scoped-run-qa-not-an-analysis-row]] · [[narration-spends-only-on-active-athletes]] ·

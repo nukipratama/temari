@@ -43,7 +43,7 @@ final readonly class AiProps
 
     /**
      * Whether LLM narration is globally paused right now (cost ceiling, kill switch, unconfigured
-     * Azure, or a tripped config circuit), so the UI can show a soft "Temari is resting" banner.
+     * gateway, or a tripped config circuit), so the UI can show a soft "Temari is resting" banner.
      * Only the pause fact is shared, never the operator-facing reason. Cached globally for a short
      * window since it fires on every page load; guests skip the check.
      *

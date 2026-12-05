@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Services\AI\Agent;
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\UnavailableException;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
-use App\Services\AI\AzureFailureMapper;
-use App\Services\AI\AzureOpenAIClient;
+use App\Models\User;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
+use App\Services\AI\LlmCallThrottle;
+use App\Services\AI\LlmClient;
+use App\Services\AI\LlmConfigCircuitBreaker;
+use App\Services\AI\LlmFailureMapper;
 use App\Services\AI\NarratorCallStatus;
+use App\Services\Ops\MaintainerAlerter;
 use Illuminate\Support\Facades\Log;
 use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
@@ -24,10 +29,15 @@ use Throwable;
  */
 final readonly class AgentLoop
 {
+    public const string COST_HEADER = 'x-litellm-response-cost';
+
     public function __construct(
-        private AzureOpenAIClient $azure,
-        private AzureConfigCircuitBreaker $configBreaker,
-        private AzureCallThrottle $throttle,
+        private LlmClient $llm,
+        private LlmConfigCircuitBreaker $configBreaker,
+        private LlmCallThrottle $throttle,
+        private GatewayBudgetPause $budgetPause,
+        private CostCeilingLedger $ceilingLedger,
+        private MaintainerAlerter $alerter,
     ) {
     }
 
@@ -115,8 +125,9 @@ final readonly class AgentLoop
     }
 
     /**
-     * Issue one Responses API request, folding its usage into the budget and mapping any Azure
-     * failure into the caller's transient/terminal exception taxonomy.
+     * Issue one Responses API request, folding its usage into the budget and mapping any LLM
+     * failure into the caller's transient/terminal exception taxonomy. A gateway budget refusal
+     * trips the app-wide pause, and the refusal that trips it records the trip and alerts.
      *
      * A run past its wall-clock deadline starts no further request: it gives up terminally here, at
      * a step boundary.
@@ -132,7 +143,7 @@ final readonly class AgentLoop
         $this->failIfDeadlinePassed($kind, $budget, $startedAt);
 
         try {
-            $response = $this->azure->client()->responses()->create($payload);
+            $response = $this->llm->client()->responses()->create($payload);
         } catch (Throwable $e) {
             Log::warning('narrator.ai.call', [
                 'kind' => $kind,
@@ -141,18 +152,25 @@ final readonly class AgentLoop
                 'latency_ms' => self::latencyMs($startedAt),
             ]);
 
-            if (AzureFailureMapper::isConfigAuthFailure($e)) {
+            if (LlmFailureMapper::isConfigAuthFailure($e)) {
                 $this->configBreaker->recordFailure();
             }
 
-            throw AzureFailureMapper::map($e);
+            $mapped = LlmFailureMapper::map($e);
+
+            if ($mapped instanceof GatewayBudgetExceededException && $this->budgetPause->trip()) {
+                $this->ceilingLedger->recordTrip();
+                $this->alerter->gatewayBudgetSpent(User::query()->notDemo()->count());
+            }
+
+            throw $mapped;
         }
 
         $this->configBreaker->recordSuccess();
         $budget->recordStep(...self::usageOf($response));
 
-        if (AzureFailureMapper::isOutputContentFiltered($response)) {
-            throw new ContentFilterException('Azure OpenAI call failed: output filtered by content management policy');
+        if (LlmFailureMapper::isOutputContentFiltered($response)) {
+            throw new ContentFilterException('LLM call failed: output filtered by content management policy');
         }
 
         return $response;
@@ -172,7 +190,7 @@ final readonly class AgentLoop
         ]);
 
         throw new UnavailableException(
-            'Azure OpenAI run gave up at its wall-clock deadline after '.$budget->steps().' steps',
+            'LLM run gave up at its wall-clock deadline after '.$budget->steps().' steps',
         );
     }
 
@@ -190,19 +208,23 @@ final readonly class AgentLoop
     }
 
     /**
-     * The turn's usage, in the order {@see AgentBudget::recordStep()} takes it. The last two are
-     * breakdowns the provider reports alongside the totals: cached input and reasoning output.
+     * The turn's usage, in the order {@see AgentBudget::recordStep()} takes it. Cached input and
+     * reasoning output are breakdowns the provider reports alongside the totals; the cost is the
+     * gateway's `x-litellm-response-cost` header, null when it is missing or not a number.
      *
-     * @return array{0: int, 1: int, 2: int, 3: int, 4: int} input, output, total, cached, reasoning
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int, 5: float|null} input, output, total, cached, reasoning, cost
      */
     private static function usageOf(CreateResponse $response): array
     {
+        $cost = $response->meta()->custom->toArray()[self::COST_HEADER] ?? null;
+
         return [
             $response->usage->inputTokens ?? 0,
             $response->usage->outputTokens ?? 0,
             $response->usage->totalTokens ?? 0,
             $response->usage->inputTokensDetails->cachedTokens ?? 0,
             $response->usage->outputTokensDetails->reasoningTokens ?? 0,
+            is_numeric($cost) ? (float) $cost : null,
         ];
     }
 
