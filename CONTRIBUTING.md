@@ -52,9 +52,9 @@ Pages live in [resources/js/pages/](resources/js/pages/) and components in [reso
 
 ## Tests
 
-- **PHP:** Pest against a dedicated, ephemeral MySQL and Redis test stack, with a 95% line coverage gate in CI.
-- **Frontend:** Vitest with jsdom against the React components, gated at 95% lines and functions and 93% branches.
-- **One test per class:** every class file has its own test file, and a structural check enforces it.
+- **PHP:** Pest against a dedicated, ephemeral MySQL and Redis test stack, with a 95% line coverage gate in CI. Coverage measures all of `app/`, service providers included.
+- **Frontend:** Vitest with jsdom against the React components, gated at 95% lines and functions and 93% branches. Branches stay below 95 because covering every defensive `?? null` fallback adds tests without adding signal; the floor only stops them sliding.
+- **One test per class:** every class file has its own test file, and a structural check enforces it. That check, not the coverage config, is what exempts service providers from needing a test of their own.
 
 What each layer runs (git hooks, `composer gate`, CI) is described in [docs/architecture/toolchain-gate-and-ci.md](docs/architecture/toolchain-gate-and-ci.md).
 

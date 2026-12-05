@@ -40,7 +40,7 @@ Every screenshot comes from the seeded demo account, so no real athlete data app
 ## How it works
 
 1. **Sync.** A runner connects Strava with OAuth. Webhooks and a scheduled sync pull each new run, and the ingest pipeline ([ActivityPipeline](app/Services/Run/Ingest/ActivityPipeline.php)) fetches its detail and streams, then attaches weather from Open-Meteo and a place name from Nominatim. See [run ingest pipeline](docs/architecture/run-ingest-pipeline.md).
-2. **Metrics.** Pace, splits, HR zones, TRIMP, long- and short-term training load and form, personal records, and VDOT and threshold estimates. See [training load metrics](docs/architecture/training-load-metrics.md).
+2. **Metrics.** Pace, splits, HR zones, TRIMP, long- and short-term training load and the load balance between them, personal records, and VDOT and threshold estimates. See [training load metrics](docs/architecture/training-load-metrics.md).
 3. **Narration.** Each narrated block (the daily briefing, a run's story, recaps, the profile voice) is a queued job that writes one [Analysis](app/Models/AI/Analysis.php) row. Narrators are tool-calling agents that reach the model through an OpenAI-compatible LLM gateway. With no gateway configured, or once an athlete passes the daily cost ceiling, a rule-based filler writes the block instead, so a page never waits on an LLM. See [AI narration pipeline](docs/architecture/ai-pipeline.md) and [LLM calls go through tokengate](docs/decisions/llm-calls-go-through-tokengate.md).
 4. **Plan.** The weekly plan comes from a deterministic periodizer with no LLM in the loop; narration only explains it. See [plan periodizer](docs/features/plan-periodizer.md).
 
