@@ -587,6 +587,27 @@ grep -qF "slot 3: ${FAKE_MAIN}/.claude/worktrees/owner-3 (feat-3): merge status 
 unset FAKE_GH_FAIL FAKE_MERGED_HEADS
 echo 'PASS: reclaim refuses recent activity, uncommitted work, an unmerged branch and an unreachable gh, and names each holder'
 
+case_dir="${test_root}/reclaim-git-dir-activity"
+init_case "$case_dir"
+export FAKE_MERGED_HEADS="${case_dir}/merged-heads"
+: > "$FAKE_MERGED_HEADS"
+for slot in 1 2 3; do make_finished_owner "$slot"; done
+mkdir -p "${FAKE_COMMON}/worktrees/owner-1/logs"
+touch "${FAKE_COMMON}/worktrees/owner-1/logs/HEAD"
+touch "${FAKE_COMMON}/worktrees/owner-2/HEAD"
+touch "${FAKE_COMMON}/worktrees/owner-3/index"
+
+if ! "${FAKE_MAIN}/scripts/worktree" create creator > "${case_dir}/create.stdout" 2> "${case_dir}/create.out"; then
+  cat "${case_dir}/create.out" >&2
+  fail 'create treated a git status index refresh as activity'
+fi
+grep -q "reclaiming slot 3 from ${FAKE_MAIN}/.claude/worktrees/owner-3" "${case_dir}/create.out" ||
+  { cat "${case_dir}/create.out" >&2; fail 'create did not reclaim the slot whose git dir only had an index refresh'; }
+[ -d "${FAKE_MAIN}/.claude/worktrees/owner-1" ] || fail 'reclaim removed a worktree with a recent commit'
+[ -d "${FAKE_MAIN}/.claude/worktrees/owner-2" ] || fail 'reclaim removed a worktree with a recent checkout'
+unset FAKE_MERGED_HEADS
+echo 'PASS: reclaim ignores git status index refreshes but keeps worktrees with recent commits or checkouts'
+
 case_dir="${test_root}/remove-prune-create"
 init_case "$case_dir"
 remover="${FAKE_MAIN}/.claude/worktrees/remover"
