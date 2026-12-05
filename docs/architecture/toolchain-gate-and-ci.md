@@ -121,3 +121,5 @@ Sharding stays stable under it: Pest lists and partitions the test files before 
 every shard gets the same seed. Main-push shards stay in file order.
 
 See also: [[deployment]].
+
+Temporary CI failure probe: [missing](../../scripts/ci/does-not-exist.sh).
