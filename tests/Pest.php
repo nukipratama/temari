@@ -29,9 +29,9 @@ use App\Enums\AdaptationReason;
 use App\Services\Run\Plan\PlanInputs;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentTool;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmCallThrottle;
+use App\Services\AI\LlmClient;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\NarrationOrigin;
 use App\Services\AI\StructuredChatCaller;
@@ -52,6 +52,8 @@ use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery\MockInterface;
 use OpenAI\Testing\ClientFake;
+use OpenAI\Exceptions\ErrorException;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Tests\TestCase;
 
 /*
@@ -73,13 +75,13 @@ pest()->beforeEach(function (): void {
     fake()->seed(crc32($this::class.$this->name()));
     WeeklySnapshotFactory::resetSequence();
     TrendDailySnapshotFactory::resetSequence();
-    $this->app->bind(AzureCallThrottle::class, fn (): AzureCallThrottle => new AzureCallThrottle(function (int $seconds): void {
+    $this->app->bind(LlmCallThrottle::class, fn (): LlmCallThrottle => new LlmCallThrottle(function (int $seconds): void {
     }));
 
     Http::preventStrayRequests();
-    // The local Azure call throttle shares one rate-limit bucket across every
+    // The local LLM call throttle shares one rate-limit bucket across every
     // call; clear it so one test's calls never count against the next.
-    RateLimiter::clear('azure-openai-calls');
+    RateLimiter::clear('llm-calls');
     // Same for the dead-letter alert coalescing window — a test that fakes the
     // queue (so the flush never actually pulls/resets it) must not leave a
     // stale count behind for the next test's dead-letter assertions.
@@ -92,11 +94,11 @@ pest()->beforeEach(function (): void {
     $this->withoutVite();
 
     // openai-php uses Guzzle directly, so Http::preventStrayRequests can't catch it.
-    // Bind a default ClientFake so any unmocked AzureOpenAIClient::client() call
+    // Bind a default ClientFake so any unmocked LlmClient::client() call
     // fails deterministically instead of hitting the network.
-    $this->app->bind(AzureOpenAIClient::class, function (): AzureOpenAIClient {
-        /** @var AzureOpenAIClient&MockInterface $mock */
-        $mock = Mockery::mock(AzureOpenAIClient::class);
+    $this->app->bind(LlmClient::class, function (): LlmClient {
+        /** @var LlmClient&MockInterface $mock */
+        $mock = Mockery::mock(LlmClient::class);
         $mock->shouldReceive('client')->andReturnUsing(fn () => new ClientFake([]));
         $mock->shouldReceive('deploymentFor')->andReturn('test-deployment');
 
@@ -105,13 +107,13 @@ pest()->beforeEach(function (): void {
 })->in('Feature', 'Unit');
 
 /**
- * Build a clean Azure Responses-API result for ClientFake. `from()` is used (not
+ * Build a clean LLM Responses-API result for ClientFake. `from()` is used (not
  * ::fake(), whose recursive merge mangles outputText) so the decoded text is
  * exactly $content.
  *
  * @param  'completed'|'failed'|'in_progress'|'incomplete'  $status
  */
-function fakeAzureResponse(
+function fakeLlmResponse(
     string $content,
     string $status = 'completed',
     ?string $truncateReason = null,
@@ -119,6 +121,7 @@ function fakeAzureResponse(
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     return CreateResponse::from([
         'id' => 'resp_test', 'object' => 'response', 'created_at' => 0, 'status' => $status, 'error' => null,
@@ -138,7 +141,24 @@ function fakeAzureResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
+}
+
+/** Response meta as tokengate sends it: the call's USD cost as a header, or no header for null. */
+function fakeGatewayMeta(?string $reportedCost): MetaInformation
+{
+    return MetaInformation::from($reportedCost === null ? [] : [AgentLoop::COST_HEADER => [$reportedCost]]);
+}
+
+/** tokengate's refusal for a key whose budget is spent, as openai-php raises it. */
+function gatewayBudgetRefusal(): ErrorException
+{
+    return new ErrorException([
+        'message' => 'Budget has been exceeded! Key=temari-test (sk-...test) Current cost: 5.01, Max budget: 5.0',
+        'type' => 'budget_exceeded',
+        'param' => null,
+        'code' => '422',
+    ], new Psr7Response(422));
 }
 
 /**
@@ -186,12 +206,13 @@ function fakeAgentTool(string $name, callable $handler): AgentTool
  *
  * @param  list<array{name: string, arguments?: string}>  $calls
  */
-function fakeAzureToolCallResponse(
+function fakeLlmToolCallResponse(
     array $calls,
     int $inputTokens = 10,
     int $outputTokens = 5,
     int $cachedTokens = 0,
     int $reasoningTokens = 0,
+    ?string $reportedCost = '0.0001',
 ): CreateResponse {
     $output = [];
     foreach ($calls as $index => $call) {
@@ -220,24 +241,50 @@ function fakeAzureToolCallResponse(
             'output_tokens_details' => ['reasoning_tokens' => $reasoningTokens],
         ],
         'user' => null, 'metadata' => [],
-    ], MetaInformation::from([]));
+    ], fakeGatewayMeta($reportedCost));
 }
 
 /**
- * Wrap a scripted ClientFake in a mocked AzureOpenAIClient + StructuredChatCaller —
+ * Wrap a scripted ClientFake in a mocked LlmClient + StructuredChatCaller —
  * the shared LLM-boundary fake reused across narrator/caller unit tests.
  */
-function fakeStructuredCaller(ClientFake $client, string $deployment = 'gpt-test'): StructuredChatCaller
+function fakeStructuredCaller(ClientFake $client): StructuredChatCaller
 {
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('client')->andReturn($client);
-    $azure->shouldReceive('deploymentFor')->andReturn($deployment);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('client')->andReturn($client);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
 
     return new StructuredChatCaller(
-        $azure,
+        $llm,
         app(RecordTokenUsageAction::class),
-        new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)),
+        app(AgentLoop::class, ['llm' => $llm]),
+        app(NarrationOrigin::class),
+        app(NarratedAnalysis::class),
+    );
+}
+
+/**
+ * Like {@see fakeStructuredCaller} but resolves the request `model` through the real
+ * LlmClient::deploymentFor(), so a test sees the tier config/llm.php maps.
+ */
+function tierRoutedCaller(ClientFake $client): StructuredChatCaller
+{
+    $llm = new class ($client) extends LlmClient {
+        public function __construct(private readonly ClientFake $fake)
+        {
+        }
+
+        public function client(): ClientFake
+        {
+            return $this->fake;
+        }
+    };
+
+    return new StructuredChatCaller(
+        $llm,
+        app(RecordTokenUsageAction::class),
+        app(AgentLoop::class, ['llm' => $llm]),
         app(NarrationOrigin::class),
         app(NarratedAnalysis::class),
     );
@@ -543,33 +590,29 @@ function cardFacts(
     );
 }
 
-/** Push ONE athlete's estimated spend to $2.50, over a $1.00 per-athlete ceiling, with app-wide headroom. */
+/** Push ONE athlete's spend to $2.50, over a $1.00 per-athlete ceiling. */
 function breachTheCeilingFor(int $userId): void
 {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 1.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 1.0]);
 
-    spend($userId, 1_000_000);
+    spend($userId, 2.50);
 }
 
-/** Push the app-wide spend to $6.00, over a $5.00 total ceiling, leaving the per-athlete slice untouched. */
-function breachTheTotalCeilingWith(int $userId): void
+/** Trip the pause tokengate's spent key budget imposes, leaving every athlete's own slice untouched. */
+function tripTheGatewayBudget(): void
 {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 6.00, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
-    spend($userId, 1_000_000);
+    app(GatewayBudgetPause::class)->trip();
 }
 
-function spend(int $userId, int $promptTokens, ?AnalysisOrigin $origin = null): void
+function spend(int $userId, float $costUsd, ?AnalysisOrigin $origin = null): void
 {
     TokenUsage::query()->create([
         'user_id' => $userId,
         ...($origin instanceof AnalysisOrigin ? ['origin' => $origin] : []),
-        'kind' => 'briefing', 'prompt_tokens' => $promptTokens, 'completion_tokens' => 0,
-        'total_tokens' => $promptTokens, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
+        'total_tokens' => 1_000_000, 'cost_usd' => $costUsd, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 }
 

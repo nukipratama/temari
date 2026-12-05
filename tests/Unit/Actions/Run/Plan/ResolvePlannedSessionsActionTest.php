@@ -16,7 +16,7 @@ it('returns the range, oldest first', function (): void {
         PlannedSession::factory()->for($user)->create(['date' => $date]);
     }
 
-    $sessions = (new ResolvePlannedSessionsAction())($user->id, '2026-09-01', '2026-09-10');
+    $sessions = new ResolvePlannedSessionsAction()($user->id, '2026-09-01', '2026-09-10');
 
     expect($sessions->pluck('date')->map->toDateString()->all())->toBe(['2026-09-05', '2026-09-07']);
 });

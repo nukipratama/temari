@@ -11,14 +11,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Global circuit breaker for Azure OpenAI configuration/auth failures: a wrong API key (401/403) or
+ * Global circuit breaker for LLM gateway configuration/auth failures: a wrong API key (401/403) or
  * a wrong base URL/host (persistent DNS/connection failure). Trips after a short streak and auto
  * half-opens after a cooldown; state is durable (app_config).
  *
  * Transient upstream errors (429 / 5xx) route to the queue's own retry/backoff and never touch it.
  * Mirrors {@see \App\Services\Strava\StravaCircuitBreaker}.
  */
-class AzureConfigCircuitBreaker
+class LlmConfigCircuitBreaker
 {
     public const string STATE_CLOSED = 'closed';
 
@@ -35,7 +35,7 @@ class AzureConfigCircuitBreaker
     }
 
     /**
-     * Whether an Azure call may proceed. Closed/half-open allow it; open blocks
+     * Whether an LLM call may proceed. Closed/half-open allow it; open blocks
      * until the cooldown elapses, then flips to half-open to allow one probe.
      */
     public function allowsRequest(): bool

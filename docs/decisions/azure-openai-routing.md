@@ -2,16 +2,21 @@
 title: Per-narrator Azure OpenAI deployment routing
 description: Each narrator kind picks its Azure deployment via config/env; cheap mini by default, stronger model only for high-value kinds.
 tags: [decision, ai]
-status: accepted
+status: superseded
+superseded_by: narrator-tiers-are-reviewed-config
 reviewed: 2026-06-20
 code_refs:
-  - config/azure_openai.php
-  - app/Services/AI/AzureOpenAIClient.php
+  - config/llm.php
+  - app/Services/AI/LlmClient.php
 ---
 
 # Per-narrator Azure OpenAI deployment routing
 
 **Status:** Accepted (documented 2026-06-20)
+
+> **Superseded (2026-12-01) by [[narrator-tiers-are-reviewed-config]].** The tier per narrator is reviewed config with no default and no env override.
+
+> **Fact update, 2026-11-29.** The decision stands. Calls now go through the tokengate gateway, so the deployment values are its aliases `fast` (the mini) and `smart` (the stronger model); see [[llm-calls-go-through-tokengate]].
 
 > **Fact update, 2026-09-04.** The decision and its reasoning stand unchanged. `pr_context`, named
 > below as one of the high-value kinds pointed at the stronger model, no longer exists: the surface
@@ -35,9 +40,9 @@ Output tokens dominate LLM cost, and our narrator kinds span a wide value range:
 
 We decided routing is **config/env-only**, with a per-kind deployment map and a single primary fallback.
 
-In [config/azure_openai.php](config/azure_openai.php) the `narrators` array maps each narrator kind to a deployment name, and **every entry defaults to the general `AZURE_OPENAI_DEPLOYMENT`**. So an unset kind transparently uses the primary model; we only set a per-kind env var for the kinds we want to route elsewhere. In practice the primary is the cheap mini deployment, and only the high-value kinds (weekly/monthly recap, `pr_context`, `profile_voice`) get pointed at the stronger model. The exact mapping lives in config and is not duplicated here.
+In [config/azure_openai.php](config/llm.php) the `narrators` array maps each narrator kind to a deployment name, and **every entry defaults to the general `AZURE_OPENAI_DEPLOYMENT`**. So an unset kind transparently uses the primary model; we only set a per-kind env var for the kinds we want to route elsewhere. In practice the primary is the cheap mini deployment, and only the high-value kinds (weekly/monthly recap, `pr_context`, `profile_voice`) get pointed at the stronger model. The exact mapping lives in config and is not duplicated here.
 
-[AzureOpenAIClient::deploymentFor()](app/Services/AI/AzureOpenAIClient.php) reads `azure_openai.narrators.{kind}` and falls back to `azure_openai.deployment` when the kind is null/unmapped/empty. The resolved deployment is sent as the request body's `model` (Azure's OpenAI-compatible v1 surface selects by `model`, not URL path); host + API key are shared across all kinds.
+[AzureOpenAIClient::deploymentFor()](app/Services/AI/LlmClient.php) reads `azure_openai.narrators.{kind}` and falls back to `azure_openai.deployment` when the kind is null/unmapped/empty. The resolved deployment is sent as the request body's `model` (Azure's OpenAI-compatible v1 surface selects by `model`, not URL path); host + API key are shared across all kinds.
 
 There is **no per-call model logic** — call sites pass a `kind`, and the deployment is resolved from config alone.
 

@@ -49,8 +49,6 @@ const baseProps: NarrationOverviewProps = {
             total: 1400,
             calls: 6,
             cost: 0.42,
-            inputPer1m: 0.15,
-            outputPer1m: 0.6,
         },
     ],
     byOrigin: [
@@ -71,7 +69,7 @@ const baseProps: NarrationOverviewProps = {
         tokens: { prompt: 1000, completion: 400, cached: 200, total: 1400 },
         dailyCeiling: 3,
         perUserCeiling: 1,
-        totalCeiling: 5,
+        gatewayPausedAt: null,
         athletes: 3,
         currency: 'USD',
         trippedAt: null,

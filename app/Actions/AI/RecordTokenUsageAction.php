@@ -48,6 +48,7 @@ class RecordTokenUsageAction
                 'total_tokens' => $usage->totalTokens(),
                 'cached_tokens' => $usage->cachedTokens(),
                 'reasoning_tokens' => $usage->reasoningTokens(),
+                'cost_usd' => $usage->costUsd(),
                 'steps' => $usage->steps(),
                 'tool_calls' => $usage->toolCalls() === [] ? null : $usage->toolCalls(),
                 'model' => $model,
@@ -56,7 +57,7 @@ class RecordTokenUsageAction
                 'created_at' => Carbon::now(),
             ]);
         } catch (Throwable $e) {
-            // Metering must never tank the job after a successful Azure call —
+            // Metering must never tank the job after a successful LLM call —
             // otherwise the retry would double-bill.
             Log::warning('token_usage.record_failed', [
                 'kind' => $kind,
@@ -64,6 +65,16 @@ class RecordTokenUsageAction
             ]);
 
             $this->alerter->meteringFailed($e::class, $userId, $kind, $model);
+        }
+
+        if ($usage->unpricedSteps() > 0) {
+            Log::warning('token_usage.cost_unreported', [
+                'kind' => $kind,
+                'model' => $model,
+                'unpriced_steps' => $usage->unpricedSteps(),
+            ]);
+
+            $this->alerter->meteringFailed('no x-litellm-response-cost header', $userId, $kind, $model);
         }
     }
 }

@@ -2,17 +2,20 @@
 title: An app-wide daily ceiling sits above the per-athlete one
 description: A configured total stop (default $5.00/day) bounds the whole app's LLM spend absolutely; the per-athlete slice keeps one athlete from spending everyone's budget underneath it.
 tags: [decision, ai]
-status: accepted
+status: superseded
+superseded_by: gateway-budget-is-the-app-wide-cap
 reviewed: 2026-09-10
 code_refs:
   - app/Services/AI/AnalysisService.php
   - app/Services/Ops/MaintainerAlerter.php
   - app/Services/AI/TokenUsageReport.php
-  - config/azure_openai.php
+  - config/llm.php
   - resources/js/components/narration/TodayPanel.tsx
 ---
 
 # An app-wide daily ceiling sits above the per-athlete one
+
+> **Superseded (2026-12-01) by [[gateway-budget-is-the-app-wide-cap]].** `daily_cost_ceiling_total` is deleted; tokengate's key budget is the app-wide cap.
 
 **Status:** Accepted (decided 2026-09-10)
 
@@ -30,7 +33,7 @@ sharing it, and the first signal would be the Azure bill.
 
 ## Decision
 
-**1. A second, app-wide ceiling.** [`daily_cost_ceiling_total`](config/azure_openai.php#L80), env
+**1. A second, app-wide ceiling.** [`daily_cost_ceiling_total`](config/llm.php#L80), env
 `AZURE_OPENAI_DAILY_COST_CEILING_TOTAL`, default **$5.00/day**, `null` to disable. It is today's
 spend across every athlete, the same `ai_token_usages` sum the per-athlete check runs with one
 predicate dropped.

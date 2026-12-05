@@ -35,8 +35,6 @@ export interface DeploymentRow {
     total: number;
     calls: number;
     cost: number;
-    inputPer1m: number | null;
-    outputPer1m: number | null;
 }
 
 export interface KindOption {
@@ -75,8 +73,8 @@ export interface Budget {
     dailyCeiling: number | null;
     /** The enforced per-athlete daily ceiling. */
     perUserCeiling: number | null;
-    /** The enforced app-wide daily ceiling, which binds before the combined figure. */
-    totalCeiling: number | null;
+    /** ISO8601 time tokengate's spent key budget paused narration app-wide; null while it runs. */
+    gatewayPausedAt: string | null;
     /** Non-demo athletes the combined ceiling is derived from. */
     athletes: number;
     currency: string;

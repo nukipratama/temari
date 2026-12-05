@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Services\AI\AzureConfigCircuitBreaker;
+use App\Services\AI\LlmConfigCircuitBreaker;
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
@@ -19,11 +19,11 @@ use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\CostCeilingLedger;
-use App\Services\AI\LlmCostCalculator;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\NarrationOrigin;
 use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\AI\ServedBy;
+use App\Services\AI\TokenUsageQuery;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -409,8 +409,8 @@ it('leaves the row Pending when the kill switch, not the budget, stopped generat
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('does not dispatch, and leaves the row Pending rather than degraded, when Azure is unconfigured', function (): void {
-    config(['azure_openai.uri' => '', 'azure_openai.api_key' => '']);
+it('does not dispatch, and leaves the row Pending rather than degraded, when the gateway is unconfigured', function (): void {
+    config(['llm.uri' => '', 'llm.api_key' => '']);
 
     $snap = WeeklySnapshot::factory()->create();
     $row = dispatchAnalysisRow(
@@ -453,8 +453,8 @@ it('degrades only the athlete who spent, and leaves everyone else billing normal
 it('leaves the row Pending when a breached budget sits behind a tripped config breaker', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     breachTheCeilingFor($snap->user_id);
-    config(['azure_openai.uri' => 'https://x.openai.azure.com/x', 'azure_openai.api_key' => 'wrong-key']);
-    $breaker = app(AzureConfigCircuitBreaker::class);
+    config(['llm.uri' => 'https://x.openai.azure.com/x', 'llm.api_key' => 'wrong-key']);
+    $breaker = app(LlmConfigCircuitBreaker::class);
     for ($i = 0; $i < 3; $i++) {
         $breaker->recordFailure();
     }
@@ -542,10 +542,10 @@ it('records the trip time and the degraded-fill count for /devtools/narration', 
         ->and($today['degradedFills'])->toBe(2);
 });
 
-it('keeps dispatching while app-wide spend is still under the total ceiling', function (): void {
+it('keeps dispatching on any app-wide spend until tokengate refuses the key budget', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($snap->user_id);
-    config(['azure_openai.daily_cost_ceiling_total' => 10.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    spend($snap->user_id, 6.00);
 
     $row = dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,
@@ -558,10 +558,11 @@ it('keeps dispatching while app-wide spend is still under the total ceiling', fu
     Bus::assertDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('degrades an athlete who has spent nothing once the app-wide ceiling is passed', function (): void {
+it('degrades an athlete who has spent nothing once the gateway budget pause is tripped', function (): void {
     $heavy = WeeklySnapshot::factory()->create();
     $bystander = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($heavy->user_id);
+    spend($heavy->user_id, 6.00);
+    tripTheGatewayBudget();
 
     $bystanderRow = dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,
@@ -569,8 +570,8 @@ it('degrades an athlete who has spent nothing once the app-wide ceiling is passe
         type: AnalysisType::WeeklyRecap,
     );
 
-    // Their own slice is untouched: only the app-wide stop above it degrades them.
-    expect(app(LlmCostCalculator::class)->dailyCost($bystander->user_id))->toBe(0.0)
+    // Their own slice is untouched: only the app-wide pause degrades them.
+    expect(app(TokenUsageQuery::class)->dailyCost($bystander->user_id))->toBe(0.0)
         ->and($bystanderRow->status)->toBe(AnalysisStatus::Done)
         ->and($bystanderRow->content)->toBe(
             app(RuleBasedNarrationFiller::class)->fillFor($bystanderRow),
@@ -579,7 +580,7 @@ it('degrades an athlete who has spent nothing once the app-wide ceiling is passe
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('leaves a Failed row Failed once the app-wide ceiling is passed', function (): void {
+it('leaves a Failed row Failed once the gateway budget pause is tripped', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     $row = Analysis::factory()->failed('narrator exploded')->create([
         'subject_type' => WeeklySnapshot::class,
@@ -587,7 +588,7 @@ it('leaves a Failed row Failed once the app-wide ceiling is passed', function ()
         'analysis_type' => AnalysisType::WeeklyRecap,
         'discriminator' => null,
     ]);
-    breachTheTotalCeilingWith($snap->user_id);
+    tripTheGatewayBudget();
 
     dispatchAnalysisRow(
         subjectType: WeeklySnapshot::class,
@@ -617,12 +618,11 @@ it('does not degrade a staged row under withoutDispatching', function (): void {
 });
 
 it('still dispatches when today\'s LLM cost is under the daily ceiling', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     TokenUsage::query()->create([
         'kind' => 'briefing', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 
     $snap = WeeklySnapshot::factory()->create();

@@ -10,7 +10,6 @@ use App\Models\AI\Analysis;
 use App\Models\AI\TokenUsage;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\AnalysisStatus;
-use App\Services\AI\LlmCostCalculator;
 use Illuminate\Contracts\Support\Renderable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Queue\RedisQueue;
@@ -33,7 +32,7 @@ class AiPipelineHealth extends Card
 {
     use SumsPulseTotals;
 
-    public function render(NarrationGate $gate, LlmCostCalculator $cost): Renderable
+    public function render(NarrationGate $gate): Renderable
     {
         $statusCounts = Analysis::query()
             ->selectRaw('status, COUNT(*) as total')
@@ -63,7 +62,7 @@ class AiPipelineHealth extends Card
             ['label' => 'failed',      'count' => $failed,                                                         'alert' => $failed > 0],
         ];
 
-        $spend = $this->spend($cost);
+        $spend = $this->spend($gate);
         $latency = $this->latency();
         $queue = $this->queueSnapshot();
 
@@ -91,47 +90,43 @@ class AiPipelineHealth extends Card
     }
 
     /**
-     * Today's LLM spend against both stops: the app-wide total, and the
-     * per-athlete ceiling shown as the heaviest athlete today measured against
-     * it (the ceiling binds per athlete, so the app total never reveals it).
+     * The per-athlete ceiling shown as the heaviest athlete today measured
+     * against it, plus how many athletes spent past their own ceiling for today.
+     * App-wide spend and its budget live in tokengate and its Grafana dashboard.
      *
-     * @return array{today: float, totalCeiling: float|null, topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
+     * @return array{topAthlete: float, perUserCeiling: float|null, cappedAthletes: int}
      */
-    private function spend(LlmCostCalculator $cost): array
+    private function spend(NarrationGate $gate): array
     {
-        $perUserCeiling = config('azure_openai.daily_cost_ceiling_per_user');
+        $perUserCeiling = config('llm.daily_cost_ceiling_per_user');
         assert($perUserCeiling === null || is_numeric($perUserCeiling));
         $perUserCeiling = $perUserCeiling === null ? null : (float) $perUserCeiling;
-        $totalCeiling = config('azure_openai.daily_cost_ceiling_total');
-        assert($totalCeiling === null || is_numeric($totalCeiling));
 
         $rows = TokenUsage::query()->toBase()
             ->whereBetween('created_at', [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()])
             ->whereNotNull('user_id')
-            ->selectRaw('user_id, model, SUM(prompt_tokens) as prompt, SUM(completion_tokens) as completion, SUM(cached_tokens) as cached')
-            ->groupBy('user_id', 'model')
+            ->selectRaw('user_id, SUM(cost_usd) as cost')
+            ->groupBy('user_id')
             ->get();
 
         $perAthlete = [];
         foreach ($rows as $row) {
-            $userId = (int) $row->user_id;
-            $perAthlete[$userId] = ($perAthlete[$userId] ?? 0.0)
-                + $cost->costFor((string) $row->model, (int) $row->prompt, (int) $row->completion, (int) $row->cached);
+            $perAthlete[(int) $row->user_id] = (float) $row->cost;
         }
 
         return [
-            'today' => $cost->dailyCost(),
-            'totalCeiling' => $totalCeiling === null ? null : (float) $totalCeiling,
             'topAthlete' => $perAthlete === [] ? 0.0 : max($perAthlete),
             'perUserCeiling' => $perUserCeiling,
-            'cappedAthletes' => $perUserCeiling === null
-                ? 0
-                : count(array_filter($perAthlete, fn (float $spent): bool => $spent >= $perUserCeiling)),
+            'cappedAthletes' => count(array_filter(
+                $perAthlete,
+                fn (float $spent, int $userId): bool => $spent > ($gate->perUserCeiling($userId) ?? INF),
+                ARRAY_FILTER_USE_BOTH,
+            )),
         ];
     }
 
     /**
-     * Azure round-trip latency over the card's range, from the `latency_ms` each
+     * LLM round-trip latency over the card's range, from the `latency_ms` each
      * usage row already carries. Percentiles are picked by offset over the
      * ordered rows: MySQL has no PERCENTILE_CONT, and Pulse's own
      * slow_outgoing_requests never sees these calls.

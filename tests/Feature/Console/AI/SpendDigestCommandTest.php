@@ -13,13 +13,10 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->freezeTime();
 
-    config()->set('azure_openai.prices', [
-        'gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00],
-    ]);
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 1.0);
-    config()->set('azure_openai.daily_cost_ceiling_total', 5.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 1.0);
 });
 
+/** A row costing $2.50/1M prompt tokens plus $10/1M completion. */
 function seedSpend(?int $userId, int $prompt, int $completion, ?Carbon $at = null): void
 {
     TokenUsage::query()->create([
@@ -30,6 +27,7 @@ function seedSpend(?int $userId, int $prompt, int $completion, ?Carbon $at = nul
         'total_tokens' => $prompt + $completion,
         'cached_tokens' => 0,
         'reasoning_tokens' => 0,
+        'cost_usd' => ($prompt * 2.50 + $completion * 10.00) / 1_000_000,
         'steps' => 1,
         'model' => 'gpt-4o',
         'created_at' => $at ?? Carbon::now(),
@@ -49,13 +47,12 @@ it('sends one digest with a line per athlete who spent today', function (): void
     app()->instance(MaintainerAlerter::class, $alerter);
 
     $alerter->shouldReceive('spendDigest')->once()->withArgs(
-        fn (array $rows, float $todayCost, ?float $perUser, ?float $total): bool => $rows === [
+        fn (array $rows, float $todayCost, ?float $perUser): bool => $rows === [
             ['userId' => $first->id, 'calls' => 2, 'tokens' => 131_000, 'cost' => 0.41],
             ['userId' => $second->id, 'calls' => 1, 'tokens' => 42_000, 'cost' => 0.12],
         ]
             && round($todayCost, 2) === 0.53
-            && $perUser === 1.0
-            && $total === 5.0,
+            && $perUser === 1.0,
     );
 
     $this->artisan('ai:spend-digest')->assertSuccessful();
@@ -73,7 +70,7 @@ it('reports yesterday in full, including spend after the previous digest', funct
     app()->instance(MaintainerAlerter::class, $alerter);
 
     $alerter->shouldReceive('spendDigest')->once()->withArgs(
-        fn (array $rows, float $todayCost, ?float $perUser, ?float $total, float $yesterdayCost): bool => $rows === []
+        fn (array $rows, float $todayCost, ?float $perUser, float $yesterdayCost): bool => $rows === []
             && $todayCost === 0.0
             && round($yesterdayCost, 2) === 0.24,
     );
@@ -85,7 +82,7 @@ it('sends a digest even on a day with no spend at all', function (): void {
     $alerter = Mockery::mock(MaintainerAlerter::class);
     app()->instance(MaintainerAlerter::class, $alerter);
 
-    $alerter->shouldReceive('spendDigest')->once()->with([], 0.0, 1.0, 5.0, 0.0);
+    $alerter->shouldReceive('spendDigest')->once()->with([], 0.0, 1.0, 0.0);
 
     $this->artisan('ai:spend-digest')->assertSuccessful();
 });

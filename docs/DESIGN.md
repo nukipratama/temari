@@ -23,7 +23,7 @@ A personal running companion: it connects to Strava, ingests each run, computes 
 
 ## Core design principles
 
-- **Cost-predictable LLM.** A failed block gets a bounded automatic retry (`Analysis::MAX_SELF_HEAL_ATTEMPTS`) and then dead-letters for a manual re-trigger. Dispatch is idempotent and windowed so the same recap is never re-billed, and per-athlete and app-wide daily cost ceilings fill blocks rule-based instead of spending past them. See [[ai-pipeline]], [[decisions/index|the ADRs]] and [app/Services/AI/AnalysisService.php](app/Services/AI/AnalysisService.php).
+- **Cost-predictable LLM.** A failed block gets a bounded automatic retry (`Analysis::MAX_SELF_HEAL_ATTEMPTS`) and then dead-letters for a manual re-trigger. Dispatch is idempotent and windowed so the same recap is never re-billed, and a per-athlete daily cost ceiling and tokengate's key budget fill blocks rule-based instead of spending past them. See [[ai-pipeline]], [[decisions/index|the ADRs]] and [app/Services/AI/AnalysisService.php](app/Services/AI/AnalysisService.php).
 - **One casual English voice.** All UI/vibes/copy speak plain, warm English; domain words (pace, splits, HR) stay as-is, running-speak. Rules in [[voice-and-tone]].
 - **Two grounds, the device's by default.** A `data-theme` attribute on `<html>` (never a `.dark` class) switches a ground-reactive semantic layer over a fixed named palette; with nothing stored the ground follows `prefers-color-scheme`, and an explicit light or dark is reachable from Settings. Tokens in [[design-tokens]].
 - **Metering survives app resets.** A separate `analytics` DB connection holds token-usage/metering so it outlives `migrate:fresh`. See [config/database.php](config/database.php).

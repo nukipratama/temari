@@ -8,12 +8,14 @@ code_refs:
   - app/Services/AI/AnalysisService.php
   - app/Jobs/AI/AnalyzeBaseJob.php
   - app/Services/AI/CostCeilingLedger.php
-  - config/azure_openai.php
+  - config/llm.php
 ---
 
 # The spend ceiling degrades to rule-based, it does not pause
 
 **Status:** Accepted (decided 2026-08-14)
+
+> **2026-12-01:** the app-wide total in the banner below is deleted; tokengate's key budget pauses every athlete through this decision's rules instead ([[gateway-budget-is-the-app-wide-cap]]).
 
 > **2026-09-10 — an app-wide total now sits ABOVE the per-athlete ceiling.** The 2026-09-07
 > banner below says the per-athlete slice is "the only enforced ceiling" and that
@@ -72,13 +74,13 @@ The distinction is **fault versus policy**. An unconfigured or broken Azure, a f
 
 `generationPaused()` deliberately keeps returning true under the ceiling: manual triggers are still refused ([AnalysisController](app/Http/Controllers/Api/AnalysisController.php)), run questions are still refused, and `ai:self-heal` still early-exits, so a hit budget is not a bypass. The user-facing consequence of the degrade is that the blocks are full rather than empty, not that the button works.
 
-**3. The default ceiling is $5.00/day** ([config/azure_openai.php](config/azure_openai.php)), on everywhere unless `AZURE_OPENAI_DAILY_COST_CEILING` overrides it — previously `null` (no ceiling) whenever the env var was unset, which is the wrong default for an open signup.
+**3. The default ceiling is $5.00/day** ([config/azure_openai.php](config/llm.php)), on everywhere unless `AZURE_OPENAI_DAILY_COST_CEILING` overrides it — previously `null` (no ceiling) whenever the env var was unset, which is the wrong default for an open signup.
 
 **4. A hit ceiling is legible on `/ai-usage`.** [CostCeilingLedger](app/Services/AI/CostCeilingLedger.php) records, per day, the first trip time and the number of blocks served rule-based because of it; [TokenUsageReport](app/Services/AI/TokenUsageReport.php) carries both into the existing `budget` block and `BudgetGauge` renders one dense line under the gauge. Cache-backed rather than a table: it answers an operator question about the current day, and the spend history it would duplicate already lives in `ai_token_usages`. `/pulse` still owns pipeline *health*; `/ai-usage` owns money.
 
 ## The numbers, and how much to trust them
 
-Measured from production. These are **upper bounds**: the query did not pull cached tokens, and 43-62% of input arrives cached at a tenth of the rate ([config/azure_openai.php](config/azure_openai.php)).
+Measured from production. These are **upper bounds**: the query did not pull cached tokens, and 43-62% of input arrives cached at a tenth of the rate ([config/azure_openai.php](config/llm.php)).
 
 | | |
 |---|---|

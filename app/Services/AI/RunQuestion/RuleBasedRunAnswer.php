@@ -14,7 +14,7 @@ use App\Services\Run\Metrics\StreamSummary;
  * the Q&A analogue of {@see \App\Services\AI\RuleBased\RuleBasedNarrationFiller}.
  *
  * Every line is assembled from this run's own stored numbers, so the demo shows
- * a working feature without an anonymous visitor ever reaching Azure. It answers
+ * a working feature without an anonymous visitor ever reaching the LLM. It answers
  * the suggested questions, which is what the demo surfaces; free text that maps
  * to no suggestion gets this run's headline reading rather than a guess.
  */

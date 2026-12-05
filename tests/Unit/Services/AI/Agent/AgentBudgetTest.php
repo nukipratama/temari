@@ -41,6 +41,24 @@ it('sums input, output and total tokens across every step', function (): void {
         ->and($budget->steps())->toBe(2);
 });
 
+it('sums the reported cost of every priced step and counts the steps that reported none', function (): void {
+    $budget = new AgentBudget(maxSteps: 10, maxTokens: 100000);
+    $budget->recordStep(100, 20, 120, costUsd: 0.0025);
+    $budget->recordStep(100, 20, 120);
+    $budget->recordStep(100, 20, 120, costUsd: 0.0005);
+
+    expect($budget->costUsd())->toEqualWithDelta(0.003, 1e-12)
+        ->and($budget->unpricedSteps())->toBe(1)
+        ->and($budget->steps())->toBe(3);
+});
+
+it('starts a run at zero cost with no unpriced steps', function (): void {
+    $budget = new AgentBudget(maxSteps: 10, maxTokens: 100000);
+
+    expect($budget->costUsd())->toBe(0.0)
+        ->and($budget->unpricedSteps())->toBe(0);
+});
+
 it('derives a missing total from input plus output so an unreported step still counts', function (): void {
     $budget = new AgentBudget(maxSteps: 10, maxTokens: 100000);
     $budget->recordStep(100, 20, 0);

@@ -183,28 +183,23 @@ it('withoutDispatching restores prior suppression state on exit', function (): v
     Bus::assertDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('pushes one maintainer alert naming the spend, the ceiling and the athletes degraded', function (): void {
+it('sends no alert of its own when a dispatch finds the gateway budget pause tripped', function (): void {
     /** @var MaintainerAlerter&MockInterface $alerter */
     $alerter = Mockery::mock(MaintainerAlerter::class);
-    $this->app->instance(MaintainerAlerter::class, $alerter);
     $this->app->forgetInstance(AnalysisService::class);
     $this->app->forgetInstance(NarrationGate::class);
-    $service = app(AnalysisService::class);
 
     $snap = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($snap->user_id);
+    tripTheGatewayBudget();
+    $this->app->instance(MaintainerAlerter::class, $alerter);
 
-    // Memoized for the scope, so a second gated request in the same request
-    // does not push again even before the alerter's own cooldown applies.
-    $alerter->shouldReceive('totalCeilingReached')->once()->with(6.0, 5.0, 1);
+    $row = app(AnalysisService::class)->request(
+        subjectOrType: WeeklySnapshot::class,
+        subjectId: $snap->id,
+        type: AnalysisType::WeeklyRecap,
+    );
 
-    foreach ([1, 2] as $ignored) {
-        $service->request(
-            subjectOrType: WeeklySnapshot::class,
-            subjectId: $snap->id,
-            type: AnalysisType::WeeklyRecap,
-        );
-    }
+    expect($row->served_by)->toBe(ServedBy::RuleBased);
 });
 
 it('pushes a maintainer alert when an athlete passes their own slice', function (): void {
@@ -218,33 +213,7 @@ it('pushes a maintainer alert when an athlete passes their own slice', function 
     $snap = WeeklySnapshot::factory()->create();
     breachTheCeilingFor($snap->user_id);
 
-    $alerter->shouldReceive('totalCeilingApproaching')->zeroOrMoreTimes();
     $alerter->shouldReceive('userCeilingReached')->once()->with($snap->user_id, 2.5, 1.0);
-
-    $service->request(
-        subjectOrType: WeeklySnapshot::class,
-        subjectId: $snap->id,
-        type: AnalysisType::WeeklyRecap,
-    );
-});
-
-// The alerter owns the 80% threshold and the dedupe; the ceiling check only
-// hands it today's spend while there is still headroom.
-it('offers today\'s spend to the early-warning alert while under the app-wide ceiling', function (): void {
-    /** @var MaintainerAlerter&MockInterface $alerter */
-    $alerter = Mockery::mock(MaintainerAlerter::class);
-    $this->app->instance(MaintainerAlerter::class, $alerter);
-    $this->app->forgetInstance(AnalysisService::class);
-    $this->app->forgetInstance(NarrationGate::class);
-    $service = app(AnalysisService::class);
-
-    $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 5.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 4.00, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000);
-
-    $alerter->shouldReceive('totalCeilingApproaching')->once()->with(4.0, 5.0);
 
     $service->request(
         subjectOrType: WeeklySnapshot::class,
@@ -320,9 +289,8 @@ it('rejects a duplicate row with a NULL discriminator at the DB level', function
 });
 
 it('runs the daily cost aggregate once per scope no matter how many rows one athlete dispatches', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_per_user' => 50.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 50.0]);
 
     $user = User::factory()->create();
     $snaps = WeeklySnapshot::factory()->for($user)->count(4)->create();
@@ -342,14 +310,13 @@ it('runs the daily cost aggregate once per scope no matter how many rows one ath
         );
     }
 
-    // The app-wide total once and this athlete's slice once, not once per row.
-    expect($aggregates)->toBe(2);
+    // This athlete's slice once, not once per row.
+    expect($aggregates)->toBe(1);
     Bus::assertDispatchedTimes(AnalyzeWeeklyRecapJob::class, 4);
 });
 
 it('reads each athlete\'s slice once, so a scope touching several does not re-read one of them', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     // Each snapshot brings its own athlete, as a command looping them would.
     $snaps = WeeklySnapshot::factory()->count(4)->create();
@@ -369,13 +336,12 @@ it('reads each athlete\'s slice once, so a scope touching several does not re-re
         );
     }
 
-    // Four slices plus the one app-wide total the whole scope shares.
-    expect($aggregates)->toBe(5);
+    // One read per athlete's slice.
+    expect($aggregates)->toBe(4);
 });
 
 it('re-reads the ceiling in a fresh scope, so a memo never outlives its request or job', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]]]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     $aggregates = 0;
     DB::listen(function (QueryExecuted $query) use (&$aggregates): void {
@@ -401,8 +367,8 @@ it('re-reads the ceiling in a fresh scope, so a memo never outlives its request 
         type: AnalysisType::WeeklyRecap,
     );
 
-    // Two scopes, each reading the app-wide total and its athlete's slice.
-    expect($aggregates)->toBe(4);
+    // Two scopes, each reading its athlete's slice.
+    expect($aggregates)->toBe(2);
 });
 
 it('honours a ceiling that is already breached when the scope starts', function (): void {
@@ -422,7 +388,7 @@ it('honours a ceiling that is already breached when the scope starts', function 
 });
 
 it('keeps withoutDispatching suppressing after the memo is already warm', function (): void {
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
 
     $warm = WeeklySnapshot::factory()->create();
     analysisService()->request(
@@ -461,7 +427,7 @@ it('keeps withoutDispatching suppressing after the memo is already warm', functi
 it('spends a replay against the replay cap rather than the athlete slice', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     breachTheCeilingFor($snap->user_id);
-    config(['azure_openai.replay_daily_cap' => 100.0]);
+    config(['llm.replay_daily_cap' => 100.0]);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     $row = analysisService()->request(
@@ -476,11 +442,9 @@ it('spends a replay against the replay cap rather than the athlete slice', funct
 
 it('refuses a replay once today replay spend has reached its cap', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
-    config(['azure_openai.replay_daily_cap' => 0.50]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 0.60, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000, AnalysisOrigin::Replay);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.replay_daily_cap' => 0.50]);
+    spend($snap->user_id, 0.60, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     $row = analysisService()->request(
@@ -499,11 +463,9 @@ it('refuses a replay once today replay spend has reached its cap', function (): 
 // be tidied away as an inconsistency.
 it('refuses a replay whose spend lands exactly on the cap', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    config(['azure_openai.daily_cost_ceiling_per_user' => 100.0]);
-    config(['azure_openai.daily_cost_ceiling_total' => 100.0]);
-    config(['azure_openai.replay_daily_cap' => 0.50]);
-    config(['azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 0.50, 'output_per_1m' => 10.00]]]);
-    spend($snap->user_id, 1_000_000, AnalysisOrigin::Replay);
+    config(['llm.daily_cost_ceiling_per_user' => 100.0]);
+    config(['llm.replay_daily_cap' => 0.50]);
+    spend($snap->user_id, 0.50, AnalysisOrigin::Replay);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     analysisService()->request(
@@ -515,10 +477,10 @@ it('refuses a replay whose spend lands exactly on the cap', function (): void {
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
-it('still stops a replay at the app-wide total', function (): void {
+it('still stops a replay while the gateway budget pause is tripped', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    breachTheTotalCeilingWith($snap->user_id);
-    config(['azure_openai.replay_daily_cap' => 100.0]);
+    tripTheGatewayBudget();
+    config(['llm.replay_daily_cap' => 100.0]);
     app(NarrationOrigin::class)->set(AnalysisOrigin::Replay);
 
     analysisService()->request(

@@ -7,6 +7,7 @@ import type {
     ContentFilterSummary,
 } from '@/pages/Narration/types';
 
+import { formatTimestamp } from '@/pages/Narration/helpers';
 import { defined } from '@/test/defined';
 import { formMock } from '@/test/setup';
 
@@ -17,7 +18,7 @@ const BUDGET: Budget = {
     tokens: { prompt: 3000, completion: 1000, cached: 500, total: 4000 },
     dailyCeiling: 3,
     perUserCeiling: 1,
-    totalCeiling: 5,
+    gatewayPausedAt: null,
     athletes: 3,
     currency: 'USD',
     trippedAt: null,
@@ -93,29 +94,58 @@ describe('FaultStrip', () => {
         ).toBeInTheDocument();
     });
 
+    it('leaves a spent tokengate budget to its own tile instead of a pause tile', () => {
+        renderStrip({
+            pauseReason: 'cost_ceiling',
+            budget: { ...BUDGET, gatewayPausedAt: '2026-09-17T14:22:00+07:00' },
+        });
+
+        expect(screen.queryByText('generation paused')).not.toBeInTheDocument();
+        expect(screen.getAllByText('tokengate budget spent')).toHaveLength(1);
+        expect(screen.getByText('1 thing needs you')).toBeInTheDocument();
+    });
+
     it('shows an unmapped pause reason as-is rather than hiding it', () => {
         renderStrip({ pauseReason: 'something_new' });
 
         expect(screen.getByText('something_new')).toBeInTheDocument();
     });
 
-    it('names the app-wide ceiling trip time and how much degraded since', () => {
+    it('names when the tokengate budget ran out and how much degraded today', () => {
         renderStrip({
             budget: {
                 ...BUDGET,
+                gatewayPausedAt: '2026-09-17T14:22:00+07:00',
                 trippedAt: '2026-09-17T14:22:00+07:00',
                 degradedFills: 41,
                 degradedBreakdown: [],
             },
         });
 
+        expect(screen.getByText('tokengate budget spent')).toBeInTheDocument();
         expect(
-            screen.getByText('app-wide ceiling tripped'),
+            screen.getByText(
+                `since ${formatTimestamp('2026-09-17T14:22:00+07:00')}`,
+            ),
         ).toBeInTheDocument();
-        expect(screen.getByText('14:22 today')).toBeInTheDocument();
         expect(
-            screen.getByText('41 answers served rule-based since.'),
+            screen.getByText('41 answers served rule-based today.'),
         ).toBeInTheDocument();
+    });
+
+    it('raises no budget fault for a per-athlete ceiling trip alone', () => {
+        renderStrip({
+            budget: {
+                ...BUDGET,
+                trippedAt: '2026-09-17T14:22:00+07:00',
+                degradedFills: 3,
+                degradedBreakdown: [],
+            },
+        });
+
+        expect(
+            screen.queryByText('tokengate budget spent'),
+        ).not.toBeInTheDocument();
     });
 
     it('names every athlete capped today', () => {
@@ -161,6 +191,7 @@ describe('FaultStrip', () => {
             pauseReason: 'config',
             budget: {
                 ...BUDGET,
+                gatewayPausedAt: '2026-09-17T14:22:00+07:00',
                 trippedAt: '2026-09-17T14:22:00+07:00',
                 degradedFills: 41,
                 degradedBreakdown: [],

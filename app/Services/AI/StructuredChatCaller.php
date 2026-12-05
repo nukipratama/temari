@@ -18,7 +18,7 @@ use JsonException;
 use OpenAI\Responses\Responses\CreateResponse;
 
 /**
- * Thin shared wrapper around the Azure OpenAI Responses API call: the request, structured-JSON
+ * Thin shared wrapper around the LLM Responses API call: the request, structured-JSON
  * decoding, logging and exception mapping every narrator otherwise duplicates.
  *
  * With a toolbox on the options the same call becomes an agent run bounded by {@see AgentBudget};
@@ -34,7 +34,7 @@ final readonly class StructuredChatCaller
     private const int MAX_RETRY_OUTPUT_TOKENS = 4000;
 
     public function __construct(
-        private AzureOpenAIClient $azure,
+        private LlmClient $llm,
         private RecordTokenUsageAction $recordUsage,
         private AgentLoop $loop,
         private NarrationOrigin $origin,
@@ -59,8 +59,8 @@ final readonly class StructuredChatCaller
     ): array {
         $options ??= new ChatCallOptions();
         $startedAt = microtime(true);
-        $effectiveMaxTokens = $options->maxTokens ?? config()->integer('azure_openai.max_completion_tokens');
-        $deployment = $this->azure->deploymentFor($kind);
+        $effectiveMaxTokens = $options->maxTokens ?? config()->integer('llm.max_completion_tokens');
+        $deployment = $this->llm->deploymentFor($kind);
         $toolbox = $options->toolbox instanceof AgentToolbox && ! $options->toolbox->isEmpty() ? $options->toolbox : null;
         $budget = AgentBudget::fromConfig($options->maxSteps, $options->deadlineSeconds);
 
@@ -155,7 +155,7 @@ final readonly class StructuredChatCaller
                     $complaint = ($options->validator)($decoded);
 
                     if ($complaint !== null) {
-                        throw new RejectedOutputException('Azure OpenAI structured output rejected twice: '.$complaint);
+                        throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
                     }
                 }
             }
@@ -204,17 +204,17 @@ final readonly class StructuredChatCaller
         try {
             $decoded = json_decode($response->outputText ?? '', true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw new UnavailableException('Azure OpenAI returned non-JSON: '.$e->getMessage());
+            throw new UnavailableException('LLM returned non-JSON: '.$e->getMessage());
         }
 
         if (! is_array($decoded)) {
-            throw new UnavailableException('Azure OpenAI structured output not an object');
+            throw new UnavailableException('LLM structured output not an object');
         }
 
         /** @var array<string, mixed> $decoded */
         $missingLabel = $this->missingKeyLabel($decoded, $requiredKeys, $propertySchema);
         if ($missingLabel !== null) {
-            throw new UnavailableException("Azure OpenAI structured output missing {$missingLabel}");
+            throw new UnavailableException("LLM structured output missing {$missingLabel}");
         }
 
         return $decoded;
@@ -242,7 +242,7 @@ final readonly class StructuredChatCaller
         ($this->recordUsage)(
             kind: $kind,
             usage: $budget,
-            model: $deployment !== '' ? $deployment : null,
+            model: $deployment,
             latencyMs: self::latencyMs($startedAt),
             truncated: $response instanceof CreateResponse && self::isTruncated($response),
             userId: $userId,
@@ -255,7 +255,7 @@ final readonly class StructuredChatCaller
 
     private static function isTruncated(CreateResponse $response): bool
     {
-        return $response->status === AzureResponseStatus::Incomplete->value
+        return $response->status === LlmResponseStatus::Incomplete->value
             && $response->incompleteDetails?->reason === 'max_output_tokens';
     }
 

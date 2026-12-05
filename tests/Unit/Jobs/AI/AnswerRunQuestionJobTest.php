@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exceptions\AI\TransientUpstreamException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\UnavailableException;
 use App\Jobs\AI\AnswerRunQuestionJob;
 use App\Models\Activity;
@@ -28,8 +29,8 @@ use Mockery\MockInterface;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.uri', 'https://x.openai.azure.com/');
-    config()->set('azure_openai.api_key', 'fake-key');
+    config()->set('llm.uri', 'https://x.openai.azure.com/');
+    config()->set('llm.api_key', 'fake-key');
 });
 
 /** @param  array{user?: array<string, mixed>, question?: array<string, mixed>}  $attributes */
@@ -200,13 +201,12 @@ it('refuses to bill while generation is paused, and says so on the row', functio
 it('serves the deterministic answer when the daily cost ceiling is the only stop', function (): void {
     $row = questionRow();
     config([
-        'azure_openai.daily_cost_ceiling_per_user' => 1.0,
-        'azure_openai.prices' => ['gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00]],
+        'llm.daily_cost_ceiling_per_user' => 1.0,
     ]);
     TokenUsage::query()->create([
         'user_id' => $row->user_id,
         'kind' => 'run_question', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0,
-        'total_tokens' => 1_000_000, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
+        'total_tokens' => 1_000_000, 'cost_usd' => 2.50, 'model' => 'gpt-4o', 'created_at' => Carbon::now(),
     ]);
 
     /** @var RunQuestionNarrator&MockInterface $narrator */
@@ -228,6 +228,22 @@ it('serves the deterministic answer when the daily cost ceiling is the only stop
         ]);
 });
 
+it('serves the deterministic answer when tokengate refuses the call for a spent key budget', function (): void {
+    $row = questionRow();
+
+    new AnswerRunQuestionJob($row->id)->handle(
+        app(NarrationGate::class),
+        fakeQuestionNarrator(new GatewayBudgetExceededException('LLM call failed: Budget has been exceeded!')),
+    );
+
+    expect($row->refresh()->status)->toBe(AnalysisStatus::Done)
+        ->and($row->error)->toBeNull()
+        ->and($row->answer)->not->toBeEmpty()
+        ->and(app(CostCeilingLedger::class)->today()['degradedBreakdown'])->toBe([
+            ['kind' => 'run_question', 'userId' => $row->user_id, 'count' => 1],
+        ]);
+});
+
 it('fails the question when the run has no detail to read', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->create();
@@ -244,7 +260,7 @@ it('fails the question on a terminal upstream error without rethrowing', functio
 
     new AnswerRunQuestionJob($row->id)->handle(
         app(NarrationGate::class),
-        fakeQuestionNarrator(new UnavailableException('Azure OpenAI returned non-JSON')),
+        fakeQuestionNarrator(new UnavailableException('LLM returned non-JSON')),
     );
 
     expect($row->refresh()->status)->toBe(AnalysisStatus::Failed)

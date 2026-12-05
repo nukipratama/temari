@@ -40,7 +40,7 @@ class AnalysisRowState
      * Serve a trigger from the deterministic rule-based filler instead of the LLM. The row is
      * reused (or staged) and marked Done under {@see NarrationGate::withoutDispatching()}, so no
      * job is queued, no cooldown starts and no notification fans out. The demo account's "Reread"
-     * resolves here so it can never bill Azure.
+     * resolves here so it can never bill the LLM.
      *
      * `$refillDone` false keeps an already-Done row, which may hold real billed narration, from
      * being clobbered with filler prose.
@@ -530,7 +530,7 @@ class AnalysisRowState
      * Claim a row for dispatch: one conditional UPDATE that both asks whether
      * the row may be dispatched and takes it, so two dispatchers reading the
      * same Pending row (a UI retry racing self-heal, a resync racing a retry)
-     * cannot both enqueue and both bill Azure. Returns whether this caller won.
+     * cannot both enqueue and both bill the LLM. Returns whether this caller won.
      */
     public function claimForDispatch(Analysis $row, bool $invalidate): bool
     {

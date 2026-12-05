@@ -26,8 +26,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config([
         'devtools.password' => 'secret',
-        'azure_openai.prices' => ['gpt-test' => ['input_per_1m' => 1000.0, 'output_per_1m' => 2000.0]],
-        'azure_openai.replay_daily_cap' => 0.50,
+        'llm.replay_daily_cap' => 0.50,
     ]);
     $this->withHeaders(['Authorization' => 'Basic '.base64_encode('devtools:secret')]);
 });

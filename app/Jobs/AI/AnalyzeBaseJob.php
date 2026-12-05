@@ -31,7 +31,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
 
     /**
      * Narration runs on its own queue under its own Horizon supervisor: a
-     * tool-calling agent takes several Azure round trips, which does not fit
+     * tool-calling agent takes several LLM round trips, which does not fit
      * the timeout the rest of the queue lives by, and holding a shared worker
      * that long would stall Strava ingest behind it.
      */
@@ -184,7 +184,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
     }
 
     /**
-     * Refuse to bill while generation is paused (cost ceiling / AI off / Azure
+     * Refuse to bill while generation is paused (cost ceiling / AI off / gateway
      * unset). Returns true to tell handle() to stop.
      *
      * The ceiling is asked about the athlete these rows belong to (a group's rows
@@ -205,9 +205,7 @@ abstract class AnalyzeBaseJob implements ShouldQueue
             : null;
 
         if ($service->costCeilingDegraded($ownerId)) {
-            foreach ($rows as $row) {
-                $rowState->degradeToRuleBased($row, $this->generationToken);
-            }
+            $this->degradeToRuleBased($rowState, $rows);
 
             return true;
         }
@@ -223,5 +221,18 @@ abstract class AnalyzeBaseJob implements ShouldQueue
         }
 
         return true;
+    }
+
+    /**
+     * Serve these rows from the deterministic filler, as under the spend ceiling: at job start,
+     * and when tokengate refuses the call mid-run because its key budget is spent.
+     *
+     * @param  iterable<array-key, Analysis>  $rows
+     */
+    protected function degradeToRuleBased(AnalysisRowState $rowState, iterable $rows): void
+    {
+        foreach ($rows as $row) {
+            $rowState->degradeToRuleBased($row, $this->generationToken);
+        }
     }
 }

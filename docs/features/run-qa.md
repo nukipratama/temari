@@ -128,7 +128,7 @@ exempt because it never bills.
 
 A demo account's question is answered from this run's own stored numbers by
 [RuleBasedRunAnswer](app/Services/AI/RunQuestion/RuleBasedRunAnswer.php) and
-marked `done` in the same request — no job, no Azure call. It answers the
+marked `done` in the same request — no job, no LLM call. It answers the
 suggested questions directly and falls back to the run's headline reading for
 free text. Deterministic, so re-asking returns the same words. Same stance as
 [[demo-triggers-served-rule-based]].

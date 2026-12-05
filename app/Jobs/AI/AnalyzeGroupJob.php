@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs\AI;
 
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\AI\Analysis;
@@ -164,6 +165,8 @@ abstract class AnalyzeGroupJob extends AnalyzeBaseJob
                 ]);
                 $this->afterGroupDone($service);
             }
+        } catch (GatewayBudgetExceededException) {
+            $this->degradeToRuleBased($rowState, $pending);
         } catch (Throwable $e) {
             $this->settleFailure(
                 $e,

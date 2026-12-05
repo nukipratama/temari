@@ -25,7 +25,7 @@ enum AppConfigKey: string
     case AiConfigBreakerThreshold = 'ai.config_breaker.threshold';
     case AiConfigBreakerCooldownSeconds = 'ai.config_breaker.cooldown_seconds';
 
-    // Breaker runtime state — managed by AzureConfigCircuitBreaker, not user-tuned.
+    // Breaker runtime state — managed by LlmConfigCircuitBreaker, not user-tuned.
     case AiConfigBreakerState = 'ai.config_breaker.state';
     case AiConfigBreakerFailures = 'ai.config_breaker.failures';
     case AiConfigBreakerOpenedAt = 'ai.config_breaker.opened_at';
@@ -34,6 +34,9 @@ enum AppConfigKey: string
     // pause on/off transition is alerted once, not re-sent every self-heal run.
     case AiLastPauseReason = 'ai.last_pause_reason';
     case AiPauseStartedAt = 'ai.pause_started_at';
+
+    // Gateway budget pause state — managed by GatewayBudgetPause; null while lifted.
+    case AiGatewayBudgetTrippedAt = 'ai.gateway_budget.tripped_at';
 
     public function cacheKey(): string
     {
@@ -60,6 +63,7 @@ enum AppConfigKey: string
             self::AiConfigBreakerOpenedAt => null,
             self::AiLastPauseReason => null,
             self::AiPauseStartedAt => null,
+            self::AiGatewayBudgetTrippedAt => null,
         };
     }
 
@@ -86,6 +90,7 @@ enum AppConfigKey: string
             self::AiConfigBreakerOpenedAt => $value === null ? null : (string) $value,
             self::AiLastPauseReason => $value === null ? null : (string) $value,
             self::AiPauseStartedAt => $value === null ? null : (string) $value,
+            self::AiGatewayBudgetTrippedAt => $value === null ? null : (string) $value,
         };
     }
 }

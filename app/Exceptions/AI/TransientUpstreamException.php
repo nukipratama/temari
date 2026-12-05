@@ -8,7 +8,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Raised when an Azure OpenAI call fails for a transient reason (HTTP 429
+ * Raised when an LLM call fails for a transient reason (HTTP 429
  * rate-limit, 5xx server error, or a connection/timeout). Unlike
  * {@see UnavailableException} (terminal: bad schema, malformed JSON, permanent
  * 4xx), this is retryable: the queue worker should re-attempt under its

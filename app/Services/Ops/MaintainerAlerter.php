@@ -51,17 +51,10 @@ class MaintainerAlerter
 
     private const string METERING_ALERT_COOLDOWN_CACHE_KEY = 'ai.metering.record_failed_alert_cooldown';
 
-    /** Cooldown so an app-wide ceiling that stays tripped alerts once per window, not once per gated dispatch. */
-    private const int TOTAL_CEILING_ALERT_COOLDOWN_SECONDS = 3600;
+    /** Cooldown backing up the once-per-trip gateway budget alert, should the pause trip and lift in quick succession. */
+    private const int GATEWAY_BUDGET_ALERT_COOLDOWN_SECONDS = 3600;
 
-    private const string TOTAL_CEILING_ALERT_COOLDOWN_CACHE_KEY = 'ai.cost_ceiling.total_alert_cooldown';
-
-    /** Share of the app-wide ceiling that turns today's spend into an early warning. */
-    private const float TOTAL_CEILING_WARNING_FRACTION = 0.8;
-
-    private const int TOTAL_CEILING_WARNING_COOLDOWN_SECONDS = 3600;
-
-    private const string TOTAL_CEILING_WARNING_CACHE_KEY = 'ai.cost_ceiling.total_warning_cooldown';
+    private const string GATEWAY_BUDGET_ALERT_COOLDOWN_CACHE_KEY = 'ai.gateway_budget.alert_cooldown';
 
     private const float STRAVA_BUDGET_LOW_FRACTION = 0.1;
 
@@ -150,7 +143,8 @@ class MaintainerAlerter
     /**
      * Alert on a generation pause on/off transition, with the reason. Compares the current
      * {@see \App\Services\AI\NarrationGate::pauseReason()} to the last one alerted (stored durably)
-     * and pushes only on a change. A null reason means generation resumed.
+     * and pushes only on a change. A null reason means generation resumed. The gateway budget pause
+     * (`cost_ceiling`) is recorded but never pushed: {@see self::gatewayBudgetSpent()} is its alert.
      *
      * Returns when the pause began on the one sweep that sees it lift, and null
      * otherwise, including when the lifting pause was the app-wide cost ceiling.
@@ -174,7 +168,10 @@ class MaintainerAlerter
                 default => $startedAt,
             }],
         ]);
-        $this->broadcast($this->pauseMessage($reason));
+
+        if ($reason !== 'cost_ceiling' && ($reason !== null || $previous !== 'cost_ceiling')) {
+            $this->broadcast($this->pauseMessage($reason));
+        }
 
         if ($reason !== null || $previous === 'cost_ceiling' || ! is_string($startedAt)) {
             return null;
@@ -274,13 +271,14 @@ class MaintainerAlerter
     }
 
     /**
-     * A token-usage insert failed. The row is swallowed by
-     * {@see \App\Actions\AI\RecordTokenUsageAction} so the successful Azure call
-     * that produced it is never lost, but the per-athlete cost ceiling reads
-     * spend from that same table, so a broken insert silently under-counts it.
+     * A token-usage insert failed, or a call came back without its cost. The row
+     * is swallowed by {@see \App\Actions\AI\RecordTokenUsageAction} so the
+     * successful LLM call that produced it is never lost, but the per-athlete
+     * cost ceiling reads spend from that same table, so a broken insert or a
+     * missing cost silently under-counts it.
      * `Cache::add()` gates the push to once per cooldown window.
      */
-    public function meteringFailed(string $exceptionClass, ?int $userId, string $kind, ?string $model): void
+    public function meteringFailed(string $reason, ?int $userId, string $kind, ?string $model): void
     {
         $user = $userId !== null ? (string) $userId : 'unknown';
         $modelLabel = $model ?? 'unknown';
@@ -288,28 +286,23 @@ class MaintainerAlerter
         $this->broadcastOnce(
             self::METERING_ALERT_COOLDOWN_CACHE_KEY,
             self::METERING_ALERT_COOLDOWN_SECONDS,
-            "Token usage metering failed ({$exceptionClass}) for user {$user}, kind {$kind}, model {$modelLabel}. The cost ceiling is under-counting spend until this is fixed.",
+            "Token usage metering failed ({$reason}) for user {$user}, kind {$kind}, model {$modelLabel}. The cost ceiling is under-counting spend until this is fixed.",
         );
     }
 
     /**
-     * The app-wide daily spend ceiling has been passed, so every athlete's
-     * narration is now served rule-based until midnight. Unlike one athlete
-     * exhausting their own slice, this is worth waking the maintainer for.
+     * tokengate refused a call because temari's key budget is spent, so every athlete's narration
+     * is served rule-based until the budget resets. Sent by the refusal that trips
+     * {@see \App\Services\AI\GatewayBudgetPause}.
      */
-    public function totalCeilingReached(float $todayCost, float $ceiling, int $athletes): void
+    public function gatewayBudgetSpent(int $athletes): void
     {
         $degraded = $athletes === 1 ? '1 athlete is' : "{$athletes} athletes are";
 
         $this->broadcastOnce(
-            self::TOTAL_CEILING_ALERT_COOLDOWN_CACHE_KEY,
-            self::TOTAL_CEILING_ALERT_COOLDOWN_SECONDS,
-            sprintf(
-                'App-wide AI spend passed the daily ceiling: $%.2f of $%.2f. %s now served rule-based until midnight.',
-                $todayCost,
-                $ceiling,
-                $degraded,
-            ),
+            self::GATEWAY_BUDGET_ALERT_COOLDOWN_CACHE_KEY,
+            self::GATEWAY_BUDGET_ALERT_COOLDOWN_SECONDS,
+            "tokengate refused Temari's AI calls: the key budget is spent. {$degraded} now served rule-based, and narration resumes when the budget resets.",
         );
     }
 
@@ -328,29 +321,6 @@ class MaintainerAlerter
             $todayCost,
             $ceiling,
         ));
-    }
-
-    /**
-     * Today's app-wide spend, offered on every gated dispatch while there is still headroom. A
-     * warning at {@see self::TOTAL_CEILING_WARNING_FRACTION} of the ceiling buys the time that
-     * {@see self::totalCeilingReached()} no longer has.
-     */
-    public function totalCeilingApproaching(float $todayCost, float $ceiling): void
-    {
-        if ($ceiling <= 0.0 || $todayCost < $ceiling * self::TOTAL_CEILING_WARNING_FRACTION) {
-            return;
-        }
-
-        $this->broadcastOnce(
-            self::TOTAL_CEILING_WARNING_CACHE_KEY,
-            self::TOTAL_CEILING_WARNING_COOLDOWN_SECONDS,
-            sprintf(
-                'App-wide AI spend is at $%.2f of the $%.2f daily ceiling (%d%%). Past it every athlete is served rule-based.',
-                $todayCost,
-                $ceiling,
-                (int) round($todayCost / $ceiling * 100),
-            ),
-        );
     }
 
     /**
@@ -389,21 +359,19 @@ class MaintainerAlerter
     }
 
     /**
-     * The evening spend digest: what today cost app-wide, what is left against
-     * each ceiling, a line per athlete who spent anything, and yesterday's
+     * The evening spend digest: what today cost app-wide, a line per athlete who
+     * spent anything with what is left of their ceiling, and yesterday's
      * complete spend, including the hours after yesterday's digest. Sent once by
      * {@see \App\Console\Commands\AI\SpendDigestCommand}, so no dedupe of its own.
      *
      * @param  list<array{userId: int, calls: int, tokens: int, cost: float}>  $rows
      */
-    public function spendDigest(array $rows, float $todayCost, ?float $perUserCeiling, ?float $totalCeiling, float $yesterdayCost): void
+    public function spendDigest(array $rows, float $todayCost, ?float $perUserCeiling, float $yesterdayCost): void
     {
         $calls = array_sum(array_column($rows, 'calls'));
         $tokens = array_sum(array_column($rows, 'tokens'));
 
-        $against = $totalCeiling === null ? '' : sprintf(' of $%.2f', $totalCeiling);
-
-        $headline = sprintf('AI spend today: $%.2f%s%s. ', $todayCost, $against, $this->headroom($todayCost, $totalCeiling))
+        $headline = sprintf('AI spend today: $%.2f. ', $todayCost)
             .($rows === []
                 ? 'No athlete spent anything today.'
                 : sprintf('%d calls, %s tokens.', $calls, number_format($tokens)));
@@ -524,8 +492,8 @@ class MaintainerAlerter
         return match ($reason) {
             'kill_switch' => 'Temari stopped narrating: the AI kill switch is off.',
             'auto_dispatch' => 'Temari stopped narrating: AI_AUTO_DISPATCH is off.',
-            'unconfigured' => 'Temari stopped narrating: Azure OpenAI is unset (URI/API key empty).',
-            'config' => 'Temari stopped narrating: the Azure config looks wrong, check the API key and base URL.',
+            'unconfigured' => 'Temari stopped narrating: the LLM gateway is unset (URI/API key empty).',
+            'config' => 'Temari stopped narrating: the gateway config looks wrong, check the API key and base URL.',
             null => 'Temari is narrating again, the pause is over.',
             default => "Temari stopped narrating: {$reason}.",
         };

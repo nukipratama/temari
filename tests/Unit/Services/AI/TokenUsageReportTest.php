@@ -13,6 +13,7 @@ use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\CeilingOverride;
 use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
 use App\Services\AI\ServedBy;
 use App\Services\AI\TokenUsageQuery;
 use App\Services\AI\TokenUsageReport;
@@ -21,6 +22,14 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
+
+/** Deterministic stored costs: gpt-4o = 2.50 in / 10.00 out, gpt-4o-mini = 0.15 / 0.60 per 1M, anything else 0. */
+function reportTestCostUsd(string $model, int $prompt, int $completion): float
+{
+    [$input, $output] = ['gpt-4o' => [2.50, 10.00], 'gpt-4o-mini' => [0.15, 0.60]][$model] ?? [0.0, 0.0];
+
+    return ($prompt * $input + $completion * $output) / 1_000_000;
+}
 
 /** Seed one instrumented call, i.e. a row written after the agent columns landed. */
 function seedAgentUsage(string $kind, int $prompt, int $completion, int $cached, int $reasoning, int $steps): void
@@ -32,6 +41,7 @@ function seedAgentUsage(string $kind, int $prompt, int $completion, int $cached,
         'total_tokens' => $prompt + $completion,
         'cached_tokens' => $cached,
         'reasoning_tokens' => $reasoning,
+        'cost_usd' => reportTestCostUsd('gpt-4o', $prompt, $completion),
         'steps' => $steps,
         'model' => 'gpt-4o',
         'created_at' => Carbon::today(),
@@ -43,15 +53,7 @@ beforeEach(function (): void {
     // can't straddle the Asia/Jakarta midnight boundary and flake the todayCost.
     $this->freezeTime();
 
-    config()->set('azure_openai.daily_cost_ceiling_per_user');
-    config()->set('azure_openai.daily_cost_ceiling_total');
-
-    // Deterministic manual rates: gpt-4o = 2.50 in / 10.00 out, gpt-4o-mini =
-    // 0.15 / 0.60 (per 1M).
-    config()->set('azure_openai.prices', [
-        'gpt-4o' => ['input_per_1m' => 2.50, 'output_per_1m' => 10.00],
-        'gpt-4o-mini' => ['input_per_1m' => 0.15, 'output_per_1m' => 0.60],
-    ]);
+    config()->set('llm.daily_cost_ceiling_per_user');
 });
 
 function tokenUsageReport(): TokenUsageReport
@@ -77,6 +79,7 @@ function seedReportUsage(
         'prompt_tokens' => $prompt,
         'completion_tokens' => $completion,
         'total_tokens' => $prompt + $completion,
+        'cost_usd' => reportTestCostUsd($model, $prompt, $completion),
         'model' => $model,
         'latency_ms' => $latencyMs,
         'truncated' => $truncated,
@@ -162,7 +165,7 @@ it('breaks usage down by deployment with per-deployment cost', function () use (
 });
 
 it('reports total spend against a combined ceiling derived from the per-athlete one', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 5.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 5.0);
     User::factory()->count(3)->create();
     User::factory()->create(['is_demo' => true]); // spends nothing, so it is not counted
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), model: 'gpt-4o'); // 2.50 today
@@ -178,15 +181,15 @@ it('reports total spend against a combined ceiling derived from the per-athlete 
         ->and($result['budget']['todayCost'])->toBe(2.50);
 });
 
-it('reports the enforced app-wide ceiling alongside the derived combined figure', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 5.0);
-    config()->set('azure_openai.daily_cost_ceiling_total', 8.0);
+it('reports when tokengate\'s spent budget paused narration alongside the derived combined figure', function (): void {
+    config()->set('llm.daily_cost_ceiling_per_user', 5.0);
     User::factory()->count(3)->create();
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), model: 'gpt-4o'); // 2.50 today
+    app(GatewayBudgetPause::class)->trip();
 
     $result = tokenUsageReport()->build(Carbon::today()->subDay(), Carbon::today()->addDay(), null);
 
-    expect($result['budget']['totalCeiling'])->toBe(8.0)
+    expect($result['budget']['gatewayPausedAt'])->toBe(Carbon::now()->toIso8601String())
         ->and($result['budget']['dailyCeiling'])->toBe(15.0)
         ->and($result['budget']['todayCost'])->toBe(2.50);
 });
@@ -302,7 +305,7 @@ it('returns zeroed figures, empty breakdowns and no ceilings when nothing billed
 
     expect($result['budget']['dailyCeiling'])->toBeNull()
         ->and($result['budget']['perUserCeiling'])->toBeNull()
-        ->and($result['budget']['totalCeiling'])->toBeNull()
+        ->and($result['budget']['gatewayPausedAt'])->toBeNull()
         ->and($result['budget']['tokens'])->toBe([
             'prompt' => 0, 'completion' => 0, 'cached' => 0, 'total' => 0,
         ]);
@@ -476,7 +479,7 @@ it('gives the sparkline one slot per day of the window, silent days included, an
 });
 
 it('marks an athlete capped once today reaches their ceiling, and reads a today-only override in its place', function (): void {
-    config()->set('azure_openai.daily_cost_ceiling_per_user', 2.0);
+    config()->set('llm.daily_cost_ceiling_per_user', 2.0);
     $alice = User::factory()->create();
     seedReportUsage('briefing', 1_000_000, 0, Carbon::today(), userId: $alice->id); // 2.50
 

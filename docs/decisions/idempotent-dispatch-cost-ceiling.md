@@ -6,8 +6,7 @@ status: accepted
 reviewed: 2026-06-20
 code_refs:
   - app/Services/AI/AnalysisService.php
-  - config/azure_openai.php
-  - app/Services/AI/LlmCostCalculator.php
+  - config/llm.php
   - app/Models/AI/TokenUsage.php
 ---
 
@@ -19,6 +18,8 @@ code_refs:
 
 > **Mechanism update, 2026-09-09 — see [[dispatch-claims-the-row]].** "Dispatch skips rows that don't need it" still holds, but `rowNeedsDispatch()` no longer exists: the check and the queue-write are now one conditional UPDATE keyed on the same `Pending`/`Failed` from-states, so two dispatchers racing the same row cannot both enqueue. The from-state set, and every other claim here, is unchanged.
 
+> **One fact below is superseded (noted 2026-11-30) by [[llm-cost-comes-from-the-gateway]].** `dailyCost()` now lives on `TokenUsageQuery` and sums the cost tokengate reported for each call; the hand-maintained price map and `LlmCostCalculator` are gone.
+
 ## Context
 
 The hourly `strava:sync` fallback poll and the daily narration commands can re-touch the same subjects repeatedly. If dispatch re-billed identical content on every pass, a re-run would silently double-spend. And even with idempotent dispatch, a bug or a Strava backfill burst could still run the daily bill away from us. We needed dispatch to be safely re-runnable, plus a hard budget backstop.
@@ -29,7 +30,7 @@ We decided dispatch is **idempotent** and **budget-gated**, both enforced in [An
 
 - **Rows are upserted, not duplicated.** Both paths key on `(subject_type, subject_id, analysis_type, discriminator)`: `upsertRow()` uses `firstOrCreate`; `upsertGroupRows()` bulk-inserts a group's missing rows with one `insertOrIgnore` against the same unique index (over the stored `discriminator_key` generated column), then re-reads them and flags them as created by that call.
 - **Dispatch skips rows that don't need it.** Only a freshly created row, or one whose status is `Pending`/`Failed` (`rowNeedsDispatch()`), is queued. A re-run over already-`Done` or in-flight rows enqueues nothing. (Jobs additionally early-exit if the row is already `Done`, so a UI retry racing a Horizon retry can't double-bill.)
-- **A daily USD ceiling caps auto-dispatch.** `autoDispatchEnabled()` is false once `dailyCostCeilingExceeded()` is true — it compares [LlmCostCalculator::dailyCost()](app/Services/AI/LlmCostCalculator.php) against `azure_openai.daily_cost_ceiling` ([config/azure_openai.php](config/azure_openai.php)) and logs `ai.daily_cost_ceiling_exceeded`. `dailyCost()` sums today's [TokenUsage](app/Models/AI/TokenUsage.php) rows on the `analytics` connection, grouped by deployment so each bills at its own rate.
+- **A daily USD ceiling caps auto-dispatch.** `autoDispatchEnabled()` is false once `dailyCostCeilingExceeded()` is true — it compares `LlmCostCalculator::dailyCost()` against `azure_openai.daily_cost_ceiling` ([config/azure_openai.php](config/llm.php)) and logs `ai.daily_cost_ceiling_exceeded`. `dailyCost()` sums today's [TokenUsage](app/Models/AI/TokenUsage.php) rows on the `analytics` connection, grouped by deployment so each bills at its own rate.
 
 A null ceiling means dispatch is never budget-gated. `autoDispatchEnabled()` also requires the AI feature flag, `ai.auto_dispatch`, and non-empty Azure URI + key — so an unconfigured environment stages rows as `Pending` without dispatching at all.
 

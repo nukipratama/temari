@@ -8,6 +8,10 @@ use OpenAI\Responses\Responses\CreateResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
 use App\Exceptions\AI\ContentFilterException;
+use App\Exceptions\AI\GatewayBudgetExceededException;
+use App\Models\User;
+use App\Services\AI\CostCeilingLedger;
+use App\Services\AI\GatewayBudgetPause;
 use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\TransientUpstreamException;
 use App\Exceptions\AI\UnavailableException;
@@ -15,9 +19,8 @@ use App\Services\AI\Narrators\NarratorContinuity;
 use App\Models\AI\TokenUsage;
 use App\Services\AI\Agent\AgentLoop;
 use App\Services\AI\Agent\AgentToolbox;
-use App\Services\AI\AzureCallThrottle;
-use App\Services\AI\AzureConfigCircuitBreaker;
-use App\Services\AI\AzureOpenAIClient;
+use App\Services\AI\LlmConfigCircuitBreaker;
+use App\Services\AI\LlmClient;
 use App\Services\Ops\MaintainerAlerter;
 use App\Services\AI\ChatCallOptions;
 use App\Services\AI\AnalysisOrigin;
@@ -37,8 +40,7 @@ use PHPUnit\Framework\Assert;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    config()->set('azure_openai.deployment', 'gpt-test');
-    config()->set('azure_openai.max_completion_tokens', 200);
+    config()->set('llm.max_completion_tokens', 200);
 });
 
 /**
@@ -47,7 +49,7 @@ beforeEach(function (): void {
 function structuredCaller(string $content, ?array $usage = null, string $finishReason = 'stop'): StructuredChatCaller
 {
     [$status, $reason] = $finishReason === 'length' ? ['incomplete', 'max_output_tokens'] : ['completed', null];
-    $response = fakeAzureResponse($content, $status, $reason, $usage['prompt_tokens'] ?? 10, $usage['completion_tokens'] ?? 5);
+    $response = fakeLlmResponse($content, $status, $reason, $usage['prompt_tokens'] ?? 10, $usage['completion_tokens'] ?? 5);
 
     return fakeStructuredCaller(new ClientFake([$response]));
 }
@@ -107,7 +109,7 @@ it('throws when a key overridden to type array comes back as a string instead', 
 })->throws(UnavailableException::class, 'missing claims');
 
 it('sends the array-typed schema override in the request, defaulting every other key to string', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['claims' => [], 'headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['claims' => [], 'headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call(
         'kind',
@@ -128,7 +130,7 @@ it('sends the array-typed schema override in the request, defaulting every other
 });
 
 it('sends the narrator-tuned temperature in every request', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(temperature: 0.42));
 
@@ -139,7 +141,7 @@ it('sends the narrator-tuned temperature in every request', function (): void {
 });
 
 it('sends the default temperature when a narrator names none', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline']);
 
@@ -150,7 +152,7 @@ it('sends the default temperature when a narrator names none', function (): void
 });
 
 it('omits temperature entirely for a kind that opts out', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(temperature: null));
 
@@ -191,7 +193,7 @@ it('records user_id when passed by the narrator', function (): void {
 it('flags truncated=true when the response stays length-truncated after the single retry', function (): void {
     $log = Log::spy();
 
-    $truncated = fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens', 80, 200);
+    $truncated = fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens', 80, 200);
 
     // Both the initial call and the bumped-token retry come back truncated, so
     // the recorded usage row carries truncated=true for the final response.
@@ -206,7 +208,7 @@ it('flags truncated=true when the response stays length-truncated after the sing
 
 it('records the completed turns when the run dies part-way through the tool loop', function (): void {
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']], 40, 10),
+        fakeLlmToolCallResponse([['name' => 'get_thing']], 40, 10),
         new RuntimeException('upstream blew up on turn two'),
     ]);
 
@@ -226,8 +228,8 @@ it('records the completed turns when the run dies part-way through the tool loop
 
 it('records the cached and reasoning breakdown summed across the run', function (): void {
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']], 100, 20, cachedTokens: 60, reasoningTokens: 12),
-        fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 150, 30, 90, 8),
+        fakeLlmToolCallResponse([['name' => 'get_thing']], 100, 20, cachedTokens: 60, reasoningTokens: 12),
+        fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 150, 30, 90, 8),
     ]);
 
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
@@ -241,16 +243,16 @@ it('records the cached and reasoning breakdown summed across the run', function 
 });
 
 it('meters the call against the origin the entry point declared, not the narrator', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
 
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
-    $azure->shouldReceive('client')->andReturn($client);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    $llm->shouldReceive('client')->andReturn($client);
 
     app(NarrationOrigin::class)->set(AnalysisOrigin::Recovery);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($llm, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['llm' => $llm]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->origin)->toBe(AnalysisOrigin::Recovery);
@@ -281,26 +283,26 @@ it('records trend_read analytics with the initiating ingest or recovery origin',
 ]);
 
 it('meters an undeclared entry point as unattributed rather than guessing', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
 
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
-    $azure->shouldReceive('client')->andReturn($client);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    $llm->shouldReceive('client')->andReturn($client);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($llm, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['llm' => $llm]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->origin)->toBe(AnalysisOrigin::Unknown);
 });
 
-it('does not record usage when Azure call fails', function (): void {
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
-    $azure->shouldReceive('deploymentFor')->andReturn('gpt-test');
-    $azure->shouldReceive('client')->andThrow(new RuntimeException('network down'));
+it('does not record usage when LLM call fails', function (): void {
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
+    $llm->shouldReceive('deploymentFor')->andReturn('gpt-test');
+    $llm->shouldReceive('client')->andThrow(new RuntimeException('network down'));
 
-    $caller = new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class));
+    $caller = new StructuredChatCaller($llm, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['llm' => $llm]), app(NarrationOrigin::class), app(NarratedAnalysis::class));
 
     expect(fn () => $caller->call('briefing', 'sys', [], 'schema', ['headline']))
         ->toThrow(UnavailableException::class);
@@ -309,35 +311,27 @@ it('does not record usage when Azure call fails', function (): void {
 });
 
 it('routes the per-kind client and records the resolved deployment', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 10, 5)]);
 
-    /** @var AzureOpenAIClient&MockInterface $azure */
-    $azure = Mockery::mock(AzureOpenAIClient::class);
+    /** @var LlmClient&MockInterface $llm */
+    $llm = Mockery::mock(LlmClient::class);
     // The kind routes through deploymentFor(): its resolved value is the request
     // body's `model` and the recorded usage row. The v1 client itself is the same
     // for every kind (deployment lives in the body, not the URL).
-    $azure->shouldReceive('deploymentFor')->with('briefing')->andReturn('gpt-4o-briefing');
-    $azure->shouldReceive('client')->andReturn($client);
+    $llm->shouldReceive('deploymentFor')->with('briefing')->andReturn('gpt-4o-briefing');
+    $llm->shouldReceive('client')->andReturn($client);
 
-    new StructuredChatCaller($azure, app(RecordTokenUsageAction::class), new AgentLoop($azure, app(AzureConfigCircuitBreaker::class), app(AzureCallThrottle::class)), app(NarrationOrigin::class), app(NarratedAnalysis::class))
+    new StructuredChatCaller($llm, app(RecordTokenUsageAction::class), app(AgentLoop::class, ['llm' => $llm]), app(NarrationOrigin::class), app(NarratedAnalysis::class))
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->model)->toBe('gpt-4o-briefing');
-});
-
-it('records null deployment when the resolved deployment is empty', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR), 'completed', null, 1, 1)]);
-
-    fakeStructuredCaller($client, deployment: '')->call('briefing', 'sys', [], 'schema', ['headline']);
-
-    expect(nonNull(TokenUsage::query()->first())->model)->toBeNull();
 });
 
 it('RecordTokenUsageAction logs a warning when the DB insert throws', function (): void {
     $log = Log::spy();
 
     $usage = new AgentBudget(8, 30_000);
-    $usage->recordStep(10, 5, 15);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
 
     app(RecordTokenUsageAction::class)('briefing', $usage, str_repeat('m', 129));
 
@@ -360,7 +354,7 @@ it('RecordTokenUsageAction alerts the maintainer once when the DB insert throws,
         ->with(QueryException::class, 42, 'briefing', $oversizedModel);
 
     $usage = new AgentBudget(8, 30_000);
-    $usage->recordStep(10, 5, 15);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
 
     expect(fn () => app(RecordTokenUsageAction::class)('briefing', $usage, $oversizedModel, userId: 42))
         ->not->toThrow(Throwable::class);
@@ -368,7 +362,45 @@ it('RecordTokenUsageAction alerts the maintainer once when the DB insert throws,
     $log->shouldHaveReceived('warning')->once()->with('token_usage.record_failed', Mockery::any());
 });
 
-// ── transient vs terminal Azure-failure classification ────────────
+it('RecordTokenUsageAction stores the gateway-reported cost summed over the run, without alerting', function (): void {
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $alerter->shouldNotReceive('meteringFailed');
+
+    $usage = new AgentBudget(8, 30_000);
+    $usage->recordStep(10, 5, 15, costUsd: 0.00002925);
+    $usage->recordStep(10, 5, 15, costUsd: 0.0012);
+
+    app(RecordTokenUsageAction::class)('briefing', $usage, 'smart', userId: 42);
+
+    expect(nonNull(TokenUsage::query()->first())->cost_usd)->toEqualWithDelta(0.00122925, 1e-8);
+});
+
+it('RecordTokenUsageAction writes the row but alerts when a step reported no cost', function (): void {
+    $log = Log::spy();
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $alerter->shouldReceive('meteringFailed')
+        ->once()
+        ->with('no x-litellm-response-cost header', 42, 'briefing', 'smart');
+
+    $usage = new AgentBudget(8, 30_000);
+    $usage->recordStep(10, 5, 15, costUsd: 0.001);
+    $usage->recordStep(10, 5, 15);
+
+    app(RecordTokenUsageAction::class)('briefing', $usage, 'smart', userId: 42);
+
+    expect(nonNull(TokenUsage::query()->first())->cost_usd)->toEqualWithDelta(0.001, 1e-8);
+    $log->shouldHaveReceived('warning')->once()->with('token_usage.cost_unreported', [
+        'kind' => 'briefing',
+        'model' => 'smart',
+        'unpriced_steps' => 1,
+    ]);
+});
+
+// ── transient vs terminal LLM-failure classification ────────────
 
 function retryAfterOfTransientUpstream(Closure $call): ?int
 {
@@ -391,17 +423,17 @@ it('maps a 429 rate-limit into a retryable TransientUpstreamException carrying R
 });
 
 it('keeps a schema/JSON failure terminal even though the HTTP call succeeded', function (): void {
-    expect(fn () => callerWithResponses([fakeAzureResponse('{not json')])
+    expect(fn () => callerWithResponses([fakeLlmResponse('{not json')])
         ->call('briefing', 'sys', [], 'schema', ['headline']))
         ->toThrow(UnavailableException::class, 'non-JSON');
 });
 
-// ── config/auth failures feed the Azure config circuit breaker ──
+// ── config/auth failures feed the LLM config circuit breaker ──
 
 /** @return array{state: string, failures: int, opened_at: string|null} */
 function configBreakerSnapshot(): array
 {
-    return new AzureConfigCircuitBreaker(new AppConfig())->snapshot();
+    return new LlmConfigCircuitBreaker(new AppConfig())->snapshot();
 }
 
 it('counts a 401 auth failure toward the config circuit breaker', function (): void {
@@ -411,7 +443,7 @@ it('counts a 401 auth failure toward the config circuit breaker', function (): v
         ->toThrow(UnavailableException::class);
 
     expect(configBreakerSnapshot())
-        ->toMatchArray(['state' => AzureConfigCircuitBreaker::STATE_CLOSED, 'failures' => 1]);
+        ->toMatchArray(['state' => LlmConfigCircuitBreaker::STATE_CLOSED, 'failures' => 1]);
 });
 
 it('trips the config breaker open after three consecutive auth failures', function (): void {
@@ -422,7 +454,7 @@ it('trips the config breaker open after three consecutive auth failures', functi
             ->toThrow(UnavailableException::class);
     }
 
-    expect(configBreakerSnapshot()['state'])->toBe(AzureConfigCircuitBreaker::STATE_OPEN);
+    expect(configBreakerSnapshot()['state'])->toBe(LlmConfigCircuitBreaker::STATE_OPEN);
 });
 
 it('does not count a 429 rate-limit toward the config breaker', function (): void {
@@ -431,7 +463,7 @@ it('does not count a 429 rate-limit toward the config breaker', function (): voi
         ->toThrow(TransientUpstreamException::class);
 
     expect(configBreakerSnapshot())
-        ->toMatchArray(['state' => AzureConfigCircuitBreaker::STATE_CLOSED, 'failures' => 0]);
+        ->toMatchArray(['state' => LlmConfigCircuitBreaker::STATE_CLOSED, 'failures' => 0]);
 });
 
 it('resets the config-breaker streak on a successful call', function (): void {
@@ -456,8 +488,8 @@ it('retries once at a higher token cap when the first response is truncated', fu
 
     // First response truncated, second (retry) is complete and valid.
     $caller = callerWithResponses([
-        fakeAzureResponse(json_encode(['headline' => 'partial'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
-        fakeAzureResponse(json_encode(['headline' => 'complete'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'partial'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
+        fakeLlmResponse(json_encode(['headline' => 'complete'], JSON_THROW_ON_ERROR)),
     ]);
 
     $payload = $caller->call('briefing', 'sys', [], 'schema', ['headline'], new ChatCallOptions(maxTokens: 200));
@@ -473,8 +505,8 @@ it('retries once at a higher token cap when the first response is truncated', fu
 it('retries truncation at most once and surfaces the still-truncated second response', function (): void {
     // Both responses truncated: caller must not loop, it accepts the 2nd as-is.
     $caller = callerWithResponses([
-        fakeAzureResponse(json_encode(['headline' => 'one'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
-        fakeAzureResponse(json_encode(['headline' => 'two'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
+        fakeLlmResponse(json_encode(['headline' => 'one'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
+        fakeLlmResponse(json_encode(['headline' => 'two'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
     ]);
 
     $payload = $caller->call('briefing', 'sys', [], 'schema', ['headline'], new ChatCallOptions(maxTokens: 200));
@@ -485,7 +517,7 @@ it('retries truncation at most once and surfaces the still-truncated second resp
 
 it('records the truncated first turn when the higher-cap retry itself blows up', function (): void {
     $caller = callerWithResponses([
-        fakeAzureResponse(json_encode(['headline' => 'partial'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens', 80, 200),
+        fakeLlmResponse(json_encode(['headline' => 'partial'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens', 80, 200),
         new RuntimeException('upstream blew up on the retry'),
     ]);
 
@@ -512,7 +544,7 @@ it('maps a content_filter ErrorException into a terminal ContentFilterException'
     // No continuity keys in context, so there is nothing to strip and it propagates.
     expect(fn () => callerWithResponses([contentFilterError()])
         ->call('briefing_mascot_voice', 'sys', ['name' => 'Nuki'], 'schema', ['speech']))
-        ->toThrow(ContentFilterException::class, 'Azure OpenAI call failed');
+        ->toThrow(ContentFilterException::class, 'LLM call failed');
 
     expect(TokenUsage::query()->count())->toBe(0);
 });
@@ -522,7 +554,7 @@ it('strips continuity context and retries once when the first attempt content-fi
 
     $client = new ClientFake([
         contentFilterError(),
-        fakeAzureResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
     ]);
 
     $payload = fakeStructuredCaller($client)->call(
@@ -567,7 +599,7 @@ it('propagates ContentFilterException when the continuity-stripped retry still c
 
 function outputFilteredResponse(): CreateResponse
 {
-    return fakeAzureResponse('', 'incomplete', 'content_filter');
+    return fakeLlmResponse('', 'incomplete', 'content_filter');
 }
 
 it('maps an output-filtered 200 response into a terminal ContentFilterException', function (): void {
@@ -587,7 +619,7 @@ it('strips continuity and retries when the first response is output-filtered', f
 
     $payload = callerWithResponses([
         outputFilteredResponse(),
-        fakeAzureResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
     ])->call(
         'briefing_mascot_voice',
         'sys',
@@ -606,7 +638,7 @@ it('strips continuity and retries when the first response is output-filtered', f
 it('meters both the filtered turn and the strip-retry that followed it', function (): void {
     callerWithResponses([
         outputFilteredResponse(),
-        fakeAzureResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR)),
     ])->call(
         'briefing_mascot_voice',
         'sys',
@@ -633,7 +665,7 @@ it('does not retry truncation once the bumped cap would hit the ceiling', functi
 
     // maxTokens already at the ceiling: 1.5x cannot exceed it, so no retry fires.
     $caller = callerWithResponses([
-        fakeAzureResponse(json_encode(['headline' => 'capped'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
+        fakeLlmResponse(json_encode(['headline' => 'capped'], JSON_THROW_ON_ERROR), 'incomplete', 'max_output_tokens'),
     ]);
 
     $payload = $caller->call('briefing', 'sys', [], 'schema', ['headline'], new ChatCallOptions(maxTokens: 4000));
@@ -646,8 +678,8 @@ it('does not retry truncation once the bumped cap would hit the ceiling', functi
 
 it('runs a tool the model asks for and feeds the reading back before it answers', function (): void {
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureResponse(json_encode(['headline' => 'read it'], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmResponse(json_encode(['headline' => 'read it'], JSON_THROW_ON_ERROR)),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 42])]);
 
@@ -667,7 +699,7 @@ it('runs a tool the model asks for and feeds the reading back before it answers'
 });
 
 it('offers the toolbox as tool declarations on the first turn', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => [])]);
 
     fakeStructuredCaller($client)
@@ -679,7 +711,7 @@ it('offers the toolbox as tool declarations on the first turn', function (): voi
 });
 
 it('sends no tools at all for a narrator that has none', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline']);
 
@@ -690,8 +722,8 @@ it('sends no tools at all for a narrator that has none', function (): void {
 
 it('sums token usage across every step of an agent run into one metering row', function (): void {
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']], inputTokens: 100, outputTokens: 10),
-        fakeAzureResponse(json_encode(['headline' => 'done'], JSON_THROW_ON_ERROR), inputTokens: 200, outputTokens: 20),
+        fakeLlmToolCallResponse([['name' => 'get_thing']], inputTokens: 100, outputTokens: 10),
+        fakeLlmResponse(json_encode(['headline' => 'done'], JSON_THROW_ON_ERROR), inputTokens: 200, outputTokens: 20),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
 
@@ -710,9 +742,9 @@ it('stops offering tools at the step ceiling and still returns narration', funct
     config()->set('ai.agent.max_steps', 2);
 
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureResponse(json_encode(['headline' => 'capped but written'], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmResponse(json_encode(['headline' => 'capped but written'], JSON_THROW_ON_ERROR)),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
 
@@ -735,9 +767,9 @@ it('lets a narrator tighten the step ceiling below the global default', function
     config()->set('ai.agent.max_steps', 8);
 
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureToolCallResponse([['name' => 'get_thing']]),
-        fakeAzureResponse(json_encode(['headline' => 'capped early'], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmToolCallResponse([['name' => 'get_thing']]),
+        fakeLlmResponse(json_encode(['headline' => 'capped early'], JSON_THROW_ON_ERROR)),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
 
@@ -762,8 +794,8 @@ it('stops offering tools at the token ceiling and still returns narration', func
     config()->set('ai.agent.max_tokens', 50);
 
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing']], inputTokens: 100, outputTokens: 10),
-        fakeAzureResponse(json_encode(['headline' => 'capped'], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thing']], inputTokens: 100, outputTokens: 10),
+        fakeLlmResponse(json_encode(['headline' => 'capped'], JSON_THROW_ON_ERROR)),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['value' => 1])]);
 
@@ -781,7 +813,7 @@ it('keeps the budget across a content-filter retry so the strip cannot double th
 
     $client = new ClientFake([
         contentFilterError(),
-        fakeAzureResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR), inputTokens: 70, outputTokens: 30),
+        fakeLlmResponse(json_encode(['speech' => 'clean'], JSON_THROW_ON_ERROR), inputTokens: 70, outputTokens: 30),
     ]);
     $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => [])]);
 
@@ -804,7 +836,7 @@ it('keeps the budget across a content-filter retry so the strip cannot double th
 // schemas -- identical for every user who calls that narrator. Keying per user
 // would shard one shared prefix across the whole user base.
 it('keys the prompt cache on the narrator, not the caller', function (): void {
-    $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)
         ->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(userId: 42));
@@ -818,7 +850,7 @@ it('keys the prompt cache on the narrator, not the caller', function (): void {
 it('sends the same cache key for two different users of one narrator', function (): void {
     $keys = [];
     foreach ([7, 99] as $userId) {
-        $client = new ClientFake([fakeAzureResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
+        $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'hi'], JSON_THROW_ON_ERROR))]);
         fakeStructuredCaller($client)
             ->call('briefing_mascot_voice', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(userId: $userId));
         $client->assertSent(Responses::class, function (string $method, array $params) use (&$keys): bool {
@@ -836,8 +868,8 @@ it('sends the same cache key for two different users of one narrator', function 
 // rejected answer is handed back once with the complaint attached.
 it('re-asks once with the complaint when a validator rejects the answer', function (): void {
     $client = new ClientFake([
-        fakeAzureResponse(json_encode(['headline' => 'first'], JSON_THROW_ON_ERROR)),
-        fakeAzureResponse(json_encode(['headline' => 'second'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'first'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'second'], JSON_THROW_ON_ERROR)),
     ]);
 
     $decoded = fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
@@ -857,8 +889,8 @@ it('re-asks once with the complaint when a validator rejects the answer', functi
 
 it('throws when the answer the validator asked for is rejected too', function (): void {
     $client = new ClientFake([
-        fakeAzureResponse(json_encode(['headline' => 'first'], JSON_THROW_ON_ERROR)),
-        fakeAzureResponse(json_encode(['headline' => 'second'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'first'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'second'], JSON_THROW_ON_ERROR)),
     ]);
 
     expect(fn () => fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
@@ -899,9 +931,9 @@ it('leaves analysis_id null for a call made outside a narration', function (): v
 
 it('writes the run tool trace onto the usage row, in call order', function (): void {
     $client = new ClientFake([
-        fakeAzureToolCallResponse([['name' => 'get_thing', 'arguments' => '{"id":1}']]),
-        fakeAzureToolCallResponse([['name' => 'get_other']]),
-        fakeAzureResponse(json_encode(['headline' => 'read it'], JSON_THROW_ON_ERROR)),
+        fakeLlmToolCallResponse([['name' => 'get_thing', 'arguments' => '{"id":1}']]),
+        fakeLlmToolCallResponse([['name' => 'get_other']]),
+        fakeLlmResponse(json_encode(['headline' => 'read it'], JSON_THROW_ON_ERROR)),
     ]);
     $toolbox = new AgentToolbox([
         fakeAgentTool('get_thing', fn (): array => ['value' => 42]),
@@ -923,4 +955,23 @@ it('leaves tool_calls null for a one-shot call that used no tools', function ():
         ->call('briefing', 'sys', [], 'schema', ['headline']);
 
     expect(nonNull(TokenUsage::query()->first())->tool_calls)->toBeNull();
+});
+
+it('trips the gateway budget pause on the first refusal only, recording the trip and alerting with the non-demo athlete count', function (): void {
+    User::factory()->count(2)->create();
+    User::factory()->demo()->create();
+    /** @var MaintainerAlerter&MockInterface $alerter */
+    $alerter = Mockery::mock(MaintainerAlerter::class);
+    $alerter->shouldReceive('gatewayBudgetSpent')->once()->with(2);
+    app()->instance(MaintainerAlerter::class, $alerter);
+    $caller = callerWithResponses([gatewayBudgetRefusal(), gatewayBudgetRefusal()]);
+
+    foreach ([1, 2] as $ignored) {
+        expect(fn () => $caller->call('briefing', 'sys', [], 'schema', ['headline']))
+            ->toThrow(GatewayBudgetExceededException::class);
+    }
+
+    expect(app(GatewayBudgetPause::class)->isTripped())->toBeTrue()
+        ->and(app(CostCeilingLedger::class)->today()['trippedAt'])->toBe(app(GatewayBudgetPause::class)->trippedAt())
+        ->and(TokenUsage::query()->count())->toBe(0);
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AI;
 
 use App\Actions\AI\RecentlyActiveUsers;
+use App\Exceptions\AI\GatewayBudgetExceededException;
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
@@ -15,11 +16,14 @@ use App\Services\Run\Ingest\HydrationBacklog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use OpenAI\Exceptions\TransporterException;
+use Throwable;
 
 /**
  * Re-dispatches the earliest still-stalled block of each recovery family so a block stranded by a
- * cost-ceiling pause resumes once the ceiling resets at midnight, and a block stranded by a
- * transient failure gets a bounded retry.
+ * pause resumes once it lifts, and a block stranded by a transient failure gets a bounded retry.
+ * While tokengate's key budget pause is tripped, it probes the gateway to lift it.
  *
  * Every dispatch is invalidate:false, so a still-capped run is a clean no-op; the Failed-sweeping
  * families are bounded by {@see Analysis::MAX_SELF_HEAL_ATTEMPTS}, after which a terminally-broken
@@ -44,6 +48,8 @@ class SelfHealer
      */
     private const int SWEEP_SPACING_SECONDS = 5;
 
+    public const string BUDGET_PROBE_KIND = 'budget_probe';
+
     public function __construct(
         private readonly AnalysisService $service,
         private readonly AnalysisRowState $rowState,
@@ -52,7 +58,57 @@ class SelfHealer
         private readonly RecapHydrationReadiness $readiness,
         private readonly RecentlyActiveUsers $activeUsers,
         private readonly HydrationBacklog $backlog,
+        private readonly GatewayBudgetPause $budgetPause,
+        private readonly StructuredChatCaller $caller,
     ) {
+    }
+
+    /**
+     * Send one small call through the gateway and lift the budget pause unless tokengate refuses it
+     * again or never answers. Any other outcome, a failed decode, a 429, a 5xx or a 401/403 included,
+     * means the call got past the budget check; the config breaker gates narration on its own.
+     */
+    public function probeGatewayBudget(): bool
+    {
+        $failure = null;
+
+        try {
+            $this->caller->call(
+                kind: self::BUDGET_PROBE_KIND,
+                systemPrompt: 'Answer ok with the single word yes.',
+                context: [],
+                schemaName: self::BUDGET_PROBE_KIND,
+                requiredKeys: ['ok'],
+                options: new ChatCallOptions(maxTokens: 16),
+            );
+        } catch (GatewayBudgetExceededException) {
+            return false;
+        } catch (Throwable $e) {
+            if (self::neverReachedGateway($e)) {
+                Log::warning('ai.gateway_budget_probe_unreachable', ['error' => $e->getMessage()]);
+
+                return false;
+            }
+
+            $failure = $e->getMessage();
+        }
+
+        $trippedAt = $this->budgetPause->trippedAt();
+        $this->budgetPause->lift();
+        Log::info('ai.gateway_budget_resumed', ['tripped_at' => $trippedAt, 'probe_failure' => $failure]);
+
+        return true;
+    }
+
+    private static function neverReachedGateway(Throwable $e): bool
+    {
+        for ($cause = $e; $cause instanceof Throwable; $cause = $cause->getPrevious()) {
+            if ($cause instanceof TransporterException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
