@@ -19,7 +19,7 @@ interface SettingsRowProps {
      * Opens `externalHref` in a new tab instead of the current one. The
      * onboarding wizard sets this: it offers this row before the wizard has
      * been submitted, and replacing the page would strand a half-finished
-     * signup. Settings leaves it off.
+     * signup.
      */
     openInNewTab?: boolean;
     /** Click handler for button-style row */
