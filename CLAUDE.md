@@ -13,9 +13,8 @@
 - Parallel briefs assign each agent its route paths and names, with no placeholder routes; the later PR checks `routes/` for duplicate paths after merging `main`.
 - Polish runs last: land every scope change before the pass, and a commit made after it needs another pass before the PR opens.
 - `scripts/pr-status [n…]` prints one line per open PR: checks, merge state, auto-merge and the closing issue's board column. Never poll CI with `sleep` loops or `gh … --watch`.
-- Never arm auto-merge (`gh pr merge --auto`, `ccd_pr` `set_auto_merge`): GitHub Free enforces no ruleset on this private repository, so auto-merge would merge before `ci-gate` passes. A PR merges only after `scripts/pr-status` shows its checks green.
 - `gh project item-list` fetches the whole board, about 500 of the 5,000 GraphQL points an hour that every agent on the account shares. Look up one card through its issue's `projectItems` instead, as `scripts/pr-status` does.
-- Every PR is a reviewer handoff: read the `temari` skill's [pr-handoff reference](.claude/skills/temari/references/pr-handoff.md) before opening or editing one. Keep issues and PRs free of secrets, and describe athlete ids, emails, hostnames and per-athlete costs rather than pasting them.
+- Every PR is a reviewer handoff: read the `temari` skill's [pr-handoff reference](.claude/skills/temari/references/pr-handoff.md) before opening or editing one. The repository is public: keep issues and PRs free of secrets, and describe athlete ids, emails, hostnames and per-athlete costs rather than pasting them.
 - An unmeasured cause is a hypothesis: say so, and measure it with the authoritative source before shipping a fix or rule for it.
 - Run long commands with Bash `timeout: 600000` instead of backgrounding them.
 - Bind each opened PR to the desktop app's CI monitor (`ccd_pr` `bind_pr`) and wait for its events instead of polling.
@@ -24,7 +23,7 @@
 
 - Agents run code in prod, where every secret is loaded, only as one inline `ssh homelab "docker exec temari-prod-app-1 php artisan tinker --execute '...'"` whose full code is in the command, after the owner approves that exact command in chat. Never hide prod code behind a script, file, stdin or encoding, and never read config or env there. Never infer prod state from the repo `.env` or config files.
 - Before an intentional LLM-backed run, local or an approved prod tinker, announce a hard call or spend cap. Run only the selected job or jobs; never start a worker or queue-drain command that could consume unrelated pending work.
-- Never link another repository's issue or PR (URL or `owner/repo#n`) from temari issues, PRs or commits; name it in plain text.
+- Never link another repository's issue or PR (URL or `owner/repo#n`) from temari issues, PRs or commits; name it in plain text, because GitHub posts a public backlink in that thread.
 
 ## Stack notes
 

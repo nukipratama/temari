@@ -62,8 +62,8 @@ so the digest can never disagree with the gate about what a day cost. A closing 
 covering the 21:00-24:00 hours after yesterday's digest went out. Rows whose athlete has been erased carry a null `user_id`; they count in the
 app-wide total and get no per-athlete line.
 
-The figures themselves only exist in the Telegram message. Nothing that carries real spend or athlete
-identifiers belongs in the repository.
+The figures themselves only exist in the Telegram message. This is a public repo: nothing that
+carries real spend or athlete identifiers belongs in it.
 
 ## The new-exception digest
 
