@@ -159,7 +159,7 @@ it('prints the spend from the usage metering', function (): void {
 
     $this->artisan('narration:eval', ['--max-calls' => 1, '--kind' => ['briefing_mascot_voice']])
         ->expectsOutputToContain('Spend')
-        ->run();
+        ->assertSuccessful();
 });
 
 it('runs every kind and reports each fixture against the demo history', function (): void {
