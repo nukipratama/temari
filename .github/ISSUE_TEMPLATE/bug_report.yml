@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in Temari is broken or behaves unexpectedly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, including any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Page, device and browser, and light or dark ground.
+      placeholder: Run detail, iPhone 15 Safari, dark
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Leave out anything that identifies you or another athlete.
