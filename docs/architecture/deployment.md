@@ -273,10 +273,10 @@ The `mysql` image changes only in a manual, announced window. Deploys never buil
 
 **Window.** No deploy is running or queued (`gh run list --workflow release-deploy.yml --status in_progress`, and again with `--status queued`), no `main` CI run is in progress (its success starts a deploy), and nothing merges until the window ends. Keep well clear of the nightly backup (23:40 WIB) and the Sunday restore dry run (04:07 WIB), both of which share the `deploy-prod` lock. Users see the maintenance page from step 3 to step 8.
 
-Run each command on its own, on the host, from a fresh checkout of `main` at the merge commit. The 9.7 → 9.7.4 values are shown; set `OLD` to the tag mysql runs now and `NEW` to the tag `compose.prod.yaml` pins. Compose reads `/opt/temari/.env`, which a personal login cannot read, so `COMPOSE` runs it through `sudo` from an interactive SSH session. Every `exec -T` reads `</dev/null` or a file: with the terminal on its stdin and its output piped, `compose exec -T` waits on the terminal and never returns.
+Run each command on its own, on the host, from a fresh checkout of `main` at the merge commit. The repository is private, so the clone needs a GitHub credential on the host, such as an SSH key with read access. The 9.7 → 9.7.4 values are shown; set `OLD` to the tag mysql runs now and `NEW` to the tag `compose.prod.yaml` pins. Compose reads `/opt/temari/.env`, which a personal login cannot read, so `COMPOSE` runs it through `sudo` from an interactive SSH session. Every `exec -T` reads `</dev/null` or a file: with the terminal on its stdin and its output piped, `compose exec -T` waits on the terminal and never returns.
 
 ```bash
-git clone https://github.com/nukipratama/temari.git /tmp/temari-mysql && cd /tmp/temari-mysql
+git clone git@github.com:nukipratama/temari.git /tmp/temari-mysql && cd /tmp/temari-mysql
 COMPOSE="sudo docker compose -f compose.prod.yaml"; OLD=temari/mysql:9.7; NEW=temari/mysql:9.7.4
 VOL=temari-prod_mysql_data; COPY=temari-prod_mysql_data_before_upgrade
 
