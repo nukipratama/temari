@@ -15,7 +15,7 @@ code_refs:
 
 # temari — System Design
 
-The home/hub for the knowledge base. README explains how to *operate* the app; this explains how it's *built and why*. For detail, follow the section maps: [[architecture/index|Architecture]] · [[decisions/index|Decisions (ADRs)]] · [[features/index|Features]].
+The home/hub for the knowledge base. The README introduces the product and [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup; this explains how it's *built and why*. For detail, follow the section maps: [[architecture/index|Architecture]] · [[decisions/index|Decisions (ADRs)]] · [[features/index|Features]].
 
 ## What it is
 

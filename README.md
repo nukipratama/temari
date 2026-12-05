@@ -1,210 +1,66 @@
 # Temari
 
-A self-hosted, Strava-connected personal running dashboard with a built-in companion (**Temari**) that narrates each run. Containerized end-to-end — Laravel Sail in dev, FrankenPHP behind a Cloudflare Tunnel in prod — and continuously deployed to a single self-hosted host on every merge to `main`.
+**You vs past you.** Temari is a running companion app. It syncs your Strava runs, scores them with real running metrics, and has Temari, a training partner who keeps score, narrate your training back to you. Open source under AGPL-3.0-only.
 
-> **Status**: Live in prod. Strava OAuth + activity sync, briefing/verdict narration (LLM gateway with rule-based fallback), training-load (CTL/ATL/Form), per-run RunCards, weekly snapshots, and Temari's narration are all shipping. design-token palette (gold `horizon` + warm linen canvas + deep indigo `sky`), intentionally far from Strava orange. Two grounds, dark by default.
+![The Today screen on the dark ground: today's run against the plan, Temari's take on it, and this week's plan](docs/media/readme/today.png)
 
-## What it is
+**Status:** pre-launch. Milestones ship as GitHub Releases versioned `0.x`; `v1.0.0` marks the public launch.
 
-Temari ("running buddy") turns your Strava runs into something you look forward to opening. Each run is ingested and scored with proper running metrics — pace, splits, HR zones, training load — then dealt as a collectible **card** with a rarity and a vibe, and narrated by **Temari**, a running companion drawn as one line-art face, who reads your day back to you in a warm, casual voice.
+## What Temari does
 
-It is deliberately **not** a Strava clone. The run-tracker core is correct and honest, but the point is the companion layer on top: it's built for the solo runner who finds raw dashboards cold and wants their training to feel like a story. Single-tenant and self-hosted by design.
+Raw running dashboards are cold. Temari keeps an honest run-tracker core (pace, splits, HR zones, training load) and adds a companion on top who competes on your behalf against one opponent only: your own past runs. She's warm, stingy with praise, and willing to say when you're coasting.
 
-### What you get
+<table>
+  <tr>
+    <td><img src="docs/media/readme/tour.gif" width="300" alt="Opening a run from History on a phone, then scrolling its route map, the comparison against a past run, and Temari's read"></td>
+    <td><img src="docs/media/readme/trends-mobile.png" width="300" alt="Trends on a phone: Temari's read on the last few weeks and this week against last week"></td>
+  </tr>
+</table>
 
-- **Daily briefing** — Temari's read on today: greeting, vitals, a session suggestion, the last run. See [docs/features/dashboard.md](docs/features/dashboard.md).
-- **Run cards & collection** — every run becomes a kartu with a rarity, vibe, badges, and special moves. See [docs/features/cards-collection.md](docs/features/cards-collection.md).
-- **Run detail** — four-lens breakdown, route map, splits, HR zones, AI insights per run. See [docs/features/run-detail.md](docs/features/run-detail.md).
-- **Training load & records** — CTL/ATL/Form, personal records, progression. See [docs/features/records.md](docs/features/records.md).
-- **Recaps** — weekly, monthly, and persona narratives in Temari's voice. See [docs/features/recaps.md](docs/features/recaps.md).
-- **Plan** — a deterministic periodizer, a readiness clamp, and season goals. See [docs/features/plan-periodizer.md](docs/features/plan-periodizer.md).
+- **Today.** Today's session, the week's plan, and Temari's verdict on your latest run. See [dashboard](docs/features/dashboard.md).
+- **A story for every run.** Route map, splits, HR zones, a comparison with a similar past run, Temari's read, and questions you can ask about that run. See [run detail](docs/features/run-detail.md) and [run Q&A](docs/features/run-qa.md).
+- **History.** Every run in a feed or a calendar, with weekly snapshots. See [run history](docs/features/run-history.md).
+- **Plan and race.** A deterministic periodizer builds the season around your goal race, a readiness clamp eases off when your load says so, and a finish-time projection tracks race day. See [plan](docs/features/plan-periodizer.md) and [race](docs/features/race-projection.md).
+- **Trends and profile.** Whether you're getting fitter and at what cost, plus Temari's read on the kind of runner you are. See [trends](docs/features/trends.md) and [profile](docs/features/profile.md).
+- **Recaps and nudges.** Weekly and monthly recaps in Temari's voice, delivered to the in-app inbox, Telegram or web push. See [recaps](docs/features/recaps.md) and [inbox](docs/features/notification-inbox.md).
 
-Full feature map: [docs/features/index.md](docs/features/index.md).
+<table>
+  <tr>
+    <td><img src="docs/media/readme/run-detail.png" alt="Run detail: the run's stats, the gut-check slider and the route map"></td>
+    <td><img src="docs/media/readme/history.png" alt="History: the week's runs, each with a one-line story"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/readme/plan.png" alt="Plan: the goal race, the season phase and this week's sessions"></td>
+    <td><img src="docs/media/readme/profile.png" alt="Profile: Temari's read on the runner and lifetime stats"></td>
+  </tr>
+</table>
 
-## Stack
+Every screenshot comes from the seeded demo account, so no real athlete data appears here. The full feature map is in [docs/features/index.md](docs/features/index.md).
 
-- **Backend**: Laravel 13 · PHP 8.5 (FrankenPHP + Octane in prod, Sail's PHP image in dev) · Larastan L9 · Pint · Rector
-- **Frontend**: Inertia 3 + React 19 + TypeScript · Tailwind v4 (`@tailwindcss/vite`) · Vitest
-- **Data**: MySQL 9.7 + Redis (separate dev / test / prod stacks for parity)
-- **Async**: Horizon (queues) · Scheduler
-- **Observability**: Pulse (perf) · Horizon (queues)
-- **LLM**: the tokengate gateway via `openai-php/laravel` for briefing/verdict narration; when credentials are unset, narration silently falls back to deterministic rule-based content. Per-block `AnalysisStatus` (pending / failed + a "Try again" retry button) is the source of truth — there is no global emergency-mode chip
-- **Tests**: Pest 5 (95% line coverage gate) · Vitest (95% lines + functions, 93% branches gate)
-- **AI dev**: Laravel Boost — `CLAUDE.md` + `.claude/skills/*` for AI-paired work
+## How it works
 
-## Quick start
+1. **Sync.** A runner connects Strava with OAuth. Webhooks and a scheduled sync pull each new run, and the ingest pipeline ([ActivityPipeline](app/Services/Run/Ingest/ActivityPipeline.php)) fetches its detail and streams, then attaches weather from Open-Meteo and a place name from Nominatim. See [run ingest pipeline](docs/architecture/run-ingest-pipeline.md).
+2. **Metrics.** Pace, splits, HR zones, TRIMP, long- and short-term training load and form, personal records, and VDOT and threshold estimates. See [training load metrics](docs/architecture/training-load-metrics.md).
+3. **Narration.** Each narrated block (the daily briefing, a run's story, recaps, the profile voice) is a queued job that writes one [Analysis](app/Models/AI/Analysis.php) row. Narrators are tool-calling agents that reach the model through an OpenAI-compatible LLM gateway. With no gateway configured, or once an athlete passes the daily cost ceiling, a rule-based filler writes the block instead, so a page never waits on an LLM. See [AI narration pipeline](docs/architecture/ai-pipeline.md) and [LLM calls go through tokengate](docs/decisions/llm-calls-go-through-tokengate.md).
+4. **Plan.** The weekly plan comes from a deterministic periodizer with no LLM in the loop; narration only explains it. See [plan periodizer](docs/features/plan-periodizer.md).
 
-```bash
-# 1. Sail file ownership (matches host UID/GID)
-echo "WWWUSER=$(id -u)"  >> .env
-echo "WWWGROUP=$(id -g)" >> .env
+### Stack
 
-# 2. Bring up the dev stack
-./vendor/bin/sail up -d
+- **Backend:** Laravel 13 on PHP 8.5, served by FrankenPHP and Octane in production; Horizon for queues, the Laravel scheduler, Pulse for monitoring.
+- **Frontend:** Inertia 3, React 19, TypeScript and Tailwind v4, built with Vite.
+- **Data:** MySQL 9.7 and Redis, with a separate `analytics` schema for metering.
+- **LLM:** `openai-php/laravel` pointed at an OpenAI-compatible gateway.
+- **Quality:** Pest 5 and Vitest with coverage gates, Larastan at level 9, Pint, Rector, ESLint and Prettier.
+- **Runtime:** Docker everywhere, Laravel Sail in development, continuous deploys from `main`. See [deployment](docs/architecture/deployment.md).
 
-# 3. App init
-./vendor/bin/sail composer install
-./vendor/bin/sail artisan key:generate
-./vendor/bin/sail artisan migrate
-./vendor/bin/sail npm install
-./vendor/bin/sail npm run build
-```
+### Docs
 
-App at **http://localhost:7001**.
+The knowledge base in [docs/](docs/) explains how and why things work. Start at [docs/DESIGN.md](docs/DESIGN.md), then follow the maps for [architecture](docs/architecture/index.md), [decisions](docs/decisions/index.md) and [features](docs/features/index.md). The design system lives in [docs/design-tokens.md](docs/design-tokens.md), and Temari's voice in [docs/voice-and-tone.md](docs/voice-and-tone.md).
 
-## Documentation
+## Contributing
 
-This README covers how to *operate* the app. For how it's *built and why*, the knowledge base lives in [docs/](docs/) as cross-linked Markdown notes — start at [docs/DESIGN.md](docs/DESIGN.md) (the apex) and follow the per-section Maps of Content: [Architecture](docs/architecture/index.md) · [Decisions (ADRs)](docs/decisions/index.md) · [Features](docs/features/index.md).
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup with Docker, the day-to-day commands, tests and the pull request flow. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
-## Development
+## License
 
-Day-to-day commands (all inside Sail):
-
-```bash
-./vendor/bin/sail composer run dev   # Vite + queue listener + log watcher
-./vendor/bin/sail composer gate      # fast pre-push gate: guards + structure + tsc + scoped rector on changed files + changed vitest + pest
-./vendor/bin/sail composer check:full # everything CI runs (pint, phpstan, rector, coverage, build). Slow.
-./vendor/bin/sail bin pest           # PHP tests
-./vendor/bin/sail bin pest --parallel    # parallel (works locally; test user is granted per-process DB rights)
-./vendor/bin/sail npm run test       # FE tests (Vitest)
-./vendor/bin/sail npm run test:coverage  # FE tests with 95% line+function, 93% branch gate
-./vendor/bin/sail bin pint           # format
-./vendor/bin/sail bin phpstan analyse    # static analysis
-./vendor/bin/sail bin rector --dry-run   # refactor suggestions
-```
-
-Frontend pages live in [resources/js/pages/](resources/js/pages/), components in [resources/js/components/](resources/js/components/). Routes still go through Laravel controllers (`Inertia::render('PageName', $props)`).
-
-### Ports
-
-| Service        | Host port | Container port |
-|---------------:|:---------:|:--------------:|
-| App (Nginx)    | 7001      | 80             |
-| Vite HMR       | 7002      | 5173           |
-| MySQL (dev)    | 7003      | 3306           |
-| Redis (dev)    | 7004      | 6379           |
-
-The test stack (`mysql_test`, `redis_test`) runs on the compose network only — no host port forwards.
-
-## Testing
-
-**PHP** — Pest 5 against a dedicated test stack: `mysql_test` (tmpfs-backed, ephemeral) and `redis_test`, configured in `phpunit.xml`. Same image versions as prod for parity. `RefreshDatabase` resets schema per test class. 1:1 class↔test convention — every class file has its own test (mocking siblings is encouraged).
-
-**Frontend** — Vitest with jsdom against React 19 + Inertia components. Same 1:1 convention. Gates: 95% lines + 95% functions, and a 93% branches ratchet just under the measured 93.59% ([vitest.config.ts](vitest.config.ts)). Branches stay below 95 because hitting every `?? null` fallback in defensive code is contortionist, not signal; the ratchet only stops them sliding.
-
-CI starts containers (`mysql:9.7` + `redis:8.12-alpine`) for the PHP suite — every workflow run gets a fresh DB. FE suite is pure-node, no services.
-
-Nothing is excluded from coverage: `phpunit.xml` measures all of `app/`, service providers included — [HorizonServiceProviderTest](tests/Unit/Providers/HorizonServiceProviderTest.php) and [AppServiceProviderTest](tests/Unit/Providers/AppServiceProviderTest.php) cover the two that ship. The 1:1 structural gate is what exempts provider classes from needing a test, not the coverage config.
-
-## Quality gates
-
-| Where           | What runs                                                              |
-|:----------------|:-----------------------------------------------------------------------|
-| pre-commit      | `pint` (auto-format staged PHP) + `phpstan` (`app/`, `database/`, `tests/`) |
-| commit-msg      | Conventional Commits format check                                      |
-| pre-push        | Block direct pushes to `main` (force or not). Use feature branch + PR  |
-| CI — `lint`     | `pint --test`, `phpstan`, `rector --dry-run` (no DB, fast)             |
-| CI — `pest`     | `pest` against mysql:9.7 + redis:8.12-alpine — `--coverage --min=95` on pull requests, bare on the `main` push |
-| CI — `vitest`   | `npm run test:coverage` — 95% lines + functions, 93% branches, jsdom only            |
-| CI — `deploy`   | On push to `main`: build, migration-only maintenance, migrate, roll, check `/ready` + `/up` |
-| Nightly         | `composer audit` + `npm audit` (prod deps, high+) — scheduled, off the PR/deploy path so an upstream advisory can't block an unrelated change |
-
-## Branch workflow
-
-Direct pushes to `main` are blocked by `.githooks/pre-push`. To land a change:
-
-```bash
-git switch -c feat/your-change
-# ... edit + commit ...
-git push -u origin feat/your-change
-gh pr create --fill           # or open in the GitHub UI
-# CI runs; merge once green via the GitHub UI
-```
-
-## Deployment
-
-- **Target**: a single self-hosted Docker host, behind an existing Cloudflare Tunnel.
-- **Runtime**: FrankenPHP — Caddy + PHP in one container, listening on `:7001`.
-- **Trigger**: every push to `main`.
-
-### Architecture
-
-```
-Internet → Cloudflare edge (TLS terminates) → Cloudflare Tunnel
-                                                   ↓
-                  existing host-level cloudflared (out of scope)
-                                                   ↓ http://127.0.0.1:7001
-                                       ┌──────────────────────────┐
-                                       │  app (FrankenPHP)        │
-                                       │  horizon (queue worker)  │
-                                       │  scheduler               │
-                                       │  mysql (persistent vol)  │
-                                       │  redis (persistent vol)  │
-                                       └──────────────────────────┘
-```
-
-`app` is the only service that exposes a host port (loopback-only `127.0.0.1:7001`). `mysql` and `redis` stay on the compose network with persistent named volumes.
-
-Defined in [compose.prod.yaml](compose.prod.yaml) + [Dockerfile](Dockerfile) + [docker/Caddyfile](docker/Caddyfile).
-
-### How a deploy works
-
-1. PR merges to `main`.
-2. [.github/workflows/release-deploy.yml](.github/workflows/release-deploy.yml) starts the `deploy` job once CI passes on that commit.
-3. The job runs on a containerized self-hosted runner registered for this repo, connecting outbound-only (no inbound port).
-4. On the host, the job preserves owner maintenance, enables deploy-owned maintenance only when migrations are pending, migrates, rolls the services, checks shallow `/ready` and deep `/up`, smoke-tests the release, then lifts only deploy-owned maintenance.
-
-### Setup (one-time, on the host)
-
-Prod secrets and per-host config live in `/opt/temari/.env` on the host (root-owned, `640`, readable by the runner) — not committed, and nothing flows through GitHub Actions secrets. Compose loads the file via `env_file:` on each service.
-
-Create `/opt/temari/.env` with:
-
-| Key                   | Value                                                                                                |
-|:----------------------|:-----------------------------------------------------------------------------------------------------|
-| `APP_KEY`             | `base64:...` (generate: `php -r 'echo "base64:".base64_encode(random_bytes(32))."\n";'`)             |
-| `APP_URL`             | The Cloudflare-fronted public URL (`https://<your-domain>`)                                          |
-| `DB_DATABASE`         | e.g. `temari`                                                                                    |
-| `DB_USERNAME`         | e.g. `temari`                                                                                    |
-| `DB_PASSWORD`         | strong random                                                                                        |
-| `DB_BACKUP_PASSWORD`  | strong random — the read-only `temari_backup` user's password; every deploy resets that user to it and every dump runs as it |
-| `MYSQL_ROOT_PASSWORD` | strong random — used on first mysql init only; cannot be changed after the volume exists            |
-| `STRAVA_CLIENT_ID`    | from your Strava developer app                                                                       |
-| `STRAVA_CLIENT_SECRET`| from your Strava developer app                                                                       |
-| `LLM_URI`    | Optional. `http://tokengate:4000`, the LLM gateway on the shared `tokengate` network (an Azure OpenAI host also works). Empty = rule-based narration silently |
-| `LLM_API_KEY`| Optional. The `temari-prod` tokengate key. Pairs with `LLM_URI`. Empty = rule-based silently. Job failures mark that Analysis block `failed` with a per-block retry button |
-| `DEMO_LOGIN_ENABLED`  | Optional. `true` renders the "Try the demo" button on `/login`. Default `true`                       |
-| `ONBOARDING_FORCE_SHOW` | Optional. `true` re-renders the dashboard first-run tooltip on every mount (QA / demos). Default `false` |
-
-The Strava redirect URL is derived from `APP_URL` + the `auth.strava.callback` route — no separate secret. Make sure your Strava app's "Authorization Callback Domain" matches the host portion of `APP_URL`.
-
-In **Cloudflare Zero Trust → tunnel → Public Hostnames**, route `<your-domain>` to `http://localhost:7001`.
-
-After both are in place, start mysql once by hand from a checkout on the host (`docker compose -f compose.prod.yaml up -d --wait mysql`, which builds `temari/mysql` and initializes its volume with `MYSQL_ROOT_PASSWORD`; deploys never create or recreate mysql). Then merging the PR triggers the first deploy: the app image is built on a GitHub-hosted runner and pulled onto the host from GHCR, migrations run, containers come up, healthcheck passes. Subsequent deploys are fully automatic.
-
-### Rollback
-
-Every successful deploy leaves two extra image tags on the host:
-- `temari/app:previous` — the image that was `:latest` before this deploy.
-- `temari/app:<git-sha>` — addressable artifact for any prior commit.
-
-Non-running images older than 7 days are pruned automatically.
-
-The `Release · Rollback prod` workflow runs these steps for you: `gh workflow run release-rollback.yml` rolls back to `:previous`, and `-f sha=<full commit sha>` pulls that commit's image from GHCR instead.
-
-**Roll back the most recent deploy** (most common case):
-```bash
-docker tag temari/app:previous temari/app:latest
-docker compose -f compose.prod.yaml up -d --no-deps app horizon scheduler
-docker compose -f compose.prod.yaml exec -T app php artisan optimize
-docker compose -f compose.prod.yaml exec -T app php artisan horizon:terminate
-```
-
-**Roll back to a specific commit** (within the 7-day retention window):
-```bash
-docker image ls temari/app                      # find the SHA you want
-docker tag temari/app:<sha> temari/app:latest
-# ... up + optimize + horizon:terminate as above ...
-```
-
-For both: env vars (`APP_KEY`, DB creds, etc.) must be in your shell before running compose — easiest path is to re-run the relevant GitHub Actions deploy job rather than fight compose env locally. `compose.prod.yaml`'s `${VAR:?required}` markers tell you what's missing if anything's unset.
+Copyright (C) 2026 Nuki Pratama. Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only); see [LICENSE](LICENSE). Code published before the switch to AGPL stays available under MIT to anyone who obtained it under those terms.
