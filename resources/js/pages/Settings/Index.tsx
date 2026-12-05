@@ -12,6 +12,7 @@ import IntervalsIcuPanel, {
 } from '@/components/settings/IntervalsIcuPanel';
 import LegalLinks from '@/components/settings/LegalLinks';
 import NotificationPrefsPanel from '@/components/settings/NotificationPrefsPanel';
+import SourceCodeLink from '@/components/settings/SourceCodeLink';
 import { type TelegramPayload } from '@/components/settings/TelegramPanel';
 import TrainingPreferencesCard, {
     type TrainingPreferencesPayload,
@@ -176,6 +177,15 @@ export default function Settings({
                         </Eyebrow>
                         <div className="mt-3">
                             <LegalLinks />
+                        </div>
+                    </section>
+
+                    <section>
+                        <Eyebrow as="h2" token="small" tone="ink-2">
+                            Open source
+                        </Eyebrow>
+                        <div className="mt-3">
+                            <SourceCodeLink />
                         </div>
                     </section>
 

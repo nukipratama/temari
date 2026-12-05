@@ -69,6 +69,7 @@ describe('Settings', () => {
             'Integrations',
             'Running',
             'The fine print',
+            'Open source',
             'Account',
         ]) {
             expect(screen.getByText(label)).toHaveClass('text-label-small');
@@ -155,6 +156,15 @@ describe('Settings', () => {
         expect(
             screen.getByRole('link', { name: /privacy policy/ }),
         ).toHaveAttribute('href', '/privacy');
+    });
+
+    it('offers the source repository under open source', () => {
+        render(<Settings />);
+
+        expect(screen.getByText('Open source')).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: /source code/ }),
+        ).toHaveAttribute('href', 'https://github.com/nukipratama/temari');
     });
 
     // The page uses the editorial header every other page shares, not a bare
