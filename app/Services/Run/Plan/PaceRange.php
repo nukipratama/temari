@@ -12,7 +12,8 @@ use App\Enums\PaceBand;
  * target (its "too hard" line) to {@see SessionIntentJudge::PACE_TOLERANCE_SEC}
  * slower, marathon-pace blocks sit within that tolerance either side, and easy
  * running spans marathon pace to the slow end of the easy band, since grading
- * never punishes slow easy running.
+ * never punishes slow easy running. A paced race km is centred on its own
+ * target instead ({@see self::around()}).
  */
 final readonly class PaceRange
 {

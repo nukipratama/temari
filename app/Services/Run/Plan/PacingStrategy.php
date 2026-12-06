@@ -41,11 +41,16 @@ final class PacingStrategy
         $boundaries[] = $distanceM;
 
         $times = [];
+        $exactTimes = [];
         $elapsed = 0;
+        $exactElapsed = 0.0;
         foreach ($boundaries as $boundary) {
-            $next = (int) round($targetSec * self::elapsedShare($boundary / $distanceM, $tilt));
+            $exactNext = $targetSec * self::elapsedShare($boundary / $distanceM, $tilt);
+            $next = (int) round($exactNext);
             $times[] = $next - $elapsed;
+            $exactTimes[] = $exactNext - $exactElapsed;
             $elapsed = $next;
+            $exactElapsed = $exactNext;
         }
 
         $times = self::alongTheRamp($times, $distanceM % self::KM_M !== 0, $tilt);
@@ -53,7 +58,9 @@ final class PacingStrategy
         $splits = [];
         $start = 0;
         foreach ($boundaries as $index => $boundary) {
-            $splits[] = new PlannedSplit($index + 1, $boundary - $start, $times[$index]);
+            $distance = $boundary - $start;
+            $pace = $distance === self::KM_M ? $times[$index] : (int) round($exactTimes[$index] * self::KM_M / $distance);
+            $splits[] = new PlannedSplit($index + 1, $distance, $times[$index], $pace);
             $start = $boundary;
         }
 

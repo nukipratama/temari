@@ -16,7 +16,7 @@ function pacingFullKmPaces(int $distanceM, int $targetSec, int $position): array
 {
     $full = array_filter(PacingStrategy::splits($distanceM, $targetSec, $position), fn (PlannedSplit $split): bool => $split->distanceM === 1000);
 
-    return array_values(array_map(fn (PlannedSplit $split): int => $split->paceSecPerKm(), $full));
+    return array_values(array_map(fn (PlannedSplit $split): int => $split->paceSecPerKm, $full));
 }
 
 it('runs an even strategy at the same pace every km', function (): void {
@@ -47,6 +47,31 @@ it('closes on the partial km a race distance leaves', function (): void {
         ->and($last->distanceM)->toBe(97);
 });
 
+it('paces a partial last km from the ramp, not its rounded second', function (int $position): void {
+    $splits = PacingStrategy::splits(21_097, 5_063, $position);
+    $ramp = array_map(fn (PlannedSplit $split): int => $split->paceSecPerKm, $splits);
+    $sorted = $ramp;
+    if ($position < 0) {
+        rsort($sorted);
+    } else {
+        sort($sorted);
+    }
+
+    expect($ramp)->toBe($sorted);
+})->with([-PacingStrategy::MAX_POSITION, PacingStrategy::MAX_POSITION]);
+
+it('paces an even partial last km at the even pace', function (): void {
+    $splits = PacingStrategy::splits(21_097, 5_063, 0);
+
+    expect($splits[21]->paceSecPerKm)->toBe(240);
+});
+
+it('paces every whole km at its own time', function (): void {
+    foreach (PacingStrategy::splits(10_000, 3_663, 3) as $split) {
+        expect($split->paceSecPerKm)->toBe($split->timeSec);
+    }
+});
+
 it('folds a remainder under 50 m into the last km', function (int $distanceM, int $splitCount, int $lastM): void {
     $splits = PacingStrategy::splits($distanceM, 3_660, -PacingStrategy::MAX_POSITION);
 
@@ -65,11 +90,11 @@ it('keeps the whole km along a negative ramp when the last km is folded', functi
     rsort($sorted);
 
     expect($paces)->toBe($sorted)
-        ->and(PacingStrategy::splits(10_049, 3_660, -PacingStrategy::MAX_POSITION)[9]->paceSecPerKm())->toBeLessThanOrEqual($paces[8]);
+        ->and(PacingStrategy::splits(10_049, 3_660, -PacingStrategy::MAX_POSITION)[9]->paceSecPerKm)->toBeLessThanOrEqual($paces[8]);
 });
 
 it('lays a one-km race out as one split', function (): void {
-    expect(PacingStrategy::splits(1_000, 241, -2))->toEqual([new PlannedSplit(1, 1_000, 241)]);
+    expect(PacingStrategy::splits(1_000, 241, -2))->toEqual([new PlannedSplit(1, 1_000, 241, 241)]);
 });
 
 it('starts slower and finishes faster below zero, the other way above it', function (): void {
