@@ -234,6 +234,7 @@ final class PlanRenderer
         ?PlanAdaptation $overrideWeek = null,
         ?string $overrideTakenOn = null,
         ?string $overrideRaceBlocker = null,
+        ?int $racePacingPosition = null,
     ): array {
         $isToday = $s->date->isSameDay($today);
         $volumeScale = $volumeScaleByDate[$s->date->toDateString()] ?? 1.0;
@@ -321,6 +322,7 @@ final class PlanRenderer
             'fast_finish' => $fastFinish,
             'race_long' => $raceLong,
             'time_trial' => $timeTrial,
+            'pacing' => self::pacingOf($s, $sessionType, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
             'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
             'eased_from' => match (true) {
@@ -666,6 +668,32 @@ final class PlanRenderer
         $trial = $shownType === $s->session_type ? TimeTrial::of($s) : null;
 
         return $trial instanceof TimeTrial ? ['distance_m' => $trial->distanceM, 'aim_time_sec' => $trial->aimTimeSec] : null;
+    }
+
+    /**
+     * A race or time-trial day's per-km splits under its pacing position, the
+     * default where the athlete has set none, or null on any other day.
+     *
+     * @return array{position: int, splits: list<array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int, pace_range: array{fast_sec_per_km: int, slow_sec_per_km: int}}>}|null
+     */
+    public static function pacingOf(PlannedSession $s, SessionType $shownType, ?float $raceDistanceM, ?int $raceGoalTimeSec, ?int $racePacingPosition): ?array
+    {
+        $trial = self::timeTrialOf($s, $shownType);
+        [$distanceM, $targetSec, $position] = match (true) {
+            $trial !== null => [$trial['distance_m'], $trial['aim_time_sec'], $s->pacing_position],
+            $shownType === SessionType::Race && $raceDistanceM !== null && $raceGoalTimeSec !== null => [(int) round($raceDistanceM), $raceGoalTimeSec, $racePacingPosition],
+            default => [0, 0, null],
+        };
+        if ($distanceM <= 0 || $targetSec <= 0) {
+            return null;
+        }
+
+        $position ??= PacingStrategy::DEFAULT_POSITION;
+
+        return [
+            'position' => $position,
+            'splits' => array_map(static fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits($distanceM, $targetSec, $position)),
+        ];
     }
 
     /**

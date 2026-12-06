@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Services\IntervalsIcu\IntervalsIcuWorkoutMapper;
+use App\Services\Run\Plan\PacingStrategy;
+use App\Services\Run\Plan\PlannedSplit;
 
 const EASY_WINDOW = ['fast_sec_per_km' => 393, 'slow_sec_per_km' => 452];
 const THRESHOLD_WINDOW = ['fast_sec_per_km' => 332, 'slow_sec_per_km' => 359];
@@ -192,6 +194,39 @@ it('runs a time trial to its distance', function (): void {
 
     expect(icuName($day))->toBe('Time trial 3K')
         ->and(icuSteps($day))->toBe('- 3km 5:01-5:27/km Pace intensity=active');
+});
+
+it('runs a paced race one step per km, each at its own window, closing on the partial km', function (): void {
+    $day = [...icuDay('race', 21.1, [icuSegment('main', 120.0, 21.1, 'threshold', RACE_WINDOW, 'Z4')]), 'pacing' => [
+        'position' => -6,
+        'splits' => array_map(fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits(21_097, 7_200, -6)),
+    ]];
+    $lines = explode("\n", icuSteps($day));
+
+    expect(icuName($day))->toBe('Race Half marathon')
+        ->and($lines)->toHaveCount(22)
+        ->and($lines[0])->toBe('- 1km 5:44-5:58/km Pace intensity=active')
+        ->and($lines[20])->toBe('- 1km 5:25-5:39/km Pace intensity=active')
+        ->and($lines[21])->toBe('- 0.097km 5:24-5:38/km Pace intensity=active');
+});
+
+it('runs a paced time trial one step per km', function (): void {
+    $day = [...icuDay('tempo', 10.0, [icuSegment('main', 61.0, 10.0, 'threshold', RACE_WINDOW, 'Z4')], ['distance_m' => 10_000, 'aim_time_sec' => 3_660]), 'pacing' => [
+        'position' => 0,
+        'splits' => array_map(fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits(10_000, 3_660, 0)),
+    ]];
+
+    expect(icuSteps($day))->toBe(implode("\n", array_fill(0, 10, '- 1km 5:59-6:13/km Pace intensity=active')));
+});
+
+it('needs no heart rate on a paced day, whose km carry their own windows', function (): void {
+    $day = [...icuDay('race', 1.0, [icuSegment('main', 4.0, 1.0, 'threshold', null, 'Z4')]), 'pacing' => [
+        'position' => 0,
+        'splits' => [new PlannedSplit(1, 1_000, 240, 240)->toArray()],
+    ]];
+
+    expect(IntervalsIcuWorkoutMapper::needsHeartRate($day))->toBeFalse()
+        ->and(icuSteps($day))->toBe('- 1km 3:55-4:05/km Pace intensity=active');
 });
 
 it('drops the open-ended easy finish, which has no length to send', function (): void {
