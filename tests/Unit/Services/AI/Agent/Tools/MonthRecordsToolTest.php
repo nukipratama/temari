@@ -45,8 +45,8 @@ it('reads the records the month runs set, its last day 23:59 in and the next mon
         ->and($tool->description())->toContain('a run this month set that still stand')
         ->and($tool->description())->toContain('no run this month set a PR')
         ->and($records)->toBe([
-            ['category' => '5km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Friday', 'date' => '2026-05-01'],
-            ['category' => '10km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Sunday', 'date' => '2026-05-31'],
+            ['category' => '5 km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Friday', 'date' => '2026-05-01'],
+            ['category' => '10 km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Sunday', 'date' => '2026-05-31'],
         ]);
 });
 

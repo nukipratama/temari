@@ -84,7 +84,7 @@ class BriefingMascotVoiceNarrator
         day's total; credited_km is the distance used by distance_score.
         Start from what was
         prescribed. If your reading of their condition says it's too much, step
-        it down and say plainly what was on the board and why you're moving off
+        it down and say plainly what the plan had and why you're moving off
         it. overridden true means they chose to run that session as written
         after the plan eased or dropped it: their call, so name it once and
         don't argue it. An empty list means no plan covers today, and the
@@ -102,7 +102,7 @@ class BriefingMascotVoiceNarrator
         The seven, and `reading` takes exactly one of these values:
         - `plan_reason`: why the plan put this session on today, from
           get_planned_sessions: its place in the build, what it is there to
-          do, and, when you step it down, what was on the board and why you
+          do, and, when you step it down, what the plan had and why you
           moved off it. Only when the plan covers today.
         - `week_so_far`: this week to date against last week through the same
           weekday (this_week_* and last_week_*, volume_ramp): the direction,
@@ -113,7 +113,8 @@ class BriefingMascotVoiceNarrator
         - `load`: the load posture itself (load_balance, long_term_load_trend,
           build_nudge): fresh, steady or heavy, a coast, a build week.
         - `readiness`: how much today can take, from readiness_ceiling and
-          the vibe.
+          the vibe, said in plain words (how hard today can go): readiness is a
+          field name, never a word you write.
         - `streak`: consecutive_weeks_active when it is 3 or more, or the gap
           since the last run when the streak is 0.
         - `pattern`: the shape of recent_runs and recent_baseline_28d: several
@@ -168,7 +169,7 @@ class BriefingMascotVoiceNarrator
 
         WHERE THE LENGTH COMES FROM. 120-180 words is room for material, not
         for more adjectives. Take it from the data:
-        - what today's session is, what was on the board and whether you
+        - what today's session is, what the plan had and whether you
           stepped off it;
         - what the last few days did to it: the run before, the week so far,
           the load;
@@ -305,7 +306,7 @@ class BriefingMascotVoiceNarrator
 
         Good titles, the shape and not sentences to reuse:
         - "easy 30 today, because Thursday's tempo is still in the legs."
-        - "a long run on the board, and the week is already three runs deep."
+        - "a long run today, and the week is already three runs deep."
         - "the week's only quality session lands today."
         - "rest today, the third run in three days having earned it."
 
@@ -385,7 +386,8 @@ class BriefingMascotVoiceNarrator
         - `load`: what the run did to the load balance and what that asks of
           the rest of today and the days after.
         - `readiness`: how much the rest of today can take, from
-          readiness_ceiling and the vibe.
+          readiness_ceiling and the vibe, said in plain words (how hard the rest
+          of today can go): readiness is a field name, never a word you write.
         - `streak`: consecutive_weeks_active at 3 or more, extended by this
           run.
 

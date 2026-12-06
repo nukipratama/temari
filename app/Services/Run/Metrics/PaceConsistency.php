@@ -8,7 +8,7 @@ namespace App\Services\Run\Metrics;
  * Turns `pace_variability_sec` (the spread of per-km split paces) into the band
  * a narrator can talk about.
  *
- * The raw figure is never handed to the LLM: "pace variability 12 detik" reads
+ * The raw figure is never handed to the LLM: "pace variability 12 seconds" reads
  * as a measurement a runner is expected to already understand, and the model
  * quotes it verbatim. The band carries the same information in words.
  */
@@ -30,10 +30,10 @@ final class PaceConsistency
         }
 
         return match (true) {
-            $variabilitySec <= self::VERY_EVEN_SEC => 'sangat rata',
-            $variabilitySec <= self::EVEN_SEC => 'cukup rata',
-            $variabilitySec <= self::UNEVEN_SEC => 'agak naik-turun',
-            default => 'naik-turun',
+            $variabilitySec <= self::VERY_EVEN_SEC => 'very even',
+            $variabilitySec <= self::EVEN_SEC => 'even',
+            $variabilitySec <= self::UNEVEN_SEC => 'a little uneven',
+            default => 'uneven',
         };
     }
 

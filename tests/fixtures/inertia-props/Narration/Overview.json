@@ -22,6 +22,7 @@
     "athletes[].served.reasons.history",
     "athletes[].served.reasons.rejected_output",
     "athletes[].served.reasons.return",
+    "athletes[].served.reasons.short_run",
     "athletes[].served.reasons.unattributed",
     "athletes[].served.rule_based",
     "athletes[].served.unknown",

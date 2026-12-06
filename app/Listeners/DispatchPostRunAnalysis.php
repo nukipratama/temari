@@ -66,9 +66,10 @@ class DispatchPostRunAnalysis implements ShouldQueue
 
         $user = $activity->user;
         $detail = $activity->detail;
-        $verdict = $this->eligibility->forIngestedRun($user, $detail->start_date_local);
+        $verdict = $this->eligibility->forIngestedRun($user, $detail);
         $ruleBasedReason = match ($verdict) {
             NarrationVerdict::Demo => AnalysisOrigin::Demo,
+            NarrationVerdict::TooShort => AnalysisOrigin::ShortRun,
             NarrationVerdict::TooOld,
             NarrationVerdict::PreConnect => AnalysisOrigin::History,
             NarrationVerdict::AwaitingBacklog,

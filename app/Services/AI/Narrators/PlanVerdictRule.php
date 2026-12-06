@@ -21,7 +21,8 @@ final class PlanVerdictRule
         that day. Every block about this run repeats that one verdict.
         - Never contradict it, and never soften it into its opposite. If intent
           says the run went harder than asked, never call it easier, and the
-          other way round.
+          other way round. Say what it found in your own words and never name
+          it: no "the verdict", "the plan's verdict" or "the plan's read".
         - Never compare the run's overall average pace with target_pace_sec or
           target_pace_formatted. On a tempo or interval day that target is for
           the hard work only; the warm-up and cool-down sit outside it. When you
@@ -37,8 +38,8 @@ final class PlanVerdictRule
           day stopped being easy, unless intent says it ran harder than asked.
         - completed_km, credited_km and intent cover every run that day. When
           this_run_km is present, this run is one of runs_that_day: the verdict
-          and the day's distance belong to the day ("the day came to 6.6 km and
-          ran harder than asked"), never to this run. Call this run this_run_km
+          and the day's distance belong to the day ("the day as a whole ran
+          harder than asked"), never to this run. Call this run this_run_km
           long, and tell how it went from its own heart rate and splits, without
           setting it against the plan: only the day is compared with the plan.
         - A null intent means the day isn't judged yet, and an intent that says

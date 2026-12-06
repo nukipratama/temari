@@ -28,6 +28,7 @@ enum AnalysisOrigin: string
     case ContentFilter = 'content_filter';
     case RejectedOutput = 'rejected_output';
     case History = 'history';
+    case ShortRun = 'short_run';
 
     public function label(): string
     {
@@ -44,6 +45,7 @@ enum AnalysisOrigin: string
             self::ContentFilter => 'Content filter fallback',
             self::RejectedOutput => 'Rejected output fallback',
             self::History => 'History backfill',
+            self::ShortRun => 'Run too short to narrate',
         };
     }
 }

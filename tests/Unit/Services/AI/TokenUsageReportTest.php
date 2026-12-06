@@ -515,7 +515,7 @@ it('splits done narration by its producer, counting a null served_by as unknown'
         'llm' => 2,
         'rule_based' => 1,
         'unknown' => 1,
-        'reasons' => ['demo' => 0, 'capped' => 0, 'return' => 0, 'history' => 0, 'content_filter' => 0, 'rejected_output' => 0, 'unattributed' => 1],
+        'reasons' => ['demo' => 0, 'capped' => 0, 'return' => 0, 'history' => 0, 'short_run' => 0, 'content_filter' => 0, 'rejected_output' => 0, 'unattributed' => 1],
     ]);
 });
 
@@ -536,6 +536,7 @@ it('groups a rule-based fill by its stored reason', function () use ($range): vo
         'capped' => 1,
         'return' => 1,
         'history' => 1,
+        'short_run' => 0,
         'content_filter' => 1,
         'rejected_output' => 1,
         'unattributed' => 1,
@@ -555,6 +556,7 @@ it('counts every one of a demo athlete\'s rule-based fills as demo, whatever rea
         'capped' => 0,
         'return' => 0,
         'history' => 0,
+        'short_run' => 0,
         'content_filter' => 0,
         'rejected_output' => 0,
         'unattributed' => 0,

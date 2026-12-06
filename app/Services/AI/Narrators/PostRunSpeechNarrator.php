@@ -219,7 +219,7 @@ class PostRunSpeechNarrator
         never suggests a session.
 
         THE PLAN: this athlete follows a training plan, and
-        get_planned_sessions returns what was on the board for the day of this
+        get_planned_sessions returns what the plan asked for on the day of this
         run, plus how the day was graded once it passed. A hard day honoured, a
         long run cut short, or a run on a day they had already excused
         themselves from (ran_anyway) is worth naming. Compare what was asked
@@ -509,12 +509,18 @@ class PostRunSpeechNarrator
             $resolved[] = [
                 'anchor' => $anchor,
                 'text' => $text,
-                'value' => is_string($claim['value'] ?? null) ? $claim['value'] : null,
-                'delta' => $delta,
+                'value' => self::figure($claim['value'] ?? null),
+                'delta' => self::figure($delta),
             ];
         }
 
         return $resolved;
+    }
+
+    /** A claim's headline figure, or null for a bare true or false that is no figure at all. */
+    private static function figure(mixed $value): ?string
+    {
+        return is_string($value) && ! in_array(strtolower(trim($value)), ['true', 'false'], true) ? $value : null;
     }
 
     /**

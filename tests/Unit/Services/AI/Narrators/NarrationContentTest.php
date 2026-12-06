@@ -137,3 +137,17 @@ it('leaves claims out of the plain text and the opener', function (): void {
     expect($content->plainText())->toBe("a quiet tempo\n\nThe body.")
         ->and($content->opener())->toBe('a quiet tempo');
 });
+
+it('takes bold off a span that holds a number and keeps it on words', function (): void {
+    $stored = new NarrationContent('a **5:18/km** best', 'You took **5:18/km** on Nov 29. **15 of 59 sessions overreached**, and the **record** counts.')->toStored();
+
+    expect(NarrationContent::fromStored($stored))->toEqual(new NarrationContent(
+        'a 5:18/km best',
+        'You took 5:18/km on Nov 29. 15 of 59 sessions overreached, and the **record** counts.',
+    ));
+});
+
+it('keeps each bold pair its own when a number sits between two bold words', function (): void {
+    expect(NarrationContent::unboldNumbers('the **record** fell by 5 seconds, **steady** all the way'))
+        ->toBe('the **record** fell by 5 seconds, **steady** all the way');
+});

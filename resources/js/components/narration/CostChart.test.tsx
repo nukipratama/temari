@@ -54,6 +54,7 @@ const ATHLETE: AthleteRow = {
             capped: 0,
             return: 0,
             history: 0,
+            short_run: 0,
             content_filter: 0,
             rejected_output: 0,
             unattributed: 1,

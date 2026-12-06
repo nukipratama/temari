@@ -189,7 +189,7 @@ class ProfileVoiceNarrator
         // The evidence slots are a commitment device: never rendered, only required.
         assert(is_string($decoded['profile_voice']));
 
-        return $decoded['profile_voice'];
+        return NarrationContent::unboldNumbers($decoded['profile_voice']);
     }
 
     /**

@@ -44,9 +44,9 @@ it('reads the records the week runs set, oldest first, and none set either side 
     $records = new WeekRecordsTool($snapshot)->handle([])['personal_records'];
 
     expect($records)->toEqualCanonicalizing([
-        ['category' => '5km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Tuesday', 'date' => '2026-05-26'],
-        ['category' => 'best_20min', 'value_sec' => 281.0, 'value_formatted' => '4:41', 'day' => 'Tuesday', 'date' => '2026-05-26'],
-        ['category' => '10km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Saturday', 'date' => '2026-05-30'],
+        ['category' => '5 km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Tuesday', 'date' => '2026-05-26'],
+        ['category' => 'best 20 min', 'value_sec' => 281.0, 'value_formatted' => '4:41', 'day' => 'Tuesday', 'date' => '2026-05-26'],
+        ['category' => '10 km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Saturday', 'date' => '2026-05-30'],
     ])
         ->and(array_column(arrayOf($records), 'date'))->toBe(['2026-05-26', '2026-05-26', '2026-05-30']);
 });

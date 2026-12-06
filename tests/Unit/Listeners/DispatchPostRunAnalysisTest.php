@@ -968,3 +968,16 @@ it('refreshes the run mood once its plan day is graded, before narration reads i
 
     expect($activity->postRunStoryLine()->first()?->mood)->toBe(Mood::Blazing);
 });
+
+it('fills a run too short to narrate rule-based with its own reason, and dispatches nothing', function (): void {
+    $activity = analyzedActivity(Carbon::now()->subHour()->toDateTimeString());
+    nonNull($activity->detail)->update(['distance' => 210.0, 'moving_time' => 120]);
+    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
+
+    fire($activity);
+
+    Bus::assertNotDispatched(AnalyzeActivityJob::class);
+    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
+    expect(Analysis::query()->forSubject(Activity::class, $activity->id, AnalysisType::PostRunSpeech)->value('rule_based_reason'))->toBe(AnalysisOrigin::ShortRun)
+        ->and(Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->value('rule_based_reason'))->toBe(AnalysisOrigin::ShortRun);
+});

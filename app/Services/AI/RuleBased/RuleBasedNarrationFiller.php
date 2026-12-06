@@ -224,6 +224,12 @@ final readonly class RuleBasedNarrationFiller
             return "Done. That one's in the log.";
         }
 
+        if ($detail->isTooShortToNarrate()) {
+            $km = ($detail->distance ?? 0) > 0 ? DistanceFormatter::kmString($detail->distance) : null;
+
+            return new NarrationContent(null, ($km === null ? 'A quick one.' : "{$km} km, a quick one.").' Too short to read anything into.', [])->toStored();
+        }
+
         return new NarrationContent(null, $this->postRunSpeechFor($detail, $activityId), RuleBasedRunInsights::claims($detail))->toStored();
     }
 
@@ -338,13 +344,8 @@ final readonly class RuleBasedNarrationFiller
 
         $closer = match ($snapshot->form_status) {
             TrainingFormStatus::Fresh => "Your recent running is lighter than your longer-term load, so there's room to add a little.",
-            TrainingFormStatus::Optimal => match ($this->volumeBand((float) $snapshot->distance_km, $this->usualWeeklyKm($snapshot))) {
-                'light' => "Well below your usual week. That's the number, not a verdict on it.",
-                'big' => "Well above your usual week, and your load balance is still steady.",
-                default => "Right around your usual week.",
-            },
             TrainingFormStatus::Fatigued, TrainingFormStatus::Overreaching => "Your recent running is above your longer-term load, which is normal in a build week. If you feel run down, illness, poor sleep or under-fuelling can be behind it too.",
-            default => "Steady. That's the read.",
+            TrainingFormStatus::Optimal, null => $this->weekVolumeCloser($snapshot, $snapshotId),
         };
 
         return $this->select([
@@ -356,6 +357,38 @@ final readonly class RuleBasedNarrationFiller
             "{$km} km logged, {$runs} {$timeWord} out the door. {$closer}",
         ], $snapshotId);
     }
+
+    private function weekVolumeCloser(WeeklySnapshot $snapshot, int $seed): string
+    {
+        $usualKm = $this->usualWeeklyKm($snapshot);
+        if ($usualKm === null) {
+            return 'No usual week yet to compare it with. This one sets the line.';
+        }
+
+        return match ($this->volumeBand((float) $snapshot->distance_km, $usualKm)) {
+            'light' => "Well below your usual week. That's the number, not a verdict on it.",
+            'big' => $snapshot->form_status === TrainingFormStatus::Optimal
+                ? 'Well above your usual week, and your load balance is still steady.'
+                : 'Well above your usual week.',
+            default => $this->select(self::USUAL_WEEK_CLOSERS, $seed),
+        };
+    }
+
+    /** @var non-empty-list<string> */
+    private const array USUAL_WEEK_CLOSERS = [
+        'Right around your usual week.',
+        'About your usual week.',
+        'Close to your usual week, give or take.',
+        'In line with your usual week.',
+    ];
+
+    /** @var non-empty-list<string> */
+    private const array USUAL_MONTH_CLOSERS = [
+        'Right around your usual month.',
+        'About your usual month.',
+        'Close to your usual month, give or take.',
+        'In line with your usual month.',
+    ];
 
     /**
      * Whether the week closes on or after the day {@see TrainingLoad} starts
@@ -433,6 +466,10 @@ final readonly class RuleBasedNarrationFiller
         $move = $card->special_move;
         $distance = $card->activity->detail?->distance;
         $km = DistanceFormatter::kmString($distance !== null ? (float) $distance : null);
+
+        if ($card->activity->detail?->isTooShortToNarrate() === true) {
+            return $km === null || (float) $distance <= 0 ? 'a quick blip, nothing to read into it.' : "a {$km} km blip, nothing to read into it.";
+        }
 
         $pool = self::FLAVOR_POOLS[$card->rarity->value];
         $templates = $km === null
@@ -520,7 +557,7 @@ final readonly class RuleBasedNarrationFiller
 
         $clauses = [
             Badge::NegativeSplit->value => 'Second half came in faster than the first.',
-            Badge::HeatTamer->value => 'Run in the worst heat of the day.',
+            Badge::HeatTamer->value => $this->select(['Run in real heat.', 'The heat put a price on this one.', 'Hot enough that the pace undersells it.'], $seed),
             Badge::RainWarrior->value => 'Ran it in the rain.',
             Badge::EarlyBird->value => 'Out the door before the city woke up.',
             Badge::LongSlowDistance->value => "Long, slow, and you didn't rush it.",
@@ -532,8 +569,8 @@ final readonly class RuleBasedNarrationFiller
             Badge::LongHauler->value => 'Half marathon distance and up.',
             Badge::Z2Master->value => 'Mostly Z2, which takes discipline to hold.',
             Badge::ColdRunner->value => "Early enough that the air hadn't warmed up yet.",
-            Badge::AllOut->value => 'HR stayed high from start to finish.',
-            Badge::EasyMiles->value => 'Genuinely easy. HR never climbed.',
+            Badge::AllOut->value => 'Average heart rate sat close to your max.',
+            Badge::EasyMiles->value => 'Average heart rate stayed in easy territory.',
             Badge::Headwind->value => 'Headwind the whole way.',
         ];
 
@@ -614,7 +651,7 @@ final readonly class RuleBasedNarrationFiller
             : match ($this->volumeBand($totalKm, $usualKm)) {
                 'light' => "Well below your usual month. That's the number, not a verdict on it.",
                 'big' => 'Well above your usual month. The volume is the headline.',
-                default => "Right around your usual month. That's the range where the work actually banks.",
+                default => $this->select(self::USUAL_MONTH_CLOSERS, $seed),
             };
 
         return $this->select([
