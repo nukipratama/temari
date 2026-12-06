@@ -83,7 +83,10 @@ class CardFlavorNarrator
         gap: a long run cut short, a tempo held at the pace it asked for, or
         ran_anyway true, meaning they ran a day they had already excused
         themselves from. That last one is a card in itself. An empty list means
-        no plan covered that day, so say nothing about a plan.
+        no plan covered that day, so say nothing about a plan. When this_run_km
+        is present, this card is one of runs_that_day: completed_km and the
+        day's verdict are the whole day's, so this card's distance is
+        this_run_km, and the gap is the day's, never this run's alone.
 
         ANTI-PATTERN:
         - A generic sentence that could apply to any card.
@@ -184,7 +187,7 @@ class CardFlavorNarrator
             new WeatherTool($activity, $detail),
             new EffortContextTool($activity, $detail, $this->relativeEffort),
             new PersonalRecordsTool($activity, $detail),
-            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator),
+            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator, $activity->id),
         ]);
     }
 }

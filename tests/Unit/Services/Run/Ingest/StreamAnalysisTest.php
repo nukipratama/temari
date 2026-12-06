@@ -609,6 +609,24 @@ it('keeps best-effort pace at the true 5:33 rate without window inflation', func
     'an 11s mid-run gap (auto-pause)' => [[...range(0, 150), ...range(161, 360)]],
 ]);
 
+it('credits a best-effort window only the distance the watch recorded across a pause', function (): void {
+    // 10 min at 3 m/s, a 200 s pause the watch records no samples for, then 10 min more.
+    // velocity_smooth still reads 3 m/s on the sample before the pause.
+    $time = [...range(0, 600, 10), ...range(800, 1400, 10)];
+    $distance = array_map(fn (int $t): float => 3.0 * ($t <= 600 ? $t : $t - 200), $time);
+    $velocity = array_fill(0, count($time), 3.0);
+
+    $summary = streamAnalysis()->compute(
+        ['time' => ['data' => $time], 'velocity_smooth' => ['data' => $velocity], 'distance' => ['data' => $distance]],
+        defaultZones(),
+        null,
+        170,
+    );
+
+    expect($summary['best_20min_pace'])->toBe('6:40')
+        ->and($summary['best_10min_pace'])->toBe('5:33');
+});
+
 it('emits the best_30min_pace window from compute()', function (): void {
     // Steady 3.0 m/s for >30min so the 1800s window qualifies. The key name
     // must match what PrCategory::Best30Min and EstimateThresholdAction read.

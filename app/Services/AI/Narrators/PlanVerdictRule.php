@@ -35,8 +35,12 @@ final class PlanVerdictRule
           Heart rate sitting in Z3 on a hot day can stand beside an easy verdict:
           say the heart rate ran hot while the effort stayed easy, never that the
           day stopped being easy, unless intent says it ran harder than asked.
-        - completed_km covers every run that day. When this run is one of
-          several, say what the day came to, not this run on its own.
+        - completed_km, credited_km and intent cover every run that day. When
+          this_run_km is present, this run is one of runs_that_day: the verdict
+          and the day's distance belong to the day ("the day came to 6.6 km and
+          ran harder than asked"), never to this run. Call this run this_run_km
+          long, and tell how it went from its own heart rate and splits, without
+          setting it against the plan: only the day is compared with the plan.
         - A null intent means the day isn't judged yet, and an intent that says
           the data can't tell means just that. Either way, hand down no verdict
           of your own on whether the effort was too hard or too easy.

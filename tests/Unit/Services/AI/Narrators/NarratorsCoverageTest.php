@@ -1391,6 +1391,12 @@ it('CardFlavorNarrator prompt writes its examples by sentence count', function (
         ->and($prompt)->toContain('Right: "you held Z2 for 90%');
 });
 
+it('CardFlavorNarrator gives a two-run day\'s distance and verdict to the day, not to this card', function (): void {
+    expect(narratorPrompt(CardFlavorNarrator::class))
+        ->toContain('this card\'s distance is')
+        ->toContain('this_run_km, and the gap is the day\'s, never this run\'s alone.');
+});
+
 it('CardFlavorNarrator hands the card identity in the user message', function (): void {
     $card = cardFixture();
     [$caller, $client] = capturingCaller('{"flavor":"x"}');
@@ -1752,7 +1758,7 @@ it('ProfileVoiceNarrator builds context from user stats', function (): void {
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create([
         'distance' => 5000.0,
-        'start_date_local' => Carbon::parse('2026-05-12T07:00'),
+        'start_date_local' => Carbon::today()->subDays(3)->setTime(7, 0),
     ]);
 
     $caller = fakeCaller(profileVoiceJson('x'));
@@ -1777,11 +1783,11 @@ it('ProfileVoiceNarrator reads the weekly streak and the most common run time', 
         ]);
     }
     // Most runs at night.
-    foreach (['2026-05-10T20:00', '2026-05-12T21:00', '2026-05-14T07:00'] as $when) {
+    foreach ([[6, 20], [4, 21], [2, 7]] as [$daysAgo, $hour]) {
         $activity = Activity::factory()->for($user)->analyzed()->create();
         ActivityDetail::factory()->for($activity)->create([
             'distance' => 5000.0,
-            'start_date_local' => Carbon::parse($when),
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime($hour, 0),
         ]);
     }
 
@@ -1789,6 +1795,27 @@ it('ProfileVoiceNarrator reads the weekly streak and the most common run time', 
 
     expect($context['weekly_streak'])->toBe(2)
         ->and($context['favorite_time'])->toBe('night');
+});
+
+it('ProfileVoiceNarrator reads the run time from recent months, not a habit the athlete has left', function (): void {
+    $user = User::factory()->create();
+    foreach (range(1, 5) as $yearsBack) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'distance' => 5000.0,
+            'start_date_local' => Carbon::today()->subYears($yearsBack)->setTime(17, 0),
+        ]);
+    }
+    foreach ([10, 20] as $daysAgo) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'distance' => 5000.0,
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime(6, 30),
+        ]);
+    }
+
+    expect(new LifetimeStatsTool($user->refresh(), Carbon::now(), app(LifetimeStats::class))->handle([])['favorite_time'])
+        ->toBe('morning');
 });
 
 it('ProfileVoiceNarrator feeds the latest load_balance as the consistency spine', function (): void {
