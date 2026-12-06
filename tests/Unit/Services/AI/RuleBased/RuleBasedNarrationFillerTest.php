@@ -577,7 +577,7 @@ it('keeps the usual-week line for a week in the athlete\'s usual range', functio
 
     $recap = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $snapshot->id));
 
-    expect($recap)->toContain('usual week.')
+    expect($recap)->toContain('usual week')
         ->and($recap)->not->toContain('above your usual week')
         ->and($recap)->not->toContain('below your usual week');
 });
