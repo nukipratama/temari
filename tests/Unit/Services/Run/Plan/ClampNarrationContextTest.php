@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\PlannedSessionStatus;
 use App\Enums\PlanOverrideKind;
 use App\Enums\SessionType;
 use App\Models\Activity;
@@ -95,18 +96,25 @@ it('explains the step-down on a pinned day too, since the renderer advises it th
     expect(resolveClamp($user))->not->toBeNull();
 });
 
-it('keeps a pinned race prescription while carrying the advice facts', function (): void {
+it('resolves nothing on a race day the athlete has already run, and keeps the race as planned', function (): void {
     $user = User::factory()->create();
     $session = clampDay($user, 'race', pinned: true);
     ActivityDetail::factory()->for(Activity::factory()->for($user))->create([
         'start_date_local' => Carbon::today()->setHour(7),
     ]);
 
-    $context = nonNull(resolveClamp($user));
+    expect(resolveClamp($user))->toBeNull()
+        ->and($session->refresh()->session_type)->toBe(SessionType::Race);
+});
 
-    expect($session->refresh()->session_type)->toBe(SessionType::Race)
-        ->and($context['clamped_to'])->toBe(SessionType::Easy)
-        ->and($context['readiness_reasons'])->toContain('already_ran_today');
+it('resolves nothing once a run has credited the day, where the plan shows the result and no step-down', function (): void {
+    $user = tiredUser();
+    clampDay($user)->update(['status' => PlannedSessionStatus::Partial]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user))->create([
+        'start_date_local' => Carbon::today()->setHour(7),
+    ]);
+
+    expect(resolveClamp($user))->toBeNull();
 });
 
 it('uses the recorded reason after a run', function (): void {

@@ -11,6 +11,8 @@ code_refs:
   - app/Services/AI/MaterialFingerprint.php
 ---
 
+> **Narrowed (noted 2026-12-06):** no clamp line is narrated for a day a run has already credited, or for a race day the athlete has run on; `ClampNarrationContext` resolves both to null.
+
 > **The `restNote()` floor is superseded (noted 2026-10-10) by decision #2078.** No readiness ceiling reaches `Rest` any more, so `restNote()` and `clampsToRest()` are gone; the other templated floors stand.
 
 > **Partly superseded (2026-10-07) by [[a-plan-day-has-no-narrated-read]].** `plan_day_voice` no longer exists, so the comparisons with it below are historical; the clamp line itself is unchanged.
