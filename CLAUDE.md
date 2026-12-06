@@ -18,6 +18,7 @@
 - An unmeasured cause is a hypothesis: say so, and measure it with the authoritative source before shipping a fix or rule for it.
 - Run long commands with Bash `timeout: 600000` instead of backgrounding them.
 - Bind each opened PR to the desktop app's CI monitor (`ccd_pr` `bind_pr`) and wait for its events instead of polling.
+- Cut a release only through the `Release · Publish version` workflow (`gh workflow run release-publish.yml -f bump=minor`), never with a hand-made tag, and only when the owner asks: `minor` per milestone, `patch` for a fix-only release, `major` only for the `v1.0.0` launch. Add highlights afterwards with `gh release edit`.
 
 ## External actions
 
