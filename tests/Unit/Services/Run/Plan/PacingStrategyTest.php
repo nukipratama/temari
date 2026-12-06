@@ -33,6 +33,8 @@ it('sums to the target time exactly', function (int $distanceM, int $targetSec):
     'half' => [21_097, 6_543],
     'marathon' => [42_195, 14_399],
     'a km' => [1_000, 241],
+    'a km and a half' => [1_500, 370],
+    'two km' => [2_000, 500],
     'odd distance' => [7_300, 2_001],
 ]);
 

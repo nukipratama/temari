@@ -7,11 +7,9 @@ namespace App\Services\Run\Plan;
 use InvalidArgumentException;
 
 /**
- * Spreads a race's target time over its km. A position below zero starts
- * slower and finishes faster (a negative split), zero runs even, above zero
- * starts faster. Pace ramps linearly with distance, and each position step
- * moves the second half's time by {@see self::STEP_PERCENT} of an even half.
- * See `docs/decisions/race-pacing-ramps-within-three-percent-of-even.md`.
+ * Spreads a race's target time over its km on a linear pace ramp that starts
+ * slower below position zero and faster above it, per
+ * `docs/decisions/race-pacing-ramps-within-three-percent-of-even.md`.
  */
 final class PacingStrategy
 {
@@ -33,7 +31,10 @@ final class PacingStrategy
         }
 
         $tilt = $position * self::STEP_PERCENT / 100;
-        $boundaries = $distanceM > self::KM_M ? range(self::KM_M, $distanceM - 1, self::KM_M) : [];
+        $boundaries = [];
+        for ($boundary = self::KM_M; $boundary < $distanceM; $boundary += self::KM_M) {
+            $boundaries[] = $boundary;
+        }
         $boundaries[] = $distanceM;
 
         $times = [];
