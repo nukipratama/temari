@@ -67,7 +67,7 @@ it('asks for a retry while the plan is regenerating', function (): void {
 it('hides another athlete\'s day', function (): void {
     $trial = pacedTrialDay();
 
-    $this->actingAs(User::factory()->create())->patch("/plan/sessions/{$trial->id}/pacing", ['position' => -2])->assertNotFound();
+    $this->actingAs(User::factory()->create())->patch("/plan/sessions/{$trial->id}/pacing", ['position' => -2])->assertForbidden();
 });
 
 it('refuses the demo athlete', function (): void {

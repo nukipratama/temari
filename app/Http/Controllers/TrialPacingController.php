@@ -25,8 +25,6 @@ class TrialPacingController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        PlannedSession::query()->where('user_id', $user->id)->findOrFail($plannedSession);
-
         try {
             $periodizer->withRegenerationLock($user, function () use ($user, $plannedSession, $request): void {
                 $session = PlannedSession::query()->where('user_id', $user->id)->find($plannedSession);

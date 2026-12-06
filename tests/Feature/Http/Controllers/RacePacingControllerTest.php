@@ -57,7 +57,7 @@ it('rejects a position past the cap', function (): void {
 it('hides another athlete\'s race', function (): void {
     $race = pacedRace();
 
-    $this->actingAs(User::factory()->create())->patch("/race/{$race->id}/pacing", ['position' => -4])->assertNotFound();
+    $this->actingAs(User::factory()->create())->patch("/race/{$race->id}/pacing", ['position' => -4])->assertForbidden();
 });
 
 it('refuses the demo athlete', function (): void {
