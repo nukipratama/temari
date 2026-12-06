@@ -68,6 +68,7 @@ use Override;
  * @property array{cap_minutes: int, left_minutes: int, needed_minutes: int}|null $prescription_budget
  * @property bool $hard_day_restorable
  * @property FallOffTilt|null $fall_off_tilt
+ * @property int|null $pacing_position
  * @property TimeTrialOutcome|null $time_trial_outcome
  * @property bool $pinned
  * @property bool $skipped
@@ -95,6 +96,7 @@ use Override;
     'prescription_budget',
     'hard_day_restorable',
     'fall_off_tilt',
+    'pacing_position',
     'time_trial_outcome',
     'pinned',
     'skipped',
@@ -128,6 +130,7 @@ class PlannedSession extends Model
         'prescription_budget',
         'hard_day_restorable',
         'fall_off_tilt',
+        'pacing_position',
         'race_distance_m',
     ];
 
@@ -192,6 +195,7 @@ class PlannedSession extends Model
             'prescription_budget' => 'array',
             'hard_day_restorable' => 'boolean',
             'fall_off_tilt' => FallOffTilt::class,
+            'pacing_position' => 'integer',
             'time_trial_outcome' => TimeTrialOutcome::class,
             'pinned' => 'boolean',
             'skipped' => 'boolean',

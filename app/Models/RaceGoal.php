@@ -34,6 +34,7 @@ use Override;
  * @property Carbon $race_date
  * @property int $distance_m
  * @property int $goal_time_sec
+ * @property int|null $pacing_position
  * @property string|null $name
  * @property Carbon|null $completed_at
  * @property RaceOutcome|null $outcome
@@ -49,6 +50,7 @@ use Override;
     'race_date',
     'distance_m',
     'goal_time_sec',
+    'pacing_position',
     'name',
     'completed_at',
     'outcome',
@@ -124,6 +126,7 @@ class RaceGoal extends Model
             'race_date' => 'date:Y-m-d',
             'distance_m' => 'integer',
             'goal_time_sec' => 'integer',
+            'pacing_position' => 'integer',
             'completed_at' => 'datetime',
             'outcome' => RaceOutcome::class,
             'outcome_activity_id' => 'integer',

@@ -278,12 +278,13 @@ it('cuts block and delete: the delete route is gone and a block attempt is a no-
         ->and(PlannedSession::query()->find($session->id))->not->toBeNull();
 });
 
-it('moves a session by swapping it with whatever already sits on the target day', function (): void {
+it('moves a session and its pacing by swapping it with whatever already sits on the target day', function (): void {
     $user = User::factory()->create();
     $from = PlannedSession::factory()->for($user)->create([
         'date' => Carbon::today()->addDay()->toDateString(),
         'session_type' => 'tempo',
         'pinned' => false,
+        'pacing_position' => 3,
     ]);
     $to = PlannedSession::factory()->for($user)->create([
         'date' => Carbon::today()->addDays(2)->toDateString(),
@@ -300,6 +301,8 @@ it('moves a session by swapping it with whatever already sits on the target day'
         ->and($from->refresh()->session_type->value)->toBe('rest')
         ->and($to->refresh()->date->toDateString())->toBe(Carbon::today()->addDays(2)->toDateString())
         ->and($to->refresh()->session_type->value)->toBe('tempo')
+        ->and($to->refresh()->pacing_position)->toBe(3)
+        ->and($from->refresh()->pacing_position)->toBeNull()
         ->and($from->refresh()->pinned)->toBeTrue()
         ->and($to->refresh()->pinned)->toBeTrue();
 });
