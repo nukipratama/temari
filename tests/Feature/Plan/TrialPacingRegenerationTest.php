@@ -74,3 +74,33 @@ it('carries each trial\'s pacing onto the trial that replaces it on regeneration
         ->and($regenerated->pluck('pacing_position')->all())->toBe([4, ...array_fill(0, $regenerated->count() - 1, null)])
         ->and(PlannedSession::query()->where('user_id', $user->id)->whereNotNull('pacing_position')->count())->toBe(1);
 });
+
+it('keeps a trial\'s pacing on its own date when an earlier trial drops out', function (): void {
+    $user = pacedTrialAthlete();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $trial = nonNull(pacedTrials($user)->first());
+    $trial->update(['pacing_position' => 4]);
+    nonNull(PlannedSession::query()->where('user_id', $user->id)->where('date', '<', $trial->date)->where('date', '>=', Carbon::today())->orderBy('date')->first())
+        ->update(['prescription_race_context' => $trial->prescription_race_context]);
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    $regenerated = pacedTrials($user);
+    expect(nonNull($regenerated->first())->date->toDateString())->toBe($trial->date->toDateString())
+        ->and($regenerated->pluck('pacing_position')->all())->toBe([4, ...array_fill(0, $regenerated->count() - 1, null)]);
+});
+
+it('hands a moved trial\'s pacing to the next trial in date order', function (): void {
+    $user = pacedTrialAthlete();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $trial = nonNull(pacedTrials($user)->first());
+    nonNull(PlannedSession::query()->where('user_id', $user->id)->where('date', '>', $trial->date)->orderBy('date')->first())
+        ->update(['prescription_race_context' => $trial->prescription_race_context, 'pacing_position' => 4]);
+    $trial->update(['prescription_race_context' => null]);
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    $regenerated = pacedTrials($user);
+    expect(nonNull($regenerated->first())->date->toDateString())->toBe($trial->date->toDateString())
+        ->and($regenerated->pluck('pacing_position')->all())->toBe([4, ...array_fill(0, $regenerated->count() - 1, null)]);
+});

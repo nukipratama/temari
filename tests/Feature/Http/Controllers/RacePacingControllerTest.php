@@ -21,6 +21,7 @@ function pacedRace(array $attributes = [], bool $demo = false): RaceGoal
         'distance_m' => 10_000,
         'goal_time_sec' => 3_660,
         'completed_at' => null,
+        'outcome' => RaceOutcome::Pending,
         ...$attributes,
     ]);
 }
