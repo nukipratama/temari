@@ -85,7 +85,7 @@ final class RunDistanceTimes
      *
      * @return list<array<string, mixed>>
      */
-    private static function splitRows(StreamSummary $summary): array
+    public static function splitRows(StreamSummary $summary): array
     {
         $rows = array_values($summary->perKm() ?? []);
 

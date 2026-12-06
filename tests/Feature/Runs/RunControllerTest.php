@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
@@ -503,4 +504,48 @@ it('ships the hard minutes the run spent', function (): void {
             ->missing('hardMinutes.cap_minutes')
             ->where('hardMinutes.per_km.0.km', 1)
             ->missing('detail.stream_summary.per_km.0.high_hr_sec_by_gap_pace'));
+});
+
+it('ships the pacing review on a race-day run and none on an ordinary day', function (string $raceDate, bool $reviewed): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create([
+        'race_date' => $raceDate,
+        'distance_m' => 5_000,
+        'goal_time_sec' => 1_500,
+        'pacing_position' => 0,
+    ]);
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'start_date_local' => '2026-11-15 08:00:00',
+        'distance' => 5_000,
+        'stream_summary' => ['per_km' => array_map(
+            fn (int $km): array => ['km' => $km, 'pace' => '4:55', 'elapsed_sec' => 295, 'distance_m' => 1000],
+            [1, 2, 3, 4, 5],
+        )],
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $reviewed
+            ? $page
+                ->where('pacingReview.position', 0)
+                ->where('pacingReview.splits.0', ['km' => 1, 'distance_m' => 1000, 'planned_sec' => 300, 'actual_sec' => 295])
+                ->has('pacingReview.splits', 5)
+            : $page->where('pacingReview', null));
+})->with([
+    'race day' => ['2026-11-15', true],
+    'ordinary day' => ['2026-11-16', false],
+]);
+
+it('keeps another athlete\'s run, and its pacing review, off the page', function (): void {
+    $owner = User::factory()->create();
+    RaceGoal::factory()->for($owner)->create(['race_date' => '2026-11-15', 'distance_m' => 5_000, 'goal_time_sec' => 1_500]);
+    $activity = Activity::factory()->for($owner)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'start_date_local' => '2026-11-15 08:00:00',
+        'distance' => 5_000,
+        'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '4:55', 'elapsed_sec' => 295, 'distance_m' => 1000]]],
+    ]);
+
+    $this->actingAs(User::factory()->create())->get("/activities/{$activity->id}")->assertNotFound();
 });
