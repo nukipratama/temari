@@ -116,6 +116,8 @@ const CATALOGUED_FILES = new Set([
     'components/onboarding/DayPicker.tsx',
     'components/onboarding/IconChoiceCard.tsx',
     'components/onboarding/SessionsDial.tsx',
+    'components/pacing/PacingSetter.tsx',
+    'components/pacing/PacingSplits.tsx',
     'components/plan/DayCell.tsx',
     'components/plan/DeltaPair.tsx',
     'components/plan/PlanRaceCard.tsx',

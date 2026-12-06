@@ -10,6 +10,8 @@ import { useState } from 'react';
 
 import type { EditablePlanDay, MoveWarning, PlanDay } from '@/lib/plan';
 
+import PacingSetter from '@/components/pacing/PacingSetter';
+import PacingSplits from '@/components/pacing/PacingSplits';
 import {
     AskedRanResult,
     ChangeRow,
@@ -209,6 +211,7 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         Boolean(day.result_note) ||
         day.activities.length > 0 ||
         day.override !== null ||
+        day.pacing !== null ||
         move ||
         skip ||
         restore
@@ -297,7 +300,7 @@ export function DayHeadline({ day }: Readonly<{ day: PlanDay }>) {
  * Everything a day holds beyond its headline: the eased-value change rows,
  * what the session is for, the readiness step-down
  * beside the standing prescription, credit and heat notes, the segment
- * graph, what was actually run and the Move, Skip and restore actions
+ * graph, a race or trial day's pacing, what was actually run and the Move, Skip and restore actions
  * `SessionEditRules` allows.
  */
 export default function DayDetail({
@@ -542,6 +545,26 @@ export default function DayDetail({
                 }
                 closesAtGoalPace={day.closes_at_goal_pace}
             />
+            {day.pacing && (
+                <div className="mt-3">
+                    <p className="text-label-micro text-text-3">pacing</p>
+                    {day.pacing.editable && day.pacing.by_position ? (
+                        <PacingSetter
+                            position={day.pacing.position}
+                            byPosition={day.pacing.by_position}
+                            url={`/plan/sessions/${day.id}/pacing`}
+                            only={['weeks', 'flash']}
+                            className="mt-2"
+                        />
+                    ) : (
+                        <PacingSplits
+                            position={day.pacing.position}
+                            splits={day.pacing.splits}
+                            className="mt-2"
+                        />
+                    )}
+                </div>
+            )}
             {day.activities.length > 0 && <RunList runs={day.activities} />}
             {(canMove || canSkip || canUnskip) && (
                 <div className="mt-3">
