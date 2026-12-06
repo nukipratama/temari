@@ -255,12 +255,11 @@ class StreamAnalysis
      *
      * @param  list<float|int>  $time
      * @param  list<float|int>  $velocity
-     * @param  list<float|int>  $distance
      */
-    public function bestEffortPace(array $time, array $velocity, int $targetSec, array $distance = []): ?string
+    public function bestEffortPace(array $time, array $velocity, int $targetSec): ?string
     {
         $seconds = self::floats($time);
-        $series = self::effortSeries($seconds, self::intervals($seconds), $velocity, $distance);
+        $series = self::effortSeries($seconds, self::intervals($seconds), $velocity, []);
 
         return $series === null ? null : self::fastestWindowPace(...$series, targetSec: $targetSec);
     }
