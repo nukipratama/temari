@@ -125,7 +125,8 @@ final readonly class CurrentWeekKm
 
         $todaySession = $currentWeekSessions->first(fn (PlannedSession $s): bool => $s->date->isSameDay($today));
         $adaptation = ($this->weekAdaptation)($user->id, $currentWeekKey);
-        $clamp = ($todaySession !== null && ! $loadPending && ! QualityOverride::holdsEase($adaptation, $today, $ceiling))
+        $raceAlreadyRun = $todaySession?->session_type === SessionType::Race && $briefingContext->ranToday;
+        $clamp = ($todaySession !== null && ! $loadPending && ! $raceAlreadyRun && ! QualityOverride::holdsEase($adaptation, $today, $ceiling))
             ? ReadinessClamp::apply(
                 IntensityPrescription::runsAs($todaySession),
                 $todaySession->phase,

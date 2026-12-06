@@ -9,6 +9,7 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveWeekAdaptationAction;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceOutcome;
+use App\Enums\SessionType;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
@@ -336,7 +337,8 @@ final class PlanPageAssembler
         $overrideWeek = QualityOverride::shownWeek($user, $currentWeekAdaptation);
         $overrideRaceBlocker = QualityOverride::raceBlocker($overrideWeek, $race);
         $overrideTakenOn = QualityOverride::takenOn($overrideWeek, $sessionsByWeek->get($currentWeekKey) ?? collect());
-        $clamp = ($todaySession !== null && ! $loadPending && ! QualityOverride::holdsEase($currentWeekAdaptation, $today, $ceiling))
+        $raceAlreadyRun = $todaySession?->session_type === SessionType::Race && $briefingContext->ranToday;
+        $clamp = ($todaySession !== null && ! $loadPending && ! $raceAlreadyRun && ! QualityOverride::holdsEase($currentWeekAdaptation, $today, $ceiling))
             ? ReadinessClamp::apply(
                 IntensityPrescription::runsAs($todaySession),
                 $todaySession->phase,

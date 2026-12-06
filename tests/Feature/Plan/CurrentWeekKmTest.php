@@ -208,3 +208,15 @@ it('trims an easy-quality today like an easy day, with no readiness advice to ea
         ->and($today['asked_km'])->toBe(4.4)
         ->and($today['distance_km'])->toBe(3.1);
 });
+
+it('gives a race day the athlete has already run no step-down', function (): void {
+    $user = issueWeek(5.0);
+    PlannedSession::query()->where('user_id', $user->id)->whereDate('date', WEEK_KM_TODAY)
+        ->update(['session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => WEEK_KM_TODAY.' 06:30:00',
+        'distance' => 5_000,
+    ]);
+
+    expect(nonNull(app(CurrentWeekKm::class)->forUser($user, Carbon::today()))['clamp'])->toBeNull();
+});

@@ -34,7 +34,7 @@ final readonly class ClampNarrationContext
     /**
      * @param  Assessment|null  $liveAssessment  the day's live readiness assessment when the caller already built it
      * @return array{ceiling: ReadinessCeiling, original: SessionType, clamped_to: SessionType, has_run_today: bool, readiness_reasons: list<string>, readiness_inputs: array<string, mixed>, decision_source: string}|null
-     *                                                                                                                   null when the day has no session, or already fits under the ceiling
+     *                                                                                                                   null when the day has no session, is already credited, is a race the athlete has run on, or already fits under the ceiling
      */
     public function forUserOn(int $userId, Carbon $date, ?array $liveAssessment = null): ?array
     {
@@ -48,7 +48,15 @@ final readonly class ClampNarrationContext
             ->where('date', $date->toDateString())
             ->first();
 
-        if ($session === null) {
+        if ($session === null || $session->status->isCredited()) {
+            return null;
+        }
+
+        $hasRunToday = Activity::query()
+            ->where('user_id', $userId)
+            ->whereHas('detail', fn ($q) => $q->startedOn($date))
+            ->exists();
+        if ($hasRunToday && $session->session_type === SessionType::Race) {
             return null;
         }
 
@@ -80,10 +88,7 @@ final readonly class ClampNarrationContext
             'ceiling' => $ceiling,
             'original' => $session->session_type,
             'clamped_to' => $clampedTo,
-            'has_run_today' => Activity::query()
-                ->where('user_id', $userId)
-                ->whereHas('detail', fn ($q) => $q->startedOn($date))
-                ->exists(),
+            'has_run_today' => $hasRunToday,
             'readiness_reasons' => $assessment['reasons'],
             'readiness_inputs' => $assessment['inputs'],
             'decision_source' => $decisionSource,
