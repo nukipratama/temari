@@ -259,16 +259,15 @@ A backup that never starts has no failed job to react to. [.github/workflows/dat
 
 ### Manual rollback
 
-Every successful deploy leaves `temari/app:previous` and `temari/app:<git-sha>` on the host. To roll back the most recent deploy by hand, re-tag `:previous` → `:latest`, `up -d --no-deps app horizon scheduler`, `exec -T app php artisan optimize` (the image bakes no config cache, so a recreated `app` runs uncached until this), and `horizon:terminate`:
+Every successful deploy leaves `temari/app:previous` and `temari/app:<git-sha>` on the host. To roll back the most recent deploy by hand, do what the `Release · Rollback prod` workflow does: re-tag `:previous` → `:latest`, recreate `app`, `horizon`, `scheduler` and `pulse` on it, run `optimize` (the image bakes no config cache, so a recreated `app` runs uncached until this), and `horizon:terminate`. Run the commands on the host from a checkout of `main`, with Compose through `sudo` as in [Upgrading MySQL](#upgrading-mysql), because Compose reads the host env file ([First-time host setup](#first-time-host-setup)) and a personal login cannot:
 
 ```bash
+COMPOSE="sudo docker compose -f compose.prod.yaml"
 docker tag temari/app:previous temari/app:latest
-docker compose -f compose.prod.yaml up -d --no-deps app horizon scheduler
-docker compose -f compose.prod.yaml exec -T app php artisan optimize
-docker compose -f compose.prod.yaml exec -T app php artisan horizon:terminate
+$COMPOSE up -d --no-deps app horizon scheduler pulse
+$COMPOSE exec -T app php artisan optimize
+$COMPOSE exec -T app php artisan horizon:terminate
 ```
-
-The host env file these commands read is described in [First-time host setup](#first-time-host-setup).
 
 The `Release · Rollback prod` workflow ([.github/workflows/release-rollback.yml](.github/workflows/release-rollback.yml)) re-tags a local image by default: with its `sha` input empty it rolls back to `temari/app:previous` and never reaches the network, because a rollback that has to reach the network can fail when the network is why you're rolling back. Given a full commit `sha`, it logs in to GHCR and pulls `ghcr.io/<owner>/<repo>/app:<sha>` first, for an image older than `:previous`. Start it with `gh workflow run release-rollback.yml`, adding `-f sha=<full commit sha>` for an older image.
 
