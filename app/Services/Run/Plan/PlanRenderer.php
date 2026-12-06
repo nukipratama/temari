@@ -15,6 +15,7 @@ use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Services\Run\Metrics\DurationFormatter;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
@@ -728,6 +729,19 @@ final class PlanRenderer
             'last_km_pace' => $kmPaces[count($kmPaces) - 1],
             'km_paces' => $kmPaces,
         ];
+    }
+
+    /**
+     * The pacing plan a narrator reads for a race or time-trial day shown as written, or null on any other day.
+     *
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}|null
+     */
+    public static function pacingPlanForNarration(PlannedSession $s, SessionType $shownType, Carbon $today, ?RaceGoal $raceGoal): ?array
+    {
+        $raceDistanceM = $raceGoal instanceof RaceGoal ? (float) ($s->race_distance_m ?? $raceGoal->distance_m) : null;
+        $pacing = self::pacingOf($s, $shownType, $today, $raceDistanceM, $raceGoal?->goal_time_sec, $raceGoal?->pacing_position);
+
+        return $pacing === null ? null : self::pacingForNarration($pacing);
     }
 
     /**

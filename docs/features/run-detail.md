@@ -218,7 +218,7 @@ figures are left to the anchor check. The rule-based fallback
 puts the same claims shape, read from deterministic thresholds, beside the
 rule-based speech line, so it never needs the falsifiability check to begin with.
 
-On a race or time-trial day, `get_planned_sessions` also carries the day's `pacing_plan` ([PlanRenderer::pacingForNarration()](../../app/Services/Run/Plan/PlanRenderer.php)), and the speech reads `get_km_splits` against its `km_paces`, saying plainly whether the run kept the plan's shape and never as a grade. Its paces are tool figures, so the fact check accepts a quote of them.
+On a race or time-trial day, the speech's context carries the day's `pacing_plan` up front, built by `PlanRenderer::pacingPlanForNarration()` ([PlanRenderer](../../app/Services/Run/Plan/PlanRenderer.php)) from `PostRunSpeechNarrator::context()`, the same method `get_planned_sessions` uses, and the speech reads `get_km_splits` against its `km_paces`, saying plainly whether the run kept the plan's shape and never as a grade. Its paces are tool figures, so the fact check accepts a quote of them.
 
 The card renders through [AnalysisStatus](../../resources/js/components/temari/AnalysisStatus.tsx),
 which owns the pending / processing / failed / done states and the "Try again"

@@ -42,6 +42,7 @@ use App\Services\AI\Narrators\NarrationContent;
 use App\Services\AI\Narrators\NarratorContinuity;
 use App\Services\AI\Narrators\PlanVerdictRule;
 use App\Enums\IntentVerdict;
+use App\Enums\PaceBand;
 use App\Services\AI\Narrators\OutcomeLabels;
 use App\Services\AI\Narrators\QuotedFigures;
 use App\Services\AI\Narrators\MonthlyRecapNarrator;
@@ -67,6 +68,7 @@ use App\Services\Run\ProgressionSeriesBuilder;
 use App\Services\Run\Story\Contracts\VerdictNarrator;
 use App\Services\Run\Story\Vibe;
 use App\Support\Numeric;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
@@ -296,6 +298,80 @@ it('PostRunSpeechNarrator hands over no verdict for a day not judged yet', funct
     expect(postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy'))->not->toHaveKey('day_verdict');
 });
 
+it('PostRunSpeechNarrator hands a race-day run the day\'s pacing plan from its race goal', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create([
+        'date' => Carbon::today()->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+    RaceGoal::factory()->for($a->user)->create([
+        'race_date' => Carbon::today()->toDateString(),
+        'distance_m' => 10_000,
+        'goal_time_sec' => 3_660,
+        'pacing_position' => 3,
+    ]);
+
+    $plan = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy')['pacing_plan'];
+
+    expect(data_get($plan, 'strategy'))->toBe('positive split')
+        ->and(data_get($plan, 'spread_pct'))->toBe(1.5)
+        ->and(data_get($plan, 'first_km_pace'))->toBe('6:01')
+        ->and(arrayOf(data_get($plan, 'km_paces')))->toHaveCount(10);
+});
+
+it('PostRunSpeechNarrator hands a trial-day run the pacing plan its row set', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create([
+        'date' => Carbon::today()->toDateString(),
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+        'pacing_position' => 3,
+    ]);
+
+    $plan = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy')['pacing_plan'];
+
+    expect(data_get($plan, 'strategy'))->toBe('positive split')
+        ->and(data_get($plan, 'spread_pct'))->toBe(1.5)
+        ->and(arrayOf(data_get($plan, 'km_paces')))->toHaveCount(5);
+});
+
+it('PostRunSpeechNarrator hands an ordinary run no pacing plan and looks up no race goal for it', function (?SessionType $type): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    if ($type instanceof SessionType) {
+        PlannedSession::factory()->for($a->user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => $type]);
+    }
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals`') ? 1 : 0;
+    });
+
+    expect(postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy'))->not->toHaveKey('pacing_plan')
+        ->and($raceGoalQueries)->toBe(0);
+})->with([
+    'a planned easy day' => [SessionType::Easy],
+    'no plan that day' => [null],
+]);
+
+it('PostRunSpeechNarrator looks up the race goal once for a race-day run', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    RaceGoal::factory()->for($a->user)->create(['race_date' => Carbon::today()->toDateString()]);
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals`') ? 1 : 0;
+    });
+
+    postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy');
+
+    expect($raceGoalQueries)->toBe(1);
+});
+
 it('PostRunSpeechNarrator drops a Z3-or-heavier claim on an easy day judged a hit', function (string $verdict, array $evidence, string $anchor, bool $kept): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $d->update(['stream_summary' => ['time_in_zone_pct' => ['Z2' => 30, 'Z3' => 60, 'Z4' => 8, 'Z5' => 2]]]);
@@ -444,7 +520,7 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
 it('PostRunSpeechNarrator prompt reads the km splits against a pacing plan inside the plan block, never as a grade', function (): void {
     $planBlock = Str::of(narratorPrompt(PostRunSpeechNarrator::class))->squish()->after('THE PLAN:')->before('{plan_verdict}')->toString();
 
-    expect($planBlock)->toContain('When the day carries a pacing_plan, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade and never as faster or slower than planned, which is day_verdict\'s call.');
+    expect($planBlock)->toContain('When pacing_plan is in your context, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade and never as faster or slower than planned, which is day_verdict\'s call.');
 });
 
 it('PostRunSpeechNarrator sends a prompt with no em-dash and the decoupling band it reads filled in', function (): void {

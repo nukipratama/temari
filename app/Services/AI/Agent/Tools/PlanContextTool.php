@@ -188,7 +188,7 @@ final class PlanContextTool extends UserTool
                 $timeTrial = PlanRenderer::timeTrialOf($session, $sessionType);
                 $raceGoal = $sessionType === SessionType::Race ? $raceGoalsByDate->get($session->date->toDateString()) : null;
                 $raceDistanceM = $raceGoal === null ? null : (float) ($session->race_distance_m ?? $raceGoal->distance_m);
-                $pacing = PlanRenderer::pacingOf($session, $sessionType, $today, $raceDistanceM, $raceGoal?->goal_time_sec, $raceGoal?->pacing_position);
+                $pacingPlan = PlanRenderer::pacingPlanForNarration($session, $sessionType, $today, $raceGoal);
                 $targetPaceSec = match (true) {
                     $raceGoal !== null && $raceDistanceM !== null => (int) round($raceGoal->goal_time_sec / $raceDistanceM * 1000),
                     $goalPace === [] && $timeTrial === null => self::targetPaceSec($session, $sessionType, $paces),
@@ -209,7 +209,7 @@ final class PlanContextTool extends UserTool
                     ...$fastFinish,
                     ...$raceLong,
                     ...($timeTrial === null ? [] : ['time_trial' => PlanRenderer::timeTrialForNarration($timeTrial)]),
-                    ...($pacing === null ? [] : ['pacing_plan' => PlanRenderer::pacingForNarration($pacing)]),
+                    ...($pacingPlan === null ? [] : ['pacing_plan' => $pacingPlan]),
                     'phase' => $session->phase->value,
                     'distance_km' => match (true) {
                         ! $session->date->lt($today) && isset($shownKmByDate[$session->date->toDateString()]) => $shownKmByDate[$session->date->toDateString()],
