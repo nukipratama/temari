@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\RaceGoal;
 use App\Enums\PlanPhase;
 use App\Enums\RaceIntent;
 use App\Models\Activity;
@@ -34,7 +33,7 @@ function postponementAthlete(): User
             'distance_km' => 40.0,
         ]);
     }
-    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-10-03 07:00:00', 'distance' => 16_000]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => Carbon::today()->subDays(2)->setTime(7, 0)->toDateTimeString(), 'distance' => 16_000]);
     TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 4]);
 
     return $user;
@@ -147,25 +146,14 @@ it('does not clamp a revision when there is too little recent history to bound i
     expect($resumedKm)->toBeGreaterThan(40.0 * 1.10);
 });
 
-/** @return array{User, RaceGoal} */
-function athleteThroughTaper(): array
+function athleteThroughTaper(): User
 {
     Carbon::setTestNow('2026-11-23 08:00:00');
-    $user = User::factory()->create();
-    foreach (range(1, 6) as $weeksAgo) {
-        WeeklySnapshot::factory()->for($user)->create([
-            'week_ending' => Carbon::today()->subWeeks($weeksAgo)->endOfWeek(Carbon::SUNDAY)->toDateString(),
-            'runs' => 4,
-            'distance_km' => 40.0,
-        ]);
-    }
-    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-11-21 07:00:00', 'distance' => 16_000]);
-    TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 4]);
-    $races = app(RaceGoalService::class);
+    $user = postponementAthlete();
     $season = Season::factory()->for($user)->create([
         'starts_at' => '2026-08-24', 'ends_at' => '2026-12-06', 'anchor_weekly_volume_km' => 40.0, 'volume_floor_km' => 40.0,
     ]);
-    $race = $races->submit($user, ['race_date' => '2026-12-06', 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], RaceIntent::Update);
+    $race = app(RaceGoalService::class)->submit($user, ['race_date' => '2026-12-06', 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], RaceIntent::Update);
     $season->update(['race_goal_id' => $race->id]);
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
@@ -173,7 +161,7 @@ function athleteThroughTaper(): array
     WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-11-29', 'runs' => 4, 'distance_km' => 24.0]);
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
-    return [$user, $race];
+    return $user;
 }
 
 function weekPhase(User $user, string $weekStart): PlanPhase
@@ -193,7 +181,7 @@ function postponeOnRaceDayTo(User $user, string $raceDate): void
 }
 
 it('rebuilds for a week at the pre-taper level before tapering again when a race is postponed two weeks past its taper', function (): void {
-    [$user] = athleteThroughTaper();
+    $user = athleteThroughTaper();
 
     postponeOnRaceDayTo($user, '2026-12-20');
 
@@ -207,7 +195,7 @@ it('rebuilds for a week at the pre-taper level before tapering again when a race
 });
 
 it('bounds the rebuild of a race postponed three weeks past its taper by the weeks before the taper', function (): void {
-    [$user] = athleteThroughTaper();
+    $user = athleteThroughTaper();
 
     postponeOnRaceDayTo($user, '2026-12-27');
 
@@ -219,7 +207,7 @@ it('bounds the rebuild of a race postponed three weeks past its taper by the wee
 });
 
 it('keeps race week a taper week when a race is postponed one week past its taper', function (): void {
-    [$user] = athleteThroughTaper();
+    $user = athleteThroughTaper();
 
     postponeOnRaceDayTo($user, '2026-12-13');
 
@@ -227,7 +215,7 @@ it('keeps race week a taper week when a race is postponed one week past its tape
 });
 
 it('keeps a three-week taper when a race is postponed one week from inside its taper', function (): void {
-    [$user] = athleteThroughTaper();
+    $user = athleteThroughTaper();
 
     app(RaceGoalService::class)->submit($user, ['race_date' => '2026-12-13', 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], RaceIntent::Update);
     app(Periodizer::class)->regenerate($user, Carbon::today());
@@ -237,7 +225,7 @@ it('keeps a three-week taper when a race is postponed one week from inside its t
 });
 
 it('rebuilds the same way when a race is postponed the day after race day, in a new season', function (): void {
-    [$user] = athleteThroughTaper();
+    $user = athleteThroughTaper();
     Carbon::setTestNow('2026-12-07 08:00:00');
     WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-12-06', 'runs' => 3, 'distance_km' => 15.0]);
 
