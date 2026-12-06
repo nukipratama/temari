@@ -122,6 +122,7 @@ export interface RuleBasedReasons {
     demo: number;
     capped: number;
     return: number;
+    history: number;
     content_filter: number;
     rejected_output: number;
     /** No reason recorded: a null `rule_based_reason`, e.g. a pre-widening row. */

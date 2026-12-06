@@ -558,7 +558,9 @@ it('fills an activity older than the backfill depth cap rule-based (group + card
         ->and($groupRows->every(fn (Analysis $row): bool => $row->status === AnalysisStatus::Done))->toBeTrue();
 
     $cardRow = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
-    expect($cardRow->status)->toBe(AnalysisStatus::Done);
+    expect($cardRow->status)->toBe(AnalysisStatus::Done)
+        ->and($cardRow->rule_based_reason)->toBe(AnalysisOrigin::History)
+        ->and($groupRows->every(fn (Analysis $row): bool => $row->rule_based_reason === AnalysisOrigin::History))->toBeTrue();
 
     Carbon::setTestNow();
 });

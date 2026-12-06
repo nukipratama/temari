@@ -59,7 +59,7 @@ it('requestDeferred creates a Pending row, never dispatches, and leaves it untou
 it('requestActivityGroupRuleBased fills all rows Done without dispatching', function (): void {
     $activity = Activity::factory()->create();
 
-    analysisService()->requestActivityGroupRuleBased($activity);
+    analysisService()->requestActivityGroupRuleBased($activity, AnalysisOrigin::History);
 
     $rows = Analysis::query()->where('subject_id', $activity->id)->get();
     expect($rows)->toHaveCount(1)
@@ -78,7 +78,7 @@ it('requestActivityGroupRuleBased never overwrites an already-Done row with fill
         'discriminator' => null,
     ]);
 
-    analysisService()->requestActivityGroupRuleBased($activity);
+    analysisService()->requestActivityGroupRuleBased($activity, AnalysisOrigin::History);
 
     expect(nonNull($realRow->fresh())->content)->toBe('original narration, already billed');
 });

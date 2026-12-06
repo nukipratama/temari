@@ -51,7 +51,7 @@ class AnalysisDispatcher
         $ownerId = AnalysisSubjectMap::ownerId($subjectType, $subjectId);
 
         if ($this->servesOwnerRuleBased($ownerId)) {
-            return $this->rowState->serveRuleBased($subjectType, $subjectId, $type, $discriminator, refillDone: $invalidate);
+            return $this->rowState->serveRuleBased($subjectType, $subjectId, $type, AnalysisOrigin::Demo, $discriminator, refillDone: $invalidate);
         }
 
         $row = $this->rowState->upsertRow($subjectType, $subjectId, $type, $discriminator);
@@ -94,7 +94,7 @@ class AnalysisDispatcher
 
         if ($this->servesOwnerRuleBased($ownerId)) {
             foreach ($jobClass::groupedTypes() as $type) {
-                $this->rowState->serveRuleBased($jobClass::subjectType(), $subjectId, $type, $discriminator, refillDone: $invalidate);
+                $this->rowState->serveRuleBased($jobClass::subjectType(), $subjectId, $type, AnalysisOrigin::Demo, $discriminator, refillDone: $invalidate);
             }
 
             return;

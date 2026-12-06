@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisService;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BackfillAgeGate;
@@ -82,14 +83,14 @@ function captureResumeRequests(array &$captured): AnalysisService
             $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'delaySeconds' => $delaySeconds, 'invalidate' => $invalidate, 'ruleBased' => false];
         });
     $service->shouldReceive('requestRuleBased')
-        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, ?string $discriminator = null) use (&$captured): Analysis {
-            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['invalidate' => null, 'ruleBased' => true];
+        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, AnalysisOrigin $reason, ?string $discriminator = null) use (&$captured): Analysis {
+            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['invalidate' => null, 'ruleBased' => true, 'reason' => $reason];
 
             return new Analysis();
         });
     $service->shouldReceive('requestActivityGroupRuleBased')
-        ->andReturnUsing(function (Activity $activity) use (&$captured): void {
-            $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'invalidate' => null, 'ruleBased' => true];
+        ->andReturnUsing(function (Activity $activity, AnalysisOrigin $reason) use (&$captured): void {
+            $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'invalidate' => null, 'ruleBased' => true, 'reason' => $reason];
         });
 
     return $service;
@@ -185,7 +186,8 @@ it('fills a stalled weekly link older than the backfill depth cap rule-based ins
 
     expect($captured)->toHaveCount(1)
         ->and($captured[0]['subjectId'])->toBe($tooOld->id)
-        ->and($captured[0]['ruleBased'])->toBeTrue();
+        ->and($captured[0]['ruleBased'])->toBeTrue()
+        ->and($captured[0]['reason'])->toBe(AnalysisOrigin::History);
 });
 
 /** A just-connected athlete whose week past the backfill depth cap still holds a summary-only run. */

@@ -52,9 +52,9 @@ class AnalysisRowState
         string $subjectType,
         int $subjectId,
         AnalysisType $type,
+        AnalysisOrigin $reason,
         ?string $discriminator = null,
         bool $refillDone = true,
-        ?AnalysisOrigin $reason = null,
     ): Analysis {
         $row = $this->stagePending($subjectType, $subjectId, $type, $discriminator);
 
@@ -220,6 +220,7 @@ class AnalysisRowState
                 // Only a rule-based fill ever carries a reason, and only when its
                 // caller declares one; an LLM serve always clears it.
                 'rule_based_reason' => $servedBy === ServedBy::RuleBased ? $ruleBasedReason : null,
+                'attempts' => 0,
                 'generated_at' => $generatedAt ?? Carbon::now(),
                 'stale_at' => null,
                 // Only per-run activity groups pass a fingerprint; other types

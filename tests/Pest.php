@@ -309,8 +309,8 @@ function captureAnalysisServiceRequests(array &$captured): AnalysisService
             return new Analysis();
         });
     $service->shouldReceive('requestRuleBased')
-        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, ?string $discriminator = null) use (&$captured): Analysis {
-            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['delaySeconds' => null, 'invalidate' => null, 'ruleBased' => true];
+        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, AnalysisOrigin $reason, ?string $discriminator = null) use (&$captured): Analysis {
+            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['delaySeconds' => null, 'invalidate' => null, 'ruleBased' => true, 'reason' => $reason];
 
             return new Analysis();
         });

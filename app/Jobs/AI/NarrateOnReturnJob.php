@@ -106,7 +106,7 @@ class NarrateOnReturnJob implements ShouldQueue
             assert($startDateLocal === null || is_string($startDateLocal));
 
             if (Carbon::parse($startDateLocal)->lt($windowStart)) {
-                $service->requestRuleBased(RunCard::class, $cardId, AnalysisType::CardFlavor, refillDone: false, reason: AnalysisOrigin::Return);
+                $service->requestRuleBased(RunCard::class, $cardId, AnalysisType::CardFlavor, AnalysisOrigin::Return, refillDone: false);
 
                 continue;
             }
@@ -130,8 +130,8 @@ class NarrateOnReturnJob implements ShouldQueue
                 WeeklySnapshot::class,
                 (int) $snapshot->id,
                 AnalysisType::WeeklyRecap,
+                AnalysisOrigin::Return,
                 refillDone: false,
-                reason: AnalysisOrigin::Return,
             ));
 
         $readiness->ready($pending()->where('week_ending', $lastClosed)->get())
@@ -159,7 +159,7 @@ class NarrateOnReturnJob implements ShouldQueue
 
         foreach ($months as $month) {
             if ($month < $lastClosed || RecapPeriod::monthClosedBeforeConnect($month, $connectedAt)) {
-                $service->requestRuleBased(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $user->id, AnalysisType::MonthlyRecap, $month, refillDone: false, reason: AnalysisOrigin::Return);
+                $service->requestRuleBased(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $user->id, AnalysisType::MonthlyRecap, AnalysisOrigin::Return, $month, refillDone: false);
 
                 continue;
             }

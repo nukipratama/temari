@@ -6,7 +6,7 @@ use App\Services\AI\AnalysisOrigin;
 
 it('covers the six ways a call starts, an unattributed default, and the rule-based-only reasons', function (): void {
     expect(array_column(AnalysisOrigin::cases(), 'value'))
-        ->toBe(['scheduled', 'ingest', 'user', 'recovery', 'replay', 'return', 'unknown', 'demo', 'capped', 'content_filter', 'rejected_output']);
+        ->toBe(['scheduled', 'ingest', 'user', 'recovery', 'replay', 'return', 'unknown', 'demo', 'capped', 'content_filter', 'rejected_output', 'history']);
 });
 
 it('labels every case for the usage dashboard', function (AnalysisOrigin $origin, string $label): void {
@@ -23,4 +23,5 @@ it('labels every case for the usage dashboard', function (AnalysisOrigin $origin
     'capped' => [AnalysisOrigin::Capped, 'Daily ceiling reached'],
     'content_filter' => [AnalysisOrigin::ContentFilter, 'Content filter fallback'],
     'rejected_output' => [AnalysisOrigin::RejectedOutput, 'Rejected output fallback'],
+    'history' => [AnalysisOrigin::History, 'History backfill'],
 ]);

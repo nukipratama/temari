@@ -108,7 +108,8 @@ it('serves the demo athlete from the rule-based filler instead of billing a real
         ->once()
         ->withArgs(fn (...$args): bool => $args[0] === $block->subject_type
             && $args[1] === $block->subject_id
-            && $args[2] === $block->analysis_type);
+            && $args[2] === $block->analysis_type
+            && $args[3] === AnalysisOrigin::Demo);
 
     expect(app(ReArmNarrationAction::class)->retryFailed($demo->id))->toBe(1);
 });

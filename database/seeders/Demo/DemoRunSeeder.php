@@ -30,6 +30,7 @@ use App\Notifications\Messages\InboxMessage;
 use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\RecapPeriod;
 use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
@@ -358,7 +359,7 @@ class DemoRunSeeder
         $demoGeneratedAt = Carbon::now()->subHours(2);
 
         foreach ($rows as $row) {
-            $this->rowState->markDone($row, $this->filler->fillFor($row), ServedBy::RuleBased, $demoGeneratedAt);
+            $this->rowState->markDone($row, $this->filler->fillFor($row), ServedBy::RuleBased, $demoGeneratedAt, ruleBasedReason: AnalysisOrigin::Demo);
         }
 
         return $rows->count();
@@ -507,6 +508,7 @@ class DemoRunSeeder
                 AnalysisType::TREND_READ_SUBJECT_TYPE,
                 $user->id,
                 AnalysisType::TrendRead,
+                AnalysisOrigin::Demo,
                 $range,
                 refillDone: false,
             );

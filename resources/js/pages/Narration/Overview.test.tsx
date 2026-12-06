@@ -113,6 +113,7 @@ const baseProps: NarrationOverviewProps = {
                     demo: 0,
                     capped: 0,
                     return: 0,
+                    history: 0,
                     content_filter: 0,
                     rejected_output: 0,
                     unattributed: 1,

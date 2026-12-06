@@ -35,7 +35,7 @@ use Override;
  * @property string|null $content
  * @property string|null $content_fingerprint
  * @property ServedBy|null $served_by  Which producer wrote the current content; null while the row has never been Done.
- * @property AnalysisOrigin|null $rule_based_reason  Why the rule-based filler wrote it; only ever Return today, null for every other rule-based reason and whenever served_by is Llm.
+ * @property AnalysisOrigin|null $rule_based_reason  Why the rule-based filler wrote it; null whenever served_by is Llm.
  * @property string|null $error
  * @property Carbon|null $generated_at
  * @property Carbon|null $stale_at

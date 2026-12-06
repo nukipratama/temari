@@ -15,6 +15,8 @@ code_refs:
 **Status:** Accepted (documented 2026-09-09). Refines the dispatch mechanism of
 [[idempotent-dispatch-cost-ceiling]] and the retry budget of [[bounded-self-heal-and-dead-letter]].
 
+> **Refined (noted 2026-12-06):** a row that lands `Done` now resets `attempts` to 0, so the budget bounds failures since the last success. Without it a row a system re-narration regenerates every week used up its budget on successes, and its next transient failure dead-lettered with no retry.
+
 > **One claim below is partly superseded (noted 2026-10-02).** "Only a person re-arms its budget" has one exception: when a non-ceiling pause lifts, a block that failed during it is set one attempt short of the limit and re-dispatched once. See [[failed-during-a-pause-retried-once-on-resume]].
 
 > **One claim below is superseded (noted 2026-09-10).** "The plan-day edit now declares its

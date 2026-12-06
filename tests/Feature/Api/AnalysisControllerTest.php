@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\ChainResolver;
 use App\Services\AI\NarrationEligibility;
@@ -468,7 +469,8 @@ it('serves the demo account a rule-based narration instead of dispatching a bill
 
     $row = Analysis::query()->sole();
     expect($row->status)->toBe(AnalysisStatus::Done)
-        ->and($row->content)->toBe($response->json('content'));
+        ->and($row->content)->toBe($response->json('content'))
+        ->and($row->rule_based_reason)->toBe(AnalysisOrigin::Demo);
 
     $this->actingAs($user)
         ->postJson("/api/analyses/briefing_mascot_voice/{$user->id}/trigger?discriminator=2026-05-18")
@@ -552,7 +554,8 @@ it('serves a manual retry rule-based when the run is past the narration cutoff',
         ->assertSuccessful()
         ->assertJson(['status' => 'done']);
 
-    expect($response->json('content'))->toBeString()->and($response->json('content'))->not->toBeEmpty();
+    expect($response->json('content'))->toBeString()->and($response->json('content'))->not->toBeEmpty()
+        ->and(Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->value('rule_based_reason'))->toBe(AnalysisOrigin::History);
 
     Bus::assertNothingDispatched();
 });

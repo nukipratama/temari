@@ -202,7 +202,7 @@ class SelfHealer
 
                     $startedAt = $earliest->detail?->start_date_local;
                     if ($startedAt !== null && $startedAt->lt($oldestReal)) {
-                        $service->requestActivityGroupRuleBased($earliest);
+                        $service->requestActivityGroupRuleBased($earliest, AnalysisOrigin::History);
                         $resumed++;
 
                         continue;
@@ -278,6 +278,7 @@ class SelfHealer
                     subjectOrType: WeeklySnapshot::class,
                     subjectId: $link->subjectId,
                     type: AnalysisType::WeeklyRecap,
+                    reason: AnalysisOrigin::History,
                 );
                 $resumed++;
 
@@ -326,6 +327,7 @@ class SelfHealer
                     subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                     subjectId: $link->subjectId,
                     type: AnalysisType::MonthlyRecap,
+                    reason: AnalysisOrigin::History,
                     discriminator: $link->discriminator,
                 );
 
@@ -343,6 +345,7 @@ class SelfHealer
                     subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                     subjectId: $link->subjectId,
                     type: AnalysisType::MonthlyRecap,
+                    reason: AnalysisOrigin::History,
                     discriminator: $link->discriminator,
                 );
 

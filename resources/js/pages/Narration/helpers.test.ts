@@ -224,6 +224,7 @@ describe('reason and pause labels', () => {
             'demo',
             'capped',
             'return',
+            'history',
             'content_filter',
             'rejected_output',
             'unattributed',
@@ -237,6 +238,7 @@ describe('reason and pause labels', () => {
         expect(FLAGGED_REASONS.has('demo')).toBe(false);
         expect(FLAGGED_REASONS.has('capped')).toBe(false);
         expect(FLAGGED_REASONS.has('return')).toBe(false);
+        expect(FLAGGED_REASONS.has('history')).toBe(false);
     });
 
     it('translates a known pause reason', () => {
