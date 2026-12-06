@@ -117,7 +117,7 @@ class StreamAnalysis
         $gradeCost = array_map(fn (float $pct): float => $this->gradeCostFactor($pct / 100), $grade);
 
         $summary = array_merge(
-            $this->bestEffortPaces($seconds, $intervals, $velocity),
+            $this->bestEffortPaces($seconds, $intervals, $velocity, $distance),
             $this->elevation($altitude),
             $this->timeInZones($intervals, $heartrate, $hrZones),
             $this->easyCapOverage($streams, $hrZones),
@@ -229,11 +229,12 @@ class StreamAnalysis
      * @param  list<float>  $seconds
      * @param  list<float>  $intervals
      * @param  list<float|int>  $velocity
+     * @param  list<float|int>  $distance
      * @return array<string, string|float|null>
      */
-    private function bestEffortPaces(array $seconds, array $intervals, array $velocity): array
+    private function bestEffortPaces(array $seconds, array $intervals, array $velocity, array $distance): array
     {
-        $series = self::effortSeries($seconds, $intervals, $velocity);
+        $series = self::effortSeries($seconds, $intervals, $velocity, $distance);
         if ($series === null) {
             return [];
         }
@@ -258,18 +259,23 @@ class StreamAnalysis
     public function bestEffortPace(array $time, array $velocity, int $targetSec): ?string
     {
         $seconds = self::floats($time);
-        $series = self::effortSeries($seconds, self::intervals($seconds), $velocity);
+        $series = self::effortSeries($seconds, self::intervals($seconds), $velocity, []);
 
         return $series === null ? null : self::fastestWindowPace(...$series, targetSec: $targetSec);
     }
 
     /**
+     * Each segment's distance comes from the watch's own distance stream when it has one: speed
+     * times the gap would credit a pause the watch recorded no samples for at the pace held
+     * before it.
+     *
      * @param  list<float>  $seconds
      * @param  list<float>  $intervals
      * @param  list<float|int>  $velocity
-     * @return array{time: list<float>, velocity: list<float>, segmentDist: list<float>}|null
+     * @param  list<float|int>  $distance
+     * @return array{time: list<float>, segmentDist: list<float>}|null
      */
-    private static function effortSeries(array $seconds, array $intervals, array $velocity): ?array
+    private static function effortSeries(array $seconds, array $intervals, array $velocity, array $distance): ?array
     {
         $n = count($seconds);
         if ($n < 2 || count($velocity) < $n) {
@@ -277,20 +283,20 @@ class StreamAnalysis
         }
 
         $v = self::floats(array_slice($velocity, 0, $n));
+        $d = count($distance) >= $n ? self::floats(array_slice($distance, 0, $n)) : null;
         $segmentDist = [];
         foreach ($intervals as $i => $interval) {
-            $segmentDist[] = $v[$i] * $interval;
+            $segmentDist[] = $d === null ? $v[$i] * $interval : max(0.0, $d[$i + 1] - $d[$i]);
         }
 
-        return ['time' => $seconds, 'velocity' => $v, 'segmentDist' => $segmentDist];
+        return ['time' => $seconds, 'segmentDist' => $segmentDist];
     }
 
     /**
      * @param  list<float>  $time
-     * @param  list<float>  $velocity
      * @param  list<float>  $segmentDist  distance covered between sample i and i + 1
      */
-    private static function fastestWindowPace(array $time, array $velocity, array $segmentDist, int $targetSec): ?string
+    private static function fastestWindowPace(array $time, array $segmentDist, int $targetSec): ?string
     {
         $last = count($time) - 1;
         if ($time[$last] - $time[0] < $targetSec * 0.95) {
@@ -315,7 +321,7 @@ class StreamAnalysis
                 if ($overshoot > 0) {
                     $trailingDt = $time[$j] - $time[$j - 1];
                     if ($trailingDt > 0) {
-                        $credited -= min($overshoot, $trailingDt) * $velocity[$j - 1];
+                        $credited -= $segmentDist[$j - 1] * min($overshoot, $trailingDt) / $trailingDt;
                     }
                 }
                 if ($credited > $bestDist) {

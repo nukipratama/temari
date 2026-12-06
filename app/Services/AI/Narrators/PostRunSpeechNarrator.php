@@ -458,7 +458,7 @@ class PostRunSpeechNarrator
             new TrainingLoadTool($activity->user, $asOf, $this->trainingLoad),
             new RecentBaselineTool($activity->user, $asOf, $this->baseline, $activity->id),
             new TrainingPacesTool($activity->user, $asOf, $this->vdotEstimator, $this->paceCalculator),
-            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator),
+            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator, $activity->id),
             new PerceivedEffortTool($activity, $detail),
             new PersonalRecordsTool($activity, $detail),
             new WeekStateTool($activity->user, $asOf),

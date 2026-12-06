@@ -46,6 +46,8 @@ final class PlanContextTool extends UserTool
         private readonly TrainingBaseline $baseline,
         private readonly VdotEstimator $vdotEstimator,
         private readonly TrainingPaceCalculator $paceCalculator,
+        /** The run the calling block is about, when it is about one run. */
+        private readonly ?int $activityId = null,
     ) {
         parent::__construct($user, $asOf);
     }
@@ -66,6 +68,9 @@ final class PlanContextTool extends UserTool
             .'distance_score (the longest run on tempo/interval days, the day total otherwise), '
             .'and distance_score for the '
             .'distance-only percentage, and compliance_score after the intent adjustment, '
+            .'this_run_km and runs_that_day, present only when the run this block is about is one of '
+            .'several that day: this run\'s own distance and how many runs the day had, while '
+            .'completed_km, credited_km, status and intent stay the whole day\'s, '
             .'intent when the day was judged: plain words for whether the session did the job it '
             .'was written for, already decided, so repeat its meaning and never re-judge or label '
             .'it; intent_detail, when present, the numbers behind that verdict, already compared; and ran_anyway true '
@@ -207,6 +212,7 @@ final class PlanContextTool extends UserTool
                     'skipped' => $session->skipped,
                     'status' => $session->status->value,
                     'completed_km' => $runDistances === null ? null : round($runDistances['sum'], 1),
+                    ...$this->thisRunShare($runDistances['runs'] ?? []),
                     'credited_km' => $runDistances === null ? null : round(SessionMatcher::creditedKm($session->session_type, $runDistances, TimeTrial::of($session) instanceof TimeTrial), 1),
                     'distance_score' => $session->distance_score,
                     'compliance_score' => $session->compliance_score,
@@ -225,6 +231,20 @@ final class PlanContextTool extends UserTool
                 ];
             })->all(),
         ];
+    }
+
+    /**
+     * @param  list<array{id: int, km: float, seconds: int|null, started_at: string}>  $runs
+     * @return array{this_run_km?: float, runs_that_day?: int}
+     */
+    private function thisRunShare(array $runs): array
+    {
+        $thisRun = array_find($runs, fn (array $run): bool => $run['id'] === $this->activityId);
+        if ($thisRun === null || count($runs) < 2) {
+            return [];
+        }
+
+        return ['this_run_km' => round($thisRun['km'], 1), 'runs_that_day' => count($runs)];
     }
 
     /** @return array<string, array{sum: float, longest: float, runs: list<array{id: int, km: float, seconds: int|null, started_at: string}>}> */

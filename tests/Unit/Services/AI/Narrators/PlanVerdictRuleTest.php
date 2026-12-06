@@ -10,7 +10,9 @@ it('makes the judged intent the one effort verdict every run narrator repeats', 
         ->toContain('Never contradict it')
         ->toContain('Never compare the run\'s overall average pace with target_pace')
         ->toContain('eased_from')
-        ->toContain('completed_km');
+        ->toContain('completed_km')
+        ->toContain('this_run_km')
+        ->toContain('only the day is compared with the plan');
 });
 
 it('sets the rule where a prompt marks its place', function (): void {

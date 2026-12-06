@@ -763,6 +763,7 @@ it('reads the 28-day baseline and the load state from a prior run', function ():
     expect($baseline)->toMatchArray([
         'runs' => 1,
         'avg_pace_sec_per_km' => 360,
+        'avg_pace_formatted' => '6:00',
         'avg_hr' => 150,
         // No bare signed avg_decoupling_pct.
         'avg_decoupling' => ['pct' => 6.0, 'relation' => 'up'],
@@ -1065,7 +1066,7 @@ it('reads an empty mood mix when the runner has no story lines', function (): vo
 
 // ── PlanContextTool ───────────────────────────────────────────────────
 
-function planContextTool(User $user, Carbon $from, Carbon $through): PlanContextTool
+function planContextTool(User $user, Carbon $from, Carbon $through, ?int $activityId = null): PlanContextTool
 {
     return new PlanContextTool(
         $user,
@@ -1074,6 +1075,7 @@ function planContextTool(User $user, Carbon $from, Carbon $through): PlanContext
         app(TrainingBaseline::class),
         app(VdotEstimator::class),
         app(TrainingPaceCalculator::class),
+        $activityId,
     );
 }
 
@@ -1211,6 +1213,46 @@ it('keeps total distance separate from the distance credited on a multi-run temp
     expect(data_get($reading, 'completed_km'))->toBe(10.0)
         ->and(data_get($reading, 'credited_km'))->toBe(5.0)
         ->and(data_get($reading, 'distance_score'))->toBe($session->distance_score);
+});
+
+it('tells a run narrator its own run\'s share of a two-run day, and the day narrators nothing extra', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Easy,
+        'status' => PlannedSessionStatus::Overreached,
+        'prescribed_km' => 2.3,
+    ]);
+    $runs = [];
+    foreach (['06:44:00' => 2_810, '07:30:00' => 3_830] as $time => $distance) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => $today->toDateString().' '.$time,
+            'distance' => $distance,
+        ]);
+        $runs[] = $activity;
+    }
+
+    $first = data_get(planContextTool($user, $today, $today, $runs[0]->id)->handle([]), 'days.0');
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect(data_get($first, 'completed_km'))->toBe(6.6)
+        ->and(data_get($first, 'this_run_km'))->toBe(2.8)
+        ->and(data_get($first, 'runs_that_day'))->toBe(2)
+        ->and($day)->not->toHaveKey('this_run_km')
+        ->and($day)->not->toHaveKey('runs_that_day');
+});
+
+it('adds no share when the run narrated is the day\'s only run', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create(['date' => $today->toDateString(), 'session_type' => SessionType::Easy]);
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create(['start_date_local' => $today->toDateString().' 06:00:00', 'distance' => 5_000]);
+
+    expect(data_get(planContextTool($user, $today, $today, $activity->id)->handle([]), 'days.0'))
+        ->not->toHaveKey('this_run_km');
 });
 
 /** The span is the binding, so a day outside it is another block's business. */
