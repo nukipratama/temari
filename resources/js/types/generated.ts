@@ -57,3 +57,5 @@ export const MAX_FEEDBACK_NOTE_LENGTH = 280;
 export const DECOUPLING_HIGH_PCT = 12;
 export const MIN_GOAL_TIME_SEC = 300;
 export const MAX_GOAL_TIME_SEC = 259200;
+export const PACING_MAX_POSITION = 6;
+export const PACING_STEP_PERCENT = 0.5;

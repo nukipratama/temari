@@ -14,6 +14,7 @@ use App\Models\User;
  * The stable race payload the Race page and later surfaces read.
  *
  * @phpstan-import-type Candidate from RaceOutcomeMatcher
+ * @phpstan-import-type SplitPayload from PlannedSplit
  */
 final readonly class RacePresenter
 {
@@ -48,6 +49,21 @@ final readonly class RacePresenter
                 'goal_time_sec' => $change->goal_time_sec,
                 'recorded_at' => $change->created_at->toIso8601String(),
             ])->all()),
+        ];
+    }
+
+    /**
+     * The race's pacing position, the default where the athlete has set none,
+     * whether it still takes a new one, and every position's splits.
+     *
+     * @return array{position: int, editable: bool, by_position: array<int, list<SplitPayload>>}
+     */
+    public function pacing(RaceGoal $race): array
+    {
+        return [
+            'position' => $race->pacing_position ?? PacingStrategy::DEFAULT_POSITION,
+            'editable' => $race->takesPacing(),
+            'by_position' => PlanRenderer::splitsByPosition($race->distance_m, $race->goal_time_sec),
         ];
     }
 

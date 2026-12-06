@@ -9,6 +9,8 @@ use App\Models\ActivityDetail;
 use App\Models\PerformanceEvidence;
 use App\Models\RaceGoal;
 use App\Models\User;
+use App\Services\Run\Plan\PacingStrategy;
+use App\Services\Run\Plan\PlannedSplit;
 use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\RacePresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,6 +62,26 @@ it('states the honest limit for a race beyond the marathon', function (): void {
         ->and($payload['support']['dedicated_preparation'])->toBeFalse()
         ->and($payload['support']['limitation'])->toContain('ultra')
         ->and($payload['ambition']['state'])->toBe('unknown');
+});
+
+it('presents a race\'s pacing at its position, or the default, with every position\'s splits', function (?int $stored, int $position): void {
+    $race = RaceGoal::factory()->make(['race_date' => '2026-10-18', 'distance_m' => 10_000, 'goal_time_sec' => 3_000, 'pacing_position' => $stored]);
+
+    $pacing = racePresenter()->pacing($race);
+
+    expect($pacing['position'])->toBe($position)
+        ->and($pacing['editable'])->toBeTrue()
+        ->and(array_keys($pacing['by_position']))->toBe(range(-6, 6))
+        ->and($pacing['by_position'][-6])->toBe(array_map(fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits(10_000, 3_000, -6)));
+})->with([
+    'set by the athlete' => [2, 2],
+    'left alone' => [null, PacingStrategy::DEFAULT_POSITION],
+]);
+
+it('presents a race\'s pacing as fixed once the race is over', function (): void {
+    $race = RaceGoal::factory()->make(['race_date' => '2026-10-04', 'distance_m' => 5_000, 'goal_time_sec' => 1_500]);
+
+    expect(racePresenter()->pacing($race)['editable'])->toBeFalse();
 });
 
 it('presents a passed race with its outcome and no suggestion once confirmed', function (): void {

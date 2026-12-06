@@ -1541,7 +1541,7 @@ it('dayPayload paces a time trial over its km at its own position, or the defaul
 
     expect(data_get($payload, 'pacing.position'))->toBe($position)
         ->and(array_column(arrayOf(data_get($payload, 'pacing.splits')), 'time_sec'))->toBe(array_map(fn (PlannedSplit $split): int => $split->timeSec, PacingStrategy::splits(5_000, 1_500, $position)))
-        ->and(PlanRenderer::pacingOf($trial, SessionType::Easy, null, null, null))->toBeNull();
+        ->and(PlanRenderer::pacingOf($trial, SessionType::Easy, Carbon::parse('2026-08-10'), null, null, null))->toBeNull();
 })->with([
     'set by the athlete' => [4, 4],
     'left alone' => [null, PacingStrategy::DEFAULT_POSITION],
@@ -1562,8 +1562,45 @@ it('dayPayload paces race day over the goal time at the race\'s position, and no
         ->and($splits)->toHaveCount(22)
         ->and(array_sum(array_column($splits, 'time_sec')))->toBe(7_200)
         ->and(data_get($payload, 'segments.0.pace_sec_per_km'))->toBe(341)
-        ->and(PlanRenderer::pacingOf($raceDay, SessionType::Race, 21_097.0, null, -3))->toBeNull()
-        ->and(PlanRenderer::pacingOf(PlannedSession::factory()->make(['session_type' => SessionType::Easy]), SessionType::Easy, 21_097.0, 7_200, -3))->toBeNull();
+        ->and(PlanRenderer::pacingOf($raceDay, SessionType::Race, Carbon::parse('2026-12-20'), 21_097.0, null, -3))->toBeNull()
+        ->and(PlanRenderer::pacingOf(PlannedSession::factory()->make(['session_type' => SessionType::Easy]), SessionType::Easy, Carbon::parse('2026-12-20'), 21_097.0, 7_200, -3))->toBeNull();
+});
+
+it('dayPayload lets a time trial take a new position only while it is planned today or later, with every position\'s splits', function (string $date, PlannedSessionStatus $status, bool $editable): void {
+    $trial = PlannedSession::factory()->make([
+        'date' => $date,
+        'phase' => PlanPhase::Build,
+        'session_type' => SessionType::Interval,
+        'status' => $status,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+    ]);
+    $pacing = arrayOf(PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-12'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, $status)['pacing']);
+
+    expect($pacing['editable'])->toBe($editable)
+        ->and(array_keys(arrayOf($pacing['by_position'])))->toBe(range(-6, 6))
+        ->and(data_get($pacing, 'by_position.3'))->toBe(array_map(fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits(5_000, 1_500, 3)))
+        ->and(data_get($pacing, 'by_position.-1'))->toBe($pacing['splits']);
+})->with([
+    'today' => ['2026-08-12', PlannedSessionStatus::Planned, true],
+    'ahead' => ['2026-08-14', PlannedSessionStatus::Planned, true],
+    'passed' => ['2026-08-11', PlannedSessionStatus::Planned, false],
+    'run' => ['2026-08-12', PlannedSessionStatus::Done, false],
+]);
+
+it('dayPayload gives race day its splits alone, with no slider', function (): void {
+    $raceDay = PlannedSession::factory()->make([
+        'date' => '2026-12-20',
+        'phase' => PlanPhase::Taper,
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+        'prescribed_hard_minutes' => 0,
+    ]);
+
+    expect(array_keys(arrayOf(PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-19'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 3_000)['pacing'])))
+        ->toBe(['position', 'splits']);
 });
 
 it('dayPayload marks goal-pace work at an unsupported goal\'s stepping-stone pace, and only that', function (): void {

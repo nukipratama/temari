@@ -570,6 +570,28 @@ export interface PaceRange {
     slow_sec_per_km: number;
 }
 
+/** Every pacing position's splits, keyed by position from `-PACING_MAX_POSITION`
+ *  to `PACING_MAX_POSITION`, from `PlanRenderer::splitsByPosition()`. */
+export type SplitsByPosition = Record<string, PlannedSplit[]>;
+
+/** A race's pacing on the Race page, from `RacePresenter::pacing()`:
+ *  editable through race day until the result is recorded. */
+export interface RacePacing {
+    position: number;
+    editable: boolean;
+    by_position: SplitsByPosition;
+}
+
+/** A race or time-trial day's pacing. A trial also carries every position's
+ *  splits and `editable`, true while it is planned today or later; a race
+ *  day carries its splits alone. */
+export interface PlanDayPacing {
+    position: number;
+    splits: PlannedSplit[];
+    editable?: boolean;
+    by_position?: SplitsByPosition;
+}
+
 /** What a readiness-eased day was eased from, from `PlanRenderer::easedFromPayload()`. */
 export interface PlanDayEasedFrom {
     session_type: string;
@@ -665,7 +687,7 @@ export interface WeekPlanDay {
     time_trial: { distance_m: number; aim_time_sec: number } | null;
     /** A race or time-trial day's pacing position and the per-km splits it
      *  spreads the goal time or the trial's aim over; null on any other day. */
-    pacing: { position: number; splits: PlannedSplit[] } | null;
+    pacing: PlanDayPacing | null;
     /** What the session is for and how it should feel, in one line;
      *  null on a tempo or interval day with no work above Z2. */
     purpose: string | null;
