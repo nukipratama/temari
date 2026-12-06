@@ -20,7 +20,7 @@ Race and time-trial days run as one block at the goal pace, so the watch carries
 
 ## Decision
 
-`PacingStrategy::splits()` takes the distance, the target time and a slider position and returns one `PlannedSplit` per km, plus a partial last km when the distance leaves one (97 m on a half marathon).
+`PacingStrategy::splits()` takes the distance, the target time and a slider position and returns one `PlannedSplit` per km, plus a partial last km when the distance leaves 50 m or more (97 m on a half marathon). A shorter remainder joins the last km (10,001 m ends on a 1,001 m km), since a few metres are too brief to pace on a watch and would plan a 0 s split; the owner chose the 50 m cut-off.
 
 - **Spread.** A position's spread is the second half's time minus the first half's, as a share of an even half. Below zero is a negative split (start slower), above zero a positive split (start faster).
 - **Range and step.** ±3% in `PacingStrategy::STEP_PERCENT` (0.5%) steps, so `MAX_POSITION` is 6 and the slider has 13 positions.

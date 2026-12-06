@@ -47,6 +47,27 @@ it('closes on the partial km a race distance leaves', function (): void {
         ->and($last->distanceM)->toBe(97);
 });
 
+it('folds a remainder under 50 m into the last km', function (int $distanceM, int $splitCount, int $lastM): void {
+    $splits = PacingStrategy::splits($distanceM, 3_660, -PacingStrategy::MAX_POSITION);
+
+    expect($splits)->toHaveCount($splitCount)
+        ->and($splits[$splitCount - 1]->distanceM)->toBe($lastM)
+        ->and(array_sum(array_map(fn (PlannedSplit $split): int => $split->timeSec, $splits)))->toBe(3_660);
+})->with([
+    'a metre over' => [10_001, 10, 1_001],
+    'just under 50 m' => [10_049, 10, 1_049],
+    'a 50 m partial' => [10_050, 11, 50],
+]);
+
+it('keeps the whole km along a negative ramp when the last km is folded', function (): void {
+    $paces = pacingFullKmPaces(10_049, 3_660, -PacingStrategy::MAX_POSITION);
+    $sorted = $paces;
+    rsort($sorted);
+
+    expect($paces)->toBe($sorted)
+        ->and(PacingStrategy::splits(10_049, 3_660, -PacingStrategy::MAX_POSITION)[9]->paceSecPerKm())->toBeLessThanOrEqual($paces[8]);
+});
+
 it('lays a one-km race out as one split', function (): void {
     expect(PacingStrategy::splits(1_000, 241, -2))->toEqual([new PlannedSplit(1, 1_000, 241)]);
 });

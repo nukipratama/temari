@@ -23,6 +23,9 @@ final class PacingStrategy
 
     private const int KM_M = 1000;
 
+    /** A shorter remainder joins the last km, since it is too brief to pace on a watch. */
+    private const int MIN_PARTIAL_KM_M = 50;
+
     /** @return list<PlannedSplit> */
     public static function splits(int $distanceM, int $targetSec, int $position): array
     {
@@ -32,7 +35,7 @@ final class PacingStrategy
 
         $tilt = $position * self::STEP_PERCENT / 100;
         $boundaries = [];
-        for ($boundary = self::KM_M; $boundary < $distanceM; $boundary += self::KM_M) {
+        for ($boundary = self::KM_M; $boundary <= $distanceM - self::MIN_PARTIAL_KM_M; $boundary += self::KM_M) {
             $boundaries[] = $boundary;
         }
         $boundaries[] = $distanceM;
@@ -68,18 +71,19 @@ final class PacingStrategy
 
     /**
      * Rounding each km to a whole second can step pace against a gentle ramp
-     * (367, 366, 367), so the full km are sorted the way the ramp runs.
+     * (367, 366, 367), so the whole km are sorted the way the ramp runs; a
+     * last km of any other length keeps its place.
      *
      * @param  list<int>  $times
      * @return list<int>
      */
-    private static function alongTheRamp(array $times, bool $endsWithPartialKm, float $tilt): array
+    private static function alongTheRamp(array $times, bool $lastKmIsOddLength, float $tilt): array
     {
         if ($tilt === 0.0 || count($times) < 2) {
             return $times;
         }
 
-        $partial = $endsWithPartialKm ? [array_pop($times)] : [];
+        $partial = $lastKmIsOddLength ? [array_pop($times)] : [];
         if ($tilt > 0) {
             sort($times);
         } else {
