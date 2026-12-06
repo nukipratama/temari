@@ -396,8 +396,8 @@ class PostRunSpeechNarrator
                 userId: $activity->user_id,
                 maxTokens: 3500,
                 toolbox: new AgentToolbox($tools),
-                validator: function (array $answer) use ($tools, $verdict, &$facts): ?string {
-                    $facts ??= self::facts($tools);
+                validator: function (array $answer) use ($tools, $verdict, $context, &$facts): ?string {
+                    $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
 
                     assert(is_string($answer['title']) && is_string($answer['body']));
 
