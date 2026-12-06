@@ -706,6 +706,31 @@ final class PlanRenderer
     }
 
     /**
+     * A pacing plan as a narrator reads it: the strategy by name, its spread
+     * as a magnitude, and the km paces formatted, with no signed number.
+     *
+     * @param  array{position: int, splits: list<SplitPayload>}  $pacing
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}
+     */
+    public static function pacingForNarration(array $pacing): array
+    {
+        $position = $pacing['position'];
+        $kmPaces = array_map(static fn (array $split): string => PaceFormatter::format((float) $split['pace_sec_per_km']), $pacing['splits']);
+
+        return [
+            'strategy' => match (true) {
+                $position < 0 => 'negative split',
+                $position > 0 => 'positive split',
+                default => 'even',
+            },
+            ...($position === 0 ? [] : ['spread_pct' => abs($position) * PacingStrategy::STEP_PERCENT]),
+            'first_km_pace' => $kmPaces[0],
+            'last_km_pace' => $kmPaces[count($kmPaces) - 1],
+            'km_paces' => $kmPaces,
+        ];
+    }
+
+    /**
      * Every pacing position's splits, keyed by position.
      *
      * @return array<int, list<SplitPayload>>

@@ -67,6 +67,7 @@ use App\Services\AI\Agent\Tools\ProgressionSignalTool;
 use App\Services\AI\Agent\Tools\PersonaMixTool;
 use App\Services\Run\ProgressionSeriesBuilder;
 use App\Support\Numeric;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
@@ -1738,6 +1739,103 @@ it('names a time trial, its distance and its aim to the plan tools, and nothing 
         ->and(data_get($days, '0.distance_km'))->toBe(5.0)
         ->and($days)->toHaveKey('1')
         ->and(data_get($days, '1'))->not->toHaveKey('time_trial');
+});
+
+it('hands race day its pacing plan from its race, at the goal pace', function (?int $position, bool $closed, string $strategy, ?float $spread, string $firstKm): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+    $race = RaceGoal::factory()->for($user)->create([
+        'race_date' => $today->toDateString(),
+        'distance_m' => 10_000,
+        'goal_time_sec' => 3_660,
+        'pacing_position' => $position,
+        'completed_at' => $closed ? $today : null,
+    ]);
+
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect($race->goal_time_sec)->toBe(3_660)
+        ->and(data_get($day, 'target_pace_sec'))->toBe(366)
+        ->and(data_get($day, 'target_pace_formatted'))->toBe('6:06')
+        ->and(data_get($day, 'pacing_plan.strategy'))->toBe($strategy)
+        ->and(data_get($day, 'pacing_plan.spread_pct'))->toBe($spread)
+        ->and(data_get($day, 'pacing_plan.first_km_pace'))->toBe($firstKm)
+        ->and(arrayOf(data_get($day, 'pacing_plan.km_paces')))->toHaveCount(10)
+        ->and($day)->not->toHaveKey('pacing');
+})->with([
+    'no position set, the default' => [null, false, 'negative split', 0.5, '6:08'],
+    'a positive split set' => [3, false, 'positive split', 1.5, '6:01'],
+    'an even split on a closed race' => [0, true, 'even', null, '6:06'],
+]);
+
+it('keeps the band pace and offers no pacing plan on a race day with no race goal', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect($day)->not->toHaveKey('pacing_plan')
+        ->and($day)->toHaveKey('target_pace_sec');
+});
+
+it('hands a time trial its pacing plan from the row, and no eased trial or ordinary day one', function (): void {
+    $user = User::factory()->create();
+    $monday = Carbon::parse('2026-09-07');
+    $trial = [
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+    ];
+    PlannedSession::factory()->for($user)->create([...$trial, 'date' => $monday->toDateString(), 'pacing_position' => 3]);
+    PlannedSession::factory()->for($user)->create([...$trial, 'date' => $monday->copy()->addDay()->toDateString(), 'clamped_km' => 1.0]);
+    PlannedSession::factory()->for($user)->create([
+        'date' => $monday->copy()->addDays(2)->toDateString(),
+        'session_type' => SessionType::Tempo,
+        'prescribed_hard_minutes' => 20,
+        'prescribed_pace_band' => PaceBand::Threshold,
+    ]);
+
+    $days = planContextTool($user, $monday, $monday->copy()->addDays(2))->handle([])['days'];
+
+    expect(data_get($days, '0.pacing_plan.strategy'))->toBe('positive split')
+        ->and(data_get($days, '0.pacing_plan.spread_pct'))->toBe(1.5)
+        ->and(arrayOf(data_get($days, '0.pacing_plan.km_paces')))->toHaveCount(5)
+        ->and(data_get($days, '0.target_pace_sec'))->toBe(300)
+        ->and(data_get($days, '1.session_type'))->toBe('easy')
+        ->and(data_get($days, '1'))->not->toHaveKey('pacing_plan')
+        ->and(data_get($days, '2'))->not->toHaveKey('pacing_plan');
+});
+
+it('looks up race goals once, and only when the span holds a race day', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create(['date' => $today->toDateString(), 'session_type' => SessionType::Easy]);
+    PlannedSession::factory()->for($user)->create(['date' => $today->copy()->addDay()->toDateString(), 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    RaceGoal::factory()->for($user)->create(['race_date' => $today->copy()->addDay()->toDateString()]);
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals` where `user_id` = ? and `race_date` between') ? 1 : 0;
+    });
+
+    planContextTool($user, $today, $today)->handle([]);
+    $withoutRaceDay = $raceGoalQueries;
+    planContextTool($user, $today, $today->copy()->addDay())->handle([]);
+
+    expect($withoutRaceDay)->toBe(0)
+        ->and($raceGoalQueries)->toBe(1);
 });
 
 it('names stepping-stone work and its pace to the plan tools, never as goal pace', function (): void {

@@ -226,7 +226,10 @@ class PostRunSpeechNarrator
         against what they did, in your own words, never as a grade or a score
         out of anything. NEVER prescribe the next session. An empty list means
         no plan covered that day, so say nothing about a plan at all. When the
-        day was judged, day_verdict in your context says how, in words.
+        day was judged, day_verdict in your context says how, in words. When
+        the day carries a pacing_plan, its km_paces are the targets the athlete
+        set for each km: read get_km_splits against them and say plainly whether
+        the run kept the plan's shape, never as a grade.
 
         {plan_verdict}
 

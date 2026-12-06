@@ -71,6 +71,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use OpenAI\Resources\Responses;
 use OpenAI\Testing\ClientFake;
 
@@ -440,6 +441,12 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
     'plain, natural phrasing with run terms kept' => ['LANGUAGE:', 'plain and conversational, not clinical'],
 ]);
 
+it('PostRunSpeechNarrator prompt reads the km splits against a pacing plan inside the plan block, never as a grade', function (): void {
+    $planBlock = Str::of(narratorPrompt(PostRunSpeechNarrator::class))->squish()->after('THE PLAN:')->before('{plan_verdict}')->toString();
+
+    expect($planBlock)->toContain('When the day carries a pacing_plan, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade.');
+});
+
 it('PostRunSpeechNarrator sends a prompt with no em-dash and the decoupling band it reads filled in', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     [$caller, $client] = capturingCaller(speechAnswer());
@@ -584,6 +591,12 @@ it('BriefingMascotVoiceNarrator prompt forbids comparing today or the last run t
 
     expect($prompt)->toContain('NEVER compare')
         ->and($prompt)->not->toContain('get_latest_past_you');
+});
+
+it('BriefingMascotVoiceNarrator prompt names a race or time-trial day\'s pacing plan by its first and last km, inside the plan block', function (): void {
+    $planBlock = Str::of(narratorConstant(BriefingMascotVoiceNarrator::class, 'SYSTEM_PROMPT'))->squish()->after('THE PLAN:')->before('COMMIT FIRST')->toString();
+
+    expect($planBlock)->toContain('On a race or time-trial day, pacing_plan is the split strategy the athlete chose: name it in plain words with its first and last km targets, and never list every km.');
 });
 
 it('BriefingMascotVoiceNarrator prompt tells the model to fetch its own numbers and not invent the rest', function (): void {

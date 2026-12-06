@@ -26,6 +26,21 @@ it('accepts a speech whose paces, distances and shares all come from the tools, 
     expect(SpeechFactCheck::complaint($speech, speechFacts(), IntentVerdict::TooHard))->toBeNull();
 });
 
+it('accepts a quote of a planned km pace and rejects one the plan never set', function (string $speech, bool $accepted): void {
+    $facts = ['get_planned_sessions' => ['days' => [['pacing_plan' => [
+        'strategy' => 'negative split',
+        'spread_pct' => 0.5,
+        'first_km_pace' => '6:08',
+        'last_km_pace' => '6:04',
+        'km_paces' => ['6:08', '6:07', '6:04'],
+    ]]]]];
+
+    expect(SpeechFactCheck::complaint($speech, $facts, null) === null)->toBe($accepted);
+})->with([
+    'the opening km target' => ['the plan opened at 6:08 and the run opened there.', true],
+    'a pace the plan never set' => ['the plan opened at 6:15 and the run opened there.', false],
+]);
+
 it('rejects a distance, pace or share no tool returned', function (string $speech, string $figure): void {
     expect(SpeechFactCheck::complaint($speech, speechFacts(), null))
         ->toContain($figure)

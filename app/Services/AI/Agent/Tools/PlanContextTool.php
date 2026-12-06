@@ -10,6 +10,7 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\Run\Metrics\DistanceFormatter;
 use App\Services\Run\Metrics\PaceFormatter;
@@ -104,7 +105,9 @@ final class PlanContextTool extends UserTool
             .'time_trial, when present, means the day is an all-out time '
             .'trial over time_trial.distance_km after a warmup, aiming around time_trial.aim_time, the '
             .'supported time at that distance: call it a time trial, not tempo or intervals; it checks '
-            .'their fitness so their paces stay honest. Call this to say what was asked of them, not just what they did. An '
+            .'their fitness so their paces stay honest. pacing_plan, on a race day or a time trial day '
+            .'shown as written, is the split strategy the athlete chose (strategy, spread_pct, '
+            .'first_km_pace, last_km_pace, km_paces), and a race day\'s target pace is their goal pace. Call this to say what was asked of them, not just what they did. An '
             .'empty list means no plan covers these days.';
     }
 
@@ -163,9 +166,16 @@ final class PlanContextTool extends UserTool
             : null;
         $shownKmByDate = $currentWeek['km_by_date'] ?? [];
         $shownTypeByDate = $currentWeek['type_by_date'] ?? [];
+        $raceGoalsByDate = $sessions->contains(static fn (PlannedSession $session): bool => $session->session_type === SessionType::Race)
+            ? RaceGoal::query()
+                ->where('user_id', $this->user->id)
+                ->whereBetween('race_date', [$this->asOf->toDateString(), $this->through->toDateString()])
+                ->get()
+                ->keyBy(static fn (RaceGoal $race): string => $race->race_date->toDateString())
+            : collect();
 
         return [
-            'days' => $sessions->map(function (PlannedSession $session) use ($runDistancesByDate, $overriddenDates, $paces, $longRunBaselineKm, $longRunCapKm, $longRunProgressionCapKm, $selfScaled, $shownKmByDate, $today, $shownTypeByDate): array {
+            'days' => $sessions->map(function (PlannedSession $session) use ($runDistancesByDate, $overriddenDates, $paces, $longRunBaselineKm, $longRunCapKm, $longRunProgressionCapKm, $selfScaled, $shownKmByDate, $today, $shownTypeByDate, $raceGoalsByDate): array {
                 $effective = EffectiveSession::of(
                     $session,
                     PlanRenderer::coreKmForSession($session, $longRunBaselineKm, $longRunCapKm, $selfScaled, $longRunProgressionCapKm),
@@ -176,9 +186,14 @@ final class PlanContextTool extends UserTool
                 $fastFinish = PlanRenderer::fastFinishForNarration($session, $sessionType);
                 $raceLong = PlanRenderer::raceLongForNarration($session, $sessionType);
                 $timeTrial = PlanRenderer::timeTrialOf($session, $sessionType);
-                $targetPaceSec = $goalPace === [] && $timeTrial === null
-                    ? self::targetPaceSec($session, $sessionType, $paces)
-                    : $session->prescribed_pace_sec_per_km;
+                $raceGoal = $sessionType === SessionType::Race ? $raceGoalsByDate->get($session->date->toDateString()) : null;
+                $raceDistanceM = $raceGoal === null ? null : (float) ($session->race_distance_m ?? $raceGoal->distance_m);
+                $pacing = PlanRenderer::pacingOf($session, $sessionType, $today, $raceDistanceM, $raceGoal?->goal_time_sec, $raceGoal?->pacing_position);
+                $targetPaceSec = match (true) {
+                    $raceGoal !== null && $raceDistanceM !== null => (int) round($raceGoal->goal_time_sec / $raceDistanceM * 1000),
+                    $goalPace === [] && $timeTrial === null => self::targetPaceSec($session, $sessionType, $paces),
+                    default => $session->prescribed_pace_sec_per_km,
+                };
                 $easedFrom = $effective->easedFromForNarration();
                 $paceEasedFromSec = $effective->isPaceEased() ? $targetPaceSec : null;
                 if ($effective->isPaceEased()) {
@@ -194,6 +209,7 @@ final class PlanContextTool extends UserTool
                     ...$fastFinish,
                     ...$raceLong,
                     ...($timeTrial === null ? [] : ['time_trial' => PlanRenderer::timeTrialForNarration($timeTrial)]),
+                    ...($pacing === null ? [] : ['pacing_plan' => PlanRenderer::pacingForNarration($pacing)]),
                     'phase' => $session->phase->value,
                     'distance_km' => match (true) {
                         ! $session->date->lt($today) && isset($shownKmByDate[$session->date->toDateString()]) => $shownKmByDate[$session->date->toDateString()],
