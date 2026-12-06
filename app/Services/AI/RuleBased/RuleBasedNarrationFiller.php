@@ -225,7 +225,7 @@ final readonly class RuleBasedNarrationFiller
         }
 
         if ($detail->isTooShortToNarrate()) {
-            $km = DistanceFormatter::kmString($detail->distance);
+            $km = ($detail->distance ?? 0) > 0 ? DistanceFormatter::kmString($detail->distance) : null;
 
             return new NarrationContent(null, ($km === null ? 'A quick one.' : "{$km} km, a quick one.").' Too short to read anything into.', [])->toStored();
         }
@@ -468,7 +468,7 @@ final readonly class RuleBasedNarrationFiller
         $km = DistanceFormatter::kmString($distance !== null ? (float) $distance : null);
 
         if ($card->activity->detail?->isTooShortToNarrate() === true) {
-            return $km === null ? 'a quick blip, nothing to read into it.' : "a {$km} km blip, nothing to read into it.";
+            return $km === null || (float) $distance <= 0 ? 'a quick blip, nothing to read into it.' : "a {$km} km blip, nothing to read into it.";
         }
 
         $pool = self::FLAVOR_POOLS[$card->rarity->value];

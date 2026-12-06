@@ -217,12 +217,12 @@ class ActivityDetail extends Model
         return PaceCalculator::secPerKm($this->distance, $this->elapsed_time);
     }
 
-    /** A run under a kilometre or five minutes moving: a GPS blip or a stop-start, with nothing to narrate. */
+    /** A run under a kilometre or five minutes moving, with a zero distance judged on time alone (a treadmill without a footpod). */
     public function isTooShortToNarrate(): bool
     {
         $seconds = $this->moving_time ?? $this->elapsed_time;
 
-        return ($this->distance !== null && $this->distance < self::SHORT_RUN_MAX_METERS)
+        return ($this->distance !== null && $this->distance > 0 && $this->distance < self::SHORT_RUN_MAX_METERS)
             || ($seconds !== null && $seconds < self::SHORT_RUN_MAX_SECONDS);
     }
 

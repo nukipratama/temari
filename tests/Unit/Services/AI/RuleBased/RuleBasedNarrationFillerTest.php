@@ -799,11 +799,15 @@ it('writes a run too short to read anything into as a short line with no claims,
         ->and($card)->toBe('a 0.2 km blip, nothing to read into it.');
 });
 
-it('writes a short run with no distance without a dangling km', function (): void {
+it('writes a short run with no distance without a dangling km', function (?float $distance): void {
     $activity = Activity::factory()->create();
-    ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => null, 'moving_time' => 120]);
+    ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => $distance, 'moving_time' => 120]);
 
     $speech = nonNull(NarrationContent::fromStored(app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::PostRunSpeech, $activity->id))));
 
-    expect($speech->body)->toBe('A quick one. Too short to read anything into.');
-});
+    $card = seededCard(Rarity::Common, 'Blip');
+    $card->activity->setRelation('detail', new ActivityDetail()->forceFill(['distance' => $distance, 'moving_time' => 120]));
+
+    expect($speech->body)->toBe('A quick one. Too short to read anything into.')
+        ->and(app(RuleBasedNarrationFiller::class)->cardFlavorFor($card))->toBe('a quick blip, nothing to read into it.');
+})->with(['no distance' => [null], 'a zero distance' => [0.0]]);

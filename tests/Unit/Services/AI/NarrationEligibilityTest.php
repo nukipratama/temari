@@ -161,6 +161,7 @@ it('keeps a run too short to read anything into from the LLM, below demo and abo
     'under a kilometre' => [950.0, 600, NarrationVerdict::TooShort],
     'under five minutes' => [1500.0, 290, NarrationVerdict::TooShort],
     'a kilometre in five minutes' => [1000.0, 300, NarrationVerdict::TooOld],
+    'a treadmill run that recorded no distance' => [0.0, 2400, NarrationVerdict::TooOld],
 ]);
 
 it('serves a manual trigger on a run too short to narrate rule-based, for its card and its story', function (): void {
