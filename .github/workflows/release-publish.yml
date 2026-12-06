@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           latest=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
-            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
+            | { grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || true; } | sort -V | tail -n 1)
           IFS=. read -r major minor patch <<< "${latest:-v0.0.0}"
           major=${major#v}
           case "$BUMP" in
