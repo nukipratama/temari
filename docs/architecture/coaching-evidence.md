@@ -141,6 +141,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A pacing strategy defaults to a 0.5% negative split, a conservative start the outcome data cannot tell from even | [PacingStrategy.php](app/Services/Run/Plan/PacingStrategy.php) | heuristic | [[#AbbissLaursen2008]], [[#Gosztyla2006]], [[#Casado2021]], [[#Hanley2016]], [[#Dong2026]], [[#Renfree2013]], [[#Smyth2021]] |
 | A pacing strategy ramps pace linearly across the km | [PacingStrategy.php](app/Services/Run/Plan/PacingStrategy.php) | heuristic | [[#Tucker2006]], [[#Ranum2021]] |
 | A paced race km's watch window is its target ±2% | [PlannedSplit.php](app/Services/Run/Plan/PlannedSplit.php) | heuristic | [[#GilgenAmmann2020]], [[#Green2010]] |
+| A post-run speech may not call a run's pacing even when its full km splits spread more than 4% (slowest minus fastest over fastest), twice the ±2% per-km watch window; elite even-paced records vary 1.5–1.7% | [SpeechFactCheck.php](app/Services/AI/Narrators/SpeechFactCheck.php) | heuristic | [[#Diaz2019]] |
 
 ## Sources
 

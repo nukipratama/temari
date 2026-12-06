@@ -212,7 +212,10 @@ anyway. Handed that verdict, it nudged again, so on an easy day judged a hit
 the verdict already judged that effort, against the heart-rate cap or, when
 the athlete's zones are only estimated, on pace, which leaves a zone share a
 weak read anyway. The title and body go through the speech's fact check, which
-re-asks once for a pace, distance or share no tool returned; the claims'
+re-asks once for a pace, distance or share no tool returned, and for a title
+or body that calls the run's pacing even ("even pace", "almost perfectly even")
+when the full km splits `get_km_splits` returned spread more than 4%
+(`SpeechFactCheck::complaint()`); the claims'
 figures are left to the anchor check. The rule-based fallback
 ([RuleBasedRunInsights](../../app/Services/AI/RuleBased/RuleBasedRunInsights.php))
 puts the same claims shape, read from deterministic thresholds, beside the

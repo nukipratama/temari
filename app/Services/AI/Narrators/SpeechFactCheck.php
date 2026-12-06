@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Services\AI\Narrators;
 
 use App\Enums\IntentVerdict;
+use App\Services\Run\Metrics\PaceFormatter;
 
 /**
  * Whether a post-run story's title and body quote only paces, distances and
- * shares its tools returned, and tell the day's stored verdict the same way
- * round. See
+ * shares its tools returned, tell the day's stored verdict the same way round,
+ * and never call the pacing even over km splits that spread past 4%. See
  * `docs/decisions/the-post-run-speech-is-checked-before-it-is-saved.md`.
  */
 final class SpeechFactCheck
@@ -23,6 +24,12 @@ final class SpeechFactCheck
     private const string AGAINST_THE_ASK = ' than (?:written|planned|asked|prescribed|the plan|the day asked|the session asked|it asked|the script)\b/i';
 
     private const string EASIER = '/\b(?:easier|softer|gentler|slower|lighter)'.self::AGAINST_THE_ASK;
+
+    private const float EVEN_SPREAD_LIMIT = 0.04;
+
+    private const string EVEN_PACING = '/\b(?:even(?:ly)?[ -]pac(?:e[ds]?|ing)|paced evenly|even[ -]splits?|(?:almost|nearly|dead|perfectly|pretty|stayed|held) even\b(?! (?:though|if|when|as|then|so|more|less|faster|slower|harder|easier|better|worse)\b))/i';
+
+    private const string NEGATED = '/\b(?:not|never)\b|n[\'\x{2019}]t/iu';
 
     private const string HARDER = '/\b(?:harder|faster|quicker|heavier)'.self::AGAINST_THE_ASK;
 
@@ -42,6 +49,11 @@ final class SpeechFactCheck
 
         if (self::turnsAround($speech, $verdict)) {
             $reasons[] = "it sets the run against the plan the other way round from the day's verdict (intent in get_planned_sessions)";
+        }
+
+        $spread = self::unevenSplits($speech, $facts);
+        if ($spread !== null) {
+            $reasons[] = $spread;
         }
 
         if ($reasons === []) {
@@ -92,6 +104,41 @@ final class SpeechFactCheck
         }
 
         return array_values(array_unique($figures));
+    }
+
+    /**
+     * @param  array<string, mixed>  $facts
+     */
+    private static function unevenSplits(string $speech, array $facts): ?string
+    {
+        if (! self::callsPacingEven($speech)) {
+            return null;
+        }
+
+        $perKm = data_get($facts, 'get_km_splits.per_km');
+        $paces = [];
+        foreach (is_array($perKm) ? $perKm : [] as $row) {
+            $label = is_array($row) && is_string($row['pace'] ?? null) ? $row['pace'] : '';
+            $seconds = PaceFormatter::parse($label);
+            if ($seconds !== null) {
+                $paces[$label] = $seconds;
+            }
+        }
+
+        if (count($paces) < 2) {
+            return null;
+        }
+
+        $fastest = min($paces);
+
+        return (max($paces) - $fastest) / $fastest > self::EVEN_SPREAD_LIMIT
+            ? 'pace was not even: km splits ran '.array_search($fastest, $paces, true).' to '.array_search(max($paces), $paces, true)
+            : null;
+    }
+
+    private static function callsPacingEven(string $speech): bool
+    {
+        return array_any(preg_split('/[.!?\n]+/', $speech) ?: [], fn ($sentence) => preg_match(self::EVEN_PACING, $sentence) === 1 && preg_match(self::NEGATED, $sentence) !== 1);
     }
 
     private static function turnsAround(string $speech, ?IntentVerdict $verdict): bool

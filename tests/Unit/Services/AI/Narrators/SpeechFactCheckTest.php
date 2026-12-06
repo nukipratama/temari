@@ -97,3 +97,60 @@ it('accepts an afternoon start quoted on a 12-hour clock', function (): void {
     expect(SpeechFactCheck::complaint('out at 5:30 p.m. in 33°C.', $facts, null))->toBeNull()
         ->and(SpeechFactCheck::complaint('out at 17:30 in 33°C.', $facts, null))->toBeNull();
 });
+
+/**
+ * @param  list<string>  $paces
+ * @return array<string, mixed>
+ */
+function splitFacts(array $paces): array
+{
+    return ['get_km_splits' => ['per_km' => array_map(
+        static fn (string $pace, int $index): array => ['km' => $index + 1, 'pace' => $pace],
+        $paces,
+        array_keys($paces),
+    )]];
+}
+
+it('rejects a speech that calls the pacing even over km splits that spread past 4%', function (string $speech): void {
+    expect(SpeechFactCheck::complaint($speech, splitFacts(['6:30', '6:45', '7:00']), null))
+        ->toContain('pace was not even: km splits ran 6:30 to 7:00')
+        ->toStartWith('Rewrite the title and body: ');
+})->with([
+    'almost perfectly even' => ['The run was almost perfectly even from the first km to the last.'],
+    'even pace' => ['An even pace the whole way.'],
+    'evenly paced' => ['A run that was evenly paced throughout.'],
+    'paced evenly' => ['You paced evenly and it showed.'],
+    'even splits' => ['Even splits across the run.'],
+    'even split' => ['That was an even split.'],
+    'nearly even' => ['Nearly even for the whole stretch.'],
+    'dead even' => ['Dead even from start to finish.'],
+    'pretty even' => ['Pretty even, all things considered.'],
+    'stayed even' => ['The pace stayed even until the end.'],
+    'held even' => ['You held even through the middle.'],
+    'in the title line' => ["a steady, even pace\n\nThe body says little else."],
+]);
+
+it('accepts a speech that calls the pacing even over splits within 4%, or says nothing of the kind', function (string $speech, array $paces): void {
+    /** @var list<string> $paces */
+    expect(SpeechFactCheck::complaint($speech, splitFacts($paces), null))->toBeNull();
+})->with([
+    'a 2% spread called an even pace' => ['An even pace, km after km.', ['6:30', '6:34', '6:38']],
+    'a spread of exactly 4%' => ['An even pace, km after km.', ['6:15', '6:30']],
+    'even though' => ['The first km was slow, even though the road was flat.', ['6:30', '7:00']],
+    'the evening' => ['Out in the evening, nearly evening already.', ['6:30', '7:00']],
+    'even harder' => ['It felt almost even harder than the splits say.', ['6:30', '7:00']],
+    'even more' => ['The last km was pretty even more than the rest.', ['6:30', '7:00']],
+    'uneven' => ['An uneven pace, quick then slow.', ['6:30', '7:00']],
+    'not even' => ['The pace was not even at all.', ['6:30', '7:00']],
+    'not even, with a contraction' => ["That wasn't an even pace.", ['6:30', '7:00']],
+    'a fade named plainly' => ['The pace faded from 6:30 to 7:00.', ['6:30', '7:00']],
+]);
+
+it('skips the even-pace check on a run with fewer than 2 full km', function (array $facts): void {
+    expect(SpeechFactCheck::complaint('An even pace the whole way.', $facts, null))->toBeNull();
+})->with([
+    'one full km' => [splitFacts(['6:30'])],
+    'no per_km rows' => [['get_km_splits' => ['per_km' => null]]],
+    'no km splits tool result' => [[]],
+    'unreadable paces' => [splitFacts(['6:30', 'n/a'])],
+]);

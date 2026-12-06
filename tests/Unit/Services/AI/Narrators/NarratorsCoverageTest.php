@@ -1289,6 +1289,19 @@ it('PostRunSpeechNarrator re-asks a story that turns the day\'s verdict around',
         ->toBe('the block ran past what it asked');
 });
 
+it('PostRunSpeechNarrator re-asks a story that calls an uneven run even', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $d->update(['stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:30'], ['km' => 2, 'pace' => '7:00']]]]);
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('almost perfectly even', 'Km after km the same.')),
+        fakeLlmResponse(speechAnswer('a fade from 6:30 to 7:00', 'The second km gave up half a minute.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d->refresh(), 'easy')))->title)
+        ->toBe('a fade from 6:30 to 7:00');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title and body: pace was not even: km splits ran 6:30 to 7:00'));
+});
+
 it('hands the post-run story and the post-run brief the same plan verdict rule', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
 
