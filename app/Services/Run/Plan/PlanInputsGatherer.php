@@ -91,6 +91,8 @@ final readonly class PlanInputsGatherer
         $refundableDay = in_array($currentWeekAdaptation?->override_kind, [PlanOverrideKind::WeeklyDrop, PlanOverrideKind::BudgetDrop, PlanOverrideKind::HardDayDrop], true) ? $currentWeekAdaptation->override_date : null;
         $weeks = ($this->trailingWeeks)($user->id, $currentWeekStart->copy()->subDay()->toDateString(), 6)
             ->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->gte($currentWeekStart->copy()->subWeeks(6)));
+        $taperWeeksRun = $race instanceof RaceGoal ? $this->taperWeeksRun($user, $currentWeekStart) : 0;
+        $taperStart = $currentWeekStart->copy()->subWeeks($taperWeeksRun);
 
         return new PlanInputs(
             userId: $user->id,
@@ -123,7 +125,7 @@ final readonly class PlanInputsGatherer
             fixedSessions: $fixedSessions,
             actualSessions: $actualSessions,
             twoRunQualityEligible: $layout['two_run_quality_eligible'],
-            resumeTrailingMeanKm: $this->resumeTrailingMeanKm($race, $weeks, $currentWeekStart),
+            resumeTrailingMeanKm: $this->resumeTrailingMeanKm($race, $weeks->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($taperStart)), $currentWeekStart),
             fallOffTilt: $layout['fall_off_tilt'],
             raceAmbitionState: $ambition?->state,
             raceAmbitionGapPct: $ambition?->gapPct,
@@ -143,7 +145,25 @@ final readonly class PlanInputsGatherer
             budgetOverrideDate: $currentWeekAdaptation?->override_kind === PlanOverrideKind::BudgetDrop ? $currentWeekAdaptation->override_date?->toDateString() : null,
             hardDayOverrideDate: $currentWeekAdaptation?->override_kind === PlanOverrideKind::HardDayDrop ? $currentWeekAdaptation->override_date?->toDateString() : null,
             droppedQuality: $currentWeekAdaptation?->dropped_quality,
+            taperWeeksRun: $taperWeeksRun,
         );
+    }
+
+    private function taperWeeksRun(User $user, Carbon $currentWeekStart): int
+    {
+        $phaseByWeek = PlannedSession::query()
+            ->where('user_id', $user->id)
+            ->whereBetween('date', [$currentWeekStart->copy()->subWeeks(self::RESUME_TRAILING_WEEKS)->toDateString(), $currentWeekStart->copy()->subDay()->toDateString()])
+            ->orderByDesc('date')
+            ->get(['date', 'phase'])
+            ->mapWithKeys(static fn (PlannedSession $session): array => [$session->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => $session->phase]);
+
+        $run = 0;
+        while (($phaseByWeek[$currentWeekStart->copy()->subWeeks($run + 1)->toDateString()] ?? null) === PlanPhase::Taper) {
+            $run++;
+        }
+
+        return $run;
     }
 
     /**

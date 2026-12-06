@@ -13,6 +13,8 @@ code_refs:
   - tests/Unit/Services/Run/Plan/RaceGoalServiceTest.php
 ---
 
+
+> **Partly superseded, 2026-12-07, by [[a-race-moved-past-its-taper-rebuilds-a-week-before-tapering-again]]:** the resume ceiling's trailing mean leaves out the weeks already tapered.
 # A race event keeps its season until it is replaced
 
 **Status:** Accepted (2026-10-01). Supersedes the "resubmitting the form supersedes the active race" behaviour described in [[race-projection]] and in `RaceController::store()`'s earlier docblock.
