@@ -24,6 +24,7 @@ use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\RecapPeriod;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\ServedBy;
 use App\Services\Run\FeedFilters;
 use App\Services\Run\Plan\Periodizer;
@@ -647,5 +648,7 @@ it('leaves every analysis done and rule-based-served unless --with-edge-states i
     expect(Analysis::query()->where('served_by', ServedBy::Llm)->count())
         ->toBe(0, 'The demo seed never calls the LLM, so no demo row may claim it did.')
         ->and(Analysis::query()->where('served_by', ServedBy::RuleBased)->count())
-        ->toBeGreaterThan(0);
+        ->toBeGreaterThan(0)
+        ->and(Analysis::query()->where('served_by', ServedBy::RuleBased)->where(fn ($query) => $query->whereNull('rule_based_reason')->orWhere('rule_based_reason', '!=', AnalysisOrigin::Demo))->count())
+        ->toBe(0, 'Every demo fill says the demo is why the filler answered.');
 });

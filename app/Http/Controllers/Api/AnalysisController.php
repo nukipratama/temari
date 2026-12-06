@@ -12,6 +12,7 @@ use App\Models\AI\Analysis;
 use App\Models\User;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisSubjectAuthorizer;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\ChainResolver;
 use App\Services\AI\NarrationEligibility;
@@ -53,13 +54,13 @@ class AnalysisController extends Controller
 
         $refused = match ($eligibility->forManualTrigger($user, $analysisType, $subjectId, $discriminator)) {
             NarrationVerdict::Demo => $this->payload(
-                $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, $discriminator),
+                $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, AnalysisOrigin::Demo, $discriminator),
                 $analysisType,
                 $subjectId,
                 $discriminator,
             ),
             NarrationVerdict::TooOld => $this->payload(
-                $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, $discriminator, refillDone: false),
+                $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, AnalysisOrigin::History, $discriminator, refillDone: false),
                 $analysisType,
                 $subjectId,
                 $discriminator,

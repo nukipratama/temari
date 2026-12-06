@@ -145,6 +145,7 @@ export const REASON_LABEL: Record<keyof RuleBasedReasons, string> = {
     demo: 'demo account',
     capped: 'daily ceiling reached',
     return: 'return backfill',
+    history: 'history backfill',
     content_filter: 'content filter tripped',
     rejected_output: 'rejected twice by its check',
     unattributed: 'no reason recorded',
