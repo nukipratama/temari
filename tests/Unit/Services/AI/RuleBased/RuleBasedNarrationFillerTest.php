@@ -250,7 +250,8 @@ it("states each month's distance, run count, longest run, and volume band", func
         ->and($may)->toContain('12.5 km')
         ->and($may)->toContain('above your usual month')
         ->and($may)->not->toBe($april)
-        ->and($june)->toContain('Right around your usual month');
+        ->and($june)->toContain('usual month')
+        ->and($june)->not->toMatch('/(above|below) your usual month/');
 });
 
 it('is deterministic for the same subject and discriminator', function (): void {
@@ -485,7 +486,7 @@ it('surfaces a scored week past the form-known date that is missing its form_sta
 
     $recap = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $snapshot->id));
 
-    expect($recap)->toContain("Steady. That's the read.");
+    expect($recap)->toContain('No usual week yet to compare it with.');
     $log->shouldHaveReceived('warning')
         ->with('narrator.recap.form_status_missing', Mockery::on(
             fn (array $context): bool => $context['snapshot_id'] === $snapshot->id && $context['runs'] === 5,
@@ -505,7 +506,7 @@ it('does not log for a ran week with no scored run', function (): void {
 
     $recap = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $snapshot->id));
 
-    expect($recap)->toContain("Steady. That's the read.");
+    expect($recap)->toContain('No usual week yet to compare it with.');
     $log->shouldNotHaveReceived('warning');
 });
 
@@ -576,7 +577,9 @@ it('keeps the usual-week line for a week in the athlete\'s usual range', functio
 
     $recap = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $snapshot->id));
 
-    expect($recap)->toContain('Right around your usual week.');
+    expect($recap)->toContain('usual week.')
+        ->and($recap)->not->toContain('above your usual week')
+        ->and($recap)->not->toContain('below your usual week');
 });
 
 it('reads a week well above the athlete\'s usual as a big week', function (): void {
@@ -720,4 +723,78 @@ it('gives overreaching and fatigued weeks the same heavy closer', function (): v
 
     expect($closer('overreaching'))->toBe($closer('fatigued'))
         ->and($closer('fatigued'))->toContain('under-fuelling');
+});
+
+it('words each heart-rate badge coda as what the badge measured, the run\'s average against max', function (): void {
+    $filler = app(RuleBasedNarrationFiller::class);
+
+    $easy = $filler->cardFlavorFor(seededCard(Rarity::Common, 'All Out', [Badge::EasyMiles->value]));
+    $allOut = $filler->cardFlavorFor(seededCard(Rarity::Common, 'Red Line', [Badge::AllOut->value]));
+
+    expect($easy)->toContain('Average heart rate stayed in easy territory.')
+        ->and($easy)->not->toContain('never climbed')
+        ->and($allOut)->toContain('Average heart rate sat close to your max.')
+        ->and($allOut)->not->toContain('HR stayed high');
+});
+
+it('says a hot card ran in heat without claiming the worst of the day, in more than one way', function (): void {
+    $filler = app(RuleBasedNarrationFiller::class);
+    $codas = array_map(
+        fn (int $id): string => $filler->cardFlavorFor(seededCard(Rarity::Common, 'Hot Lap', [Badge::HeatTamer->value], id: $id)),
+        range(1, 12),
+    );
+
+    expect(implode(' ', $codas))->not->toContain('worst heat of the day')
+        ->and(count(array_unique(array_map(fn (string $flavor): string => substr($flavor, (int) strrpos(rtrim($flavor, '.'), '.')), $codas))))->toBeGreaterThan(1);
+});
+
+it('closes a week with no load balance yet on its volume, never on a steady read it cannot make', function (): void {
+    $alone = WeeklySnapshot::factory()->create(['week_ending' => '2026-08-02', 'distance_km' => 20.0, 'runs' => 3, 'form_status' => null]);
+    $userId = WeeklySnapshot::factory()->create(['week_ending' => '2026-08-02', 'distance_km' => 20.0])->user_id;
+    WeeklySnapshot::factory()->create(['user_id' => $userId, 'week_ending' => '2026-08-09', 'distance_km' => 20.0]);
+    $recaps = [];
+    foreach (range(0, 7) as $week) {
+        $snapshot = WeeklySnapshot::factory()->create([
+            'user_id' => $userId,
+            'week_ending' => Carbon::parse('2026-08-16')->addWeeks($week)->toDateString(),
+            'distance_km' => 20.0,
+            'runs' => 3,
+            'form_status' => null,
+        ]);
+        $recaps[] = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $snapshot->id));
+    }
+    $first = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::WeeklyRecap, $alone->id));
+
+    expect($first)->toContain('No usual week yet')
+        ->and(implode(' ', [$first, ...$recaps]))->not->toContain("That's the read")
+        ->and(implode(' ', $recaps))->not->toContain('Steady.')
+        ->and(count(array_unique(array_map(fn (string $recap): string => substr($recap, (int) strpos($recap, '. ') + 2), $recaps))))->toBeGreaterThan(2);
+});
+
+it('varies the usual-month closer and never claims where the work banks', function (): void {
+    $user = User::factory()->create();
+    foreach (range(1, 9) as $month) {
+        monthlyRunForFiller($user, sprintf('2026-%02d-05 06:00:00', $month), 10_000.0);
+    }
+    $filler = app(RuleBasedNarrationFiller::class);
+    $closers = array_map(
+        fn (int $month): string => $filler->fillFor(fillerRow(AnalysisType::MonthlyRecap, $user->id, sprintf('2026-%02d', $month))),
+        range(3, 9),
+    );
+
+    expect(implode(' ', $closers))->not->toContain('actually banks')
+        ->and(count(array_unique(array_map(fn (string $recap): string => substr($recap, (int) strrpos(rtrim($recap, '.'), '.')), $closers))))->toBeGreaterThan(1);
+});
+
+it('writes a run too short to read anything into as a short line with no claims, for its story and its card', function (): void {
+    $activity = Activity::factory()->create();
+    ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => 210.0, 'moving_time' => 120]);
+    $filler = app(RuleBasedNarrationFiller::class);
+
+    $speech = nonNull(NarrationContent::fromStored($filler->fillFor(fillerRow(AnalysisType::PostRunSpeech, $activity->id))));
+    $card = $filler->cardFlavorFor(seededCard(Rarity::Common, 'Blip', [Badge::EasyMiles->value], distance: 210.0));
+
+    expect($speech->body)->toBe('0.2 km, a quick one. Too short to read anything into.')
+        ->and($speech->claims)->toBe([])
+        ->and($card)->toBe('a 0.2 km blip, nothing to read into it.');
 });

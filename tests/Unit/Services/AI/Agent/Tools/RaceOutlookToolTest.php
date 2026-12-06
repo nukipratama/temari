@@ -81,7 +81,7 @@ it('reads which way the supported time moved across the season', function (array
     }
 
     expect(raceOutlookFor($user, $race)['support_trend'])->toBe([
-        'since' => '2026-09-21',
+        'since' => 'Sep 21',
         'from' => DurationFormatter::hms($times[0]),
         'to' => DurationFormatter::hms(array_last($times)),
         'relation' => $relation,

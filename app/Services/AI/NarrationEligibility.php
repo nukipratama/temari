@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Services\AI;
 
 use App\Actions\AI\RecentlyActiveUsers;
+use App\Models\ActivityDetail;
+use App\Models\RunCard;
 use App\Models\User;
 use App\Services\Run\Ingest\HydrationBacklog;
-use Illuminate\Support\Carbon;
 
 /**
  * The one place that ranks the reasons a run's narration is kept from the LLM:
- * demo, then too old, then pre-connect history older than the last
+ * demo, then too short to narrate, then too old, then pre-connect history older than the last
  * {@see \App\Actions\AI\RecentlyActiveUsers::ACTIVE_WINDOW_DAYS} days (awaiting
  * its backlog, on a manual trigger), then a run whose older history is still
  * hydrating, then an athlete away from the app. A
@@ -31,10 +32,13 @@ final readonly class NarrationEligibility
     ) {
     }
 
-    public function forIngestedRun(User $user, ?Carbon $startedAt): NarrationVerdict
+    public function forIngestedRun(User $user, ActivityDetail $detail): NarrationVerdict
     {
+        $startedAt = $detail->start_date_local;
+
         return match (true) {
             $user->is_demo => NarrationVerdict::Demo,
+            $detail->isTooShortToNarrate() => NarrationVerdict::TooShort,
             $this->ages->isTooOld($startedAt) => NarrationVerdict::TooOld,
             $this->history->isHistorical($user, $startedAt)
                 && ! $this->history->narratesAutomatically($startedAt) => NarrationVerdict::PreConnect,
@@ -51,9 +55,21 @@ final readonly class NarrationEligibility
     {
         return match (true) {
             $user->is_demo => NarrationVerdict::Demo,
+            $this->runDetailFor($type, $subjectId)?->isTooShortToNarrate() === true => NarrationVerdict::TooShort,
             $this->ages->blocksManualTrigger($type, $subjectId, $discriminator) => NarrationVerdict::TooOld,
             $this->history->awaitsHydration($user, $type, $subjectId) => NarrationVerdict::AwaitingBacklog,
             default => NarrationVerdict::Eligible,
         };
+    }
+
+    private function runDetailFor(AnalysisType $type, int $subjectId): ?ActivityDetail
+    {
+        $activityId = match ($type) {
+            AnalysisType::PostRunSpeech => $subjectId,
+            AnalysisType::CardFlavor => RunCard::query()->whereKey($subjectId)->value('activity_id'),
+            default => null,
+        };
+
+        return is_numeric($activityId) ? ActivityDetail::query()->where('activity_id', (int) $activityId)->first() : null;
     }
 }

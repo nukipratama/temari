@@ -78,8 +78,8 @@ class CardFlavorNarrator
         NEVER mention a PR or a personal record. An empty list means this run broke
         nothing, not that the data is missing.
 
-        WHAT WAS ASKED: get_planned_sessions returns what the training plan put
-        on the board for the day behind this card. The best use of it is the
+        WHAT WAS ASKED: get_planned_sessions returns what the training plan asked
+        for on the day behind this card. The best use of it is the
         gap: a long run cut short, a tempo held at the pace it asked for, or
         ran_anyway true, meaning they ran a day they had already excused
         themselves from. That last one is a card in itself. An empty list means

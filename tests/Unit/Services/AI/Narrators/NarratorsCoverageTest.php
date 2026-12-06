@@ -354,6 +354,17 @@ it('PostRunSpeechNarrator keeps a claim anchored to a reading the run has', func
     'a zone with a real HR breakdown' => [['time_in_zone_pct' => ['Z2' => 70, 'Z3' => 30]], 'zone:z2'],
 ]);
 
+it('PostRunSpeechNarrator never headlines a claim with a bare true or false', function (string $value): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $d->update(['stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:00'], ['km' => 2, 'pace' => '5:50'], ['km' => 3, 'pace' => '5:45']], 'negative_split' => true]]);
+    $caller = fakeCaller(speechAnswer(claims: [
+        ['anchor' => 'metric:negative_split', 'text' => 'The second half came back faster.', 'value' => $value, 'delta' => $value],
+    ]));
+
+    expect(storedClaims(postRunNarrator($caller)->generate($a, $d->refresh(), 'easy')))
+        ->toBe([['anchor' => 'metric:negative_split', 'text' => 'The second half came back faster.', 'value' => null, 'delta' => null]]);
+})->with(['true', 'False', ' false ']);
+
 it('PostRunSpeechNarrator drops a claim whose anchor the run has no reading for', function (string $anchor, string $text): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $d->update(['stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:00']], 'decoupling_pct' => 3.0]]);
@@ -1753,6 +1764,14 @@ it('ProfileVoiceNarrator returns profile voice on valid JSON', function (): void
     expect($narrator->generate($user))->toBe('You have run 6247.5 km. Strong.');
 });
 
+it('ProfileVoiceNarrator takes bold off a number', function (): void {
+    $user = User::factory()->create();
+    $caller = fakeCaller(profileVoiceJson('You have run **6247.5 km**. **Steady** is the word.'));
+    $narrator = new ProfileVoiceNarrator($caller, app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
+
+    expect($narrator->generate($user))->toBe('You have run 6247.5 km. **Steady** is the word.');
+});
+
 it('ProfileVoiceNarrator builds context from user stats', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
@@ -2622,7 +2641,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     'post-run story titles stay lowercase, claim texts in sentence case' => [PostRunSpeechNarrator::class, ['- "first run in eleven days, and the legs remembered most of it."', '- "the last two km paid for the first three."', '"Km 5 came in at 5:18', 'You had something left.'], ['"First run in eleven days', '"km 5 came in', 'you had something left']],
     'profile voice' => [ProfileVoiceNarrator::class, ['"Six of your last ten sessions', 'Those two facts are the', '"Eleven weeks in a row with a run in them. That\'s not motivation'], ['"six of your last ten', 'those two facts', 'that\'s not motivation any more']],
     'profile voice examples stay inside its two evidence slots' => [ProfileVoiceNarrator::class, ['the stretch before that', 'come down 1:38 lately'], ['three hard ones', '1200 km of habit', 'across the last twelve weeks', '38 seconds', 'your 5k']],
-    'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run on the board, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run on the board', '"a light']],
+    'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run today, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run today', '"a light']],
     'weekly recap titles stay lowercase' => [WeeklyRecapNarrator::class, ['- "the scoreboard noticed: two runs this week, where last week had four."'], []],
     'monthly recap titles stay lowercase' => [MonthlyRecapNarrator::class, ['- "nothing in the month matched the long run in the second week."'], []],
     'trend read titles stay lowercase' => [TrendReadNarrator::class, ['- "six weeks bigger than the six before, and the long-term load followed."'], ['"Six weeks bigger']],
@@ -2922,3 +2941,18 @@ it('PlanClampVoiceNarrator rotates against the earlier clamp lines and carries t
             && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
     });
 });
+
+it('keeps the phrase the briefings kept repeating out of the prompts that seeded it', function (string $class, string $constant): void {
+    expect(narratorConstant($class, $constant))->not->toContain('on the board');
+})->with([
+    'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
+    'card flavor' => [CardFlavorNarrator::class, 'SYSTEM_PROMPT'],
+    'morning briefing' => [BriefingMascotVoiceNarrator::class, 'SYSTEM_PROMPT'],
+    'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
+    'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],
+]);
+
+it('BriefingMascotVoiceNarrator says the ceiling in plain words in both prompts, never as readiness', function (string $constant): void {
+    expect(narratorConstant(BriefingMascotVoiceNarrator::class, $constant))
+        ->toMatch('/readiness is a\s+field name, never a word you write/');
+})->with(['SYSTEM_PROMPT', 'POST_RUN_SYSTEM_PROMPT']);

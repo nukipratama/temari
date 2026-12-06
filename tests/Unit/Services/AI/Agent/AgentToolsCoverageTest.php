@@ -281,7 +281,7 @@ it('reads the splits with the pace spread already banded into words', function (
 
     // Banded, never the raw figure: the model quoted "pace variability 68 detik
     // per km" at users, a number none of them can act on.
-    expect($reading['pace_consistency'])->toBe('cukup rata')
+    expect($reading['pace_consistency'])->toBe('even')
         ->and($reading)->not->toHaveKey('pace_variability_sec')
         ->and($reading['per_km'])->toHaveCount(2)
         ->and($reading['finish_partial'])->toMatchArray(['distance_m' => 700, 'pace' => '5:30'])
@@ -838,7 +838,7 @@ it('reads the records this run broke', function (): void {
     ]);
 
     expect(new PersonalRecordsTool($a, $d)->handle([])['personal_records'])
-        ->toBe([['category' => '5km', 'value_sec' => 1500.0, 'value_formatted' => '25:00']]);
+        ->toBe([['category' => '5 km', 'value_sec' => 1500.0, 'value_formatted' => '25:00']]);
 });
 
 it('formats a past-hour PR the same way the profile page shows it', function (): void {

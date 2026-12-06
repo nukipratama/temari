@@ -59,6 +59,12 @@ class AnalysisController extends Controller
                 $subjectId,
                 $discriminator,
             ),
+            NarrationVerdict::TooShort => $this->payload(
+                $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, AnalysisOrigin::ShortRun, $discriminator),
+                $analysisType,
+                $subjectId,
+                $discriminator,
+            ),
             NarrationVerdict::TooOld => $this->payload(
                 $service->requestRuleBased($analysisType->subjectType(), $subjectId, $analysisType, AnalysisOrigin::History, $discriminator, refillDone: false),
                 $analysisType,

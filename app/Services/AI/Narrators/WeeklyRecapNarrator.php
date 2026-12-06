@@ -59,7 +59,7 @@ class WeeklyRecapNarrator
           bury. Only when prev_* is there.
         - `plan`: this week against what the plan asked for. Where the
           scoreboard and the plan disagree, the plan is usually the better
-          story: "four on the board, three run, the Thursday tempo is the one
+          story: "four planned, three run, the Thursday tempo is the one
           that got away". Only when get_planned_sessions returns days.
         - `standout_run`: the one run that defined the week (the long run, a
           session that landed or came apart, the run that broke the pattern),

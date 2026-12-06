@@ -25,7 +25,7 @@ class TokenUsageReport
      *
      * @var list<string>
      */
-    private const array RULE_BASED_REASONS = ['demo', 'capped', 'return', 'history', 'content_filter', 'rejected_output', 'unattributed'];
+    private const array RULE_BASED_REASONS = ['demo', 'capped', 'return', 'history', 'short_run', 'content_filter', 'rejected_output', 'unattributed'];
 
     public function __construct(
         private readonly TokenUsageQuery $query,
@@ -395,7 +395,7 @@ class TokenUsageReport
      *     today:float, last7:float, last30:float, calls:int, tokens:int,
      *     ceiling:float|null, ceiling_overridden:bool, capped:bool,
      *     sparkline: list<array{day:string, cost:float}>,
-     *     served: array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, content_filter:int, rejected_output:int, unattributed:int}},
+     *     served: array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, short_run:int, content_filter:int, rejected_output:int, unattributed:int}},
      *     flags:int, dead_lettered:int,
      * }>
      */
@@ -542,11 +542,11 @@ class TokenUsageReport
      * @param  list<int>  $demoUserIds  Pre-resolved by the caller ({@see self::athletes()}), which
      *                                  already fetches every user's `is_demo` flag for the identity
      *                                  map, so this method does not re-query it.
-     * @return array<int, array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, content_filter:int, rejected_output:int, unattributed:int}}>
+     * @return array<int, array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, short_run:int, content_filter:int, rejected_output:int, unattributed:int}}>
      */
     private function servedByCounts(Carbon $from, Carbon $to, array $demoUserIds): array
     {
-        /** @var array<int, array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, content_filter:int, rejected_output:int, unattributed:int}}> $counts */
+        /** @var array<int, array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, short_run:int, content_filter:int, rejected_output:int, unattributed:int}}> $counts */
         $counts = [];
         foreach ($this->query->doneNarrations($from, $to) as $row) {
             $userId = $row['user_id'];
@@ -573,7 +573,7 @@ class TokenUsageReport
     }
 
     /**
-     * @return array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, content_filter:int, rejected_output:int, unattributed:int}}
+     * @return array{llm:int, rule_based:int, unknown:int, reasons: array{demo:int, capped:int, return:int, history:int, short_run:int, content_filter:int, rejected_output:int, unattributed:int}}
      */
     private static function emptyServedSplit(): array
     {

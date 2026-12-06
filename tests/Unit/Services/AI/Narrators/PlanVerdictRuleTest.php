@@ -12,7 +12,8 @@ it('makes the judged intent the one effort verdict every run narrator repeats', 
         ->toContain('eased_from')
         ->toContain('completed_km')
         ->toContain('this_run_km')
-        ->toContain('only the day is compared with the plan');
+        ->toContain('only the day is compared with the plan')
+        ->toContain("it: no \"the verdict\", \"the plan's verdict\" or \"the plan's read\".");
 });
 
 it('sets the rule where a prompt marks its place', function (): void {

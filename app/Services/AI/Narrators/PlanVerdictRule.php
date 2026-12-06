@@ -21,7 +21,8 @@ final class PlanVerdictRule
         that day. Every block about this run repeats that one verdict.
         - Never contradict it, and never soften it into its opposite. If intent
           says the run went harder than asked, never call it easier, and the
-          other way round.
+          other way round. Say what it found in your own words and never name
+          it: no "the verdict", "the plan's verdict" or "the plan's read".
         - Never compare the run's overall average pace with target_pace_sec or
           target_pace_formatted. On a tempo or interval day that target is for
           the hard work only; the warm-up and cool-down sit outside it. When you

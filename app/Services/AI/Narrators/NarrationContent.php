@@ -44,10 +44,16 @@ final readonly class NarrationContent
         return new self(null, $content);
     }
 
+    /** The text with bold taken off every span that holds a number, which carries its own emphasis. */
+    public static function unboldNumbers(string $text): string
+    {
+        return (string) preg_replace('/\*\*([^*]*\d[^*]*)\*\*/', '$1', $text);
+    }
+
     public function toStored(): string
     {
-        $title = $this->title === null ? null : HeadlineCase::lower($this->title);
-        $stored = ['title' => $title, 'body' => $this->body];
+        $title = $this->title === null ? null : HeadlineCase::lower(self::unboldNumbers($this->title));
+        $stored = ['title' => $title, 'body' => self::unboldNumbers($this->body)];
         if ($this->claims !== null) {
             $stored['claims'] = $this->claims;
         }
