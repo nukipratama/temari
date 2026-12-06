@@ -38,8 +38,8 @@ final class PlanVerdictRule
           day stopped being easy, unless intent says it ran harder than asked.
         - completed_km, credited_km and intent cover every run that day. When
           this_run_km is present, this run is one of runs_that_day: the verdict
-          and the day's distance belong to the day ("the day came to 6.6 km and
-          ran harder than asked"), never to this run. Call this run this_run_km
+          and the day's distance belong to the day ("the day as a whole ran
+          harder than asked"), never to this run. Call this run this_run_km
           long, and tell how it went from its own heart rate and splits, without
           setting it against the plan: only the day is compared with the plan.
         - A null intent means the day isn't judged yet, and an intent that says

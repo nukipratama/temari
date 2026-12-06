@@ -170,7 +170,7 @@ class RunQuestionNarrator
             new TrainingLoadTool($activity->user, $asOf, $this->trainingLoad),
             new RecentBaselineTool($activity->user, $asOf, $this->baseline, $activity->id),
             new TrainingPacesTool($activity->user, $asOf, $this->vdotEstimator, $this->trainingPaceCalculator),
-            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->trainingPaceCalculator),
+            new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->trainingPaceCalculator, $activity->id),
         ];
 
         if ($activity->ingest_state !== IngestState::Detailed) {
