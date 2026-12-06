@@ -264,3 +264,36 @@ it('skips rows that carry no distance or time when reading the run', function ()
 
     expect(array_column(PacingReview::compare($plan, $summary), 'actual_sec'))->toBe([290, 310]);
 });
+
+it('counts a km as reached within 50 m of its end and takes the run\'s time at its last point', function (int $lastRowM, int $cells, int $lastActualSec): void {
+    $user = User::factory()->create();
+    reviewRaceOn($user);
+    $detail = reviewRun($user, 8_000 + $lastRowM + 1_000, [
+        'per_km' => [...reviewKmRows([300, 300, 300, 300, 300, 300, 300, 300]), ['km' => 9, 'pace' => '5:00', 'elapsed_sec' => 300, 'distance_m' => 1000]],
+        'partial_split' => ['distance_m' => $lastRowM, 'pace' => '5:00'],
+    ]);
+
+    $review = PacingReview::for($user, $detail);
+
+    expect(count($review['splits'] ?? []))->toBe($cells)
+        ->and(data_get($review, 'splits.'.($cells - 1).'.actual_sec'))->toBe($lastActualSec);
+})->with([
+    'a km short by 49 m' => [951, 10, 285],
+    'a km short by 50 m' => [950, 10, 285],
+    'a km short by 51 m' => [949, 9, 300],
+]);
+
+it('counts the plan\'s partial km as reached within 50 m of its end', function (int $partialM, int $cells): void {
+    $user = User::factory()->create();
+    reviewRaceOn($user, ['distance_m' => 10_300, 'goal_time_sec' => 3_090]);
+    $detail = reviewRun($user, 10_000 + $partialM, [
+        'per_km' => reviewKmRows(REVIEW_TEN_K_RAN),
+        'partial_split' => ['distance_m' => $partialM, 'pace' => '5:00'],
+    ]);
+
+    expect(count(PacingReview::for($user, $detail)['splits'] ?? []))->toBe($cells);
+})->with([
+    'short by 49 m' => [251, 11],
+    'short by 50 m' => [250, 11],
+    'short by 51 m' => [249, 10],
+]);

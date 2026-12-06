@@ -19,6 +19,9 @@ use App\Support\Numeric;
  */
 final class PacingReview
 {
+    /** A run this close to a planned km's end counts as having reached it. */
+    private const int BOUNDARY_SLACK_M = 50;
+
     /**
      * The plan's position and each km it completed, or null when the run is not
      * a race or trial day's run within the distance tolerance, or has no splits.
@@ -100,7 +103,8 @@ final class PacingReview
 
     /**
      * Seconds from the run's start to a distance, interpolated within the split
-     * it falls in, or null when the run stops short of it.
+     * it falls in, the run's whole time when it stops within the slack short of
+     * it, or null when it stops further short.
      *
      * @param  list<array<string, mixed>>  $rows
      */
@@ -121,6 +125,6 @@ final class PacingReview
             $elapsed += $time;
         }
 
-        return null;
+        return $coveredM >= $boundaryM - self::BOUNDARY_SLACK_M ? $elapsed : null;
     }
 }
