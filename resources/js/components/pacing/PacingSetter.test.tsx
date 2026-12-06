@@ -119,6 +119,34 @@ describe('PacingSetter', () => {
         expect(router.patch).not.toHaveBeenCalled();
     });
 
+    it('returns focus to the slider once cancel or a settled save removes the buttons', () => {
+        renderSetter();
+
+        fireEvent.change(slider(), { target: { value: '4' } });
+        screen.getByRole('button', { name: 'cancel' }).focus();
+        fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+
+        expect(slider()).toHaveFocus();
+
+        fireEvent.change(slider(), { target: { value: '2' } });
+        screen.getByRole('button', { name: 'save' }).focus();
+        pressSave();
+        act(() => {
+            patchOptions().onSuccess();
+            patchOptions().onFinish();
+        });
+
+        expect(slider()).toHaveFocus();
+
+        vi.mocked(router.patch).mockReset();
+        fireEvent.change(slider(), { target: { value: '3' } });
+        screen.getByRole('button', { name: 'save' }).focus();
+        pressSave();
+        act(() => patchOptions().onError({ position: 'refused' }));
+
+        expect(slider()).toHaveFocus();
+    });
+
     it('disables both buttons while a save is in flight', () => {
         renderSetter();
 

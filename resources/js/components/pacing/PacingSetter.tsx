@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import type { SplitsByPosition } from '@/types/inertia';
 
@@ -34,6 +34,7 @@ export default function PacingSetter({
     className,
 }: Readonly<PacingSetterProps>) {
     const inputId = useId();
+    const sliderRef = useRef<HTMLInputElement>(null);
     const [draft, setDraft] = useState<number | null>(null);
     const [saved, setSaved] = useState(position);
     const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,11 @@ export default function PacingSetter({
     const changed = draft !== null && draft !== position;
     const splits = byPosition[String(shown)] ?? [];
 
+    const returnToSlider = () => {
+        setDraft(null);
+        sliderRef.current?.focus();
+    };
+
     const save = () => {
         setSaving(true);
         router.patch(
@@ -56,11 +62,11 @@ export default function PacingSetter({
                 only,
                 onSuccess: () => {
                     setError(null);
-                    setDraft(null);
+                    returnToSlider();
                 },
                 onError: (errors) => {
                     setError(Object.values(errors)[0] ?? null);
-                    setDraft(null);
+                    returnToSlider();
                 },
                 onFinish: () => setSaving(false),
             },
@@ -69,7 +75,7 @@ export default function PacingSetter({
 
     const cancel = () => {
         setError(null);
-        setDraft(null);
+        returnToSlider();
     };
 
     return (
@@ -108,6 +114,7 @@ export default function PacingSetter({
                 </div>
                 <input
                     id={inputId}
+                    ref={sliderRef}
                     type="range"
                     aria-label="pacing"
                     min={-PACING_MAX_POSITION}
