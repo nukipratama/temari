@@ -1,0 +1,64 @@
+name: Release · Publish version
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'minor for a milestone, patch for a fix-only release, major for the v1.0.0 launch'
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Publish releases from main, not ${GITHUB_REF}."
+          exit 1
+
+      - name: Compute the next version
+        id: version
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
+          IFS=. read -r major minor patch <<< "${latest:-v0.0.0}"
+          major=${major#v}
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "::error::Unknown bump '$BUMP'."; exit 1 ;;
+          esac
+          next="v${major}.${minor}.${patch}"
+          echo "latest=${latest}" >> "$GITHUB_OUTPUT"
+          echo "next=${next}" >> "$GITHUB_OUTPUT"
+          echo "Publishing ${next} (previous: ${latest:-none})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the release
+        env:
+          LATEST: ${{ steps.version.outputs.latest }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NEXT" --generate-notes --latest)
+          if [ -n "$LATEST" ]; then
+            args+=(--notes-start-tag "$LATEST")
+          fi
+          gh release create "$NEXT" "${args[@]}"
