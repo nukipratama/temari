@@ -17,7 +17,7 @@ export default function PacingSplitStrip({
         <ol
             aria-label="target pace per km"
             className={cn(
-                'grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-1 gap-y-2',
+                'grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-x-1 gap-y-2',
                 className,
             )}
         >
@@ -34,7 +34,10 @@ export default function PacingSplitStrip({
                         aria-label={`km ${end}, ${formatPace(split.pace_sec_per_km)}/km`}
                         className="flex flex-col items-center"
                     >
-                        <span className="flex h-8 w-full items-end" aria-hidden>
+                        <span
+                            className="flex h-12 w-full items-end"
+                            aria-hidden
+                        >
                             <span
                                 className="w-full rounded-t-xs bg-ember transition-[height] duration-150 motion-reduce:transition-none"
                                 style={{ height: `${height}%` }}
