@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { SplitsByPosition } from '@/types/inertia';
 
@@ -39,6 +39,13 @@ export default function PacingSetter({
     const [saved, setSaved] = useState(position);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const refocusAfterSaveRef = useRef(false);
+    useEffect(() => {
+        if (!saving && refocusAfterSaveRef.current) {
+            refocusAfterSaveRef.current = false;
+            sliderRef.current?.focus();
+        }
+    }, [saving]);
     if (saved !== position) {
         setSaved(position);
         setDraft(null);
@@ -62,13 +69,16 @@ export default function PacingSetter({
                 only,
                 onSuccess: () => {
                     setError(null);
-                    returnToSlider();
+                    setDraft(null);
                 },
                 onError: (errors) => {
                     setError(Object.values(errors)[0] ?? null);
-                    returnToSlider();
+                    setDraft(null);
                 },
-                onFinish: () => setSaving(false),
+                onFinish: () => {
+                    refocusAfterSaveRef.current = true;
+                    setSaving(false);
+                },
             },
         );
     };
@@ -122,6 +132,7 @@ export default function PacingSetter({
                     step={1}
                     value={shown}
                     aria-valuetext={pacingValueText(shown)}
+                    disabled={saving}
                     onChange={(event) => setDraft(Number(event.target.value))}
                     className="effort-range absolute inset-0 w-full"
                 />

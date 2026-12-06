@@ -142,12 +142,15 @@ describe('PacingSetter', () => {
         fireEvent.change(slider(), { target: { value: '3' } });
         screen.getByRole('button', { name: 'save' }).focus();
         pressSave();
-        act(() => patchOptions().onError({ position: 'refused' }));
+        act(() => {
+            patchOptions().onError({ position: 'refused' });
+            patchOptions().onFinish();
+        });
 
         expect(slider()).toHaveFocus();
     });
 
-    it('disables both buttons while a save is in flight', () => {
+    it('locks the slider and both buttons while a save is in flight', () => {
         renderSetter();
 
         fireEvent.change(slider(), { target: { value: '2' } });
@@ -155,6 +158,7 @@ describe('PacingSetter', () => {
 
         expect(screen.getByRole('button', { name: 'saving…' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'cancel' })).toBeDisabled();
+        expect(slider()).toBeDisabled();
 
         act(() => patchOptions().onFinish());
 
