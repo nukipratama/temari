@@ -129,6 +129,17 @@ describe('PacingSetter', () => {
         expect(slider()).toHaveValue('-1');
     });
 
+    it('returns to the saved position when a save lands without moving it', () => {
+        renderSetter();
+
+        fireEvent.change(slider(), { target: { value: '2' } });
+        fireEvent.pointerUp(slider());
+        act(() => patchOptions().onSuccess());
+
+        expect(slider()).toHaveValue('-1');
+        expect(screen.getByText('−0.5%')).toBeInTheDocument();
+    });
+
     it('moves to a new saved position when the server sends one', () => {
         const { rerender } = renderSetter();
 

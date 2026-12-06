@@ -33,17 +33,18 @@ export default function PacingSetter({
     className,
 }: Readonly<PacingSetterProps>) {
     const inputId = useId();
-    const [draft, setDraft] = useState(position);
+    const [draft, setDraft] = useState<number | null>(null);
     const [saved, setSaved] = useState(position);
     const [error, setError] = useState<string | null>(null);
     if (saved !== position) {
         setSaved(position);
-        setDraft(position);
+        setDraft(null);
     }
-    const splits = byPosition[String(draft)] ?? [];
+    const shown = draft ?? position;
+    const splits = byPosition[String(shown)] ?? [];
 
     const commit = () => {
-        if (draft === position) {
+        if (draft === null || draft === position) {
             return;
         }
         router.patch(
@@ -52,10 +53,13 @@ export default function PacingSetter({
             {
                 preserveScroll: true,
                 only,
-                onSuccess: () => setError(null),
+                onSuccess: () => {
+                    setError(null);
+                    setDraft(null);
+                },
                 onError: (errors) => {
                     setError(Object.values(errors)[0] ?? null);
-                    setDraft(position);
+                    setDraft(null);
                 },
             },
         );
@@ -71,7 +75,7 @@ export default function PacingSetter({
                     htmlFor={inputId}
                     className="font-mono text-sm font-bold text-foreground tabular-nums"
                 >
-                    {spreadLabel(draft)}
+                    {spreadLabel(shown)}
                 </output>
                 <span className="text-label-micro text-text-3" aria-hidden>
                     start faster
@@ -102,8 +106,8 @@ export default function PacingSetter({
                     min={-PACING_MAX_POSITION}
                     max={PACING_MAX_POSITION}
                     step={1}
-                    value={draft}
-                    aria-valuetext={pacingValueText(draft)}
+                    value={shown}
+                    aria-valuetext={pacingValueText(shown)}
                     onChange={(event) => setDraft(Number(event.target.value))}
                     onPointerUp={commit}
                     onKeyUp={commit}
