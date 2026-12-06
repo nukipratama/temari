@@ -89,7 +89,7 @@ export default function PacingSetter({
                             className={cn(
                                 'relative w-0.5 rounded-full',
                                 tick === 0
-                                    ? 'h-3 bg-text-3'
+                                    ? 'h-3 bg-foreground'
                                     : 'h-1.5 bg-border-strong',
                             )}
                         />
