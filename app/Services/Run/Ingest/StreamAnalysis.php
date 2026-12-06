@@ -215,7 +215,7 @@ class StreamAnalysis
      * @param  list<float>  $seconds
      * @return list<float>
      */
-    private static function intervals(array $seconds): array
+    public static function intervals(array $seconds): array
     {
         $intervals = [];
         for ($i = 1, $n = count($seconds); $i < $n; $i++) {
@@ -275,7 +275,7 @@ class StreamAnalysis
      * @param  list<float|int>  $distance
      * @return array{time: list<float>, segmentDist: list<float>}|null
      */
-    private static function effortSeries(array $seconds, array $intervals, array $velocity, array $distance): ?array
+    public static function effortSeries(array $seconds, array $intervals, array $velocity, array $distance): ?array
     {
         $n = count($seconds);
         if ($n < 2 || count($velocity) < $n) {

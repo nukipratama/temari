@@ -94,6 +94,18 @@ it('measures a block at its exact length, not a shorter window', function (): vo
     expect((int) round($blocks[0]['seconds'] / $blocks[0]['km']))->toBe(346);
 });
 
+it('credits a stretch only the distance the watch recorded across a pause', function (): void {
+    // 5 min at 5:30/km, a 300 s pause the watch records no samples for, then 10 min easy at 7:10/km.
+    // velocity_smooth still reads 5:30/km on the sample before the pause.
+    $time = [...range(0, 299), ...range(600, 1200)];
+    $velocity = array_map(fn (int $t): float => $t < 600 ? 1000 / 330 : 1000 / 430, $time);
+    $distance = array_map(fn (int $t): float => $t < 600 ? $t * 1000 / 330 : 299 * 1000 / 330 + ($t - 600) * 1000 / 430, $time);
+
+    $blocks = nonNull(WorkBlocks::fromStream(['time' => ['data' => $time], 'velocity_smooth' => ['data' => $velocity], 'distance' => ['data' => $distance]], [600]));
+
+    expect((int) round($blocks[0]['seconds'] / $blocks[0]['km']))->toBe(430);
+});
+
 it('finds nothing when the recording cannot hold every block', function (): void {
     expect(WorkBlocks::fromStream(paceStream([[900, 330]]), [600, 600]))->toBeNull()
         ->and(WorkBlocks::fromStream([], [600]))->toBeNull();
