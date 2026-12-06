@@ -25,7 +25,7 @@ On race day `PlanPageAssembler` and `CurrentWeekPlanBuilder` pass the race's `go
 ## Rationale
 
 - **Race day is the attempt at the goal.** The athlete chose the time; the plan's job in the weeks before is to prescribe what fitness supports, which it still does. On the day itself, a pace the athlete did not choose would be overridden in the first km. **Product choice.**
-- **One number on race day.** The block, its splits and the watch agree, and race day is graded against the goal it showed.
+- **One number on race day.** The block, its splits and the watch agree.
 
 ## Consequences
 

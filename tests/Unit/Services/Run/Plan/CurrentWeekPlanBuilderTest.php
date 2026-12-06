@@ -260,7 +260,37 @@ it('never prices an old race day at a newer race goal\'s time', function (): voi
     $raceDay = weekPlanDay($result['days'], $weekStart->copy()->addDay()->toDateString());
     expect($raceDay['session_type'])->toBe('race')
         ->and($raceDay)->toHaveKey('segments.0.pace_sec_per_km')
-        ->and(data_get($raceDay, 'segments.0.pace_sec_per_km'))->toBeNull();
+        ->and(data_get($raceDay, 'segments.0.pace_sec_per_km'))->toBeNull()
+        ->and($raceDay)->toHaveKey('pacing')
+        ->and($raceDay['pacing'])->toBeNull();
+
+    Carbon::setTestNow();
+});
+
+it('paces this week\'s race day over the goal time at the race\'s own position, on Home as on Plan', function (): void {
+    Carbon::setTestNow('2026-08-12'); // a Wednesday
+    $user = User::factory()->create();
+    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
+    seedWeekOfSessions($user, $weekStart, PlanPhase::Taper);
+    $raceDate = $weekStart->copy()->addDays(5)->toDateString();
+    PlannedSession::query()->where('user_id', $user->id)->where('date', $raceDate)->update([
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+    RaceGoal::factory()->for($user)->create([
+        'race_date' => $raceDate,
+        'distance_m' => 10_000,
+        'goal_time_sec' => 3_000,
+        'pacing_position' => 4,
+    ]);
+
+    $homeDay = weekPlanDay(weekPlanHome($user)['days'], $raceDate);
+    $planDay = weekPlanDaysByDate(weekPlanPlanDays(app(PlanPageAssembler::class), $user))[$raceDate];
+
+    expect(data_get($homeDay, 'pacing.position'))->toBe(4)
+        ->and(array_sum(array_column(arrayOf(data_get($homeDay, 'pacing.splits')), 'time_sec')))->toBe(3_000)
+        ->and(data_get($homeDay, 'segments.0.pace_sec_per_km'))->toBe(300)
+        ->and($planDay['pacing'])->toBe($homeDay['pacing']);
 
     Carbon::setTestNow();
 });
