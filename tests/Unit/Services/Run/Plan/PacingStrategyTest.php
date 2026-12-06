@@ -23,6 +23,11 @@ it('runs an even strategy at the same pace every km', function (): void {
     expect(pacingTimes(10_000, 3660, 0))->toBe(array_fill(0, 10, 366));
 });
 
+it('starts a new plan one step slower than even', function (): void {
+    expect(PacingStrategy::DEFAULT_POSITION)->toBe(-1)
+        ->and(pacingTimes(10_000, 3_660, PacingStrategy::DEFAULT_POSITION))->toBe([368, 367, 367, 367, 366, 366, 365, 365, 365, 364]);
+});
+
 it('sums to the target time exactly', function (int $distanceM, int $targetSec): void {
     foreach (range(-PacingStrategy::MAX_POSITION, PacingStrategy::MAX_POSITION) as $position) {
         expect(array_sum(pacingTimes($distanceM, $targetSec, $position)))->toBe($targetSec);

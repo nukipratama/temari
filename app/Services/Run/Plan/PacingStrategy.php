@@ -17,7 +17,7 @@ final class PacingStrategy
 
     public const int MAX_POSITION = 6;
 
-    public const int DEFAULT_POSITION = 0;
+    public const int DEFAULT_POSITION = -1;
 
     public const float WINDOW_PERCENT = 2.0;
 

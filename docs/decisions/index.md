@@ -141,7 +141,7 @@ _Plan_
 - [[zones-without-a-measured-max-are-estimates]] — default and observed heart-rate zones are labelled estimated, heart-rate verdicts on them are marked a rough read, and no age is collected
 - [[the-season-has-no-narrated-read]] — the season's "Temari's take" is removed with no replacement; no plan regeneration bills an LLM call, and the stored takes and their flags are deleted
 - [[season-goal-targets-follow-the-plan]] — the sessions, quality and rest-day season goals target 80% of the season's planned rows, recounted on every regeneration and at settle, and a kind the plan never schedules has no goal *(supersedes the stable-checklist rule in [[gamification]] for those three goals)*
-- [[race-pacing-ramps-within-three-percent-of-even]] — a race or trial pacing strategy is one slider from a 3% negative to a 3% positive split in 0.5% steps, starting at even; pace ramps linearly, the km splits sum to the target, and each km's watch window is its target ±2%
+- [[race-pacing-ramps-within-three-percent-of-even]] — a race or trial pacing strategy is one slider from a 3% negative to a 3% positive split in 0.5% steps, starting at a 0.5% negative split; pace ramps linearly, the km splits sum to the target, and each km's watch window is its target ±2%
 
 _Data_
 - [[analytics-db-separate-connection]] — metering on a separate connection that survives migrate:fresh
