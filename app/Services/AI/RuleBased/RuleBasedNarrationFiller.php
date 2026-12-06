@@ -225,7 +225,9 @@ final readonly class RuleBasedNarrationFiller
         }
 
         if ($detail->isTooShortToNarrate()) {
-            return new NarrationContent(null, (DistanceFormatter::kmString($detail->distance) ?? 'A short one').' km, a quick one. Too short to read anything into.', [])->toStored();
+            $km = DistanceFormatter::kmString($detail->distance);
+
+            return new NarrationContent(null, ($km === null ? 'A quick one.' : "{$km} km, a quick one.").' Too short to read anything into.', [])->toStored();
         }
 
         return new NarrationContent(null, $this->postRunSpeechFor($detail, $activityId), RuleBasedRunInsights::claims($detail))->toStored();

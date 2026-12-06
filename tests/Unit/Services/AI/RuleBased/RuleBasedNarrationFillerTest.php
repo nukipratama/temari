@@ -798,3 +798,12 @@ it('writes a run too short to read anything into as a short line with no claims,
         ->and($speech->claims)->toBe([])
         ->and($card)->toBe('a 0.2 km blip, nothing to read into it.');
 });
+
+it('writes a short run with no distance without a dangling km', function (): void {
+    $activity = Activity::factory()->create();
+    ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => null, 'moving_time' => 120]);
+
+    $speech = nonNull(NarrationContent::fromStored(app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::PostRunSpeech, $activity->id))));
+
+    expect($speech->body)->toBe('A quick one. Too short to read anything into.');
+});

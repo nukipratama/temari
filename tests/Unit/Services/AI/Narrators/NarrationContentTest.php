@@ -146,3 +146,8 @@ it('takes bold off a span that holds a number and keeps it on words', function (
         'You took 5:18/km on Nov 29. 15 of 59 sessions overreached, and the **record** counts.',
     ));
 });
+
+it('keeps each bold pair its own when a number sits between two bold words', function (): void {
+    expect(NarrationContent::unboldNumbers('the **record** fell by 5 seconds, **steady** all the way'))
+        ->toBe('the **record** fell by 5 seconds, **steady** all the way');
+});

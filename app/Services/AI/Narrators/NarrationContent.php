@@ -47,7 +47,11 @@ final readonly class NarrationContent
     /** The text with bold taken off every span that holds a number, which carries its own emphasis. */
     public static function unboldNumbers(string $text): string
     {
-        return (string) preg_replace('/\*\*([^*]*\d[^*]*)\*\*/', '$1', $text);
+        return (string) preg_replace_callback(
+            '/\*\*([^*]+)\*\*/',
+            fn (array $match): string => preg_match('/\d/', $match[1]) === 1 ? $match[1] : $match[0],
+            $text,
+        );
     }
 
     public function toStored(): string
