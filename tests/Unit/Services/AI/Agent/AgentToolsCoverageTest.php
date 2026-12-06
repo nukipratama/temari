@@ -1749,7 +1749,7 @@ it('hands race day its pacing plan from its race, at the goal pace', function (?
         'session_type' => SessionType::Race,
         'race_distance_m' => 10_000,
     ]);
-    $race = RaceGoal::factory()->for($user)->create([
+    RaceGoal::factory()->for($user)->create([
         'race_date' => $today->toDateString(),
         'distance_m' => 10_000,
         'goal_time_sec' => 3_660,
@@ -1759,8 +1759,7 @@ it('hands race day its pacing plan from its race, at the goal pace', function (?
 
     $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
 
-    expect($race->goal_time_sec)->toBe(3_660)
-        ->and(data_get($day, 'target_pace_sec'))->toBe(366)
+    expect(data_get($day, 'target_pace_sec'))->toBe(366)
         ->and(data_get($day, 'target_pace_formatted'))->toBe('6:06')
         ->and(data_get($day, 'pacing_plan.strategy'))->toBe($strategy)
         ->and(data_get($day, 'pacing_plan.spread_pct'))->toBe($spread)
