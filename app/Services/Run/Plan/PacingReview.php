@@ -50,7 +50,7 @@ final class PacingReview
     }
 
     /**
-     * Each planned km the run reached the end of, with the seconds it took.
+     * Each planned km the run reached the end of and spent time on, with the seconds it took.
      *
      * @param  list<PlannedSplit>  $plan
      * @return list<ReviewSplit>
@@ -68,6 +68,9 @@ final class PacingReview
                 break;
             }
             $elapsedSec = (int) round($elapsed);
+            if ($elapsedSec === $previousSec) {
+                continue;
+            }
             $review[] = [
                 'km' => $split->km,
                 'distance_m' => $split->distanceM,

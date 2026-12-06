@@ -297,3 +297,10 @@ it('counts the plan\'s partial km as reached within 50 m of its end', function (
     'short by 50 m' => [250, 11],
     'short by 51 m' => [249, 10],
 ]);
+
+it('drops a planned km the slack reaches with no time left to count', function (): void {
+    $plan = PacingStrategy::splits(10_050, 3_015, 0);
+    $summary = StreamSummary::fromArray(['per_km' => reviewKmRows(REVIEW_TEN_K_RAN)]);
+
+    expect(array_column(PacingReview::compare($plan, $summary), 'actual_sec'))->toBe(REVIEW_TEN_K_RAN);
+});
