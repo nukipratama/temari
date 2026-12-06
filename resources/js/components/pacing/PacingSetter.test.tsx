@@ -118,6 +118,17 @@ describe('PacingSetter', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
+    it('returns to the saved position on an error with no message', () => {
+        renderSetter();
+
+        fireEvent.change(slider(), { target: { value: '2' } });
+        fireEvent.pointerUp(slider());
+        act(() => patchOptions().onError({}));
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(slider()).toHaveValue('-1');
+    });
+
     it('moves to a new saved position when the server sends one', () => {
         const { rerender } = renderSetter();
 
