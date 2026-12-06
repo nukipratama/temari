@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Run\Plan;
+
+use InvalidArgumentException;
+
+/**
+ * Spreads a race's target time over its km. A position below zero starts
+ * slower and finishes faster (a negative split), zero runs even, above zero
+ * starts faster. Pace ramps linearly with distance, and each position step
+ * moves the second half's time by {@see self::STEP_PERCENT} of an even half.
+ * See `docs/decisions/race-pacing-ramps-within-three-percent-of-even.md`.
+ */
+final class PacingStrategy
+{
+    public const float STEP_PERCENT = 0.5;
+
+    public const int MAX_POSITION = 6;
+
+    public const int DEFAULT_POSITION = 0;
+
+    public const float WINDOW_PERCENT = 2.0;
+
+    private const int KM_M = 1000;
+
+    /** @return list<PlannedSplit> */
+    public static function splits(int $distanceM, int $targetSec, int $position): array
+    {
+        if ($distanceM <= 0 || $targetSec <= 0 || abs($position) > self::MAX_POSITION) {
+            throw new InvalidArgumentException("No pacing plan for {$distanceM} m in {$targetSec} s at position {$position}.");
+        }
+
+        $tilt = $position * self::STEP_PERCENT / 100;
+        $boundaries = $distanceM > self::KM_M ? range(self::KM_M, $distanceM - 1, self::KM_M) : [];
+        $boundaries[] = $distanceM;
+
+        $times = [];
+        $elapsed = 0;
+        foreach ($boundaries as $boundary) {
+            $next = (int) round($targetSec * self::elapsedShare($boundary / $distanceM, $tilt));
+            $times[] = $next - $elapsed;
+            $elapsed = $next;
+        }
+
+        $times = self::alongTheRamp($times, $distanceM % self::KM_M !== 0, $tilt);
+
+        $splits = [];
+        $start = 0;
+        foreach ($boundaries as $index => $boundary) {
+            $splits[] = new PlannedSplit($index + 1, $boundary - $start, $times[$index]);
+            $start = $boundary;
+        }
+
+        return $splits;
+    }
+
+    /**
+     * The share of the target time spent by a fraction of the distance, when
+     * pace runs linearly from `1 - tilt` to `1 + tilt` times the even pace.
+     */
+    private static function elapsedShare(float $fraction, float $tilt): float
+    {
+        return $fraction * (1 - $tilt * (1 - $fraction));
+    }
+
+    /**
+     * Rounding each km to a whole second can step pace against a gentle ramp
+     * (367, 366, 367), so the full km are sorted the way the ramp runs.
+     *
+     * @param  list<int>  $times
+     * @return list<int>
+     */
+    private static function alongTheRamp(array $times, bool $endsWithPartialKm, float $tilt): array
+    {
+        if ($tilt === 0.0 || count($times) < 2) {
+            return $times;
+        }
+
+        $partial = $endsWithPartialKm ? [array_pop($times)] : [];
+        if ($tilt > 0) {
+            sort($times);
+        } else {
+            rsort($times);
+        }
+
+        return [...$times, ...$partial];
+    }
+}

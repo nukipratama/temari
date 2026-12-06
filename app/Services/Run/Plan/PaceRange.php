@@ -48,6 +48,11 @@ final readonly class PaceRange
         return new self((int) round($target * (1 - SessionIntentJudge::EXCESSIVE_FRACTION)), $target + SessionIntentJudge::PACE_TOLERANCE_SEC);
     }
 
+    public static function around(int $targetSecPerKm, float $percent): self
+    {
+        return new self((int) round($targetSecPerKm * (1 - $percent / 100)), (int) round($targetSecPerKm * (1 + $percent / 100)));
+    }
+
     /** @return array{fast_sec_per_km: int, slow_sec_per_km: int} */
     public function toArray(): array
     {

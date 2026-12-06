@@ -42,3 +42,7 @@ it('has no window without a target pace, or for easy running without the athlete
         ->and(PaceRange::forSegment(paceRangeSegment(PaceBand::Easy, 432), false, null, 452))->toBeNull()
         ->and(PaceRange::forSegment(paceRangeSegment(PaceBand::Easy, 432), false, 393, null))->toBeNull();
 });
+
+it('centres a window on a target pace', function (): void {
+    expect(PaceRange::around(366, 2.0)->toArray())->toBe(['fast_sec_per_km' => 359, 'slow_sec_per_km' => 373]);
+});
