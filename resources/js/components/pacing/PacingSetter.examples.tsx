@@ -18,7 +18,7 @@ function Setter({ position }: Readonly<{ position: number }>) {
 export default {
     name: 'PacingSetter',
     description:
-        "Setter A: a slider from start slower through even to start faster in 0.5% steps, labelled with the spread, over the halves and every km's target pace. Dragging previews the server's splits for each position; the position saves when the drag ends.",
+        "Setter A: a slider from start slower through even to start faster in 0.5% steps, labelled with the spread, over the halves and every km's target pace. Dragging previews the server's splits for each position; save and cancel appear off the saved position, and nothing saves until save is pressed.",
     usage: `<PacingSetter position={pacing.position} byPosition={pacing.by_position} url={\`/race/\${race.id}/pacing\`} only={['pacing', 'flash']} />`,
     states: [
         {

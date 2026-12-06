@@ -6,6 +6,7 @@ import type { SplitsByPosition } from '@/types/inertia';
 import { PacingHalves } from '@/components/pacing/PacingSplits';
 import PacingSplitStrip from '@/components/pacing/PacingSplitStrip';
 import FieldError from '@/components/ui/FieldError';
+import PillButton from '@/components/ui/PillButton';
 import { cn } from '@/lib/cn';
 import { PACING_POSITIONS, pacingValueText, spreadLabel } from '@/lib/pacing';
 import { PACING_MAX_POSITION } from '@/types/generated';
@@ -23,7 +24,7 @@ interface PacingSetterProps {
 /**
  * Setter A: a slider from start slower through even to start faster, its
  * spread and halves, and every km's target pace, previewed from the server's
- * splits while dragging and saved once the drag ends.
+ * splits while dragging, saved only when the athlete presses save.
  */
 export default function PacingSetter({
     position,
@@ -36,17 +37,17 @@ export default function PacingSetter({
     const [draft, setDraft] = useState<number | null>(null);
     const [saved, setSaved] = useState(position);
     const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
     if (saved !== position) {
         setSaved(position);
         setDraft(null);
     }
     const shown = draft ?? position;
+    const changed = draft !== null && draft !== position;
     const splits = byPosition[String(shown)] ?? [];
 
-    const commit = () => {
-        if (draft === null || draft === position) {
-            return;
-        }
+    const save = () => {
+        setSaving(true);
         router.patch(
             url,
             { position: draft },
@@ -61,8 +62,14 @@ export default function PacingSetter({
                     setError(Object.values(errors)[0] ?? null);
                     setDraft(null);
                 },
+                onFinish: () => setSaving(false),
             },
         );
+    };
+
+    const cancel = () => {
+        setError(null);
+        setDraft(null);
     };
 
     return (
@@ -109,13 +116,33 @@ export default function PacingSetter({
                     value={shown}
                     aria-valuetext={pacingValueText(shown)}
                     onChange={(event) => setDraft(Number(event.target.value))}
-                    onPointerUp={commit}
-                    onKeyUp={commit}
                     className="effort-range absolute inset-0 w-full"
                 />
             </div>
             <PacingHalves splits={splits} className="mt-2" />
             <PacingSplitStrip splits={splits} className="mt-3" />
+            {changed && (
+                <div className="mt-3 flex justify-end gap-2">
+                    <PillButton
+                        type="button"
+                        tone="outline"
+                        size="sm"
+                        disabled={saving}
+                        onClick={cancel}
+                    >
+                        cancel
+                    </PillButton>
+                    <PillButton
+                        type="button"
+                        tone="horizon"
+                        size="sm"
+                        disabled={saving}
+                        onClick={save}
+                    >
+                        {saving ? 'saving…' : 'save'}
+                    </PillButton>
+                </div>
+            )}
             <FieldError message={error} />
         </div>
     );

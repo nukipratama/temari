@@ -22,9 +22,14 @@ function slider(): HTMLElement {
     return screen.getByRole('slider', { name: 'pacing' });
 }
 
+function pressSave(): void {
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+}
+
 function patchOptions(): {
     onSuccess: () => void;
     onError: (errors: Record<string, string>) => void;
+    onFinish: () => void;
 } {
     return defined(vi.mocked(router.patch).mock.calls[0])[2] as never;
 }
@@ -51,7 +56,7 @@ describe('PacingSetter', () => {
         ).toBeInTheDocument();
     });
 
-    it('previews each position while dragging and saves once the drag ends', () => {
+    it('previews each position while dragging and saves only when save is pressed', () => {
         renderSetter();
 
         fireEvent.change(slider(), { target: { value: '3' } });
@@ -61,9 +66,11 @@ describe('PacingSetter', () => {
         expect(
             screen.getByRole('listitem', { name: 'km 1, 6:01/km' }),
         ).toBeInTheDocument();
+        fireEvent.pointerUp(slider());
+        fireEvent.keyUp(slider(), { key: 'ArrowRight' });
         expect(router.patch).not.toHaveBeenCalled();
 
-        fireEvent.pointerUp(slider());
+        pressSave();
 
         expect(router.patch).toHaveBeenCalledWith(
             '/race/7/pacing',
@@ -75,33 +82,62 @@ describe('PacingSetter', () => {
         );
     });
 
-    it('saves a keyboard step when the key comes up', () => {
+    it('shows save and cancel only while the slider is off the saved position', () => {
         renderSetter();
+
+        expect(
+            screen.queryByRole('button', { name: 'save' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'cancel' }),
+        ).not.toBeInTheDocument();
 
         fireEvent.change(slider(), { target: { value: '0' } });
-        fireEvent.keyUp(slider(), { key: 'ArrowRight' });
 
         expect(screen.getByText('even')).toBeInTheDocument();
-        expect(router.patch).toHaveBeenCalledWith(
-            '/race/7/pacing',
-            { position: 0 },
-            expect.anything(),
-        );
+        expect(
+            screen.getByRole('button', { name: 'cancel' }),
+        ).toBeInTheDocument();
+
+        fireEvent.change(slider(), { target: { value: '-1' } });
+
+        expect(
+            screen.queryByRole('button', { name: 'save' }),
+        ).not.toBeInTheDocument();
     });
 
-    it('saves nothing when the drag ends where it started', () => {
+    it('returns to the saved position on cancel without saving', () => {
         renderSetter();
 
-        fireEvent.pointerUp(slider());
+        fireEvent.change(slider(), { target: { value: '4' } });
+        fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
 
+        expect(slider()).toHaveValue('-1');
+        expect(
+            screen.queryByRole('button', { name: 'save' }),
+        ).not.toBeInTheDocument();
         expect(router.patch).not.toHaveBeenCalled();
+    });
+
+    it('disables both buttons while a save is in flight', () => {
+        renderSetter();
+
+        fireEvent.change(slider(), { target: { value: '2' } });
+        pressSave();
+
+        expect(screen.getByRole('button', { name: 'saving…' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'cancel' })).toBeDisabled();
+
+        act(() => patchOptions().onFinish());
+
+        expect(screen.getByRole('button', { name: 'save' })).toBeEnabled();
     });
 
     it("shows the server's refusal and returns to the saved position, clearing it once a save lands", () => {
         renderSetter();
 
         fireEvent.change(slider(), { target: { value: '2' } });
-        fireEvent.pointerUp(slider());
+        pressSave();
         act(() =>
             patchOptions().onError({
                 position: 'This race is over, so its pacing is fixed.',
@@ -122,7 +158,7 @@ describe('PacingSetter', () => {
         renderSetter();
 
         fireEvent.change(slider(), { target: { value: '2' } });
-        fireEvent.pointerUp(slider());
+        pressSave();
         act(() => patchOptions().onError({}));
 
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -133,7 +169,7 @@ describe('PacingSetter', () => {
         renderSetter();
 
         fireEvent.change(slider(), { target: { value: '2' } });
-        fireEvent.pointerUp(slider());
+        pressSave();
         act(() => patchOptions().onSuccess());
 
         expect(slider()).toHaveValue('-1');

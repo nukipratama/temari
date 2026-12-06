@@ -366,7 +366,7 @@ describe('DayHeadline and DayDetail', () => {
 
         const slider = screen.getByRole('slider', { name: 'pacing' });
         fireEvent.change(slider, { target: { value: '2' } });
-        fireEvent.pointerUp(slider);
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
         expect(router.patch).toHaveBeenCalledWith(
             '/plan/sessions/9/pacing',
