@@ -454,6 +454,25 @@ it('holds todays advisory clamp while a demanding run awaits hydration, then app
         ->and($stored->refresh()->pinned)->toBeFalse();
 });
 
+it('gives a race day the athlete has already run no advice to step down', function (): void {
+    $user = assemblerAthlete();
+    PlannedSession::factory()->for($user)->create([
+        'date' => Carbon::today()->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+        'pinned' => true,
+    ]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => Carbon::today()->setHour(6),
+        'distance' => 2_000,
+    ]);
+
+    $day = assemblerCurrentDays(planPageAssembler(), $user)[0];
+
+    expect($day['session_type'])->toBe('race')
+        ->and($day['advice_note'])->toBeNull();
+});
+
 it('reports the baseline session count the plan is built on', function (): void {
     expect(planPageAssembler()->sessionsPerWeek(assemblerAthlete(), Carbon::today()))->toBeGreaterThan(0);
 });
