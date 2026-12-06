@@ -50,7 +50,7 @@ final class PacingReview
     }
 
     /**
-     * Each planned km the run reached the end of and spent time on, with the seconds it took.
+     * Each planned km the run reached the end of and spent time on, with the seconds it took, scaled to the km's full length when reached through the slack.
      *
      * @param  list<PlannedSplit>  $plan
      * @return list<ReviewSplit>
@@ -60,13 +60,20 @@ final class PacingReview
         $rows = RunDistanceTimes::splitRows($summary);
         $review = [];
         $boundaryM = 0;
+        $previous = 0.0;
         $previousSec = 0;
         foreach ($plan as $split) {
+            $startM = $boundaryM;
             $boundaryM += $split->distanceM;
-            $elapsed = self::elapsedAt($rows, $boundaryM);
-            if ($elapsed === null) {
+            $reached = self::reachedAt($rows, $boundaryM);
+            if ($reached === null) {
                 break;
             }
+            [$runSec, $reachedM] = $reached;
+            if ($reachedM <= $startM) {
+                continue;
+            }
+            $elapsed = $previous + ($runSec - $previous) * $split->distanceM / ($reachedM - $startM);
             $elapsedSec = (int) round($elapsed);
             if ($elapsedSec === $previousSec) {
                 continue;
@@ -77,6 +84,7 @@ final class PacingReview
                 'planned_sec' => $split->timeSec,
                 'actual_sec' => $elapsedSec - $previousSec,
             ];
+            $previous = $elapsed;
             $previousSec = $elapsedSec;
         }
 
@@ -105,13 +113,12 @@ final class PacingReview
     }
 
     /**
-     * Seconds from the run's start to a distance, interpolated within the split
-     * it falls in, the run's whole time when it stops within the slack short of
-     * it, or null when it stops further short.
+     * Seconds from the run's start to a distance and the metres reached: the distance itself, interpolated within the split it falls in, or the run's whole time and length when it stops within the slack short of it; null when it stops further short.
      *
      * @param  list<array<string, mixed>>  $rows
+     * @return array{0: float, 1: float}|null
      */
-    private static function elapsedAt(array $rows, int $boundaryM): ?float
+    private static function reachedAt(array $rows, int $boundaryM): ?array
     {
         $coveredM = 0.0;
         $elapsed = 0.0;
@@ -122,12 +129,12 @@ final class PacingReview
                 continue;
             }
             if ($coveredM + $distance >= $boundaryM) {
-                return $elapsed + $time * (($boundaryM - $coveredM) / $distance);
+                return [$elapsed + $time * (($boundaryM - $coveredM) / $distance), (float) $boundaryM];
             }
             $coveredM += $distance;
             $elapsed += $time;
         }
 
-        return $coveredM >= $boundaryM - self::BOUNDARY_SLACK_M ? $elapsed : null;
+        return $coveredM >= $boundaryM - self::BOUNDARY_SLACK_M ? [$elapsed, $coveredM] : null;
     }
 }

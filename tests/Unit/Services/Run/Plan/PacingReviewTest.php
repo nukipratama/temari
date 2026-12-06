@@ -265,7 +265,7 @@ it('skips rows that carry no distance or time when reading the run', function ()
     expect(array_column(PacingReview::compare($plan, $summary), 'actual_sec'))->toBe([290, 310]);
 });
 
-it('counts a km as reached within 50 m of its end and takes the run\'s time at its last point', function (int $lastRowM, int $cells, int $lastActualSec): void {
+it('counts a km as reached within 50 m of its end, scaled to its full length at the pace run', function (int $lastRowM, int $cells, int $lastActualSec): void {
     $user = User::factory()->create();
     reviewRaceOn($user);
     $detail = reviewRun($user, 8_000 + $lastRowM + 1_000, [
@@ -278,8 +278,8 @@ it('counts a km as reached within 50 m of its end and takes the run\'s time at i
     expect(count($review['splits'] ?? []))->toBe($cells)
         ->and(data_get($review, 'splits.'.($cells - 1).'.actual_sec'))->toBe($lastActualSec);
 })->with([
-    'a km short by 49 m' => [951, 10, 285],
-    'a km short by 50 m' => [950, 10, 285],
+    'a km short by 49 m' => [951, 10, 300],
+    'a km short by 50 m' => [950, 10, 300],
     'a km short by 51 m' => [949, 9, 300],
 ]);
 
@@ -303,4 +303,35 @@ it('drops a planned km the slack reaches with no time left to count', function (
     $summary = StreamSummary::fromArray(['per_km' => reviewKmRows(REVIEW_TEN_K_RAN)]);
 
     expect(array_column(PacingReview::compare($plan, $summary), 'actual_sec'))->toBe(REVIEW_TEN_K_RAN);
+});
+
+it('scales the last km of a 10K recorded as 9,980 m to its full length', function (): void {
+    $plan = PacingStrategy::splits(10_000, 3_000, 0);
+    $summary = StreamSummary::fromArray(['per_km' => [
+        ...reviewKmRows(array_slice(REVIEW_TEN_K_RAN, 0, 9)),
+        ['km' => 10, 'pace' => '4:54', 'elapsed_sec' => 288, 'distance_m' => 980],
+    ]]);
+
+    expect(array_column(PacingReview::compare($plan, $summary), 'actual_sec'))
+        ->toBe([...array_slice(REVIEW_TEN_K_RAN, 0, 9), 294]);
+});
+
+it('scales the plan\'s partial km reached within 50 m of its end to its full length', function (): void {
+    $plan = PacingStrategy::splits(10_300, 3_090, 0);
+    $summary = StreamSummary::fromArray([
+        'per_km' => reviewKmRows(REVIEW_TEN_K_RAN),
+        'partial_split' => ['distance_m' => 260, 'pace' => '4:50'],
+    ]);
+
+    expect(data_get(PacingReview::compare($plan, $summary), '10.actual_sec'))->toBe(87);
+});
+
+it('leaves a km the run passed the end of unscaled', function (): void {
+    $plan = PacingStrategy::splits(10_000, 3_000, 0);
+    $summary = StreamSummary::fromArray(['per_km' => [
+        ...reviewKmRows(array_slice(REVIEW_TEN_K_RAN, 0, 9)),
+        ['km' => 10, 'pace' => '5:00', 'elapsed_sec' => 306, 'distance_m' => 1020],
+    ]]);
+
+    expect(data_get(PacingReview::compare($plan, $summary), '9.actual_sec'))->toBe(300);
 });
