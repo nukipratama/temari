@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Livewire\Pulse;
 
+use App\Actions\AI\RecentlyActiveUsers;
 use App\Jobs\AI\AnalyzeBaseJob;
 use App\Livewire\Pulse\Concerns\SumsPulseTotals;
 use App\Models\AI\Analysis;
 use App\Models\AI\TokenUsage;
+use App\Models\WeeklySnapshot;
+use App\Services\AI\AnalysisSubjectMap;
+use App\Services\AI\AnalysisType;
+use App\Services\AI\RecapPeriod;
 use App\Services\AI\NarrationGate;
 use App\Services\AI\AnalysisStatus;
 use Illuminate\Contracts\Support\Renderable;
@@ -32,7 +37,7 @@ class AiPipelineHealth extends Card
 {
     use SumsPulseTotals;
 
-    public function render(NarrationGate $gate): Renderable
+    public function render(NarrationGate $gate, RecentlyActiveUsers $activeUsers): Renderable
     {
         $statusCounts = Analysis::query()
             ->selectRaw('status, COUNT(*) as total')
@@ -54,9 +59,11 @@ class AiPipelineHealth extends Card
         $deadLettered = Analysis::query()->deadLettered()->count();
         $failedJobs = DB::table('failed_jobs')->count();
         $pauseReason = $gate->pauseReason();
+        $parked = $this->parkedCount($activeUsers);
 
         $statusBoxes = [
-            ['label' => 'pending',     'count' => $this->asCount($statusCounts[AnalysisStatus::Pending->value] ?? 0),    'alert' => false],
+            ['label' => 'pending',     'count' => $this->asCount($statusCounts[AnalysisStatus::Pending->value] ?? 0) - $parked, 'alert' => false],
+            ['label' => 'parked',      'count' => $parked,                                                         'alert' => false],
             ['label' => 'in progress', 'count' => $this->asCount($statusCounts[AnalysisStatus::Queued->value] ?? 0) + $this->asCount($statusCounts[AnalysisStatus::Processing->value] ?? 0), 'alert' => false],
             ['label' => 'done',        'count' => $this->asCount($statusCounts[AnalysisStatus::Done->value] ?? 0),        'alert' => false],
             ['label' => 'failed',      'count' => $failed,                                                         'alert' => $failed > 0],
@@ -87,6 +94,32 @@ class AiPipelineHealth extends Card
                 default => 'ok',
             },
         ]);
+    }
+
+    /**
+     * Pending rows the pipeline is waiting on by design: an athlete away from the app, caught up on
+     * their return, or a recap for a week or month that has not closed yet.
+     */
+    private function parkedCount(RecentlyActiveUsers $activeUsers): int
+    {
+        $rows = Analysis::query()
+            ->knownType()
+            ->where('status', AnalysisStatus::Pending)
+            ->get(['id', 'subject_type', 'subject_id', 'analysis_type', 'discriminator']);
+        $owners = AnalysisSubjectMap::ownerIdsForRows($rows);
+        $active = array_flip($activeUsers->ids());
+        $openWeeks = WeeklySnapshot::query()
+            ->whereIn('id', $rows->where('analysis_type', AnalysisType::WeeklyRecap)->pluck('subject_id')->all())
+            ->where('week_ending', '>', RecapPeriod::lastClosedWeekEnding())
+            ->pluck('id')
+            ->flip();
+        $lastClosedMonth = RecapPeriod::lastClosedMonth();
+
+        return $rows->filter(fn (Analysis $row): bool => ! isset($active[$owners[$row->id] ?? 0]) || match ($row->analysis_type) {
+            AnalysisType::WeeklyRecap => $openWeeks->has($row->subject_id),
+            AnalysisType::MonthlyRecap => $row->discriminator > $lastClosedMonth,
+            default => false,
+        })->count();
     }
 
     /**
