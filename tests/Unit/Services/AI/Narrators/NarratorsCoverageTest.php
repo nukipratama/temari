@@ -444,7 +444,7 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
 it('PostRunSpeechNarrator prompt reads the km splits against a pacing plan inside the plan block, never as a grade', function (): void {
     $planBlock = Str::of(narratorPrompt(PostRunSpeechNarrator::class))->squish()->after('THE PLAN:')->before('{plan_verdict}')->toString();
 
-    expect($planBlock)->toContain('When the day carries a pacing_plan, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade.');
+    expect($planBlock)->toContain('When the day carries a pacing_plan, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade and never as faster or slower than planned, which is day_verdict\'s call.');
 });
 
 it('PostRunSpeechNarrator sends a prompt with no em-dash and the decoupling band it reads filled in', function (): void {

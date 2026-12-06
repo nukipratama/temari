@@ -229,7 +229,8 @@ class PostRunSpeechNarrator
         day was judged, day_verdict in your context says how, in words. When
         the day carries a pacing_plan, its km_paces are the targets the athlete
         set for each km: read get_km_splits against them and say plainly whether
-        the run kept the plan's shape, never as a grade.
+        the run kept the plan's shape, never as a grade and never as faster or
+        slower than planned, which is day_verdict's call.
 
         {plan_verdict}
 
