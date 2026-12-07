@@ -126,7 +126,8 @@ class SelfHealer
             + $this->resumeSingleRowType(AnalysisType::BriefingMascotVoice)
             + $this->resumeSingleRowType(AnalysisType::ProfileVoice)
             + $this->resumeSingleRowType(AnalysisType::TrendRead)
-            + $this->resumeSingleRowType(AnalysisType::PlanClampVoice, Carbon::today()->toDateString());
+            + $this->resumeSingleRowType(AnalysisType::PlanClampVoice, Carbon::today()->toDateString())
+            + $this->retirePastClampVoice();
     }
 
     /**
@@ -408,6 +409,26 @@ class SelfHealer
         ));
 
         return $toResume->count();
+    }
+
+    /** The plan reads only today's clamp explanation, so an earlier day's pending row is filled rule-based, for every athlete, since that spends nothing. */
+    private function retirePastClampVoice(): int
+    {
+        $rows = Analysis::query()
+            ->where('analysis_type', AnalysisType::PlanClampVoice)
+            ->where('status', AnalysisStatus::Pending)
+            ->where('discriminator', '<', Carbon::today()->toDateString())
+            ->get(['subject_id', 'discriminator']);
+
+        $rows->each(fn (Analysis $row) => $this->service->requestRuleBased(
+            subjectOrType: AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
+            subjectId: (int) $row->subject_id,
+            type: AnalysisType::PlanClampVoice,
+            reason: AnalysisOrigin::History,
+            discriminator: $row->discriminator,
+        ));
+
+        return $rows->count();
     }
 
     /**

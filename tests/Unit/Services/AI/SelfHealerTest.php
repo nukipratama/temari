@@ -721,8 +721,8 @@ it('re-kicks the earliest stalled single-row block per user with invalidate:fals
     'Failed under budget' => [AnalysisStatus::Failed, 1],
 ]);
 
-it('resumes only today\'s plan clamp voice, never an earlier day\'s', function (): void {
-    $user = User::factory()->create();
+it('retires an earlier day\'s pending plan clamp voice rule-based instead of resuming it', function (bool $active): void {
+    $user = User::factory()->create(['last_seen_at' => $active ? now() : null]);
     Analysis::factory()->create([
         'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
         'subject_id' => $user->id,
@@ -730,8 +730,30 @@ it('resumes only today\'s plan clamp voice, never an earlier day\'s', function (
         'discriminator' => '2026-06-16',
         'status' => AnalysisStatus::Pending,
     ]);
+    $captured = [];
 
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
+    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(1)
+        ->and($captured)->toHaveCount(1)
+        ->and($captured[0]['ruleBased'])->toBeTrue()
+        ->and($captured[0]['reason'] ?? null)->toBe(AnalysisOrigin::History)
+        ->and($captured[0]['subjectOrType'])->toBe(AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE)
+        ->and($captured[0]['subjectId'])->toBe($user->id)
+        ->and($captured[0]['discriminator'])->toBe('2026-06-16');
+})->with(['an active athlete' => true, 'an athlete away from the app' => false]);
+
+it('fills a past day\'s plan clamp voice so it no longer reads as pending', function (): void {
+    $user = User::factory()->create();
+    $row = Analysis::factory()->create([
+        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
+        'subject_id' => $user->id,
+        'analysis_type' => AnalysisType::PlanClampVoice,
+        'discriminator' => '2026-06-16',
+        'status' => AnalysisStatus::Pending,
+    ]);
+
+    app(SelfHealer::class)->run();
+
+    expect(nonNull($row->fresh())->status)->toBe(AnalysisStatus::Done);
 });
 
 it('skips a demo user for the plan clamp voice so the resume net never auto-bills it', function (): void {
