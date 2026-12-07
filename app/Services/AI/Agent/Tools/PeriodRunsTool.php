@@ -58,7 +58,7 @@ abstract class PeriodRunsTool extends NoArgumentTool
             .'(easy/moderate/hard) where known, planned (the session the plan asked for that day, '
             .'session_type plus its grade: done/partial/missed/overreached, skip for a day they '
             .'excused, planned when not graded yet) or null when no plan covered the day, and '
-            .'verdict, the one-line read already written for that run, null until it exists. Call '
+            .'read, the one-line summary already written for that run, null until it exists. Call '
             ."this to tell what actually happened across the {$this->period()}, run by run.";
     }
 
@@ -117,7 +117,7 @@ abstract class PeriodRunsTool extends NoArgumentTool
                         'session_type' => EffectiveSession::settledTypeOf($session)->value,
                         'grade' => $session->status->value,
                     ],
-                    'verdict' => $verdict === null || $verdict->oneline === '' ? null : $verdict->oneline,
+                    'read' => $verdict === null || $verdict->oneline === '' ? null : $verdict->oneline,
                 ];
             })->values()->all(),
         ];

@@ -113,7 +113,7 @@ it('carries the run in quotable forms with the plan session and the verdict of t
         'pace_formatted' => '5:06',
         'avg_hr' => 152,
         'mood' => 'blazing',
-        'verdict' => 'held the pace to the end.',
+        'read' => 'held the pace to the end.',
         'planned' => ['session_type' => 'tempo', 'grade' => 'done'],
     ]);
 });
