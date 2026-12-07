@@ -155,7 +155,14 @@ final readonly class StructuredChatCaller
                     $complaint = ($options->validator)($decoded);
 
                     if ($complaint !== null) {
-                        throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
+                        if (! $options->keepOnSecondRejection) {
+                            throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
+                        }
+
+                        Log::warning('narrator.ai.rejected_output_kept', [
+                            'kind' => $kind,
+                            'complaint' => $complaint,
+                        ]);
                     }
                 }
             }
@@ -211,6 +218,9 @@ final readonly class StructuredChatCaller
             throw new UnavailableException('LLM structured output not an object');
         }
 
+        $keptEmoji = false;
+        $decoded = self::withOneEmoji($decoded, $keptEmoji);
+
         /** @var array<string, mixed> $decoded */
         $missingLabel = $this->missingKeyLabel($decoded, $requiredKeys, $propertySchema);
         if ($missingLabel !== null) {
@@ -218,6 +228,63 @@ final readonly class StructuredChatCaller
         }
 
         return $decoded;
+    }
+
+    private static function withOneEmoji(mixed $value, bool &$kept): mixed
+    {
+        if (is_array($value)) {
+            $capped = [];
+            foreach ($value as $key => $item) {
+                $capped[$key] = self::withOneEmoji($item, $kept);
+            }
+
+            return $capped;
+        }
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $removed = "\u{E000}";
+        $pictograph = '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2B55}\x{2B1B}\x{2B1C}\x{231A}\x{231B}\x{23E9}-\x{23F3}\x{23F8}-\x{23FA}]';
+        $modifiers = '[\x{FE0E}\x{FE0F}\x{1F3FB}-\x{1F3FF}\x{E0020}-\x{E007F}]*';
+        $base = '(?:[\x{1F1E6}-\x{1F1FF}]{2}|'.$pictograph.')';
+        $glyph = $base.$modifiers.'(?:\x{200D}'.$base.$modifiers.')*';
+        $keycap = '[0-9#*]\x{FE0F}?\x{20E3}';
+
+        $marked = preg_replace_callback(
+            "/(?<emoji>{$glyph}|{$keycap})|[\x{FE0E}\x{FE0F}\x{20E3}]/u",
+            static function (array $match) use (&$kept, $removed): string {
+                if (($match['emoji'] ?? '') === '') {
+                    return '';
+                }
+
+                if (! $kept) {
+                    $kept = true;
+
+                    return $match[0];
+                }
+
+                return $removed;
+            },
+            $value,
+        ) ?? $value;
+
+        return preg_replace_callback(
+            "/[ \t]*(?:{$removed}[ \t]*)+/u",
+            static function (array $match) use ($marked): string {
+                [$text, $offset] = $match[0];
+                $next = $marked[$offset + strlen($text)] ?? '';
+
+                if ($offset === 0 || $marked[$offset - 1] === "\n" || $next === '' || str_contains(".,;:!?)\n", $next)) {
+                    return '';
+                }
+
+                return trim($text, " \t") === $text ? '' : ' ';
+            },
+            $marked,
+            flags: PREG_OFFSET_CAPTURE,
+        ) ?? $marked;
     }
 
     /**

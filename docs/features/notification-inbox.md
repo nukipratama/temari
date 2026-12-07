@@ -55,14 +55,13 @@ briefing path records it at 00:01, so a lock screen is the wrong place for it â€
 `notifications_enabled`, which enumerates what it governs, does not name it either. Shared daily-briefing
 side effects (the 00:01 kickoff and hourly catch-up replay) record new clamps and send their
 notifications, before any run that day. The ingest
-listener records no clamp and requests no clamp narration, so fatigue reached after training
+listener records no clamp, so fatigue reached after training
 sends no clamp notification. After a run, a clamp still shown on an uncredited today keeps its
-morning narration or templated explanation; ingest does not regenerate it.
+recorded assessment and the line built from it; ingest does not regenerate it.
 
-The body is the clamp's own explanation, in whichever voice has reached it: the `plan_clamp_voice`
-row once one is `done`, and otherwise the templated note that [[the-clamp-explains-itself]] keeps as
-a permanent floor. The note is what a row usually carries, because the narration is requested moments
-before the notification is queued.
+The body is the clamp's own explanation: the rule-based line that
+[[the-clamp-line-is-rule-based]] builds from the clamp's reason codes, and otherwise the templated note
+that [[the-clamp-explains-itself]] keeps as a permanent floor for a day with no clamp left to explain.
 
 **`race_tomorrow` claims on the race row.** `race:remind` sweeps active race goals whose
 `race_date` is tomorrow ([RaceRemindCommand](../../app/Console/Commands/Run/RaceRemindCommand.php))

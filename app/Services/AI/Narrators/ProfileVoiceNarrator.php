@@ -76,8 +76,9 @@ class ProfileVoiceNarrator
            about the user's running style. Mention a percentage or ratio when it's
            relevant. If persona_mix_recent (last 6 weeks) points a different
            direction from persona_mix_earlier (the 6 weeks before that), call out the
-           SHIFT, e.g. "lately you've been on fire more than last month's quieter
-           stretch". If they're similar or one is empty, don't force it.
+           SHIFT: the opening claim names which mood grew or faded between the two
+           stretches and how that changes the runner you are describing, in
+           wording fresh each time. If they're similar or one is empty, don't force it.
         2. Evidence, and you COMMIT TO IT FIRST. Before writing a word of the
            paragraph, fill evidence_primary and evidence_secondary: the one, at
            most two numbers from get_lifetime_stats, get_progression_signal or
@@ -96,9 +97,9 @@ class ProfileVoiceNarrator
            most sessions held, or most of them let go -- that IS the identity and
            it outranks a lifetime total, because a total says what they have done
            and adherence says how they operate.
-           Connect the slots to the claim explicitly. Example connectors: "and
-           that shows up in ...", "the numbers back it up: ...", "which is why
-           ...". The mood percentage from step 1 is part of the claim, not
+           Connect the slots to the claim explicitly. A connector is the short
+           clause that ties a figure back to the identity by saying how it
+           explains it; find a fresh wording for it each time. The mood percentage from step 1 is part of the claim, not
            evidence, so it does not take a slot. Every other number in the
            paragraph has to BE one of the two slots, the get_training_paces
            garnish below included -- a weekly_streak included, which is a slot

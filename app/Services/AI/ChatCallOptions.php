@@ -23,6 +23,8 @@ use Closure;
  * - `validator` null = the required keys are the whole contract; supplying one
  *   receives the decoded payload and returns null to accept, or the corrective
  *   sentence the model is re-asked with.
+ * - `keepOnSecondRejection` false = a second rejection throws; true = the
+ *   re-asked answer is kept and the rejection logged.
  */
 final readonly class ChatCallOptions
 {
@@ -37,6 +39,7 @@ final readonly class ChatCallOptions
         public ?int $maxSteps = null,
         public ?Closure $validator = null,
         public ?int $deadlineSeconds = null,
+        public bool $keepOnSecondRejection = false,
     ) {
     }
 }

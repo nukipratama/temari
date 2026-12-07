@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AI\RuleBased;
 
 use Illuminate\Support\Collection;
+use App\Actions\Run\Metrics\ResolveRunBaselineAction;
 use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
@@ -19,6 +20,7 @@ use App\Services\AI\AnalysisType;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Metrics\DecimalFormatter;
 use App\Services\Run\Metrics\DistanceFormatter;
+use App\Services\Run\Metrics\RelativeEffort;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Plan\EffectiveSession;
@@ -61,6 +63,7 @@ final readonly class RuleBasedNarrationFiller
 
     public function __construct(
         private TrainingBaseline $trainingBaseline,
+        private ResolveRunBaselineAction $runBaseline,
     ) {
     }
 
@@ -69,7 +72,7 @@ final readonly class RuleBasedNarrationFiller
         $seed = $this->seedFor($row);
 
         return match ($row->analysis_type) {
-            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $seed),
+            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $this->briefingSeed($row->subject_id, $row->discriminator)),
             AnalysisType::PostRunSpeech => $this->postRunSpeech($seed),
             AnalysisType::RunInsight => throw new LogicException('RunInsight is retired and is never narrated.'),
             AnalysisType::WeeklyRecap => $this->weeklyRecap($seed),
@@ -77,7 +80,7 @@ final readonly class RuleBasedNarrationFiller
             AnalysisType::ProfileVoice => $this->profileVoice($seed),
             AnalysisType::MonthlyRecap => $this->monthlyRecap($row->subject_id, $row->discriminator, $seed),
             AnalysisType::TrendRead => $this->trendRead($seed),
-            AnalysisType::PlanClampVoice => $this->planClampVoice($seed),
+            AnalysisType::PlanClampVoice => throw new LogicException('PlanClampVoice is served on read and is never narrated.'),
         };
     }
 
@@ -85,7 +88,12 @@ final readonly class RuleBasedNarrationFiller
     {
         $date = $date->toDateString();
 
-        return $this->postRunBriefingFor($user->id, $date, $user->id + crc32($date));
+        return $this->postRunBriefingFor($user->id, $date, $this->briefingSeed($user->id, $date));
+    }
+
+    private function briefingSeed(int $userId, ?string $date): int
+    {
+        return $date === null ? $userId : $userId + intdiv(Carbon::parse($date, 'UTC')->getTimestamp(), 86_400);
     }
 
     /**
@@ -104,22 +112,6 @@ final readonly class RuleBasedNarrationFiller
         return $row->subject_id + crc32($row->discriminator);
     }
 
-
-    /**
-     * The clamp's templated note is a permanent floor on the card, so this is
-     * never the difference between an explanation and none — it stands in when
-     * the model is paused or the day is cost-capped, and says the one thing the
-     * note cannot: that the step-down has a reason behind it.
-     */
-    private function planClampVoice(int $seed): string
-    {
-        return $this->select([
-            'Load has been stacking up. Today gives it somewhere to go.',
-            "you've been carrying a lot this week, so today steps back a little.",
-            'a heavier stretch than usual, so this one comes down a notch.',
-            'Nothing wrong here, just a heavy week. Easy keeps it intact.',
-        ], $seed);
-    }
 
     private function briefingMascotVoice(Analysis $row, int $seed): string
     {
@@ -240,9 +232,98 @@ final readonly class RuleBasedNarrationFiller
         // Two slots under separate salts: the History feed shows these side by
         // side, and one pool of whole sentences repeats verbatim within a screen.
         $opener = strtr($this->select(self::POST_RUN_OPENERS, crc32('post_run_speech_open_'.$activityId)), ['{km}' => $km]);
-        $closer = $this->select(self::POST_RUN_CLOSERS, crc32('post_run_speech_close_'.$activityId));
+        $judgedDay = $this->judgedPlanDay($detail);
+        $verdict = $judgedDay?->intent_verdict;
+        $closers = $verdict === null || $verdict === IntentVerdict::Hit
+            ? self::POST_RUN_CLOSERS
+            : self::NEUTRAL_CLOSERS;
+        $closer = $this->select($closers, crc32('post_run_speech_close_'.$activityId));
+        $facts = array_slice(array_filter([
+            $verdict === null ? null : ucfirst(IntentOutcome::outcome($verdict, $judgedDay->intent_evidence ?? [])).'.',
+            $this->heartRateSentence($detail, $activityId),
+            $this->halvesSentence($detail),
+        ]), 0, 2);
 
-        return $opener.' '.$closer.$this->postRunCoda($detail, $activityId);
+        return implode(' ', [$opener, ...$facts, $closer]).$this->postRunCoda($detail, $activityId);
+    }
+
+    private function judgedPlanDay(ActivityDetail $detail): ?PlannedSession
+    {
+        if ($detail->start_date_local === null) {
+            return null;
+        }
+
+        $userId = $detail->activity->user_id;
+        $date = $detail->start_date_local->toDateString();
+        $planned = PlannedSession::query()
+            ->where('user_id', $userId)
+            ->where('date', $date)
+            ->first();
+        $verdict = $planned?->intent_verdict;
+        if ($verdict === null || $verdict === IntentVerdict::Unknown) {
+            return null;
+        }
+
+        $runsThatDay = Activity::query()
+            ->where('user_id', $userId)
+            ->detailed()
+            ->whereHas('detail', fn ($query) => $query->startedOn($date))
+            ->count();
+        return $runsThatDay > 1 ? null : $planned;
+    }
+
+    private function heartRateSentence(ActivityDetail $detail, int $activityId): ?string
+    {
+        if ($detail->start_date_local === null || $detail->average_heartrate === null) {
+            return null;
+        }
+
+        $baseline = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId);
+        if ($baseline === null || $baseline['avg_hr'] === null || $baseline['hr_runs'] < RelativeEffort::MIN_BASELINE_RUNS) {
+            return null;
+        }
+        $baselineHr = $baseline['avg_hr'];
+
+        $heartRate = (int) round($detail->average_heartrate);
+        $delta = $heartRate - $baselineHr;
+
+        return "Average HR was {$heartRate} bpm, ".match (true) {
+            $delta > 0 => "{$delta} above",
+            $delta < 0 => abs($delta).' under',
+            default => 'level with',
+        }.' your 28-day average.';
+    }
+
+    private function halvesSentence(ActivityDetail $detail): ?string
+    {
+        $summary = StreamSummary::fromArray($detail->stream_summary);
+        if ($summary->negativeSplit() === true) {
+            return null;
+        }
+
+        $secondsPerKm = [];
+        foreach ($summary->perKm() ?? [] as $split) {
+            $meters = $split['distance_m'] ?? null;
+            $seconds = $split['elapsed_sec'] ?? null;
+            if (is_numeric($meters) && is_numeric($seconds) && $meters > 0) {
+                $secondsPerKm[] = (float) $seconds / (float) $meters * 1000;
+            }
+        }
+        if (count($secondsPerKm) < 2) {
+            return null;
+        }
+
+        $half = (int) ceil(count($secondsPerKm) / 2);
+        $firstHalf = array_slice($secondsPerKm, 0, $half);
+        $secondHalf = array_slice($secondsPerKm, $half);
+        $delta = (int) round(array_sum($secondHalf) / count($secondHalf) - array_sum($firstHalf) / count($firstHalf));
+        if ($delta === 0) {
+            return 'Both halves ran at the same pace.';
+        }
+
+        $gap = abs($delta).' '.(abs($delta) === 1 ? 'second' : 'seconds');
+
+        return "The second half ran {$gap} per km ".($delta > 0 ? 'slower' : 'quicker').' than the first.';
     }
 
     /**
@@ -270,28 +351,40 @@ final readonly class RuleBasedNarrationFiller
 
     /**
      * None of these claim anything about how the run went, so no pairing can
-     * contradict its opener or the data-driven coda after it.
+     * contradict its opener, its facts or the data-driven coda after it.
      *
      * @var non-empty-list<string>
      */
-    private const array POST_RUN_CLOSERS = [
+    private const array NEUTRAL_CLOSERS = [
         'How did the legs feel by the end of that one?',
         "The week's shape gets built out of these.",
-        'Not every run needs a story attached.',
-        'Consistency is mostly this, repeated.',
         "Whatever it felt like, it's counted now.",
-        "The ones you don't remember still add up.",
-        'Nothing to fix here, so nothing from me.',
-        'No notes.',
-        "That's the kind that stacks quietly.",
         "The log doesn't care how it felt, but I do a bit.",
-        'A run like this is the base, not the highlight.',
-        'Nothing here needs untangling.',
         'On to the next one.',
-        'Ordinary is doing most of the work here.',
         'File it and move on.',
         'You know how that one went better than I do.',
     ];
+
+    /**
+     * These call the run all clear or wave it off, so a day that missed its
+     * plan or ran it too hard never draws them.
+     *
+     * @var non-empty-list<string>
+     */
+    private const array ALL_CLEAR_CLOSERS = [
+        'Nothing to fix here, so nothing from me.',
+        'No notes.',
+        'Nothing here needs untangling.',
+        'Ordinary is doing most of the work here.',
+        'A run like this is the base, not the highlight.',
+        'Not every run needs a story attached.',
+        'Consistency is mostly this, repeated.',
+        "The ones you don't remember still add up.",
+        "That's the kind that stacks quietly.",
+    ];
+
+    /** @var non-empty-list<string> */
+    private const array POST_RUN_CLOSERS = [...self::NEUTRAL_CLOSERS, ...self::ALL_CLEAR_CLOSERS];
 
     /**
      * One short data-driven coda for the post-run line, picked from whichever

@@ -30,6 +30,33 @@ final class IntentOutcome
 
     private const array ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
+    private const array SENTENCE_SAMPLES = [
+        [IntentVerdict::Hit, ['ceiling_pace_sec' => 1]],
+        [IntentVerdict::Hit, ['ceiling_pace_sec' => 1, 'limit' => 'marathon']],
+        [IntentVerdict::Hit, ['block_minutes' => 1]],
+        [IntentVerdict::Hit, ['reps_prescribed' => 1]],
+        [IntentVerdict::Hit, []],
+        [IntentVerdict::Missed, ['reps_prescribed' => 1]],
+        [IntentVerdict::Missed, []],
+        [IntentVerdict::TooHard, ['ceiling_pace_sec' => 1]],
+        [IntentVerdict::TooHard, ['ceiling_pace_sec' => 1, 'limit' => 'marathon']],
+        [IntentVerdict::TooHard, ['ceiling_pace_sec' => 1, 'stimulus_family' => 'hard']],
+        [IntentVerdict::TooHard, ['ceiling_pace_sec' => 1, 'limit' => 'marathon', 'stimulus_family' => 'hard']],
+        [IntentVerdict::TooHard, ['eased_from' => 'tempo', 'original_completed' => 'yes', 'concern' => 'strong']],
+        [IntentVerdict::TooHard, ['eased_from' => 'interval', 'original_completed' => 'yes']],
+        [IntentVerdict::TooHard, ['eased_from' => 'interval', 'original_completed' => 'excessive']],
+        [IntentVerdict::TooHard, ['eased_from' => 'long', 'original_completed' => 'yes']],
+        [IntentVerdict::TooHard, ['eased_from' => 'long', 'original_completed' => 'excessive']],
+        [IntentVerdict::TooHard, ['eased_from' => 'tempo', 'original_completed' => 'yes']],
+        [IntentVerdict::TooHard, ['eased_from' => 'tempo', 'original_completed' => 'excessive']],
+        [IntentVerdict::TooHard, ['easy_parts' => 'too_hard']],
+        [IntentVerdict::TooHard, ['reps_prescribed' => 1, 'control' => 'excessive']],
+        [IntentVerdict::TooHard, ['block_minutes' => 1, 'control' => 'excessive']],
+        [IntentVerdict::TooHard, ['block_minutes' => 1, 'control' => 'excessive', 'target_pace_sec' => 300, 'block_paces' => '200,200']],
+        [IntentVerdict::TooHard, ['block_minutes' => 1, 'control' => 'excessive', 'target_pace_sec' => 300, 'block_paces' => '200,300,400']],
+        [IntentVerdict::Unknown, []],
+    ];
+
     /**
      * The verdict as a clause that stands on its own.
      *
@@ -55,6 +82,20 @@ final class IntentOutcome
                 ?? 'it ran harder than the '.self::limitName($evidence).' effort the day asked for',
             IntentVerdict::Unknown => "this run's data can't tell how the effort went",
         };
+    }
+
+    /**
+     * Every clause {@see self::outcome()} can say, for checking that a
+     * narrator did not copy one.
+     *
+     * @return list<string>
+     */
+    public static function sentences(): array
+    {
+        return array_values(array_unique(array_map(
+            static fn (array $sample): string => self::outcome($sample[0], $sample[1]),
+            self::SENTENCE_SAMPLES,
+        )));
     }
 
     /**

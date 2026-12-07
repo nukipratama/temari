@@ -13,7 +13,7 @@ use App\Models\ActivityDetail;
 use App\Models\Season;
 use App\Models\StoryLine;
 use App\Models\User;
-use App\Services\AI\AnalysisType;
+use App\Services\Run\Plan\ClampNarrationContext;
 use App\Models\WeeklySnapshot;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -346,7 +346,7 @@ it('paints Home inside its query budget', function (): void {
 
 // clampVoiceFor is resolved once, not inside the per-day `->map()`, so a day
 // the readiness ceiling stepped down costs one read, not seven.
-it('reads the clamp narration once on a clamped day', function (): void {
+it('reads the clamp line once on a clamped day', function (): void {
     Carbon::setTestNow('2026-09-10 09:00:00');
     $user = User::factory()->create();
 
@@ -365,10 +365,8 @@ it('reads the clamp narration once on a clamped day', function (): void {
 
     $clampReads = 0;
     DB::listen(function (QueryExecuted $query) use (&$clampReads): void {
-        if (str_contains($query->sql, 'select `content`, `content_fingerprint` from `ai_analyses`')
-            && in_array(AnalysisType::PlanClampVoice->value, $query->bindings, true)) {
-            $clampReads++;
-        }
+        $clampReads += str_contains($query->sql, 'from `planned_sessions` where `user_id` = ? and `date` = ? limit 1')
+            && array_any(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), fn (array $frame): bool => ($frame['class'] ?? null) === ClampNarrationContext::class) ? 1 : 0;
     });
 
     $this->actingAs($user)->get('/')

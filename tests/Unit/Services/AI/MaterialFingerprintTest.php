@@ -8,7 +8,6 @@ use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\StoryLine;
 use App\Services\AI\MaterialFingerprint;
-use App\Services\Run\Metrics\ReadinessCeiling;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -229,13 +228,6 @@ it('keeps null figures null rather than bucketing them to zero', function (): vo
 
     expect(MaterialFingerprint::forTrendRead($totals))
         ->not->toBe(MaterialFingerprint::forTrendRead(trendTotals(['current' => ['runs' => 0, 'distance_km' => 0.0, 'trimp_total' => 0.0]])));
-});
-
-it('pins the clamp fingerprint for a fixed fixture', function (): void {
-    expect(MaterialFingerprint::forClamp(ReadinessCeiling::Rest, SessionType::Rest, false, ['illness_reported']))
-        ->toBe('f4d1dfa16646207beb6922b3bffad62e')
-        ->and(MaterialFingerprint::forClamp(ReadinessCeiling::EasyOnly, SessionType::Easy, true))
-        ->toBe('646ce5aa2bead99e75aa41b22a1b4c08');
 });
 
 it('moves the trend read digest with the race and holds it without one', function (): void {

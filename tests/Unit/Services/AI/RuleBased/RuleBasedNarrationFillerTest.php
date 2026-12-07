@@ -135,7 +135,6 @@ it('writes every one-sentence fallback in lowercase and every longer one in sent
     $filler = app(RuleBasedNarrationFiller::class);
 
     for ($id = 0; $id < 8; $id++) {
-        expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::PlanClampVoice, $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::ProfileVoice, $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::WeeklyRecap, 999_000 + $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::MonthlyRecap, $id)));
@@ -447,6 +446,11 @@ it('fills no run insight, the retired type', function (): void {
         ->toThrow(LogicException::class, 'RunInsight is retired');
 });
 
+it('fills no plan clamp voice row, since the line is served on read', function (): void {
+    expect(fn (): string => app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::PlanClampVoice, 1)))
+        ->toThrow(LogicException::class, 'PlanClampVoice is served on read');
+});
+
 it('weaves the snapshot real numbers into the weekly recap', function (): void {
     $snapshot = WeeklySnapshot::factory()->create([
         'distance_km' => 24.6,
@@ -630,7 +634,7 @@ it('stores no verdict label or markdown in any post-run verdict line', function 
     ]);
     $read = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $user->id, Carbon::today()->toDateString()));
 
-    expect(OutcomeLabels::complaint($read, 'read'))->toBeNull()
+    expect(OutcomeLabels::labelIn($read))->toBeFalse()
         ->and($read)->not->toMatch('/\*|(?<!\w)_|_(?!\w)|`/');
 })->with([
     'easy hit' => [IntentVerdict::Hit, SessionType::Easy, ['pace_sec' => 449, 'ceiling_pace_sec' => 408, 'basis' => 'pace']],
@@ -811,3 +815,190 @@ it('writes a short run with no distance without a dangling km', function (?float
     expect($speech->body)->toBe('A quick one. Too short to read anything into.')
         ->and(app(RuleBasedNarrationFiller::class)->cardFlavorFor($card))->toBe('a quick blip, nothing to read into it.');
 })->with(['no distance' => [null], 'a zero distance' => [0.0]]);
+
+/** @param  list<int>  $kmSeconds */
+function splitRunForFiller(User $user, string $startedAt, array $kmSeconds, ?float $heartRate): ActivityDetail
+{
+    $perKm = array_map(
+        fn (int $seconds, int $index): array => ['km' => $index + 1, 'pace' => sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60), 'distance_m' => 1000, 'elapsed_sec' => $seconds],
+        $kmSeconds,
+        array_keys($kmSeconds),
+    );
+
+    return ActivityDetail::factory()->for(Activity::factory()->for($user)->create())->create([
+        'start_date_local' => Carbon::parse($startedAt),
+        'distance' => count($kmSeconds) * 1000.0,
+        'average_heartrate' => $heartRate,
+        'stream_summary' => ['per_km' => $perKm, 'negative_split' => false],
+        'weather_temp_c' => 18,
+        'weather_rain_detected' => false,
+    ]);
+}
+
+function earlierRunsForFiller(User $user, int $count, float $heartRate): void
+{
+    for ($i = 1; $i <= $count; $i++) {
+        splitRunForFiller($user, Carbon::parse('2026-11-30 06:30:00')->subDays($i)->toDateTimeString(), [450, 450], $heartRate);
+    }
+}
+
+it('tells a run with splits and HR how its halves and its heart rate compare', function (): void {
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 2, 146.0);
+    splitRunForFiller($user, '2026-11-20 06:30:00', [450, 450, 450], 152.0);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [448, 450, 454, 456, 458, 463], 152.0);
+
+    $body = app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id);
+
+    expect($body)->toContain('Average HR was 152 bpm, 4 above your 28-day average.')
+        ->toContain('The second half ran 8 seconds per km slower than the first.');
+    expectCasedByLength($body);
+});
+
+it('words a quicker second half, level halves and an HR under or level with the 28-day average', function (array $kmSeconds, float $heartRate, string $split, string $heart): void {
+    /** @var list<int> $kmSeconds */
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 3, 150.0);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', $kmSeconds, $heartRate);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))
+        ->toContain($split)
+        ->toContain($heart);
+})->with([
+    'quicker by one second' => [[451, 450], 145.0, 'The second half ran 1 second per km quicker than the first.', 'Average HR was 145 bpm, 5 under your 28-day average.'],
+    'level' => [[450, 452, 452, 450], 150.0, 'Both halves ran at the same pace.', 'Average HR was 150 bpm, level with your 28-day average.'],
+]);
+
+it('says nothing about HR until the 28-day average covers three earlier runs', function (): void {
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 2, 150.0);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], 158.0);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('HR');
+});
+
+it('counts only earlier runs that carried HR toward the three the HR line waits for', function (): void {
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 2, 150.0);
+    splitRunForFiller($user, '2026-11-20 06:30:00', [450, 450], null);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], 158.0);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('HR');
+});
+
+it('leaves out the halves of a negative split, which the claims and coda already tell', function (): void {
+    $user = User::factory()->create();
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [460, 455, 440, 430], 150.0);
+    $run->update(['stream_summary' => [...$run->stream_summary ?? [], 'negative_split' => true]]);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('half ran');
+});
+
+it('skips every fact the run does not carry', function (): void {
+    $run = splitRunForFiller(User::factory()->create(), '2026-12-01 06:30:00', [450], null);
+
+    $body = app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id);
+
+    expect($body)->not->toContain('half')
+        ->and($body)->not->toContain('HR')
+        ->and($body)->not->toContain('asked for');
+});
+
+function judgedEasyDayForFiller(User $user, ?IntentVerdict $verdict): void
+{
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-12-01',
+        'session_type' => SessionType::Easy,
+        'status' => PlannedSessionStatus::Done,
+        'prescribed_km' => 4.0,
+        'intent_verdict' => $verdict,
+        'intent_evidence' => $verdict === IntentVerdict::Hit ? ['pace_sec' => 452, 'ceiling_pace_sec' => 408, 'basis' => 'pace'] : [],
+    ]);
+}
+
+it('never closes a day that missed its plan or ran it too hard by declaring all clear', function (IntentVerdict $verdict, bool $allClearAllowed): void {
+    $user = User::factory()->create();
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], null);
+    judgedEasyDayForFiller($user, $verdict);
+    $allClear = [
+        'Nothing to fix here, so nothing from me.',
+        'No notes.',
+        'Nothing here needs untangling.',
+        'Ordinary is doing most of the work here.',
+        'A run like this is the base, not the highlight.',
+        'Not every run needs a story attached.',
+        'Consistency is mostly this, repeated.',
+        "The ones you don't remember still add up.",
+        "That's the kind that stacks quietly.",
+    ];
+    $filler = app(RuleBasedNarrationFiller::class);
+
+    $bodies = array_map(fn (int $seed): string => $filler->postRunSpeechFor($run, $seed), range(1, 200));
+    $closingAllClear = array_filter($bodies, fn (string $body): bool => array_any($allClear, fn (string $closer): bool => str_contains($body, $closer)));
+
+    expect($bodies[0])->toContain('asked for')
+        ->and($closingAllClear !== [])->toBe($allClearAllowed)
+        ->and($filler->postRunSpeechFor($run, 7))->toBe($bodies[6]);
+})->with([
+    'too hard' => [IntentVerdict::TooHard, false],
+    'missed' => [IntentVerdict::Missed, false],
+    'hit' => [IntentVerdict::Hit, true],
+]);
+
+it("leads with how the run met the day's plan when the day was judged, then HR, keeping two facts", function (): void {
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 3, 150.0);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [448, 450, 454, 456], 154.0);
+    judgedEasyDayForFiller($user, IntentVerdict::Hit);
+
+    $body = app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id);
+
+    expect($body)->toContain(' It stayed at the easy effort the day asked for. Average HR was 154 bpm, 4 above your 28-day average. ')
+        ->and($body)->not->toContain('half ran')
+        ->and($body)->not->toContain('verdict');
+});
+
+it('says nothing about the plan when the day was not judged or its data could not tell', function (?IntentVerdict $verdict): void {
+    $user = User::factory()->create();
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], null);
+    judgedEasyDayForFiller($user, $verdict);
+
+    $body = app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id);
+
+    expect($body)->not->toContain('asked for')
+        ->and($body)->not->toContain("can't tell");
+})->with(['not judged' => [null], 'unknown' => [IntentVerdict::Unknown]]);
+
+it('says nothing about the plan on a day with more than one run, since either could be the judged one', function (): void {
+    $user = User::factory()->create();
+    splitRunForFiller($user, '2026-12-01 17:30:00', [450, 450], null);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], null);
+    judgedEasyDayForFiller($user, IntentVerdict::Hit);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('asked for');
+});
+
+it('never gives two consecutive days the same briefing variant across 30 days', function (bool $withRuns): void {
+    $user = User::factory()->create();
+    $filler = app(RuleBasedNarrationFiller::class);
+    $variants = [];
+    for ($day = 0; $day < 30; $day++) {
+        $date = Carbon::parse('2026-11-08')->addDays($day)->toDateString();
+        if ($withRuns) {
+            ActivityDetail::factory()->for(Activity::factory()->for($user)->create())->create([
+                'start_date_local' => Carbon::parse($date.' 06:30:00'),
+                'distance' => 5_000,
+            ]);
+        }
+        $briefing = $filler->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $user->id, $date));
+        $variants[] = $withRuns ? substr($briefing, (int) strpos($briefing, "\n\n")) : $briefing;
+    }
+
+    for ($day = 1; $day < 30; $day++) {
+        expect($variants[$day])->not->toBe($variants[$day - 1], "day {$day} repeats day ".($day - 1));
+    }
+    if ($withRuns) {
+        expect($filler->postRunBriefing($user, Carbon::parse('2026-11-08')))
+            ->toBe($filler->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $user->id, '2026-11-08')));
+    }
+})->with(['post-run briefing' => [true], 'no-run briefing' => [false]]);

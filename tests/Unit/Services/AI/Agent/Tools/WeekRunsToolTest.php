@@ -136,9 +136,9 @@ it('carries the mood, intensity and one-line verdict of a narrated run, and null
 
     [$first, $second, $summaryOnly] = weekRunsOf(weekRunsSnapshot($user));
 
-    expect($first)->toMatchArray(['mood' => 'blazing', 'intensity' => 'easy', 'verdict' => 'negative split, and it felt easy.'])
-        ->and($second)->toMatchArray(['mood' => 'easy', 'verdict' => null])
-        ->and($summaryOnly)->toMatchArray(['mood' => null, 'intensity' => null, 'verdict' => null]);
+    expect($first)->toMatchArray(['mood' => 'blazing', 'intensity' => 'easy', 'read' => 'negative split, and it felt easy.'])
+        ->and($second)->toMatchArray(['mood' => 'easy', 'read' => null])
+        ->and($summaryOnly)->toMatchArray(['mood' => null, 'intensity' => null, 'read' => null]);
 });
 
 it('matches each run to the plan session of its day with the type it was asked to be and its grade', function (): void {
@@ -162,4 +162,14 @@ it('matches each run to the plan session of its day with the type it was asked t
         ['session_type' => 'easy', 'grade' => 'done'],
         null,
     ]);
+});
+
+it('leaves out a run under a kilometre or under five minutes and keeps a run with no distance and a real time', function (): void {
+    $user = User::factory()->create();
+    weekRun($user, '2026-05-26 07:00:00');
+    weekRun($user, '2026-05-27 07:00:00', ['distance' => 200.0, 'moving_time' => 1500, 'elapsed_time' => 1500]);
+    weekRun($user, '2026-05-28 07:00:00', ['distance' => 5000.0, 'moving_time' => 200, 'elapsed_time' => 200]);
+    weekRun($user, '2026-05-29 07:00:00', ['distance' => 0.0, 'moving_time' => 1800, 'elapsed_time' => 1800]);
+
+    expect(array_column(weekRunsOf(weekRunsSnapshot($user)), 'date'))->toBe(['2026-05-26', '2026-05-29']);
 });

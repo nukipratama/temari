@@ -9,6 +9,7 @@ use App\Enums\SessionType;
 use App\Enums\PaceBand;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
+use Illuminate\Support\Arr;
 
 /**
  * Render-time, deterministic downgrade of a single stored session against the CURRENT
@@ -143,9 +144,8 @@ final class ReadinessClamp
     }
 
     /**
-     * The line a pace-only ease always carries — rule-based only, never
-     * narrated: unlike every other clamp outcome, this one requests no
-     * `plan_clamp_voice` and sends no notification. See {@see self::paceEaseApplies()}.
+     * The line a pace-only ease always carries — rule-based only:
+     * unlike every other clamp outcome, this one carries no clamp line and sends no notification. See {@see self::paceEaseApplies()}.
      *
      * @param  list<string>  $reasons
      */
@@ -212,6 +212,37 @@ final class ReadinessClamp
             ReadinessCeiling::ModerateOk => self::moderateOkNote(),
             ReadinessCeiling::Rest, ReadinessCeiling::QualityOk => null,
         };
+    }
+
+    /** @var array<string, string> */
+    private const array CLAMP_LINE_CLAUSES = [
+        'already_ran_today' => 'already ran today',
+        'demanding_session_within_24h' => 'had a demanding session within 24h',
+        'closely_spaced_demanding_sessions' => 'had hard sessions close together',
+        'weekly_load_above_personal_range' => 'have a training load above your usual range',
+        'training_form_fatigued' => 'are showing fatigue',
+        'high_training_monotony' => 'have had an unusually uniform load',
+        'volume_increased_sharply' => 'have ramped your volume sharply',
+        'running_ahead_of_plan' => "have run well past this week's plan",
+    ];
+
+    /**
+     * The lowercase one-line explanation of an eased day, one clause per reason code in a fixed order.
+     *
+     * @param  list<string>  $reasons
+     */
+    public static function clampLine(SessionType $original, SessionType $clampedTo, array $reasons): string
+    {
+        $causes = [];
+        foreach (self::CLAMP_LINE_CLAUSES as $reason => $clause) {
+            if (in_array($reason, $reasons, true)) {
+                $causes[] = $clause;
+            }
+        }
+
+        $line = "{$clampedTo->value} today, replacing {$original->value}";
+
+        return $causes === [] ? $line.'.' : "{$line} because you ".Arr::join($causes, ', ', ' and ').'.';
     }
 
     /** @param list<string> $reasons */

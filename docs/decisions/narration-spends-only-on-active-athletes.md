@@ -18,6 +18,8 @@ code_refs:
   - app/Services/AI/AnalysisService.php
 ---
 
+> **Clamp voice superseded (noted 2026-12-07) by [[the-clamp-line-is-rule-based]].** The clamp voice is no longer an LLM request; the line is rule-based.
+
 > **One verdict was added (noted 2026-12-06):** `TooShort` ranks right after demo, for a run under a kilometre or five minutes moving (`ActivityDetail::isTooShortToNarrate()`). Its story and card line are filled rule-based with the `short_run` reason, on ingest and on a manual trigger alike.
 
 > **Partly superseded (2026-10-07) by [[a-plan-day-has-no-narrated-read]].** The per-day read is gone, so neither the ingest path nor the return job requests one; the rest of this decision stands.

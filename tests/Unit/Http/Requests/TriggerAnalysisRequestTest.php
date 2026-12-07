@@ -75,7 +75,7 @@ it('folds the route segments into the validation payload', function (): void {
 });
 
 it('accepts every narrated analysis type against its enum rule', function (): void {
-    foreach (array_filter(AnalysisType::cases(), fn (AnalysisType $case): bool => $case !== AnalysisType::RunInsight) as $case) {
+    foreach (array_filter(AnalysisType::cases(), fn (AnalysisType $case): bool => ! in_array($case, [AnalysisType::RunInsight, AnalysisType::PlanClampVoice], true)) as $case) {
         $validator = Validator::make(
             ['type' => $case->value, 'subjectId' => 1],
             ['type' => new TriggerAnalysisRequest()->rules()['type']],
@@ -83,6 +83,10 @@ it('accepts every narrated analysis type against its enum rule', function (): vo
         expect($validator->passes())->toBeTrue();
     }
 });
+
+it('rejects the retired run insight and the rule-based plan clamp voice as trigger types', function (string $type): void {
+    expect(triggerAnalysisPasses($type, null))->toBeFalse();
+})->with(['run_insight', 'plan_clamp_voice']);
 
 it('rejects an unknown type and a non-positive subjectId', function (): void {
     expect(triggerAnalysisPasses('nonsense', null))->toBeFalse()

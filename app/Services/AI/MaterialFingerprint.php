@@ -8,12 +8,9 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\StoryLine;
-use App\Enums\SessionType;
 use App\Services\AI\Agent\Tools\TrendRangeTool;
-use App\Services\Run\Metrics\ReadinessCeiling;
 use App\Services\Run\Metrics\SessionIntent;
 use App\Services\Run\Metrics\StreamSummary;
-use App\Services\Run\Plan\ClampNarrationContext;
 use App\Services\Run\Plan\PlannedSessionTypes;
 use App\Enums\Mood;
 
@@ -29,12 +26,6 @@ use App\Enums\Mood;
  */
 final class MaterialFingerprint
 {
-    /** @param list<string> $readinessReasons */
-    public static function forClamp(ReadinessCeiling $ceiling, SessionType $clampedTo, bool $hasRunToday, array $readinessReasons = []): string
-    {
-        return ClampNarrationContext::fingerprint($ceiling, $clampedTo, $hasRunToday, $readinessReasons);
-    }
-
     public static function forActivity(Activity $activity): string
     {
         $detail = $activity->detail;

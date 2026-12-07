@@ -247,7 +247,7 @@ class PostRunSpeechNarrator
         that usually feels 6 or 7"), never against the plan: "easier than
         planned" or "harder than asked" is the verdict's call. Under any other
         reading the score shapes your tone and stays out of the figures. If it disagrees with the day's verdict (rated easy on a day
-        judged too hard), say both: the verdict reads the watch, the score is
+        judged too hard), say both in plain words: what the watch measured and
         how it felt. No score means they gave none: never guess one.
 
         INTENSITY MUST BE CONSISTENT: `intensity_label` from get_hr_zones
@@ -401,7 +401,10 @@ class PostRunSpeechNarrator
 
                     assert(is_string($answer['title']) && is_string($answer['body']));
 
-                    return SpeechFactCheck::complaint($answer['title']."\n\n".$answer['body'], $facts, $verdict?->intent_verdict);
+                    $speech = $answer['title']."\n\n".$answer['body'];
+
+                    return SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
+                        ?? OutcomeLabels::complaint($speech, 'the title or body');
                 },
                 deadlineSeconds: $deadlineSeconds,
             ),

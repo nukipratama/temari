@@ -6,8 +6,10 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\User;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\ServedBy;
 use Database\Seeders\Demo\DemoRunSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -78,6 +80,16 @@ it('adds one fresh run today and fills today\'s narration with zero queued jobs 
     // Zero LLM tokens: nothing was queued/processing (all rule-based-filled).
     expect(Analysis::query()->whereIn('status', [AnalysisStatus::Queued, AnalysisStatus::Processing])->count())
         ->toBe(0);
+});
+
+it('records the demo as the reason on every row it fills', function (): void {
+    Carbon::setTestNow('2026-05-12 00:30:00');
+
+    $this->artisan('demo:daily-refresh')->assertSuccessful();
+
+    $filled = Analysis::query()->where('served_by', ServedBy::RuleBased)->get();
+    expect($filled)->not->toBeEmpty()
+        ->and($filled->reject(fn (Analysis $row): bool => $row->rule_based_reason === AnalysisOrigin::Demo)->count())->toBe(0);
 });
 
 it('refreshes today\'s narration without adding a run on a rest day', function (): void {
