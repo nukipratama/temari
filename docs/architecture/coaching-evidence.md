@@ -137,6 +137,10 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | Ordinary recalibration recomputes metrics and the future plan but keeps past prescriptions and shown-advice grades | [PlanRecalibrationService.php](app/Services/Run/Plan/PlanRecalibrationService.php) | product choice | [[a-one-time-reset-rebuilds-history-before-launch]] |
 | One pre-launch reset rebuilds derived history once under the current policy | `CoachingReset::reset()` (removed 2026-10-08) | product choice | [[a-one-time-reset-rebuilds-history-before-launch]] |
 | The run narration reads an effort score against the CR-10 range its planned session usually feels: easy 2–4, long 3–5, tempo 6–7, interval 8–9, none for a race or rest day | [SessionType::perceivedEffortTarget()](app/Enums/SessionType.php), [PerceivedEffortTool.php](app/Services/AI/Agent/Tools/PerceivedEffortTool.php) | heuristic (zone cut-offs published in skiers; bounds inside them and the long-run lift are chosen) | [[#SeilerKjerland2006]], [[#Foster2001]], [[#Haddad2017]] |
+| A race pacing strategy centres on even pace and spreads the target at most 3% either way, as second-half minus first-half time over an even half | [PacingStrategy.php](app/Services/Run/Plan/PacingStrategy.php) | heuristic | [[#AbbissLaursen2008]], [[#FukubaWhipp1999]], [[#Dong2026]], [[#Diaz2019]], [[#Deaner2016]], [[#Gosztyla2006]], [[#Tucker2006]], [[#Renfree2013]], [[#Smyth2021]] |
+| A pacing strategy defaults to a 0.5% negative split, a conservative start the outcome data cannot tell from even | [PacingStrategy.php](app/Services/Run/Plan/PacingStrategy.php) | heuristic | [[#AbbissLaursen2008]], [[#Gosztyla2006]], [[#Casado2021]], [[#Hanley2016]], [[#Dong2026]], [[#Renfree2013]], [[#Smyth2021]] |
+| A pacing strategy ramps pace linearly across the km | [PacingStrategy.php](app/Services/Run/Plan/PacingStrategy.php) | heuristic | [[#Tucker2006]], [[#Ranum2021]] |
+| A paced race km's watch window is its target ±2% | [PlannedSplit.php](app/Services/Run/Plan/PlannedSplit.php) | heuristic | [[#GilgenAmmann2020]], [[#Green2010]] |
 
 ## Sources
 
@@ -367,3 +371,45 @@ Ilies R, Judge TA. Goal regulation across time: the effects of feedback and affe
 
 ### Kivetz2006
 Kivetz R, Urminsky O, Zheng Y. The goal-gradient hypothesis resurrected: purchase acceleration, illusionary goal progress, and customer retention. *J Mark Res* 2006;43(1):39–58. https://doi.org/10.1509/jmkr.43.1.39. Effort rises as the share of distance left to a goal shrinks. Grade CT · access ABS.
+
+### AbbissLaursen2008
+Abbiss CR, Laursen PB. Describing and understanding pacing strategies during athletic competition. *Sports Med* 2008;38(3):239–252. https://doi.org/10.2165/00007256-200838030-00004. For events longer than about two minutes, an even distribution of pace tends to improve performance. Grade REV · access ABS.
+
+### FukubaWhipp1999
+Fukuba Y, Whipp BJ. A metabolic limit on the ability to make up for lost time in endurance events. *J Appl Physiol* 1999;87(2):853–861. https://doi.org/10.1152/jappl.1999.87.2.853. Once speed drops below the fatigue-threshold speed, the best constant-speed time can no longer be matched, so time lost early is not recoverable. Grade LAB · access ABS.
+
+### Dong2026
+Dong Q, Li Z. Pacing strategy patterns and performance outcomes in marathon running: a large-scale analysis of split time data. *PLoS One* 2026;21(7):e0352808. https://doi.org/10.1371/journal.pone.0352808. 78,912 Boston finishers (2015–2017): even pacing (47.9%) had the fastest finish in every age and performance stratum, 217 vs 276 min for strong positive splitting; 82% of sub-3-hour runners paced evenly against 19.6% of casual ones. Grade XS · access ABS.
+
+### Diaz2019
+Díaz JJ, Fernández-Ozcorta EJ, Torres M, Santos-Concejero J. Men vs. women world marathon records' pacing strategies from 1998 to 2018. *Eur J Sport Sci* 2019;19(10):1297–1302. https://doi.org/10.1080/17461391.2019.1596165. Men's records sped up in the second half (ES 1.18), women's held both halves (ES 0.22); pace variation 1.53% ± 0.60 (men) and 1.68% ± 0.84 (women with male pacemakers). Grade XS · access ABS.
+
+### Deaner2016
+Deaner RO, Addona V, Carter RE, Joyner MJ, Hunter SK. Fast men slow more than fast women in a 10 kilometer road race. *PeerJ* 2016;4:e2235. https://doi.org/10.7717/peerj.2235. 191,693 Bolder Boulder 10K performances: slowing from the first 3 miles to the last 3.2 miles was 0.62% (women) and 1.62% (men) in the fastest sextile, 3.35% and 3.83% in the slowest, 1.71% and 2.02% overall (Table 1). Grade XS · access FT.
+
+### Gosztyla2006
+Gosztyla AE, Edwards DG, Quinn TJ, Kenefick RW. The impact of different pacing strategies on five-kilometer running time trial performance. *J Strength Cond Res* 2006;20(4):882–886. https://doi.org/10.1519/R-19275.1. 11 trained women, treadmill 5K with the first 1.63 km even, 3% or 6% faster than baseline: 21:11, 20:52 and 20:39, not significantly different; a 3–6% faster first mile did not harm performance. Grade CT · access ABS.
+
+### Tucker2006
+Tucker R, Lambert MI, Noakes TD. An analysis of pacing strategies during men's world-record performances in track athletics. *Int J Sports Physiol Perform* 2006;1(3):233–245. https://doi.org/10.1123/ijspp.1.3.233. In 5000 m and 10,000 m world records the first and last km were faster than the middle km, a U-shaped profile. Grade XS · access ABS.
+
+### Renfree2013
+Renfree A, St Clair Gibson A. Influence of different performance levels on pacing strategy during the Women's World Championship marathon race. *Int J Sports Physiol Perform* 2013;8(3):279–285. https://doi.org/10.1123/ijspp.8.3.279. The first quartile held 98.5% of personal-best speed against 92.4% for the last, ran the first two 5 km segments at lower relative speed than the others and was faster after 35 km; the others chose unsustainable starting speeds. Grade XS · access ABS.
+
+### Smyth2021
+Smyth B. How recreational marathon runners hit the wall: a large-scale data analysis of late-race pacing collapse in the marathon. *PLoS One* 2021;16(5):e0251513. https://doi.org/10.1371/journal.pone.0251513. Over 4 million records: sustained late-race slowing, typically after 20 miles, in 28% of men and 17% of women. Grade XS · access ABS.
+
+### Ranum2021
+Ranum M, Foster C, Camic C, et al. Effect of running velocity variation on the aerobic cost of running. *Int J Environ Res Public Health* 2021;18(4):2025. https://doi.org/10.3390/ijerph18042025. 20 trained runners near ventilatory threshold: minute-to-minute pace variation at a CV of 0, 1.4, 4.2 and 7% did not change running cost, heart rate or lactate; perceived exertion rose only at 7%. Grade CT · access ABS.
+
+### GilgenAmmann2020
+Gilgen-Ammann R, Schweizer T, Wyss T. Accuracy of distance recordings in eight positioning-enabled sport watches: instrument validation study. *JMIR Mhealth Uhealth* 2020;8(6):e17118. https://doi.org/10.2196/17118. Over reference distances of 404–4297 m, mean absolute percentage error was 3.2–6.1% across areas, 0.9–4.1% on track and field and 3.5–8.9% in urban and forest areas (all activities combined); distances were underestimated by up to 9%, with higher error when running. Grade XS · access FT.
+
+### Green2010
+Green JM, Sapp AL, Pritchett RC, Bishop PA. Pacing accuracy in collegiate and recreational runners. *Eur J Appl Physiol* 2010;108(3):567–572. https://doi.org/10.1007/s00421-009-1257-5. Without feedback, the deviation from a prescribed 400 m lap time was 2.9 ± 3.2 s for collegiate and 9.5 ± 6.6 s for recreational runners. Grade CT · access ABS.
+
+### Casado2021
+Casado A, Hanley B, Jiménez-Reyes P, Renfree A. Pacing profiles and tactical behaviors of elite runners. *J Sport Health Sci* 2021;10(5):537–549. https://doi.org/10.1016/j.jshs.2020.06.011. Recent marathon world records were run at even pace; athletes with more modest aims than a championship medal are advised to adopt a realistic pace in the initial stages of long-distance races. Grade REV · access ABS.
+
+### Hanley2016
+Hanley B. Pacing, packing and sex-based differences in Olympic and IAAF World Championship marathons. *J Sports Sci* 2016;34(17):1675–1681. https://doi.org/10.1080/02640414.2015.1132841. Medallists held even pace from 10 km; marathon runners are advised to run with rivals of similar ability provided they start conservatively, and women's more conservative start meant fewer dropped out. Grade XS · access ABS.
