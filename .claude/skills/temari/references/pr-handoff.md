@@ -17,3 +17,5 @@ Use `Closes #<n>` in the PR body, keep issue/PR text free of secrets and identif
 **Drafting.** Draft the body in `.planning/pr-<n>.md`, change it with Edit, and send it with `gh pr create|edit --body-file`; never patch a body in place with perl or sed.
 
 **CI.** A check blocks merging only when its job is in `ci.yml` under `ci-gate`'s `needs`, directly or inside a reusable workflow such a job calls; a standalone workflow is advisory.
+
+**Merging.** Never run `gh pr merge --delete-branch` while another worktree has the PR's branch checked out: gh then runs `git worktree remove` on that worktree, which can stop partway and leave it half deleted. Remove the worktree with `scripts/worktree remove <path>` first, or merge without the flag and delete the branch afterwards.
