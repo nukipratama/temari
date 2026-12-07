@@ -2,6 +2,8 @@ import type { PlanDay } from '@/lib/plan';
 import type {
     AnalysisPayload,
     AuthUser,
+    PlannedSplit,
+    SplitsByPosition,
     WeeklySnapshotWithRecap,
 } from '@/types/inertia';
 
@@ -107,3 +109,40 @@ export function weeklySnapshot(
         ...overrides,
     };
 }
+
+/** A 61:00 10K's km times at every pacing position, from `PlanRenderer::splitsByPosition(10000, 3660)`. */
+const TEN_K_KM_SEC: Record<string, number[]> = {
+    '-6': [376, 374, 371, 369, 367, 365, 363, 361, 358, 356],
+    '-5': [374, 373, 370, 369, 367, 365, 363, 362, 359, 358],
+    '-4': [373, 371, 369, 369, 366, 366, 363, 363, 361, 359],
+    '-3': [371, 370, 369, 367, 367, 365, 365, 363, 362, 361],
+    '-2': [369, 369, 368, 367, 366, 366, 365, 364, 363, 363],
+    '-1': [368, 367, 367, 367, 366, 366, 365, 365, 365, 364],
+    '0': [366, 366, 366, 366, 366, 366, 366, 366, 366, 366],
+    '1': [364, 365, 365, 365, 366, 366, 367, 367, 367, 368],
+    '2': [363, 363, 364, 365, 366, 366, 367, 368, 369, 369],
+    '3': [361, 362, 363, 365, 365, 367, 367, 369, 370, 371],
+    '4': [359, 361, 363, 363, 366, 366, 369, 369, 371, 373],
+    '5': [358, 359, 362, 363, 365, 367, 369, 370, 373, 374],
+    '6': [356, 358, 361, 363, 365, 367, 369, 371, 374, 376],
+};
+
+function kmSplits(times: readonly number[]): PlannedSplit[] {
+    return times.map((time, index) => ({
+        km: index + 1,
+        distance_m: 1000,
+        time_sec: time,
+        pace_sec_per_km: time,
+        pace_range: {
+            fast_sec_per_km: Math.round(time * 0.98),
+            slow_sec_per_km: Math.round(time * 1.02),
+        },
+    }));
+}
+
+export const TEN_K_PACING: SplitsByPosition = Object.fromEntries(
+    Object.entries(TEN_K_KM_SEC).map(([position, times]) => [
+        position,
+        kmSplits(times),
+    ]),
+);

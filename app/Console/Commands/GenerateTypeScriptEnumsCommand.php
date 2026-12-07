@@ -28,6 +28,7 @@ use App\Models\Feedback;
 use App\Models\RaceGoal;
 use App\Services\Run\FeedFilters;
 use App\Services\Run\Metrics\DecouplingBands;
+use App\Services\Run\Plan\PacingStrategy;
 use Illuminate\Console\Command;
 
 /**
@@ -74,6 +75,8 @@ final class GenerateTypeScriptEnumsCommand extends Command
         'DECOUPLING_HIGH_PCT' => DecouplingBands::HIGH,
         'MIN_GOAL_TIME_SEC' => RaceGoal::MIN_GOAL_TIME_SEC,
         'MAX_GOAL_TIME_SEC' => RaceGoal::MAX_GOAL_TIME_SEC,
+        'PACING_MAX_POSITION' => PacingStrategy::MAX_POSITION,
+        'PACING_STEP_PERCENT' => PacingStrategy::STEP_PERCENT,
     ];
 
     public function handle(): int

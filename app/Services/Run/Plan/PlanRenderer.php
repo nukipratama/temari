@@ -30,6 +30,8 @@ use LogicException;
  * `docs/decisions/the-arc-is-anchored-once.md`), the km a day asks for, and the
  * session, segments and km it shows after an ease, today's clamp and the week's
  * redistribution ({@see self::shownDay()}, {@see self::dayPayload()}).
+ *
+ * @phpstan-import-type SplitPayload from PlannedSplit
  */
 final class PlanRenderer
 {
@@ -322,7 +324,7 @@ final class PlanRenderer
             'fast_finish' => $fastFinish,
             'race_long' => $raceLong,
             'time_trial' => $timeTrial,
-            'pacing' => self::pacingOf($s, $sessionType, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
+            'pacing' => self::pacingOf($s, $sessionType, $today, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
             'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
             'eased_from' => match (true) {
@@ -672,11 +674,13 @@ final class PlanRenderer
 
     /**
      * A race or time-trial day's per-km splits under its pacing position, the
-     * default where the athlete has set none, or null on any other day.
+     * default where the athlete has set none, or null on any other day. A
+     * trial also carries every position's splits and whether it still takes a
+     * new position: planned, today or later.
      *
-     * @return array{position: int, splits: list<array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int, pace_range: array{fast_sec_per_km: int, slow_sec_per_km: int}}>}|null
+     * @return array{position: int, splits: list<SplitPayload>, editable?: bool, by_position?: array<int, list<SplitPayload>>}|null
      */
-    public static function pacingOf(PlannedSession $s, SessionType $shownType, ?float $raceDistanceM, ?int $raceGoalTimeSec, ?int $racePacingPosition): ?array
+    public static function pacingOf(PlannedSession $s, SessionType $shownType, Carbon $today, ?float $raceDistanceM, ?int $raceGoalTimeSec, ?int $racePacingPosition): ?array
     {
         $trial = self::timeTrialOf($s, $shownType);
         [$distanceM, $targetSec, $position] = match (true) {
@@ -689,11 +693,34 @@ final class PlanRenderer
         }
 
         $position ??= PacingStrategy::DEFAULT_POSITION;
+        $pacing = ['position' => $position, 'splits' => self::splitsAt($distanceM, $targetSec, $position)];
+        if ($trial === null) {
+            return $pacing;
+        }
 
         return [
-            'position' => $position,
-            'splits' => array_map(static fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits($distanceM, $targetSec, $position)),
+            ...$pacing,
+            'editable' => $s->status === PlannedSessionStatus::Planned && ! $s->date->lt($today),
+            'by_position' => self::splitsByPosition($distanceM, $targetSec),
         ];
+    }
+
+    /**
+     * Every pacing position's splits, keyed by position.
+     *
+     * @return array<int, list<SplitPayload>>
+     */
+    public static function splitsByPosition(int $distanceM, int $targetSec): array
+    {
+        $positions = range(-PacingStrategy::MAX_POSITION, PacingStrategy::MAX_POSITION);
+
+        return array_combine($positions, array_map(static fn (int $position): array => self::splitsAt($distanceM, $targetSec, $position), $positions));
+    }
+
+    /** @return list<SplitPayload> */
+    private static function splitsAt(int $distanceM, int $targetSec, int $position): array
+    {
+        return array_map(static fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits($distanceM, $targetSec, $position));
     }
 
     /**

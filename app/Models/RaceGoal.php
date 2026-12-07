@@ -115,6 +115,14 @@ class RaceGoal extends Model
         return $this->hasMany(RaceGoalChange::class)->orderBy('id');
     }
 
+    /** Open through race day, until the result is recorded or the race is retired. */
+    public function takesPacing(): bool
+    {
+        return $this->completed_at === null
+            && in_array($this->outcome, [null, RaceOutcome::Pending], true)
+            && ! $this->race_date->lt(Carbon::today());
+    }
+
     /**
      * @return array<string, string>
      */

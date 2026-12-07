@@ -1,8 +1,10 @@
+import { router } from '@inertiajs/react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EditablePlanDay } from '@/lib/plan';
 
+import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { defined } from '@/test/defined';
 
 import DayDetail, {
@@ -325,6 +327,81 @@ describe('DayHeadline and DayDetail', () => {
                 'warm up first like you would before a race, then record the trial as its own run if you can.',
             ),
         ).toBeInTheDocument();
+    });
+
+    it("shows race day's splits to read, with no slider", () => {
+        renderRow({
+            day: day({
+                session_type: 'race',
+                distance_km: 10,
+                pacing: { position: -1, splits: TEN_K_PACING['-1'] ?? [] },
+            }),
+        });
+
+        expect(screen.getByText('pacing')).toBeInTheDocument();
+        expect(screen.getByText('−0.5%')).toBeInTheDocument();
+        expect(screen.getByText('30:35 / 30:25')).toBeInTheDocument();
+        expect(
+            within(
+                screen.getByRole('list', { name: 'target pace per km' }),
+            ).getAllByRole('listitem'),
+        ).toHaveLength(10);
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    });
+
+    it('sets a time trial still to run with the slider, saving to the trial', () => {
+        vi.mocked(router.patch).mockReset();
+        renderRow({
+            day: day({
+                id: 9,
+                time_trial: { distance_m: 10_000, aim_time_sec: 3_660 },
+                pacing: {
+                    position: -1,
+                    splits: TEN_K_PACING['-1'] ?? [],
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                },
+            }),
+        });
+
+        const slider = screen.getByRole('slider', { name: 'pacing' });
+        fireEvent.change(slider, { target: { value: '2' } });
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/plan/sessions/9/pacing',
+            { position: 2 },
+            expect.objectContaining({ only: ['weeks', 'flash'] }),
+        );
+    });
+
+    it('shows a trial that has passed or been run as splits to read', () => {
+        renderRow({
+            day: day({
+                time_trial: { distance_m: 10_000, aim_time_sec: 3_660 },
+                pacing: {
+                    position: 3,
+                    splits: TEN_K_PACING['3'] ?? [],
+                    editable: false,
+                    by_position: TEN_K_PACING,
+                },
+            }),
+        });
+
+        expect(screen.getByText('+1.5%')).toBeInTheDocument();
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    });
+
+    it('has detail to show for a pacing day and nothing else', () => {
+        const bare = day({ session_type: 'race', segments: [] });
+
+        expect(hasDayDetail(bare)).toBe(false);
+        expect(
+            hasDayDetail({
+                ...bare,
+                pacing: { position: -1, splits: TEN_K_PACING['-1'] ?? [] },
+            }),
+        ).toBe(true);
     });
 
     it('names goal-pace work in its headline, at the goal pace, with the race it rehearses', () => {

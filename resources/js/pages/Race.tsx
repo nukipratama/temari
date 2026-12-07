@@ -2,12 +2,18 @@ import { Deferred, Head, router } from '@inertiajs/react';
 import { CalendarX, Pencil } from 'lucide-react';
 import { Suspense, useState } from 'react';
 
-import type { PastRace, RaceDetails, RaceProjection } from '@/types/inertia';
+import type {
+    PastRace,
+    RaceDetails,
+    RacePacing,
+    RaceProjection,
+} from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
 import RaceDuel from '@/components/race/RaceDuel';
 import RaceHeading from '@/components/race/RaceHeading';
 import RaceOutcomeCard from '@/components/race/RaceOutcomeCard';
+import RacePacingCard from '@/components/race/RacePacingCard';
 import { RaceBodySkeleton } from '@/components/race/RaceSkeleton';
 import SteppingStoneCard from '@/components/race/SteppingStoneCard';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
@@ -28,6 +34,7 @@ interface RaceProps {
     has_race: boolean;
     race?: RaceDetails | null;
     projection?: ProjectionPayload | null;
+    pacing?: RacePacing | null;
     past_races?: PastRace[];
 }
 
@@ -44,6 +51,7 @@ export default function Race({
     has_race: hasRace,
     race = null,
     projection = null,
+    pacing = null,
     past_races: pastRaces = [],
 }: Readonly<RaceProps>) {
     const [editing, setEditing] = useState(false);
@@ -62,7 +70,7 @@ export default function Race({
 
                 {hasRace ? (
                     <Deferred
-                        data={['race', 'projection']}
+                        data={['race', 'projection', 'pacing']}
                         fallback={<RaceBodySkeleton />}
                     >
                         {() =>
@@ -78,6 +86,13 @@ export default function Race({
                                         ambition={race.ambition}
                                         className="mt-4"
                                     />
+                                    {pacing && (
+                                        <RacePacingCard
+                                            raceId={race.id}
+                                            pacing={pacing}
+                                            className="mt-4"
+                                        />
+                                    )}
                                     <div className="mt-3 flex items-center justify-between gap-3 border-t border-dashed border-border pt-3">
                                         <PillButton
                                             aria-expanded={editing}

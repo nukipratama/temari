@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PastRace, RaceDetails } from '@/types/inertia';
 
+import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { RaceBodySkeleton } from '@/components/race/RaceSkeleton';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
@@ -168,6 +169,40 @@ describe('Race', () => {
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
         expect(screen.getByText('53:21')).toBeInTheDocument();
         expect(screen.getByText('50:00')).toBeInTheDocument();
+    });
+
+    it('sets the pacing under the goal, above the race edits', () => {
+        const { container } = render(
+            <Race
+                has_race
+                race={RACE}
+                projection={PROJECTION}
+                pacing={{
+                    position: -1,
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                }}
+            />,
+        );
+
+        const text = container.textContent ?? '';
+        const positions = ['your target', 'pacing', 'edit race'].map((h) =>
+            text.indexOf(h),
+        );
+
+        expect(positions.every((p) => p >= 0)).toBe(true);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
+        expect(screen.getByRole('slider', { name: 'pacing' })).toHaveValue(
+            '-1',
+        );
+    });
+
+    it('draws no pacing card before the pacing arrives', () => {
+        render(<Race has_race race={RACE} projection={PROJECTION} />);
+
+        expect(
+            screen.queryByRole('region', { name: 'pacing' }),
+        ).not.toBeInTheDocument();
     });
 
     it('shows no stepping stone for a goal that is not unsupported', () => {
@@ -421,7 +456,7 @@ describe('Race', () => {
     });
 
     it('paints the heading and the race skeleton while the race is deferred', () => {
-        setMockDeferred(['race', 'projection', 'past_races']);
+        setMockDeferred(['race', 'projection', 'pacing', 'past_races']);
         const { container } = render(<Race has_race />);
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -438,7 +473,7 @@ describe('Race', () => {
     });
 
     it('shows the no-race state at once, without waiting for the deferred props', () => {
-        setMockDeferred(['race', 'projection', 'past_races']);
+        setMockDeferred(['race', 'projection', 'pacing', 'past_races']);
         render(<Race has_race={false} />);
 
         expect(screen.getByText('set a race')).toBeInTheDocument();

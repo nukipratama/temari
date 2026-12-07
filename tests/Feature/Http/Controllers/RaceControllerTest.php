@@ -56,6 +56,7 @@ it('paints the shell with the race, projection and past races deferred', functio
             ->where('has_race', true)
             ->missing('race')
             ->missing('projection')
+            ->missing('pacing')
             ->missing('past_races')
             ->etc());
 });
@@ -70,6 +71,7 @@ it('tells the shell there is no race without loading anything deferred', functio
             ->where('has_race', false)
             ->missing('race')
             ->missing('projection')
+            ->missing('pacing')
             ->missing('past_races')
             ->etc());
 });
@@ -100,7 +102,8 @@ it('renders the page with no race and no projection for a fresh user, never surf
             ->missing('ctlTrend')
             ->loadDeferredProps(fn (Assert $deferred) => $deferred
                 ->where('race', null)
-                ->where('projection', null)));
+                ->where('projection', null)
+                ->where('pacing', null)));
 });
 
 it('renders the active race and its projection when one exists', function (): void {
@@ -117,7 +120,11 @@ it('renders the active race and its projection when one exists', function (): vo
                 ->where('race.distance_m', 10_000)
                 ->where('projection.sample_size', 1)
                 ->where('projection.confidence', 'low')
-                ->where('projection.window', 'all')));
+                ->where('projection.window', 'all')
+                ->where('pacing.position', -1)
+                ->where('pacing.editable', true)
+                ->has('pacing.by_position', 13)
+                ->has('pacing.by_position.-6', 10)));
 });
 
 it('creates the first race for a user with none and busts the shared active-race cache prop', function (): void {
