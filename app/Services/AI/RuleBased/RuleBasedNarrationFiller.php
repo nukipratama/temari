@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AI\RuleBased;
 
 use Illuminate\Support\Collection;
+use App\Actions\Run\Metrics\ResolveRunBaselineAction;
 use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
@@ -61,6 +62,7 @@ final readonly class RuleBasedNarrationFiller
 
     public function __construct(
         private TrainingBaseline $trainingBaseline,
+        private ResolveRunBaselineAction $runBaseline,
     ) {
     }
 
@@ -241,8 +243,84 @@ final readonly class RuleBasedNarrationFiller
         // side, and one pool of whole sentences repeats verbatim within a screen.
         $opener = strtr($this->select(self::POST_RUN_OPENERS, crc32('post_run_speech_open_'.$activityId)), ['{km}' => $km]);
         $closer = $this->select(self::POST_RUN_CLOSERS, crc32('post_run_speech_close_'.$activityId));
+        $facts = array_slice(array_filter([
+            $this->planVerdictSentence($detail),
+            $this->heartRateSentence($detail, $activityId),
+            $this->halvesSentence($detail),
+        ]), 0, 2);
 
-        return $opener.' '.$closer.$this->postRunCoda($detail, $activityId);
+        return implode(' ', [$opener, ...$facts, $closer]).$this->postRunCoda($detail, $activityId);
+    }
+
+    private function planVerdictSentence(ActivityDetail $detail): ?string
+    {
+        if ($detail->start_date_local === null) {
+            return null;
+        }
+
+        $planned = PlannedSession::query()
+            ->where('user_id', $detail->activity->user_id)
+            ->where('date', $detail->start_date_local->toDateString())
+            ->first();
+        $verdict = $planned?->intent_verdict;
+        if ($verdict === null || $verdict === IntentVerdict::Unknown) {
+            return null;
+        }
+
+        return "The plan's verdict: ".IntentOutcome::outcome($verdict, $planned->intent_evidence ?? []).'.';
+    }
+
+    private function heartRateSentence(ActivityDetail $detail, int $activityId): ?string
+    {
+        if ($detail->start_date_local === null || $detail->average_heartrate === null) {
+            return null;
+        }
+
+        $baselineHr = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId)['avg_hr'] ?? null;
+        if ($baselineHr === null) {
+            return null;
+        }
+
+        $heartRate = (int) round($detail->average_heartrate);
+        $delta = $heartRate - $baselineHr;
+
+        return "Average HR was {$heartRate} bpm, ".match (true) {
+            $delta > 0 => "{$delta} above",
+            $delta < 0 => abs($delta).' under',
+            default => 'level with',
+        }.' your 28-day average.';
+    }
+
+    private function halvesSentence(ActivityDetail $detail): ?string
+    {
+        $summary = StreamSummary::fromArray($detail->stream_summary);
+        if ($summary->negativeSplit() === true) {
+            return null;
+        }
+
+        $secondsPerKm = [];
+        foreach ($summary->perKm() ?? [] as $split) {
+            $meters = $split['distance_m'] ?? null;
+            $seconds = $split['elapsed_sec'] ?? null;
+            if (is_numeric($meters) && is_numeric($seconds) && $meters > 0) {
+                $secondsPerKm[] = (float) $seconds / (float) $meters * 1000;
+            }
+        }
+        if (count($secondsPerKm) < 2) {
+            return null;
+        }
+
+        $half = (int) ceil(count($secondsPerKm) / 2);
+        $firstHalf = array_slice($secondsPerKm, 0, $half);
+        $secondHalf = array_slice($secondsPerKm, $half);
+        $delta = (int) round(array_sum($secondHalf) / count($secondHalf) - array_sum($firstHalf) / count($firstHalf));
+        if ($delta === 0) {
+            return 'Both halves ran at the same pace.';
+        }
+
+        $gap = abs($delta).' '.(abs($delta) === 1 ? 'second' : 'seconds');
+
+        return "The second half ran {$gap} per km ".($delta > 0 ? 'slower' : 'quicker').' than the first.';
     }
 
     /**
