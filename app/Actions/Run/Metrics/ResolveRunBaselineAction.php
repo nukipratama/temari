@@ -25,12 +25,12 @@ class ResolveRunBaselineAction
      * `excludeActivityId` is part of the key so a run is never measured against
      * a baseline that includes itself.
      *
-     * @var array<string, array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int}|null>
+     * @var array<string, array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int, hr_runs:int}|null>
      */
     private array $memo = [];
 
     /**
-     * @return array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int}|null
+     * @return array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int, hr_runs:int}|null
      */
     public function __invoke(int $userId, Carbon $asOf, ?int $excludeActivityId = null): ?array
     {
@@ -43,7 +43,7 @@ class ResolveRunBaselineAction
     }
 
     /**
-     * @return array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int}|null
+     * @return array{runs:int, avg_pace_sec_per_km:int|null, avg_hr:int|null, avg_decoupling_pct:float|null, avg_trimp:int|null, trimp_runs:int, hr_runs:int}|null
      */
     private function compute(int $userId, Carbon $asOf, ?int $excludeActivityId): ?array
     {
@@ -98,6 +98,7 @@ class ResolveRunBaselineAction
                 : null,
             'avg_trimp' => $trimpValues !== [] ? (int) round(array_sum($trimpValues) / count($trimpValues)) : null,
             'trimp_runs' => count($trimpValues),
+            'hr_runs' => count($hrValues),
         ];
     }
 }
