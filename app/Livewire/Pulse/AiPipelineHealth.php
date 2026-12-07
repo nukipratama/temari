@@ -62,7 +62,7 @@ class AiPipelineHealth extends Card
         $parked = $this->parkedCount($activeUsers);
 
         $statusBoxes = [
-            ['label' => 'pending',     'count' => $this->asCount($statusCounts[AnalysisStatus::Pending->value] ?? 0) - $parked, 'alert' => false],
+            ['label' => 'pending',     'count' => max(0, $this->asCount($statusCounts[AnalysisStatus::Pending->value] ?? 0) - $parked), 'alert' => false],
             ['label' => 'parked',      'count' => $parked,                                                         'alert' => false],
             ['label' => 'in progress', 'count' => $this->asCount($statusCounts[AnalysisStatus::Queued->value] ?? 0) + $this->asCount($statusCounts[AnalysisStatus::Processing->value] ?? 0), 'alert' => false],
             ['label' => 'done',        'count' => $this->asCount($statusCounts[AnalysisStatus::Done->value] ?? 0),        'alert' => false],
