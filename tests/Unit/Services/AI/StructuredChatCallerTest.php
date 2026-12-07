@@ -94,6 +94,86 @@ it('returns the decoded payload when all required keys are present', function ()
     expect($payload)->toBe(['headline' => 'hi']);
 });
 
+// ── emoji strip ──
+
+it('strips emoji from title and body while keeping bold and punctuation', function (): void {
+    $payload = structuredCaller(json_encode([
+        'title' => 'new pr 🔥',
+        'body' => '🔥 **sub-25** on the 5k, and “quiet” — café pace ✨.',
+    ], JSON_THROW_ON_ERROR))->call('kind', 'sys', [], 'schema', ['title', 'body']);
+
+    expect($payload)->toBe([
+        'title' => 'new pr',
+        'body' => '**sub-25** on the 5k, and “quiet” — café pace.',
+    ]);
+});
+
+it('strips emoji from nested string values and leaves keys and non-strings alone', function (): void {
+    $payload = structuredCaller(json_encode([
+        'claims' => [['anchor' => 'metric:x', 'text' => 'steady 🛌 week', 'weight' => 3, 'flag' => true, 'note' => null]],
+    ], JSON_THROW_ON_ERROR))->call('kind', 'sys', [], 'schema', ['claims'], propertySchema: ['claims' => ['type' => 'array']]);
+
+    expect($payload)->toBe([
+        'claims' => [['anchor' => 'metric:x', 'text' => 'steady week', 'weight' => 3, 'flag' => true, 'note' => null]],
+    ]);
+});
+
+it('strips an emoji and tidies the spacing it leaves behind', function (string $before, string $after): void {
+    $payload = structuredCaller(json_encode(['body' => $before], JSON_THROW_ON_ERROR))
+        ->call('kind', 'sys', [], 'schema', ['body']);
+
+    expect($payload['body'])->toBe($after);
+})->with([
+    'mid sentence' => ['solid 🔥 week', 'solid week'],
+    'before punctuation' => ['solid week 🔥.', 'solid week.'],
+    'at the start' => ['🔥 solid week', 'solid week'],
+    'at the end' => ['solid week 🔥', 'solid week'],
+    'glued to a word' => ['solid🔥week', 'solidweek'],
+    'two in a row' => ['solid 🔥🔥 week', 'solid week'],
+    'two apart' => ['solid 🔥 week 🔥 ok', 'solid week ok'],
+    'before a newline' => ["solid 🔥\nweek", "solid\nweek"],
+    'at a line start' => ["solid\n🔥 week", "solid\nweek"],
+    'only an emoji' => ['🔥', ''],
+    'ZWJ sequence' => ['team 👨‍👩‍👧 ready', 'team ready'],
+    'skin tone' => ['nice 👍🏽 one', 'nice one'],
+    'flag' => ['race in 🇮🇩 today', 'race in today'],
+    'keycap' => ['top 1️⃣ spot', 'top spot'],
+    'variation selector' => ['sleep 🛌️ well', 'sleep well'],
+    'dingbat' => ['done ✔️ today', 'done today'],
+    'dangling selector' => ["a\u{FE0F}b", 'ab'],
+]);
+
+it('leaves text without emoji exactly as it came', function (string $text): void {
+    $payload = structuredCaller(json_encode(['body' => $text], JSON_THROW_ON_ERROR))
+        ->call('kind', 'sys', [], 'schema', ['body']);
+
+    expect($payload['body'])->toBe($text);
+})->with([
+    'bold and punctuation' => ['**5:10/km** held, then  a fade (km 7–9); ok?'],
+    'accents and quotes' => ['Café “crème” – naïve, señor’s déjà vu — fin'],
+    'digits and symbols' => ['1 # * 2026 © ™ → 5% ≈ 10 km'],
+    'newlines and double spaces' => ["line one\n\nline  two"],
+    'cyrillic' => ['Бег по утрам'],
+    'japanese' => ['朝のランニング、5キロ'],
+    'devanagari with joiner' => ["क्\u{200D}ष दौड़"],
+    'arabic with joiner' => ["می\u{200C}خواهم دویدن"],
+]);
+
+it('hands the validator the answer with the emoji already stripped', function (): void {
+    $seen = [];
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'fast 🔥'], JSON_THROW_ON_ERROR))]);
+
+    fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
+        validator: function (array $answer) use (&$seen): ?string {
+            $seen[] = $answer['headline'];
+
+            return null;
+        },
+    ));
+
+    expect($seen)->toBe(['fast']);
+});
+
 // ── propertySchema: array-typed required keys (e.g. RunInsightNarrator's claims list) ──
 
 it('accepts an array value for a required key overridden to type array', function (): void {

@@ -211,6 +211,8 @@ final readonly class StructuredChatCaller
             throw new UnavailableException('LLM structured output not an object');
         }
 
+        $decoded = self::withoutEmoji($decoded);
+
         /** @var array<string, mixed> $decoded */
         $missingLabel = $this->missingKeyLabel($decoded, $requiredKeys, $propertySchema);
         if ($missingLabel !== null) {
@@ -218,6 +220,40 @@ final readonly class StructuredChatCaller
         }
 
         return $decoded;
+    }
+
+    private static function withoutEmoji(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            return array_map(self::withoutEmoji(...), $value);
+        }
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $pictograph = '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2B55}\x{2B1B}\x{2B1C}\x{231A}\x{231B}\x{23E9}-\x{23F3}\x{23F8}-\x{23FA}]';
+        $modifiers = '[\x{FE0E}\x{FE0F}\x{E0020}-\x{E007F}]*';
+        $glyph = $pictograph.$modifiers.'(?:\x{200D}'.$pictograph.$modifiers.')*';
+        $keycap = '[0-9#*]\x{FE0F}?\x{20E3}';
+
+        $stripped = preg_replace_callback(
+            "/[ \t]*(?:{$glyph}|{$keycap})(?:[ \t]*(?:{$glyph}|{$keycap}))*[ \t]*/u",
+            static function (array $match) use ($value): string {
+                [$text, $offset] = $match[0];
+                $next = $value[$offset + strlen($text)] ?? '';
+
+                if ($offset === 0 || $value[$offset - 1] === "\n" || $next === '' || str_contains(".,;:!?)\n", $next)) {
+                    return '';
+                }
+
+                return $text === ltrim($text, " \t") && $text === rtrim($text, " \t") ? '' : ' ';
+            },
+            $value,
+            flags: PREG_OFFSET_CAPTURE,
+        );
+
+        return preg_replace('/[\x{FE0E}\x{FE0F}\x{20E3}]/u', '', $stripped ?? $value) ?? $value;
     }
 
     /**
