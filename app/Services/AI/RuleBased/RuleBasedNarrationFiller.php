@@ -248,9 +248,14 @@ final readonly class RuleBasedNarrationFiller
         // Two slots under separate salts: the History feed shows these side by
         // side, and one pool of whole sentences repeats verbatim within a screen.
         $opener = strtr($this->select(self::POST_RUN_OPENERS, crc32('post_run_speech_open_'.$activityId)), ['{km}' => $km]);
-        $closer = $this->select(self::POST_RUN_CLOSERS, crc32('post_run_speech_close_'.$activityId));
+        $judgedDay = $this->judgedPlanDay($detail);
+        $verdict = $judgedDay?->intent_verdict;
+        $closers = $verdict === null || $verdict === IntentVerdict::Hit
+            ? self::POST_RUN_CLOSERS
+            : self::NEUTRAL_CLOSERS;
+        $closer = $this->select($closers, crc32('post_run_speech_close_'.$activityId));
         $facts = array_slice(array_filter([
-            $this->planVerdictSentence($detail),
+            $verdict === null ? null : ucfirst(IntentOutcome::outcome($verdict, $judgedDay->intent_evidence ?? [])).'.',
             $this->heartRateSentence($detail, $activityId),
             $this->halvesSentence($detail),
         ]), 0, 2);
@@ -258,7 +263,7 @@ final readonly class RuleBasedNarrationFiller
         return implode(' ', [$opener, ...$facts, $closer]).$this->postRunCoda($detail, $activityId);
     }
 
-    private function planVerdictSentence(ActivityDetail $detail): ?string
+    private function judgedPlanDay(ActivityDetail $detail): ?PlannedSession
     {
         if ($detail->start_date_local === null) {
             return null;
@@ -280,11 +285,7 @@ final readonly class RuleBasedNarrationFiller
             ->detailed()
             ->whereHas('detail', fn ($query) => $query->startedOn($date))
             ->count();
-        if ($runsThatDay > 1) {
-            return null;
-        }
-
-        return ucfirst(IntentOutcome::outcome($verdict, $planned->intent_evidence ?? [])).'.';
+        return $runsThatDay > 1 ? null : $planned;
     }
 
     private function heartRateSentence(ActivityDetail $detail, int $activityId): ?string
@@ -366,28 +367,40 @@ final readonly class RuleBasedNarrationFiller
 
     /**
      * None of these claim anything about how the run went, so no pairing can
-     * contradict its opener or the data-driven coda after it.
+     * contradict its opener, its facts or the data-driven coda after it.
      *
      * @var non-empty-list<string>
      */
-    private const array POST_RUN_CLOSERS = [
+    private const array NEUTRAL_CLOSERS = [
         'How did the legs feel by the end of that one?',
         "The week's shape gets built out of these.",
         'Not every run needs a story attached.',
         'Consistency is mostly this, repeated.',
         "Whatever it felt like, it's counted now.",
         "The ones you don't remember still add up.",
-        'Nothing to fix here, so nothing from me.',
-        'No notes.',
         "That's the kind that stacks quietly.",
         "The log doesn't care how it felt, but I do a bit.",
-        'A run like this is the base, not the highlight.',
-        'Nothing here needs untangling.',
         'On to the next one.',
-        'Ordinary is doing most of the work here.',
         'File it and move on.',
         'You know how that one went better than I do.',
     ];
+
+    /**
+     * These call the run all clear, so a day that missed its plan or ran it
+     * too hard never draws them.
+     *
+     * @var non-empty-list<string>
+     */
+    private const array ALL_CLEAR_CLOSERS = [
+        'Nothing to fix here, so nothing from me.',
+        'No notes.',
+        'Nothing here needs untangling.',
+        'Ordinary is doing most of the work here.',
+        'A run like this is the base, not the highlight.',
+    ];
+
+    /** @var non-empty-list<string> */
+    private const array POST_RUN_CLOSERS = [...self::NEUTRAL_CLOSERS, ...self::ALL_CLEAR_CLOSERS];
 
     /**
      * One short data-driven coda for the post-run line, picked from whichever

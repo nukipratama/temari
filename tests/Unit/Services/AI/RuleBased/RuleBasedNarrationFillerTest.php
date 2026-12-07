@@ -903,6 +903,31 @@ function judgedEasyDayForFiller(User $user, ?IntentVerdict $verdict): void
     ]);
 }
 
+it('never closes a day that missed its plan or ran it too hard by declaring all clear', function (IntentVerdict $verdict, bool $allClearAllowed): void {
+    $user = User::factory()->create();
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], null);
+    judgedEasyDayForFiller($user, $verdict);
+    $allClear = [
+        'Nothing to fix here, so nothing from me.',
+        'No notes.',
+        'Nothing here needs untangling.',
+        'Ordinary is doing most of the work here.',
+        'A run like this is the base, not the highlight.',
+    ];
+    $filler = app(RuleBasedNarrationFiller::class);
+
+    $bodies = array_map(fn (int $seed): string => $filler->postRunSpeechFor($run, $seed), range(1, 200));
+    $closingAllClear = array_filter($bodies, fn (string $body): bool => array_any($allClear, fn (string $closer): bool => str_contains($body, $closer)));
+
+    expect($bodies[0])->toContain('asked for')
+        ->and($closingAllClear !== [])->toBe($allClearAllowed)
+        ->and($filler->postRunSpeechFor($run, 7))->toBe($bodies[6]);
+})->with([
+    'too hard' => [IntentVerdict::TooHard, false],
+    'missed' => [IntentVerdict::Missed, false],
+    'hit' => [IntentVerdict::Hit, true],
+]);
+
 it("leads with how the run met the day's plan when the day was judged, then HR, keeping two facts", function (): void {
     $user = User::factory()->create();
     earlierRunsForFiller($user, 3, 150.0);
