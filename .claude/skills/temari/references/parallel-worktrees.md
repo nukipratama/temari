@@ -90,6 +90,10 @@ Cleanup:
   which a `worktree-agent-<id>` branch rarely gets, so whoever spawned the agent runs
   `scripts/worktree remove <path>` once its work is collected.
 
+Inside a worktree-isolated session, run one plain `git -C <worktree> <cmd>` per Bash call: no `&&`
+chains, no `$(…)`, no computed `cd`, stacked rebases included. Claude Code refuses a compound git
+command it cannot prove stays inside the worktree, and each refusal costs a retry.
+
 ### Shared services
 
 Each worktree's own MySQL+Redis was cheap at 2-3 worktrees but doesn't scale: `docker stats` during
