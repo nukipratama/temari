@@ -873,6 +873,15 @@ it('says nothing about HR until the 28-day average covers three earlier runs', f
     expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('HR');
 });
 
+it('counts only earlier runs that carried HR toward the three the HR line waits for', function (): void {
+    $user = User::factory()->create();
+    earlierRunsForFiller($user, 2, 150.0);
+    splitRunForFiller($user, '2026-11-20 06:30:00', [450, 450], null);
+    $run = splitRunForFiller($user, '2026-12-01 06:30:00', [450, 450], 158.0);
+
+    expect(app(RuleBasedNarrationFiller::class)->postRunSpeechFor($run, $run->activity_id))->not->toContain('HR');
+});
+
 it('leaves out the halves of a negative split, which the claims and coda already tell', function (): void {
     $user = User::factory()->create();
     $run = splitRunForFiller($user, '2026-12-01 06:30:00', [460, 455, 440, 430], 150.0);

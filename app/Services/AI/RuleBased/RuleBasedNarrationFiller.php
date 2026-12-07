@@ -295,7 +295,7 @@ final readonly class RuleBasedNarrationFiller
         }
 
         $baseline = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId);
-        if ($baseline === null || $baseline['avg_hr'] === null || $baseline['runs'] < RelativeEffort::MIN_BASELINE_RUNS) {
+        if ($baseline === null || $baseline['avg_hr'] === null || $baseline['hr_runs'] < RelativeEffort::MIN_BASELINE_RUNS) {
             return null;
         }
         $baselineHr = $baseline['avg_hr'];

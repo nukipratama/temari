@@ -66,6 +66,19 @@ it('averages TRIMP over runs that have one and counts them', function () use ($a
         ->and($result['trimp_runs'])->toBe(2);
 });
 
+it('counts the runs behind the HR average, leaving out runs with no HR', function () use ($asOf): void {
+    $user = User::factory()->create();
+    baselineRun($user, $asOf()->copy()->subDays(5), 5000.0, 1500, 150.0, null);
+    baselineRun($user, $asOf()->copy()->subDays(10), 5000.0, 1500, 156.0, null);
+    baselineRun($user, $asOf()->copy()->subDays(15), 5000.0, 1500, null, null);
+
+    $result = nonNull(new ResolveRunBaselineAction()($user->id, $asOf()));
+
+    expect($result['runs'])->toBe(3)
+        ->and($result['avg_hr'])->toBe(153)
+        ->and($result['hr_runs'])->toBe(2);
+});
+
 it('nulls avg_trimp and zeroes trimp_runs when no run carries a TRIMP', function () use ($asOf): void {
     $user = User::factory()->create();
     baselineRun($user, $asOf()->copy()->subDays(5), 5000.0, 1500, 150.0, 6.0);
