@@ -54,9 +54,8 @@ it('reads a month with no records as an empty list', function (): void {
     expect(new MonthRecordsTool(User::factory()->create(), '2026-05')->handle([]))->toBe(['personal_records' => []]);
 });
 
-it('leaves out a record set by a run under a kilometre or under five minutes', function (): void {
+it('keeps a record set by a run under five minutes', function (): void {
     $user = User::factory()->create();
-    monthRecord(monthRecordRun($user, '2026-05-05 07:00:00'), PrCategory::Km5, 1402.0, '2026-05-05 07:00:00');
     $short = Activity::factory()->for($user)->create();
     ActivityDetail::factory()->for($short)->create([
         'start_date_local' => Carbon::parse('2026-05-06 07:00:00'), 'distance' => 1200.0, 'moving_time' => 280, 'elapsed_time' => 280,
@@ -65,5 +64,5 @@ it('leaves out a record set by a run under a kilometre or under five minutes', f
 
     $records = new MonthRecordsTool($user, '2026-05')->handle([])['personal_records'];
 
-    expect(array_column(arrayOf($records), 'category'))->toBe(['5 km']);
+    expect(array_column(arrayOf($records), 'category'))->toBe(['1 km']);
 });

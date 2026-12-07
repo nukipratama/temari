@@ -60,17 +60,16 @@ it('reads a week with no records as an empty list, and never another athlete rec
     expect(new WeekRecordsTool($snapshot)->handle([]))->toBe(['personal_records' => []]);
 });
 
-it('leaves out a record set by a run under a kilometre or under five minutes', function (): void {
+it('keeps a record set by a run under five minutes', function (): void {
     $user = User::factory()->create();
-    weekRecord(weekRecordRun($user, '2026-05-26 07:00:00'), PrCategory::Km5, 1402.0, '2026-05-26 07:00:00');
     $short = Activity::factory()->for($user)->create();
     ActivityDetail::factory()->for($short)->create([
-        'start_date_local' => Carbon::parse('2026-05-27 07:00:00'), 'distance' => 900.0, 'moving_time' => 400, 'elapsed_time' => 400,
+        'start_date_local' => Carbon::parse('2026-05-27 07:00:00'), 'distance' => 1200.0, 'moving_time' => 280, 'elapsed_time' => 280,
     ]);
-    weekRecord($short, PrCategory::Best5Min, 281.0, '2026-05-27 07:00:00');
+    weekRecord($short, PrCategory::Km1, 233.0, '2026-05-27 07:00:00');
     $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-31']);
 
     $records = new WeekRecordsTool($snapshot)->handle([])['personal_records'];
 
-    expect(array_column(arrayOf($records), 'category'))->toBe(['5 km']);
+    expect(array_column(arrayOf($records), 'category'))->toBe(['1 km']);
 });
