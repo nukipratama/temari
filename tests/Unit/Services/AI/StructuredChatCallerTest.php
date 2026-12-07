@@ -94,35 +94,84 @@ it('returns the decoded payload when all required keys are present', function ()
     expect($payload)->toBe(['headline' => 'hi']);
 });
 
-// ── emoji strip ──
+// ── one emoji per answer ──
 
-it('strips emoji from title and body while keeping bold and punctuation', function (): void {
-    $payload = structuredCaller(json_encode([
-        'title' => 'new pr 🔥',
-        'body' => '🔥 **sub-25** on the 5k, and “quiet” — café pace ✨.',
-    ], JSON_THROW_ON_ERROR))->call('kind', 'sys', [], 'schema', ['title', 'body']);
+/**
+ * @param  array<string, mixed>  $answer
+ * @return array<string, mixed>
+ */
+function answerAfterEmojiCap(array $answer): array
+{
+    return structuredCaller(json_encode($answer, JSON_THROW_ON_ERROR))
+        ->call('kind', 'sys', [], 'schema', array_keys($answer), propertySchema: ['claims' => ['type' => 'array']]);
+}
+
+it('keeps a single emoji in the body untouched', function (): void {
+    $answer = ['title' => 'new pr', 'body' => 'a **sub-25** 5k 🔥 and “quiet” — café pace.'];
+
+    expect(answerAfterEmojiCap($answer))->toBe($answer);
+});
+
+it('keeps only the first emoji when the title and the body each carry one', function (): void {
+    $payload = answerAfterEmojiCap(['title' => 'new pr 🔥', 'body' => '**sub-25** on the 5k ✨.']);
+
+    expect($payload)->toBe(['title' => 'new pr 🔥', 'body' => '**sub-25** on the 5k.']);
+});
+
+it('keeps the first emoji of a field and drops the rest of that field', function (): void {
+    $payload = answerAfterEmojiCap(['body' => '🔥 solid 🛌 week ✨']);
+
+    expect($payload['body'])->toBe('🔥 solid week');
+});
+
+it('keeps a whole emoji with its variation selector', function (): void {
+    $answer = ['body' => "done \u{2714}\u{FE0F} today"];
+
+    expect(answerAfterEmojiCap($answer))->toBe($answer);
+});
+
+it('counts a multi-codepoint emoji as one, kept or removed whole', function (string $emoji): void {
+    $kept = answerAfterEmojiCap(['title' => "{$emoji} first", 'body' => 'then ✨ second']);
+    $removed = answerAfterEmojiCap(['title' => 'then ✨ first', 'body' => "team {$emoji} ready"]);
+
+    expect($kept)->toBe(['title' => "{$emoji} first", 'body' => 'then second'])
+        ->and($removed)->toBe(['title' => 'then ✨ first', 'body' => 'team ready']);
+})->with([
+    'ZWJ family' => ["\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"],
+    'flag' => ["\u{1F1EE}\u{1F1E9}"],
+    'keycap' => ["1\u{FE0F}\u{20E3}"],
+    'skin tone' => ["\u{1F44D}\u{1F3FD}"],
+    'variation selector' => ["\u{1F6CC}\u{FE0F}"],
+]);
+
+it('walks nested arrays in decoded order', function (): void {
+    $payload = answerAfterEmojiCap([
+        'claims' => [
+            ['text' => 'steady week'],
+            ['text' => 'long run 🔥 done 🔥', 'weight' => 3, 'flag' => true, 'note' => null],
+            ['text' => 'recovery ✨'],
+        ],
+        'body' => 'closing 🛌',
+    ]);
 
     expect($payload)->toBe([
-        'title' => 'new pr',
-        'body' => '**sub-25** on the 5k, and “quiet” — café pace.',
+        'claims' => [
+            ['text' => 'steady week'],
+            ['text' => 'long run 🔥 done', 'weight' => 3, 'flag' => true, 'note' => null],
+            ['text' => 'recovery'],
+        ],
+        'body' => 'closing',
     ]);
 });
 
-it('strips emoji from nested string values and leaves keys and non-strings alone', function (): void {
-    $payload = structuredCaller(json_encode([
-        'claims' => [['anchor' => 'metric:x', 'text' => 'steady 🛌 week', 'weight' => 3, 'flag' => true, 'note' => null]],
-    ], JSON_THROW_ON_ERROR))->call('kind', 'sys', [], 'schema', ['claims'], propertySchema: ['claims' => ['type' => 'array']]);
-
-    expect($payload)->toBe([
-        'claims' => [['anchor' => 'metric:x', 'text' => 'steady week', 'weight' => 3, 'flag' => true, 'note' => null]],
-    ]);
+it('still removes a dangling selector or keycap mark when there is no emoji', function (): void {
+    expect(answerAfterEmojiCap(['body' => "a\u{FE0F}b\u{20E3}c"])['body'])->toBe('abc');
 });
 
-it('strips an emoji and tidies the spacing it leaves behind', function (string $before, string $after): void {
-    $payload = structuredCaller(json_encode(['body' => $before], JSON_THROW_ON_ERROR))
-        ->call('kind', 'sys', [], 'schema', ['body']);
+it('tidies the spacing around each emoji it removes', function (string $before, string $after): void {
+    $payload = answerAfterEmojiCap(['title' => 'pr 🔥', 'body' => $before]);
 
-    expect($payload['body'])->toBe($after);
+    expect($payload)->toBe(['title' => 'pr 🔥', 'body' => $after]);
 })->with([
     'mid sentence' => ['solid 🔥 week', 'solid week'],
     'before punctuation' => ['solid week 🔥.', 'solid week.'],
@@ -138,16 +187,17 @@ it('strips an emoji and tidies the spacing it leaves behind', function (string $
     'skin tone' => ['nice 👍🏽 one', 'nice one'],
     'flag' => ['race in 🇮🇩 today', 'race in today'],
     'keycap' => ['top 1️⃣ spot', 'top spot'],
-    'variation selector' => ['sleep 🛌️ well', 'sleep well'],
     'dingbat' => ['done ✔️ today', 'done today'],
     'dangling selector' => ["a\u{FE0F}b", 'ab'],
 ]);
 
-it('leaves text without emoji exactly as it came', function (string $text): void {
-    $payload = structuredCaller(json_encode(['body' => $text], JSON_THROW_ON_ERROR))
-        ->call('kind', 'sys', [], 'schema', ['body']);
+it('tidies the spacing when the kept emoji is followed by a removed one', function (): void {
+    expect(answerAfterEmojiCap(['body' => 'solid 🔥 🔥 week'])['body'])->toBe('solid 🔥 week')
+        ->and(answerAfterEmojiCap(['body' => 'solid 🔥 🔥.'])['body'])->toBe('solid 🔥.');
+});
 
-    expect($payload['body'])->toBe($text);
+it('leaves text without emoji exactly as it came', function (string $text): void {
+    expect(answerAfterEmojiCap(['body' => $text])['body'])->toBe($text);
 })->with([
     'bold and punctuation' => ['**5:10/km** held, then  a fade (km 7–9); ok?'],
     'accents and quotes' => ['Café “crème” – naïve, señor’s déjà vu — fin'],
@@ -159,9 +209,9 @@ it('leaves text without emoji exactly as it came', function (string $text): void
     'arabic with joiner' => ["می\u{200C}خواهم دویدن"],
 ]);
 
-it('hands the validator the answer with the emoji already stripped', function (): void {
+it('hands the validator the answer with the extra emoji already removed', function (): void {
     $seen = [];
-    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'fast 🔥'], JSON_THROW_ON_ERROR))]);
+    $client = new ClientFake([fakeLlmResponse(json_encode(['headline' => 'fast 🔥 and ✨'], JSON_THROW_ON_ERROR))]);
 
     fakeStructuredCaller($client)->call('briefing', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
         validator: function (array $answer) use (&$seen): ?string {
@@ -171,7 +221,7 @@ it('hands the validator the answer with the emoji already stripped', function ()
         },
     ));
 
-    expect($seen)->toBe(['fast']);
+    expect($seen)->toBe(['fast 🔥 and']);
 });
 
 // ── propertySchema: array-typed required keys (e.g. RunInsightNarrator's claims list) ──
