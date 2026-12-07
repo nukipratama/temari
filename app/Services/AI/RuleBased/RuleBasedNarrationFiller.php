@@ -374,11 +374,7 @@ final readonly class RuleBasedNarrationFiller
     private const array NEUTRAL_CLOSERS = [
         'How did the legs feel by the end of that one?',
         "The week's shape gets built out of these.",
-        'Not every run needs a story attached.',
-        'Consistency is mostly this, repeated.',
         "Whatever it felt like, it's counted now.",
-        "The ones you don't remember still add up.",
-        "That's the kind that stacks quietly.",
         "The log doesn't care how it felt, but I do a bit.",
         'On to the next one.',
         'File it and move on.',
@@ -386,8 +382,8 @@ final readonly class RuleBasedNarrationFiller
     ];
 
     /**
-     * These call the run all clear, so a day that missed its plan or ran it
-     * too hard never draws them.
+     * These call the run all clear or wave it off, so a day that missed its
+     * plan or ran it too hard never draws them.
      *
      * @var non-empty-list<string>
      */
@@ -397,6 +393,10 @@ final readonly class RuleBasedNarrationFiller
         'Nothing here needs untangling.',
         'Ordinary is doing most of the work here.',
         'A run like this is the base, not the highlight.',
+        'Not every run needs a story attached.',
+        'Consistency is mostly this, repeated.',
+        "The ones you don't remember still add up.",
+        "That's the kind that stacks quietly.",
     ];
 
     /** @var non-empty-list<string> */

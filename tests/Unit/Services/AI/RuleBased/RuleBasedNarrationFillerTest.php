@@ -922,6 +922,10 @@ it('never closes a day that missed its plan or ran it too hard by declaring all 
         'Nothing here needs untangling.',
         'Ordinary is doing most of the work here.',
         'A run like this is the base, not the highlight.',
+        'Not every run needs a story attached.',
+        'Consistency is mostly this, repeated.',
+        "The ones you don't remember still add up.",
+        "That's the kind that stacks quietly.",
     ];
     $filler = app(RuleBasedNarrationFiller::class);
 
