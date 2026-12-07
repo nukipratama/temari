@@ -34,7 +34,8 @@ final class WeekTotalsTool extends NoArgumentTool
             ."week's numbers to compare against. pace_formatted and prev_pace_formatted (mm:ss/km) "
             .'are the only forms to quote -- matches what the app shows; the _sec_per_km twins are '
             .'raw seconds, for judging size, never for quoting. The pace leaves out a run under a '
-            .'kilometre or five minutes; the runs and distance keep it. avg_decoupling carries its own '
+            .'kilometre or five minutes, and is null for a week whose every run was that short; the '
+            .'runs and distance keep it. avg_decoupling carries its own '
             .'relation (the version 2 steady-segment average, up/down/flat) -- '
             .'there is no sign to read, that call is already made. If prev_* is null, '
             ."the previous week has no runs, so there's no comparison. weekly_trimp, monotony "

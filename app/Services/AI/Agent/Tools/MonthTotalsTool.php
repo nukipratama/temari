@@ -41,7 +41,8 @@ final class MonthTotalsTool extends NoArgumentTool
             .'ctl_end plus load_balance_end), plus the previous month\'s numbers to compare against. '
             .'pace_formatted and prev_pace_formatted (mm:ss/km) are the only forms to quote; the '
             .'_sec_per_km twins are raw seconds, for judging size, never for quoting. The pace '
-            .'leaves out a run under a kilometre or five minutes; the run and km totals keep it. If prev_* is '
+            .'leaves out a run under a kilometre or five minutes, and is null for a month whose every '
+            .'run was that short; the run and km totals keep it. If prev_* is '
             ."null, the previous month has no runs, so there's no comparison. An empty mood_mix "
             .'means there\'s no mood data yet, so skip the mood section silently. If long_term_load '
             .'is missing, that month has no snapshot.';
