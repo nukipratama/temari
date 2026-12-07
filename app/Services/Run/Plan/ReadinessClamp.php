@@ -9,6 +9,7 @@ use App\Enums\SessionType;
 use App\Enums\PaceBand;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
+use Illuminate\Support\Arr;
 
 /**
  * Render-time, deterministic downgrade of a single stored session against the CURRENT
@@ -240,13 +241,8 @@ final class ReadinessClamp
         }
 
         $line = "{$clampedTo->value} today, replacing {$original->value}";
-        if ($causes === []) {
-            return $line.'.';
-        }
 
-        $last = array_pop($causes);
-
-        return "{$line} because you ".($causes === [] ? $last : implode(', ', $causes).' and '.$last).'.';
+        return $causes === [] ? $line.'.' : "{$line} because you ".Arr::join($causes, ', ', ' and ').'.';
     }
 
     /** @param list<string> $reasons */

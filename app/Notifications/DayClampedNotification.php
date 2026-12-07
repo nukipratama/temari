@@ -60,12 +60,7 @@ class DayClampedNotification extends Notification implements ShouldQueue
         );
     }
 
-    /**
-     * The clamp's own explanation, in whichever voice has reached it. The
-     * templated note is the permanent floor `the-clamp-explains-itself` keeps
-     * it as, and it is what a row usually carries: the narration is requested
-     * moments before this is queued, so it has rarely landed yet.
-     */
+    /** The rule-based clamp line, or the templated note once the day no longer clamps. */
     private function body(User $notifiable): string
     {
         return app(ClampVoiceReader::class)->clampVoiceFor($notifiable, Carbon::parse($this->date)) ?? $this->note;
