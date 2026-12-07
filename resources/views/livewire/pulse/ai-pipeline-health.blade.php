@@ -13,7 +13,7 @@
 
     <x-pulse::scroll :expand="$expand" class="temari-card-body" wire:poll.30s="">
         <div class="text-label-micro text-text-3 mb-1">Now</div>
-        <div class="grid grid-cols-5 gap-2 mb-4">
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-4">
             @foreach ($statusBoxes as $box)
                 @include('livewire.pulse.partials.stat-tile', [
                     'label' => $box['label'],
