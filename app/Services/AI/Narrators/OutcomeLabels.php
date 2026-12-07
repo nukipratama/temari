@@ -34,7 +34,7 @@ final class OutcomeLabels
         $moods = implode('|', $names);
         $notSessionTypes = implode('|', array_diff($names, array_map(static fn (SessionType $type): string => $type->value, SessionType::cases())));
 
-        return preg_match('/\b(?:(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:it|that|this|the\s+(?:run|day|week|month))(?:\s+as)?\s+(?:a\s+)?|(?:was|were|is|got)\s+(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:as\s+)?(?:a\s+)?)(?:'.$notSessionTypes.')\b|\b(?:labell?ed|tagged|marked|rated|logged)(?:\s+(?:as|a|an|and|both|it|that|this|the|run|day|week|month|easy|moderate|hard))*\s+(?:'.$notSessionTypes.')\b|\bmood\W{0,3}(?:of\s+)?(?:'.$moods.')\b|\b(?:'.$moods.')\s+mood\b/i', $text) === 1;
+        return preg_match('/\b(?:(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:it|that|this|the\s+(?:run|day|week|month))(?:\s+as)?\s+(?:a\s+)?|(?:was|were|is|got)\s+(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:as\s+)?(?:a\s+)?)(?:'.$notSessionTypes.')\b|\b(?:labell?ed|tagged|marked|rated|logged)(?:\s+(?:as|and|both|it|easy|moderate|hard|(?:that|this|the)\s+(?:run|day|week|month)))*\s+(?:'.$notSessionTypes.')\b(?!\s+(?:a|an|the|it|your)\b)|\bmood\W{0,3}(?:of\s+)?(?:'.$moods.')\b|\b(?:'.$moods.')\s+mood\b/i', $text) === 1;
     }
 
     public static function copiedIntentIn(string $text): bool

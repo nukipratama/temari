@@ -1255,6 +1255,9 @@ it('OutcomeLabels flags a mood name used as a label only when asked to', functio
     'a mood logged on the run' => ['Saturday logged the run as gassed.', true],
     'a mood after punctuation' => ['the plan marked the day, and you were gassed by km 9.', false],
     'a tagged-along run' => ['you tagged along with the group and were gassed by the end.', false],
+    'a logged run with a mood word as its adjective' => ['You logged a blazing 5k on Tuesday and a chill shakeout on Sunday.', false],
+    'a week that marked the end of a block' => ['This week marked the blazing end of a strong block.', false],
+    'a mood word as a verb after a logged run' => ['You logged that run and overloaded the back half of the week.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
 
 it('OutcomeLabels flags a plan sentence repeated word for word, and passes a paraphrase', function (string $text, bool $copied, string $labels): void {
