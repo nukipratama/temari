@@ -81,6 +81,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | Following the prescription never lowers the anchor; only running well short of it re-anchors mid-season or at rollover | [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | heuristic | [[#Coyle1984]], [[#MujikaPadilla2000a]], [[#MujikaPadilla2000b]] |
 | The Build ramp is a heuristic, not a safety rule | [PhaseSchedule.php](app/Services/Run/Plan/PhaseSchedule.php) | heuristic | [[#Buist2008]] |
 | Every race up to 25 km tapers for two weeks, cutting volume to 0.6× and then 0.4× of the build level | [PhaseSchedule::taperWeeksForDistance()](app/Services/Run/Plan/PhaseSchedule.php) | evidence-supported | [[#Bosquet2007]], [[#Wang2023]] |
+| A race moved later after its taper has run never tapers longer than three weeks in one stretch: the current week rebuilds at the build level, and the resume ceiling reads the weeks before the taper | [Periodizer::sliceFromCurrentWeek()](app/Services/Run/Plan/Periodizer.php), [PlanInputsGatherer.php](app/Services/Run/Plan/PlanInputsGatherer.php) | evidence-supported (tapers of 21 days or less help), heuristic (one rebuild week, the re-taper itself) | [[#Wang2023]], [[#Bosquet2007]], [[#MujikaPadilla2000a]], [[#ThomasMujikaBusso2009]], [[#PyneMujikaReilly2009]] |
 | An athlete may bring back a dropped quality session outside race week for a race up to 10 km, and outside race week and the 2 weeks before it for anything longer | [PreRaceWindow::locksOverride()](app/Services/Run/Plan/PreRaceWindow.php) | evidence-supported (intensity kept in the taper), heuristic (the 10 km cut-off) | [[#Bosquet2007]], [[#Wang2023]], [[#Mujika2010]] |
 | Every fourth week of Base, Build and Peak is a recovery week, Taper is exempt, and a slot on the last week before Taper or the first Peak week moves earlier, or is dropped when that puts it within two weeks of the previous one | [PhaseSchedule::withScheduledDeloads()](app/Services/Run/Plan/PhaseSchedule.php) | heuristic | [[#Kiely2018]] |
 | Steady-segment decoupling describes a run; only easy-effort days run past the heart-rate cap count a week as run too hard | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php) | evidence-supported | [[#Smyth2022]], [[#CoyleGonzalezAlonso2001]], [[#Maunder2021]], [[#Racinais2015]] |
@@ -285,6 +286,12 @@ Bosquet L, Montpetit J, Arvisais D, Mujika I. Effects of tapering on performance
 
 ### Wang2023
 Wang Z, Wang YT, Gao W, Zhong Y. Effects of tapering on performance in endurance athletes: a systematic review and meta-analysis. *PLoS One* 2023;18(5):e0282838. https://doi.org/10.1371/journal.pone.0282838. In endurance athletes a taper of 8–14 days had the largest effect on time-trial performance (SMD −1.47), and a 41–60% volume cut was the effective range; race distance was not tested as a moderator. Grade MA · access FT.
+
+### ThomasMujikaBusso2009
+Thomas L, Mujika I, Busso T. Computer simulations assessing the potential performance benefit of a final increase in training during pre-event taper. *J Strength Cond Res* 2009;23(6):1729–1736. https://doi.org/10.1519/JSC.0b013e3181b3dfa1. In a nonlinear training-response model, raising load 20–30% over a taper's last 3 days removed fatigue as fully as a linear taper and added a very small gain (0.01% in athletes). Grade LAB · access ABS.
+
+### PyneMujikaReilly2009
+Pyne DB, Mujika I, Reilly T. Peaking for optimal performance: research limitations and future directions. *J Sports Sci* 2009;27(3):195–202. https://doi.org/10.1080/02640410802509136. Names repeated peaking within a season as a gap in taper research. Grade REV · access ABS.
 
 ### Kiely2018
 Kiely J. Periodization theory: confronting an inconvenient truth. *Sports Med* 2018;48:753–764. https://doi.org/10.1007/s40279-017-0823-y. Periodization grew from coaching tradition, and no experiment supports specific cycle or block lengths. Grade REV · access ABS.

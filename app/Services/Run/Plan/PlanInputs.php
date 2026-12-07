@@ -27,7 +27,8 @@ final readonly class PlanInputs
      * @param  array<string, true>  $settledDates  Y-m-d already carrying a verdict
      * @param  float|null  $volumeFloorKm  the race season's weekly volume floor, which an adapter deload is allowed to break
      * @param  bool  $increasesHeld  the race block holds flat at its floor until the load guard's recent runs are scored
-     * @param  float|null  $resumeTrailingMeanKm  the trailing four-week mean of actual weekly km, set only while a race revision is being planned around
+     * @param  float|null  $resumeTrailingMeanKm  the mean actual weekly km of the four weeks before any taper already run, set only while a race revision is being planned around
+     * @param  int  $taperWeeksRun  how many weeks straight before the current one the plan tapered
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @param array<string, array{verdict: IntentVerdict, hard_minutes: int}> $recentPrescriptions
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool}> $fixedSessions
@@ -95,6 +96,7 @@ final readonly class PlanInputs
         public bool $bringBackRefunded = false,
         public ?array $droppedQuality = null,
         public bool $nextWeekQualityDropped = false,
+        public int $taperWeeksRun = 0,
     ) {
     }
 

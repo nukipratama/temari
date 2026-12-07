@@ -79,6 +79,9 @@ final readonly class Periodizer
     /** The usual weekly ramp guideline, matching the long run's 1.1x progression cap. */
     private const float RESUME_WEEKLY_GROWTH = 1.10;
 
+    /** The longest taper shown to help, 21 days (Wang 2023); a race moved later never tapers longer in one stretch. */
+    private const int LONGEST_TAPER_WEEKS = 3;
+
     public function __construct(
         private PlanInputsGatherer $gatherer,
         private SeasonService $seasonService,
@@ -199,7 +202,7 @@ final readonly class Periodizer
             // SeasonSummaryBuilder draws is the one the athlete trains.
             : PhaseSchedule::selfScaled($arcStart, max(1, (int) $arcStart->diffInWeeks($inputs->seasonEnd) + 1));
 
-        $weeks = self::sliceFromCurrentWeek($arc, $arcStart, $inputs->currentWeekStart(), $inputs->adaptation['deload'], $inputs->isSelfScaled() || $inputs->increasesHeld, $inputs->recovery);
+        $weeks = self::sliceFromCurrentWeek($arc, $arcStart, $inputs->currentWeekStart(), $inputs->adaptation['deload'], $inputs->isSelfScaled() || $inputs->increasesHeld, $inputs->recovery, $inputs->taperWeeksRun);
 
         $rows = [];
         $fixedDates = $inputs->pinnedDates + $inputs->settledDates;
@@ -1174,7 +1177,7 @@ final readonly class Periodizer
      * @param  list<array{week_start: Carbon, phase: PlanPhase, zone: string}>  $arc
      * @return list<array{week_start: Carbon, phase: PlanPhase, zone: string, multiplier: float}>
      */
-    private static function sliceFromCurrentWeek(array $arc, Carbon $arcStart, Carbon $currentWeekStart, bool $deload, bool $flat, ?PostRaceRecovery $recovery): array
+    private static function sliceFromCurrentWeek(array $arc, Carbon $arcStart, Carbon $currentWeekStart, bool $deload, bool $flat, ?PostRaceRecovery $recovery, int $taperWeeksRun): array
     {
         if ($arc === []) {
             return [];
@@ -1183,6 +1186,10 @@ final readonly class Periodizer
         $offset = min(count($arc) - 1, max(0, (int) $arcStart->diffInWeeks($currentWeekStart)));
 
         $phases = array_map(static fn (array $week): PlanPhase => $week['phase'], $arc);
+        $weeksLeft = count($arc) - $offset;
+        if ($phases[$offset] === PlanPhase::Taper && $weeksLeft > 1 && $taperWeeksRun + $weeksLeft > self::LONGEST_TAPER_WEEKS) {
+            $phases[$offset] = PlanPhase::Peak;
+        }
         if ($deload && $phases[$offset] !== PlanPhase::Taper) {
             $phases[$offset] = PlanPhase::Deload;
         }

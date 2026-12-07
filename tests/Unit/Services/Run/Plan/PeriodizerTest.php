@@ -1216,3 +1216,24 @@ it('announces nothing for a rebuild that leaves the week as it was, or one the a
 
     Notification::assertNothingSent();
 });
+
+it('rebuilds the current week only when a taper already run would stretch past three weeks', function (string $today, int $taperWeeksRun, PlanPhase $expected): void {
+    $rows = app(Periodizer::class)->rowsFor(planInputsWith(arcInputs(today: $today), ['taperWeeksRun' => $taperWeeksRun]));
+
+    expect($rows[$today]['phase'])->toBe($expected)
+        ->and($rows['2026-10-26']['phase'])->toBe(PlanPhase::Taper);
+})->with([
+    'a first taper week' => ['2026-10-19', 0, PlanPhase::Taper],
+    'a three-week taper' => ['2026-10-19', 1, PlanPhase::Taper],
+    'a fourth reduced week' => ['2026-10-19', 2, PlanPhase::Peak],
+    'race week after a long taper' => ['2026-10-26', 3, PlanPhase::Taper],
+]);
+
+it('rebuilds at the build level before the last taper week', function (): void {
+    $rows = app(Periodizer::class)->rowsFor(planInputsWith(arcInputs(today: '2026-10-19'), ['taperWeeksRun' => 2]));
+    $peak = app(Periodizer::class)->rowsFor(arcInputs(today: '2026-10-12'));
+
+    expect($peak['2026-10-12']['phase'])->toBe(PlanPhase::Peak)
+        ->and($rows['2026-10-19']['volume_multiplier'])->toBe($peak['2026-10-12']['volume_multiplier'])
+        ->and($rows['2026-10-26']['volume_multiplier'])->toBeLessThan($rows['2026-10-19']['volume_multiplier']);
+});
