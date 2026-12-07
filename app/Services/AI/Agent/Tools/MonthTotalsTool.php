@@ -40,7 +40,9 @@ final class MonthTotalsTool extends NoArgumentTool
             .'km per week within that month, mood distribution, and the long-term load (ctl_start vs '
             .'ctl_end plus load_balance_end), plus the previous month\'s numbers to compare against. '
             .'pace_formatted and prev_pace_formatted (mm:ss/km) are the only forms to quote; the '
-            .'_sec_per_km twins are raw seconds, for judging size, never for quoting. If prev_* is '
+            .'_sec_per_km twins are raw seconds, for judging size, never for quoting. The pace '
+            .'leaves out a run under a kilometre or five minutes, and is null for a month whose every '
+            .'run was that short; the run and km totals keep it. If prev_* is '
             ."null, the previous month has no runs, so there's no comparison. An empty mood_mix "
             .'means there\'s no mood data yet, so skip the mood section silently. If long_term_load '
             .'is missing, that month has no snapshot.';
@@ -85,7 +87,7 @@ final class MonthTotalsTool extends NoArgumentTool
     private static function runsIn(User $user, Carbon $start, Carbon $end): Collection
     {
         return PeriodRunsTool::detailsBetween($user, $start, $end)
-            ->get(['activity_details.start_date_local', 'activity_details.distance', 'activity_details.elapsed_time']);
+            ->get(['activity_details.start_date_local', 'activity_details.distance', 'activity_details.moving_time', 'activity_details.elapsed_time']);
     }
 
     /** @param  Collection<int, ActivityDetail>  $details */
@@ -100,6 +102,7 @@ final class MonthTotalsTool extends NoArgumentTool
     /** @param  Collection<int, ActivityDetail>  $details */
     private static function paceOf(Collection $details): ?float
     {
+        $details = PeriodRunsTool::withoutShortRuns($details);
         $seconds = $details->sum('elapsed_time');
         assert(is_numeric($seconds));
 

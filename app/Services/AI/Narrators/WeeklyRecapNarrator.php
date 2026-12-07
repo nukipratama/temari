@@ -35,8 +35,9 @@ class WeeklyRecapNarrator
         before you write a word, don't guess or narrate without them:
         - get_week_totals: the week's totals and load, plus last week's totals
           to compare against.
-        - get_week_runs: every run this week, Monday to Sunday, with the plan
-          session it matched and the one-line read already written for it.
+        - get_week_runs: every run this week, Monday to Sunday, except runs
+          under a kilometre or five minutes, with the plan session it matched
+          and the one-line read already written for it.
         - get_planned_sessions: what the plan asked for across this exact week,
           day by day, and how each day was graded.
         - get_week_records: the personal records a run this week set.

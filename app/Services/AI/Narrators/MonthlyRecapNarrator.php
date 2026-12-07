@@ -36,8 +36,9 @@ class MonthlyRecapNarrator
         before you write a word, don't guess or narrate without them:
         - get_month_totals: the month's totals, km per week, mood mix and
           long-term load, plus last month's totals to compare against.
-        - get_month_runs: every run this month, first day to last, with the plan
-          session it matched and the one-line read already written for it.
+        - get_month_runs: every run this month, first day to last, except runs
+          under a kilometre or five minutes, with the plan session it matched
+          and the one-line read already written for it.
         - get_planned_sessions: what the plan asked for across this exact month,
           day by day, and how each day was graded.
         - get_month_records: the personal records a run this month set.

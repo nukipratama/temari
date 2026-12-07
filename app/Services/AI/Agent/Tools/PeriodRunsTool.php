@@ -16,6 +16,7 @@ use App\Services\Run\Story\Contracts\VerdictNarrator;
 use App\Services\Run\Story\VerdictTimelineItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Every run of the period a recap is about, bounded to that period's own days.
@@ -50,9 +51,19 @@ abstract class PeriodRunsTool extends NoArgumentTool
             ->where('activity_details.start_date_local', '<=', $to);
     }
 
+    /**
+     * @param  Collection<int, ActivityDetail>  $details
+     * @return Collection<int, ActivityDetail>
+     */
+    public static function withoutShortRuns(Collection $details): Collection
+    {
+        return $details->reject(fn (ActivityDetail $detail): bool => $detail->isTooShortToNarrate())->values();
+    }
+
     public function description(): string
     {
-        return "Every run of the {$this->period()} you're telling, {$this->span()} in order: day and date, the "
+        return "Every run of the {$this->period()} you're telling, {$this->span()} in order, leaving out a run "
+            .'under a kilometre or five minutes, which is not a run to tell: day and date, the '
             .'run name, km, moving_time (h:mm:ss or mm:ss) and pace_formatted (mm:ss/km), the only '
             .'forms to quote, avg_hr when the run carried heart rate, mood and intensity '
             .'(easy/moderate/hard) where known, planned (the session the plan asked for that day, '
@@ -70,17 +81,19 @@ abstract class PeriodRunsTool extends NoArgumentTool
             "{$this->period()}_ending" => $this->to->toDateString(),
         ];
 
-        $details = self::detailsBetween($this->user, $this->from, $this->to)
-            ->orderBy('activity_details.start_date_local')
-            ->get([
-                'activity_details.activity_id',
-                'activity_details.name',
-                'activity_details.start_date_local',
-                'activity_details.distance',
-                'activity_details.moving_time',
-                'activity_details.elapsed_time',
-                'activity_details.average_heartrate',
-            ]);
+        $details = self::withoutShortRuns(
+            self::detailsBetween($this->user, $this->from, $this->to)
+                ->orderBy('activity_details.start_date_local')
+                ->get([
+                    'activity_details.activity_id',
+                    'activity_details.name',
+                    'activity_details.start_date_local',
+                    'activity_details.distance',
+                    'activity_details.moving_time',
+                    'activity_details.elapsed_time',
+                    'activity_details.average_heartrate',
+                ]),
+        );
 
         if ($details->isEmpty()) {
             return [...$bounds, 'runs' => []];

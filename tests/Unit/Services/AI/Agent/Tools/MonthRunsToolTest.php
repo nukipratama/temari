@@ -66,6 +66,17 @@ it('reads a shorter month to its own last day', function (): void {
         ->and(array_column(arrayOf($reading['runs']), 'date'))->toBe(['2026-02-28']);
 });
 
+it('leaves out a run under a kilometre or under five minutes', function (): void {
+    $user = User::factory()->create();
+    monthRun($user, '2026-05-03 07:00:00');
+    monthRun($user, '2026-05-04 07:00:00', ['distance' => 200.0, 'moving_time' => 1500, 'elapsed_time' => 1500]);
+    monthRun($user, '2026-05-05 07:00:00', ['distance' => 5000.0, 'moving_time' => 200, 'elapsed_time' => 200]);
+
+    $runs = new MonthRunsTool($user, '2026-05', app(VerdictNarrator::class))->handle([])['runs'];
+
+    expect(array_column(arrayOf($runs), 'date'))->toBe(['2026-05-03']);
+});
+
 it('reads an empty month as no runs, and leaves out another athlete and an unanalysed activity', function (): void {
     $user = User::factory()->create();
     monthRun(User::factory()->create(), '2026-05-10 07:00:00');
