@@ -155,7 +155,14 @@ final readonly class StructuredChatCaller
                     $complaint = ($options->validator)($decoded);
 
                     if ($complaint !== null) {
-                        throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
+                        if (! $options->keepOnSecondRejection) {
+                            throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
+                        }
+
+                        Log::warning('narrator.ai.rejected_output_kept', [
+                            'kind' => $kind,
+                            'complaint' => $complaint,
+                        ]);
                     }
                 }
             }

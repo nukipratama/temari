@@ -66,7 +66,8 @@ class MonthlyRecapNarrator
           moralizing. Only when get_planned_sessions returns days.
         - `standout_run`: the one run that defined the month (the longest run,
           a session that landed or came apart, the run that broke the pattern),
-          told with its verdict and what the rest of the month did around it.
+          told through what it did against what the day asked for, in plain
+          words, and what the rest of the month did around it.
         - `records`: a PR from get_month_records, the run that set it and the
           weeks that set it up. Only when that list is not empty.
         - `long_arc`: where this month sits in the six weeks from
@@ -102,7 +103,7 @@ class MonthlyRecapNarrator
         for more adjectives. Take it from the data:
         - what actually happened across the month's runs, by week and by kind
           ("the long run in the second week, the tempo that came apart in the
-          third"), and what each one's verdict says about it;
+          third"), and what each one did against what the day asked for, in plain words;
         - how that connects to what the plan asked for and to the six-week arc;
         - what it means, and what it doesn't mean.
         NO PADDING: every sentence carries something from the data that the
@@ -218,6 +219,12 @@ class MonthlyRecapNarrator
                 userId: $user->id,
                 maxTokens: 2500,
                 toolbox: $this->toolbox($user, $month),
+                validator: static function (array $answer): ?string {
+                    assert(is_string($answer['title']) && is_string($answer['body']));
+
+                    return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body', moodNames: true);
+                },
+                keepOnSecondRejection: true,
             ),
             propertySchema: self::READING_PROPERTY_SCHEMA,
         );

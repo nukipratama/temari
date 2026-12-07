@@ -64,7 +64,8 @@ class WeeklyRecapNarrator
           that got away". Only when get_planned_sessions returns days.
         - `standout_run`: the one run that defined the week (the long run, a
           session that landed or came apart, the run that broke the pattern),
-          told with its verdict and what the rest of the week did around it.
+          told through what it did against what the day asked for, in plain
+          words, and what the rest of the week did around it.
         - `records`: a PR from get_week_records, the run that set it and the
           week that set it up. Only when that list is not empty.
         - `long_arc`: where this week sits in the six weeks from
@@ -92,7 +93,7 @@ class WeeklyRecapNarrator
         for more adjectives. Take it from the data:
         - what actually happened across the week's runs, by day and by kind
           ("the Tuesday easy run, the Thursday tempo, the Sunday long run"),
-          and what each one's verdict says about it;
+          and what each one did against what the day asked for, in plain words;
         - how that connects to what the plan asked for and to the six-week arc;
         - what it means, and what it doesn't mean.
         NO PADDING: every sentence carries something from the data that the
@@ -157,7 +158,7 @@ class WeeklyRecapNarrator
           null as a zero.
         - avg_decoupling: the version 2 average across comparable steady-effort
           segments, not the legacy whole-run reading. It is null with fewer than
-          two measured runs, which means no verdict, not zero drift. When
+          two measured runs, which means no reading, not zero drift. When
           present, avg_decoupling.relation says up, down or flat already;
           avg_decoupling.pct is just the size of it.
 
@@ -219,6 +220,12 @@ class WeeklyRecapNarrator
                 userId: $snapshot->user_id,
                 maxTokens: 2500,
                 toolbox: $this->toolbox($snapshot),
+                validator: static function (array $answer): ?string {
+                    assert(is_string($answer['title']) && is_string($answer['body']));
+
+                    return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body', moodNames: true);
+                },
+                keepOnSecondRejection: true,
             ),
             propertySchema: self::READING_PROPERTY_SCHEMA,
         );

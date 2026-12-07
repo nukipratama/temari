@@ -630,7 +630,7 @@ it('stores no verdict label or markdown in any post-run verdict line', function 
     ]);
     $read = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $user->id, Carbon::today()->toDateString()));
 
-    expect(OutcomeLabels::complaint($read, 'read'))->toBeNull()
+    expect(OutcomeLabels::labelIn($read))->toBeFalse()
         ->and($read)->not->toMatch('/\*|(?<!\w)_|_(?!\w)|`/');
 })->with([
     'easy hit' => [IntentVerdict::Hit, SessionType::Easy, ['pace_sec' => 449, 'ceiling_pace_sec' => 408, 'basis' => 'pace']],

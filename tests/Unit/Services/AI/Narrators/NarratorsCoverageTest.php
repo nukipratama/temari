@@ -71,6 +71,7 @@ use App\Support\Numeric;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -509,7 +510,7 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
     'rain is hedged when forecast' => ['weather_rain_source', 'hedge ("forecast called for light rain")'],
     'grey zone skips a day judged easy' => ['GREY ZONE', 'Skip it too if day_verdict in your context says the day stayed at the easy effort it asked for'],
     'the effort label never judges the ask' => ["belongs to the day's verdict from get_planned_sessions", 'intensity_label'],
-    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both: the verdict reads the watch, the score is how it felt'],
+    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both in plain words: what the watch measured and how it felt'],
     'the PR gate' => ['NEVER mention "PR" or "personal record" unless', 'get_personal_records AND the list actually has something in it'],
     'the coast is named once and only when unexplained' => ['COASTING', 'And never twice.'],
     'the baseline is not a past run' => ['PAST YOU', 'The 28-day average from get_recent_baseline is not a past run'],
@@ -1288,7 +1289,173 @@ it('OutcomeLabels catches a verdict label, and passes a described outcome', func
     'a described hit' => ['8 easy km at 7:22/km, kept properly easy the whole way.', false],
     'hit as a verb' => ['you hit the tempo block right on 5:00/km.', false],
     'a described too-hard day' => ['10 against an easy 7, harder than the day asked for.', false],
+    'the verdict as a noun' => ['the verdict nailed it, 6:20/km on an easy day.', true],
+    'the intent read as a noun' => ['the intent read says the block held.', true],
+    'a mood name beside running words' => ['an easy 8 km, you felt gassed by the end and the hills were chill.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('OutcomeLabels flags a mood name used as a label only when asked to', function (string $text, bool $label, string $labels): void {
+    assert(is_a($labels, OutcomeLabels::class, true));
+
+    expect($labels::moodLabelIn($text))->toBe($label)
+        ->and($labels::complaint($text, 'voice', moodNames: true) === null)->toBe(! $label)
+        ->and($labels::complaint($text, 'voice') === null)->toBeTrue();
+})->with([
+    'a called mood' => ['you called it overloaded and then ran 12 km.', true],
+    'a labelled mood' => ['the week was tagged as wobbly.', true],
+    'a mood field' => ['mood: gassed after the long run.', true],
+    'a mood suffix' => ['the whole month sat in a chill mood.', true],
+    'an easy run' => ['three easy runs and one long run at 8:10/km.', false],
+    'a felt state' => ['you were gassed by km 9 and it was a blazing 5k.', false],
+    'overloaded as a plain word' => ['a week with the long run piled on top was a lot to carry.', false],
+    'an easy day the plan marked' => ['Thursday was marked easy on the plan, and you ran it at 5:10.', false],
+    'an easy day the plan called' => ['the plan called it easy and the watch agreed.', false],
+])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('OutcomeLabels flags a plan sentence repeated word for word, and passes a paraphrase', function (string $text, bool $copied, string $labels): void {
+    assert(is_a($labels, OutcomeLabels::class, true));
+
+    expect($labels::copiedIntentIn($text))->toBe($copied)
+        ->and($labels::complaint($text, 'the body') === null)->toBe(! $copied);
+})->with([
+    'the easy hit sentence' => ['8 km at 7:22/km, and '.IntentOutcome::EASY_HIT.'.', true],
+    'the easy hit sentence in other casing' => [ucfirst(IntentOutcome::EASY_HIT).'. Nothing more to it.', true],
+    'a too-hard sentence' => ['It ran harder than the easy effort the day asked for, plainly.', true],
+    'a block sentence' => ['The hard block got done at the effort it asked for.', true],
+    'a sentence with curly apostrophes' => ['this run’s data can’t tell how the effort went.', true],
+    'a paraphrase of the easy hit' => ['8 km at 7:22/km, kept as gentle as the plan wanted.', false],
+    'five shared words only' => ['you stayed at the easy effort', false],
+    'seven shared words only' => ['so you stayed at the easy effort the day', false],
+    'eight shared words' => ['so it stayed at the easy effort the day was fine', true],
+    'ordinary coaching on the heart-rate cap' => ['you went over the heart-rate cap on the last climb.', false],
+    'ordinary running words' => ['Four easy runs and a long one on Sunday, the same shape as last week.', false],
+])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('hands no narrator OutcomeLabels checks a plan sentence it would then reject as copied', function (string $class, string $constant): void {
+    expect(OutcomeLabels::copiedIntentIn(narratorConstant($class, $constant)))->toBeFalse();
+})->with([
+    'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
+    'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
+    'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'monthly recap' => [MonthlyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'the day\'s verdict rule' => [PlanVerdictRule::class, 'RULE'],
+]);
+
+it('OutcomeLabels words its re-ask by what leaked', function (): void {
+    expect(OutcomeLabels::complaint('the verdict nailed it', 'the body'))->toContain('names the outcome with a label')
+        ->and(OutcomeLabels::complaint('you called it overloaded', 'the body', moodNames: true))->toContain('mood name')
+        ->and(OutcomeLabels::complaint(IntentOutcome::EASY_HIT, 'the body'))->toContain('in your own words');
+})->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('WeeklyRecapNarrator re-asks a recap that names a verdict, an intent read or a mood label', function (string $body): void {
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => $body], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'Four planned, four run.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = weeklyRecapNarrator(fakeStructuredCaller($client))->generate($snap);
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('Four planned, four run.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+})->with([
+    'the verdict' => ['The verdict nailed it.'],
+    'the intent read' => ['The intent read says the Thursday tempo held.'],
+    'a mood label' => ['You called it overloaded by Friday.'],
+    'a copied plan sentence' => ['Sunday: '.IntentOutcome::EASY_HIT.'.'],
+]);
+
+it('WeeklyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = weeklyRecapNarrator(fakeStructuredCaller($client))->generate($snap);
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'weekly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('MonthlyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = monthlyRecapNarrator(fakeStructuredCaller($client))->generate(User::factory()->create(), '2026-05');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'monthly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('the recap prompts ask what each run did against the day, never for its verdict', function (string $narrator): void {
+    expect(narratorPrompt($narrator))->not->toContain('verdict')
+        ->and(preg_replace('/\s+/', ' ', narratorPrompt($narrator)))->toContain('what each one did against what the day asked for, in plain words');
+})->with([WeeklyRecapNarrator::class, MonthlyRecapNarrator::class]);
+
+it('WeeklyRecapNarrator accepts a recap in plain words without a second call', function (): void {
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    [$caller, $client] = capturingCaller(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'Four easy runs, one long one.'], JSON_THROW_ON_ERROR));
+
+    weeklyRecapNarrator($caller)->generate($snap);
+
+    $client->assertSent(Responses::class, 1);
+});
+
+it('MonthlyRecapNarrator re-asks a recap that names a verdict, an intent read or a mood label', function (string $body): void {
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => $body], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'Three long runs in four weeks.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = monthlyRecapNarrator(fakeStructuredCaller($client))->generate(User::factory()->create(), '2026-05');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('Three long runs in four weeks.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+})->with([
+    'the verdict' => ['The verdict nailed it.'],
+    'the intent read' => ['The intent read says the block held.'],
+    'a mood label' => ['You called it overloaded by Friday.'],
+    'a copied plan sentence' => ['Sunday: '.IntentOutcome::EASY_HIT.'.'],
+]);
+
+it('MonthlyRecapNarrator accepts a recap in plain words without a second call', function (): void {
+    [$caller, $client] = capturingCaller(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'Three easy runs a week, one long one.'], JSON_THROW_ON_ERROR));
+
+    monthlyRecapNarrator($caller)->generate(User::factory()->create(), '2026-05');
+
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator re-asks a story that repeats the day\'s verdict sentence or names a label', function (string $body): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('a quiet one', $body)),
+        fakeLlmResponse(speechAnswer('a quiet one', 'Nothing more to it.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->body)
+        ->toBe('Nothing more to it.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+})->with([
+    'a copied sentence' => ['A calm morning, and '.IntentOutcome::EASY_HIT.'.'],
+    'a label' => ['The day came to intent hit.'],
+]);
+
+it('ProfileVoiceNarrator offers no connector wording to copy and still names the moods', function (): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorPrompt(ProfileVoiceNarrator::class));
+
+    expect($prompt)->not->toContain('Example connectors')
+        ->and($prompt)->not->toContain('the numbers back it up')
+        ->and($prompt)->not->toContain('and that shows up in')
+        ->and($prompt)->not->toContain('on fire')
+        ->and($prompt)->toContain('A connector is the short clause')
+        ->and($prompt)->toContain('Threadwork mood vocabulary: %s.');
+});
 
 function sentSystemPromptCarriesPlanVerdictRule(ClientFake $client): void
 {

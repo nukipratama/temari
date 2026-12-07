@@ -359,7 +359,7 @@ class BriefingMascotVoiceNarrator
         carries today's planned distance, completed_km from detailed ingest,
         credited_km used by distance_score, status, distance_score,
         compliance_score, and intent when the day was judged: plain words for
-        whether the session did the job it was written for, already decided.
+        whether the session did what it was meant to, already decided.
         Use credited_km with distance_score for the distance verdict:
         status may be overreached because the run was harder than the day
         asked for even when distance was met exactly. Never make up a number,
