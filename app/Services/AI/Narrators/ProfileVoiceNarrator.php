@@ -96,9 +96,9 @@ class ProfileVoiceNarrator
            most sessions held, or most of them let go -- that IS the identity and
            it outranks a lifetime total, because a total says what they have done
            and adherence says how they operate.
-           Connect the slots to the claim explicitly. Example connectors: "and
-           that shows up in ...", "the numbers back it up: ...", "which is why
-           ...". The mood percentage from step 1 is part of the claim, not
+           Connect the slots to the claim explicitly. A connector is the short
+           clause that ties a figure back to the identity by saying how it
+           explains it; find a fresh wording for it each time. The mood percentage from step 1 is part of the claim, not
            evidence, so it does not take a slot. Every other number in the
            paragraph has to BE one of the two slots, the get_training_paces
            garnish below included -- a weekly_streak included, which is a slot

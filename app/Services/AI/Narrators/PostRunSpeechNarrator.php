@@ -401,7 +401,10 @@ class PostRunSpeechNarrator
 
                     assert(is_string($answer['title']) && is_string($answer['body']));
 
-                    return SpeechFactCheck::complaint($answer['title']."\n\n".$answer['body'], $facts, $verdict?->intent_verdict);
+                    $speech = $answer['title']."\n\n".$answer['body'];
+
+                    return SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
+                        ?? OutcomeLabels::complaint($speech, 'the title or body');
                 },
                 deadlineSeconds: $deadlineSeconds,
             ),

@@ -218,6 +218,11 @@ class WeeklyRecapNarrator
                 userId: $snapshot->user_id,
                 maxTokens: 2500,
                 toolbox: $this->toolbox($snapshot),
+                validator: static function (array $answer): ?string {
+                    assert(is_string($answer['title']) && is_string($answer['body']));
+
+                    return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body', moodNames: true);
+                },
             ),
             propertySchema: self::READING_PROPERTY_SCHEMA,
         );

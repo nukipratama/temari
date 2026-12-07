@@ -217,6 +217,11 @@ class MonthlyRecapNarrator
                 userId: $user->id,
                 maxTokens: 2500,
                 toolbox: $this->toolbox($user, $month),
+                validator: static function (array $answer): ?string {
+                    assert(is_string($answer['title']) && is_string($answer['body']));
+
+                    return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body', moodNames: true);
+                },
             ),
             propertySchema: self::READING_PROPERTY_SCHEMA,
         );
