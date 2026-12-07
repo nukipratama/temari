@@ -49,6 +49,7 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,

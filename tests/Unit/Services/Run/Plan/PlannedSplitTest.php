@@ -10,6 +10,7 @@ it('reports a split with its pace per km', function (): void {
         'distance_m' => 97,
         'time_sec' => 30,
         'pace_sec_per_km' => 315,
+        'pace_range' => ['fast_sec_per_km' => 309, 'slow_sec_per_km' => 321],
     ]);
 });
 

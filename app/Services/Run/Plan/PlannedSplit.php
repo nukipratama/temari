@@ -24,7 +24,7 @@ final readonly class PlannedSplit
         return PaceRange::around($this->paceSecPerKm, PacingStrategy::WINDOW_PERCENT);
     }
 
-    /** @return array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int} */
+    /** @return array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int, pace_range: array{fast_sec_per_km: int, slow_sec_per_km: int}} */
     public function toArray(): array
     {
         return [
@@ -32,6 +32,7 @@ final readonly class PlannedSplit
             'distance_m' => $this->distanceM,
             'time_sec' => $this->timeSec,
             'pace_sec_per_km' => $this->paceSecPerKm,
+            'pace_range' => $this->paceRange()->toArray(),
         ];
     }
 }

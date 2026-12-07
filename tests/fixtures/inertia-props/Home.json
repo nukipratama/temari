@@ -105,6 +105,7 @@
     "weekPlan.days[].id",
     "weekPlan.days[].override",
     "weekPlan.days[].pace_eased_from",
+    "weekPlan.days[].pacing",
     "weekPlan.days[].phase",
     "weekPlan.days[].pinned",
     "weekPlan.days[].prescribed_km",

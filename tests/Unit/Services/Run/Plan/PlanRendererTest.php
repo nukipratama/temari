@@ -18,6 +18,8 @@ use App\Models\User;
 use App\Services\Run\Plan\ComplianceScorer;
 use App\Services\Run\Plan\CurrentWeekPlanBuilder;
 use App\Services\Run\Metrics\ReadinessCeiling;
+use App\Services\Run\Plan\PacingStrategy;
+use App\Services\Run\Plan\PlannedSplit;
 use App\Services\Run\Plan\PlanRenderer;
 use App\Services\Run\Plan\ReadinessClamp;
 use App\Services\Run\Plan\SegmentGenerator;
@@ -1522,6 +1524,46 @@ it('dayPayload names a time trial, sized as the trial alone at the aim, only whi
         ->and(array_column(arrayOf($payload['segments']), 'key'))->toBe(['main'])
         ->and(PlanRenderer::timeTrialOf($trial, SessionType::Easy))->toBeNull()
         ->and(PlanRenderer::timeTrialForNarration(['distance_m' => 10_000, 'aim_time_sec' => 3_125]))->toBe(['distance_km' => 10.0, 'aim_time' => '52:05']);
+});
+
+it('dayPayload paces a time trial over its km at its own position, or the default', function (?int $stored, int $position): void {
+    $trial = PlannedSession::factory()->make([
+        'date' => '2026-08-12',
+        'phase' => PlanPhase::Build,
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+        'pacing_position' => $stored,
+    ]);
+    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+
+    expect(data_get($payload, 'pacing.position'))->toBe($position)
+        ->and(array_column(arrayOf(data_get($payload, 'pacing.splits')), 'time_sec'))->toBe(array_map(fn (PlannedSplit $split): int => $split->timeSec, PacingStrategy::splits(5_000, 1_500, $position)))
+        ->and(PlanRenderer::pacingOf($trial, SessionType::Easy, null, null, null))->toBeNull();
+})->with([
+    'set by the athlete' => [4, 4],
+    'left alone' => [null, PacingStrategy::DEFAULT_POSITION],
+]);
+
+it('dayPayload paces race day over the goal time at the race\'s position, and no other day', function (): void {
+    $raceDay = PlannedSession::factory()->make([
+        'date' => '2026-12-20',
+        'phase' => PlanPhase::Taper,
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 21_097,
+        'prescribed_hard_minutes' => 0,
+    ]);
+    $payload = PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-20'), null, [], 21_097.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 7_200, racePacingPosition: -3);
+    $splits = arrayOf(data_get($payload, 'pacing.splits'));
+
+    expect(data_get($payload, 'pacing.position'))->toBe(-3)
+        ->and($splits)->toHaveCount(22)
+        ->and(array_sum(array_column($splits, 'time_sec')))->toBe(7_200)
+        ->and(data_get($payload, 'segments.0.pace_sec_per_km'))->toBe(341)
+        ->and(PlanRenderer::pacingOf($raceDay, SessionType::Race, 21_097.0, null, -3))->toBeNull()
+        ->and(PlanRenderer::pacingOf(PlannedSession::factory()->make(['session_type' => SessionType::Easy]), SessionType::Easy, 21_097.0, 7_200, -3))->toBeNull();
 });
 
 it('dayPayload marks goal-pace work at an unsupported goal\'s stepping-stone pace, and only that', function (): void {

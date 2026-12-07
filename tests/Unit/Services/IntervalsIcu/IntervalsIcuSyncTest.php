@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\IntervalsIcuSyncStatus;
+use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\SessionType;
@@ -13,6 +14,7 @@ use App\Models\RecommendationView;
 use App\Models\User;
 use App\Notifications\IntervalsIcuDisconnectedNotification;
 use App\Services\IntervalsIcu\IntervalsIcuSync;
+use App\Services\Run\Plan\TimeTrial;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
@@ -147,6 +149,29 @@ it('updates the same event in place when today changes', function (): void {
 
     expect(writesSent())->toBe(['PUT /athlete/i42/events/501'])
         ->and($connection->event_id)->toBe('501');
+});
+
+it('sends a time trial one step per km and resends it when its pacing changes', function (): void {
+    $user = User::factory()->create();
+    $trial = PlannedSession::factory()->for($user)->create([
+        'date' => '2026-10-14',
+        'phase' => PlanPhase::Build,
+        'session_type' => SessionType::Tempo,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Threshold,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => new TimeTrial(5_000, 1_500)->context(),
+    ]);
+    $connection = runSync(IntervalsIcuConnection::factory()->for($user)->create(['athlete_id' => 'i42']));
+    $sentHash = $connection->payload_hash;
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && substr_count(Arr::string($request->data()[0], 'description'), "\n- 1km ") === 5);
+
+    $trial->update(['pacing_position' => -6]);
+    $connection = runSync($connection);
+
+    expect(writesSent())->toBe(['POST /athlete/i42/events/bulk?upsert=true', 'PUT /athlete/i42/events/501'])
+        ->and($connection->payload_hash)->not->toBe($sentHash);
 });
 
 it('sends a new event when the athlete deleted the one it would update', function (): void {

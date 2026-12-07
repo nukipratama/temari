@@ -405,7 +405,7 @@ final class PlanPageAssembler
                     $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status,
                     $activityByDate[$s->date->toDateString()] ?? null,
                     $clampVoice,
-                    $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $this->ambition->assess($user, $race, $today)->prescribedTimeSec() : null,
+                    $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $race->goal_time_sec : null,
                     $baselineData['long_run_progression_cap_km'],
                     $fallbackVerdicts[$s->date->toDateString()]['ran_anyway'] ?? null,
                     $s->date->isSameDay($today) ? $briefingContext->readinessAssessment : null,
@@ -415,6 +415,7 @@ final class PlanPageAssembler
                     overrideWeek: $overrideWeek,
                     overrideTakenOn: $overrideTakenOn,
                     overrideRaceBlocker: $overrideRaceBlocker,
+                    racePacingPosition: $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $race->pacing_position : null,
                 ), ...$this->editRules($s, $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status, $ruleRowsByDate, $ranDates, $today), 'made_up_on' => $s->made_up_on?->toDateString()])->all(),
             ];
         }

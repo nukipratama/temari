@@ -15,10 +15,13 @@ use App\Services\Run\Metrics\PaceFormatter;
  * In that syntax `m` means minutes, so distances are always written in `km`,
  * and a step without a target is dropped by the watch export, so every step
  * carries one: its pace window, or for an athlete without paces a share of
- * their intervals.icu threshold heart rate.
+ * their intervals.icu threshold heart rate. A race or time-trial day with a
+ * pacing plan runs one step per km at that km's own window.
  *
  * @phpstan-type Segment array{key: string, minutes: float|null, km: float|null, zone: string, pace_label: string, pace_sec_per_km: int|null, pace_range?: array{fast_sec_per_km: int, slow_sec_per_km: int}|null}
- * @phpstan-type Day array{session_type: string, distance_km: float|int|null, segments: list<Segment>, time_trial: array{distance_m: float|int, aim_time_sec: int}|null, purpose: string|null}
+ * @phpstan-type PaceRange array{fast_sec_per_km: int, slow_sec_per_km: int}
+ * @phpstan-type Split array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int, pace_range: PaceRange}
+ * @phpstan-type Day array{session_type: string, distance_km: float|int|null, segments: list<Segment>, time_trial: array{distance_m: float|int, aim_time_sec: int}|null, pacing?: array{position: int, splits: list<Split>}|null, purpose: string|null}
  * @phpstan-type HeartRate array{threshold_bpm: int, max_hr: int, hr_zones: array<string, array{lo: int, hi: int}>}
  * @phpstan-type Step array{line: string, work: bool, recovery: bool}
  */
@@ -42,18 +45,40 @@ final class IntervalsIcuWorkoutMapper
             return null;
         }
 
-        $steps = [];
-        foreach ($segments as $index => $segment) {
-            $steps[] = [
-                'line' => '- '.self::length($segment, $day).' '.self::target($segment, $heartRate).' intensity='.self::intensity($segments, $index, $day['session_type']),
-                'work' => self::isWork($segment),
-                'recovery' => $segment['key'] === 'recovery',
-            ];
-        }
+        $splits = $day['pacing']['splits'] ?? null;
+        $steps = $splits === null ? self::segmentSteps($segments, $day, $heartRate) : self::splitSteps($splits);
 
         $note = ($day['purpose'] === null ? '' : $day['purpose']."\n").self::OWNER;
 
         return new IntervalsIcuWorkout(self::name($day, $segments), $note."\n\n".self::text($steps));
+    }
+
+    /**
+     * @param  list<Segment>  $segments
+     * @param  Day  $day
+     * @param  HeartRate|null  $heartRate
+     * @return list<Step>
+     */
+    private static function segmentSteps(array $segments, array $day, ?array $heartRate): array
+    {
+        return array_map(static fn (int $index): array => [
+            'line' => '- '.self::length($segments[$index], $day).' '.self::target($segments[$index], $heartRate).' intensity='.self::intensity($segments, $index, $day['session_type']),
+            'work' => self::isWork($segments[$index]),
+            'recovery' => $segments[$index]['key'] === 'recovery',
+        ], array_keys($segments));
+    }
+
+    /**
+     * @param  list<Split>  $splits
+     * @return list<Step>
+     */
+    private static function splitSteps(array $splits): array
+    {
+        return array_map(static fn (array $split): array => [
+            'line' => '- '.DecimalFormatter::trimmed($split['distance_m'] / 1000, 3).'km '.self::paceTarget($split['pace_range']).' intensity=active',
+            'work' => true,
+            'recovery' => false,
+        ], $splits);
     }
 
     /**
@@ -64,7 +89,7 @@ final class IntervalsIcuWorkoutMapper
      */
     public static function needsHeartRate(array $day): bool
     {
-        return array_any(self::measured($day['segments']), fn ($segment) => ($segment['pace_range'] ?? null) === null);
+        return ($day['pacing'] ?? null) === null && array_any(self::measured($day['segments']), fn ($segment) => ($segment['pace_range'] ?? null) === null);
     }
 
     /**
@@ -112,7 +137,7 @@ final class IntervalsIcuWorkoutMapper
     {
         $range = $segment['pace_range'] ?? null;
         if ($range !== null) {
-            return PaceFormatter::format($range['fast_sec_per_km']).'-'.PaceFormatter::format($range['slow_sec_per_km']).'/km Pace';
+            return self::paceTarget($range);
         }
 
         /** @var HeartRate $heartRate */
@@ -121,6 +146,12 @@ final class IntervalsIcuWorkoutMapper
         $high = (int) round(min($zone['hi'], $heartRate['max_hr']) * 100 / $heartRate['threshold_bpm']);
 
         return "{$low}-{$high}% LTHR";
+    }
+
+    /** @param  PaceRange  $range */
+    private static function paceTarget(array $range): string
+    {
+        return PaceFormatter::format($range['fast_sec_per_km']).'-'.PaceFormatter::format($range['slow_sec_per_km']).'/km Pace';
     }
 
     /**

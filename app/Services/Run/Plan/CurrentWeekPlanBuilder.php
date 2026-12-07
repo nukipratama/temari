@@ -23,7 +23,6 @@ final readonly class CurrentWeekPlanBuilder
     public function __construct(
         private CurrentWeekKm $currentWeekKm,
         private ClampVoiceReader $clampVoiceReader,
-        private RaceAmbitionAssessor $ambition,
         private WeekHardBudget $weekHardBudget,
     ) {
     }
@@ -66,7 +65,7 @@ final readonly class CurrentWeekPlanBuilder
             $resolvedStatuses[$s->date->toDateString()] ?? PlannedSessionStatus::Planned,
             $week['activity_by_date'][$s->date->toDateString()] ?? null,
             $clampVoice,
-            $race !== null && $s->date->isSameDay($race->race_date) ? $this->ambition->assess($user, $race, $today)->prescribedTimeSec() : null,
+            $race !== null && $s->date->isSameDay($race->race_date) ? $race->goal_time_sec : null,
             $baselineData['long_run_progression_cap_km'],
             $week['fallback_verdicts'][$s->date->toDateString()]['ran_anyway'] ?? null,
             $s->date->isSameDay($today) ? $week['briefing']->readinessAssessment : null,
@@ -76,6 +75,7 @@ final readonly class CurrentWeekPlanBuilder
             overrideWeek: $overrideWeek,
             overrideTakenOn: $overrideTakenOn,
             overrideRaceBlocker: $overrideRaceBlocker,
+            racePacingPosition: $race !== null && $s->date->isSameDay($race->race_date) ? $race->pacing_position : null,
         ))->values()->all();
 
         // A rest day asks for nothing and always scores Done, so counting it

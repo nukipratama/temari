@@ -21,6 +21,8 @@ code_refs:
 
 > **Partly superseded (2026-10-05) by [[a-stepping-stone-for-an-unsupported-goal]].** An unsupported goal's goal-pace work in the last 6 to 8 weeks runs at a stepping-stone pace 3% faster than the supported time; the stated target is still never a pace.
 
+> **Partly superseded (2026-12-07) by [[race-day-runs-the-goal-time]].** Race-day pace now reads the stated goal in every band; marathon-class race context and the adapter still read `prescribed_time_sec`.
+
 # A race ambition is shown, and the supported effort is prescribed
 
 **Status:** Accepted (2026-10-01).

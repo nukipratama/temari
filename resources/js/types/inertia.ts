@@ -557,6 +557,14 @@ export interface PlanSessionSegment {
     pace_range?: PaceRange | null;
 }
 
+export interface PlannedSplit {
+    km: number;
+    distance_m: number;
+    time_sec: number;
+    pace_sec_per_km: number;
+    pace_range: PaceRange;
+}
+
 export interface PaceRange {
     fast_sec_per_km: number;
     slow_sec_per_km: number;
@@ -655,6 +663,9 @@ export interface WeekPlanDay {
     /** The time trial this session is, set only while the session shown is
      *  that trial: its distance and the supported time to aim around. */
     time_trial: { distance_m: number; aim_time_sec: number } | null;
+    /** A race or time-trial day's pacing position and the per-km splits it
+     *  spreads the goal time or the trial's aim over; null on any other day. */
+    pacing: { position: number; splits: PlannedSplit[] } | null;
     /** What the session is for and how it should feel, in one line;
      *  null on a tempo or interval day with no work above Z2. */
     purpose: string | null;
