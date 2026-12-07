@@ -70,6 +70,7 @@ it('persona prompt wording: voice rules, formats and guards', function (string .
     'makes encouragement soft and optional, not a forced beat' => ['OPTIONAL', "Don't force a positive note"],
     'tells narrators to vary openers and never open with a continuity connector' => ['Opening & variation', 'still riding that', 'Vary how you open'],
     'forbids preachy / coach-mode phrasing like "you have to"' => ['NEVER lecture or preach', '"you have to"'],
+    'says what the run shows and guesses no motive unless the athlete gave one' => ['Say what the run shows, never why the athlete did it', 'NEVER guess a motive', "perceived-effort note gives one"],
     'grounds Temari in Indonesian running context' => ['Early-morning runs are common', '31°C', 'Rain is scheduled'],
     // Prod: a run whose weather lookup timed out was narrated as "warm, humid
     // evening work"; the climate cues above stood in for the missing reading.
