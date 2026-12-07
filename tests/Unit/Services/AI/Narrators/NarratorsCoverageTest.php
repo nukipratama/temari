@@ -71,6 +71,7 @@ use App\Support\Numeric;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -1300,6 +1301,38 @@ it('WeeklyRecapNarrator re-asks a recap that names a verdict, an intent read or 
     'a copied plan sentence' => ['Sunday: '.IntentOutcome::EASY_HIT.'.'],
 ]);
 
+it('WeeklyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = weeklyRecapNarrator(fakeStructuredCaller($client))->generate($snap);
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'weekly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('MonthlyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = monthlyRecapNarrator(fakeStructuredCaller($client))->generate(User::factory()->create(), '2026-05');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'monthly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('the recap prompts ask what each run did against the day, never for its verdict', function (string $narrator): void {
+    expect(narratorPrompt($narrator))->not->toContain('verdict')
+        ->and(preg_replace('/\s+/', ' ', narratorPrompt($narrator)))->toContain('what each one did against what the day asked for, in plain words');
+})->with([WeeklyRecapNarrator::class, MonthlyRecapNarrator::class]);
+
 it('WeeklyRecapNarrator accepts a recap in plain words without a second call', function (): void {
     $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
     [$caller, $client] = capturingCaller(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'Four easy runs, one long one.'], JSON_THROW_ON_ERROR));
@@ -1355,6 +1388,7 @@ it('ProfileVoiceNarrator offers no connector wording to copy and still names the
     expect($prompt)->not->toContain('Example connectors')
         ->and($prompt)->not->toContain('the numbers back it up')
         ->and($prompt)->not->toContain('and that shows up in')
+        ->and($prompt)->not->toContain('on fire')
         ->and($prompt)->toContain('A connector is the short clause')
         ->and($prompt)->toContain('Threadwork mood vocabulary: %s.');
 });

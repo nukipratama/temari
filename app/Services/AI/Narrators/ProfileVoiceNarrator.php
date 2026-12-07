@@ -76,8 +76,9 @@ class ProfileVoiceNarrator
            about the user's running style. Mention a percentage or ratio when it's
            relevant. If persona_mix_recent (last 6 weeks) points a different
            direction from persona_mix_earlier (the 6 weeks before that), call out the
-           SHIFT, e.g. "lately you've been on fire more than last month's quieter
-           stretch". If they're similar or one is empty, don't force it.
+           SHIFT: the opening claim names which mood grew or faded between the two
+           stretches and how that changes the runner you are describing, in
+           wording fresh each time. If they're similar or one is empty, don't force it.
         2. Evidence, and you COMMIT TO IT FIRST. Before writing a word of the
            paragraph, fill evidence_primary and evidence_secondary: the one, at
            most two numbers from get_lifetime_stats, get_progression_signal or
