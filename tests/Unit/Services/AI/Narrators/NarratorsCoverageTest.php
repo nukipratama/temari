@@ -849,6 +849,54 @@ it('WeekTotalsTool reads the previous week deltas when a prior snapshot exists',
         ->and($context['prev_pace_formatted'])->toBe(PaceFormatter::format(Numeric::float($context['prev_pace_sec_per_km'])));
 });
 
+it('WeekTotalsTool leaves a run under a kilometre or five minutes out of both weeks pace and keeps it in the totals', function (): void {
+    $user = User::factory()->create();
+    $weeks = [
+        ['2026-05-10', '2026-05-05', 10.2, 3600, [[10000.0, 3000], [200.0, 600]]],
+        ['2026-05-17', '2026-05-12', 20.2, 7500, [[10000.0, 3000], [10000.0, 3000], [200.0, 1500]]],
+    ];
+    foreach ($weeks as [$weekEnding, $firstDay, $distanceKm, $elapsed, $runs]) {
+        $snapshot = WeeklySnapshot::factory()->for($user)->create([
+            'week_ending' => $weekEnding, 'distance_km' => $distanceKm, 'runs' => count($runs), 'elapsed_time_sec' => $elapsed,
+        ]);
+        foreach ($runs as $i => [$meters, $seconds]) {
+            ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+                'start_date_local' => Carbon::parse($firstDay)->addDays($i)->setTime(7, 0),
+                'distance' => $meters, 'moving_time' => $seconds, 'elapsed_time' => $seconds,
+            ]);
+        }
+    }
+
+    $context = new WeekTotalsTool($snapshot)->handle([]);
+
+    expect($context)->toMatchArray([
+        'runs' => 3,
+        'distance_km' => 20.2,
+        'pace_sec_per_km' => 300.0,
+        'pace_formatted' => '5:00',
+        'prev_runs' => 2,
+        'prev_distance_km' => 10.2,
+        'prev_pace_sec_per_km' => 300.0,
+        'prev_pace_formatted' => '5:00',
+    ]);
+});
+
+it('WeekTotalsTool reads no pace for a week whose only run is under a kilometre', function (): void {
+    $user = User::factory()->create();
+    $snapshot = WeeklySnapshot::factory()->for($user)->create([
+        'week_ending' => '2026-05-17', 'distance_km' => 0.2, 'runs' => 1, 'elapsed_time_sec' => 1500,
+    ]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => Carbon::parse('2026-05-12 07:00'), 'distance' => 200.0, 'moving_time' => 1500, 'elapsed_time' => 1500,
+    ]);
+
+    $context = new WeekTotalsTool($snapshot)->handle([]);
+
+    expect($context['runs'])->toBe(1)
+        ->and($context['pace_sec_per_km'])->toBeNull()
+        ->and($context['pace_formatted'])->toBeNull();
+});
+
 it('WeeklyRecapNarrator leaves previous-week deltas null on the first week', function (): void {
     $user = User::factory()->create();
     $current = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-17']);
@@ -1677,6 +1725,24 @@ it('MonthTotalsTool reads the previous calendar month and its pace to compare ag
         'prev_distance_km' => 30.0,
         'prev_pace_sec_per_km' => 360.0,
         'prev_pace_formatted' => '6:00',
+    ]);
+});
+
+it('MonthTotalsTool leaves a run under a kilometre or five minutes out of both months pace and keeps it in the totals', function (): void {
+    $user = User::factory()->create();
+    foreach ([['2026-05-05T07:00', 10000.0, 3000], ['2026-05-06T07:00', 200.0, 1500], ['2026-04-05T07:00', 10000.0, 3600], ['2026-04-06T07:00', 200.0, 1500]] as [$startedAt, $meters, $seconds]) {
+        ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+            'start_date_local' => Carbon::parse($startedAt), 'distance' => $meters, 'elapsed_time' => $seconds, 'moving_time' => $seconds,
+        ]);
+    }
+
+    expect(new MonthTotalsTool($user, '2026-05')->handle([]))->toMatchArray([
+        'total_runs' => 2,
+        'total_distance_km' => 10.2,
+        'pace_sec_per_km' => 300.0,
+        'prev_runs' => 2,
+        'prev_distance_km' => 10.2,
+        'prev_pace_sec_per_km' => 360.0,
     ]);
 });
 

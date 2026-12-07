@@ -29,7 +29,8 @@ abstract class PeriodRecordsTool extends NoArgumentTool
             .'distance such as 5 km or a best effort such as best 20 min), the day and date of the run '
             .'that set it, value_formatted (h:mm:ss or mm:ss, the only form to quote: the time to '
             .'cover a distance, but for a best effort the pace held per km, so quote it as /km) and '
-            .'value_sec (raw seconds, for judging size, never for quoting). An empty list means no '
+            .'value_sec (raw seconds, for judging size, never for quoting). A run under a kilometre or '
+            .'five minutes is left out. An empty list means no '
             ."run this {$this->period()} set a PR, so never mention one.";
     }
 
@@ -54,6 +55,13 @@ abstract class PeriodRecordsTool extends NoArgumentTool
     {
         return PersonalRecord::query()
             ->where('user_id', $user->id)
-            ->whereIn('activity_id', PeriodRunsTool::detailsBetween($user, $from, $to)->select('activity_details.activity_id'));
+            ->whereIn('activity_id', PeriodRunsTool::withoutShortRuns(
+                PeriodRunsTool::detailsBetween($user, $from, $to)->get([
+                    'activity_details.activity_id',
+                    'activity_details.distance',
+                    'activity_details.moving_time',
+                    'activity_details.elapsed_time',
+                ]),
+            )->pluck('activity_id'));
     }
 }

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\AI\Agent\Tools;
 
+use App\Models\ActivityDetail;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Metrics\DecouplingBands;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
+use App\Support\Numeric;
 
 /**
  * The week a recap is about, and the calendar week before it to measure
@@ -31,7 +33,8 @@ final class WeekTotalsTool extends NoArgumentTool
             .'running load only), monotony, strain, avg_decoupling, plus the previous '
             ."week's numbers to compare against. pace_formatted and prev_pace_formatted (mm:ss/km) "
             .'are the only forms to quote -- matches what the app shows; the _sec_per_km twins are '
-            .'raw seconds, for judging size, never for quoting. avg_decoupling carries its own '
+            .'raw seconds, for judging size, never for quoting. The pace leaves out a run under a '
+            .'kilometre or five minutes; the runs and distance keep it. avg_decoupling carries its own '
             .'relation (the version 2 steady-segment average, up/down/flat) -- '
             .'there is no sign to read, that call is already made. If prev_* is null, '
             ."the previous week has no runs, so there's no comparison. weekly_trimp, monotony "
@@ -48,8 +51,8 @@ final class WeekTotalsTool extends NoArgumentTool
             ->where('runs', '>', 0)
             ->first();
 
-        $pace = self::paceFor($this->snapshot);
-        $prevPace = $previous === null ? null : self::paceFor($previous);
+        $pace = $this->paceFor($this->snapshot);
+        $prevPace = $previous === null ? null : $this->paceFor($previous);
 
         return [
             'week_ending' => $this->snapshot->week_ending->toDateString(),
@@ -74,11 +77,16 @@ final class WeekTotalsTool extends NoArgumentTool
         ];
     }
 
-    private static function paceFor(WeeklySnapshot $snapshot): ?float
+    private function paceFor(WeeklySnapshot $snapshot): ?float
     {
+        [$from, $to] = WeekRunsTool::bounds($snapshot);
+        $shortRuns = PeriodRunsTool::detailsBetween($this->snapshot->user, $from, $to)
+            ->get(['activity_details.distance', 'activity_details.moving_time', 'activity_details.elapsed_time'])
+            ->filter(fn (ActivityDetail $detail): bool => $detail->isTooShortToNarrate());
+
         return PaceCalculator::secPerKm(
-            $snapshot->distance_km === null ? null : $snapshot->distance_km * 1000,
-            $snapshot->elapsed_time_sec,
+            $snapshot->distance_km === null ? null : $snapshot->distance_km * 1000 - Numeric::float($shortRuns->sum('distance')),
+            $snapshot->elapsed_time_sec === null ? null : $snapshot->elapsed_time_sec - Numeric::float($shortRuns->sum('elapsed_time')),
         );
     }
 }
