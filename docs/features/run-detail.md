@@ -3,7 +3,7 @@ title: Run detail (single activity)
 description: One run, fully unpacked — a headline hero, a "Past You" match, the headline + story + anchored claims voice card, the Q&A panel, and the breakdown (vitals, splits, laps)
 tags: [feature, runs]
 status: living
-reviewed: 2026-11-09
+reviewed: 2026-12-07
 code_refs:
   - resources/js/pages/Runs/Show.tsx
   - app/Http/Controllers/RunController.php
@@ -23,6 +23,10 @@ code_refs:
   - resources/js/components/run/SplitsChart.tsx
   - resources/js/components/run/HardMinuteHeatLine.tsx
   - app/Services/Run/Metrics/RunHardMinutes.php
+  - app/Services/Run/Plan/PacingReview.php
+  - app/Services/Run/Metrics/RunDistanceTimes.php
+  - resources/js/components/run/PacingReview.tsx
+  - resources/js/components/pacing/PacingReviewStrip.tsx
   - resources/js/components/run/LapsCarousel.tsx
   - resources/js/components/run/RouteMap.tsx
   - resources/js/components/temari/AnalysisStatus.tsx
@@ -63,10 +67,11 @@ the spec — a slice that adds a section adds it here too:
 8. the `THE BREAKDOWN` eyebrow
 9. [VitalsCard](../../resources/js/components/run/VitalsCard.tsx)
 10. [SplitsChart](../../resources/js/components/run/SplitsChart.tsx)
-11. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx)
-12. the Strava provenance footer
+11. [PacingReview](../../resources/js/components/run/PacingReview.tsx), on a race or time-trial day's run only
+12. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx)
+13. the Strava provenance footer
 
-**Sections 5-11 are gated on the run being detailed.** While `awaitingDetail` is
+**Sections 5-12 are gated on the run being detailed.** While `awaitingDetail` is
 true the page renders the effort-score picker, the notice, the hero and the footer only — everything
 below the hero reads from splits, zones and effort that have not landed, so it
 would be a column of empty panels rather than a thin page.
@@ -295,6 +300,8 @@ pace, [HardMinuteHeatLine](../../resources/js/components/run/HardMinuteHeatLine.
 gives the heat context: the heart-rate-only count ("by HR alone 31.5"), the
 run's feels-like and dew point, and the easy ceiling the pace stayed under. See
 [[plan-periodizer]] for how the budget counts a hard minute.
+
+A run on a race day or a time-trial day carries a `pacingReview` prop, a lazy closure like `hardMinutes`, that [PacingReview](../../resources/js/components/run/PacingReview.tsx) draws under the splits as "pacing plan vs run": the plan's spread and direction over [PacingReviewStrip](../../resources/js/components/pacing/PacingReviewStrip.tsx), one cell per km with the planned split, the split run and the seconds between, leaf where the run was ahead and ember where it was behind. [PacingReview::for()](../../app/Services/Run/Plan/PacingReview.php) picks the plan: a race of the athlete's, in any state, on the run's date, or the date's time trial ([TimeTrial::of()](../../app/Services/Run/Plan/TimeTrial.php)), whichever the run's distance is within `TimeTrial::DISTANCE_TOLERANCE` (10%) of, the race first. The splits are [PacingStrategy::splits()](../../app/Services/Run/Plan/PacingStrategy.php) at the race's goal time or the trial's aim and the stored `pacing_position`, the default where none is stored ([[race-pacing-ramps-within-three-percent-of-even]]). The run's side is `stream_summary.per_km` plus its trailing partial split, read by [RunDistanceTimes::splitRows()](../../app/Services/Run/Metrics/RunDistanceTimes.php) as the km-splits agent tool reads them, and cut at each planned km's end by interpolating inside the split it falls in. The review is measured from the run's start, so km 1 is the run's first 1000 m; it stops at the last km the run reached the end of and ignores anything past the planned distance. A run that stops within 50 m short of a planned km's end (`PacingReview::BOUNDARY_SLACK_M`, the plan's partial km included) counts as having reached it, its time scaled to the km's full length at the pace run over the metres it covered; a km it spent no time on is left out. A summary-only run, with no splits, has no review. Any other run gets `pacingReview: null` and no section.
 
 [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx) closes it:
 the watch's own laps as side-scrolling cards, the fastest picked out. Native

@@ -592,6 +592,21 @@ export interface PlanDayPacing {
     by_position?: SplitsByPosition;
 }
 
+/** One km of a run against its pacing plan, measured from the run's start. */
+export interface SplitReview {
+    km: number;
+    distance_m: number;
+    planned_sec: number;
+    actual_sec: number;
+}
+
+/** A race or time-trial day's run against its plan, from `PacingReview::for()`:
+ *  the plan's position and each km the run completed. */
+export interface RunPacingReview {
+    position: number;
+    splits: SplitReview[];
+}
+
 /** What a readiness-eased day was eased from, from `PlanRenderer::easedFromPayload()`. */
 export interface PlanDayEasedFrom {
     session_type: string;

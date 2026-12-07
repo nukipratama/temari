@@ -7,6 +7,7 @@ import type {
     AnalysisPayload,
     Mood,
     RunHardMinutes,
+    RunPacingReview,
     SpeechAnalysisPayload,
     StoryLine,
 } from '@/types/inertia';
@@ -16,6 +17,7 @@ import TimeInZoneBar from '@/components/profile/TimeInZoneBar';
 import AskAboutRun from '@/components/run/AskAboutRun';
 import { EffortPicker, EffortSaved } from '@/components/run/EffortScore';
 import LapsCarousel from '@/components/run/LapsCarousel';
+import PacingReview from '@/components/run/PacingReview';
 import PastYouCard, { type PastYouMatch } from '@/components/run/PastYouCard';
 import { type PrBib } from '@/components/run/PrBibStamp';
 import RunHero from '@/components/run/RunHero';
@@ -54,6 +56,7 @@ interface ShowProps {
     pastYou: PastYouMatch | null;
     prBib: PrBib | null;
     hardMinutes: RunHardMinutes | null;
+    pacingReview: RunPacingReview | null;
 }
 
 export default function RunsShow({
@@ -69,6 +72,7 @@ export default function RunsShow({
     pastYou,
     prBib,
     hardMinutes,
+    pacingReview,
 }: Readonly<ShowProps>) {
     const [shareOpen, setShareOpen] = useState(false);
     const [shareAsked, setShareAsked] = useState(false);
@@ -200,6 +204,10 @@ export default function RunsShow({
                                         detail.weather_dew_point_c ?? null
                                     }
                                 />
+                            )}
+
+                            {pacingReview && (
+                                <PacingReview review={pacingReview} />
                             )}
 
                             {laps.length > 0 && <LapsCarousel laps={laps} />}

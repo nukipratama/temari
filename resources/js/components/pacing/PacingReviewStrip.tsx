@@ -1,14 +1,8 @@
+import type { SplitReview } from '@/types/inertia';
+
 import { cn } from '@/lib/cn';
 import { formatDurationHMS } from '@/lib/pace';
 import { splitEndLabel } from '@/lib/pacing';
-
-/** One km of a run against its pacing plan, measured from the run's start. */
-export interface SplitReview {
-    km: number;
-    distance_m: number;
-    planned_sec: number;
-    actual_sec: number;
-}
 
 function differenceLabel(seconds: number): string {
     if (seconds === 0) {

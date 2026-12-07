@@ -170,6 +170,7 @@ function renderShow(
             pastYou={null}
             prBib={null}
             hardMinutes={null}
+            pacingReview={null}
             {...overrides}
         />,
     );
@@ -383,6 +384,51 @@ describe('Runs/Show', () => {
         };
         renderShow({ detail: withLaps });
         expect(precedes('Splits per km', 'Laps')).toBe(true);
+    });
+
+    it('puts the pacing review under the splits chart and above the laps', () => {
+        renderShow({
+            detail: {
+                ...detail,
+                stream_summary: {
+                    ...detail.stream_summary,
+                    laps: [
+                        {
+                            lap: 1,
+                            distance_m: 1000,
+                            elapsed_sec: 360,
+                            pace: '6:00',
+                        },
+                    ],
+                },
+            },
+            pacingReview: {
+                position: -1,
+                splits: [
+                    {
+                        km: 1,
+                        distance_m: 1000,
+                        planned_sec: 368,
+                        actual_sec: 361,
+                    },
+                ],
+            },
+        });
+
+        expect(
+            screen.getByRole('listitem', {
+                name: 'km 1: planned 6:08, ran 6:01, −7 s ahead',
+            }),
+        ).toBeInTheDocument();
+        expect(precedes('Splits per km', 'pacing plan vs run')).toBe(true);
+        expect(precedes('pacing plan vs run', 'Laps')).toBe(true);
+    });
+
+    it('draws no pacing review for a run with no plan', () => {
+        renderShow();
+        expect(
+            screen.queryByText('pacing plan vs run'),
+        ).not.toBeInTheDocument();
     });
 
     it('omits the laps section when the run carries no laps', () => {

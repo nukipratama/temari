@@ -17,6 +17,7 @@ use App\Services\Run\Ingest\DetailHydrator;
 use App\Services\Run\Metrics\PrBibResolver;
 use App\Services\Run\Metrics\RunHardMinutes;
 use App\Services\Run\Metrics\RunEffort;
+use App\Services\Run\Plan\PacingReview;
 use App\Services\Run\Story\Card\CardFacts;
 use App\Services\Run\Story\CardPresenter;
 use App\Services\Run\Story\PastYouDuelBuilder;
@@ -173,6 +174,7 @@ class RunController extends Controller
             },
             'prBib' => fn (): ?array => $prBib->resolve($activity, $detail),
             'hardMinutes' => fn (): ?array => $hardMinutes->for($user, $detail),
+            'pacingReview' => fn (): ?array => PacingReview::for($user, $detail),
         ]);
     }
 

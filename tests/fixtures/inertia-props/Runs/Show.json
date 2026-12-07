@@ -146,6 +146,7 @@
     "hardMinutes.per_km[].km",
     "isChainHead",
     "moodFallback",
+    "pacingReview",
     "pastYou",
     "pastYou.days_ago",
     "pastYou.direction",
