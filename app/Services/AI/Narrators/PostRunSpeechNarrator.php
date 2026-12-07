@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services\AI\Narrators;
 
 use App\Actions\Run\Metrics\ResolveRunBaselineAction;
+use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Services\AI\Agent\AgentTool;
 use App\Services\AI\Agent\AgentToolbox;
 use App\Services\AI\Agent\Tools\EffortContextTool;
@@ -37,7 +39,9 @@ use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Metrics\TrainingPaceCalculator;
 use App\Services\Run\Metrics\VdotEstimator;
+use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Plan\IntentOutcome;
+use App\Services\Run\Plan\PlanRenderer;
 use App\Services\Run\Plan\TrainingBaseline;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -226,7 +230,11 @@ class PostRunSpeechNarrator
         against what they did, in your own words, never as a grade or a score
         out of anything. NEVER prescribe the next session. An empty list means
         no plan covered that day, so say nothing about a plan at all. When the
-        day was judged, day_verdict in your context says how, in words.
+        day was judged, day_verdict in your context says how, in words. When
+        pacing_plan is in your context, its km_paces are the targets the athlete
+        set for each km: read get_km_splits against them and say plainly whether
+        the run kept the plan's shape, never as a grade and never as faster or
+        slower than planned, which is day_verdict's call.
 
         {plan_verdict}
 
@@ -388,8 +396,8 @@ class PostRunSpeechNarrator
                 userId: $activity->user_id,
                 maxTokens: 3500,
                 toolbox: new AgentToolbox($tools),
-                validator: function (array $answer) use ($tools, $verdict, &$facts): ?string {
-                    $facts ??= self::facts($tools);
+                validator: function (array $answer) use ($tools, $verdict, $context, &$facts): ?string {
+                    $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
 
                     assert(is_string($answer['title']) && is_string($answer['body']));
 
@@ -409,8 +417,8 @@ class PostRunSpeechNarrator
 
     /**
      * Only what no tool can serve: the mood this story was asked to carry, the
-     * continuity lines the content-filter retry has to be able to strip, and the
-     * day's judged verdict.
+     * continuity lines the content-filter retry has to be able to strip, the
+     * day's judged verdict, and the pacing plan of a race or time-trial day.
      *
      * @return array<string, mixed>
      */
@@ -428,7 +436,21 @@ class PostRunSpeechNarrator
             'mood' => $mood,
             ...NarratorContinuity::fields($previousNarratives),
             ...($session?->intent_verdict === null ? [] : ['day_verdict' => IntentOutcome::outcome($session->intent_verdict, $session->intent_evidence ?? [])]),
+            ...($session instanceof PlannedSession ? self::pacingPlan($session) : []),
         ];
+    }
+
+    /** @return array{pacing_plan?: array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}} */
+    private static function pacingPlan(PlannedSession $session): array
+    {
+        $shownType = EffectiveSession::of($session, 0.0)->sessionType;
+        $raceGoal = $shownType === SessionType::Race
+            ? RaceGoal::query()->where('user_id', $session->user_id)->where('race_date', $session->date->toDateString())->first()
+            : null;
+
+        $pacingPlan = PlanRenderer::pacingPlanForNarration($session, $shownType, Carbon::today(), $raceGoal);
+
+        return $pacingPlan === null ? [] : ['pacing_plan' => $pacingPlan];
     }
 
     /**

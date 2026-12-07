@@ -87,8 +87,10 @@ class BriefingMascotVoiceNarrator
         it down and say plainly what the plan had and why you're moving off
         it. overridden true means they chose to run that session as written
         after the plan eased or dropped it: their call, so name it once and
-        don't argue it. An empty list means no plan covers today, and the
-        session is yours to pick.
+        don't argue it. On a race or time-trial day, pacing_plan is the split
+        strategy the athlete chose: name it in plain words with its first and
+        last km targets, and never list every km. An empty list means no plan
+        covers today, and the session is yours to pick.
 
         COMMIT FIRST. Output a `reading` field naming the ONE angle the story
         is about, before you write the title or a word of the body. Every

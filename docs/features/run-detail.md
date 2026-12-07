@@ -212,11 +212,16 @@ anyway. Handed that verdict, it nudged again, so on an easy day judged a hit
 the verdict already judged that effort, against the heart-rate cap or, when
 the athlete's zones are only estimated, on pace, which leaves a zone share a
 weak read anyway. The title and body go through the speech's fact check, which
-re-asks once for a pace, distance or share no tool returned; the claims'
+re-asks once for a pace, distance or share no tool returned, and for a title
+or body that calls the run's pacing even ("even pace", "almost perfectly even")
+when the full km splits `get_km_splits` returned spread more than 4%
+(`SpeechFactCheck::complaint()`); the claims'
 figures are left to the anchor check. The rule-based fallback
 ([RuleBasedRunInsights](../../app/Services/AI/RuleBased/RuleBasedRunInsights.php))
 puts the same claims shape, read from deterministic thresholds, beside the
 rule-based speech line, so it never needs the falsifiability check to begin with.
+
+On a race or time-trial day, the speech's context carries the day's `pacing_plan` up front, built by `PlanRenderer::pacingPlanForNarration()` ([PlanRenderer](../../app/Services/Run/Plan/PlanRenderer.php)) from `PostRunSpeechNarrator::context()`, the same method `get_planned_sessions` uses, and the speech reads `get_km_splits` against its `km_paces`, saying plainly whether the run kept the plan's shape and never as a grade. Its paces are tool figures, so the fact check accepts a quote of them.
 
 The card renders through [AnalysisStatus](../../resources/js/components/temari/AnalysisStatus.tsx),
 which owns the pending / processing / failed / done states and the "Try again"

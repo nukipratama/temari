@@ -15,6 +15,7 @@ use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Services\Run\Metrics\DurationFormatter;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
@@ -703,6 +704,44 @@ final class PlanRenderer
             'editable' => $s->status === PlannedSessionStatus::Planned && ! $s->date->lt($today),
             'by_position' => self::splitsByPosition($distanceM, $targetSec),
         ];
+    }
+
+    /**
+     * A pacing plan as a narrator reads it: the strategy by name, its spread
+     * as a magnitude, and the km paces formatted, with no signed number.
+     *
+     * @param  array{position: int, splits: list<SplitPayload>}  $pacing
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}
+     */
+    public static function pacingForNarration(array $pacing): array
+    {
+        $position = $pacing['position'];
+        $kmPaces = array_map(static fn (array $split): string => PaceFormatter::format((float) $split['pace_sec_per_km']), $pacing['splits']);
+
+        return [
+            'strategy' => match (true) {
+                $position < 0 => 'negative split',
+                $position > 0 => 'positive split',
+                default => 'even',
+            },
+            ...($position === 0 ? [] : ['spread_pct' => abs($position) * PacingStrategy::STEP_PERCENT]),
+            'first_km_pace' => $kmPaces[0],
+            'last_km_pace' => $kmPaces[count($kmPaces) - 1],
+            'km_paces' => $kmPaces,
+        ];
+    }
+
+    /**
+     * The pacing plan a narrator reads for a race or time-trial day shown as written, or null on any other day.
+     *
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}|null
+     */
+    public static function pacingPlanForNarration(PlannedSession $s, SessionType $shownType, Carbon $today, ?RaceGoal $raceGoal): ?array
+    {
+        $raceDistanceM = $raceGoal instanceof RaceGoal ? (float) ($s->race_distance_m ?? $raceGoal->distance_m) : null;
+        $pacing = self::pacingOf($s, $shownType, $today, $raceDistanceM, $raceGoal?->goal_time_sec, $raceGoal?->pacing_position);
+
+        return $pacing === null ? null : self::pacingForNarration($pacing);
     }
 
     /**

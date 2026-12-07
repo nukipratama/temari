@@ -1566,6 +1566,25 @@ it('dayPayload paces race day over the goal time at the race\'s position, and no
         ->and(PlanRenderer::pacingOf(PlannedSession::factory()->make(['session_type' => SessionType::Easy]), SessionType::Easy, Carbon::parse('2026-12-20'), 21_097.0, 7_200, -3))->toBeNull();
 });
 
+it('pacingForNarration names the strategy by its direction, the spread as a magnitude and every km pace', function (int $position, string $strategy, ?float $spread, string $first, string $last): void {
+    $pacing = ['position' => $position, 'splits' => PlanRenderer::splitsByPosition(10_000, 3_660)[$position]];
+    $narrated = PlanRenderer::pacingForNarration($pacing);
+
+    expect($narrated['strategy'])->toBe($strategy)
+        ->and($narrated['first_km_pace'])->toBe($first)
+        ->and($narrated['last_km_pace'])->toBe($last)
+        ->and($narrated['km_paces'])->toHaveCount(10)
+        ->and($narrated['km_paces'][0])->toBe($first)
+        ->and($narrated['km_paces'][9])->toBe($last)
+        ->and(array_filter($narrated['km_paces'], static fn (string $pace): bool => ! preg_match('/^\d:\d{2}$/', $pace)))->toBe([])
+        ->and(array_key_exists('spread_pct', $narrated))->toBe($spread !== null)
+        ->and($narrated['spread_pct'] ?? null)->toBe($spread);
+})->with([
+    'negative' => [-1, 'negative split', 0.5, '6:08', '6:04'],
+    'even' => [0, 'even', null, '6:06', '6:06'],
+    'positive' => [3, 'positive split', 1.5, '6:01', '6:11'],
+]);
+
 it('dayPayload lets a time trial take a new position only while it is planned today or later, with every position\'s splits', function (string $date, PlannedSessionStatus $status, bool $editable): void {
     $trial = PlannedSession::factory()->make([
         'date' => $date,
