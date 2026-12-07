@@ -656,6 +656,68 @@ running_pids=(none)
 assert_eq "${FAKE_MAIN}/.claude/worktrees/creator" "$(<"${FAKE_COMMON}/temari-worktree-slots/slot-1/path")" 'remove erased the new owner reservation'
 assert_eq 0 "$(wc -l < "$FAKE_CLEAN_LOG" | tr -d ' ')" 'create redundantly reclaimed the slot while remove held it'
 echo 'PASS: remove holds the slot through Git removal and preserves safety refusals'
+
+case_dir="${test_root}/missing-slot-file"
+init_case "$case_dir"
+export FAKE_MERGED_HEADS="${case_dir}/merged-heads"
+export FAKE_LIVE_CWDS="${case_dir}/live-cwds"
+: > "$FAKE_MERGED_HEADS"
+for slot in 1 2 3; do
+  make_finished_owner "$slot"
+  rm "${FAKE_MAIN}/.claude/worktrees/owner-${slot}/.claude-worktree-slot"
+  touch -t 202601010000 "${FAKE_MAIN}/.claude/worktrees/owner-${slot}"
+done
+printf '%s\n' "${FAKE_MAIN}/.claude/worktrees/owner-1" > "$FAKE_LIVE_CWDS"
+touch "${FAKE_MAIN}/.claude/worktrees/owner-2/recent-edit"
+
+if ! "${FAKE_MAIN}/scripts/worktree" create creator > "${case_dir}/create.stdout" 2> "${case_dir}/create.out"; then
+  cat "${case_dir}/create.out" >&2
+  fail 'create did not reclaim a merged, idle slot whose worktree lost its slot file'
+fi
+grep -q "reclaiming slot 3 from ${FAKE_MAIN}/.claude/worktrees/owner-3" "${case_dir}/create.out" ||
+  { cat "${case_dir}/create.out" >&2; fail 'create did not reclaim slot 3'; }
+[ ! -e "${FAKE_MAIN}/.claude/worktrees/owner-3" ] || fail 'reclaim left the worktree without a slot file on disk'
+[ -d "${FAKE_MAIN}/.claude/worktrees/owner-1" ] || fail 'reclaim removed a worktree without a slot file that a process was using'
+[ -d "${FAKE_MAIN}/.claude/worktrees/owner-2" ] || fail 'reclaim removed a recently active worktree without a slot file'
+assert_eq "${FAKE_MAIN}/.claude/worktrees/creator" "$(<"${FAKE_COMMON}/temari-worktree-slots/slot-3/path")" 'the reclaimed slot did not go to the new worktree'
+unset FAKE_LIVE_CWDS
+
+orphan="${FAKE_MAIN}/.claude/worktrees/owner-1"
+export FAKE_UNCOMMITTED_PATH="$orphan"
+if "${FAKE_MAIN}/scripts/worktree" remove "$orphan" > "${case_dir}/uncommitted.out" 2>&1; then
+  fail 'remove accepted uncommitted work in a worktree without a slot file'
+fi
+grep -q 'has uncommitted changes' "${case_dir}/uncommitted.out" ||
+  { cat "${case_dir}/uncommitted.out" >&2; fail 'remove did not refuse for uncommitted changes'; }
+unset FAKE_UNCOMMITTED_PATH
+
+export FAKE_EXISTING_BRANCH=worktree-owner-1
+export FAKE_UNPUSHED_COUNT=1
+if "${FAKE_MAIN}/scripts/worktree" remove "$orphan" > "${case_dir}/unpushed.out" 2>&1; then
+  fail 'remove accepted unpushed commits in a worktree without a slot file'
+fi
+grep -q 'commit(s) on no remote or other branch' "${case_dir}/unpushed.out" ||
+  { cat "${case_dir}/unpushed.out" >&2; fail 'remove did not refuse for unpushed commits'; }
+assert_eq "$orphan" "$(<"${FAKE_COMMON}/temari-worktree-slots/slot-1/path")" 'a refused remove changed the slot owner'
+[ -d "$orphan" ] || fail 'a refused remove deleted the worktree'
+
+export FAKE_UNPUSHED_COUNT=0
+"${FAKE_MAIN}/scripts/worktree" remove "$orphan" > "${case_dir}/remove.out" 2>&1 ||
+  { cat "${case_dir}/remove.out" >&2; fail 'remove failed on a worktree whose slot lock names it but whose slot file is missing'; }
+[ ! -e "$orphan" ] || fail 'remove left the worktree without a slot file on disk'
+[ ! -d "${FAKE_COMMON}/temari-worktree-slots/slot-1" ] || fail 'remove did not release the slot its lock assigned'
+unset FAKE_EXISTING_BRANCH FAKE_UNPUSHED_COUNT FAKE_MERGED_HEADS
+
+stray="${FAKE_MAIN}/.claude/worktrees/stray"
+make_worktree "$stray"
+if "${FAKE_MAIN}/scripts/worktree" remove --force "$stray" > "${case_dir}/stray.out" 2>&1; then
+  fail 'remove accepted a worktree that neither a slot file nor a slot lock names'
+fi
+grep -q 'has no Temari slot metadata' "${case_dir}/stray.out" ||
+  { cat "${case_dir}/stray.out" >&2; fail 'remove did not explain that the worktree has no slot'; }
+[ -d "$stray" ] || fail 'remove deleted a worktree without any slot'
+echo 'PASS: remove and reclaim resolve a missing slot file from the slot lock and keep every safety refusal'
+
 case_dir="${test_root}/dependency-refresh"
 init_case "$case_dir"
 make_worktree "${case_dir}/refresher"

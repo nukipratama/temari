@@ -747,17 +747,18 @@ remove_slot_locked() {
     return
   }
 
-  [ -f "${worktree}/${SLOT_FILE}" ] || {
+  [ ! -f "${slot_dir}/path" ] || owner="$(<"${slot_dir}/path")"
+  if [ -f "${worktree}/${SLOT_FILE}" ]; then
+    metadata_slot="$(<"${worktree}/${SLOT_FILE}")"
+    [ "$metadata_slot" = "$slot" ] || {
+      fail "${worktree} changed slot metadata while waiting for slot ${slot}"
+      return
+    }
+  elif [ "$owner" != "$worktree" ]; then
     fail "${worktree} lost its Temari slot metadata while waiting for slot ${slot}"
     return
-  }
-  metadata_slot="$(<"${worktree}/${SLOT_FILE}")"
-  [ "$metadata_slot" = "$slot" ] || {
-    fail "${worktree} changed slot metadata while waiting for slot ${slot}"
-    return
-  }
+  fi
 
-  [ ! -f "${slot_dir}/path" ] || owner="$(<"${slot_dir}/path")"
   if [ -n "$owner" ] && [ "$owner" != "$worktree" ]; then
     fail "slot ${slot} belongs to ${owner}; refusing to release it"
     return
@@ -817,6 +818,19 @@ remove_slot_locked() {
   echo "worktree: removed ${worktree} and released slot ${slot}" >&2
 }
 
+slot_owned_by() {
+  local worktree="$1"
+  local common_dir="$2"
+  local slot_dir
+
+  for slot_dir in "${common_dir}/${LOCKS_NAME}"/slot-*; do
+    [ -f "${slot_dir}/path" ] && [ "$(<"${slot_dir}/path")" = "$worktree" ] || continue
+    printf '%s\n' "${slot_dir##*/slot-}"
+    return
+  done
+  return 1
+}
+
 remove_impl() {
   local requested_path="$1"
   local force="$2"
@@ -863,11 +877,14 @@ remove_impl() {
     return
   }
 
-  [ -f "${worktree}/${SLOT_FILE}" ] || {
-    fail "${worktree} has no Temari slot metadata"
-    return
-  }
-  slot="$(<"${worktree}/${SLOT_FILE}")"
+  if [ -f "${worktree}/${SLOT_FILE}" ]; then
+    slot="$(<"${worktree}/${SLOT_FILE}")"
+  else
+    slot="$(slot_owned_by "$worktree" "$common_dir")" || {
+      fail "${worktree} has no Temari slot metadata"
+      return
+    }
+  fi
   is_positive_integer "$slot" || {
     fail "${worktree}/${SLOT_FILE} does not contain a positive slot"
     return
