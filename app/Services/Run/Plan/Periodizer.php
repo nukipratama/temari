@@ -417,6 +417,10 @@ final readonly class Periodizer
                 ->filter(fn (PlannedSession $session): bool => $session->clamped_km !== null || $session->eased_pace_sec_per_km !== null)
                 ->keyBy(fn (PlannedSession $session): string => $session->date->toDateString());
             $candidateIds = $toDelete->pluck('id');
+            $carriedPacing = $toDelete
+                ->filter(fn (PlannedSession $session): bool => TimeTrial::isTrial($session->prescription_race_context))
+                ->mapWithKeys(fn (PlannedSession $session): array => [$session->date->toDateString() => $session->pacing_position])
+                ->all();
 
             if ($candidateIds->isNotEmpty()) {
                 PlannedSession::query()
@@ -441,6 +445,10 @@ final readonly class Periodizer
                 $current = $this->sessionsInHorizon($inputs);
             }
             $currentByDate = $current->keyBy(fn (PlannedSession $session): string => $session->date->toDateString());
+            $movedPacing = array_values(array_diff_key(
+                $carriedPacing,
+                array_filter($rows, static fn (array $row): bool => TimeTrial::isTrial($row['prescription_race_context'])),
+            ));
 
             $inserts = [];
             foreach ($rows as $date => $row) {
@@ -473,6 +481,9 @@ final readonly class Periodizer
                     'clamped_km' => $carriedClamp?->clamped_km,
                     'eased_pace_sec_per_km' => $carriedClamp?->eased_pace_sec_per_km,
                     'readiness_assessment' => $carriedClamp?->readiness_assessment,
+                    'pacing_position' => TimeTrial::isTrial($row['prescription_race_context'])
+                        ? (array_key_exists($date, $carriedPacing) ? $carriedPacing[$date] : array_shift($movedPacing))
+                        : null,
                 ];
 
                 if ($existing !== null) {
@@ -624,6 +635,7 @@ final readonly class Periodizer
             ->get([
                 'id', 'date', 'pinned', 'status', 'session_type', 'prescribed_hard_minutes', 'prescribed_pace_band',
                 'clamped_km', 'eased_pace_sec_per_km', 'readiness_assessment', 'prescribed_pace_sec_per_km', 'prescription_race_context', 'intent_evidence',
+                'pacing_position',
             ]);
     }
 

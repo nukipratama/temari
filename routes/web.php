@@ -31,6 +31,7 @@ use App\Http\Controllers\PerceivedEffortController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RaceController;
 use App\Http\Controllers\RaceOutcomeController;
+use App\Http\Controllers\RacePacingController;
 use App\Http\Controllers\RootController;
 use App\Http\Controllers\RunController;
 use App\Http\Controllers\RunnerZonesController;
@@ -42,6 +43,7 @@ use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Http\Controllers\WebPush\PushSubscriptionController;
 use App\Http\Controllers\NarrationOverviewController;
 use App\Http\Controllers\TimeTrialAnswerController;
+use App\Http\Controllers\TrialPacingController;
 use App\Http\Controllers\TrainingPreferencesController;
 use App\Http\Controllers\TrendsController;
 use App\Support\LegalDocuments;
@@ -140,6 +142,10 @@ Route::middleware(['auth', 'onboarded'])->group(function (): void {
         ->middleware(['throttle:20,1,race-outcome', 'block-demo-writes'])
         ->whereNumber('race')
         ->name('race.outcome.store');
+    Route::patch('/race/{race}/pacing', [RacePacingController::class, 'update'])
+        ->middleware(['throttle:20,1,plan-edit', 'block-demo-writes'])
+        ->whereNumber('race')
+        ->name('race.pacing.update');
 
     Route::get('/plan', [PlanController::class, 'index'])->name('plan');
     Route::get('/plan/days/{date}/recommendation', [PlanController::class, 'recommendation'])
@@ -160,6 +166,10 @@ Route::middleware(['auth', 'onboarded'])->group(function (): void {
         ->middleware(['throttle:20,1,plan-edit', 'block-demo-writes'])
         ->whereNumber('plannedSession')
         ->name('plan.sessions.override.destroy');
+    Route::patch('/plan/sessions/{plannedSession}/pacing', [TrialPacingController::class, 'update'])
+        ->middleware(['throttle:20,1,plan-edit', 'block-demo-writes'])
+        ->whereNumber('plannedSession')
+        ->name('plan.sessions.pacing.update');
     Route::post('/plan/time-trials/{plannedSession}', TimeTrialAnswerController::class)
         ->middleware(['throttle:20,1,time-trial', 'block-demo-writes'])
         ->whereNumber('plannedSession')
