@@ -20,6 +20,7 @@ use App\Services\AI\AnalysisType;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Metrics\DecimalFormatter;
 use App\Services\Run\Metrics\DistanceFormatter;
+use App\Services\Run\Metrics\RelativeEffort;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Plan\EffectiveSession;
@@ -71,7 +72,7 @@ final readonly class RuleBasedNarrationFiller
         $seed = $this->seedFor($row);
 
         return match ($row->analysis_type) {
-            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $seed),
+            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $this->briefingSeed($row->subject_id, $row->discriminator)),
             AnalysisType::PostRunSpeech => $this->postRunSpeech($seed),
             AnalysisType::RunInsight => throw new LogicException('RunInsight is retired and is never narrated.'),
             AnalysisType::WeeklyRecap => $this->weeklyRecap($seed),
@@ -87,7 +88,12 @@ final readonly class RuleBasedNarrationFiller
     {
         $date = $date->toDateString();
 
-        return $this->postRunBriefingFor($user->id, $date, $user->id + crc32($date));
+        return $this->postRunBriefingFor($user->id, $date, $this->briefingSeed($user->id, $date));
+    }
+
+    private function briefingSeed(int $userId, ?string $date): int
+    {
+        return $date === null ? $userId : $userId + intdiv(Carbon::parse($date, 'UTC')->getTimestamp(), 86_400);
     }
 
     /**
@@ -258,16 +264,27 @@ final readonly class RuleBasedNarrationFiller
             return null;
         }
 
+        $userId = $detail->activity->user_id;
+        $date = $detail->start_date_local->toDateString();
         $planned = PlannedSession::query()
-            ->where('user_id', $detail->activity->user_id)
-            ->where('date', $detail->start_date_local->toDateString())
+            ->where('user_id', $userId)
+            ->where('date', $date)
             ->first();
         $verdict = $planned?->intent_verdict;
         if ($verdict === null || $verdict === IntentVerdict::Unknown) {
             return null;
         }
 
-        return "The plan's verdict: ".IntentOutcome::outcome($verdict, $planned->intent_evidence ?? []).'.';
+        $runsThatDay = Activity::query()
+            ->where('user_id', $userId)
+            ->detailed()
+            ->whereHas('detail', fn ($query) => $query->startedOn($date))
+            ->count();
+        if ($runsThatDay > 1) {
+            return null;
+        }
+
+        return ucfirst(IntentOutcome::outcome($verdict, $planned->intent_evidence ?? [])).'.';
     }
 
     private function heartRateSentence(ActivityDetail $detail, int $activityId): ?string
@@ -276,10 +293,11 @@ final readonly class RuleBasedNarrationFiller
             return null;
         }
 
-        $baselineHr = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId)['avg_hr'] ?? null;
-        if ($baselineHr === null) {
+        $baseline = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId);
+        if ($baseline === null || $baseline['avg_hr'] === null || $baseline['runs'] < RelativeEffort::MIN_BASELINE_RUNS) {
             return null;
         }
+        $baselineHr = $baseline['avg_hr'];
 
         $heartRate = (int) round($detail->average_heartrate);
         $delta = $heartRate - $baselineHr;
