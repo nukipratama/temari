@@ -1277,6 +1277,9 @@ it('OutcomeLabels flags a plan sentence repeated word for word, and passes a par
     'a sentence with curly apostrophes' => ['this run’s data can’t tell how the effort went.', true],
     'a paraphrase of the easy hit' => ['8 km at 7:22/km, kept as gentle as the plan wanted.', false],
     'five shared words only' => ['you stayed at the easy effort', false],
+    'seven shared words only' => ['so you stayed at the easy effort the day', false],
+    'eight shared words' => ['so it stayed at the easy effort the day was fine', true],
+    'ordinary coaching on the heart-rate cap' => ['you went over the heart-rate cap on the last climb.', false],
     'ordinary running words' => ['Four easy runs and a long one on Sunday, the same shape as last week.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
 

@@ -16,7 +16,7 @@ use App\Services\Run\Plan\IntentOutcome;
  */
 final class OutcomeLabels
 {
-    private const int COPIED_RUN_WORDS = 6;
+    private const int COPIED_RUN_WORDS = 8;
 
     public static function labelIn(string $text): bool
     {
