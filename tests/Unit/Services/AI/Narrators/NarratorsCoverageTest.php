@@ -47,7 +47,6 @@ use App\Services\AI\Narrators\OutcomeLabels;
 use App\Services\AI\Narrators\QuotedFigures;
 use App\Services\AI\Narrators\MonthlyRecapNarrator;
 use App\Enums\SessionType;
-use App\Services\AI\Narrators\PlanClampVoiceNarrator;
 use App\Services\Run\Metrics\ReadinessCeiling;
 use App\Services\AI\Narrators\PostRunSpeechNarrator;
 use App\Services\AI\Anchor\RunAnchorResolver;
@@ -1213,65 +1212,6 @@ function assertOneStepWithContext(ClientFake $client, array $context): void
         && $params['input'][1]['content'] === json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
         && ! array_key_exists('tools', $params));
 }
-
-it('PlanClampVoiceNarrator hands the eased session and its reasons in the user message and answers in one step with no tools', function (): void {
-    [$caller, $client] = capturingCaller(json_encode(['voice' => 'you ran long yesterday, so today is an easy day.'], JSON_THROW_ON_ERROR));
-
-    $voice = new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-
-    expect($voice)->toBe('you ran long yesterday, so today is an easy day.');
-    assertOneStepWithContext($client, [
-        'planned' => 'interval',
-        'stepped_down_to' => 'easy',
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        ...NarratorContinuity::fields([]),
-    ]);
-});
-
-it('PlanClampVoiceNarrator lowercases an ordinary first word and keeps an acronym', function (string $voice, string $expected): void {
-    $caller = fakeCaller(json_encode(['voice' => $voice], JSON_THROW_ON_ERROR));
-    $context = [
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ];
-
-    expect(new PlanClampVoiceNarrator($caller)->generate($context, 7, Carbon::parse('2026-11-09')))->toBe($expected);
-})->with([
-    'an ordinary word' => ['You ran long yesterday, so today is an easy day.', 'you ran long yesterday, so today is an easy day.'],
-    'an acronym' => ['HR was high yesterday, so today is an easy day.', 'HR was high yesterday, so today is an easy day.'],
-    'two sentences' => ['Load has been stacking up. Today gives it somewhere to go.', 'Load has been stacking up. Today gives it somewhere to go.'],
-]);
-
-it('PlanClampVoiceNarrator throws on missing voice key', function (): void {
-    $caller = fakeCaller(json_encode(['other' => 'x'], JSON_THROW_ON_ERROR));
-
-    new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => [],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-})->throws(UnavailableException::class);
-
-it('PlanClampVoiceNarrator names the eased session as the one being run today', function (string $narrator): void {
-    $prompt = narratorPrompt($narrator);
-
-    expect($prompt)->toContain('stepped_down_to is the session the athlete is running today')
-        ->and($prompt)->not->toContain('SAY WHY, NOT WHAT');
-})->with([PlanClampVoiceNarrator::class => [PlanClampVoiceNarrator::class]]);
 
 it('OutcomeLabels catches a verdict label, and passes a described outcome', function (string $text, bool $label, string $labels): void {
     assert(is_a($labels, OutcomeLabels::class, true));
@@ -2809,16 +2749,6 @@ it('each narrator sends its mapped tier as the request model', function (string 
     'card_flavor' => [json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
         cardFlavorNarrator($caller)->generate(cardFixture());
     }, 'fast'],
-    'plan_clamp_voice' => [json_encode(['voice' => 'You ran long yesterday, so today is an easy day.'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
-        new PlanClampVoiceNarrator($caller)->generate([
-            'ceiling' => ReadinessCeiling::ModerateOk,
-            'original' => SessionType::Interval,
-            'clamped_to' => SessionType::Easy,
-            'has_run_today' => false,
-            'readiness_reasons' => ['demanding_session_within_24h'],
-            'readiness_inputs' => [],
-        ], 7, Carbon::parse('2026-11-09'));
-    }, 'fast'],
 ]);
 
 it('MonthlyRecapNarrator prompt skips the mood posture silently when mood_mix is empty', function (): void {
@@ -3244,35 +3174,6 @@ it('CardFlavorNarrator rotates against the athlete\'s five latest flavor lines o
 
         return is_array($context)
             && $context['recent_openers'] === ['Flavor 6', 'Flavor 5', 'Flavor 4', 'Flavor 3', 'Flavor 2']
-            && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
-    });
-});
-
-it('PlanClampVoiceNarrator rotates against the earlier clamp lines and carries the continuity rule', function (): void {
-    foreach (['2026-11-06' => 'you ran hard friday, so today is easy.', '2026-11-08' => jsonNarration('easy day', 'Body.'), '2026-11-09' => 'Same day, excluded.'] as $day => $content) {
-        Analysis::factory()->done($content)->create([
-            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            'subject_id' => 7,
-            'analysis_type' => AnalysisType::PlanClampVoice,
-            'discriminator' => $day,
-        ]);
-    }
-    [$caller, $client] = capturingCaller('{"voice":"x"}');
-
-    new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-
-    $client->assertSent(Responses::class, function (string $method, array $params): bool {
-        $context = json_decode(Arr::string($params['input'][1], 'content'), true);
-
-        return is_array($context)
-            && $context['recent_openers'] === ['easy day', 'you ran hard friday, so today is easy.']
             && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
     });
 });

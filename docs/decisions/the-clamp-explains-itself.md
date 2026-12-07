@@ -5,11 +5,10 @@ tags: [decision, run, plan, ai]
 status: accepted
 reviewed: 2026-09-07
 code_refs:
-  - app/Services/AI/Narrators/PlanClampVoiceNarrator.php
-  - app/Jobs/AI/AnalyzePlanClampVoiceJob.php
   - app/Services/Run/Plan/ClampNarrationContext.php
-  - app/Services/AI/MaterialFingerprint.php
 ---
+
+> **LLM narration superseded (noted 2026-12-07) by [[the-clamp-line-is-rule-based]].** The line is now rule-based and built on every read; the narrator, job, requester and fingerprint described below are gone.
 
 > **Narrowed (noted 2026-12-06):** no clamp line is narrated for a day a run has already credited, or for a race day the athlete has run on; `ClampNarrationContext` resolves both to null.
 

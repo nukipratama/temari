@@ -12,12 +12,13 @@ code_refs:
   - app/Services/Run/Plan/PlanPageAssembler.php
   - app/Services/Run/Plan/SeasonSummaryBuilder.php
   - app/Services/AI/Agent/Tools/PlanContextTool.php
-  - app/Services/AI/Narrators/PlanClampVoiceNarrator.php
   - resources/js/components/plan/DayDetail.tsx
   - resources/js/components/home/TodaySession.tsx
   - resources/js/components/home/WeekPlanWidget.tsx
   - resources/js/components/plan/WeekView.tsx
 ---
+
+> **Clamp narration superseded (noted 2026-12-07) by [[the-clamp-line-is-rule-based]].** The eased day's line is rule-based, not an LLM prompt; the rest of this decision stands.
 
 > **The `rest_clamped_at` rule is superseded (noted 2026-10-10) by decision #2078.** No readiness ceiling reaches `Rest` any more, so the column is dropped and a recorded ease is `clamped_km` or `eased_pace_sec_per_km` alone.
 

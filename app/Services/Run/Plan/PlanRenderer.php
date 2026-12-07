@@ -842,8 +842,8 @@ final class PlanRenderer
 
     /**
      * What an eased day was eased from, and before credit the line that is the
-     * day's voice: the narrated clamp explanation, or the templated note for
-     * the recorded outcome until one lands. A distance that did not move is
+     * day's voice: the rule-based clamp line, or the templated note for the
+     * recorded outcome when the day no longer clamps. A distance that did not move is
      * left out, so an intensity-only ease names the session alone.
      *
      * @return array{session_type: string, distance_km: float|null, voice: string|null}

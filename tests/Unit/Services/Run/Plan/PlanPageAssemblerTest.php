@@ -8,7 +8,6 @@ use App\Enums\PlannedSessionStatus;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlanPhase;
 use App\Enums\RaceOutcome;
-use App\Models\AI\Analysis;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlanAdaptation;
@@ -18,8 +17,6 @@ use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
-use App\Services\AI\AnalysisStatus;
-use App\Services\AI\AnalysisType;
 use App\Services\Run\Plan\ClampNarrationContext;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanPageAssembler;
@@ -756,15 +753,6 @@ it('builds the readiness context once on a live clamp day', function (): void {
         'stream_summary' => ['time_in_zone_min' => ['Z2' => 20, 'Z4' => 12]],
     ]);
     $fresh = nonNull(app(ClampNarrationContext::class)->forUserOn($user->id, Carbon::today()));
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => Carbon::today()->toDateString(),
-        'status' => AnalysisStatus::Done,
-        'content' => 'yesterday was hard, so today stays easy.',
-        'content_fingerprint' => ClampNarrationContext::fingerprint($fresh['ceiling'], $fresh['clamped_to'], $fresh['has_run_today'], $fresh['readiness_reasons']),
-    ]);
     app()->forgetScopedInstances();
     $lastWeekReads = 0;
     DB::listen(function (QueryExecuted $query) use (&$lastWeekReads): void {
@@ -774,7 +762,7 @@ it('builds the readiness context once on a live clamp day', function (): void {
     $today = assemblerCurrentDays(app(PlanPageAssembler::class), $user)[0];
 
     expect($fresh['decision_source'])->toBe('live')
-        ->and(data_get($today, 'eased_from.voice'))->toBe('yesterday was hard, so today stays easy.')
+        ->and(data_get($today, 'eased_from.voice'))->toBe(ReadinessClamp::clampLine(SessionType::Interval, SessionType::Easy, $fresh['readiness_reasons']))
         ->and($lastWeekReads)->toBe(1);
 });
 

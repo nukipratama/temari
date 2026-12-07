@@ -12,6 +12,8 @@ code_refs:
   - app/Console/Commands/Run/TrendSnapshotCommand.php
 ---
 
+> **Clamp voice superseded (noted 2026-12-07) by [[the-clamp-line-is-rule-based]].** `ai:catch-up` no longer stages a clamp voice; the line is rule-based and built on read.
+
 # Scheduled state recovers after maintenance without replaying stale notifications
 
 > **Superseded in part (2026-10-05):** weekly recaps are no longer gated on streak settlement, since no recap reads the streak and the gate never covered `ai:self-heal`; the weekly profile voice waits per athlete instead, and `streak:settle` runs every hour (see [[scheduler]]).

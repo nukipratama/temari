@@ -8,7 +8,6 @@ use App\Enums\PlanOverrideKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\SessionType;
-use App\Models\AI\Analysis;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlanAdaptation;
@@ -17,10 +16,6 @@ use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
-use App\Services\AI\AnalysisStatus;
-use App\Services\AI\AnalysisType;
-use App\Services\Run\Metrics\ReadinessCeiling;
-use App\Services\Run\Plan\ClampNarrationContext;
 use App\Services\Run\Plan\CurrentWeekPlanBuilder;
 use App\Services\Run\Plan\PlanPageAssembler;
 use App\Services\Run\Plan\Periodizer;
@@ -709,18 +704,6 @@ function weekPlanCharacterizationUser(bool $clampDay): User
         ]);
     }
 
-    if ($clampDay) {
-        Analysis::factory()->create([
-            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            'subject_id' => $user->id,
-            'analysis_type' => AnalysisType::PlanClampVoice,
-            'discriminator' => '2026-08-12',
-            'status' => AnalysisStatus::Done,
-            'content' => 'yesterday was hard, so today stays easy.',
-            'content_fingerprint' => ClampNarrationContext::fingerprint(ReadinessCeiling::ModerateOk, SessionType::Easy, false, ['demanding_session_within_24h']),
-        ]);
-    }
-
     return $user;
 }
 
@@ -763,7 +746,7 @@ it('renders the week plan payload its fixture records', function (bool $clampDay
 
     expect($cold)->toBe(File::get($file))
         ->and($warm)->toBe($cold)
-        ->and(str_contains($cold, 'yesterday was hard, so today stays easy.'))->toBe($clampDay);
+        ->and(str_contains($cold, 'easy today, replacing tempo because you had a demanding session within 24h.'))->toBe($clampDay);
 
     Carbon::setTestNow();
 })->with([
@@ -797,7 +780,7 @@ it('builds the readiness context once on a live clamp day', function (): void {
 
     $today = weekPlanDay(weekPlanHome($user)['days'], '2026-08-12');
 
-    expect(data_get($today, 'eased_from.voice'))->toBe('yesterday was hard, so today stays easy.')
+    expect(data_get($today, 'eased_from.voice'))->toBe('easy today, replacing tempo because you had a demanding session within 24h.')
         ->and($lastWeekReads)->toBe(1);
 
     Carbon::setTestNow();
@@ -817,19 +800,9 @@ it('reads a recorded ease with no stored assessment fresh while history is still
         'trimp_edwards' => 130.0,
         'stream_summary' => ['time_in_zone_min' => ['Z2' => 20, 'Z4' => 12]],
     ]);
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-08-12',
-        'status' => AnalysisStatus::Done,
-        'content' => 'yesterday was hard, so today stays easy.',
-        'content_fingerprint' => ClampNarrationContext::fingerprint(ReadinessCeiling::ModerateOk, SessionType::Easy, false, ['demanding_session_within_24h']),
-    ]);
-
     $result = weekPlanHome($user);
 
-    expect(data_get(weekPlanDay($result['days'], '2026-08-12'), 'eased_from.voice'))->toBe('yesterday was hard, so today stays easy.');
+    expect(data_get(weekPlanDay($result['days'], '2026-08-12'), 'eased_from.voice'))->toBe('easy today, replacing tempo because you had a demanding session within 24h.');
 
     Carbon::setTestNow();
 });

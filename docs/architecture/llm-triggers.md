@@ -3,7 +3,7 @@ title: The LLM surface — everything that calls a model, what starts it, and wh
 description: The complete inventory of narrators, agent tools and deterministic producers, with the five origins that dispatch them, the seven things that stop them, a proposed verdict per surface, and what the prod rebuild means for spend.
 tags: [architecture, ai]
 status: living
-reviewed: 2026-11-09
+reviewed: 2026-12-07
 code_refs:
   - routes/console.php
   - app/Services/AI/StructuredChatCaller.php
@@ -18,7 +18,7 @@ code_refs:
   - app/Http/Controllers/Api/RunQuestionController.php
   - app/Services/AI/SelfHealer.php
   - app/Actions/AI/RequestTodaysBriefing.php
-  - app/Services/AI/ClampVoiceRequester.php
+  - app/Services/Run/Plan/ClampVoiceReader.php
   - app/Services/AI/BackfillAgeGate.php
   - app/Models/AI/TokenUsage.php
   - app/Actions/AI/RecordTokenUsageAction.php
@@ -202,7 +202,7 @@ grouped `PostRunSpeech` (one row since the run insight merged into it) — fille
 [`NarrationEligibility::forIngestedRun()`](../../app/Services/AI/NarrationEligibility.php) says demo,
 too old, or pre-connect and older than the last 7 days (see *the history gate* below), and staged
 `Pending` with every LLM request below skipped (briefing, profile
-voice, clamp voice) when the athlete is away from the app, until origin 5 catches them
+voice) when the athlete is away from the app, until origin 5 catches them
 up — then `BriefingMascotVoice` (invalidated only when the
 run is today's, and dispatched 120 s late so a burst of same-day ingests collapses to one regeneration),
 then `ProfileVoice` keyed by the current ISO week with `invalidate: false` so it
@@ -265,7 +265,7 @@ narrate them once the window closes, which is why a pending recap row is not a b
 flight, then resumes the earliest stalled link per user per family. **Every dispatch is
 `invalidate: false`**, so recovery never re-bills content that already exists, and every sweep
 covers only [`RecentlyActiveUsers`](../../app/Actions/AI/RecentlyActiveUsers.php), so demo and
-athletes away from the app are excluded. The plan clamp voice resumes only today's row; an earlier day's pending clamp row, which the plan never shows, is filled rule-based for every athlete (`retirePastClampVoice()`). A stalled weekly or monthly recap link that is past the
+athletes away from the app are excluded. A stalled weekly or monthly recap link that is past the
 backfill age cutoff, or whose period closed before the athlete connected, is filled with
 `requestRuleBased()` instead of being resumed, so recovery never bills the LLM for history Temari
 never watched; a too-old or pre-connect weekly link still waits for its week to finish hydrating
@@ -297,7 +297,7 @@ origin is `return`, and `AnalysisRowState::markDone()` sends no notification for
 ## The ten surfaces
 
 Nine [`AnalysisType`](../../app/Services/AI/AnalysisType.php) cases plus the scoped run Q&A, which
-is not an Analysis row. Every case but the retired `run_insight` is dispatched by at least one origin
+is not an Analysis row. Every case but the retired `run_insight` and the rule-based `plan_clamp_voice` is dispatched by at least one origin
 above, and every case is rendered somewhere a user can see — both directions matter, and only one of
 them used to be checked.
 
@@ -311,7 +311,7 @@ them used to be checked.
 | `monthly_recap` | `MonthlyRecapNarrator` | synthetic user+month · `Y-m` | staged at ingest, narrated 1st | calendar month card |
 | `profile_voice` | `ProfileVoiceNarrator` | synthetic user · ISO week | scheduled + ingest | `ProfileHero` |
 | `trend_read` | `TrendReadNarrator` | synthetic user+read · `arc` | scheduled + ingest + race change | `NarrationCard` on Trends: headline and story |
-| `plan_clamp_voice` | `PlanClampVoiceNarrator` | synthetic user+day · `Y-m-d` | 00:01 briefing; hourly catch-up staging | an eased day's voice before credit, or an unrecorded step-down, on both surfaces |
+| `plan_clamp_voice` | none, rule-based on read (see *Retired surfaces*) | synthetic user+day · `Y-m-d` | never dispatched | an eased day's voice before credit, or an unrecorded step-down, on both surfaces |
 | *(not an Analysis row)* | `RunQuestionNarrator` | `RunQuestion` rows per activity | user | `AskAboutRun` on the run page |
 
 ## What stops a call
@@ -379,8 +379,7 @@ a run-question limit of 4/min, and a per-run agent budget of 8 steps / 30k token
 
 ## Cost shape
 
-**Every narrator but the plan clamp voice is a tool-calling agent run.** The clamp voice is a plain
-single-turn call with no toolbox; every other block is a multi-turn loop, and each turn re-sends the
+**Every narrator is a tool-calling agent run**: a multi-turn loop, and each turn re-sends the
 whole prefix. That single fact drives everything below.
 
 | narrator | tools | max steps | max output | temp | tier key |
@@ -393,7 +392,6 @@ whole prefix. That single fact drives everything below.
 | `WeeklyRecapNarrator` | 5 | default (10) | 2500 | 0.7 | `weekly_recap` |
 | `MonthlyRecapNarrator` | 5 | default (10) | 2500 | 0.7 | `monthly_recap` |
 | `TrendReadNarrator` | 2, or 3 with a race | **8** | 2500 | 0.7 | `trend_read` |
-| `PlanClampVoiceNarrator` | 0 | 1 (plain call) | 200 | 0.7 | `plan_clamp_voice` |
 
 Every kind has an explicit `llm.narrators.*` entry naming its `smart` or `fast` tier, with no
 default and no env override; an unmapped kind throws ([[narrator-tiers-are-reviewed-config]]).
@@ -553,6 +551,17 @@ arm, the demo's rule-based backfill and the `narration:eval` fixtures) are gone.
 readable, since an old run whose speech is still plain renders its "What stood out" block from
 them; no migration touches them.
 
+**`plan_clamp_voice`** (LLM call retired 2026-12-07, #2608). Every stored line was the same
+template, "easy today, replacing {session} because you already ran today[ and had a demanding
+session within 24h]", which the clamp's reason codes already say. `PlanClampVoiceNarrator`,
+`AnalyzePlanClampVoiceJob`, `ClampVoiceRequester`, `MaterialFingerprint::forClamp()`, the self-heal
+resume and past-day retirement sweeps, the `plan_clamp_voice` tier and the trigger endpoint's
+acceptance of the type are gone. `ClampVoiceReader` now builds the line on every read from the day's
+`ClampNarrationContext` through `ReadinessClamp::clampLine()`, so no row is created
+and nothing is metered. Like `run_insight`, the enum case stays: `jobClass()` throws, and the rows
+that finished stay in place. A migration deleted the unfinished ones and the `narration` flags on
+them; `ai_token_usages` keeps their cost history.
+
 **`plan_season_voice`** (cut 2026-10-13, [[the-season-has-no-narrated-read]]). The season
 header's "Temari's take" was judged not worth its place under the phase bar or its LLM spend. The
 enum case, `PlanSeasonVoiceNarrator`, `AnalyzePlanSeasonVoiceJob`, its `PlanSeasonTool`,
@@ -560,7 +569,7 @@ enum case, `PlanSeasonVoiceNarrator`, `AnalyzePlanSeasonVoiceJob`, its `PlanSeas
 and rule-based arms, the routing key, the `PlanRegenerated` event and its listener, the 24-hour
 settings cooldown, the demo fill and every request site (manual regenerate, settings and race
 changes, reconciliation, onboarding, the backfill's first week and `plan:regenerate`) are all gone.
-The clamp voice moved to its own `ClampVoiceRequester`. A migration deleted the stored rows and the
+The clamp voice kept its own row and request path then. A migration deleted the stored rows and the
 `narration` flags on them; `ai_token_usages` keeps their cost history.
 
 **`plan_day_voice`** (cut 2026-10-07, [[a-plan-day-has-no-narrated-read]]). The per-day

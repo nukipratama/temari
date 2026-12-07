@@ -135,7 +135,6 @@ it('writes every one-sentence fallback in lowercase and every longer one in sent
     $filler = app(RuleBasedNarrationFiller::class);
 
     for ($id = 0; $id < 8; $id++) {
-        expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::PlanClampVoice, $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::ProfileVoice, $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::WeeklyRecap, 999_000 + $id)));
         expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::MonthlyRecap, $id)));
@@ -445,6 +444,11 @@ it('carries the run-insight claims read off the run itself beside the post-run s
 it('fills no run insight, the retired type', function (): void {
     expect(fn (): string => app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::RunInsight, 1)))
         ->toThrow(LogicException::class, 'RunInsight is retired');
+});
+
+it('fills no plan clamp voice row, since the line is served on read', function (): void {
+    expect(fn (): string => app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::PlanClampVoice, 1)))
+        ->toThrow(LogicException::class, 'PlanClampVoice is served on read');
 });
 
 it('weaves the snapshot real numbers into the weekly recap', function (): void {

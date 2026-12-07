@@ -77,7 +77,7 @@ final readonly class RuleBasedNarrationFiller
             AnalysisType::ProfileVoice => $this->profileVoice($seed),
             AnalysisType::MonthlyRecap => $this->monthlyRecap($row->subject_id, $row->discriminator, $seed),
             AnalysisType::TrendRead => $this->trendRead($seed),
-            AnalysisType::PlanClampVoice => $this->planClampVoice($seed),
+            AnalysisType::PlanClampVoice => throw new LogicException('PlanClampVoice is served on read and is never narrated.'),
         };
     }
 
@@ -104,22 +104,6 @@ final readonly class RuleBasedNarrationFiller
         return $row->subject_id + crc32($row->discriminator);
     }
 
-
-    /**
-     * The clamp's templated note is a permanent floor on the card, so this is
-     * never the difference between an explanation and none — it stands in when
-     * the model is paused or the day is cost-capped, and says the one thing the
-     * note cannot: that the step-down has a reason behind it.
-     */
-    private function planClampVoice(int $seed): string
-    {
-        return $this->select([
-            'Load has been stacking up. Today gives it somewhere to go.',
-            "you've been carrying a lot this week, so today steps back a little.",
-            'a heavier stretch than usual, so this one comes down a notch.',
-            'Nothing wrong here, just a heavy week. Easy keeps it intact.',
-        ], $seed);
-    }
 
     private function briefingMascotVoice(Analysis $row, int $seed): string
     {

@@ -11,7 +11,6 @@ use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
 use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeGroupJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
-use App\Jobs\AI\AnalyzePlanClampVoiceJob;
 use App\Jobs\AI\AnalyzeTrendReadJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Models\Activity;
@@ -101,7 +100,7 @@ enum AnalysisType: string
             self::ProfileVoice => AnalyzeProfileVoiceJob::class,
             self::MonthlyRecap => AnalyzeMonthlyRecapJob::class,
             self::TrendRead => AnalyzeTrendReadJob::class,
-            self::PlanClampVoice => AnalyzePlanClampVoiceJob::class,
+            self::PlanClampVoice => throw new LogicException('PlanClampVoice is served rule-based on read and is never narrated.'),
         };
     }
 
@@ -169,14 +168,9 @@ enum AnalysisType: string
             self::ProfileVoice => ['required', 'string', 'regex:/^\d{4}-W\d{2}$/', Rule::in(self::triggerableIsoWeeks())],
             self::MonthlyRecap => ['required', 'string', 'date_format:Y-m', Rule::in(self::triggerableMonths())],
             self::TrendRead => ['required', 'string', Rule::in(self::TREND_READ_RANGES)],
-            // The clamp only ever exists for today, so this never reaches forward.
-            self::PlanClampVoice => [
-                'required', 'string', 'date_format:Y-m-d',
-                'after_or_equal:'.Carbon::today()->subDays(self::MAX_DISCRIMINATOR_AGE_DAYS)->toDateString(),
-                'before_or_equal:'.Carbon::today()->toDateString(),
-            ],
             self::PostRunSpeech,
             self::RunInsight,
+            self::PlanClampVoice,
             self::WeeklyRecap,
             self::CardFlavor => ['prohibited'],
         };

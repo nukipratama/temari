@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
-use App\Models\AI\Analysis;
 use App\Models\User;
-use App\Services\AI\AnalysisStatus;
-use App\Services\AI\AnalysisType;
 use App\Services\Run\Metrics\Readiness;
 use Illuminate\Support\Carbon;
 
@@ -21,9 +18,8 @@ final readonly class ClampVoiceReader
     }
 
     /**
-     * The narrated explanation for today's step-down, or null while none has
-     * landed. Callers fall back to the clamp's own templated note, which is why
-     * this returns only a Done row and never a pending one.
+     * The rule-based explanation for today's step-down, or null when the day has
+     * no clamp. Callers fall back to the clamp's own templated note on null.
      *
      * @param  Assessment|null  $liveAssessment  today's live readiness assessment when the caller already built it
      */
@@ -34,16 +30,6 @@ final readonly class ClampVoiceReader
             return null;
         }
 
-        $analysis = Analysis::query()
-            ->forSubject(AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE, $user->id, AnalysisType::PlanClampVoice, $today->toDateString())
-            ->where('status', AnalysisStatus::Done)
-            ->first(['content', 'content_fingerprint']);
-        if ($analysis === null) {
-            return null;
-        }
-
-        $expected = ClampNarrationContext::fingerprint($context['ceiling'], $context['clamped_to'], $context['has_run_today'], $context['readiness_reasons']);
-
-        return $analysis->content_fingerprint === $expected ? $analysis->narration()?->body : null;
+        return ReadinessClamp::clampLine($context['original'], $context['clamped_to'], $context['readiness_reasons']);
     }
 }

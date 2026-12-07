@@ -48,7 +48,7 @@ narrator (LLM)             ->  queued Job  ->  AnalysisRowState marks the row  -
 The full catalogue of copy kinds lives in the [AnalysisType](app/Services/AI/AnalysisType.php) enum (don't hand-copy the cases; they change). Each case answers a few questions in one place:
 
 - How often a type (re)generates isn't a property on the enum: per-activity types fire on every ingest via the post-ingest cascade, daily/weekly/monthly types are deferred to the scheduled commands in [routes/console.php](routes/console.php) so a multi-run window isn't re-billed per run, and on-demand types only fire on an explicit user click. See [[llm-triggers]] for the origin each type actually dispatches from.
-- `jobClass()` maps the type to its concrete [AnalyzeBaseJob](app/Jobs/AI/AnalyzeBaseJob.php) subclass.
+- `jobClass()` maps the type to its concrete [AnalyzeBaseJob](app/Jobs/AI/AnalyzeBaseJob.php) subclass. It throws for the two types that are never narrated, the retired `RunInsight` and `PlanClampVoice`, whose line [ClampVoiceReader](app/Services/Run/Plan/ClampVoiceReader.php) builds on every read from [ReadinessClamp::clampLine()](app/Services/Run/Plan/ReadinessClamp.php), with no row, job or LLM call.
 - `subjectType()` maps it to a model class or a synthetic string subject (e.g. `briefing_user_day`, `monthly_recap_user_month`) — the subject for daily/weekly/monthly copy is a user+period token, not a row.
 - `isChained()`, `isZoneDependent()` are flags consumed below. PostRunSpeech and the retired RunInsight are zone-dependent unconditionally: their rows carry no flag saying whether a `zone:<z>` claim was used, and a false "calculated with old zones" hint costs nothing while a missed one would show numbers computed under zones the user has since changed.
 
