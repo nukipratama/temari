@@ -256,6 +256,20 @@ describe('replay', function (): void {
         expect(DevtoolsAction::query()->count())->toBe(0);
     });
 
+    it('404s on a plan clamp voice block, whose line is built on read', function (): void {
+        $user = narrationAthlete();
+        $block = narrationBlock($user, AnalysisType::PlanClampVoice, [
+            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
+            'discriminator' => '2026-12-01',
+            'status' => AnalysisStatus::Done,
+            'content' => 'easy today, replacing tempo because you already ran today.',
+        ]);
+
+        $this->post(athletePath($user, '/replay'), ['analysis_id' => $block->id])->assertNotFound();
+
+        expect(DevtoolsAction::query()->count())->toBe(0);
+    });
+
     it('404s on a block that belongs to another athlete', function (): void {
         $user = narrationAthlete();
         $block = narrationBlock(narrationAthlete(), AnalysisType::TrendRead);
