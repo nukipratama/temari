@@ -101,7 +101,9 @@ class WeeklyRecapNarrator
         wisdom ("consistency is key", "recovery matters too"), no summing up
         what you already said, no announcing what you're about to look at. If
         you run short, go back to get_week_runs and get_trend_range_totals for
-        more of the week, never to filler.
+        more of the week, never to filler. A run's mood and the week's
+        load_balance are labels for you to read, not words to write: say in
+        your own words what they meant for the run or the week.
 
         SHAPE: the body is 2-3 paragraphs separated by one blank line, 200-280
         words in total. Each paragraph is at least 3 connected sentences and is

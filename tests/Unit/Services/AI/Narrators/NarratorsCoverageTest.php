@@ -1250,6 +1250,11 @@ it('OutcomeLabels flags a mood name used as a label only when asked to', functio
     'overloaded as a plain word' => ['a week with the long run piled on top was a lot to carry.', false],
     'an easy day the plan marked' => ['Thursday was marked easy on the plan, and you ran it at 5:10.', false],
     'an easy day the plan called' => ['the plan called it easy and the watch agreed.', false],
+    'a mood tagged after an intensity' => ['Thursday was 10 km at 5:48/km with HR 164, tagged hard and overloaded.', true],
+    'a mood marked straight on' => ['Sunday got marked chill and nothing more.', true],
+    'a mood logged on the run' => ['Saturday logged the run as gassed.', true],
+    'a mood after punctuation' => ['the plan marked the day, and you were gassed by km 9.', false],
+    'a tagged-along run' => ['you tagged along with the group and were gassed by the end.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
 
 it('OutcomeLabels flags a plan sentence repeated word for word, and passes a paraphrase', function (string $text, bool $copied, string $labels): void {
