@@ -8,7 +8,6 @@ use Illuminate\Support\Collection;
 use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
-use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
@@ -105,38 +104,6 @@ final readonly class RuleBasedNarrationFiller
         return $row->subject_id + crc32($row->discriminator);
     }
 
-
-    /** @var array<string, string> */
-    private const array CLAMP_REASON_CLAUSES = [
-        'already_ran_today' => 'already ran today',
-        'demanding_session_within_24h' => 'had a demanding session within 24h',
-        'closely_spaced_demanding_sessions' => 'had hard sessions close together',
-        'weekly_load_above_personal_range' => 'have a training load above your usual range',
-        'training_form_fatigued' => 'are showing fatigue',
-        'high_training_monotony' => 'have had an unusually uniform load',
-        'volume_increased_sharply' => 'have ramped your volume sharply',
-        'running_ahead_of_plan' => "have run well past this week's plan",
-    ];
-
-    /** @param list<string> $readinessReasons */
-    public static function planClampVoice(SessionType $original, SessionType $clampedTo, array $readinessReasons): string
-    {
-        $causes = [];
-        foreach (self::CLAMP_REASON_CLAUSES as $reason => $clause) {
-            if (in_array($reason, $readinessReasons, true)) {
-                $causes[] = $clause;
-            }
-        }
-
-        $line = "{$clampedTo->value} today, replacing {$original->value}";
-        if ($causes === []) {
-            return $line.'.';
-        }
-
-        $last = array_pop($causes);
-
-        return "{$line} because you ".($causes === [] ? $last : implode(', ', $causes).' and '.$last).'.';
-    }
 
     private function briefingMascotVoice(Analysis $row, int $seed): string
     {

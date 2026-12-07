@@ -17,7 +17,6 @@ use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
-use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\Run\Plan\ClampNarrationContext;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanPageAssembler;
@@ -763,7 +762,7 @@ it('builds the readiness context once on a live clamp day', function (): void {
     $today = assemblerCurrentDays(app(PlanPageAssembler::class), $user)[0];
 
     expect($fresh['decision_source'])->toBe('live')
-        ->and(data_get($today, 'eased_from.voice'))->toBe(RuleBasedNarrationFiller::planClampVoice(SessionType::Interval, SessionType::Easy, $fresh['readiness_reasons']))
+        ->and(data_get($today, 'eased_from.voice'))->toBe(ReadinessClamp::clampLine(SessionType::Interval, SessionType::Easy, $fresh['readiness_reasons']))
         ->and($lastWeekReads)->toBe(1);
 });
 

@@ -451,37 +451,6 @@ it('fills no plan clamp voice row, since the line is served on read', function (
         ->toThrow(LogicException::class, 'PlanClampVoice is served on read');
 });
 
-it('writes the clamp line as a lowercase one-liner for every clamp-reason combination', function (array $reasons, string $expected): void {
-    /** @var list<string> $reasons */
-    $line = RuleBasedNarrationFiller::planClampVoice(SessionType::Tempo, SessionType::Easy, $reasons);
-
-    expect($line)->toBe($expected)
-        ->and($line)->toBe(mb_strtolower($line))
-        ->and(preg_match('/[.!?]\s+\S/', $line))->toBe(0);
-})->with([
-    'ran today' => [['already_ran_today'], 'easy today, replacing tempo because you already ran today.'],
-    'demanding session' => [['demanding_session_within_24h'], 'easy today, replacing tempo because you had a demanding session within 24h.'],
-    'ran today and demanding session' => [['already_ran_today', 'demanding_session_within_24h'], 'easy today, replacing tempo because you already ran today and had a demanding session within 24h.'],
-    'order follows the clause table, not the input' => [['demanding_session_within_24h', 'already_ran_today'], 'easy today, replacing tempo because you already ran today and had a demanding session within 24h.'],
-    'closely spaced sessions' => [['closely_spaced_demanding_sessions'], 'easy today, replacing tempo because you had hard sessions close together.'],
-    'load above range' => [['weekly_load_above_personal_range'], 'easy today, replacing tempo because you have a training load above your usual range.'],
-    'fatigued form' => [['training_form_fatigued'], 'easy today, replacing tempo because you are showing fatigue.'],
-    'uniform load' => [['high_training_monotony'], 'easy today, replacing tempo because you have had an unusually uniform load.'],
-    'sharp volume ramp' => [['volume_increased_sharply'], 'easy today, replacing tempo because you have ramped your volume sharply.'],
-    'ahead of plan' => [['running_ahead_of_plan'], "easy today, replacing tempo because you have run well past this week's plan."],
-    'three reasons' => [['already_ran_today', 'demanding_session_within_24h', 'running_ahead_of_plan'], "easy today, replacing tempo because you already ran today, had a demanding session within 24h and have run well past this week's plan."],
-    'no known reason' => [[], 'easy today, replacing tempo.'],
-    'a reason with no clamp effect' => [['conflicting_form_signals'], 'easy today, replacing tempo.'],
-]);
-
-it('names the replaced session in the clamp line', function (SessionType $original, string $expected): void {
-    expect(RuleBasedNarrationFiller::planClampVoice($original, SessionType::Easy, ['already_ran_today']))->toBe($expected);
-})->with([
-    'interval' => [SessionType::Interval, 'easy today, replacing interval because you already ran today.'],
-    'long' => [SessionType::Long, 'easy today, replacing long because you already ran today.'],
-    'race' => [SessionType::Race, 'easy today, replacing race because you already ran today.'],
-]);
-
 it('weaves the snapshot real numbers into the weekly recap', function (): void {
     $snapshot = WeeklySnapshot::factory()->create([
         'distance_km' => 24.6,

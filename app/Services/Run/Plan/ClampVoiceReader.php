@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Models\User;
-use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\Run\Metrics\Readiness;
 use Illuminate\Support\Carbon;
 
@@ -31,6 +30,6 @@ final readonly class ClampVoiceReader
             return null;
         }
 
-        return RuleBasedNarrationFiller::planClampVoice($context['original'], $context['clamped_to'], $context['readiness_reasons']);
+        return ReadinessClamp::clampLine($context['original'], $context['clamped_to'], $context['readiness_reasons']);
     }
 }

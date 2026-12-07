@@ -6,7 +6,7 @@ status: accepted
 reviewed: 2026-12-07
 code_refs:
   - app/Services/Run/Plan/ClampVoiceReader.php
-  - app/Services/AI/RuleBased/RuleBasedNarrationFiller.php
+  - app/Services/Run/Plan/ReadinessClamp.php
   - app/Services/AI/AnalysisType.php
   - database/migrations/2026_12_07_000000_delete_unfinished_plan_clamp_voice_analyses.php
 ---
@@ -21,7 +21,7 @@ A 90-day read of production output found every `plan_clamp_voice` line was the s
 
 ## Decision
 
-- **The line is built on every read.** `ClampVoiceReader` resolves the day's `ClampNarrationContext` and `RuleBasedNarrationFiller::planClampVoice()` writes the lowercase one-liner from the replaced session and the reason codes, one clause per code in a fixed order. A day with no clamp has no line and keeps the templated note.
+- **The line is built on every read.** `ClampVoiceReader` resolves the day's `ClampNarrationContext` and `ReadinessClamp::clampLine()` writes the lowercase one-liner from the replaced session and the reason codes, one clause per code in a fixed order. A day with no clamp has no line and keeps the templated note.
 - **No row, job or call.** Nothing requests, stages, self-heals or meters a clamp line. `PlanClampVoiceNarrator`, `AnalyzePlanClampVoiceJob`, `ClampVoiceRequester`, the clamp fingerprint and the `plan_clamp_voice` entry in `config/llm.php` are gone, and the trigger endpoint refuses the type.
 - **The enum case stays**, as `run_insight` does: `AnalysisType::jobClass()` throws for it and rows that finished stay readable. A migration deletes the unfinished rows and the `narration` flags on them. The cost history in `ai_token_usages` is kept, and `down()` does nothing.
 
@@ -30,7 +30,6 @@ A 90-day read of production output found every `plan_clamp_voice` line was the s
 - One fewer LLM kind and gateway tier; no `plan_clamp_voice` call is metered after deploy.
 - A clamped day always has its explanation, including while narration is paused or an athlete is cost-capped.
 - The line follows the live reason codes, so it can no longer drift from the decision it explains.
-- `RunDoesNotDependOnAiTest` ignores `RuleBasedNarrationFiller`, since the Run namespace now calls its static clamp builder.
 
 ## See also
 

@@ -557,7 +557,7 @@ session within 24h]", which the clamp's reason codes already say. `PlanClampVoic
 `AnalyzePlanClampVoiceJob`, `ClampVoiceRequester`, `MaterialFingerprint::forClamp()`, the self-heal
 resume and past-day retirement sweeps, the `plan_clamp_voice` tier and the trigger endpoint's
 acceptance of the type are gone. `ClampVoiceReader` now builds the line on every read from the day's
-`ClampNarrationContext` through `RuleBasedNarrationFiller::planClampVoice()`, so no row is created
+`ClampNarrationContext` through `ReadinessClamp::clampLine()`, so no row is created
 and nothing is metered. Like `run_insight`, the enum case stays: `jobClass()` throws, and the rows
 that finished stay in place. A migration deleted the unfinished ones and the `narration` flags on
 them; `ai_token_usages` keeps their cost history.

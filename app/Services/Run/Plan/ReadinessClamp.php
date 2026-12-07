@@ -213,6 +213,42 @@ final class ReadinessClamp
         };
     }
 
+    /** @var array<string, string> */
+    private const array CLAMP_LINE_CLAUSES = [
+        'already_ran_today' => 'already ran today',
+        'demanding_session_within_24h' => 'had a demanding session within 24h',
+        'closely_spaced_demanding_sessions' => 'had hard sessions close together',
+        'weekly_load_above_personal_range' => 'have a training load above your usual range',
+        'training_form_fatigued' => 'are showing fatigue',
+        'high_training_monotony' => 'have had an unusually uniform load',
+        'volume_increased_sharply' => 'have ramped your volume sharply',
+        'running_ahead_of_plan' => "have run well past this week's plan",
+    ];
+
+    /**
+     * The lowercase one-line explanation of an eased day, one clause per reason code in a fixed order.
+     *
+     * @param  list<string>  $reasons
+     */
+    public static function clampLine(SessionType $original, SessionType $clampedTo, array $reasons): string
+    {
+        $causes = [];
+        foreach (self::CLAMP_LINE_CLAUSES as $reason => $clause) {
+            if (in_array($reason, $reasons, true)) {
+                $causes[] = $clause;
+            }
+        }
+
+        $line = "{$clampedTo->value} today, replacing {$original->value}";
+        if ($causes === []) {
+            return $line.'.';
+        }
+
+        $last = array_pop($causes);
+
+        return "{$line} because you ".($causes === [] ? $last : implode(', ', $causes).' and '.$last).'.';
+    }
+
     /** @param list<string> $reasons */
     private static function specificNote(array $reasons): ?string
     {
