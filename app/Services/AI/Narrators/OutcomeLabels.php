@@ -6,6 +6,7 @@ namespace App\Services\AI\Narrators;
 
 use App\Enums\IntentVerdict;
 use App\Enums\Mood;
+use App\Enums\SessionType;
 use App\Services\Run\Plan\IntentOutcome;
 
 /**
@@ -29,9 +30,11 @@ final class OutcomeLabels
 
     public static function moodLabelIn(string $text): bool
     {
-        $moods = implode('|', array_map(static fn (Mood $mood): string => $mood->value, Mood::cases()));
+        $names = array_map(static fn (Mood $mood): string => $mood->value, Mood::cases());
+        $moods = implode('|', $names);
+        $notSessionTypes = implode('|', array_diff($names, array_map(static fn (SessionType $type): string => $type->value, SessionType::cases())));
 
-        return preg_match('/\b(?:(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:it|that|this|the\s+(?:run|day|week|month))(?:\s+as)?\s+(?:a\s+)?|(?:was|were|is|got)\s+(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:as\s+)?(?:a\s+)?|mood\W{0,3}(?:of\s+)?)(?:'.$moods.')\b|\b(?:'.$moods.')\s+mood\b/i', $text) === 1;
+        return preg_match('/\b(?:(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:it|that|this|the\s+(?:run|day|week|month))(?:\s+as)?\s+(?:a\s+)?|(?:was|were|is|got)\s+(?:called|labell?ed|tagged|marked|rated|logged)\s+(?:as\s+)?(?:a\s+)?)(?:'.$notSessionTypes.')\b|\bmood\W{0,3}(?:of\s+)?(?:'.$moods.')\b|\b(?:'.$moods.')\s+mood\b/i', $text) === 1;
     }
 
     public static function copiedIntentIn(string $text): bool
@@ -65,7 +68,7 @@ final class OutcomeLabels
     /** @return list<string> */
     private static function runsOfWords(string $text): array
     {
-        preg_match_all("/[\\p{L}\\p{N}']+/u", mb_strtolower($text), $matches);
+        preg_match_all("/[\\p{L}\\p{N}']+/u", str_replace('’', "'", mb_strtolower($text)), $matches);
         $words = $matches[0];
 
         $runs = [];

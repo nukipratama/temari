@@ -510,7 +510,7 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
     'rain is hedged when forecast' => ['weather_rain_source', 'hedge ("forecast called for light rain")'],
     'grey zone skips a day judged easy' => ['GREY ZONE', 'Skip it too if day_verdict in your context says the day stayed at the easy effort it asked for'],
     'the effort label never judges the ask' => ["belongs to the day's verdict from get_planned_sessions", 'intensity_label'],
-    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both: the verdict reads the watch, the score is how it felt'],
+    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both in plain words: what the watch measured and how it felt'],
     'the PR gate' => ['NEVER mention "PR" or "personal record" unless', 'get_personal_records AND the list actually has something in it'],
     'the coast is named once and only when unexplained' => ['COASTING', 'And never twice.'],
     'the baseline is not a past run' => ['PAST YOU', 'The 28-day average from get_recent_baseline is not a past run'],
@@ -1260,6 +1260,8 @@ it('OutcomeLabels flags a mood name used as a label only when asked to', functio
     'an easy run' => ['three easy runs and one long run at 8:10/km.', false],
     'a felt state' => ['you were gassed by km 9 and it was a blazing 5k.', false],
     'overloaded as a plain word' => ['a week with the long run piled on top was a lot to carry.', false],
+    'an easy day the plan marked' => ['Thursday was marked easy on the plan, and you ran it at 5:10.', false],
+    'an easy day the plan called' => ['the plan called it easy and the watch agreed.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
 
 it('OutcomeLabels flags a plan sentence repeated word for word, and passes a paraphrase', function (string $text, bool $copied, string $labels): void {
@@ -1272,10 +1274,21 @@ it('OutcomeLabels flags a plan sentence repeated word for word, and passes a par
     'the easy hit sentence in other casing' => [ucfirst(IntentOutcome::EASY_HIT).'. Nothing more to it.', true],
     'a too-hard sentence' => ['It ran harder than the easy effort the day asked for, plainly.', true],
     'a block sentence' => ['The hard block got done at the effort it asked for.', true],
+    'a sentence with curly apostrophes' => ['this run’s data can’t tell how the effort went.', true],
     'a paraphrase of the easy hit' => ['8 km at 7:22/km, kept as gentle as the plan wanted.', false],
     'five shared words only' => ['you stayed at the easy effort', false],
     'ordinary running words' => ['Four easy runs and a long one on Sunday, the same shape as last week.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('hands no narrator OutcomeLabels checks a plan sentence it would then reject as copied', function (string $class, string $constant): void {
+    expect(OutcomeLabels::copiedIntentIn(narratorConstant($class, $constant)))->toBeFalse();
+})->with([
+    'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
+    'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
+    'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'monthly recap' => [MonthlyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'the day\'s verdict rule' => [PlanVerdictRule::class, 'RULE'],
+]);
 
 it('OutcomeLabels words its re-ask by what leaked', function (): void {
     expect(OutcomeLabels::complaint('the verdict nailed it', 'the body'))->toContain('names the outcome with a label')
