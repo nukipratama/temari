@@ -718,6 +718,21 @@ grep -q 'has no Temari slot metadata' "${case_dir}/stray.out" ||
 [ -d "$stray" ] || fail 'remove deleted a worktree without any slot'
 echo 'PASS: remove and reclaim resolve a missing slot file from the slot lock and keep every safety refusal'
 
+case_dir="${test_root}/adopt-missing-slot-file"
+init_case "$case_dir"
+readopter="${case_dir}/readopter"
+make_worktree "$readopter"
+mkdir -p "${FAKE_COMMON}/temari-worktree-slots/slot-2"
+printf '%s\n' "$readopter" > "${FAKE_COMMON}/temari-worktree-slots/slot-2/path"
+printf 'worktree-readopter\n' > "${FAKE_COMMON}/temari-worktree-slots/slot-2/branch"
+"${FAKE_MAIN}/scripts/worktree" adopt "$readopter" > "${case_dir}/adopt.out" 2>&1 ||
+  { cat "${case_dir}/adopt.out" >&2; fail 'adopt failed on a worktree whose slot lock names it but whose slot file is missing'; }
+[ ! -d "${FAKE_COMMON}/temari-worktree-slots/slot-1" ] || fail 'adopt allocated a second slot for a worktree that already owns one'
+assert_eq 2 "$(<"${readopter}/.claude-worktree-slot")" 'adopt did not rewrite the slot file from the slot lock'
+assert_eq "$readopter" "$(<"${FAKE_COMMON}/temari-worktree-slots/slot-2/path")" 'adopt changed the slot lock owner'
+assert_eq 'worktree-readopter' "$(<"${FAKE_COMMON}/temari-worktree-slots/slot-2/branch")" 'adopt changed the slot lock branch'
+echo 'PASS: adopt reuses the slot whose lock names a worktree that lost its slot file'
+
 case_dir="${test_root}/dependency-refresh"
 init_case "$case_dir"
 make_worktree "${case_dir}/refresher"

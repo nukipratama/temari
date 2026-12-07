@@ -710,7 +710,11 @@ adopt_cmd() {
   }
   common_dir="$(git_common_dir_for "$worktree")"
 
-  [ ! -f "${worktree}/${SLOT_FILE}" ] || slot="$(<"${worktree}/${SLOT_FILE}")"
+  if [ -f "${worktree}/${SLOT_FILE}" ]; then
+    slot="$(<"${worktree}/${SLOT_FILE}")"
+  else
+    slot="$(slot_owned_by "$worktree" "$common_dir")" || slot=""
+  fi
   if ! is_positive_integer "$slot"; then
     allocate_slot_for "$worktree" "" "$common_dir"
     slot="$ALLOCATED_SLOT"

@@ -63,8 +63,8 @@ Manual flow:
   or other branch; push the work first, or pass `--force` to discard it. It never deletes a branch
   that `adopt` set up, because `create` did not make that branch. It reads the slot from the
   worktree's `.claude-worktree-slot` file. If that file is gone but a slot lock still names the
-  worktree, it uses that lock's slot. A half-finished `git worktree remove` that was later repaired by
-  hand leaves a worktree in that state.
+  worktree, `remove` and `adopt` both use that lock's slot, and `adopt` writes the file again. A
+  half-finished `git worktree remove` that was later repaired by hand leaves a worktree in that state.
 - `scripts/worktree info [path]` prints a checkout's slot and ports; never read them from `.env`.
 - Setup prints one line per step. Its full output goes to `storage/logs/worktree-setup.log` in the
   worktree, and the last lines are printed when a step fails.
