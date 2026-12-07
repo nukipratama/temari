@@ -379,7 +379,7 @@
             "eased_from": {
                 "session_type": "tempo",
                 "distance_km": null,
-                "voice": "yesterday was hard, so today stays easy."
+                "voice": "easy today, replacing tempo because you had a demanding session within 24h."
             },
             "pace_eased_from": null,
             "credit_note": null,

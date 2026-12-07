@@ -715,59 +715,10 @@ it('re-kicks the earliest stalled single-row block per user with invalidate:fals
 })->with([
     'BriefingMascotVoice' => [fn (User $user): array => [AnalysisType::BRIEFING_SUBJECT_TYPE, $user->id, AnalysisType::BriefingMascotVoice, '2026-05-18']],
     'ProfileVoice' => [fn (User $user): array => [AnalysisType::PROFILE_VOICE_SUBJECT_TYPE, $user->id, AnalysisType::ProfileVoice, '2026-W21']],
-    'PlanClampVoice' => [fn (User $user): array => [AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE, $user->id, AnalysisType::PlanClampVoice, '2026-06-17']],
 ])->with([
     'Pending' => [AnalysisStatus::Pending, 0],
     'Failed under budget' => [AnalysisStatus::Failed, 1],
 ]);
-
-it('retires an earlier day\'s pending plan clamp voice rule-based instead of resuming it', function (bool $active): void {
-    $user = User::factory()->create(['last_seen_at' => $active ? now() : null]);
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-06-16',
-        'status' => AnalysisStatus::Pending,
-    ]);
-    $captured = [];
-
-    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(1)
-        ->and($captured)->toHaveCount(1)
-        ->and($captured[0]['ruleBased'])->toBeTrue()
-        ->and($captured[0]['reason'] ?? null)->toBe(AnalysisOrigin::History)
-        ->and($captured[0]['subjectOrType'])->toBe(AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE)
-        ->and($captured[0]['subjectId'])->toBe($user->id)
-        ->and($captured[0]['discriminator'])->toBe('2026-06-16');
-})->with(['an active athlete' => true, 'an athlete away from the app' => false]);
-
-it('fills a past day\'s plan clamp voice so it no longer reads as pending', function (): void {
-    $user = User::factory()->create();
-    $row = Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-06-16',
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    app(SelfHealer::class)->run();
-
-    expect(nonNull($row->fresh())->status)->toBe(AnalysisStatus::Done);
-});
-
-it('skips a demo user for the plan clamp voice so the resume net never auto-bills it', function (): void {
-    $demo = User::factory()->demo()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $demo->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-06-17',
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
-});
 
 it('spaces successive single-row-type resumes across users within one sweep', function (): void {
     $userA = User::factory()->create();
@@ -845,15 +796,6 @@ it('never resumes a stalled block of an athlete away from the app', function (Cl
             'subject_id' => $user->id,
             'analysis_type' => AnalysisType::ProfileVoice,
             'discriminator' => '2026-W24',
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }],
-    'plan clamp voice' => [function (User $user): void {
-        Analysis::factory()->create([
-            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            'subject_id' => $user->id,
-            'analysis_type' => AnalysisType::PlanClampVoice,
-            'discriminator' => '2026-06-17',
             'status' => AnalysisStatus::Pending,
         ]);
     }],

@@ -125,9 +125,7 @@ class SelfHealer
             + $this->resumeCardFlavor()
             + $this->resumeSingleRowType(AnalysisType::BriefingMascotVoice)
             + $this->resumeSingleRowType(AnalysisType::ProfileVoice)
-            + $this->resumeSingleRowType(AnalysisType::TrendRead)
-            + $this->resumeSingleRowType(AnalysisType::PlanClampVoice, Carbon::today()->toDateString())
-            + $this->retirePastClampVoice();
+            + $this->resumeSingleRowType(AnalysisType::TrendRead);
     }
 
     /**
@@ -411,43 +409,22 @@ class SelfHealer
         return $toResume->count();
     }
 
-    /** The plan reads only today's clamp explanation, so an earlier day's pending row is filled rule-based, for every athlete, since that spends nothing. */
-    private function retirePastClampVoice(): int
-    {
-        $rows = Analysis::query()
-            ->where('analysis_type', AnalysisType::PlanClampVoice)
-            ->where('status', AnalysisStatus::Pending)
-            ->where('discriminator', '<', Carbon::today()->toDateString())
-            ->get(['subject_id', 'discriminator']);
-
-        $rows->each(fn (Analysis $row) => $this->service->requestRuleBased(
-            subjectOrType: AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            subjectId: (int) $row->subject_id,
-            type: AnalysisType::PlanClampVoice,
-            reason: AnalysisOrigin::History,
-            discriminator: $row->discriminator,
-        ));
-
-        return $rows->count();
-    }
-
     /**
      * Single-row-per-user narration types with no chain/group of their own: BriefingMascotVoice,
-     * ProfileVoice, TrendRead and PlanClampVoice. Each is dispatched only at its own kickoff, so
+     * ProfileVoice and TrendRead. Each is dispatched only at its own kickoff, so
      * this sweep is its only recovery. Stalled + budget-bounded; demo excluded; re-dispatched
      * against the stalled row's own discriminator rather than a recomputed one.
      *
      * The discriminators are zero-padded date/week strings, so a plain string ORDER BY is
      * chronological.
      */
-    private function resumeSingleRowType(AnalysisType $type, ?string $onlyDiscriminator = null): int
+    private function resumeSingleRowType(AnalysisType $type): int
     {
         $earliestPerUser = Analysis::query()
             ->stalled()
             ->where('subject_type', $type->subjectType())
             ->where('analysis_type', $type)
             ->whereIn('subject_id', $this->activeUsers->query()->select('id'))
-            ->when($onlyDiscriminator !== null, fn (Builder $query) => $query->where('discriminator', $onlyDiscriminator))
             ->when($type === AnalysisType::BriefingMascotVoice, fn (Builder $query) => $query->whereNotExists(
                 PlannedSession::query()
                     ->whereColumn('planned_sessions.user_id', 'ai_analyses.subject_id')

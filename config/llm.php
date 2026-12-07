@@ -32,7 +32,6 @@ return [
         'briefing_mascot_voice' => 'fast',
         'card_flavor' => 'fast',
         'run_question' => 'fast',
-        'plan_clamp_voice' => 'fast',
         'budget_probe' => 'fast',
     ],
 

@@ -16,10 +16,8 @@ use App\Services\Run\Story\BriefingContext;
 use Illuminate\Support\Carbon;
 
 /**
- * Resolves the same clamp facts for the shared briefing side effects and the narration job.
- * It reads the ceiling fresh rather than trusting what the requester saw: the ceiling moves as the
- * day's runs land, and a clamp that has since lifted should not be narrated. See
- * {@see self::fingerprint()}.
+ * Resolves the clamp facts for a day. It reads the ceiling fresh: the ceiling moves as the
+ * day's runs land, and a clamp that has since lifted has no explanation to give.
  *
  * @phpstan-import-type Assessment from Readiness
  */
@@ -93,25 +91,5 @@ final readonly class ClampNarrationContext
             'readiness_inputs' => $assessment['inputs'],
             'decision_source' => $decisionSource,
         ];
-    }
-
-    /**
-     * What a clamp explanation speaks to, deliberately coarser than the clamp itself: the band, the
-     * type it was downgraded to, and whether the athlete has already run, so a ceiling drifting
-     * within its band does not re-bill the line.
-     *
-     * @param  list<string>  $readinessReasons
-     */
-    public static function fingerprint(ReadinessCeiling $ceiling, SessionType $clampedTo, bool $hasRunToday, array $readinessReasons = []): string
-    {
-        $material = [
-            'ceiling' => $ceiling->value,
-            'clamped_to' => $clampedTo->value,
-            'has_run_today' => $hasRunToday,
-            ...($readinessReasons === [] ? [] : ['readiness_reasons' => $readinessReasons]),
-        ];
-        ksort($material);
-
-        return hash('xxh128', (string) json_encode($material));
     }
 }

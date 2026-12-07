@@ -143,9 +143,8 @@ final class ReadinessClamp
     }
 
     /**
-     * The line a pace-only ease always carries — rule-based only, never
-     * narrated: unlike every other clamp outcome, this one requests no
-     * `plan_clamp_voice` and sends no notification. See {@see self::paceEaseApplies()}.
+     * The line a pace-only ease always carries — rule-based only:
+     * unlike every other clamp outcome, this one carries no clamp line and sends no notification. See {@see self::paceEaseApplies()}.
      *
      * @param  list<string>  $reasons
      */

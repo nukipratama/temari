@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
@@ -77,7 +78,7 @@ final readonly class RuleBasedNarrationFiller
             AnalysisType::ProfileVoice => $this->profileVoice($seed),
             AnalysisType::MonthlyRecap => $this->monthlyRecap($row->subject_id, $row->discriminator, $seed),
             AnalysisType::TrendRead => $this->trendRead($seed),
-            AnalysisType::PlanClampVoice => $this->planClampVoice($seed),
+            AnalysisType::PlanClampVoice => throw new LogicException('PlanClampVoice is served on read and is never narrated.'),
         };
     }
 
@@ -105,20 +106,36 @@ final readonly class RuleBasedNarrationFiller
     }
 
 
-    /**
-     * The clamp's templated note is a permanent floor on the card, so this is
-     * never the difference between an explanation and none — it stands in when
-     * the model is paused or the day is cost-capped, and says the one thing the
-     * note cannot: that the step-down has a reason behind it.
-     */
-    private function planClampVoice(int $seed): string
+    /** @var array<string, string> */
+    private const array CLAMP_REASON_CLAUSES = [
+        'already_ran_today' => 'already ran today',
+        'demanding_session_within_24h' => 'had a demanding session within 24h',
+        'closely_spaced_demanding_sessions' => 'had hard sessions close together',
+        'weekly_load_above_personal_range' => 'have a training load above your usual range',
+        'training_form_fatigued' => 'are showing fatigue',
+        'high_training_monotony' => 'have had an unusually uniform load',
+        'volume_increased_sharply' => 'have ramped your volume sharply',
+        'running_ahead_of_plan' => "have run well past this week's plan",
+    ];
+
+    /** @param list<string> $readinessReasons */
+    public static function planClampVoice(SessionType $original, SessionType $clampedTo, array $readinessReasons): string
     {
-        return $this->select([
-            'Load has been stacking up. Today gives it somewhere to go.',
-            "you've been carrying a lot this week, so today steps back a little.",
-            'a heavier stretch than usual, so this one comes down a notch.',
-            'Nothing wrong here, just a heavy week. Easy keeps it intact.',
-        ], $seed);
+        $causes = [];
+        foreach (self::CLAMP_REASON_CLAUSES as $reason => $clause) {
+            if (in_array($reason, $readinessReasons, true)) {
+                $causes[] = $clause;
+            }
+        }
+
+        $line = "{$clampedTo->value} today, replacing {$original->value}";
+        if ($causes === []) {
+            return $line.'.';
+        }
+
+        $last = array_pop($causes);
+
+        return "{$line} because you ".($causes === [] ? $last : implode(', ', $causes).' and '.$last).'.';
     }
 
     private function briefingMascotVoice(Analysis $row, int $seed): string
