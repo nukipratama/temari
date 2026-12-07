@@ -1044,6 +1044,26 @@ it('keeps the re-asked answer and logs the complaint when the call opts in and i
     $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', ['kind' => 'weekly_recap', 'complaint' => 'still wrong'])->once();
 });
 
+it('caps the emoji of a kept re-asked answer and hands the validator the capped one', function (): void {
+    $seen = [];
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['headline' => 'first 🔥 and ✨'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'second 🔥 and ✨'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $decoded = fakeStructuredCaller($client)->call('weekly_recap', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
+        validator: function (array $answer) use (&$seen): string {
+            $seen[] = $answer['headline'];
+
+            return 'still wrong';
+        },
+        keepOnSecondRejection: true,
+    ));
+
+    expect($seen)->toBe(['first 🔥 and', 'second 🔥 and'])
+        ->and($decoded['headline'])->toBe('second 🔥 and');
+});
+
 // ── metering: joining a usage row back to the block it paid for ────────
 
 it('stamps the analysis row being narrated onto the usage row', function (): void {
