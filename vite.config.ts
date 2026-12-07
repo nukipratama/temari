@@ -66,6 +66,17 @@ export default defineConfig({
     ],
     build: {
         rolldownOptions: {
+            // The catalogue renders every example at once, so its copies of
+            // lazy islands can never split; the app's own copies still warn.
+            onLog(level, log, handler) {
+                if (
+                    log.code === 'INEFFECTIVE_DYNAMIC_IMPORT' &&
+                    log.id?.endsWith(CATALOGUE)
+                ) {
+                    return;
+                }
+                handler(level, log);
+            },
             output: {
                 // Split heavy vendors into their own chunks so a page that doesn't use
                 // charts/maps/animation doesn't pull the whole bundle.
