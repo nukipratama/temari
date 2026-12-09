@@ -258,6 +258,10 @@ it('seeds a complete, login-ready demo dataset', function (): void {
     expect([...array_map($runsInRange, FeedFilters::RANGE_DAYS), FeedFilters::RANGE_ALL => $activityCount])
         ->toBe(['8w' => 31, '12w' => 44, '6m' => 80, '1y' => 81, FeedFilters::RANGE_ALL => 81]);
 
+    $details = ActivityDetail::query()->whereIn('activity_id', $activityIds)->get();
+    expect($details->every(fn (ActivityDetail $detail): bool => $detail->start_date_utc?->toDateTimeString()
+        === nonNull($detail->start_date_local)->copy()->utc()->toDateTimeString()))->toBeTrue();
+
     // Rarity ladder — the seeded dataset spans up to legendary.
     $cardQuery = RunCard::query()->whereHas('activity', fn ($q) => $q->where('user_id', $user->id));
     expect((clone $cardQuery)->where('rarity', Rarity::Legendary)->count())->toBeGreaterThanOrEqual(1)

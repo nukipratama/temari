@@ -844,6 +844,7 @@ class DemoRunSeeder
         ], [
             'name' => $blueprint->name ?? 'Run',
             'start_date_local' => $blueprint->startsAt,
+            'start_date_utc' => $blueprint->startsAt->copy()->utc(),
             'distance' => $distanceStream === [] ? 0.0 : round((float) end($distanceStream), 1),
             'moving_time' => $blueprint->movingTimeSec(),
             'elapsed_time' => $blueprint->movingTimeSec(),
