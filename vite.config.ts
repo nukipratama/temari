@@ -65,6 +65,7 @@ export default defineConfig({
         isolateDesignCatalogue(),
     ],
     build: {
+        target: 'es2025',
         rolldownOptions: {
             // The catalogue renders every example at once, so its copies of
             // lazy islands can never split; the app's own copies still warn.
