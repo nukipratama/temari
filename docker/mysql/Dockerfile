@@ -2,7 +2,7 @@
 # Baked, not bind-mounted, because the CI runner is docker-out-of-docker.
 # Digest-pinned; compose.prod.yaml tags the built image with this same version. Refresh after a bump with:
 #   docker buildx imagetools inspect mysql:<ver> --format '{{.Manifest.Digest}}'
-FROM mysql:9.7.4@sha256:1f2ca53a9e94ff9f1f313099fa7dc7fb2f72e180ca5b2ef83574031e451bbbf1
+FROM mysql:9.7.4@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb
 COPY init/01-databases.sh /docker-entrypoint-initdb.d/01-databases.sh
 # mysqlbinlog ships in the client package, not the minimal server: install the one matching
 # this server's exact version so scripts/deploy/replay-binlogs.sh finds it, with no network at recovery time.
