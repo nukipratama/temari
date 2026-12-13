@@ -219,6 +219,22 @@ it('puts a 5K baseline trial with no aim in a two-run week with no quality slot 
         ->and(array_filter($without, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)))->toBe([]);
 });
 
+it('puts an easy-run trial two or more days from every long run, or nowhere', function (array $runDays, ?string $date): void {
+    $base = count($runDays) === 2 ? baselineTrialInputs() : planInputsWith(trialPlanInputs(10_000.0, today: '2026-08-03', aimSec: null), ['paces' => null, 'seasonStart' => Carbon::parse('2026-08-03')]);
+    $rows = trialPlan(planInputsWith($base, ['sessionsPerWeek' => count($runDays), 'runDays' => $runDays, 'longRunDay' => 6]));
+    $longRuns = array_keys(array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Long));
+
+    expect(array_key_first(trialRows($rows)))->toBe($date);
+    foreach (array_keys(trialRows($rows)) as $trialDate) {
+        foreach ($longRuns as $longRun) {
+            expect(abs(Carbon::parse($trialDate)->diffInDays(Carbon::parse($longRun))))->toBeGreaterThanOrEqual(2.0);
+        }
+    }
+})->with([
+    'past the day after last week\'s long run' => [[0, 2, 6], '2026-08-12'],
+    'only the day before the long run' => [[5, 6], null],
+]);
+
 it('postpones a trial rather than putting it on an easy run when a ran-too-hard week took its quality', function (): void {
     $rows = trialPlan(baselineTrialInputs(today: '2026-10-12', qualityDelta: -1));
 
@@ -231,8 +247,9 @@ it('places a baseline trial past demanding work with unmeasured hard minutes, an
     $baseline = planInputsWith(trialPlanInputs(null, today: '2026-10-06', aimSec: null), [...$demanding, 'paces' => null, 'seasonStart' => Carbon::parse('2026-09-28')]);
     $aimed = planInputsWith(trialPlanInputs(null, today: '2026-10-06'), [...$demanding, 'seasonStart' => Carbon::parse('2026-09-21')]);
     $week = static fn (array $rows): array => array_filter($rows, static fn (string $day): bool => $day <= '2026-10-11', ARRAY_FILTER_USE_KEY);
-    $trials = trialRows($week(trialPlan($baseline)));
-    $others = array_diff_key($week(trialPlan($baseline)), $trials);
+    $baselineWeek = $week(trialPlan($baseline));
+    $trials = trialRows($baselineWeek);
+    $others = array_diff_key($baselineWeek, $trials);
 
     expect($trials)->toHaveCount(1)
         ->and(nonNull(array_first($trials))['prescribed_hard_minutes'])->toBe(TimeTrial::UNAIMED_HARD_MINUTES)

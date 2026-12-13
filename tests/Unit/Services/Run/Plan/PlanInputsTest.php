@@ -36,6 +36,18 @@ function trainedArcRows(int $weeks): array
     return $arc;
 }
 
+it('counts runs a week from the run days when set, and holds a quality slot from three runs or a two-run week with its tempo', function (int $sessions, ?array $runDays, bool $twoRunQuality, int $runs, bool $slot): void {
+    $inputs = planInputsWith(arcInputs(), ['sessionsPerWeek' => $sessions, 'runDays' => $runDays, 'twoRunQualityEligible' => $twoRunQuality]);
+
+    expect($inputs->runsPerWeek())->toBe($runs)
+        ->and($inputs->hasQualitySlot())->toBe($slot);
+})->with([
+    'run days set' => [4, [1, 5], false, 2, false],
+    'two runs with the tempo' => [2, null, true, 2, true],
+    'two runs without it' => [2, null, false, 2, false],
+    'three runs' => [3, null, false, 3, true],
+]);
+
 it('counts the arc from the season it belongs to, not from today', function (): void {
     $inputs = arcInputs(today: '2026-09-23'); // a Wednesday, four weeks in
 

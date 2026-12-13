@@ -102,9 +102,7 @@ function weekKm(User $user, string $weekStart): float
 }
 
 /**
- * The Mondays from the resumed week on whose plan holds no time trial; a trial
- * week sits outside the volume floor and its ramp
- * (docs/decisions/trial-weeks-and-eased-taper-days-sit-outside-the-floor.md).
+ * The Mondays from the resumed week on whose plan holds no time trial.
  *
  * @return list<string>
  */
@@ -153,7 +151,8 @@ it('leaves a plan regenerated without a recent revision as the arc says', functi
     $user = postponementAthlete();
     planTaperThenMoveRace($user, viaRevision: false);
 
-    expect(weekKm($user, weeksWithoutTrial($user)[0]))->toBeGreaterThan(40.0 * 1.10);
+    expect(weeksWithoutTrial($user)[0])->toBe('2026-10-12')
+        ->and(weekKm($user, '2026-10-12'))->toBeGreaterThan(40.0 * 1.10 * 1.10 + 0.1);
 });
 
 it('does not clamp a revision when there is too little recent history to bound it', function (): void {
@@ -162,7 +161,8 @@ it('does not clamp a revision when there is too little recent history to bound i
 
     planTaperThenMoveRace($user);
 
-    expect(weekKm($user, weeksWithoutTrial($user)[0]))->toBeGreaterThan(40.0 * 1.10);
+    expect(weeksWithoutTrial($user)[0])->toBe('2026-10-12')
+        ->and(weekKm($user, '2026-10-12'))->toBeGreaterThan(40.0 * 1.10 * 1.10 + 0.1);
 });
 
 function athleteThroughTaper(): User

@@ -262,8 +262,7 @@ function storedLongRunsKm(User $user): array
 }
 
 /**
- * The Mondays of the weeks holding a stored time trial, which sit outside the
- * floor (docs/decisions/trial-weeks-and-eased-taper-days-sit-outside-the-floor.md).
+ * The Mondays of the weeks holding a stored time trial.
  *
  * @return list<string>
  */
