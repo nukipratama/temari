@@ -242,6 +242,7 @@ final readonly class PlanInputsGatherer
         return array_values($trials->map(static fn (PlannedSession $trial): array => [
             'date' => $trial->date->toDateString(),
             'retry' => (bool) ($trial->prescription_race_context['retry'] ?? 0),
+            'baseline' => (bool) ($trial->prescription_race_context['baseline'] ?? 0),
             'skipped' => $trial->skipped || ($trial->date->lt($today) && TimeTrial::countsAsSkipped($trial, isset($ranOn[$trial->date->toDateString()]))),
         ])->all());
     }

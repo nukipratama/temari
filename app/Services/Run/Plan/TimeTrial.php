@@ -52,6 +52,7 @@ final readonly class TimeTrial
         public int $distanceM,
         public ?int $aimTimeSec,
         public bool $retry = false,
+        public bool $baseline = false,
     ) {
     }
 
@@ -76,7 +77,7 @@ final readonly class TimeTrial
         return $weeks === 1 ? "this week's {$trial} waits a week." : "this week's {$trial} waits {$weeks} weeks.";
     }
 
-    /** @return array{kind: string, distance_m: int, aim_time_sec?: int, retry: int} */
+    /** @return array{kind: string, distance_m: int, aim_time_sec?: int, retry: int, baseline?: int} */
     public function context(): array
     {
         return [
@@ -84,6 +85,7 @@ final readonly class TimeTrial
             'distance_m' => $this->distanceM,
             ...($this->aimTimeSec === null ? [] : ['aim_time_sec' => $this->aimTimeSec]),
             'retry' => (int) $this->retry,
+            ...($this->baseline ? ['baseline' => 1] : []),
         ];
     }
 
@@ -120,7 +122,7 @@ final readonly class TimeTrial
 
     /**
      * @param  array<string, int|float|string>|null  $context
-     * @phpstan-assert-if-true array{kind: string, distance_m: int, aim_time_sec?: int, retry?: int} $context
+     * @phpstan-assert-if-true array{kind: string, distance_m: int, aim_time_sec?: int, retry?: int, baseline?: int} $context
      */
     public static function isTrial(?array $context): bool
     {
@@ -140,7 +142,7 @@ final readonly class TimeTrial
             return null;
         }
 
-        return new self((int) $context['distance_m'], isset($context['aim_time_sec']) ? (int) $context['aim_time_sec'] : null, (bool) ($context['retry'] ?? 0));
+        return new self((int) $context['distance_m'], isset($context['aim_time_sec']) ? (int) $context['aim_time_sec'] : null, (bool) ($context['retry'] ?? 0), (bool) ($context['baseline'] ?? 0));
     }
 
     /**

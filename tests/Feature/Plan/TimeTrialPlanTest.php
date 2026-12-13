@@ -213,7 +213,7 @@ it('puts a 5K baseline trial with no aim in a two-run week with no quality slot 
         ->and($rows[$date]['session_type'])->toBe(SessionType::Interval)
         ->and($rows[$date]['prescribed_pace_sec_per_km'])->toBeNull()
         ->and($rows[$date]['prescription_reason'])->toBe('a time trial in place of an easy run')
-        ->and($rows[$date]['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
+        ->and($rows[$date]['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
         ->and(array_column(array_filter($rows, static fn (string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18', ARRAY_FILTER_USE_KEY), 'session_type'))
         ->toContain(SessionType::Long)
         ->and(array_filter($without, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)))->toBe([]);
@@ -241,7 +241,7 @@ it('gives a two-run athlete with a Saturday long run and a Sunday easy run a 5K 
     $week = array_filter($rows, static fn (array $row, string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18' && $row['session_type'] !== SessionType::Rest, ARRAY_FILTER_USE_BOTH);
 
     expect(array_map(static fn (array $row): string => $row['session_type']->value, $week))->toBe(['2026-10-17' => 'interval', '2026-10-18' => 'easy'])
-        ->and($week['2026-10-17']['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
+        ->and($week['2026-10-17']['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
         ->and($week['2026-10-17']['prescription_reason'])->toBe('a time trial in place of the long run');
 });
 

@@ -100,6 +100,19 @@ it('prescribes a trial with no aim as hard work with no pace, as an interval day
         ->and(new TimeTrial(10_000, null)->sessionType())->toBe(SessionType::Tempo);
 });
 
+it('stores and reads back a baseline trial\'s mark', function (): void {
+    $session = new PlannedSession()->forceFill([
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => TimeTrial::UNAIMED_HARD_MINUTES,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => null,
+        'prescription_race_context' => new TimeTrial(5_000, null, baseline: true)->context(),
+    ]);
+
+    expect(new TimeTrial(5_000, null, baseline: true)->context())->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
+        ->and(TimeTrial::of($session)?->baseline)->toBeTrue();
+});
+
 it('reads a stored trial with no aim back with no aim', function (): void {
     $session = new PlannedSession()->forceFill([
         'session_type' => SessionType::Interval,

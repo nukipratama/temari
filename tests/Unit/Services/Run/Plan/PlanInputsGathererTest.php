@@ -472,10 +472,10 @@ it('carries the trial aim, the season\'s fixed trials read as run or skipped, an
 
     expect($inputs->timeTrialAimSec)->toBe((int) round(nonNull(app(VdotEstimator::class)->raceTimeForVdot($estimate['vdot'], 5_000))))
         ->and($inputs->timeTrials)->toBe([
-            ['date' => '2026-08-18', 'retry' => false, 'skipped' => true],
-            ['date' => '2026-08-25', 'retry' => true, 'skipped' => false],
-            ['date' => '2026-09-01', 'retry' => false, 'skipped' => true],
-            ['date' => '2026-09-10', 'retry' => false, 'skipped' => false],
+            ['date' => '2026-08-18', 'retry' => false, 'baseline' => false, 'skipped' => true],
+            ['date' => '2026-08-25', 'retry' => true, 'baseline' => false, 'skipped' => false],
+            ['date' => '2026-09-01', 'retry' => false, 'baseline' => false, 'skipped' => true],
+            ['date' => '2026-09-10', 'retry' => false, 'baseline' => false, 'skipped' => false],
         ])
         ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-08-20', '2026-08-28']);
 });

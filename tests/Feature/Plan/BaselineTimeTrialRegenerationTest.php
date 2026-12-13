@@ -82,5 +82,6 @@ it('gives the athlete a supported time to aim at once the baseline trial is conf
     expect(app(PlanInputsGatherer::class)->forUser($user, Carbon::today())->timeTrialAimSec)->toBeNull()
         ->and(app(TimeTrialService::class)->settle($trial->refresh()))->toBe(TimeTrialOutcome::Confirmed)
         ->and(PerformanceEvidence::query()->where('user_id', $user->id)->sole()->kind)->toBe(PerformanceEvidenceKind::Test)
-        ->and(app(PlanInputsGatherer::class)->forUser($user, Carbon::today())->timeTrialAimSec)->toBeInt();
+        ->and(app(PlanInputsGatherer::class)->forUser($user, Carbon::today())->timeTrialAimSec)->toBeInt()
+        ->and(app(PlanInputsGatherer::class)->forUser($user, Carbon::today())->timeTrials[0]['baseline'] ?? null)->toBeTrue();
 });

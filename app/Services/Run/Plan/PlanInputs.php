@@ -34,7 +34,7 @@ final readonly class PlanInputs
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool}> $fixedSessions
      * @param list<array{date: string, duration_minutes: int|null, hard_minutes: float|null, demanding: bool}> $actualSessions
      * @param  int|null  $timeTrialAimSec  the supported time at the season’s trial distance
-     * @param  list<array{date: string, retry: bool, skipped: bool}>  $timeTrials  the trials already run, excused or fixed
+     * @param  list<array{date: string, retry: bool, skipped: bool, baseline?: bool}>  $timeTrials  the trials already run, excused or fixed
      * @param  list<string>  $timeTrialEvidenceDates  Y-m-d of confirmed evidence or hard efforts at the trial distance
      * @param  int|null  $lastBuildQualityHardMinutes  the hard minutes of the latest Build-phase quality session already behind the athlete
      * @param  int|null  $lastPeakGoalPaceHardMinutes  the hard minutes of the latest Peak-phase goal-pace session already behind the athlete

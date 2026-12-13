@@ -40,6 +40,8 @@ final class TimeTrialSchedule
     /** @var array<string, true> */
     private array $trialWeeks = [];
 
+    private readonly bool $opensWithBaseline;
+
     /** @param  list<string>  $deloadWeeks  the Mondays of the arc's Deload weeks */
     public function __construct(private readonly PlanInputs $inputs, array $deloadWeeks = [])
     {
@@ -47,6 +49,7 @@ final class TimeTrialSchedule
             static fn (string $due): string => in_array($due, $deloadWeeks, true) ? Carbon::parse($due)->subWeek()->toDateString() : $due,
             self::dueWeeks($inputs),
         );
+        $this->opensWithBaseline = self::opensWithBaseline($inputs);
         foreach ($inputs->timeTrials as $trial) {
             $this->trialWeeks[self::weekOf($trial['date'])] = true;
         }
@@ -60,9 +63,7 @@ final class TimeTrialSchedule
     public static function dueWeeks(PlanInputs $inputs): array
     {
         $arcStart = $inputs->arcStart();
-        $baseline = $inputs->timeTrialAimSec === null || ! $inputs->hasQualitySlot()
-            ? $arcStart->copy()->addWeeks(self::BASELINE_WEEK - 1)
-            : null;
+        $baseline = self::opensWithBaseline($inputs) ? $arcStart->copy()->addWeeks(self::BASELINE_WEEK - 1) : null;
         $weeks = [];
         if ($inputs->raceDate instanceof Carbon) {
             $first = $baseline?->copy()->addWeeks(self::BASELINE_CLEAR_WEEKS + 1) ?? $arcStart;
@@ -94,18 +95,25 @@ final class TimeTrialSchedule
         $distanceM = TimeTrial::distanceFor($aimTimeSec === null || ! $this->inputs->hasQualitySlot() ? null : $this->inputs->raceDistanceM);
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
-            return new TimeTrial($distanceM, $aimTimeSec);
+            return new TimeTrial($distanceM, $aimTimeSec, baseline: $this->opensWithBaseline && $due === $this->dueWeeks[0]);
         }
 
         $previous = $weekStart->copy()->subWeek()->toDateString();
-        $skippedLastWeek = array_any(
+        $skipped = array_find(
             $this->inputs->timeTrials,
             static fn (array $trial): bool => ! $trial['retry'] && $trial['skipped'] && self::weekOf($trial['date']) === $previous,
         );
 
-        return $skippedLastWeek && ! isset($this->trialWeeks[$week]) && ! $this->hasEvidenceSince($previous)
-            ? new TimeTrial($distanceM, $aimTimeSec, retry: true)
+        return $skipped !== null && ! isset($this->trialWeeks[$week]) && ! $this->hasEvidenceSince($previous)
+            ? new TimeTrial($distanceM, $aimTimeSec, retry: true, baseline: $skipped['baseline'] ?? false)
             : null;
+    }
+
+    private static function opensWithBaseline(PlanInputs $inputs): bool
+    {
+        return $inputs->timeTrialAimSec === null
+            || ! $inputs->hasQualitySlot()
+            || array_any($inputs->timeTrials, static fn (array $trial): bool => $trial['baseline'] ?? false);
     }
 
     public function placedIn(Carbon $weekStart): void

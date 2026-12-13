@@ -174,6 +174,23 @@ it('drops a count-back trial due in the four weeks after the baseline', function
         ->and(TimeTrialSchedule::dueWeeks($inputs))->toBe(['2026-08-10', '2026-09-28']);
 });
 
+it('keeps the four clear weeks after a baseline once it is confirmed and the season has an aim', function (): void {
+    $confirmed = trialScheduleInputs(trials: [['date' => '2026-08-11', 'retry' => false, 'skipped' => false, 'baseline' => true]], raceDay: '2026-10-31');
+    $schedule = new TimeTrialSchedule($confirmed);
+
+    expect(TimeTrialSchedule::dueWeeks($confirmed))->toBe(['2026-08-10', '2026-09-28'])
+        ->and(offeredWeeks($schedule, ['2026-08-17', '2026-08-24', '2026-09-28']))->toBe(['2026-08-17' => 'none', '2026-08-24' => 'none', '2026-09-28' => 'trial']);
+});
+
+it('marks the trial of the baseline week and its retry as the baseline, and no later trial', function (): void {
+    $schedule = new TimeTrialSchedule(trialScheduleInputs(aim: null));
+    $retry = new TimeTrialSchedule(trialScheduleInputs(trials: [['date' => '2026-08-11', 'retry' => false, 'skipped' => true, 'baseline' => true]], aim: null));
+
+    expect($schedule->forWeek(Carbon::parse('2026-08-10'), PlanPhase::Base)?->baseline)->toBeTrue()
+        ->and($schedule->forWeek(Carbon::parse('2026-10-05'), PlanPhase::Build)?->baseline)->toBeFalse()
+        ->and($retry->forWeek(Carbon::parse('2026-08-17'), PlanPhase::Base)?->baseline)->toBeTrue();
+});
+
 it('runs a 5K for a half marathon goal when the week has no quality slot, aim or not', function (int $sessions, int $distanceM): void {
     $trial = new TimeTrialSchedule(trialScheduleInputs(sessions: $sessions, raceDistanceM: 21_097.5))->forWeek(Carbon::parse('2026-10-05'), PlanPhase::Build);
 
