@@ -31,6 +31,7 @@ The break is dated from the last week that was at or above the trigger **while i
 
 - A week at the level inside an at-level stretch still ends a break exactly where it did before. The existing cases of 4, 6 and 10 weeks keep their lengths.
 - A strong week whose trailing mean is still low, which means one big week after a lull, is skipped. The break reaches back to the last time the athlete was at the level: 15 weeks for the athlete above, which starts their ramp at a third of the level.
+- When no week passes both tests, which can happen with spiky weeks, the break is dated from the last week whose trailing mean reached the trigger. The established level comes from such a window, so an armed return never falls through to the whole 26-week lookback.
 
 ## Why
 

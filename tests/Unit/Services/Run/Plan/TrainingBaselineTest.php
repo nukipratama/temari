@@ -898,3 +898,11 @@ it('does not let one strong week after a long low stretch end the break', functi
 
     expect(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 14.85))->toBe(15);
 });
+
+it('dates the break from the last trailing mean at the volume when no single week at it had one', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [8.0, 5.0, 10.0, 8.0, 40.0, 18.0, 0.0, 25.0, 0.0, 0.0]);
+    $baseline = baselineWithEasyPace(null);
+
+    expect($baseline->weeksSinceKm($user, Carbon::today(), $baseline->establishedLevelKm($user, Carbon::today()) * 0.75))->toBe(2);
+});

@@ -315,16 +315,18 @@ final class TrainingBaseline
     /**
      * Whole weeks since the athlete's last logged week of at least `$km` whose
      * trailing six-week mean also reached `$km`, so one strong week after a low
-     * stretch does not end it; counted back from `$asOf`'s week, and the whole
-     * lookback when there is none.
+     * stretch does not end it, else the last week whose trailing mean reached it;
+     * counted back from `$asOf`'s week, and the whole lookback when there is none.
      */
     public function weeksSinceKm(User $user, Carbon $asOf, float $km): int
     {
         $weeks = $this->establishedLevelWeeks($user, $asOf)->values();
         $volumes = $weeks->map(static fn (WeeklySnapshot $week): float => (float) $week->distance_km);
 
-        $week = $weeks->first(static fn (WeeklySnapshot $week, int $i): bool => $volumes[$i] >= $km
-            && self::windowMean($volumes->slice($i, self::TRAILING_WEEKS)->values()) >= $km);
+        $reachedByMean = static fn (int $i): bool => self::windowMean($volumes->slice($i, self::TRAILING_WEEKS)) >= $km;
+
+        $week = $weeks->first(static fn (WeeklySnapshot $week, int $i): bool => $volumes[$i] >= $km && $reachedByMean($i))
+            ?? $weeks->first(static fn (WeeklySnapshot $week, int $i): bool => $reachedByMean($i));
 
         return $week === null
             ? self::ESTABLISHED_LEVEL_WEEKS
