@@ -73,7 +73,7 @@ final readonly class BriefingContext
      *                                            when null, readiness falls back to the weekly snapshot.
      * @param  bool  $historyLoading  A fresh connect's early pass: older history is still hydrating.
      * @param  Collection<int, PlannedSession>|null  $weekSessions  passed through to {@see self::prescribedKmToDate()}
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}|null  $baseline  passed through to {@see self::prescribedKmToDate()}
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}|null  $baseline  passed through to {@see self::prescribedKmToDate()}
      */
     #[NoDiscard]
     public static function forUser(User $user, Carbon $asOf, ?array $load = null, bool $historyLoading = false, ?Collection $weekSessions = null, ?array $baseline = null): self
@@ -297,7 +297,7 @@ final readonly class BriefingContext
      * null when the week has no planned sessions.
      *
      * @param  Collection<int, PlannedSession>|null  $weekSessions  this week's rows in date order, when the caller already read them
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}|null  $baseline  {@see TrainingBaseline::forUser()} as of `$asOf`, when the caller already built it
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}|null  $baseline  {@see TrainingBaseline::forUser()} as of `$asOf`, when the caller already built it
      */
     public static function prescribedKmToDate(User $user, Carbon $asOf, ?Collection $weekSessions = null, ?array $baseline = null): ?float
     {
@@ -318,6 +318,7 @@ final readonly class BriefingContext
             (float) $baseline['long_run_cap_km'],
             $baseline['self_scaled'],
             (float) $baseline['long_run_progression_cap_km'],
+            $baseline['easy_floor_km'],
         );
         $throughToday = $asOf->toDateString();
 

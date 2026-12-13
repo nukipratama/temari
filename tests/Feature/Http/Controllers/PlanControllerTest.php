@@ -564,7 +564,7 @@ it('paints the Plan page and resolves its deferred race group inside their query
 
     $this->actingAs($user)->get('/plan')->assertSuccessful();
 
-    expect($queries)->toBeLessThanOrEqual(42);
+    expect($queries)->toBeLessThanOrEqual(45);
     expect($readinessQueries)->toBe(['stress' => 1]);
 
     $headers = inertiaPartialHeaders(

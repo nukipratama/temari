@@ -567,7 +567,7 @@ it('counts the season\'s longest prescribed long run, sized as the plan sizes it
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
 
     expect(planInputsGatherer()->forUser($user, Carbon::today())->longestRunSoFarKm)
-        ->toBe(SegmentGenerator::coreKmFor(SessionType::Long, false, $baseline['long_run_km'], 1.2, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km']))
+        ->toBe(SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], 1.2, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], easyFloorKm: $baseline['easy_floor_km']))
         ->toBeGreaterThan(0.0);
 });
 

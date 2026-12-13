@@ -46,6 +46,23 @@ final readonly class SeasonService
 
     private const int FOLLOW_THROUGH_WEEKS = 6;
 
+    /** A return from a break runs while the trailing volume sits below this share of the established level. */
+    private const float RETURN_TRIGGER_SHARE = 0.75;
+
+    /** Daniels' longest short-break category, 6 to 28 days, in whole weeks. */
+    private const int RETURN_SHORT_BREAK_WEEKS = 4;
+
+    /** Daniels' longest timed-thirds category, up to 8 weeks. */
+    private const int RETURN_MEDIUM_BREAK_WEEKS = 8;
+
+    private const array RETURN_SHORT_STEPS = [0.5, 0.75];
+
+    private const array RETURN_MEDIUM_STEPS = [0.33, 0.5, 0.75];
+
+    private const array RETURN_LONG_STEPS = [0.33, 0.5, 0.70, 0.85];
+
+    private const int RETURN_LONG_STEP_WEEKS = 3;
+
     /** Every week count short of the longest block, spelled out for the under-ready line. */
     private const array WEEK_COUNT_WORDS = [
         'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
@@ -241,9 +258,10 @@ final readonly class SeasonService
 
     /**
      * The anchor's only mid-season write: a season opened before the arc was anchored is backfilled
-     * to where the athlete stands now; an anchored one moves only when the athlete has fallen
-     * {@see self::REANCHOR_COLLAPSE_FRACTION} below it and below what the plan asked of them. A race
-     * season's volume floor follows the same two rules.
+     * to where the athlete stands now; an anchored one moves down when the athlete has fallen
+     * {@see self::REANCHOR_COLLAPSE_FRACTION} below it and below what the plan asked of them, and a
+     * return from a break then lifts it, see {@see self::rampBackFromBreak()}. A race season's volume
+     * floor follows the first two rules.
      */
     private function reanchorIfCollapsed(Season $season, User $user, Carbon $today): void
     {
@@ -256,6 +274,8 @@ final readonly class SeasonService
             $season->update(['anchor_weekly_volume_km' => $trailing]);
         }
 
+        $this->rampBackFromBreak($season, $user, $today, $trailing);
+
         if ($season->race_goal_id === null) {
             return;
         }
@@ -267,15 +287,72 @@ final readonly class SeasonService
         }
     }
 
-    /**
-     * Whether the athlete ran at least what the plan asked of them over the
-     * last completed weeks it prescribed, so a plan that eased them down never
-     * reads as a collapse. Null when no settled week carries a prescription.
-     */
-    private function followedPrescription(User $user, Carbon $today): ?bool
+    /** Steps the anchor back to the established level, frozen on the season at the ramp's start, see `docs/decisions/a-return-from-a-break-ramps-back-to-the-established-level.md`. */
+    private function rampBackFromBreak(Season $season, User $user, Carbon $today, float $trailingKm): void
     {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
-        $from = $weekStart->copy()->subWeeks(self::FOLLOW_THROUGH_WEEKS);
+
+        if ($season->return_level_km === null) {
+            $levelKm = $this->baseline->establishedLevelKm($user, $today);
+            if ($levelKm === null || $trailingKm >= $levelKm * self::RETURN_TRIGGER_SHARE) {
+                return;
+            }
+            $breakWeeks = $this->baseline->weeksSinceKm($user, $today, $levelKm * self::RETURN_TRIGGER_SHARE);
+            if ($breakWeeks < 1) {
+                return;
+            }
+            $season->update(['return_level_km' => $levelKm, 'return_break_weeks' => $breakWeeks, 'return_step' => 0, 'return_step_started_at' => $weekStart->toDateString()]);
+        }
+
+        $levelKm = (float) $season->return_level_km;
+        $steps = self::returnSteps((int) $season->return_break_weeks);
+        $step = (int) $season->return_step;
+        $recovered = $trailingKm >= $levelKm * self::RETURN_TRIGGER_SHARE;
+        $stepRan = $season->return_step_started_at !== null
+            && (int) $season->return_step_started_at->diffInWeeks($weekStart) >= self::returnStepWeeks((int) $season->return_break_weeks);
+
+        if (! $recovered && $stepRan && $this->followedPrescription($user, $today, 1) === true) {
+            $step++;
+            if ($step < count($steps)) {
+                $season->update(['return_step' => $step, 'return_step_started_at' => $weekStart->toDateString()]);
+            }
+        }
+
+        $anchorKm = round(max($trailingKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
+        if ($recovered || $step >= count($steps)) {
+            $season->update(['anchor_weekly_volume_km' => $anchorKm, 'return_level_km' => null, 'return_break_weeks' => null, 'return_step' => null, 'return_step_started_at' => null]);
+        } elseif ($season->anchor_weekly_volume_km !== $anchorKm) {
+            $season->update(['anchor_weekly_volume_km' => $anchorKm]);
+        }
+    }
+
+    /** @return list<float> each step's share of the established level, by the break's length in weeks */
+    private static function returnSteps(int $breakWeeks): array
+    {
+        return match (true) {
+            $breakWeeks <= self::RETURN_SHORT_BREAK_WEEKS => self::RETURN_SHORT_STEPS,
+            $breakWeeks <= self::RETURN_MEDIUM_BREAK_WEEKS => self::RETURN_MEDIUM_STEPS,
+            default => self::RETURN_LONG_STEPS,
+        };
+    }
+
+    /** Up to Daniels' eight weeks the return lasts as long as the break, split evenly across its steps and rounded up. */
+    private static function returnStepWeeks(int $breakWeeks): int
+    {
+        return $breakWeeks > self::RETURN_MEDIUM_BREAK_WEEKS
+            ? self::RETURN_LONG_STEP_WEEKS
+            : max(1, (int) ceil($breakWeeks / count(self::returnSteps($breakWeeks))));
+    }
+
+    /**
+     * Whether the athlete ran at least what the plan asked of them over the
+     * last `$weeks` completed weeks it prescribed, so a plan that eased them
+     * down never reads as a collapse. Null when no settled week carries a prescription.
+     */
+    private function followedPrescription(User $user, Carbon $today, int $weeks = self::FOLLOW_THROUGH_WEEKS): ?bool
+    {
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $from = $weekStart->copy()->subWeeks($weeks);
 
         $prescribedKmByWeek = PlannedSession::query()
             ->where('user_id', $user->id)
@@ -348,7 +425,7 @@ final readonly class SeasonService
         $longestLongRunKm = 0.0;
         foreach ($phases as $index => $phase) {
             $qualityTotal += WeekPlanBuilder::qualitySlotCount($phase, $sessionsPerWeek, $raceDistanceM, !$race instanceof RaceGoal, $zones[$index]);
-            $longRunKm = SegmentGenerator::coreKmFor(SessionType::Long, isPrimaryEasy: false, longRunBaselineKm: $baselineData['long_run_km'], volumeMultiplier: $multipliers[$index], longRunCapKm: $baselineData['long_run_cap_km']);
+            $longRunKm = SegmentGenerator::coreKmFor(SessionType::Long, easyDays: 0, longRunBaselineKm: $baselineData['long_run_km'], volumeMultiplier: $multipliers[$index], longRunCapKm: $baselineData['long_run_cap_km'], easyFloorKm: $baselineData['easy_floor_km']);
             $longestLongRunKm = max($longestLongRunKm, $longRunKm);
         }
 

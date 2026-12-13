@@ -158,6 +158,7 @@ final class PlanContextTool extends UserTool
         $longRunCapKm = $baselineData['long_run_cap_km'];
         $longRunProgressionCapKm = $baselineData['long_run_progression_cap_km'];
         $selfScaled = $baselineData['self_scaled'];
+        $easyFloorKm = $baselineData['easy_floor_km'];
         $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($this->user, $this->asOf)) ?? [];
         $today = Carbon::today();
         $currentWeekEnd = $today->copy()->endOfWeek(Carbon::SUNDAY)->toDateString();
@@ -175,10 +176,10 @@ final class PlanContextTool extends UserTool
             : collect();
 
         return [
-            'days' => $sessions->map(function (PlannedSession $session) use ($runDistancesByDate, $overriddenDates, $paces, $longRunBaselineKm, $longRunCapKm, $longRunProgressionCapKm, $selfScaled, $shownKmByDate, $today, $shownTypeByDate, $raceGoalsByDate): array {
+            'days' => $sessions->map(function (PlannedSession $session) use ($runDistancesByDate, $overriddenDates, $paces, $longRunBaselineKm, $longRunCapKm, $longRunProgressionCapKm, $selfScaled, $easyFloorKm, $shownKmByDate, $today, $shownTypeByDate, $raceGoalsByDate): array {
                 $effective = EffectiveSession::of(
                     $session,
-                    PlanRenderer::coreKmForSession($session, $longRunBaselineKm, $longRunCapKm, $selfScaled, $longRunProgressionCapKm),
+                    PlanRenderer::coreKmForSession($session, $longRunBaselineKm, $longRunCapKm, $selfScaled, $longRunProgressionCapKm, $easyFloorKm),
                 );
                 $shownType = $session->date->lt($today) ? null : ($shownTypeByDate[$session->date->toDateString()] ?? null);
                 $sessionType = $shownType ?? (! $effective->isEased() && IntensityPrescription::isEasyQualityDay($session, $effective->sessionType) ? SessionType::Easy : $effective->sessionType);

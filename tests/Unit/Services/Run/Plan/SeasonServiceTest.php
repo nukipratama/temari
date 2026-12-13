@@ -224,7 +224,7 @@ function planLongestLongRunKm(User $user, RaceGoal $race): float
     $multipliers = PhaseSchedule::volumeMultipliers(array_column($weeks, 'phase'), zones: array_column($weeks, 'zone'));
 
     return round(Numeric::float(collect($multipliers)->map(
-        fn (float $multiplier): float => SegmentGenerator::coreKmFor(SessionType::Long, false, $baselineData['long_run_km'], $multiplier, $baselineData['long_run_cap_km']),
+        fn (float $multiplier): float => SegmentGenerator::coreKmFor(SessionType::Long, 0, $baselineData['long_run_km'], $multiplier, $baselineData['long_run_cap_km'], easyFloorKm: $baselineData['easy_floor_km']),
     )->max()), 1);
 }
 
@@ -652,4 +652,158 @@ it('keeps the opening targets of a season whose plan was never written', functio
     seasonServiceUnderTest()->recountPlannedGoals($user);
 
     expect(seasonGoalTargets($season))->toBe($opening);
+});
+
+/** @param list<float> $weeksKm newest first, the first ending the Sunday before today */
+function rampHistory(User $user, array $weeksKm): void
+{
+    foreach ($weeksKm as $i => $km) {
+        WeeklySnapshot::factory()->for($user)->create([
+            'week_ending' => Carbon::today()->subDay()->subWeeks($i)->toDateString(),
+            'distance_km' => $km,
+        ]);
+    }
+}
+
+function rampSeason(User $user, float $anchorKm = 30.0): Season
+{
+    return Season::factory()->for($user)->create(['anchor_weekly_volume_km' => $anchorKm, 'starts_at' => '2026-08-10', 'ends_at' => '2026-12-27']);
+}
+
+/** Moves to the next Monday after logging the week just run against what the plan asked of it. */
+function rampWeek(User $user, float $actualKm, float $prescribedKm): void
+{
+    $sunday = Carbon::today()->addDays(6);
+    WeeklySnapshot::factory()->for($user)->create(['week_ending' => $sunday->toDateString(), 'distance_km' => $actualKm]);
+    PlannedSession::factory()->for($user)->create(['date' => $sunday->copy()->subDay()->toDateString(), 'session_type' => SessionType::Long, 'prescribed_km' => $prescribedKm]);
+    Carbon::setTestNow($sunday->copy()->addDay()->setTime(8, 0));
+}
+
+it('starts a return from a break of up to four weeks at half the established level', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($season->return_level_km)->toBe(30.0)
+        ->and($season->return_break_weeks)->toBe(4)
+        ->and($season->return_step)->toBe(0)
+        ->and($season->return_step_started_at?->toDateString())->toBe('2026-09-21');
+});
+
+it('starts a return from a longer break at a third of the established level', function (int $breakWeeks): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [...array_fill(0, $breakWeeks, 2.0), ...array_fill(0, 8, 30.0)]);
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->anchor_weekly_volume_km)->toBe(9.9)
+        ->and($season->return_break_weeks)->toBe($breakWeeks);
+})->with([6, 10]);
+
+it('leaves the anchor alone while the trailing volume is at least three quarters of the established level', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [24.0, 24.0, 24.0, 24.0, ...array_fill(0, 12, 30.0)]);
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->anchor_weekly_volume_km)->toBe(30.0)
+        ->and($season->return_level_km)->toBeNull();
+});
+
+it('climbs a step only once the step has run its weeks and the athlete followed the last one', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+
+    rampWeek($user, 15.0, 15.0);
+    $service->ensureCurrent($user, Carbon::today());
+    $afterOneWeek = $season->refresh()->return_step;
+
+    rampWeek($user, 15.0, 15.0);
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($afterOneWeek)->toBe(0)
+        ->and($season->refresh()->return_step)->toBe(1)
+        ->and($season->anchor_weekly_volume_km)->toBe(22.5);
+});
+
+it('holds the step after a missed week', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+
+    rampWeek($user, 15.0, 15.0);
+    rampWeek($user, 0.0, 15.0);
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_step)->toBe(0)
+        ->and($season->anchor_weekly_volume_km)->toBe(15.0);
+});
+
+it('never falls back to an earlier step as the low weeks behind the ramp pile up', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    rampWeek($user, 15.0, 15.0);
+    rampWeek($user, 15.0, 15.0);
+    $service->ensureCurrent($user, Carbon::today());
+
+    rampWeek($user, 0.0, 22.5);
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_step)->toBe(1)
+        ->and($season->return_break_weeks)->toBe(4)
+        ->and($season->anchor_weekly_volume_km)->toBe(22.5);
+});
+
+it('ends the ramp at the established level after its last step', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    foreach ([15.0, 15.0, 20.0, 20.0] as $km) {
+        rampWeek($user, $km, $km);
+        $service->ensureCurrent($user, Carbon::today());
+    }
+
+    expect($season->refresh()->anchor_weekly_volume_km)->toBe(30.0)
+        ->and($season->return_level_km)->toBeNull()
+        ->and($season->return_step)->toBeNull();
+});
+
+it('ends the ramp once the athlete\'s own trailing volume is back to three quarters of the level', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    foreach (range(1, 5) as $week) {
+        rampWeek($user, 28.0, 40.0);
+    }
+
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_level_km)->toBeNull()
+        ->and($season->return_step)->toBeNull()
+        ->and($season->anchor_weekly_volume_km)->toBe(28.0);
 });

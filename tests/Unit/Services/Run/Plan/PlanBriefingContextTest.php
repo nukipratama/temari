@@ -37,7 +37,7 @@ function briefingAthlete(): User
 
 /**
  * @param  Collection<int, PlannedSession>  $rows
- * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}  $baseline
+ * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baseline
  */
 function aheadOfPlanPct(User $user, Collection $rows, array $baseline): mixed
 {

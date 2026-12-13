@@ -12,6 +12,7 @@ code_refs:
 # Easy running absorbs the week, key sessions keep their size
 
 Partly superseded on 2026-10-01 by [[no-automatic-mileage-debt]] (its shortfall top-up).
+Partly superseded on 2026-12-14 by [[an-easy-run-lasts-at-least-thirty-minutes-and-easy-days-share-the-week-evenly]]: a trim never takes an easy day below 30 minutes.
 
 ## Context
 

@@ -63,6 +63,21 @@ it('keeps different weeks apart and serves every depth from one read', function 
     expect($queries)->toBe(2);
 });
 
+it('reads a window deeper than the shared one once per date and depth', function (): void {
+    $user = User::factory()->create();
+    $resolve = new ResolveTrailingWeeksAction();
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+
+    $resolve($user->id, Carbon::today()->toDateString(), 26);
+    $resolve($user->id, Carbon::today()->toDateString(), 26);
+    $resolve($user->id, Carbon::today()->subWeek()->toDateString(), 26);
+
+    expect($queries)->toBe(2);
+});
+
 // The read is widened to the week's end so Home's three depths share it, which
 // would leak the in-progress week into a window asked for as of a day inside it.
 it('excludes a snapshot ending later in the same week as the date', function (): void {

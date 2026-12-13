@@ -168,8 +168,8 @@ it('does not add a missed session to future easy runs or the long run', function
     $generated = weekOf($user, THIS_MONDAY)->keyBy(fn (PlannedSession $s): string => $s->date->toDateString());
 
     // 4-session template [Tue,Thu,Sat,Sun]: Tue takes the week's one quality
-    // slot, Thu is the week's earliest (isPrimaryEasy) Easy day, Sat the
-    // second, Sun the Long day — see WeekPlanBuilder's own day-template logic.
+    // slot, Thu and Sat are its two Easy days, Sun the Long day — see
+    // WeekPlanBuilder's own day-template logic.
     expect(nonNull($generated[$saturday])->session_type)->toBe(SessionType::Easy)
         ->and(nonNull($generated[$sunday])->session_type)->toBe(SessionType::Long);
 
@@ -178,18 +178,17 @@ it('does not add a missed session to future easy runs or the long run', function
 
     $days = array_column(planTabDays($user, THIS_MONDAY), null, 'date');
 
-    $longRunKm = app(TrainingBaseline::class)->forUser($user, Carbon::today())['long_run_km'];
-    $kmFor = fn (SessionType $type, bool $isPrimaryEasy) => SegmentGenerator::coreKmFor($type, $isPrimaryEasy, $longRunKm, 1.0, INF);
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
+    $kmFor = fn (SessionType $type) => SegmentGenerator::coreKmFor($type, 2, $baseline['long_run_km'], 1.0, INF, easyFloorKm: $baseline['easy_floor_km']);
 
-    $weekTargetKm = $kmFor(SessionType::Tempo, false) + $kmFor(SessionType::Easy, true)
-        + $kmFor(SessionType::Easy, false) + $kmFor(SessionType::Long, false);
-    $todayFixedKm = $kmFor(SessionType::Easy, true); // Thursday, unclamped (no adverse readiness signals seeded)
+    $weekTargetKm = $kmFor(SessionType::Tempo) + $kmFor(SessionType::Easy) * 2 + $kmFor(SessionType::Long);
+    $todayFixedKm = $kmFor(SessionType::Easy); // Thursday, unclamped (no adverse readiness signals seeded)
     $remainingTargetKm = max(0.0, $weekTargetKm - $todayFixedKm);
 
-    $satOriginalKm = $kmFor(SessionType::Easy, false);
-    $sunOriginalKm = $kmFor(SessionType::Long, false);
+    $satOriginalKm = $kmFor(SessionType::Easy);
+    $sunOriginalKm = $kmFor(SessionType::Long);
     $remainingEasyKm = $remainingTargetKm - $sunOriginalKm;
-    $scale = VolumeRedistributor::redistribute([$saturday => $satOriginalKm], $remainingEasyKm)[$saturday];
+    $scale = VolumeRedistributor::redistribute([$saturday => $satOriginalKm], $remainingEasyKm, $baseline['easy_floor_km'])[$saturday];
 
     expect($days[$saturday]['distance_km'])->toEqual(round($satOriginalKm, 1))
         ->and($days[$sunday]['distance_km'])->toBe($days[$sunday]['asked_km'])

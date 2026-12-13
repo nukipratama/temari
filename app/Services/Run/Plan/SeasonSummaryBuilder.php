@@ -147,20 +147,21 @@ final readonly class SeasonSummaryBuilder
         $result = [];
         foreach ($weeks as $i => $week) {
             $dayRows = WeekPlanBuilder::build($week['week_start'], $week['phase'], $baselineData['sessions_per_week'], [], $raceDistanceM, $isSelfScaled, preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, zone: $week['zone'], twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
-            $primaryEasyDate = self::primaryEasyDate($dayRows);
+            $easyDays = count(array_filter($dayRows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy));
 
             $plannedKm = 0.0;
             $sessions = 0;
-            foreach ($dayRows as $date => $row) {
+            foreach ($dayRows as $row) {
                 $plannedKm += SegmentGenerator::coreKmFor(
                     $row['session_type'],
-                    $date === $primaryEasyDate,
+                    $easyDays,
                     $baselineData['long_run_km'],
                     $multipliers[$i],
                     $baselineData['long_run_cap_km'],
                     $raceDistanceM,
                     $baselineData['long_run_progression_cap_km'],
                     $row['fall_off_tilt'] ?? null,
+                    easyFloorKm: $baselineData['easy_floor_km'],
                 );
                 if ($row['session_type'] !== SessionType::Rest) {
                     $sessions++;
@@ -171,23 +172,5 @@ final readonly class SeasonSummaryBuilder
         }
 
         return $result;
-    }
-
-    /**
-     * The week's first (date-order) Easy day — mirrors {@see PlanRenderer::primaryEasyDate()}
-     * against a pure `WeekPlanBuilder::build()` result rather than stored rows.
-     *
-     * @param array<string, array{session_type: SessionType, phase: PlanPhase}> $dayRows
-     */
-    private static function primaryEasyDate(array $dayRows): ?string
-    {
-        ksort($dayRows);
-        foreach ($dayRows as $date => $row) {
-            if ($row['session_type'] === SessionType::Easy) {
-                return $date;
-            }
-        }
-
-        return null;
     }
 }

@@ -43,6 +43,7 @@ use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
 use App\Actions\Run\Metrics\ResolveRecentStreamSummariesAction;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Actions\Run\Plan\ResolveSeasonAction;
+use App\Actions\Run\Plan\ResolveRecentEasyPaceAction;
 use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
@@ -102,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(ResolveTrainingPreferenceAction::class);
         $this->app->scoped(ResolveTrailingWeeksAction::class);
         $this->app->scoped(ResolveRecentLongestRunAction::class);
+        $this->app->scoped(ResolveRecentEasyPaceAction::class);
         $this->app->scoped(ResolveDistanceRecordsAction::class);
         $this->app->scoped(ResolveRecentStreamSummariesAction::class);
         $this->app->scoped(VdotEstimator::class);

@@ -113,7 +113,8 @@ final readonly class ComplianceScorer
             $capKm = (float) $baselineData['long_run_cap_km'];
             $progressionCapKm = (float) $baselineData['long_run_progression_cap_km'];
             $selfScaled = $baselineData['self_scaled'];
-            $byDate = $kmByBaseline["{$longRunKm}:{$capKm}:{$progressionCapKm}:{$selfScaled}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled, $progressionCapKm);
+            $easyFloorKm = $baselineData['easy_floor_km'];
+            $byDate = $kmByBaseline["{$longRunKm}:{$capKm}:{$progressionCapKm}:{$selfScaled}:{$easyFloorKm}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled, $progressionCapKm, $easyFloorKm);
             if (array_key_exists($date, $byDate)) {
                 $effectiveByDate[$date] = EffectiveSession::of($row, $byDate[$date]);
                 $plannedKmByDate[$date] = $effectiveByDate[$date]->coreKm;

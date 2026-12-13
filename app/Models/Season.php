@@ -44,12 +44,21 @@ use Override;
  * runs were still unscored: its block holds at the floor, with no ramp and no
  * climb to the readiness long run, until a regeneration finds them scored.
  *
+ * The `return_*` columns hold a return from a break while it runs: the
+ * established level it climbs back to, the break length and the step it is on,
+ * frozen at the ramp's start and cleared when it ends. See
+ * `docs/decisions/a-return-from-a-break-ramps-back-to-the-established-level.md`.
+ *
  * @property int $id
  * @property int $user_id
  * @property int|null $race_goal_id
  * @property float|null $anchor_weekly_volume_km
  * @property float|null $volume_floor_km
  * @property bool $increases_held
+ * @property float|null $return_level_km
+ * @property int|null $return_break_weeks
+ * @property int|null $return_step
+ * @property Carbon|null $return_step_started_at
  * @property Carbon|null $under_ready_noted_at
  * @property Carbon|null $block_goals_appended_at
  * @property int|null $process_pct
@@ -60,7 +69,7 @@ use Override;
  * @property-read User $user
  * @property-read RaceGoal|null $raceGoal
  */
-#[Fillable(['user_id', 'race_goal_id', 'anchor_weekly_volume_km', 'volume_floor_km', 'increases_held', 'under_ready_noted_at', 'block_goals_appended_at', 'process_pct', 'performance_state', 'record_settled_at', 'starts_at', 'ends_at'])]
+#[Fillable(['user_id', 'race_goal_id', 'anchor_weekly_volume_km', 'volume_floor_km', 'increases_held', 'return_level_km', 'return_break_weeks', 'return_step', 'return_step_started_at', 'under_ready_noted_at', 'block_goals_appended_at', 'process_pct', 'performance_state', 'record_settled_at', 'starts_at', 'ends_at'])]
 class Season extends Model
 {
     /** @use HasFactory<SeasonFactory> */
@@ -119,6 +128,10 @@ class Season extends Model
             'anchor_weekly_volume_km' => 'float',
             'volume_floor_km' => 'float',
             'increases_held' => 'boolean',
+            'return_level_km' => 'float',
+            'return_break_weeks' => 'integer',
+            'return_step' => 'integer',
+            'return_step_started_at' => 'date',
             'under_ready_noted_at' => 'datetime',
             'block_goals_appended_at' => 'datetime',
             'process_pct' => 'integer',

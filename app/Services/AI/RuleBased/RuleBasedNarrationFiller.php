@@ -163,6 +163,7 @@ final readonly class RuleBasedNarrationFiller
                     $baseline['long_run_cap_km'],
                     $baseline['self_scaled'],
                     $baseline['long_run_progression_cap_km'],
+                    $baseline['easy_floor_km'],
                 ),
             )->coreKm;
         }
