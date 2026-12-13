@@ -25,7 +25,7 @@ The season anchor is the trailing six-week trimmed mean, frozen at the season's 
 
 **1. The established level P** is the highest six-week trimmed mean in the athlete's last 26 logged weeks ([TrainingBaseline::establishedLevelKm()](app/Services/Run/Plan/TrainingBaseline.php)), the same trimmed mean the anchor uses. *Heuristic:* the 26-week lookback has no source.
 
-**2. The ramp applies while the trailing volume is under 75% of P.** *Heuristic:* the 75% trigger has no source. The break length is the whole weeks since the athlete's last week at or above 75% of P ([TrainingBaseline::weeksSinceKm()](app/Services/Run/Plan/TrainingBaseline.php)). A break under a week starts no ramp, matching Daniels' first category, which needs no adjustment.
+**2. The ramp applies while the trailing volume is under 75% of P.** *Heuristic:* the 75% trigger has no source. It starts only while the season's anchor is under 75% of P too, so a finished ramp, which leaves the anchor at P, does not start again while the trailing mean catches up. The break length is the whole weeks since the athlete's last week at or above 75% of P ([TrainingBaseline::weeksSinceKm()](app/Services/Run/Plan/TrainingBaseline.php)). A break under a week starts no ramp, matching Daniels' first category, which needs no adjustment.
 
 **3. The steps follow Daniels' return-from-time-off table** ([SeasonService::rampBackFromBreak()](app/Services/Run/Plan/SeasonService.php)). *Convention, from secondary sources only:*
 

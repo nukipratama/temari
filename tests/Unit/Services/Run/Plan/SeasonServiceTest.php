@@ -790,6 +790,25 @@ it('ends the ramp at the established level after its last step', function (): vo
         ->and($season->return_step)->toBeNull();
 });
 
+it('does not re-arm a finished ramp while the trailing volume catches up to the level', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    foreach ([15.0, 15.0, 20.0, 20.0] as $km) {
+        rampWeek($user, $km, $km);
+        $service->ensureCurrent($user, Carbon::today());
+    }
+
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect(app(TrainingBaseline::class)->trailingWeeklyVolumeKm($user, Carbon::today()))->toBeLessThan(22.5)
+        ->and($season->refresh()->anchor_weekly_volume_km)->toBe(30.0)
+        ->and($season->return_level_km)->toBeNull();
+});
+
 it('ends the ramp once the athlete\'s own trailing volume is back to three quarters of the level', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();

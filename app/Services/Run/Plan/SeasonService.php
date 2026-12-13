@@ -294,7 +294,7 @@ final readonly class SeasonService
 
         if ($season->return_level_km === null) {
             $levelKm = $this->baseline->establishedLevelKm($user, $today);
-            if ($levelKm === null || $trailingKm >= $levelKm * self::RETURN_TRIGGER_SHARE) {
+            if ($levelKm === null || max($trailingKm, (float) $season->anchor_weekly_volume_km) >= $levelKm * self::RETURN_TRIGGER_SHARE) {
                 return;
             }
             $breakWeeks = $this->baseline->weeksSinceKm($user, $today, $levelKm * self::RETURN_TRIGGER_SHARE);

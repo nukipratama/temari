@@ -149,7 +149,6 @@ it('gives the four-run race athlete equal easy days in peak and thirty-minute ea
 });
 
 it('arms the two-run athlete\'s return from the Sep-Nov lull at the summer level, the long break starting at a third', function (): void {
-    Carbon::setTestNow('2026-12-14 08:00:00');
     $user = twoRunLullAthlete();
     WeeklySnapshot::query()->where('user_id', $user->id)->delete();
     easyFloorWeeks($user, [7.0, 6.9, 0.0, 13.0, 7.1, 6.8, 7.0, 6.5, 7.2, 6.9, 7.0, 6.6, 7.1, 7.0, 19.0, 20.0, 19.5, 19.0, 20.5, 19.5, 18.0, 12.0], 2);
