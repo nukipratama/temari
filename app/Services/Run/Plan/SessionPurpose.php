@@ -35,9 +35,12 @@ final class SessionPurpose
         ?array $fastFinish,
         ?array $raceLong,
         ?array $timeTrial,
+        bool $trialRetry = false,
     ): ?string {
         if ($timeTrial !== null && $timeTrial['aim_time_sec'] === null) {
-            return 'a first all-out 5K, so the plan learns your fitness and sets your paces from it.';
+            return $trialRetry
+                ? 'another go at your baseline 5K, so the plan can set your paces from it.'
+                : 'a first all-out 5K, so the plan learns your fitness and sets your paces from it.';
         }
         if ($timeTrial !== null) {
             return 'aim around '.DurationFormatter::hms($timeTrial['aim_time_sec']).'. checks your fitness so your paces stay honest.';

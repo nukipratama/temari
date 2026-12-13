@@ -325,7 +325,7 @@ final class PlanRenderer
             'race_long' => $raceLong,
             'time_trial' => $timeTrial,
             'pacing' => self::pacingOf($s, $sessionType, $today, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
-            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial),
+            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial, $timeTrial !== null && TimeTrial::of($s)?->retry === true),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
             'eased_from' => match (true) {
                 $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),

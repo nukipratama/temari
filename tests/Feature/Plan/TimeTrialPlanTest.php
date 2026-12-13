@@ -219,7 +219,7 @@ it('puts a 5K baseline trial with no aim in a two-run week with no quality slot 
         ->and(array_filter($without, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)))->toBe([]);
 });
 
-it('puts an easy-run trial two or more days from every long run, or nowhere', function (array $runDays, ?string $date, int $longRunDay = 6): void {
+it('puts an easy-run trial two or more days from every long run, else in place of the long run', function (array $runDays, string $date, int $longRunDay = 6): void {
     $base = count($runDays) === 2 ? baselineTrialInputs() : planInputsWith(trialPlanInputs(10_000.0, today: '2026-08-03', aimSec: null), ['paces' => null, 'seasonStart' => Carbon::parse('2026-08-03')]);
     $rows = trialPlan(planInputsWith($base, ['sessionsPerWeek' => count($runDays), 'runDays' => $runDays, 'longRunDay' => $longRunDay]));
     $longRuns = array_keys(array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Long));
@@ -232,9 +232,18 @@ it('puts an easy-run trial two or more days from every long run, or nowhere', fu
     }
 })->with([
     'past the day after last week\'s long run' => [[0, 2, 6], '2026-08-12'],
-    'only the day before the long run' => [[5, 6], null],
-    'only the day before next week\'s long run' => [[0, 6], null, 0],
+    'only the day before the long run' => [[5, 6], '2026-10-18'],
+    'only the day before next week\'s long run' => [[0, 6], '2026-10-12', 0],
 ]);
+
+it('gives a two-run athlete with a Saturday long run and a Sunday easy run a 5K baseline in place of the long run, the easy run kept after it', function (): void {
+    $rows = trialPlan(planInputsWith(baselineTrialInputs(), ['runDays' => [5, 6], 'longRunDay' => 5]));
+    $week = array_filter($rows, static fn (array $row, string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18' && $row['session_type'] !== SessionType::Rest, ARRAY_FILTER_USE_BOTH);
+
+    expect(array_map(static fn (array $row): string => $row['session_type']->value, $week))->toBe(['2026-10-17' => 'interval', '2026-10-18' => 'easy'])
+        ->and($week['2026-10-17']['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
+        ->and($week['2026-10-17']['prescription_reason'])->toBe('a time trial in place of the long run');
+});
 
 it('keeps an easy-run trial off the day after last week\'s long run once that run is done', function (): void {
     $inputs = planInputsWith(trialPlanInputs(10_000.0, today: '2026-08-10', aimSec: null), [
@@ -248,6 +257,15 @@ it('keeps an easy-run trial off the day after last week\'s long run once that ru
     ]);
 
     expect(array_key_first(trialRows(trialPlan($inputs))))->toBe('2026-08-12');
+});
+
+it('records a baseline trial a ran-too-hard week dropped as a baseline trial the athlete can bring back', function (): void {
+    $inputs = baselineTrialInputs(today: '2026-10-12', qualityDelta: -1);
+
+    $restorable = nonNull(app(Periodizer::class)->restorableQuality($inputs, trialPlan($inputs)));
+
+    expect($restorable['time_trial'])->toBeTrue()
+        ->and($restorable['baseline'] ?? null)->toBeTrue();
 });
 
 it('postpones a trial rather than putting it on an easy run when a ran-too-hard week took its quality', function (): void {

@@ -15,16 +15,16 @@ use Illuminate\Support\Carbon;
  * @param  list<array{date: string, retry: bool, skipped: bool}>  $trials
  * @param  list<string>  $evidence
  */
-function trialScheduleInputs(bool $race = true, array $trials = [], array $evidence = [], ?int $aim = 1_500, int $sessions = 4, bool $twoRunQuality = false): PlanInputs
+function trialScheduleInputs(bool $race = true, array $trials = [], array $evidence = [], ?int $aim = 1_500, int $sessions = 4, bool $twoRunQuality = false, float $raceDistanceM = 10_000.0, string $raceDay = '2026-12-19'): PlanInputs
 {
     return new PlanInputs(
         userId: 1,
         today: Carbon::parse('2026-08-03'),
         seasonStart: Carbon::parse('2026-08-03'),
-        seasonEnd: Carbon::parse($race ? '2026-12-19' : '2026-10-25'),
+        seasonEnd: Carbon::parse($race ? $raceDay : '2026-10-25'),
         recovery: null,
-        raceDate: $race ? Carbon::parse('2026-12-19') : null,
-        raceDistanceM: $race ? 10_000.0 : null,
+        raceDate: $race ? Carbon::parse($raceDay) : null,
+        raceDistanceM: $race ? $raceDistanceM : null,
         sessionsPerWeek: $sessions,
         runDays: null,
         longRunDay: null,
@@ -160,11 +160,28 @@ it('drops the retry when the following week is a deload, inside the last two wee
 it('opens a season with no supported time or no quality slot with a baseline trial in its second week, the cadence following it', function (PlanInputs $inputs, array $due): void {
     expect(TimeTrialSchedule::dueWeeks($inputs))->toBe($due);
 })->with([
-    'race, no supported time' => [fn (): PlanInputs => trialScheduleInputs(aim: null), ['2026-08-10', '2026-08-24', '2026-10-05', '2026-11-16']],
+    'race, no supported time' => [fn (): PlanInputs => trialScheduleInputs(aim: null), ['2026-08-10', '2026-10-05', '2026-11-16']],
     'no race, no supported time' => [fn (): PlanInputs => trialScheduleInputs(race: false, aim: null), ['2026-08-10', '2026-09-21']],
-    'race, two runs with no quality slot' => [fn (): PlanInputs => trialScheduleInputs(sessions: 2), ['2026-08-10', '2026-08-24', '2026-10-05', '2026-11-16']],
+    'race, two runs with no quality slot' => [fn (): PlanInputs => trialScheduleInputs(sessions: 2), ['2026-08-10', '2026-10-05', '2026-11-16']],
     'no race, two runs with no quality slot' => [fn (): PlanInputs => trialScheduleInputs(race: false, sessions: 2), ['2026-08-10', '2026-09-21']],
     'two runs that hold a tempo' => [fn (): PlanInputs => trialScheduleInputs(race: false, sessions: 2, twoRunQuality: true), ['2026-08-17', '2026-09-28']],
+]);
+
+it('drops a count-back trial due in the four weeks after the baseline', function (): void {
+    $inputs = trialScheduleInputs(aim: null, raceDay: '2026-10-31');
+
+    expect(TimeTrialSchedule::dueWeeks(planInputsWith($inputs, ['timeTrialAimSec' => 1_500])))->toBe(['2026-08-17', '2026-09-28'])
+        ->and(TimeTrialSchedule::dueWeeks($inputs))->toBe(['2026-08-10', '2026-09-28']);
+});
+
+it('runs a 5K for a half marathon goal when the week has no quality slot, aim or not', function (int $sessions, int $distanceM): void {
+    $trial = new TimeTrialSchedule(trialScheduleInputs(sessions: $sessions, raceDistanceM: 21_097.5))->forWeek(Carbon::parse('2026-10-05'), PlanPhase::Build);
+
+    expect($trial?->distanceM)->toBe($distanceM)
+        ->and($trial?->aimTimeSec)->toBe(1_500);
+})->with([
+    'two runs, no quality slot' => [2, 5_000],
+    'four runs' => [4, 10_000],
 ]);
 
 it('offers a 5K with no aim without a supported time, whatever the race', function (): void {

@@ -1541,6 +1541,9 @@ it('dayPayload names a baseline trial with no aim, with no pacing, and narrates 
     expect($payload['time_trial'])->toBe(['distance_m' => 5_000, 'aim_time_sec' => null])
         ->and($payload['pacing'])->toBeNull()
         ->and($payload['distance_km'])->toBe(5.0)
+        ->and($payload['purpose'])->toBe('a first all-out 5K, so the plan learns your fitness and sets your paces from it.')
+        ->and(PlanRenderer::dayPayload($trial->forceFill(['prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 1]]), Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned)['purpose'])
+        ->toBe('another go at your baseline 5K, so the plan can set your paces from it.')
         ->and(PlanRenderer::timeTrialForNarration(['distance_m' => 5_000, 'aim_time_sec' => null]))->toBe(['distance_km' => 5.0, 'aim_time' => null]);
 });
 

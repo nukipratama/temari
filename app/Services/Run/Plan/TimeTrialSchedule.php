@@ -30,6 +30,8 @@ final class TimeTrialSchedule
 
     public const int BASELINE_WEEK = 2;
 
+    public const int BASELINE_CLEAR_WEEKS = 4;
+
     public const int RECENT_EVIDENCE_WEEKS = 4;
 
     /** @var list<string> */
@@ -63,7 +65,7 @@ final class TimeTrialSchedule
             : null;
         $weeks = [];
         if ($inputs->raceDate instanceof Carbon) {
-            $first = $baseline?->copy()->addWeek() ?? $arcStart;
+            $first = $baseline?->copy()->addWeeks(self::BASELINE_CLEAR_WEEKS + 1) ?? $arcStart;
             $week = $inputs->raceDate->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(self::LAST_TRIAL_WEEKS_BEFORE_RACE);
             for (; $week->gte($first); $week = $week->copy()->subWeeks(self::CADENCE_WEEKS)) {
                 array_unshift($weeks, $week->toDateString());
@@ -89,7 +91,7 @@ final class TimeTrialSchedule
 
         $aimTimeSec = $this->inputs->timeTrialAimSec;
         $week = $weekStart->toDateString();
-        $distanceM = TimeTrial::distanceFor($aimTimeSec === null ? null : $this->inputs->raceDistanceM);
+        $distanceM = TimeTrial::distanceFor($aimTimeSec === null || ! $this->inputs->hasQualitySlot() ? null : $this->inputs->raceDistanceM);
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
             return new TimeTrial($distanceM, $aimTimeSec);

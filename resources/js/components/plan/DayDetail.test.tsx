@@ -1666,6 +1666,21 @@ describe('DayDetail override', () => {
         expect(screen.getByText('time trial')).toHaveClass('line-through');
     });
 
+    it('names a dropped baseline trial as a baseline trial', () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                dropped_from: {
+                    session_type: 'interval',
+                    time_trial: true,
+                    baseline: true,
+                },
+            }),
+        });
+
+        expect(screen.getByText('baseline trial')).toHaveClass('line-through');
+    });
+
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {
         renderRow({
             day: day({

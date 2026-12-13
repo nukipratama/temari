@@ -95,7 +95,8 @@ it('prescribes a trial with no aim as hard work with no pace, as an interval day
         ->and($prescription->raceContext)->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
         ->and($trial->sessionType())->toBe(SessionType::Interval)
         ->and($prescription->reason)->toBe('a time trial in place of this week’s quality session')
-        ->and($trial->prescription(replacesEasyRun: true)->reason)->toBe('a time trial in place of an easy run')
+        ->and($trial->prescription(SessionType::Easy)->reason)->toBe('a time trial in place of an easy run')
+        ->and($trial->prescription(SessionType::Long)->reason)->toBe('a time trial in place of the long run')
         ->and(new TimeTrial(10_000, null)->sessionType())->toBe(SessionType::Tempo);
 });
 

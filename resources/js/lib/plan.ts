@@ -311,7 +311,7 @@ const GOAL_PACE_RACE: Record<NonNullable<PlanDay['goal_pace']>, string> = {
 
 export const TIME_TRIAL_LABEL = 'time trial';
 
-const UNAIMED_TRIAL_LABEL = 'baseline trial';
+export const UNAIMED_TRIAL_LABEL = 'baseline trial';
 
 const UNAIMED_TRIAL_TARGET = 'all-out · no pace yet';
 

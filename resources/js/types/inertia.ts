@@ -720,7 +720,11 @@ export interface WeekPlanDay {
     /** The quality session a ran-too-hard week dropped from this day, while
      *  the day still shows something easier; kept once the day has passed.
      *  Null on every other day. */
-    dropped_from: { session_type: string; time_trial: boolean } | null;
+    dropped_from: {
+        session_type: string;
+        time_trial: boolean;
+        baseline?: boolean;
+    } | null;
     /** The two-hard-day count made this day easy, kept after the day passes. */
     hard_day_dropped: boolean;
     /** Why a long day that covered its distance still reads `partial` — it

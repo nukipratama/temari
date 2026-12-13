@@ -76,10 +76,11 @@ final readonly class PlanInputsGatherer
 
         $race = ($this->activeRace)($user->id);
         $estimate = $this->vdotEstimator->estimate($user, $today);
-        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal && $estimate !== null ? (float) $race->distance_m : null);
         $ambition = $race instanceof RaceGoal ? $this->ambition->assess($user, $race, $today) : null;
         $baseline = $this->baseline->forUser($user, $today);
         $layout = $this->baseline->weekLayout($user, $today);
+        $qualitySlot = PlanInputs::holdsQualitySlot($layout['run_days'] === null ? $baseline['sessions_per_week'] : count($layout['run_days']), $layout['two_run_quality_eligible']);
+        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal && $estimate !== null && $qualitySlot ? (float) $race->distance_m : null);
         $paces = $this->paceCalculator->fromVdotResult($estimate);
         ['pinned' => $pinnedDates, 'settled' => $settledDates, 'fixed' => $fixedSessions] = $this->fixedPlanDaysIn($user, $currentWeekStart->copy()->subWeek(), $today, $horizonEnd, $baseline, $paces);
         $actualSessions = self::budgetActuals($this->trainingStress->forUser($user, $today, 14)['sessions']);

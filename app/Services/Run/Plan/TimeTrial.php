@@ -46,6 +46,8 @@ final readonly class TimeTrial
 
     private const string EASY_RUN_REASON = 'a time trial in place of an easy run';
 
+    private const string LONG_RUN_REASON = 'a time trial in place of the long run';
+
     public function __construct(
         public int $distanceM,
         public ?int $aimTimeSec,
@@ -90,15 +92,30 @@ final readonly class TimeTrial
         return $this->distanceM <= self::SHORT_DISTANCE_M ? SessionType::Interval : SessionType::Tempo;
     }
 
-    public function prescription(bool $replacesEasyRun = false): IntensityPrescription
+    public function prescription(?SessionType $replaces = null): IntensityPrescription
     {
         return new IntensityPrescription(
             $this->aimTimeSec === null ? self::UNAIMED_HARD_MINUTES : (int) ceil($this->aimTimeSec / 60),
             $this->distanceM <= self::SHORT_DISTANCE_M ? PaceBand::Interval : PaceBand::Threshold,
             $this->aimTimeSec === null ? null : (int) round($this->aimTimeSec / ($this->distanceM / 1000)),
-            $replacesEasyRun ? self::EASY_RUN_REASON : self::REASON,
+            match ($replaces) {
+                SessionType::Easy => self::EASY_RUN_REASON,
+                SessionType::Long => self::LONG_RUN_REASON,
+                default => self::REASON,
+            },
             $this->context(),
         );
+    }
+
+    /** @param  array<string, int|float|string>|null  $context */
+    public static function isBaseline(?array $context): bool
+    {
+        return self::isTrial($context) && ! isset($context['aim_time_sec']);
+    }
+
+    public static function noun(bool $baseline): string
+    {
+        return $baseline ? 'baseline trial' : 'time trial';
     }
 
     /**

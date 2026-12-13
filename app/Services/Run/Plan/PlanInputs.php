@@ -44,7 +44,7 @@ final readonly class PlanInputs
      * @param  int|null  $supportedTenKTimeSec  the time the athlete's fitness supports over 10K
      * @param  bool  $qualityRestored  the athlete brought back the quality session this week's adaptation dropped
      * @param  bool  $restoredDayOpen  the overridden day is today or later and has no run yet
-     * @param  array{date: string, session_type: string, time_trial: bool}|null  $droppedQuality  the session this week's adaptation first dropped, kept once recorded
+     * @param  array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null  $droppedQuality  the session this week's adaptation first dropped, kept once recorded
      * @param  bool  $bringBackRefunded  the plan reads the same without the day the athlete brought back over its hard-minute budget or hard-day count
      * @param  bool  $nextWeekQualityDropped  plan next week as a ran-too-hard week would, to find the session it would lose
      */
@@ -118,9 +118,12 @@ final readonly class PlanInputs
 
     public function hasQualitySlot(): bool
     {
-        $runs = $this->runsPerWeek();
+        return self::holdsQualitySlot($this->runsPerWeek(), $this->twoRunQualityEligible);
+    }
 
-        return $runs >= WeekPlanBuilder::MIN_SESSIONS_FOR_QUALITY || ($runs === 2 && $this->twoRunQualityEligible);
+    public static function holdsQualitySlot(int $runsPerWeek, bool $twoRunQualityEligible): bool
+    {
+        return $runsPerWeek >= WeekPlanBuilder::MIN_SESSIONS_FOR_QUALITY || ($runsPerWeek === 2 && $twoRunQualityEligible);
     }
 
     public function qualityDeltaFor(Carbon $weekStart): int
