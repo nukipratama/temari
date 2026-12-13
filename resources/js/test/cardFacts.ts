@@ -28,7 +28,6 @@ export function makeCardFacts(
         polyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
         race_name: null,
         race_distance: null,
-        splits: [],
         pace_profile: [],
         flavor: null,
         ...overrides,

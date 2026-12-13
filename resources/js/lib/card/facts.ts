@@ -47,7 +47,6 @@ export interface PrintFacts {
     polyline: string | null;
     raceName: string | null;
     raceDistance: string | null;
-    splits: Cell[];
     paceProfile: number[];
     flavor: string | null;
 }
@@ -115,7 +114,6 @@ export function printFacts(
         polyline: payload.polyline,
         raceName: payload.race_name,
         raceDistance: payload.race_distance,
-        splits: payload.splits,
         paceProfile: payload.pace_profile,
         flavor: options.flavor ? payload.flavor : null,
     };

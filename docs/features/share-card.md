@@ -82,7 +82,7 @@ walkable with the arrow keys; a strip under them names the styles. Both choices 
 optional facts, and a chip is hidden rather than disabled both for a fact the run lacks and for
 one the chosen style leaves off at the chosen aspect (`printsFact` in
 [print.ts](../../resources/js/lib/card/print.ts)): badges on the broadsheet's feed card, heart
-rate and elevation on the topo plate's. Three equal
+rate, elevation and badges on the topo plate's. Three equal
 actions follow: share (the PNG as a file, falling back to the run's URL), copy image, download.
 
 In story mode a faint scrim marks the bands a story app's own UI covers. It is drawn over the

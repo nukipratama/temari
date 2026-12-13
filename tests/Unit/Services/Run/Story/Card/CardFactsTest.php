@@ -122,24 +122,6 @@ it('names a race by its title and its round distance', function (): void {
         ->and(factsFor(['workout_type' => 1, 'distance' => 8_000.0])->raceDistance)->toBe('8K');
 });
 
-it('folds a race\'s kilometre splits into at most five printed cells', function (): void {
-    $perKm = array_map(
-        fn (int $km): array => ['km' => $km, 'pace' => '5:34', 'elapsed_sec' => 334],
-        range(1, 10),
-    );
-    $facts = factsFor(['workout_type' => 1, 'stream_summary' => ['per_km' => $perKm]]);
-
-    expect($facts->splits)->toHaveCount(5)
-        ->and($facts->splits[0])->toBe(['2K', '11:08'])
-        ->and($facts->splits[4])->toBe(['10K', '11:08']);
-});
-
-it('leaves the splits empty on a run that is not a race', function (): void {
-    $perKm = [['km' => 1, 'pace' => '6:07', 'elapsed_sec' => 367]];
-
-    expect(factsFor(['stream_summary' => ['per_km' => $perKm]])->splits)->toBe([]);
-});
-
 it('normalises the pace profile, and skips it below three splits', function (): void {
     $perKm = [
         ['km' => 1, 'elapsed_sec' => 400],

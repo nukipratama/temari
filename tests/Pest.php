@@ -548,7 +548,6 @@ function stravaBadRequest(string $resource, string $field): array
  * is CardFactsTest's job). Override any field by name.
  *
  * @param  list<string>  $badges
- * @param  list<array{string, string}>  $splits
  * @param  list<float>  $paceProfile
  */
 function cardFacts(
@@ -561,7 +560,6 @@ function cardFacts(
     string $dateShort = '13.09.26',
     string $clock = '05:41',
     array $badges = [],
-    array $splits = [],
     array $paceProfile = [],
 ): CardFacts {
     return new CardFacts(
@@ -585,7 +583,6 @@ function cardFacts(
         polyline: $polyline,
         raceName: $form === RunForm::Race ? 'JAKARTA CITY 10K' : null,
         raceDistance: $form === RunForm::Race ? '10K' : null,
-        splits: $splits,
         paceProfile: $paceProfile,
     );
 }

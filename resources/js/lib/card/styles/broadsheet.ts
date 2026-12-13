@@ -115,6 +115,7 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
     const bottom = f.story ? f.top + 500 : f.top + 350;
 
     if (facts.flavor !== null) {
+        if (facts.level >= 2) top = Math.max(top, f.top + 100);
         const voice = voiceLine(
             facts.flavor,
             MARGIN,

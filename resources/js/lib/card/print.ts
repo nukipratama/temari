@@ -42,7 +42,7 @@ const UNPRINTED: Partial<
     Record<`${CardStyle}:${CardAspect}`, Array<keyof CardOptions>>
 > = {
     'broadsheet:feed': ['badges'],
-    'topo:feed': ['hr', 'elevation'],
+    'topo:feed': ['hr', 'elevation', 'badges'],
 };
 
 export function printsFact(

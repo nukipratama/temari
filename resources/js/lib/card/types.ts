@@ -48,7 +48,6 @@ export interface CardFactsPayload {
     polyline: string | null;
     race_name: string | null;
     race_distance: string | null;
-    splits: Cell[];
     pace_profile: number[];
     /** The card flavor sentence, null until it is generated. */
     flavor: string | null;

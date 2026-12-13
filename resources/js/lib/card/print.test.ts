@@ -84,6 +84,7 @@ describe('card svg', () => {
         expect(printsFact('broadsheet', 'story', 'badges')).toBe(true);
         expect(printsFact('topo', 'feed', 'hr')).toBe(false);
         expect(printsFact('topo', 'feed', 'elevation')).toBe(false);
+        expect(printsFact('topo', 'feed', 'badges')).toBe(false);
         expect(printsFact('topo', 'story', 'hr')).toBe(true);
         expect(printsFact('ticket', 'feed', 'badges')).toBe(true);
     });

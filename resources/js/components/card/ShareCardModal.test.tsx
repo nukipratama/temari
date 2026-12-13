@@ -154,9 +154,11 @@ describe('ShareCardModal', () => {
         fireEvent.click(screen.getByText('topo plate'));
         expect(screen.queryByText('HR')).not.toBeInTheDocument();
         expect(screen.queryByText('elevation')).not.toBeInTheDocument();
-        expect(screen.getByText('badges')).toBeInTheDocument();
+        expect(screen.queryByText('badges')).not.toBeInTheDocument();
+        expect(screen.getByText('weather')).toBeInTheDocument();
 
         fireEvent.click(screen.getByText('story'));
+        expect(screen.getByText('badges')).toBeInTheDocument();
         expect(screen.getByText('HR')).toBeInTheDocument();
         expect(screen.getByText('elevation')).toBeInTheDocument();
     });
