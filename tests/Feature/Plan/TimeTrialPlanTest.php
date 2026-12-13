@@ -219,9 +219,9 @@ it('puts a 5K baseline trial with no aim in a two-run week with no quality slot 
         ->and(array_filter($without, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)))->toBe([]);
 });
 
-it('puts an easy-run trial two or more days from every long run, or nowhere', function (array $runDays, ?string $date): void {
+it('puts an easy-run trial two or more days from every long run, or nowhere', function (array $runDays, ?string $date, int $longRunDay = 6): void {
     $base = count($runDays) === 2 ? baselineTrialInputs() : planInputsWith(trialPlanInputs(10_000.0, today: '2026-08-03', aimSec: null), ['paces' => null, 'seasonStart' => Carbon::parse('2026-08-03')]);
-    $rows = trialPlan(planInputsWith($base, ['sessionsPerWeek' => count($runDays), 'runDays' => $runDays, 'longRunDay' => 6]));
+    $rows = trialPlan(planInputsWith($base, ['sessionsPerWeek' => count($runDays), 'runDays' => $runDays, 'longRunDay' => $longRunDay]));
     $longRuns = array_keys(array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Long));
 
     expect(array_key_first(trialRows($rows)))->toBe($date);
@@ -233,6 +233,7 @@ it('puts an easy-run trial two or more days from every long run, or nowhere', fu
 })->with([
     'past the day after last week\'s long run' => [[0, 2, 6], '2026-08-12'],
     'only the day before the long run' => [[5, 6], null],
+    'only the day before next week\'s long run' => [[0, 6], null, 0],
 ]);
 
 it('postpones a trial rather than putting it on an easy run when a ran-too-hard week took its quality', function (): void {

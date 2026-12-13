@@ -728,8 +728,10 @@ final readonly class Periodizer
 
         $trialDate = null;
         if ($trial instanceof TimeTrial && (! $unknownDemandingMinutes || $trial->aimTimeSec === null)) {
-            $easyFallback = $inputs->qualityDeltaFor($weekStart) < 0 ? null : self::firstEasyDate($rows, $workloadSessions + $priorRows, $inputs->recovery);
-            $trialDate = self::firstQualityDate($rows, $prescriptions) ?? $easyFallback;
+            $trialDate = self::firstQualityDate($rows, $prescriptions);
+            if ($trialDate === null && $inputs->qualityDeltaFor($weekStart) >= 0) {
+                $trialDate = self::firstEasyDate($rows, $workloadSessions + $priorRows, $inputs->recovery);
+            }
         }
         if ($trial instanceof TimeTrial && $trialDate !== null) {
             $replacesEasyRun = $rows[$trialDate]['session_type'] === SessionType::Easy;
@@ -914,15 +916,17 @@ final readonly class Periodizer
 
     /**
      * The week's first Easy run a race recovery leaves open to hard work, at
-     * least two days from every long run and hard day.
+     * least two days from every long run, next week's included, and hard day.
      *
      * @param  array<string, array{session_type: SessionType, ...}>  $rows
      * @param  array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, demanding?: bool, ...}>  $fixedSessions
      */
     private static function firstEasyDate(array $rows, array $fixedSessions, ?PostRaceRecovery $recovery): ?string
     {
+        $longOrRace = array_keys(array_filter($rows, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Long, SessionType::Race], true)));
         $anchors = [
-            ...array_keys(array_filter($rows, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Long, SessionType::Race], true))),
+            ...$longOrRace,
+            ...array_map(static fn (string $date): string => Carbon::parse($date)->addWeek()->toDateString(), $longOrRace),
             ...array_keys(array_filter($fixedSessions, static fn (array $session): bool => $session['session_type'] === SessionType::Long || self::isHardDay($session))),
         ];
         $dates = array_keys($rows);
