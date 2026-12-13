@@ -1,4 +1,3 @@
-import polylineCodec from '@mapbox/polyline';
 import { describe, expect, it } from 'vitest';
 
 import type { RunForm } from '@/lib/card/types';
@@ -17,34 +16,10 @@ import {
 } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
+import { routeTop, tagBaseline, TALL_ROUTE } from '@/test/cardGeometry';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 const FLAVOR = 'Held the line.';
-
-/** A route that runs the full height of whatever box it is fitted to, so its top point sits on the box top. */
-const TALL_ROUTE = polylineCodec.encode([
-    [0, 0],
-    [0.01, 0.0001],
-]);
-
-function routeTop(svg: string, strokeWidth: number): number {
-    const d =
-        new RegExp(
-            `<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="${strokeWidth}"`,
-        ).exec(svg)?.[1] ?? '';
-
-    return Math.min(
-        ...[...d.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1])),
-    );
-}
-
-function tagBaseline(svg: string, word: string): number {
-    return Number(
-        new RegExp(`<text x="[\\d.]+" y="([\\d.]+)"[^>]*>[^<]*${word}<`).exec(
-            svg,
-        )?.[1],
-    );
-}
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
