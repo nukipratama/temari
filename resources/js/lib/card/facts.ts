@@ -44,8 +44,6 @@ export interface PrintFacts {
     clock: string;
     badges: string[];
     serial: string;
-    /** The bib slot's number: the print's own serial, since no bib is recorded. */
-    bib: string;
     polyline: string | null;
     raceName: string | null;
     raceDistance: string | null;
@@ -114,7 +112,6 @@ export function printFacts(
         clock: payload.clock,
         badges: options.badges ? payload.badges : [],
         serial: payload.serial,
-        bib: payload.serial.slice(-4),
         polyline: payload.polyline,
         raceName: payload.race_name,
         raceDistance: payload.race_distance,

@@ -323,6 +323,11 @@ function foot(facts: PrintFacts, f: Frame, pass: Pass): string {
     const tear = pass.bottom - (f.story ? 260 : 200);
     const right = CARD_WIDTH - pass.pad;
     const caption = f.story ? 20 : 16;
+    const captionY = tear + (f.story ? 205 : 170);
+    const captionFont = { tracking: 3 };
+    const paceCaption = 'PACE, KM BY KM';
+    const placeRoom =
+        right - pass.pad - measure(paceCaption, caption, captionFont) - 40;
 
     const svg =
         circle(pass.x, tear, 26, { fill: SKY_DEEP }) +
@@ -344,16 +349,7 @@ function foot(facts: PrintFacts, f: Frame, pass: Pass): string {
             f.story ? 120 : 90,
             INK,
         ) +
-        text(
-            'PACE, KM BY KM',
-            pass.pad,
-            tear + (f.story ? 205 : 170),
-            caption,
-            INK_3,
-            {
-                tracking: 3,
-            },
-        ) +
+        text(paceCaption, pass.pad, captionY, caption, INK_3, captionFont) +
         badgesLine(
             facts,
             right,
@@ -364,12 +360,12 @@ function foot(facts: PrintFacts, f: Frame, pass: Pass): string {
             'end',
         ) +
         text(
-            placeLine(facts, [], caption, f.story ? 300 : 340),
+            placeLine(facts, [], caption, placeRoom, captionFont.tracking),
             right,
-            tear + (f.story ? 205 : 170),
+            captionY,
             caption,
             INK_3,
-            { tracking: 3, anchor: 'end' },
+            { ...captionFont, anchor: 'end' },
         )
     );
 }

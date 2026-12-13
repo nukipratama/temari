@@ -14,10 +14,6 @@ describe('print facts', () => {
         expect(facts({ rarity: 'rare' }).rarityLabel).toBe('Rare');
     });
 
-    it('prints the serial in the bib slot, since no bib is recorded', () => {
-        expect(facts().bib).toBe('0418');
-    });
-
     it('withholds a fact whose chip is off, and keeps the rest', () => {
         const off = facts(
             { flavor: 'Held the line.' },

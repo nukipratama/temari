@@ -374,16 +374,23 @@ function foot(facts: PrintFacts, f: Frame, plate: Plate): string {
         INK,
     );
     const size = f.story ? 22 : 18;
+    const tracking = 3;
 
     return (
         mark.svg +
         text(
-            placeLine(facts, [], size, plate.innerWidth - mark.width - 60),
+            placeLine(
+                facts,
+                [],
+                size,
+                plate.innerWidth - mark.width - 60,
+                tracking,
+            ),
             plate.inner + plate.innerWidth,
             bottom - (f.story ? 42 : 32),
             size,
             INK_3,
-            { tracking: 3, anchor: 'end' },
+            { tracking, anchor: 'end' },
         )
     );
 }

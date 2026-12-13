@@ -147,11 +147,7 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
 
     const ink = facts.level >= 4 ? facts.rarityHex : SKY_DEEP;
 
-    return (
-        svg +
-        drawRoute(route, ink, f.story ? 13 : 11, { startFill: ink }) +
-        record
-    );
+    return svg + drawRoute(route, ink, f.story ? 13 : 11) + record;
 }
 
 function stamp(cx: number, cy: number, scale: number): string {

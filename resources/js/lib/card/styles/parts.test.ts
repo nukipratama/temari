@@ -76,6 +76,10 @@ describe('card parts', () => {
             'SENAYAN · TMR-0418 · 29°C · WIND 8 KM/H',
         );
         expect(placeLine(facts(), ['TMR-0418'], 20, 200)).toBe('SENAYAN');
+        expect(placeLine(facts(), [], 20, 400)).toBe(
+            'SENAYAN · 29°C · WIND 8 KM/H',
+        );
+        expect(placeLine(facts(), [], 20, 400, 3)).toBe('SENAYAN');
         expect(badgesLine(facts(), 0, 0, 20, 5000, '#000')).toContain(
             'HEAT TAMER',
         );

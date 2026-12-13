@@ -125,6 +125,7 @@ describe('ticket', () => {
     });
 
     it('prints the weather on the stub only when the chip is on', () => {
+        expect(render()).toContain('29°C');
         expect(render({}, 'feed')).toContain('29°C');
         expect(
             render({}, 'feed', { ...ALL_FACTS, weather: false }),

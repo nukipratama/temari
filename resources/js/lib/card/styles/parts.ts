@@ -114,7 +114,6 @@ export function rarityTag(
     x: number,
     y: number,
     size: number,
-    anchor: 'start' | 'end' = 'end',
 ): string {
     if (facts.level < 2) return '';
 
@@ -124,7 +123,7 @@ export function rarityTag(
         y,
         size,
         facts.rarityInk,
-        { weight: 700, tracking: 3, anchor },
+        { weight: 700, tracking: 3, anchor: 'end' },
     );
 }
 
@@ -161,11 +160,12 @@ export function placeLine(
     extra: string[],
     size: number,
     width: number,
+    tracking = 2,
 ): string {
     const parts = [facts.placeShort, ...extra];
     if (facts.weather !== null) parts.push(facts.weather.toUpperCase());
 
-    return joinWithin(parts, ' · ', size, width, { tracking: 2 });
+    return joinWithin(parts, ' · ', size, width, { tracking });
 }
 
 export interface Route {
@@ -197,7 +197,7 @@ export function drawRoute(
     route: Route,
     colour: string,
     width: number,
-    options: { casing?: string; startFill?: string } = {},
+    options: { casing?: string } = {},
 ): string {
     let svg = '';
     if (options.casing !== undefined) {
@@ -208,7 +208,7 @@ export function drawRoute(
     }
     svg += path(route.d, { stroke: colour, strokeWidth: width });
     svg += circle(route.start[0], route.start[1], width * 1.1, {
-        fill: options.startFill ?? colour,
+        fill: colour,
     });
     svg += circle(route.end[0], route.end[1], width * 1.5, {
         stroke: colour,
