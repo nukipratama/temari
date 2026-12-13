@@ -537,41 +537,6 @@ export function closedLoop(
     return polylinePath(points, true);
 }
 
-/** Evenly spaced picks along a point list, for km ticks and split dots. */
-export function along(points: Point[], count: number): Point[] {
-    if (points.length === 0 || count < 1) return [];
-
-    const picked: Point[] = [];
-    for (let i = 1; i <= count; i++) {
-        const point =
-            points[Math.round((points.length - 1) * (i / (count + 1)))];
-        if (point !== undefined) picked.push(point);
-    }
-
-    return picked;
-}
-
-/**
- * Whether a projected trace ends where it started, within a loose fraction of
- * the box diagonal — a loop run rather than an out-and-back.
- */
-export function isClosedLoop(
-    points: Point[],
-    width: number,
-    height: number,
-): boolean {
-    const first = points[0];
-    const last = points.at(-1);
-    if (points.length < 2 || first === undefined || last === undefined) {
-        return false;
-    }
-
-    return (
-        Math.hypot(last[0] - first[0], last[1] - first[1]) <=
-        Math.hypot(width, height) * 0.03
-    );
-}
-
 /**
  * A label/value list with the empty-valued entries dropped, so a ruled row
  * never divides its width by a cell it cannot fill.

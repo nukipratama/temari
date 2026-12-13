@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MARK_ARCS } from '@/components/TemariMark';
 import { DISPLAY, HORIZON } from '@/lib/card/palette';
 import {
-    along,
     circle,
     closedLoop,
     doc,
@@ -11,7 +10,6 @@ import {
     filledCells,
     fitSize,
     group,
-    isClosedLoop,
     joinWithin,
     line,
     lockup,
@@ -27,7 +25,6 @@ import {
     truncate,
     voiceLine,
     wrap,
-    type Point,
 } from '@/lib/card/svg';
 
 describe('svg primitives', () => {
@@ -195,14 +192,6 @@ describe('voice line', () => {
 });
 
 describe('geometry', () => {
-    const square: Point[] = [
-        [0, 0],
-        [10, 0],
-        [10, 10],
-        [0, 10],
-        [0, 0],
-    ];
-
     it('builds a path out of projected points, open or closed', () => {
         expect(
             polylinePath([
@@ -220,18 +209,6 @@ describe('geometry', () => {
             ),
         ).toBe('M0,0L1,2Z');
         expect(polylinePath([])).toBe('');
-    });
-
-    it('reads a trace that ends where it started as a loop', () => {
-        expect(isClosedLoop(square, 10, 10)).toBe(true);
-        expect(isClosedLoop(square.slice(0, 3), 10, 10)).toBe(false);
-        expect(isClosedLoop([[0, 0]], 10, 10)).toBe(false);
-    });
-
-    it('picks evenly along a trace for km ticks', () => {
-        expect(along(square, 2)).toHaveLength(2);
-        expect(along(square, 0)).toEqual([]);
-        expect(along([], 3)).toEqual([]);
     });
 
     it('draws the same landscape for the same seed', () => {

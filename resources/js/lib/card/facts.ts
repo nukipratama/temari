@@ -27,8 +27,6 @@ export interface PrintFacts {
     rarityLabel: string;
     /** 1 at common through 5 at legendary, the ladder every style escalates on. */
     level: number;
-    /** Thread-band accent density. */
-    bandCount: number;
     kind: string;
     km: string;
     distanceKm: number;
@@ -95,7 +93,6 @@ export function printFacts(
         raritySymbol: RARITY_SYMBOL[payload.rarity],
         rarityLabel: RARITY_LABELS[payload.rarity],
         level: rank + 1,
-        bandCount: rank + 1,
         kind: payload.kind,
         km: payload.km,
         distanceKm: payload.distance_km,
