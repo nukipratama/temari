@@ -193,6 +193,14 @@ export function routeIn(
     return { d: polylinePath(points), start, end };
 }
 
+/** Room kept between the rarity word's baseline and anything set under it. */
+export const TAG_CLEAR = 12;
+
+/** How far a drawn route reaches past its own points: the end ring's radius plus half its stroke. */
+export function routeReach(width: number): number {
+    return width * 1.85;
+}
+
 export function drawRoute(
     route: Route,
     colour: string,

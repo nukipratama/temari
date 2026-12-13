@@ -51,13 +51,15 @@ Three styles ship and the athlete picks; none is suggested as a default.
 | Style | Composition | PR | No route | Rarity escalates by |
 |---|---|---|---|---|
 | Broadsheet | Lime block: a full-bleed brand-lime field over a cream foot, the route in ink on the field, one huge Fraunces-italic figure straddling the fold, a mono stat row under it | Finish time becomes the hero; an ink "new best" stamp on the field | A dashed frame marked "no GPS" | The rarity word from uncommon; the route in the rarity colour between rarity edge bars on the field from epic; a rarity wash over the foot at legendary |
-| Ticket | Boarding pass: a high-contrast cream pass on the dark mat, an ink band carrying the lockup, a mono hero, the route in a window, a tear-off foot whose barcode is the run's pace profile, km by km | A citrus "record pass" band | The window cancelled with a hatch and an ink "no route" band | A rarity bar under the band that thickens tier by tier from uncommon; the band itself in the rarity colour from epic; a rarity border round the whole pass at legendary |
+| Ticket | Boarding pass: a high-contrast cream pass on the dark mat, an ink band carrying the lockup, a mono hero, the route in a window, a tear-off foot whose barcode is the run's pace profile, km by km | A citrus "record pass" band | The window cancelled with a hatch and an ink "no route" band | A rarity bar under the band from uncommon, thicker at rare; from epic the band itself in the rarity colour, which replaces the bar (a PR's citrus band keeps it); a rarity border round the whole pass at legendary |
 | Topo plate | Relief plate: a cream plate whose map is a lime-tinted hypsometric relief under the route, three big mono figures, a lockup foot | A round "new best" survey stamp | A flat survey grid with no relief, labelled `UNSURVEYED` | A rarity border from uncommon, heavier from rare; the relief tinted in the rarity hue from epic; a round certified stamp at legendary |
 
 Form follows the run. [RunForm](../../app/Services/Run/Story/Card/RunForm.php) resolves to race
 (Strava `workout_type` 1), then PR, then long, then no-GPS, then easy. A race heads every style
 with its name and makes the finish time the hero, so the stat row spends its time cell on distance.
-The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
+Where the rarity word sits beside the route (the broadsheet's field, the ticket's feed card), the
+route box starts below the word by the end ring's reach, so a route ending in that corner never
+touches it. The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
 style's placeholder whatever its form. Weather, when its chip is on, rides in each style's foot
 beside the place. No style prints a race's splits.
 

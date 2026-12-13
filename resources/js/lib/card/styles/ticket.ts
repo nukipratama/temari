@@ -24,7 +24,9 @@ import {
     placeLine,
     rarityTag,
     routeIn,
+    routeReach,
     statRow,
+    TAG_CLEAR,
     type Frame,
 } from '@/lib/card/styles/parts';
 import {
@@ -42,6 +44,8 @@ import {
 } from '@/lib/card/svg';
 import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
 
+const FEED_ROUTE = 7;
+
 interface Pass {
     x: number;
     width: number;
@@ -57,9 +61,10 @@ interface Pass {
  * a tear-off foot whose barcode is the run's pace profile, km by km.
  *
  * A PR prints on a citrus "record pass" band. Rarity escalates through the
- * print: a rarity bar under the band that thickens tier by tier from
- * uncommon, the band itself in the rarity colour from epic, and a rarity
- * border round the whole pass at legendary.
+ * print: a rarity bar under the band, thicker at rare, from uncommon; from
+ * epic the band itself in the rarity colour, which replaces the bar except
+ * under a PR's citrus band; and a rarity border round the whole pass at
+ * legendary.
  */
 export function renderTicket(facts: PrintFacts, aspect: CardAspect): string {
     const f = frame(aspect);
@@ -102,7 +107,7 @@ function band(facts: PrintFacts, f: Frame, pass: Pass): string {
     const ink = fill === SKY ? CREAM : readableInk(fill);
     let svg = `<path d="M${x} ${top + 40}a40 40 0 0 1 40 -40h${width - 80}a40 40 0 0 1 40 40v${height - 40}h${-width}z" fill="${fill}"/>`;
 
-    if (facts.level >= 2) {
+    if (facts.level >= 2 && fill !== facts.rarityHex) {
         const bar = 4 + 2 * facts.level;
         svg += rect(x, top + height - bar, width, bar, {
             fill: facts.rarityHex,
@@ -215,7 +220,7 @@ function body(facts: PrintFacts, f: Frame, pass: Pass): string {
         svg +
         (f.story
             ? storyWindow(facts, pass, cellsY + 30)
-            : feedRoute(facts, pass, heroY - 15, cellsY + 40))
+            : feedRoute(facts, pass, heroY, cellsY + 40))
     );
 }
 
@@ -266,18 +271,23 @@ function storyWindow(facts: PrintFacts, pass: Pass, top: number): string {
 function feedRoute(
     facts: PrintFacts,
     pass: Pass,
-    routeTop: number,
+    heroY: number,
     cellsY: number,
 ): string {
     const width = 260;
-    const height = 220;
+    const bottom = heroY + 205;
+    const routeTop =
+        facts.level >= 2
+            ? Math.max(heroY - 15, heroY + TAG_CLEAR + routeReach(FEED_ROUTE))
+            : heroY - 15;
+    const height = bottom - routeTop;
     const left = pass.pad + 520;
     const route = routeIn(facts, left, routeTop, width, height);
 
     return (
         (route === null
             ? cancelled(left, routeTop, width, height)
-            : drawRoute(route, INK, 7, { casing: HORIZON })) +
+            : drawRoute(route, INK, FEED_ROUTE, { casing: HORIZON })) +
         statRow(
             heroCells(facts),
             pass.pad,

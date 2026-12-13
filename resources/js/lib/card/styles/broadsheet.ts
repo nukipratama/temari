@@ -19,7 +19,9 @@ import {
     placeLine,
     rarityTag,
     routeIn,
+    routeReach,
     statRow,
+    TAG_CLEAR,
     type Frame,
 } from '@/lib/card/styles/parts';
 import {
@@ -80,7 +82,7 @@ export function renderBroadsheet(
 }
 
 function heading(facts: PrintFacts, f: Frame): string {
-    const y = f.top + 40;
+    const y = tagBaseline(f) - 48;
     const size = f.story ? 32 : 28;
     const dateSize = f.story ? 28 : 24;
     const font = { weight: 700, tracking: 4 };
@@ -104,7 +106,7 @@ function heading(facts: PrintFacts, f: Frame): string {
             ...dateFont,
             anchor: 'end',
         }) +
-        rarityTag(facts, CARD_WIDTH - MARGIN, y + 48, dateSize)
+        rarityTag(facts, CARD_WIDTH - MARGIN, tagBaseline(f), dateSize)
     );
 }
 
@@ -113,9 +115,11 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
     let svg = '';
     let top = f.top + (f.story ? 90 : 70);
     const bottom = f.story ? f.top + 500 : f.top + 350;
+    const tagged = facts.level >= 2;
+    const routeWidth = f.story ? 13 : 11;
 
     if (facts.flavor !== null) {
-        if (facts.level >= 2) top = Math.max(top, f.top + 100);
+        if (tagged) top = Math.max(top, tagBaseline(f) + TAG_CLEAR);
         const voice = voiceLine(
             facts.flavor,
             MARGIN,
@@ -127,6 +131,12 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
         );
         svg += voice.svg;
         top += voice.height + (f.story ? 30 : 16);
+    }
+    if (tagged) {
+        top = Math.max(
+            top,
+            tagBaseline(f) + TAG_CLEAR + routeReach(routeWidth),
+        );
     }
 
     const inset = f.story ? MARGIN + 60 : MARGIN + 160;
@@ -148,7 +158,11 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
 
     const ink = facts.level >= 4 ? facts.rarityHex : SKY_DEEP;
 
-    return svg + drawRoute(route, ink, f.story ? 13 : 11) + record;
+    return svg + drawRoute(route, ink, routeWidth) + record;
+}
+
+function tagBaseline(f: Frame): number {
+    return f.top + 88;
 }
 
 function stamp(cx: number, cy: number, scale: number): string {

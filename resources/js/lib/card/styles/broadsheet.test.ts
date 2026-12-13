@@ -1,3 +1,4 @@
+import polylineCodec from '@mapbox/polyline';
 import { describe, expect, it } from 'vitest';
 
 import type { RunForm } from '@/lib/card/types';
@@ -6,6 +7,7 @@ import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
 import { HORIZON, RARITY_INK_HEX } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
+import { routeReach, TAG_CLEAR } from '@/lib/card/styles/parts';
 import {
     ALL_FACTS,
     CARD_ASPECTS,
@@ -18,6 +20,31 @@ import { makeCardFacts } from '@/test/cardFacts';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 const FLAVOR = 'Held the line.';
+
+/** A route that runs the full height of whatever box it is fitted to, so its top point sits on the box top. */
+const TALL_ROUTE = polylineCodec.encode([
+    [0, 0],
+    [0.01, 0.0001],
+]);
+
+function routeTop(svg: string, strokeWidth: number): number {
+    const d =
+        new RegExp(
+            `<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="${strokeWidth}"`,
+        ).exec(svg)?.[1] ?? '';
+
+    return Math.min(
+        ...[...d.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1])),
+    );
+}
+
+function tagBaseline(svg: string, word: string): number {
+    return Number(
+        new RegExp(`<text x="[\\d.]+" y="([\\d.]+)"[^>]*>[^<]*${word}<`).exec(
+            svg,
+        )?.[1],
+    );
+}
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
@@ -139,6 +166,24 @@ describe('broadsheet', () => {
         expect(epic).not.toContain(wash);
         expect(render({ rarity: 'legendary' })).toContain(wash);
     });
+
+    it.each(
+        (['rare', 'epic', 'legendary'] as const).flatMap((rarity) =>
+            CARD_ASPECTS.map((aspect) => [rarity, aspect] as const),
+        ),
+    )(
+        'keeps the route clear of the %s rarity word on the %s card',
+        (rarity, aspect) => {
+            const width = aspect === 'story' ? 13 : 11;
+            const svg = render({ rarity, polyline: TALL_ROUTE }, aspect);
+
+            expect(
+                routeTop(svg, width) - routeReach(width),
+            ).toBeGreaterThanOrEqual(
+                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
+            );
+        },
+    );
 
     it('prints the badges on the story card and the weather in the foot', () => {
         expect(render({ badges: ['Heat Tamer'] })).toContain('HEAT TAMER');
