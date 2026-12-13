@@ -46,7 +46,7 @@ final readonly class CurrentWeekKm
     }
 
     /**
-     * @return array{sessions: Collection<int, PlannedSession>, phase: PlanPhase, multiplier: float, baseline: array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}, paces: array{easy: int, marathon: int, threshold: int, interval: int}|null, easy_slow_end_sec_per_km: int|null, briefing: BriefingContext, race: RaceGoal|null, race_distance_m: float|null, primary_easy_date: string|null, today_session: PlannedSession|null, adaptation: PlanAdaptation|null, clamp: array{session_type: SessionType, segments: list<SessionSegment>, core_km: float, note: string, quality_dose?: array{hard_minutes: int, original_hard_minutes: int, pace_band: string, pace_sec_per_km: int|null}|null}|null, scale_by_date: array<string, float>, activity_by_date: array<string, array{km: float, meters: float, runs: list<array{id: int, km: float, seconds: int|null, started_at: string, avg_hr: int|null}>}>, statuses: array<string, PlannedSessionStatus>, fallback_verdicts: array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool}>, km_by_date: array<string, float>, type_by_date: array<string, SessionType>, total_km: float, eased_from_total_km: float|null}|null
+     * @return array{sessions: Collection<int, PlannedSession>, phase: PlanPhase, multiplier: float, baseline: array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}, paces: array{easy: int, marathon: int, threshold: int, interval: int}|null, easy_slow_end_sec_per_km: int|null, briefing: BriefingContext, race: RaceGoal|null, race_distance_m: float|null, easy_days: int, today_session: PlannedSession|null, adaptation: PlanAdaptation|null, clamp: array{session_type: SessionType, segments: list<SessionSegment>, core_km: float, note: string, quality_dose?: array{hard_minutes: int, original_hard_minutes: int, pace_band: string, pace_sec_per_km: int|null}|null}|null, scale_by_date: array<string, float>, activity_by_date: array<string, array{km: float, meters: float, runs: list<array{id: int, km: float, seconds: int|null, started_at: string, avg_hr: int|null}>}>, statuses: array<string, PlannedSessionStatus>, fallback_verdicts: array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool}>, km_by_date: array<string, float>, type_by_date: array<string, SessionType>, total_km: float, eased_from_total_km: float|null}|null
      */
     public function forUser(User $user, Carbon $today): ?array
     {
@@ -83,13 +83,13 @@ final readonly class CurrentWeekKm
         $ceiling = ReadinessCeiling::from($briefingContext->readinessCeiling);
         $race = ($this->activeRace)($user->id);
         $raceDistanceM = $race instanceof RaceGoal ? (float) $race->distance_m : null;
-        $primaryEasyDate = PlanRenderer::primaryEasyDate($currentWeekSessions);
+        $easyDays = PlanRenderer::easyDayCount($currentWeekSessions);
 
         $plannedKmByDate = [];
         foreach ($currentWeekSessions as $s) {
             $effective = EffectiveSession::of($s, SegmentGenerator::coreKmFor(
                 $s->session_type,
-                $s->date->toDateString() === $primaryEasyDate,
+                $easyDays,
                 $baselineData['long_run_km'],
                 $currentWeekMultiplier,
                 $baselineData['long_run_cap_km'],
@@ -97,6 +97,7 @@ final readonly class CurrentWeekKm
                 $baselineData['long_run_progression_cap_km'],
                 $s->fall_off_tilt,
                 $s->prescription_race_context,
+                $baselineData['easy_floor_km'],
             ));
             $plannedKmByDate[$s->date->toDateString()] = $effective->coreKm;
         }
@@ -151,7 +152,8 @@ final readonly class CurrentWeekKm
             $currentWeekMultiplier,
             $baselineData['long_run_cap_km'],
             $baselineData['long_run_progression_cap_km'],
-            $primaryEasyDate,
+            $easyDays,
+            $baselineData['easy_floor_km'],
             $todaySession,
             $clamp,
         );
@@ -169,7 +171,7 @@ final readonly class CurrentWeekKm
                 $clamp,
                 $weekProjection['scale_by_date'][$date] ?? 1.0,
                 $raceDistanceM,
-                $date === $primaryEasyDate,
+                $easyDays,
                 $baselineData['long_run_km'],
                 $currentWeekMultiplier,
                 $baselineData['long_run_cap_km'],
@@ -177,6 +179,7 @@ final readonly class CurrentWeekKm
                 null,
                 $baselineData['long_run_progression_cap_km'],
                 $s->date->isSameDay($today) ? $briefingContext->readinessAssessment : null,
+                $baselineData['easy_floor_km'],
             );
             $kmByDate[$date] = $shown['distance_km'];
             $typeByDate[$date] = $shown['session_type'];
@@ -203,7 +206,7 @@ final readonly class CurrentWeekKm
             'briefing' => $briefingContext,
             'race' => $race,
             'race_distance_m' => $raceDistanceM,
-            'primary_easy_date' => $primaryEasyDate,
+            'easy_days' => $easyDays,
             'today_session' => $todaySession,
             'adaptation' => $adaptation,
             'clamp' => $clamp,

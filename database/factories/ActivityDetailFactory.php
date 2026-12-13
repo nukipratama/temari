@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ActivityDetailFactory extends Factory
 {
+    private const int DEFAULT_SEC_PER_KM = 360;
+
     /**
      * @return array<string, mixed>
      */
@@ -21,8 +23,11 @@ class ActivityDetailFactory extends Factory
         // Elapsed matches moving by default: pace and every displayed duration
         // read elapsed, so a random gap between the two made a fixture's own
         // pace assertions depend on the seed. A test that cares about stoppage
-        // time sets both explicitly.
-        $movingTime = fake()->numberBetween(1800, 4200);
+        // time sets both explicitly. Both follow the distance at a fixed pace,
+        // so an overridden distance keeps a plausible pace.
+        $movingTime = static fn (array $attributes): int => is_numeric($attributes['distance'] ?? null) && $attributes['distance'] > 0
+            ? (int) round($attributes['distance'] / 1000 * self::DEFAULT_SEC_PER_KM)
+            : fake()->numberBetween(1800, 4200);
 
         return [
             'activity_id' => Activity::factory(),
@@ -30,7 +35,7 @@ class ActivityDetailFactory extends Factory
             'start_date_local' => fake()->dateTimeBetween('-3 months', 'now'),
             'distance' => fake()->randomFloat(1, 3000, 12000),
             'moving_time' => $movingTime,
-            'elapsed_time' => $movingTime,
+            'elapsed_time' => static fn (array $attributes): mixed => $attributes['moving_time'],
             'average_speed' => fake()->randomFloat(2, 2.4, 3.4),
             'total_elevation_gain' => fake()->randomFloat(1, 0, 100),
             'has_heartrate' => true,

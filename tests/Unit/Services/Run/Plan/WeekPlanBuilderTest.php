@@ -493,7 +493,7 @@ it('keeps a Base week under a fifth of its volume at threshold or faster', funct
     $weekKm = 0.0;
     $hardKm = 0.0;
     foreach ($rows as $row) {
-        foreach (SegmentGenerator::generate($row['session_type'], PlanPhase::Base, 10_000.0, false, 9.1, 1.0, INF, WEEK_PACES) as $segment) {
+        foreach (SegmentGenerator::generate($row['session_type'], PlanPhase::Base, 10_000.0, 1, 9.1, 1.0, INF, WEEK_PACES) as $segment) {
             $weekKm += $segment->km ?? 0.0;
             if (in_array($segment->paceLabel, [PaceBand::Threshold, PaceBand::Interval], true)) {
                 $hardKm += $segment->km ?? 0.0;

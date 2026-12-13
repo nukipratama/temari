@@ -147,9 +147,9 @@ it('reports the whole interval repetitions actually offered and falls back when 
     }
 });
 
-it('EasyOnly scales a long day down to a shorter easy run, sized Medium like the week\'s primary Easy day', function (): void {
+it('EasyOnly scales a long day down to a shorter easy run, sized Medium like a week\'s only Easy day', function (): void {
     $clamp = nonNull(applyClamp(SessionType::Long, ReadinessCeiling::EasyOnly));
-    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, true, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
+    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
 
     expect($clamp['session_type'])->toBe(SessionType::Easy)
         ->and($clamp['segments'])->toEqual($expectedSegments);
@@ -174,7 +174,7 @@ it('never turns a progression-capped Long into a longer Easy run', function (): 
 
 it('EasyOnly scales quality work down to a short easy run', function (): void {
     $clamp = nonNull(applyClamp(SessionType::Interval, ReadinessCeiling::EasyOnly));
-    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, false, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
+    $expectedSegments = SegmentGenerator::easyBlock(SegmentGenerator::coreKmFor(SessionType::Interval, 0, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF), CLAMP_PACES);
 
     expect($clamp['session_type'])->toBe(SessionType::Easy)
         ->and($clamp['segments'])->toEqual($expectedSegments);

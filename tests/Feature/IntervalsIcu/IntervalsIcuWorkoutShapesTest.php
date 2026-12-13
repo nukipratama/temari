@@ -42,7 +42,7 @@ function shownDay(SessionType $type, PlanPhase $phase, ?float $raceDistanceM, ?a
         'race_distance_m' => $type === SessionType::Race ? $raceDistanceM : null,
     ]);
 
-    return PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], $raceDistanceM, false, 16.0, 1.0, INF, $paces, PlannedSessionStatus::Planned, null, null, $type === SessionType::Race ? 3_600 : null, easySlowEndSecPerKm: $paces === null ? null : 452);
+    return PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], $raceDistanceM, 1, 16.0, 1.0, INF, $paces, PlannedSessionStatus::Planned, null, null, $type === SessionType::Race ? 3_600 : null, easySlowEndSecPerKm: $paces === null ? null : 452);
 }
 
 /** @return iterable<string, array{SessionType, PlanPhase, float|null}> */

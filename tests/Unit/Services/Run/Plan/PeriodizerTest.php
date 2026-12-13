@@ -184,7 +184,7 @@ it('generates a self-scaled cycle with its season and decision, then regenerates
     $plannedSessionInserts = array_filter($queries, fn (string $sql): bool => str_starts_with(strtolower($sql), 'insert into `planned_sessions`'));
     expect(PlannedSession::query()->where('user_id', $user->id)->count())->toBe(Periodizer::HORIZON_WEEKS * 7)
         ->and($plannedSessionInserts)->toHaveCount(1)
-        ->and(count($queries))->toBeLessThanOrEqual(27)
+        ->and(count($queries))->toBeLessThanOrEqual(29)
         ->and(PlanAdaptation::query()->where('user_id', $user->id)->count())->toBe(1);
 
     $before = PlanAdaptation::query()->where('user_id', $user->id)->firstOrFail();

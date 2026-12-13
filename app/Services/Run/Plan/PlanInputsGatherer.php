@@ -121,6 +121,7 @@ final readonly class PlanInputsGatherer
             longRunBaselineKm: $baseline['long_run_km'],
             longRunCapKm: $baseline['long_run_cap_km'],
             longRunProgressionCapKm: $baseline['long_run_progression_cap_km'],
+            easyFloorKm: $baseline['easy_floor_km'],
             recentPrescriptions: $this->recentPrescriptions($user, $today),
             fixedSessions: $fixedSessions,
             actualSessions: $actualSessions,
@@ -284,7 +285,7 @@ final readonly class PlanInputsGatherer
     }
 
     /**
-     * @param array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, ...} $baseline
+     * @param array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, easy_floor_km: float|null, ...} $baseline
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @return array{
      *     pinned: array<string, true>,
@@ -305,6 +306,12 @@ final readonly class PlanInputsGatherer
                 ->orWhere('date', '<', $today->toDateString()))
             ->orderBy('date')
             ->get(['date', 'pinned', 'skipped', 'status', 'session_type', 'prescribed_hard_minutes', 'prescribed_pace_band', 'prescribed_pace_sec_per_km', 'phase', 'volume_multiplier', 'race_distance_m', 'clamped_km', 'eased_pace_sec_per_km', 'readiness_assessment', 'prescription_race_context', 'intent_evidence', 'fall_off_tilt']);
+        $easyDaysByWeek = PlannedSession::query()
+            ->where('user_id', $user->id)
+            ->whereBetween('date', [$weekStart->toDateString(), $to->toDateString()])
+            ->where('session_type', SessionType::Easy)
+            ->get(['date'])
+            ->countBy(static fn (PlannedSession $session): string => $session->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
 
         $pinned = [];
         $settled = [];
@@ -336,7 +343,7 @@ final readonly class PlanInputsGatherer
                     $fixed[$date]['hard_minutes'] = null;
                 }
                 if ($row->status === PlannedSessionStatus::Planned && $paces !== null) {
-                    $km = SegmentGenerator::coreKmFor($row->session_type, false, $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, $row->prescription_race_context);
+                    $km = SegmentGenerator::coreKmFor($row->session_type, $easyDaysByWeek->get($row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), 0), $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, $row->prescription_race_context, $baseline['easy_floor_km']);
                     $km = $row->clamped_km === null ? $km : min($km, (float) $row->clamped_km);
                     $prescription = new IntensityPrescription($row->prescribed_hard_minutes ?? 0, $row->prescribed_pace_band, $row->prescribed_pace_sec_per_km ?? ($row->prescribed_pace_band === null ? null : $paces[$row->prescribed_pace_band->value]), null, $row->prescription_race_context);
                     $segments = SegmentGenerator::forPrescription($row->session_type, $row->phase, $km, $paces, $prescription);
@@ -392,7 +399,7 @@ final readonly class PlanInputsGatherer
      * The longer of the longest run of the last 30 days and the longest long
      * run this season has prescribed before today, sized as the plan sizes it.
      *
-     * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, ...}  $baseline
+     * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, easy_floor_km: float|null, ...}  $baseline
      */
     private function longestRunSoFarKm(User $user, Carbon $today, Carbon $seasonStart, array $baseline): float
     {
@@ -402,7 +409,7 @@ final readonly class PlanInputsGatherer
             ->whereBetween('date', [$seasonStart->toDateString(), $today->copy()->subDay()->toDateString()])
             ->where('session_type', SessionType::Long)
             ->get(['volume_multiplier', 'fall_off_tilt'])
-            ->map(static fn (PlannedSession $session): float => SegmentGenerator::coreKmFor(SessionType::Long, false, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt))
+            ->map(static fn (PlannedSession $session): float => SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt, easyFloorKm: $baseline['easy_floor_km']))
             ->max();
 
         return max($actualKm, (float) ($prescribedKm ?? 0.0));

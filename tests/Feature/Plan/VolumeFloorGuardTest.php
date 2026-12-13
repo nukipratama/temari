@@ -253,7 +253,7 @@ function storedLongRunsKm(User $user): array
 {
     $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get();
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
-    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km']);
+    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
 
     return array_values(array_map(
         fn (PlannedSession $s): float => $kmByDate[$s->date->toDateString()],
@@ -283,7 +283,7 @@ function storedBlockWeeksKm(User $user, Season $season): array
     );
     $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get();
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
-    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km']);
+    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
 
     $kmByWeek = [];
     foreach ($sessions as $session) {

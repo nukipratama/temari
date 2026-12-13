@@ -30,7 +30,7 @@ class ResolveTrailingWeeksAction
     public function __invoke(int $userId, string $asOfDate, int $weeks): Collection
     {
         if ($weeks > self::MAX_WEEKS) {
-            return $this->fetch($userId, $asOfDate, $weeks);
+            return $this->memo[$userId.'|'.$asOfDate.'|'.$weeks] ??= $this->fetch($userId, $asOfDate, $weeks);
         }
 
         return $this->week($userId, $asOfDate)

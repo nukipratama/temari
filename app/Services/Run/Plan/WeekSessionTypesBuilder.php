@@ -57,7 +57,8 @@ final readonly class WeekSessionTypesBuilder
         $longRunKm = $baselineData['long_run_km'];
         $longRunCapKm = $baselineData['long_run_cap_km'];
         $longRunProgressionCapKm = $baselineData['long_run_progression_cap_km'];
-        $primaryEasyDate = PlanRenderer::primaryEasyDate($week);
+        $easyDays = PlanRenderer::easyDayCount($week);
+        $easyFloorKm = $baselineData['easy_floor_km'];
 
         return array_values($week
             ->reject(fn (PlannedSession $s): bool => $s->session_type === SessionType::Rest)
@@ -65,7 +66,7 @@ final readonly class WeekSessionTypesBuilder
             ->map(fn (PlannedSession $s): array => [
                 'weekday' => strtolower($s->date->format('D')),
                 'session_type' => $s->session_type->value,
-                'distance_km' => $this->distanceKm($s, $primaryEasyDate, $longRunKm, $longRunCapKm, $longRunProgressionCapKm, $multiplier, $paces, $activeRaceDistanceM),
+                'distance_km' => $this->distanceKm($s, $easyDays, $easyFloorKm, $longRunKm, $longRunCapKm, $longRunProgressionCapKm, $multiplier, $paces, $activeRaceDistanceM),
                 'is_today' => $s->date->isSameDay($today),
             ])
             ->all());
@@ -76,7 +77,8 @@ final readonly class WeekSessionTypesBuilder
      */
     private function distanceKm(
         PlannedSession $session,
-        ?string $primaryEasyDate,
+        int $easyDays,
+        ?float $easyFloorKm,
         float $longRunKm,
         float $longRunCapKm,
         float $longRunProgressionCapKm,
@@ -84,32 +86,33 @@ final readonly class WeekSessionTypesBuilder
         ?array $paces,
         ?float $activeRaceDistanceM,
     ): float {
-        $isPrimaryEasy = $session->date->toDateString() === $primaryEasyDate;
         $raceDistanceM = $session->race_distance_m === null ? $activeRaceDistanceM : (float) $session->race_distance_m;
 
         $segments = SegmentGenerator::generate(
             $session->session_type,
             $session->phase,
             $raceDistanceM,
-            $isPrimaryEasy,
+            $easyDays,
             $longRunKm,
             $multiplier,
             $longRunCapKm,
             $paces,
             longRunProgressionCapKm: $longRunProgressionCapKm,
             fallOffTilt: $session->fall_off_tilt,
+            easyFloorKm: $easyFloorKm,
         );
 
         return PlanRenderer::sessionDistanceKm(
             $segments,
             $session->session_type,
-            $isPrimaryEasy,
+            $easyDays,
             $longRunKm,
             $multiplier,
             $longRunCapKm,
             $raceDistanceM,
             longRunProgressionCapKm: $longRunProgressionCapKm,
             fallOffTilt: $session->fall_off_tilt,
+            easyFloorKm: $easyFloorKm,
         );
     }
 }

@@ -9,6 +9,7 @@ use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\User;
 use App\Services\Run\Plan\CurrentWeekVolumeProjector;
+use App\Services\Run\Plan\PlanRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
@@ -35,6 +36,7 @@ it('keeps the activity read when the current week has no sessions', function ():
         1.0,
         INF,
         INF,
+        0,
         null,
         null,
         null,
@@ -87,7 +89,8 @@ it('reduces future easy volume for earlier surplus while preserving pinned and k
         1.0,
         INF,
         INF,
-        $weekStart->toDateString(),
+        PlanRenderer::easyDayCount($sessions),
+        null,
         $todaySession,
         null,
     );
@@ -138,7 +141,8 @@ it('keeps trimming an easy day once it becomes today', function (bool $pinned, b
         1.0,
         INF,
         INF,
-        $weekStart->toDateString(),
+        PlanRenderer::easyDayCount($sessions),
+        null,
         $todaySession,
         null,
     )['scale_by_date'];

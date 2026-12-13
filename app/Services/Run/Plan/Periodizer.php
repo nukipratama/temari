@@ -368,18 +368,19 @@ final readonly class Periodizer
      */
     private static function plannedKmByDate(array $rows, float $multiplier, PlanInputs $inputs): array
     {
-        $firstEasy = array_find_key($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy);
+        $easyDays = count(array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy));
         $kmByDate = [];
         foreach ($rows as $date => $row) {
             $kmByDate[$date] = SegmentGenerator::coreKmFor(
                 $row['session_type'],
-                $date === $firstEasy,
+                $easyDays,
                 $inputs->longRunBaselineKm,
                 $multiplier,
                 $inputs->longRunCapKm,
                 $inputs->raceDistanceM,
                 $inputs->longRunProgressionCapKm,
                 $row['fall_off_tilt'] ?? null,
+                easyFloorKm: $inputs->easyFloorKm,
             );
         }
 

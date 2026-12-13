@@ -76,6 +76,10 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | Monotony and strain describe a week; neither deloads it nor caps readiness | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php), [Readiness.php](app/Services/Run/Metrics/Readiness.php) | evidence-supported | [[#Foster1998]], [[#JonesCM2017]] |
 | A return after a gap is handled once, by the missed-week adaptation and the ramp, never as a separate strain deload | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php) | evidence-supported | [[#Frandsen2025]], [[#Impellizzeri2020]] |
 | No generated running session exceeds 110% of the longest run in the prior 30 days; with none, the cap is the cold-start long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | evidence-supported | [[#Frandsen2025]] |
+| An easy day runs at least 30 minutes at the athlete's easy pace, deload and taper included, and only the 110% single-run cap may cut it | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Bosquet2007]], [[#Frandsen2025]] |
+| A week's easy days share its easy volume evenly rather than graded off the long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | [[#HigdonNovice5K]], [[#HansonsMarathonMethod]] |
+| The long run is at least 1.25&times; the easy floor | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | none |
+| A return from a break steps the weekly anchor back to the established level, from a start the break's length picks, climbing only after a followed week | [SeasonService.php](app/Services/Run/Plan/SeasonService.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Daniels2022]] |
 | A race block holding its increases averages its training weeks at the volume floor, each within 10% of it | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Gabbett2016]], [[#Impellizzeri2020]] |
 | A goal-less season's four-week cycle averages its frozen anchor, unless a long-run cap binds | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Doherty2020]], [[#Coyle1984]], [[#MujikaPadilla2000a]] |
 | Following the prescription never lowers the anchor; only running well short of it re-anchors mid-season or at rollover | [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | heuristic | [[#Coyle1984]], [[#MujikaPadilla2000a]], [[#MujikaPadilla2000b]] |
@@ -303,7 +307,16 @@ Pfitzinger P, Douglas S. *Advanced Marathoning.* 3rd ed. Human Kinetics, 2019. B
 Pfitzinger P, Latter P. *Faster Road Racing: 5K to Half Marathon.* Human Kinetics, 2015. Book, no DOI. Race-pace repetitions and half-marathon-pace segments in the final mesocycles of 5K to half marathon schedules. Grade NONE · access NR.
 
 ### Daniels2022
-Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Grade NONE · access NR.
+Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Per a secondary summary, not checked against the book, its return-from-time-off table steps easy running in 3-week blocks at 33, 50, 70, 85 and 100% of the pre-break volume. Grade NONE · access NR.
+
+### Daniels2014
+Daniels J. *Daniels' Running Formula.* 3rd ed. Human Kinetics, 2014. Book, no DOI. Easy (E) running takes a minimum of about 30 minutes for most E runs. Its return-from-time-off guidance runs easy-only at about 50% then 75% of the pre-break volume after 6 to 28 days off, and in thirds at 33, 50 and 75% after up to eight weeks, the return lasting as long as the break. Read through secondary excerpts only; the table and page were not checked against the book. Grade NONE · access NR.
+
+### HigdonNovice5K
+Higdon H. *Novice 5K* training programme. Published training plan, no DOI. A low-volume plan whose non-long days are near-equal easy runs, with no graded fractions of the long run. Grade NONE · access FT.
+
+### HansonsMarathonMethod
+Humphrey L, Hanson K, Hanson K. *Hansons Marathon Method.* VeloPress. Book, no DOI. Its Beginner plan runs its easy days at near-equal distances rather than as fractions of the long run. Grade NONE · access NR.
 
 ### Sylta2014
 Sylta, Tønnessen & Seiler. *IJSPP* 2014;9:100–107. https://doi.org/10.1123/ijspp.2013-0298. Of 570 elite sessions, a continuous session with more than 15 minutes in zone 2/3 was classed as zone 2/3: a method choice, not a tested threshold. Grade XS · access NR.

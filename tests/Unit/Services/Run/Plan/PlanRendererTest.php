@@ -198,7 +198,7 @@ it('dayPayload generates segments fresh from the stored session when there is no
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -222,22 +222,22 @@ it('dayPayload leads today with the advised ease, the original session as contex
         'session_type' => SessionType::Long,
         'pinned' => false,
     ]);
-    $clampSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, false, 20.0, 1.0, INF, RENDERER_PACES);
+    $clampSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, 20.0, 1.0, INF, RENDERER_PACES);
     $clamp = [
         'session_type' => SessionType::Easy,
         'segments' => $clampSegments,
-        'core_km' => SegmentGenerator::coreKmFor(SessionType::Easy, false, 20.0, 1.0, INF),
+        'core_km' => SegmentGenerator::coreKmFor(SessionType::Easy, 1, 20.0, 1.0, INF),
         'note' => 'Clamped for low readiness.',
     ];
 
-    $payload = PlanRenderer::dayPayload($todaySession, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($todaySession, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('easy')
         ->and($payload['distance_km'])->toBe($clamp['core_km'])
         ->and($payload['segments'])->toBe(array_map(static fn (SessionSegment $seg): array => [...$seg->toArray(), 'pace_range' => null], $clampSegments))
         ->and($payload['eased_from'])->toBe([
             'session_type' => 'long',
-            'distance_km' => SegmentGenerator::coreKmFor(SessionType::Long, false, 20.0, 1.0, INF),
+            'distance_km' => SegmentGenerator::coreKmFor(SessionType::Long, 1, 20.0, 1.0, INF),
             'voice' => 'Clamped for low readiness.',
         ])
         ->and($payload['advice_note'])->toBeNull()
@@ -249,7 +249,7 @@ it('dayPayload leads today with the advised ease, the original session as contex
         'session_type' => SessionType::Long,
         'pinned' => false,
     ]);
-    $unaffected = PlanRenderer::dayPayload($tomorrowSession, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $unaffected = PlanRenderer::dayPayload($tomorrowSession, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($unaffected['session_type'])->toBe('long')
         ->and($unaffected['eased_from'])->toBeNull();
@@ -287,7 +287,7 @@ it('keeps a pinned race prescription beside conservative-effort advice and snaps
         $clamp,
         [],
         10_000,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -308,7 +308,7 @@ it('keeps a pinned race prescription beside conservative-effort advice and snaps
 
 it('dayPayload omits the recommendation token when asked not to carry one', function (): void {
     $session = PlannedSession::factory()->make(['date' => '2026-08-12', 'session_type' => SessionType::Easy]);
-    $render = fn (bool $withToken): array => PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, includeRecommendationToken: $withToken);
+    $render = fn (bool $withToken): array => PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, includeRecommendationToken: $withToken);
 
     expect($render(true))->toHaveKey('recommendation_token')
         ->and($render(false))->not->toHaveKey('recommendation_token');
@@ -322,8 +322,8 @@ it('dayPayload applies a redistributed volume scale for a non-today day', functi
         'pinned' => false,
     ]);
 
-    $unscaled = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
-    $scaled = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, ['2026-08-12' => 0.5], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $unscaled = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $scaled = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, ['2026-08-12' => 0.5], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($scaled['distance_km'])->toBe(round(Numeric::float($unscaled['distance_km']) * 0.5, 1));
 });
@@ -341,7 +341,7 @@ it('dayPayload gives every paced step the window it is graded in', function (): 
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -363,7 +363,7 @@ it('dayPayload runs race day steps on the hard window even at marathon pace', fu
         'race_distance_m' => 42_195,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], 42_195.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, null, 14_400);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], 42_195.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, null, 14_400);
 
     $pace = Numeric::int(data_get($payload, 'segments.0.pace_sec_per_km'));
     expect(data_get($payload, 'segments.0.pace_range'))->toBe(['fast_sec_per_km' => (int) round($pace * 0.95), 'slow_sec_per_km' => $pace + 10]);
@@ -383,7 +383,7 @@ it('dayPayload prescribes race day at the athlete\'s goal pace', function (): vo
         null,
         [],
         10_000.0,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -409,7 +409,7 @@ it('dayPayload returns no segments and a null distance_km for a rest day', funct
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -424,11 +424,11 @@ it('dayPayload returns no segments and a null distance_km for a rest day', funct
 it('dayPayload still fills distance_km with no VDOT estimate yet — only segment minutes go null', function (): void {
     $session = PlannedSession::factory()->make(['date' => '2026-08-10', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Easy]);
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], null, true, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-01'), null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
 
     expect($payload)->toHaveKey('segments.0.minutes')
         ->and(data_get($payload, 'segments.0.minutes'))->toBeNull()
-        ->and($payload['distance_km'])->toBe(13.0); // 20.0 * 0.65 (isPrimaryEasy=true), pace-independent
+        ->and($payload['distance_km'])->toBe(13.0); // 20.0 * 0.65 (the week's only Easy day), pace-independent
 });
 
 it('dayPayload reports an Interval day at what its reps add up to, not at its budget', function (): void {
@@ -444,7 +444,7 @@ it('dayPayload reports an Interval day at what its reps add up to, not at its bu
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -473,7 +473,7 @@ it('dayPayload falls back to the budget when no VDOT estimate sizes the day', fu
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -481,7 +481,7 @@ it('dayPayload falls back to the budget when no VDOT estimate sizes the day', fu
         PlannedSessionStatus::Planned,
     );
 
-    expect($payload['distance_km'])->toBe(SegmentGenerator::coreKmFor(SessionType::Interval, false, 20.0, 1.0, INF));
+    expect($payload['distance_km'])->toBe(SegmentGenerator::coreKmFor(SessionType::Interval, 1, 20.0, 1.0, INF));
 });
 
 it('dayPayload puts the race on the card at its own distance, whatever the training baseline says', function (): void {
@@ -498,7 +498,7 @@ it('dayPayload puts the race on the card at its own distance, whatever the train
         null,
         ['2026-08-10' => 0.5],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -524,8 +524,8 @@ function tempoSessionWithEasyClamp(Carbon $today, string $note): array
     ]);
     $clamp = [
         'session_type' => SessionType::Easy,
-        'segments' => SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, false, 20.0, 1.0, INF, RENDERER_PACES),
-        'core_km' => SegmentGenerator::coreKmFor(SessionType::Easy, false, 20.0, 1.0, INF),
+        'segments' => SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, 20.0, 1.0, INF, RENDERER_PACES),
+        'core_km' => SegmentGenerator::coreKmFor(SessionType::Easy, 1, 20.0, 1.0, INF),
         'note' => $note,
     ];
 
@@ -541,7 +541,7 @@ it('dayPayload drops the advised ease entirely once the day is credited', functi
     $today = Carbon::parse('2026-08-10');
     [$session, $clamp] = tempoSessionWithEasyClamp($today, 'Quality work waits until you are fresher.');
 
-    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, $status);
+    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, $status);
 
     expect($payload['session_type'])->toBe('tempo')
         ->and($payload['eased_from'])->toBeNull()
@@ -566,7 +566,7 @@ it('dayPayload keeps the forecast wording on a day not yet credited', function (
     $today = Carbon::parse('2026-08-10');
     [$session, $clamp] = tempoSessionWithEasyClamp($today, 'Quality work waits until you are fresher.');
 
-    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, $status);
+    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, $status);
 
     expect($payload['session_type'])->toBe('easy')
         ->and(data_get($payload, 'eased_from.session_type'))->toBe('tempo')
@@ -585,7 +585,7 @@ it('dayPayload takes ran_anyway from the live verdict over the stored row', func
         'ran_anyway' => false,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, null, null, null, INF, true);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, null, null, null, INF, true);
 
     expect($payload['ran_anyway'])->toBeTrue();
 });
@@ -598,7 +598,7 @@ it('dayPayload keeps the stored ran_anyway when no live verdict is given', funct
         'ran_anyway' => true,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done);
 
     expect($payload['ran_anyway'])->toBeTrue();
 });
@@ -608,7 +608,7 @@ it('dayPayload narrates the clamp on a day still to be run', function (): void {
     [$session, $clamp] = tempoSessionWithEasyClamp($today, 'Templated floor.');
     $voice = 'a heavy stretch is catching up, so today backs off to easy.';
 
-    $pending = PlanRenderer::dayPayload($session, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, $voice);
+    $pending = PlanRenderer::dayPayload($session, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, $voice);
 
     expect(data_get($pending, 'eased_from.voice'))->toBe($voice);
 });
@@ -620,7 +620,7 @@ it('dayPayload leads today with its recorded ease, the tempo only as context', f
     $session->forceFill(['clamped_km' => 6.4]);
     $voice = 'you ran hard yesterday, so today is an easy 6.4 instead of the tempo.';
 
-    $payload = PlanRenderer::dayPayload($session, $today, $liveClamp, [], null, false, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, $voice);
+    $payload = PlanRenderer::dayPayload($session, $today, $liveClamp, [], null, 1, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, null, $voice);
 
     expect($payload['session_type'])->toBe('easy')
         ->and($payload['distance_km'])->toBe(6.4)
@@ -657,7 +657,7 @@ it('renders a recorded readiness dose beside the unchanged prescribed quality se
         'clamped_km' => 6.4,
         'readiness_assessment' => $assessment,
     ]);
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
     $token = renderedRecommendation($payload);
 
     expect($payload['session_type'])->toBe('tempo')
@@ -685,7 +685,7 @@ it('renders a stored slowed-pace dose and an unrecognised legacy reason code fro
         'readiness_assessment' => $assessment,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 9.8, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
     $token = renderedRecommendation($payload);
     $hard = array_values(array_filter(arrayOf($payload['segments']), static fn (mixed $seg): bool => data_get($seg, 'key') === 'main'));
     $shownHard = array_values(array_filter(arrayOf(data_get($token, 'effective.segments')), static fn (mixed $seg): bool => data_get($seg, 'key') === 'main'));
@@ -701,7 +701,7 @@ it('carries the easy heart-rate cap on easy and long days only, and only when on
     $today = Carbon::parse('2026-09-15');
     $session = PlannedSession::factory()->make(['date' => $today->copy()->addDay(), 'phase' => $phase, 'session_type' => $type]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], 42_195.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, easyHrCapBpm: $cap);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], 42_195.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, easyHrCapBpm: $cap);
 
     expect($payload['hr_cap_bpm'])->toBe($expected);
 })->with([
@@ -717,12 +717,12 @@ it('dayPayload leads a distance-eased today with the easy run it recorded, even 
     [$session] = tempoSessionWithEasyClamp($today, 'Templated floor.');
     $session->forceFill(['clamped_km' => 3.6]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('easy')
         ->and($payload['distance_km'])->toBe(3.6)
         ->and(data_get($payload, 'eased_from.session_type'))->toBe('tempo')
-        ->and(data_get($payload, 'eased_from.distance_km'))->toBe(SegmentGenerator::coreKmFor(SessionType::Tempo, false, 20.0, 1.0, INF))
+        ->and(data_get($payload, 'eased_from.distance_km'))->toBe(SegmentGenerator::coreKmFor(SessionType::Tempo, 1, 20.0, 1.0, INF))
         ->and(data_get($payload, 'eased_from.voice'))->toBe(ReadinessClamp::noteFor(SessionType::Tempo, ReadinessCeiling::EasyOnly));
 });
 
@@ -741,7 +741,7 @@ it('dayPayload reads a row left with a rest snapshot from before the rest clamp 
         'readiness_assessment' => $assessment,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('long')
         ->and($payload['distance_km'])->toBe(20.0)
@@ -753,7 +753,7 @@ it('dayPayload hands an eased day back to its own narration once it is credited'
     [$session] = tempoSessionWithEasyClamp($today, 'Templated floor.');
     $session->forceFill(['clamped_km' => 3.6]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, null, 'a clamp line');
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, null, 'a clamp line');
 
     expect($payload['session_type'])->toBe('easy')
         ->and($payload)->toHaveKey('eased_from.voice')
@@ -764,7 +764,7 @@ it('dayPayload leads with an advised ease that was never recorded, so the card n
     $today = Carbon::parse('2026-09-15');
     [$session, $clamp] = tempoSessionWithEasyClamp($today, 'Templated floor.');
 
-    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('easy')
         ->and(array_column(arrayOf($payload['segments']), 'pace_label'))->each->toBe('easy')
@@ -783,11 +783,11 @@ it('dayPayload runs a pace-eased Easy day at the recorded slow end, keeping type
         'eased_pace_sec_per_km' => 400,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('easy')
-        ->and($payload['distance_km'])->toBe(8.0)
-        ->and($payload['asked_km'])->toBe(8.0)
+        ->and($payload['distance_km'])->toBe(13.0)
+        ->and($payload['asked_km'])->toBe(13.0)
         ->and($payload['segments'])->toHaveCount(1)
         ->and(data_get($payload, 'segments.0.pace_sec_per_km'))->toBe(400)
         ->and($payload['eased_from'])->toBeNull()
@@ -812,7 +812,7 @@ it('dayPayload overrides even a marathon-pace long run to the eased slow end', f
         'eased_pace_sec_per_km' => 410,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], 42_195.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], 42_195.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['session_type'])->toBe('long')
         ->and(data_get($payload, 'segments.0.pace_sec_per_km'))->toBe(410)
@@ -832,7 +832,7 @@ it('dayPayload keeps a pace ease\'s pace once credited, but drops the voice', fu
         'eased_pace_sec_per_km' => 400,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done);
 
     expect(data_get($payload, 'segments.0.pace_sec_per_km'))->toBe(400)
         ->and(data_get($payload, 'pace_eased_from.pace_sec_per_km'))->toBe(RENDERER_PACES['easy'])
@@ -850,7 +850,7 @@ it('dayPayload leaves a pace-eased day paceless with no VDOT estimate, and still
         'eased_pace_sec_per_km' => 400,
     ]);
 
-    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, false, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($session, $today, null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
 
     expect($payload)->toHaveKey('segments.0.pace_sec_per_km')
         ->and(data_get($payload, 'segments.0.pace_sec_per_km'))->toBeNull()
@@ -877,7 +877,7 @@ it('dayPayload never attaches todays clamp voice to a different, uncredited ease
         'clamped_km' => 6.4,
     ]);
 
-    $payload = PlanRenderer::dayPayload($pastDay, $today, null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Missed, null, "today's clamp voice, about a different day entirely.");
+    $payload = PlanRenderer::dayPayload($pastDay, $today, null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Missed, null, "today's clamp voice, about a different day entirely.");
 
     expect(data_get($payload, 'eased_from.voice'))
         ->not->toBe("today's clamp voice, about a different day entirely.")
@@ -893,7 +893,7 @@ function dayCreditNote(PlannedSession $session, Carbon $today, array $activity, 
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -932,7 +932,7 @@ it('dayPayload never asks a long day eased to an easy run for one go', function 
     ]);
     $split = ['km' => 8.1, 'runs' => [['id' => 1, 'km' => 4.5, 'seconds' => 1800, 'started_at' => '06:00', 'avg_hr' => null], ['id' => 2, 'km' => 3.6, 'seconds' => 1440, 'started_at' => '17:30', 'avg_hr' => null]]];
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-12'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Partial, $split);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-12'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Partial, $split);
 
     expect($payload['session_type'])->toBe(SessionType::Easy->value)
         ->and($payload['credit_note'])->toBeNull();
@@ -952,7 +952,7 @@ it('dayPayload reports whether this athlete has flagged the day', function (): v
         null,
         [],
         null,
-        true,
+        1,
         20.0,
         1.0,
         INF,
@@ -979,14 +979,14 @@ it('sessionDistanceKm reports what the generated segments add up to', function (
         SessionType::Easy,
         PlanPhase::Base,
         null,
-        true,
+        1,
         20.0,
         1.0,
         INF,
         RENDERER_PACES,
     );
 
-    expect(PlanRenderer::sessionDistanceKm($segments, SessionType::Easy, true, 20.0, 1.0, INF, null))
+    expect(PlanRenderer::sessionDistanceKm($segments, SessionType::Easy, 1, 20.0, 1.0, INF, null))
         ->toBe(SegmentGenerator::segmentSumKm($segments));
 });
 
@@ -997,7 +997,7 @@ it('sessionDistanceKm falls back to the volume-scaled budget when no segment car
         SessionType::Interval,
         PlanPhase::Build,
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -1006,11 +1006,11 @@ it('sessionDistanceKm falls back to the volume-scaled budget when no segment car
 
     expect(SegmentGenerator::segmentSumKm($segments))->toBeNull();
 
-    $budget = SegmentGenerator::coreKmFor(SessionType::Interval, false, 20.0, 1.0, INF);
+    $budget = SegmentGenerator::coreKmFor(SessionType::Interval, 1, 20.0, 1.0, INF);
 
-    expect(PlanRenderer::sessionDistanceKm($segments, SessionType::Interval, false, 20.0, 1.0, INF, null))
+    expect(PlanRenderer::sessionDistanceKm($segments, SessionType::Interval, 1, 20.0, 1.0, INF, null))
         ->toBe($budget)
-        ->and(PlanRenderer::sessionDistanceKm($segments, SessionType::Interval, false, 20.0, 1.0, INF, null, 0.8))
+        ->and(PlanRenderer::sessionDistanceKm($segments, SessionType::Interval, 1, 20.0, 1.0, INF, null, 0.8))
         ->toBe(round($budget * 0.8, 1));
 });
 
@@ -1018,7 +1018,7 @@ it('sessionDistanceKm does not let fallback redistribution exceed a Long ceiling
     expect(PlanRenderer::sessionDistanceKm(
         [],
         SessionType::Long,
-        false,
+        1,
         20.0,
         1.0,
         15.0,
@@ -1056,9 +1056,9 @@ it('applies the recent-capacity ceiling to every running session', function (): 
         ->and(PlanRenderer::coreKmForSession($tempo, 20.0, INF, false, 8.8))->toBe(8.8);
 });
 
-it('coreKmForSession sizes the week\'s primary easy day at the medium fraction, a later one at the short fraction', function (): void {
+it('coreKmForSession sizes every easy day of a week at the same even share', function (): void {
     $user = User::factory()->create();
-    $primaryEasy = PlannedSession::factory()->for($user)->create([
+    $firstEasy = PlannedSession::factory()->for($user)->create([
         'date' => '2026-09-07',
         'session_type' => SessionType::Easy,
         'volume_multiplier' => 1.0,
@@ -1069,10 +1069,10 @@ it('coreKmForSession sizes the week\'s primary easy day at the medium fraction, 
         'volume_multiplier' => 1.0,
     ]);
 
-    expect(PlanRenderer::coreKmForSession($primaryEasy, 20.0, INF, selfScaled: false))
-        ->toBe(SegmentGenerator::coreKmFor(SessionType::Easy, true, 20.0, 1.0, INF))
+    expect(PlanRenderer::coreKmForSession($firstEasy, 20.0, INF, selfScaled: false))
+        ->toBe(10.5)
         ->and(PlanRenderer::coreKmForSession($laterEasy, 20.0, INF, selfScaled: false))
-        ->toBe(SegmentGenerator::coreKmFor(SessionType::Easy, false, 20.0, 1.0, INF));
+        ->toBe(10.5);
 });
 
 /**
@@ -1128,7 +1128,7 @@ it('dayPayload quotes a stopped run on elapsed pace', function (): void {
     ]);
     $activity = app(SessionMatcher::class)->activityByDate($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'))['2026-08-10'];
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
 
     expect($payload['ran_pace_sec_per_km'])->toBe(360)
         ->and($payload['ran_pace_sec_per_km'])->toBe((int) $detail->paceSecPerKm())
@@ -1166,7 +1166,7 @@ it("dayPayload computes a Tempo day's ran pace from its best single run only", f
 
     $activity = app(SessionMatcher::class)->activityByDate($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'))['2026-08-10'];
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
 
     // The second, faster 5km run never enters a tempo's one-effort grade.
     expect($payload['ran_pace_sec_per_km'])->toBe(300)
@@ -1205,7 +1205,7 @@ it("dayPayload computes an Easy day's ran pace from the whole day, not one run",
 
     $activity = app(SessionMatcher::class)->activityByDate($user, Carbon::parse('2026-08-11'), Carbon::parse('2026-08-11'))['2026-08-11'];
 
-    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-11'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
+    $payload = PlanRenderer::dayPayload($session, Carbon::parse('2026-08-11'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Done, $activity);
 
     // 3,400s over the combined 10km — neither run's own pace (300 or 400 sec/km) on its own.
     expect($payload['ran_pace_sec_per_km'])->toBe(340);
@@ -1230,7 +1230,7 @@ function resultNotePayload(Carbon $today, array $attributes, PlannedSessionStatu
         null,
         [],
         null,
-        false,
+        1,
         20.0,
         1.0,
         INF,
@@ -1359,7 +1359,7 @@ it('dayPayload names the tilt that lengthened a long run, and none once the cap 
         'session_type' => SessionType::Long,
         'fall_off_tilt' => FallOffTilt::Endurance,
     ]);
-    $payload = fn (float $capKm): array => PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], 10_000.0, false, 20.0, 1.0, $capKm, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (float $capKm): array => PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), null, [], 10_000.0, 1, 20.0, 1.0, $capKm, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload(INF)['fall_off_tilt'])->toBe('endurance')
         ->and($payload(INF)['asked_km'])->toBe(22.0)
@@ -1384,7 +1384,7 @@ it('dayPayload names the tilt behind a quality day only while that day is shown 
         'fall_off_tilt' => FallOffTilt::Speed,
     ]);
     $untilted = PlannedSession::factory()->make(['date' => '2026-08-12', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Tempo]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload($tempo)['fall_off_tilt'])->toBe('endurance')
         ->and($payload($keptEasy)['fall_off_tilt'])->toBeNull()
@@ -1398,7 +1398,7 @@ it('sizes a past tilted long run from its own row, so a later regrade reads the 
     ]);
 
     expect(PlanRenderer::plannedKmByDate($week, 20.0, INF, false))->toBe([
-        '2026-08-04' => SegmentGenerator::coreKmFor(SessionType::Easy, true, 20.0, 1.0, INF),
+        '2026-08-04' => SegmentGenerator::coreKmFor(SessionType::Easy, 1, 20.0, 1.0, INF),
         '2026-08-09' => 22.0,
     ]);
 });
@@ -1430,7 +1430,7 @@ it('dayPayload names the race a goal-pace session rehearses, at the goal pace, o
         'prescribed_pace_sec_per_km' => 320,
         'prescription_race_context' => ['distance_m' => 42_195, 'goal_pace_sec_per_km' => 300, 'kind' => 'marathon'],
     ]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
     $work = array_values(array_filter(arrayOf($payload($goalPace)['segments']), static fn (mixed $segment): bool => data_get($segment, 'pace_label') !== 'easy'));
 
     expect($payload($goalPace)['goal_pace'])->toBe('10k')
@@ -1451,7 +1451,7 @@ it('dayPayload marks stepping-stone work that closes at an ambitious goal\'s pac
         'prescribed_pace_sec_per_km' => 306,
         'prescription_race_context' => array_filter(['distance_m' => 10_000, 'goal_pace_sec_per_km' => 306, 'kind' => '10k', 'band' => $band, 'final_pace_sec_per_km' => $finalPace]),
     ]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload($session('ambitious', 296))['closes_at_goal_pace'])->toBeTrue()
         ->and($payload($session('ambitious', 296))['stepping_stone'])->toBeTrue()
@@ -1471,7 +1471,7 @@ it('dayPayload names a fast-finish long run by the race and source of its fast b
         'prescribed_pace_sec_per_km' => $hardMinutes > 0 ? 290 : null,
         'prescription_race_context' => $hardMinutes > 0 ? ['kind' => 'fast_finish', 'race_kind' => '5k', 'distance_m' => 5_000, 'pace_kind' => '10k', 'pace_source' => $source] : null,
     ]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 5_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 5_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload($session(20))['fast_finish'])->toBe(['pace_kind' => '10k', 'pace_source' => 'supported'])
         ->and($payload($session(20))['goal_pace'])->toBeNull()
@@ -1492,7 +1492,7 @@ it('dayPayload names the pace a marathon race long\'s work runs at, only while i
         'prescribed_pace_sec_per_km' => $hardMinutes > 0 ? $pace : null,
         'prescription_race_context' => ['distance_m' => 42_195, 'goal_pace_sec_per_km' => 330, 'kind' => 'marathon', ...$context],
     ]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 42_195.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 42_195.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload($session(['band' => 'on_track']))['race_long'])->toBe(['pace_kind' => 'marathon', 'pace_source' => 'goal'])
         ->and($payload($session(['band' => 'unsupported']))['race_long'])->toBe(['pace_kind' => 'marathon', 'pace_source' => 'stepping_stone'])
@@ -1516,7 +1516,7 @@ it('dayPayload names a time trial, sized as the trial alone at the aim, only whi
         'prescribed_pace_sec_per_km' => 300,
         'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
     ]);
-    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect($payload['time_trial'])->toBe(['distance_m' => 5_000, 'aim_time_sec' => 1_500])
         ->and($payload['goal_pace'])->toBeNull()
@@ -1536,7 +1536,7 @@ it('dayPayload names a baseline trial with no aim, with no pacing, and narrates 
         'prescribed_pace_sec_per_km' => null,
         'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0],
     ]);
-    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
 
     expect($payload['time_trial'])->toBe(['distance_m' => 5_000, 'aim_time_sec' => null])
         ->and($payload['pacing'])->toBeNull()
@@ -1555,7 +1555,7 @@ it('dayPayload paces a time trial over its km at its own position, or the defaul
         'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
         'pacing_position' => $stored,
     ]);
-    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
 
     expect(data_get($payload, 'pacing.position'))->toBe($position)
         ->and(array_column(arrayOf(data_get($payload, 'pacing.splits')), 'time_sec'))->toBe(array_map(fn (PlannedSplit $split): int => $split->timeSec, PacingStrategy::splits(5_000, 1_500, $position)))
@@ -1573,7 +1573,7 @@ it('dayPayload paces race day over the goal time at the race\'s position, and no
         'race_distance_m' => 21_097,
         'prescribed_hard_minutes' => 0,
     ]);
-    $payload = PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-20'), null, [], 21_097.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 7_200, racePacingPosition: -3);
+    $payload = PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-20'), null, [], 21_097.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 7_200, racePacingPosition: -3);
     $splits = arrayOf(data_get($payload, 'pacing.splits'));
 
     expect(data_get($payload, 'pacing.position'))->toBe(-3)
@@ -1614,7 +1614,7 @@ it('dayPayload lets a time trial take a new position only while it is planned to
         'prescribed_pace_sec_per_km' => 300,
         'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
     ]);
-    $pacing = arrayOf(PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-12'), null, [], null, false, 20.0, 1.0, INF, RENDERER_PACES, $status)['pacing']);
+    $pacing = arrayOf(PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-12'), null, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, $status)['pacing']);
 
     expect($pacing['editable'])->toBe($editable)
         ->and(array_keys(arrayOf($pacing['by_position'])))->toBe(range(-6, 6))
@@ -1636,7 +1636,7 @@ it('dayPayload gives race day its splits alone, with no slider', function (): vo
         'prescribed_hard_minutes' => 0,
     ]);
 
-    expect(array_keys(arrayOf(PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-19'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 3_000)['pacing'])))
+    expect(array_keys(arrayOf(PlanRenderer::dayPayload($raceDay, Carbon::parse('2026-12-19'), null, [], 10_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned, raceGoalTimeSec: 3_000)['pacing'])))
         ->toBe(['position', 'splits']);
 });
 
@@ -1650,7 +1650,7 @@ it('dayPayload marks goal-pace work at an unsupported goal\'s stepping-stone pac
         'prescribed_pace_sec_per_km' => 291,
         'prescription_race_context' => ['distance_m' => 10_000, 'goal_pace_sec_per_km' => 291, 'kind' => '10k', 'band' => $band],
     ]);
-    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, false, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+    $payload = fn (PlannedSession $s): array => PlanRenderer::dayPayload($s, Carbon::parse('2026-08-10'), null, [], 10_000.0, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
     $steppingStone = $payload($session('unsupported'));
     $work = array_values(array_filter(arrayOf($steppingStone['segments']), static fn (mixed $segment): bool => data_get($segment, 'pace_label') !== 'easy'));
 

@@ -93,7 +93,7 @@ function fastFinishLongKm(array $rows): array
 {
     $km = [];
     foreach (array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Long) as $date => $row) {
-        $km[$date] = SegmentGenerator::coreKmFor(SessionType::Long, false, 18.0, $row['volume_multiplier'], 32.0, null, INF, $row['fall_off_tilt'] ?? null);
+        $km[$date] = SegmentGenerator::coreKmFor(SessionType::Long, 0, 18.0, $row['volume_multiplier'], 32.0, null, INF, $row['fall_off_tilt'] ?? null);
     }
 
     return $km;

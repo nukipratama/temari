@@ -169,20 +169,21 @@ it('keeps prescribed hard work inside the real weekly time budget', function ():
         static fn (array $row, string $date): bool => $date >= $weekStart->toDateString() && $date <= $weekStart->copy()->addDays(6)->toDateString(),
         ARRAY_FILTER_USE_BOTH,
     );
-    $firstEasy = array_find_key($weekRows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy);
+    $easyDays = count(array_filter($weekRows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy));
     $totalMinutes = 0.0;
     $hardMinutes = 0;
     $hardDays = 0;
 
-    foreach ($weekRows as $date => $row) {
+    foreach ($weekRows as $row) {
         $km = SegmentGenerator::coreKmFor(
             $row['session_type'],
-            $date === $firstEasy,
+            $easyDays,
             $inputs->longRunBaselineKm,
             $row['volume_multiplier'],
             $inputs->longRunCapKm,
             $inputs->raceDistanceM,
             $inputs->longRunProgressionCapKm,
+            easyFloorKm: $inputs->easyFloorKm,
         );
         $prescription = new IntensityPrescription(
             $row['prescribed_hard_minutes'],
