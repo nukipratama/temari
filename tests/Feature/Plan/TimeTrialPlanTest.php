@@ -236,6 +236,20 @@ it('puts an easy-run trial two or more days from every long run, or nowhere', fu
     'only the day before next week\'s long run' => [[0, 6], null, 0],
 ]);
 
+it('keeps an easy-run trial off the day after last week\'s long run once that run is done', function (): void {
+    $inputs = planInputsWith(trialPlanInputs(10_000.0, today: '2026-08-10', aimSec: null), [
+        'paces' => null,
+        'seasonStart' => Carbon::parse('2026-08-03'),
+        'sessionsPerWeek' => 3,
+        'runDays' => [0, 2, 6],
+        'longRunDay' => 6,
+        'actualSessions' => [['date' => '2026-08-09', 'duration_minutes' => 60, 'hard_minutes' => 0.0, 'demanding' => false]],
+        'fixedSessions' => ['2026-08-09' => ['session_type' => SessionType::Long, 'prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null]],
+    ]);
+
+    expect(array_key_first(trialRows(trialPlan($inputs))))->toBe('2026-08-12');
+});
+
 it('postpones a trial rather than putting it on an easy run when a ran-too-hard week took its quality', function (): void {
     $rows = trialPlan(baselineTrialInputs(today: '2026-10-12', qualityDelta: -1));
 
