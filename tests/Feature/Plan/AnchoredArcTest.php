@@ -145,7 +145,7 @@ function anchoredEightWeekArc(): array
 it('prescribes the deload week well under the build weeks around it', function (): void {
     $arc = anchoredEightWeekArc();
 
-    expect($arc[3]['planned_km'])->toBeLessThan($arc[2]['planned_km'] * 0.75)
+    expect($arc[3]['planned_km'])->toBeLessThan($arc[2]['planned_km'] * 0.8)
         ->and($arc[4]['planned_km'])->toBeGreaterThan($arc[2]['planned_km']);
 });
 

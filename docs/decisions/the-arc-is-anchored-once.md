@@ -19,6 +19,8 @@ code_refs:
 
 **Status:** Accepted (2026-09-09)
 
+Partly superseded on 2026-12-14 by [[a-return-from-a-break-ramps-back-to-the-established-level]]: a return from a break also moves the anchor mid-season, upward.
+
 ## Context
 
 [[plan-volume-anchors-on-weekly-mean]] fixed *how big* a week is. This is about *which week the athlete is standing in* — and the answer was always "the first one".

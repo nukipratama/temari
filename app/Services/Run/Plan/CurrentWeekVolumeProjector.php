@@ -31,7 +31,8 @@ final readonly class CurrentWeekVolumeProjector
         float $multiplier,
         float $longRunCapKm,
         float $longRunProgressionCapKm,
-        ?string $primaryEasyDate,
+        int $easyDays,
+        ?float $easyFloorKm,
         ?PlannedSession $todaySession,
         ?array $clamp,
     ): array {
@@ -43,13 +44,14 @@ final readonly class CurrentWeekVolumeProjector
 
         $kmFor = fn (PlannedSession $session): float => EffectiveSession::of($session, SegmentGenerator::coreKmFor(
             $session->session_type,
-            $session->date->toDateString() === $primaryEasyDate,
+            $easyDays,
             $longRunKm,
             $multiplier,
             $longRunCapKm,
             longRunProgressionCapKm: $longRunProgressionCapKm,
             fallOffTilt: $session->fall_off_tilt,
             raceContext: $session->prescription_race_context,
+            easyFloorKm: $easyFloorKm,
         ))->coreKm;
 
         $weekTargetKm = $sessions->sum($kmFor);
@@ -87,7 +89,7 @@ final readonly class CurrentWeekVolumeProjector
         $remainingEasyKm = max(0.0, $weekTargetKm - $completedKm - $pinnedKm - $todayFixedKm - $keySessionsKm);
 
         return [
-            'scale_by_date' => VolumeRedistributor::redistribute($easyDaysKm, $remainingEasyKm),
+            'scale_by_date' => VolumeRedistributor::redistribute($easyDaysKm, $remainingEasyKm, $easyFloorKm),
             'activity_by_date' => $activityByDate,
         ];
     }

@@ -70,6 +70,7 @@ final readonly class PlanInputs
         public float $longRunBaselineKm = 0.0,
         public float $longRunCapKm = INF,
         public float $longRunProgressionCapKm = INF,
+        public ?float $easyFloorKm = null,
         public array $recentPrescriptions = [],
         public array $fixedSessions = [],
         public array $actualSessions = [],

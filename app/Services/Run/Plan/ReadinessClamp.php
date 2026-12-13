@@ -55,14 +55,14 @@ final class ReadinessClamp
 
         if ($ceiling === ReadinessCeiling::ModerateOk && in_array($sessionType, [SessionType::Tempo, SessionType::Interval], true) && $prescription instanceof IntensityPrescription && $prescription->paceBand instanceof PaceBand && ! $prescription->isEasy()) {
             if (TimeTrial::isTrial($prescription->raceContext)) {
-                $km = SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, raceContext: $prescription->raceContext);
+                $km = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, raceContext: $prescription->raceContext);
 
                 return ['session_type' => SessionType::Easy, 'segments' => SegmentGenerator::easyBlock($km, $paces), 'core_km' => $km,
                     'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::moderateOkNote()];
             }
             $minutes = max(1, (int) floor($prescription->hardMinutes * 0.75));
             $reduced = new IntensityPrescription($minutes, $prescription->paceBand, $prescription->paceSecPerKm, $prescription->reason, $prescription->raceContext);
-            $km = SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
+            $km = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
             $segments = SegmentGenerator::forPrescription($sessionType, $phase, $km, $paces, $reduced);
             $minutes = (int) array_sum(array_map(static fn (SessionSegment $segment): float => $segment->paceLabel === PaceBand::Easy ? 0.0 : ($segment->minutes ?? 0.0), $segments));
             if ($minutes === 0 || $minutes >= $prescription->hardMinutes) {
@@ -75,11 +75,13 @@ final class ReadinessClamp
                 'quality_dose' => ['hard_minutes' => $minutes, 'original_hard_minutes' => $prescription->hardMinutes, 'pace_band' => $prescription->paceBand->value, 'pace_sec_per_km' => $prescription->paceSecPerKm]];
         }
 
-        $easyOnlyKm = SegmentGenerator::coreKmFor(SessionType::Easy, $sessionType === SessionType::Long, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
+        $easyOnlyKm = $sessionType === SessionType::Long
+            ? SegmentGenerator::coreKmFor(SessionType::Easy, 1, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm)
+            : SegmentGenerator::coreKmFor(SessionType::Interval, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
         if ($sessionType === SessionType::Long) {
             $easyOnlyKm = min($easyOnlyKm, SegmentGenerator::coreKmFor(
                 SessionType::Long,
-                false,
+                0,
                 $longRunBaselineKm,
                 $volumeMultiplier,
                 $longRunCapKm,
@@ -108,7 +110,7 @@ final class ReadinessClamp
             ReadinessCeiling::ModerateOk => [
                 'session_type' => SessionType::Easy,
                 'segments' => SegmentGenerator::easyEquivalentOf($sessionType, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $paces),
-                'core_km' => SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm),
+                'core_km' => SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm),
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::moderateOkNote(),
             ],
             ReadinessCeiling::Rest, ReadinessCeiling::QualityOk => null, // unreachable: no assessment caps to Rest, and nothing requires more than QualityOk

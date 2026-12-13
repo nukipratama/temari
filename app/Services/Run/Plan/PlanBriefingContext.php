@@ -31,7 +31,7 @@ final class PlanBriefingContext
 
     /**
      * @param  Collection<int, PlannedSession>|null  $weekSessions  this week's rows in date order, when the caller already read them
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}|null  $baseline  {@see \App\Services\Run\Plan\TrainingBaseline::forUser()} as of `$today`, when the caller already built it
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}|null  $baseline  {@see \App\Services\Run\Plan\TrainingBaseline::forUser()} as of `$today`, when the caller already built it
      */
     public function forUser(User $user, Carbon $today, ?Collection $weekSessions = null, ?array $baseline = null): BriefingContext
     {
@@ -40,7 +40,7 @@ final class PlanBriefingContext
 
     /**
      * @param  Collection<int, PlannedSession>|null  $weekSessions
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}|null  $baseline
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}|null  $baseline
      */
     private function build(User $user, Carbon $today, ?Collection $weekSessions, ?array $baseline): BriefingContext
     {

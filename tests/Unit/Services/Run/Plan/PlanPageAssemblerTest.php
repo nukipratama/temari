@@ -566,6 +566,7 @@ it('trims only the easy days when the week runs ahead, never the long run', func
     ActivityDetail::factory()->for($activity)->create([
         'start_date_local' => Carbon::parse('2026-08-11 06:00'),
         'distance' => 20_000.0,
+        'moving_time' => null,
     ]);
 
     $days = collect(assemblerCurrentDays(planPageAssembler(), $user))->keyBy('date');

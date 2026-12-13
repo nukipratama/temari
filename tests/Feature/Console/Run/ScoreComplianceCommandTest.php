@@ -181,10 +181,11 @@ it('scores a past week, crediting the day that met its target and marking the re
     $baselineData = app(TrainingBaseline::class)->forUser($user, Carbon::today());
     $mondayTargetKm = SegmentGenerator::coreKmFor(
         SessionType::Easy,
-        true,
+        7,
         $baselineData['long_run_km'],
         1.0,
         $baselineData['long_run_cap_km'],
+        easyFloorKm: $baselineData['easy_floor_km'],
     );
     $activity = Activity::factory()->for($user)->create();
     ActivityDetail::factory()->for($activity)->create([

@@ -109,7 +109,7 @@ final readonly class BuildCardContextAction
             $session->session_type,
             $session->phase,
             $race !== null ? (float) $race->distance_m : null,
-            isPrimaryEasy: false,
+            easyDays: 0,
             longRunBaselineKm: 0.0,
             volumeMultiplier: 1.0,
             longRunCapKm: 0.0,

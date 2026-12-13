@@ -57,7 +57,7 @@ final readonly class CurrentWeekPlanBuilder
             $clamp,
             $week['scale_by_date'],
             $week['race_distance_m'],
-            $s->date->toDateString() === $week['primary_easy_date'],
+            $week['easy_days'],
             $baselineData['long_run_km'],
             $week['multiplier'],
             $baselineData['long_run_cap_km'],
@@ -76,6 +76,7 @@ final readonly class CurrentWeekPlanBuilder
             overrideTakenOn: $overrideTakenOn,
             overrideRaceBlocker: $overrideRaceBlocker,
             racePacingPosition: $race !== null && $s->date->isSameDay($race->race_date) ? $race->pacing_position : null,
+            easyFloorKm: $baselineData['easy_floor_km'],
         ))->values()->all();
 
         // A rest day asks for nothing and always scores Done, so counting it

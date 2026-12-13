@@ -31,6 +31,9 @@ final class SegmentGenerator
 
     private const float SHORT_FRACTION_OF_LONG = 0.40;
 
+    /** The long run stays at least this many times the easy floor, so it remains the week's longest run. */
+    private const float LONG_RUN_FLOOR_RATIO = 1.25;
+
     /** @var array<string, float> session_type value => warmup minutes */
     private const array WARMUP_MINUTES = [
         'tempo' => 10.0,
@@ -89,15 +92,17 @@ final class SegmentGenerator
      * for the race distance, untouched by the volume multiplier. The ceilings bind here, on the
      * prescription every session type derives `$effectiveLong` from.
      *
+     * @param  int  $easyDays  the week's Easy-day count, which shares the non-long easy volume evenly
      * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
      * @param  ?float  $raceDistanceM  the active {@see \App\Models\RaceGoal}'s distance, required only on a `Race` day
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`
      * @param  ?FallOffTilt  $fallOffTilt  the row's persisted tilt, which lengthens only the Long day itself
      * @param  array<string, int|float|string>|null  $raceContext  the row's persisted race context, which sizes a time trial day from the trial
+     * @param  ?float  $easyFloorKm  {@see TrainingBaseline}'s `easy_floor_km`
      */
     public static function coreKmFor(
         SessionType $sessionType,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
         float $longRunCapKm,
@@ -105,6 +110,7 @@ final class SegmentGenerator
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
         ?array $raceContext = null,
+        ?float $easyFloorKm = null,
     ): float {
         if ($sessionType === SessionType::Rest) {
             return 0.0;
@@ -122,11 +128,28 @@ final class SegmentGenerator
         $effectiveLong = min($longRunBaselineKm * $volumeMultiplier, $longRunCapKm);
 
         return round(min($longRunProgressionCapKm, match ($sessionType) {
-            SessionType::Long => min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $longRunCapKm),
+            SessionType::Long => max(
+                min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $longRunCapKm),
+                ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO,
+            ),
             SessionType::Tempo => $effectiveLong * self::MEDIUM_FRACTION_OF_LONG,
             SessionType::Interval => $effectiveLong * self::SHORT_FRACTION_OF_LONG,
-            SessionType::Easy => $effectiveLong * ($isPrimaryEasy ? self::MEDIUM_FRACTION_OF_LONG : self::SHORT_FRACTION_OF_LONG),
+            SessionType::Easy => max($effectiveLong * self::easyShareOfLong($easyDays), $easyFloorKm ?? 0.0),
         }), 1);
+    }
+
+    /** The long-run cap, raised to the long run's own floor where that is higher; only the progression cap bounds the floor. */
+    public static function longRunCeilingKm(float $longRunCapKm, ?float $easyFloorKm): float
+    {
+        return max($longRunCapKm, ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO);
+    }
+
+    /** The one even share of the long run each of a week's `$easyDays` Easy days gets, so the week sums as the graded split did. */
+    private static function easyShareOfLong(int $easyDays): float
+    {
+        $days = max(1, $easyDays);
+
+        return (self::MEDIUM_FRACTION_OF_LONG + self::SHORT_FRACTION_OF_LONG * ($days - 1)) / $days;
     }
 
     /**
@@ -165,13 +188,14 @@ final class SegmentGenerator
      * @param  float  $volumeScale  from {@see VolumeRedistributor} — 1.0 outside a redistributed week
      * @param  ?int  $raceGoalTimeSec  the active race's `goal_time_sec`, which is what a `Race` day is run at
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`
+     * @param  ?float  $easyFloorKm  {@see TrainingBaseline}'s `easy_floor_km`
      * @return list<SessionSegment>
      */
     public static function generate(
         SessionType $sessionType,
         PlanPhase $phase,
         ?float $raceDistanceM,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
         float $longRunCapKm,
@@ -180,8 +204,9 @@ final class SegmentGenerator
         ?int $raceGoalTimeSec = null,
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
+        ?float $easyFloorKm = null,
     ): array {
-        $coreKm = self::coreKmFor($sessionType, $isPrimaryEasy, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt);
+        $coreKm = self::coreKmFor($sessionType, $easyDays, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt, easyFloorKm: $easyFloorKm);
 
         // The race is the distance it is: a redistributed week may scale the
         // training around it, never the event itself. A Long day remains under
@@ -189,7 +214,7 @@ final class SegmentGenerator
         // them.
         $scaledCoreKm = $sessionType === SessionType::Race ? $coreKm : $coreKm * $volumeScale;
         if ($sessionType === SessionType::Long) {
-            $scaledCoreKm = min($scaledCoreKm, $longRunCapKm, $longRunProgressionCapKm);
+            $scaledCoreKm = min($scaledCoreKm, self::longRunCeilingKm($longRunCapKm, $easyFloorKm), $longRunProgressionCapKm);
         }
 
         return self::forCoreKm(
@@ -295,7 +320,7 @@ final class SegmentGenerator
      */
     public static function easyEquivalentOf(SessionType $originalType, float $longRunBaselineKm, float $volumeMultiplier, float $longRunCapKm, ?array $paces): array
     {
-        $km = self::coreKmFor($originalType, isPrimaryEasy: false, longRunBaselineKm: $longRunBaselineKm, volumeMultiplier: $volumeMultiplier, longRunCapKm: $longRunCapKm);
+        $km = self::coreKmFor($originalType, easyDays: 0, longRunBaselineKm: $longRunBaselineKm, volumeMultiplier: $volumeMultiplier, longRunCapKm: $longRunCapKm);
 
         return self::easyBlock($km, $paces);
     }

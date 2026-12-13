@@ -33,9 +33,8 @@ use Illuminate\Support\Facades\File;
 
 uses(RefreshDatabase::class);
 
-// Every day Easy — the earliest date each week resolves as the week's
-// $isPrimaryEasy day (see SegmentGenerator::coreKmFor()), matching what
-// WeekPlanBuilder itself would produce for a Deload/short week.
+// Every day Easy, so each week shares its easy volume evenly across seven
+// days (see SegmentGenerator::coreKmFor()).
 function seedWeekOfSessions(User $user, Carbon $weekStart, PlanPhase $phase = PlanPhase::Base): void
 {
     for ($i = 0; $i < 7; $i++) {
@@ -319,17 +318,17 @@ it('credits a past day whose completed distance met the prescribed km', function
         'distance' => 20_000,
     ]);
 
-    // Monday is the week's earliest Easy day, so it's $isPrimaryEasy (the
-    // bigger, Medium-fraction target) — see SegmentGenerator::coreKmFor().
-    // Log exactly the prescribed km: unambiguously Done (100%), nowhere near
+    // Monday is one of the week's seven Easy days, sized at their even share
+    // — see SegmentGenerator::coreKmFor(). Log exactly the prescribed km: unambiguously Done (100%), nowhere near
     // either the Partial floor or the Overreached ceiling.
     $baselineData = app(TrainingBaseline::class)->forUser($user, Carbon::today());
     $mondayTargetKm = SegmentGenerator::coreKmFor(
         SessionType::Easy,
-        true,
+        7,
         $baselineData['long_run_km'],
         1.0,
         $baselineData['long_run_cap_km'],
+        easyFloorKm: $baselineData['easy_floor_km'],
     );
     $monday = $weekStart->copy();
     $activity = Activity::factory()->for($user)->create();
@@ -392,20 +391,12 @@ it('applies the multi-week Build ramp, not an isolated week-1 multiplier', funct
     // A week computed in isolation (no trailing history) would wrongly see
     // k=0 and apply no ramp at all — this is exactly the drift the shared
     // PlanRenderer::weekPhasesAndMultipliers() computation exists to prevent.
-    // Only Monday (the week's earliest Easy day) gets the Medium fraction;
-    // the other 6 get Short — see SegmentGenerator::coreKmFor().
-    $longRunKm = app(TrainingBaseline::class)->forUser($user, Carbon::today())['long_run_km'];
+    // All seven Easy days share the week evenly — see SegmentGenerator::coreKmFor().
+    $baselineData = app(TrainingBaseline::class)->forUser($user, Carbon::today());
+    $longRunKm = $baselineData['long_run_km'];
     $rampedMultiplier = 1.075 ** 3;
-    $rampedTotalKm = round(
-        SegmentGenerator::coreKmFor(SessionType::Easy, true, $longRunKm, $rampedMultiplier, INF)
-        + SegmentGenerator::coreKmFor(SessionType::Easy, false, $longRunKm, $rampedMultiplier, INF) * 6,
-        1,
-    );
-    $unrampedTotalKm = round(
-        SegmentGenerator::coreKmFor(SessionType::Easy, true, $longRunKm, 1.0, INF)
-        + SegmentGenerator::coreKmFor(SessionType::Easy, false, $longRunKm, 1.0, INF) * 6,
-        1,
-    );
+    $rampedTotalKm = round(SegmentGenerator::coreKmFor(SessionType::Easy, 7, $longRunKm, $rampedMultiplier, INF, easyFloorKm: $baselineData['easy_floor_km']) * 7, 1);
+    $unrampedTotalKm = round(SegmentGenerator::coreKmFor(SessionType::Easy, 7, $longRunKm, 1.0, INF, easyFloorKm: $baselineData['easy_floor_km']) * 7, 1);
 
     expect($result['planned_km_this_week'])->toBe($rampedTotalKm)
         ->and($rampedTotalKm)->toBeGreaterThan($unrampedTotalKm); // strictly more than the un-ramped (k=0) total

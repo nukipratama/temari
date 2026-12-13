@@ -9,6 +9,7 @@ use App\Enums\PlanPhase;
 use App\Enums\RaceSupport;
 use App\Enums\SessionType;
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Actions\Run\Plan\ResolveRecentEasyPaceAction;
 use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
 use App\Models\RaceGoal;
 use App\Models\Season;
@@ -116,6 +117,10 @@ final class TrainingBaseline
 
     private const float MAX_RECENT_LONG_RUN_INCREASE = 1.1;
 
+    private const int EASY_FLOOR_MINUTES = 30;
+
+    private const int RECENT_EASY_PACE_WINDOW_DAYS = 28;
+
     /**
      * Below the marathon threshold the long run should reach the race distance itself at some point
      * in the arc; the volume share alone never gets a low-mileage athlete there. A marathon is exempt,
@@ -151,6 +156,9 @@ final class TrainingBaseline
     /** How far back the volume floor averages the athlete's actual weeks. */
     private const int VOLUME_FLOOR_WEEKS = 12;
 
+    /** How far back the established level looks for the athlete's best six weeks. */
+    private const int ESTABLISHED_LEVEL_WEEKS = 26;
+
     public function __construct(
         private readonly VdotEstimator $vdotEstimator,
         private readonly TrainingPaceCalculator $paceCalculator,
@@ -158,6 +166,7 @@ final class TrainingBaseline
         private readonly ResolveTrainingPreferenceAction $trainingPreference,
         private readonly ResolveTrailingWeeksAction $weeklySnapshots,
         private readonly ResolveRecentLongestRunAction $recentLongestRun,
+        private readonly ResolveRecentEasyPaceAction $recentEasyPace,
         private readonly ResolveSeasonAction $season,
         private readonly RaceAmbitionAssessor $ambition,
     ) {
@@ -183,7 +192,7 @@ final class TrainingBaseline
     private array $volumeFloorMemo = [];
 
     /**
-     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}
+     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
      */
     public function forUser(User $user, Carbon $asOf): array
     {
@@ -218,7 +227,20 @@ final class TrainingBaseline
             'long_run_cap_km' => $longRunCapKm,
             'long_run_progression_cap_km' => $longRunProgressionCapKm,
             'self_scaled' => !$race instanceof RaceGoal,
+            'easy_floor_km' => $this->easyFloorKm($user, $asOf),
         ];
+    }
+
+    /**
+     * Thirty minutes at the athlete's easy pace, rounded up to the next tenth:
+     * the VDOT easy band, otherwise their recent median moving pace. Null with neither.
+     */
+    private function easyFloorKm(User $user, Carbon $asOf): ?float
+    {
+        $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $asOf));
+        $easySecPerKm = $paces['easy'] ?? ($this->recentEasyPace)($user->id, $asOf, self::RECENT_EASY_PACE_WINDOW_DAYS);
+
+        return $easySecPerKm === null || $easySecPerKm <= 0 ? null : ceil(self::EASY_FLOOR_MINUTES * 60 / $easySecPerKm * 10) / 10;
     }
 
     /**
@@ -271,6 +293,42 @@ final class TrainingBaseline
         $weeks = ($this->weeklySnapshots)($user->id, $asOf->toDateString(), self::VOLUME_FLOOR_WEEKS);
 
         return $weeks->isEmpty() ? null : round((float) $weeks->avg(fn (WeeklySnapshot $week): float => (float) $week->distance_km), 2);
+    }
+
+    /**
+     * The highest six-week trimmed mean among the athlete's last 26 logged
+     * weeks: the level a return from a break climbs back to. Null with fewer
+     * than six weeks or no volume in them.
+     */
+    public function establishedLevelKm(User $user, Carbon $asOf): ?float
+    {
+        $volumes = $this->establishedLevelWeeks($user, $asOf)->map(static fn (WeeklySnapshot $week): float => (float) $week->distance_km)->values();
+
+        $levelKm = 0.0;
+        for ($start = 0; $start + self::TRAILING_WEEKS <= $volumes->count(); $start++) {
+            $levelKm = max($levelKm, self::trimmedMean($volumes->slice($start, self::TRAILING_WEEKS)));
+        }
+
+        return $levelKm > 0.0 ? round($levelKm, 2) : null;
+    }
+
+    /**
+     * Whole weeks since the athlete's last logged week of at least `$km`,
+     * counted back from `$asOf`'s week; the whole lookback when there is none.
+     */
+    public function weeksSinceKm(User $user, Carbon $asOf, float $km): int
+    {
+        $week = $this->establishedLevelWeeks($user, $asOf)->first(static fn (WeeklySnapshot $week): bool => (float) $week->distance_km >= $km);
+
+        return $week === null
+            ? self::ESTABLISHED_LEVEL_WEEKS
+            : (int) $week->week_ending->copy()->startOfDay()->diffInWeeks($asOf->copy()->startOfWeek(Carbon::MONDAY));
+    }
+
+    /** @return Collection<int, WeeklySnapshot> */
+    private function establishedLevelWeeks(User $user, Carbon $asOf): Collection
+    {
+        return ($this->weeklySnapshots)($user->id, $asOf->toDateString(), self::ESTABLISHED_LEVEL_WEEKS);
     }
 
     /**
@@ -545,18 +603,15 @@ final class TrainingBaseline
         $raceKm = 0.0;
         foreach ($weeks as $week) {
             $days = WeekPlanBuilder::build($week['week_start'], $week['phase'], $sessionsPerWeek, [], $raceDistanceM, !$race instanceof RaceGoal, preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
-            ksort($days);
-            $primaryEasySeen = false;
+            $easyDays = count(array_filter($days, static fn (array $day): bool => $day['session_type'] === SessionType::Easy));
             foreach ($days as $day) {
-                $isPrimaryEasy = $day['session_type'] === SessionType::Easy && ! $primaryEasySeen;
-                $primaryEasySeen = $primaryEasySeen || $isPrimaryEasy;
-                $sessions[] = [$day['session_type'], $isPrimaryEasy, $week['multiplier'], $day['fall_off_tilt'] ?? null];
+                $sessions[] = [$day['session_type'], $easyDays, $week['multiplier'], $day['fall_off_tilt'] ?? null];
                 if ($day['session_type'] === SessionType::Race) {
-                    $raceKm += SegmentGenerator::coreKmFor(SessionType::Race, false, 0.0, 1.0, INF, $raceDistanceM);
+                    $raceKm += SegmentGenerator::coreKmFor(SessionType::Race, 0, 0.0, 1.0, INF, $raceDistanceM);
 
                     continue;
                 }
-                $kmPerBaselineKm += SegmentGenerator::coreKmFor($day['session_type'], $isPrimaryEasy, self::REFERENCE_BASELINE_KM, $week['multiplier'], INF, fallOffTilt: $day['fall_off_tilt'] ?? null) / self::REFERENCE_BASELINE_KM;
+                $kmPerBaselineKm += SegmentGenerator::coreKmFor($day['session_type'], $easyDays, self::REFERENCE_BASELINE_KM, $week['multiplier'], INF, fallOffTilt: $day['fall_off_tilt'] ?? null) / self::REFERENCE_BASELINE_KM;
             }
         }
 
