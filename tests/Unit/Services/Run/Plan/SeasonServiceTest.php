@@ -826,3 +826,40 @@ it('ends the ramp once the athlete\'s own trailing volume is back to three quart
         ->and($season->return_step)->toBeNull()
         ->and($season->anchor_weekly_volume_km)->toBe(28.0);
 });
+
+it('arms a ramp without lowering the anchor of an athlete who followed the plan under three quarters of the level', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user, 20.0);
+    rampHistory($user, [8.0, 8.0, 8.0, 8.0, ...array_fill(0, 12, 30.0)]);
+    foreach (range(0, 3) as $i) {
+        PlannedSession::factory()->for($user)->create(['date' => Carbon::today()->subDays(2)->subWeeks($i)->toDateString(), 'session_type' => SessionType::Long, 'prescribed_km' => 8.0]);
+    }
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_level_km)->toBe(30.0)
+        ->and($season->return_step)->toBe(0)
+        ->and($season->anchor_weekly_volume_km)->toBe(20.0);
+});
+
+it('carries a ramp across a self-scaled rollover without re-arming it or falling back', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $first = Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 30.0, 'starts_at' => '2026-07-06', 'ends_at' => '2026-09-27']);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+
+    rampWeek($user, 15.0, 15.0);
+    $next = $service->ensureCurrent($user, Carbon::today());
+    $carried = [$next->return_level_km, $next->return_break_weeks, $next->return_step, $next->return_step_started_at?->toDateString(), $next->anchor_weekly_volume_km];
+
+    rampWeek($user, 15.0, 15.0);
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($next->id)->not->toBe($first->id)
+        ->and($carried)->toBe([30.0, 4, 0, '2026-09-21', 15.0])
+        ->and($next->refresh()->return_step)->toBe(1)
+        ->and($next->anchor_weekly_volume_km)->toBe(22.5);
+});

@@ -123,7 +123,8 @@ final readonly class SeasonService
             return $current;
         }
 
-        $anchorKm = $this->baseline->trailingWeeklyVolumeKm($user, $today);
+        $trailingKm = $this->baseline->trailingWeeklyVolumeKm($user, $today);
+        $anchorKm = $trailingKm;
         if ($current?->anchor_weekly_volume_km !== null && $this->followedPrescription($user, $today) === true) {
             $anchorKm = max($anchorKm, $current->anchor_weekly_volume_km);
         }
@@ -170,7 +171,14 @@ final readonly class SeasonService
             'block_goals_appended_at' => $blockGoalsAppendedAt,
             'starts_at' => $today->toDateString(),
             'ends_at' => $endsAt,
+            'return_level_km' => $current?->return_level_km,
+            'return_break_weeks' => $current?->return_break_weeks,
+            'return_step' => $current?->return_step,
+            'return_step_started_at' => $current?->return_step_started_at?->toDateString(),
         ]);
+        if ($season->return_level_km !== null) {
+            $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+        }
 
         $this->generateGoals($season, $user, $race, $today);
 
@@ -318,7 +326,7 @@ final readonly class SeasonService
             }
         }
 
-        $anchorKm = round(max($trailingKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
+        $anchorKm = round(max((float) $season->anchor_weekly_volume_km, $trailingKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
         if ($recovered || $step >= count($steps)) {
             $season->update(['anchor_weekly_volume_km' => $anchorKm, 'return_level_km' => null, 'return_break_weeks' => null, 'return_step' => null, 'return_step_started_at' => null]);
         } elseif ($season->anchor_weekly_volume_km !== $anchorKm) {
