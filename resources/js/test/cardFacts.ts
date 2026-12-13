@@ -30,6 +30,7 @@ export function makeCardFacts(
         race_distance: null,
         splits: [],
         pace_profile: [],
+        flavor: null,
         ...overrides,
     };
 }

@@ -5,6 +5,14 @@ interface TemariMarkProps {
     className?: string;
 }
 
+/** The mark's two arcs in its 100-unit box, shared with the share-card renderer. */
+export const MARK_ARCS = {
+    outer: 'M50 12.5 A37.5 37.5 0 1 1 31.25 17.52',
+    inner: 'M50 27 A23 23 0 1 1 30.09 61.5',
+} as const;
+
+export const MARK_STROKE_WIDTH = 11;
+
 /**
  * The brand mark: two nested open arcs, the outer one on horizon. Ported from
  * the frozen prototype's
@@ -26,12 +34,13 @@ export default function TemariMark({
             viewBox="0 0 100 100"
             className={className}
         >
-            <g fill="none" strokeWidth="11" strokeLinecap="round">
-                <path
-                    stroke="var(--color-horizon)"
-                    d="M50 12.5 A37.5 37.5 0 1 1 31.25 17.52"
-                />
-                <path stroke={color} d="M50 27 A23 23 0 1 1 30.09 61.5" />
+            <g
+                fill="none"
+                strokeWidth={MARK_STROKE_WIDTH}
+                strokeLinecap="round"
+            >
+                <path stroke="var(--color-horizon)" d={MARK_ARCS.outer} />
+                <path stroke={color} d={MARK_ARCS.inner} />
             </g>
         </svg>
     );

@@ -1,180 +1,147 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunForm } from '@/lib/card/types';
+
+import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
-import { CITRUS, CREAM, EMBER, INK } from '@/lib/card/palette';
-import { renderTicket } from '@/lib/card/styles/ticket';
+import { CITRUS, HORIZON, INK, readableInk, SKY } from '@/lib/card/palette';
+import { barcode, renderTicket } from '@/lib/card/styles/ticket';
 import {
     ALL_FACTS,
+    CARD_ASPECTS,
+    DEFAULT_FACTS,
+    SAFE_BOTTOM,
+    SAFE_TOP,
     type CardAspect,
     type CardFactsPayload,
 } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
 
+const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
+const FLAVOR = 'Held the line.';
+
 function render(
     overrides: Partial<CardFactsPayload> = {},
     aspect: CardAspect = 'story',
+    options = ALL_FACTS,
 ): string {
-    return renderTicket(
-        printFacts(makeCardFacts(overrides), ALL_FACTS),
-        aspect,
-    );
+    return renderTicket(printFacts(makeCardFacts(overrides), options), aspect);
 }
 
-function occurrences(haystack: string, needle: string): number {
+function count(haystack: string, needle: string): number {
     return haystack.split(needle).length - 1;
 }
 
-const race = {
-    form: 'race',
-    race_name: 'JAKARTA CITY 10K',
-    race_distance: '10K',
-} as const;
-
 describe('ticket', () => {
-    it('prints the chassis: an ink band, a perforated tear and a stub', () => {
-        const svg = render();
-
-        expect(svg).toContain('filter="url(#ticket-shadow)"');
-        expect(svg).toContain(`fill="${RARITY_HEX.common}"`);
-        expect(svg).toContain('stroke-dasharray="10 12"');
-        expect(svg).toContain('>temari<');
-        expect(svg).toContain('SENAYAN, JAKARTA PUSAT');
-        expect(svg).toContain('SUN 13 SEP 2026 · 05:41 · 29°C');
-    });
-
-    it('sets the whole body in mono, with Fraunces only in the wordmark', () => {
-        const svg = render();
-
-        expect(occurrences(svg, 'font-family="Fraunces"')).toBe(1);
-        expect(svg).not.toContain('font-family="Plus Jakarta Sans"');
-    });
-
-    it('picks the band ink by luminance so both ends of the ladder stay legible', () => {
-        expect(render({ rarity: 'legendary' })).toContain(
-            `fill="${INK}">EASY RUN`,
-        );
-        expect(render({ rarity: 'rare' })).toContain(
-            `fill="${CREAM}">EASY RUN`,
-        );
-    });
-
-    it('turns the chassis into a bib on a race', () => {
-        const svg = render({ ...race, rarity: 'rare' });
-
-        expect(svg).toContain('JAKARTA CITY 10K');
-        expect(svg).toContain(
-            'font-size="340" font-weight="800" text-anchor="middle" fill="#16181b">0418',
-        );
-        expect(svg).toContain('>10K<');
-        expect(svg).toContain('FINISH');
-    });
-
-    it("gives a race's feed card its chip splits instead of a route window", () => {
+    it.each(
+        FORMS.flatMap((form) => CARD_ASPECTS.map((aspect) => [form, aspect])),
+    )('draws the %s form at the %s size with the lockup', (form, aspect) => {
         const svg = render(
-            {
-                ...race,
-                splits: [
-                    ['2K', '11:08'],
-                    ['4K', '11:02'],
-                ],
-            },
-            'feed',
+            form === 'nogps'
+                ? { form, polyline: null }
+                : { form: form as RunForm },
+            aspect as CardAspect,
         );
+        const height = aspect === 'story' ? 1920 : 1080;
 
-        expect(svg).toContain('CHIP SPLITS');
-        expect(svg).toContain('11:08');
-        expect(svg).not.toContain('>ROUTE<');
+        expect(svg).toContain(`width="1080" height="${height}"`);
+        expect(svg).toContain(MARK_ARCS.outer);
+        expect(svg).toContain('>temari<');
+        expect(svg).toMatch(/>(RUN|RECORD) PASS</);
+    });
+
+    it('sits the pass inside the story safe zone, under an ink band', () => {
+        const svg = render();
+
+        expect(svg).toContain(
+            `y="${SAFE_TOP}" width="920" height="${SAFE_BOTTOM - SAFE_TOP}"`,
+        );
+        expect(svg).toContain(`fill="${SKY}"`);
+        expect(svg).toContain('>PACE, KM BY KM<');
+    });
+
+    it('sets the hero in mono with no display face unless the flavor line is on', () => {
+        expect(render()).not.toContain('Fraunces');
+        expect(render({ flavor: FLAVOR })).toContain('Fraunces');
+        expect(render({ flavor: FLAVOR }, 'feed')).toContain(FLAVOR);
+        expect(
+            render({ flavor: FLAVOR }, 'story', DEFAULT_FACTS),
+        ).not.toContain(FLAVOR);
+    });
+
+    it('prints the event and the finish time on a race', () => {
+        const svg = render({
+            form: 'race',
+            race_name: 'JAKARTA CITY 10K',
+            race_distance: '10K',
+        });
+
+        expect(svg).toContain('>EVENT<');
+        expect(svg).toContain('>10K<');
+        expect(svg).toContain('>FINISH<');
+        expect(svg).toContain('>32:18<');
+    });
+
+    it('prints a PR on a citrus record-pass band', () => {
+        const svg = render({ form: 'pr' });
+
+        expect(svg).toContain(`fill="${CITRUS}"`);
+        expect(svg).toContain('>RECORD PASS<');
+        expect(svg).not.toContain('>RUN PASS<');
+        expect(render()).not.toContain(`fill="${CITRUS}"`);
     });
 
     it('cancels the route window when the run has no trace', () => {
-        const svg = render({ polyline: null, form: 'nogps' });
-
-        expect(svg).toContain('NO SIGNAL · NO ROUTE');
-        expect(svg).toContain(EMBER);
-        expect(svg).not.toContain('>ROUTE<');
+        expect(render({ polyline: null })).toContain('>NO ROUTE · NO GPS<');
+        expect(render({ polyline: null }, 'feed')).toContain('NO ROUTE');
+        expect(render()).not.toContain('NO ROUTE');
     });
 
-    it('stamps a PR across the paper and chips the hero box', () => {
-        const svg = render({ form: 'pr', rarity: 'epic' });
+    it('escalates by tier: a thickening bar, then the band in rarity colour, then a border round the pass', () => {
+        const bar = (height: number) => `width="920" height="${height}" fill=`;
+        const band = (hex: string) => `h-920z" fill="${hex}"`;
+        const border = (hex: string) =>
+            `rx="42" fill="none" stroke="${hex}" stroke-width="6"`;
 
-        expect(svg).toContain('PERSONAL RECORD');
-        expect(svg).toContain('rotate(-8)');
-        expect(svg).toContain('NEW BEST');
-        expect(svg).toContain(CITRUS);
-    });
-
-    it('escalates through print finishing, tier by tier', () => {
-        const innerBorder = 'x="72" y="286" width="936"';
-
-        expect(render({ rarity: 'uncommon' })).not.toContain(innerBorder);
-        expect(render({ rarity: 'uncommon' })).not.toContain(
-            'url(#ticket-foil)',
+        expect(render({ rarity: 'common' })).not.toContain(bar(8));
+        expect(render({ rarity: 'uncommon' })).toContain(bar(8));
+        expect(render({ rarity: 'rare' })).toContain(bar(10));
+        expect(render({ rarity: 'rare' })).toContain(band(SKY));
+        expect(render({ rarity: 'epic' })).toContain(band(RARITY_HEX.epic));
+        expect(render({ rarity: 'epic' })).not.toContain(
+            border(RARITY_HEX.epic),
         );
-        expect(render({ rarity: 'rare' })).toContain(innerBorder);
-        expect(render({ rarity: 'rare' })).not.toContain('url(#ticket-foil)');
-        expect(render({ rarity: 'epic' })).toContain('url(#ticket-foil)');
+        expect(render({ rarity: 'legendary' })).toContain(
+            border(RARITY_HEX.legendary),
+        );
+    });
+
+    it('sets the band text in whichever ink reads on its fill', () => {
+        expect(render({ form: 'pr' })).toContain(
+            `fill="${readableInk(CITRUS)}">RECORD PASS<`,
+        );
+        expect(render()).toContain(`fill="${HORIZON}">RUN PASS<`);
+    });
+
+    it('prints the weather on the stub only when the chip is on', () => {
+        expect(render({}, 'feed')).toContain('29°C');
         expect(
-            occurrences(
-                render({ rarity: 'legendary' }),
-                'stroke-dasharray="10 12"',
-            ),
-        ).toBe(2);
+            render({}, 'feed', { ...ALL_FACTS, weather: false }),
+        ).not.toContain('29°C');
     });
+});
 
-    it("counts the tier in the stub's rarity dots", () => {
-        const dots = (rarity: 'common' | 'epic') =>
-            occurrences(
-                render({ rarity }),
-                `r="8" fill="${RARITY_HEX[rarity]}"`,
-            );
+describe('barcode', () => {
+    it('draws one bar per kilometre, wider the faster, then the serial, out to forty bars', () => {
+        const bars = barcode([0, 1, 0.5], 'AB', 0, 0, 400, 50, INK);
 
-        expect(dots('common')).toBe(1);
-        expect(dots('epic')).toBe(4);
-    });
-
-    it('shrinks the distance figure only as far as the box needs', () => {
-        const sizeOf = (svg: string) =>
-            Number(
-                /font-size="([\d.]+)" font-weight="800"/.exec(svg)?.[1] ?? 0,
-            );
-
-        expect(sizeOf(render({ km: '188.40' }))).toBeLessThan(
-            sizeOf(render({ km: '5.28' })),
+        expect(count(bars, '<rect')).toBe(40);
+        expect(barcode([], 'TMR-0418', 0, 0, 400, 50, INK)).toContain(
+            `fill="${INK}"`,
         );
-        expect(sizeOf(render({ km: '5.28' }))).toBeLessThanOrEqual(224);
-    });
-
-    it('sits the ticket inside the story safe zone and fills the square feed card', () => {
-        expect(render()).toContain('y="272" width="964" height="1368"');
-        expect(render({}, 'feed')).toContain(
-            'width="1080" height="1080" viewBox="0 0 1080 1080"',
+        expect(barcode([1, 0, 1], '', 0, 0, 400, 50, INK)).not.toBe(
+            barcode([0, 1, 0], '', 0, 0, 400, 50, INK),
         );
-    });
-
-    it('reflows the race feed to the route window when there are no chip splits', () => {
-        const svg = render(race, 'feed');
-
-        expect(svg).not.toContain('CHIP SPLITS');
-        expect(svg).toContain('>ROUTE<');
-    });
-
-    it('drops a stat cell it cannot fill rather than ruling an empty one', () => {
-        const svg = render({ heart_rate: null, elevation: null, clock: '' });
-
-        expect(svg).toContain('>TIME<');
-        expect(svg).toContain('>PACE<');
-        expect(svg).not.toContain('>START<');
-        expect(svg).not.toContain('>AVG HR<');
-    });
-
-    it('boxes a badge chip around the measured label', () => {
-        expect(render({ badges: ['Heat Tamer'] })).toContain('HEAT TAMER');
-    });
-
-    it('draws the story body, the feed body and the race bib at both aspects', () => {
-        expect(render({}, 'feed')).toContain('>DISTANCE<');
-        expect(render({ form: 'pr' }, 'feed')).toContain('NEW BEST');
-        expect(render(race)).toContain('>FINISH<');
     });
 });

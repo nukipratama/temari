@@ -57,10 +57,11 @@ final readonly class CardFacts
         public ?string $raceDistance,
         public array $splits,
         public array $paceProfile,
+        public ?string $flavor = null,
     ) {
     }
 
-    public static function from(RunCard $card): self
+    public static function from(RunCard $card, ?string $flavor = null): self
     {
         $card->loadMissing('activity.detail');
         $detail = $card->activity->detail ?? null;
@@ -99,6 +100,7 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             splits: $isRace ? self::splits($detail) : [],
             paceProfile: self::paceProfile($detail),
+            flavor: self::flavorLine($flavor),
         );
     }
 
@@ -133,6 +135,7 @@ final readonly class CardFacts
             'race_distance' => $this->raceDistance,
             'splits' => $this->splits,
             'pace_profile' => $this->paceProfile,
+            'flavor' => $this->flavor,
         ];
     }
 
@@ -188,6 +191,13 @@ final readonly class CardFacts
         ) ?? $value;
 
         return trim($stripped);
+    }
+
+    private static function flavorLine(?string $flavor): ?string
+    {
+        $line = trim(str_replace('**', '', $flavor ?? ''));
+
+        return $line === '' ? null : $line;
     }
 
     private static function firstSegment(?string $location): ?string

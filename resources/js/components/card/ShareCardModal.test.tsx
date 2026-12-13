@@ -113,7 +113,52 @@ describe('ShareCardModal', () => {
 
         expect(screen.queryByText('HR')).not.toBeInTheDocument();
         expect(screen.queryByText('badges')).not.toBeInTheDocument();
+        expect(screen.queryByText('one-liner')).not.toBeInTheDocument();
         expect(screen.getByText('weather')).toBeInTheDocument();
+    });
+
+    it('offers the one-liner chip off by default, and only when the flavor sentence exists', async () => {
+        await openModal({
+            ...card,
+            facts: makeCardFacts({ flavor: 'Held the line.' }),
+        });
+
+        const chip = screen.getByText('one-liner').closest('button');
+        expect(chip).toHaveAttribute('aria-pressed', 'false');
+        expect(renderPrint).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ flavor: false }),
+            expect.anything(),
+            expect.anything(),
+        );
+
+        fireEvent.click(screen.getByText('one-liner'));
+
+        await waitFor(() =>
+            expect(renderPrint).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ flavor: true }),
+                expect.anything(),
+                expect.anything(),
+            ),
+        );
+    });
+
+    it('hides a chip for a fact the chosen style and aspect leave off the print', async () => {
+        await openModal();
+
+        fireEvent.click(screen.getByText('feed'));
+        expect(screen.queryByText('badges')).not.toBeInTheDocument();
+        expect(screen.getByText('HR')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('topo plate'));
+        expect(screen.queryByText('HR')).not.toBeInTheDocument();
+        expect(screen.queryByText('elevation')).not.toBeInTheDocument();
+        expect(screen.getByText('badges')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('story'));
+        expect(screen.getByText('HR')).toBeInTheDocument();
+        expect(screen.getByText('elevation')).toBeInTheDocument();
     });
 
     it('offers the safe-zone note on a story and drops it on a feed', async () => {

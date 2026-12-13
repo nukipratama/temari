@@ -50,6 +50,8 @@ export interface CardFactsPayload {
     race_distance: string | null;
     splits: Cell[];
     pace_profile: number[];
+    /** The card flavor sentence, null until it is generated. */
+    flavor: string | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export interface CardOptions {
     elevation: boolean;
     weather: boolean;
     badges: boolean;
+    flavor: boolean;
 }
 
 export const ALL_FACTS: CardOptions = {
@@ -69,4 +72,8 @@ export const ALL_FACTS: CardOptions = {
     elevation: true,
     weather: true,
     badges: true,
+    flavor: true,
 };
+
+/** What the share popup opens with: every fact but the flavor line, which is opt-in. */
+export const DEFAULT_FACTS: CardOptions = { ...ALL_FACTS, flavor: false };

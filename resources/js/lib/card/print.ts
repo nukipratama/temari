@@ -37,6 +37,22 @@ const RENDERERS = {
     topo: renderTopoPlate,
 } as const;
 
+/** Facts a style leaves off at an aspect, so the popup hides their chips there. */
+const UNPRINTED: Partial<
+    Record<`${CardStyle}:${CardAspect}`, Array<keyof CardOptions>>
+> = {
+    'broadsheet:feed': ['badges'],
+    'topo:feed': ['hr', 'elevation'],
+};
+
+export function printsFact(
+    style: CardStyle,
+    aspect: CardAspect,
+    key: keyof CardOptions,
+): boolean {
+    return !(UNPRINTED[`${style}:${aspect}`] ?? []).includes(key);
+}
+
 /** The SVG a style draws for these facts, without the embedded font faces. */
 export function buildCardSvg(
     payload: CardFactsPayload,
@@ -183,5 +199,6 @@ export function printKey(
         options.elevation ? '1' : '0',
         options.weather ? '1' : '0',
         options.badges ? '1' : '0',
+        options.flavor ? '1' : '0',
     ].join(':');
 }

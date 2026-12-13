@@ -19,6 +19,7 @@
     "card.facts.date_short",
     "card.facts.distance_km",
     "card.facts.elevation",
+    "card.facts.flavor",
     "card.facts.form",
     "card.facts.heart_rate",
     "card.facts.kind",

@@ -1,554 +1,389 @@
-import { tracePoints, type PrintFacts } from '@/lib/card/facts';
+import type { PrintFacts } from '@/lib/card/facts';
+
 import {
     CITRUS,
     CREAM,
     CREAM_DEEP,
+    HORIZON,
     HORIZON_INK,
     INK,
     INK_2,
     INK_3,
-    LEAF,
-    LEAF_INK,
-    LINE,
-    LINE_STRONG,
     SURFACE_ELEV,
 } from '@/lib/card/palette';
 import {
-    along,
+    badgesLine,
+    drawRoute,
+    frame,
+    headingOf,
+    MONO_BOLD,
+    placeLine,
+    rarityTag,
+    routeIn,
+    statRow,
+    type Frame,
+} from '@/lib/card/styles/parts';
+import {
     circle,
     closedLoop,
     doc,
     filledCells,
+    fitSize,
     group,
-    isClosedLoop,
-    joinWithin,
     line,
+    lockup,
     measure,
     num,
     path,
-    polylinePath,
     rect,
     serialSeed,
     text,
     truncate,
-    wordmark,
-    type Point,
+    voiceLine,
 } from '@/lib/card/svg';
-import {
-    CARD_WIDTH,
-    SAFE_TOP,
-    cardHeight,
-    type CardAspect,
-    type Cell,
-} from '@/lib/card/types';
+import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
+
+const MARGIN = 60;
+
+interface Plate {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    inner: number;
+    innerWidth: number;
+}
+
+interface MapBox {
+    top: number;
+    height: number;
+}
 
 /**
- * Style C — TOPO PLATE. A surveyed map sheet: a ticked collar, contour rings
- * under the trace, a scale bar and a north arrow, and a ruled title block. The
- * route is the subject rather than decoration, and the type is cartographic
- * throughout — mono at every size, uppercase, tracked out.
+ * Style C — TOPO PLATE, the relief plate. A cream plate whose map is a
+ * lime-tinted hypsometric relief under the route in ink, then three big mono
+ * figures and a lockup foot.
  *
- * Rarity escalates through the survey itself: seven contour rings at common
- * rising to fifteen at legendary, a hypsometric tint, the trace promoted to the
- * rarity colour and then thickened with a centre line, and a round survey stamp.
+ * A PR earns a round "new best" stamp, and a route-less run a flat grid with
+ * no relief. Rarity escalates through the survey itself: a rarity border from
+ * uncommon, heavier from rare; the relief tinted in the rarity hue from epic;
+ * and a certified stamp at legendary.
  */
 export function renderTopoPlate(facts: PrintFacts, aspect: CardAspect): string {
-    const story = aspect === 'story';
-    const width = CARD_WIDTH;
-    const height = cardHeight(aspect);
-    const level = facts.level;
-    const rarity = facts.rarityHex;
-    const rarityInk = facts.rarityInk;
+    const f = frame(aspect);
+    const plate: Plate = {
+        x: MARGIN,
+        y: f.top,
+        width: CARD_WIDTH - 2 * MARGIN,
+        height: f.bottom - f.top,
+        inner: MARGIN + 50,
+        innerWidth: CARD_WIDTH - 2 * MARGIN - 100,
+    };
+    const rare = facts.level >= 2;
 
-    const px = story ? 54 : 44;
-    const py = story ? SAFE_TOP : 44;
-    const pw = width - px * 2;
-    const ph = story ? 1378 : height - py * 2;
-
-    let out = rect(0, 0, width, height, { fill: CREAM_DEEP });
-    out += rect(px, py, pw, ph, { fill: CREAM });
-    out += collar(px, py, pw, ph);
-
-    const headerSize = 24;
-    const headerFont = { weight: 600, tracking: 4 };
-    const rarityWord = `${facts.raritySymbol} ${facts.rarityLabel.toUpperCase()}`;
-    const plateRoom =
-        pw - 68 - measure(rarityWord, headerSize, headerFont) - 30;
-    out += text(
-        truncate(
-            `PLATE ${facts.bib} · ${facts.placeShort}`,
-            headerSize,
-            plateRoom,
-            headerFont,
-        ),
-        px + 34,
-        py + 62,
-        headerSize,
-        INK,
-        headerFont,
-    );
-    out += text(rarityWord, px + pw - 34, py + 62, headerSize, rarityInk, {
-        ...headerFont,
-        anchor: 'end',
-    });
-    out += line(px + 34, py + 80, px + pw - 34, py + 80, INK, { width: 2 });
-
-    const fx = px + 34;
-    const fy = py + 96;
-    const fw = pw - 68;
-    const titleHeight = story
-        ? facts.form === 'race'
-            ? 420
-            : facts.form === 'long'
-              ? 400
-              : 330
-        : 300;
-    const fh = ph - (fy - py) - titleHeight - 34;
-
-    out += `<clipPath id="plate-field"><rect x="${num(fx)}" y="${num(fy)}" width="${num(fw)}" height="${num(fh)}"/></clipPath>`;
-    out += rect(fx, fy, fw, fh, {
+    let out = rect(0, 0, CARD_WIDTH, f.height, { fill: CREAM_DEEP });
+    out += rect(plate.x, plate.y, plate.width, plate.height, {
         fill: SURFACE_ELEV,
-        stroke: LINE,
-        strokeWidth: 2,
+        stroke: rare ? facts.rarityHex : INK,
+        strokeWidth: rare ? 2 + 4 * Math.min(facts.level - 1, 2) : 4,
     });
+    out += heading(facts, f, plate);
 
-    const field =
-        survey(facts, fx, fy, fw, fh, story, level, rarity) ??
-        unsurveyed(facts, fx, fy, fw, fh, story);
-    out += group(field, { clip: 'url(#plate-field)' });
-
-    out += scaleBar(fx + 28, fy + fh - 44, facts.form === 'long' ? 4 : 2);
-    out += northArrow(fx + fw - 48, fy + 62);
-
-    if (level >= 4) {
-        out += surveyStamp(facts, fx + fw - 150, fy + fh - 150, rarityInk);
+    let top = plate.y + 110;
+    if (facts.flavor !== null) {
+        const voice = voiceLine(
+            facts.flavor,
+            plate.inner,
+            top,
+            plate.innerWidth,
+            INK,
+            f.story ? 42 : 32,
+        );
+        out += voice.svg;
+        top += voice.height + 24;
     }
+    const map: MapBox = {
+        top,
+        height: Math.max(plate.y + 110 + (f.story ? 760 : 470) - top, 200),
+    };
 
-    out += titleBlock(facts, fx, fy + fh + 26, fw, story);
-    out += legend(facts, fx, fw, py + ph - (story ? 40 : 34), story, rarityInk);
+    out += relief(facts, plate, map);
+    out += figures(facts, f, plate, map.top + map.height);
+    out += foot(facts, f, plate);
 
-    return doc(width, height, group(out));
+    return doc(CARD_WIDTH, f.height, out, clip(plate, map));
 }
 
-function collar(x: number, y: number, width: number, height: number): string {
-    let svg = rect(x, y, width, height, { stroke: INK, strokeWidth: 5 });
-    svg += rect(x + 16, y + 16, width - 32, height - 32, {
-        stroke: INK,
-        strokeWidth: 2,
-    });
-
-    for (let i = x + 60; i < x + width - 20; i += 60) {
-        svg += line(i, y + 1, i, y + 16, INK, { width: 2 });
-        svg += line(i, y + height - 16, i, y + height - 1, INK, { width: 2 });
-    }
-    for (let i = y + 60; i < y + height - 20; i += 60) {
-        svg += line(x + 1, i, x + 16, i, INK, { width: 2 });
-        svg += line(x + width - 16, i, x + width - 1, i, INK, { width: 2 });
-    }
-
-    return svg;
-}
-
-function survey(
-    facts: PrintFacts,
-    fx: number,
-    fy: number,
-    fw: number,
-    fh: number,
-    story: boolean,
-    level: number,
-    rarity: string,
-): string | null {
-    const pad = story ? 70 : 56;
-    const projected = tracePoints(facts.polyline, fw - pad * 2, fh - pad * 2);
-    if (projected === null) return null;
-
-    const cx = fx + fw / 2;
-    const cy = fy + fh / 2;
-    const seed = serialSeed(facts.serial);
-    const rings = 5 + level * 2;
-    const rx = fw * 0.62;
-    const ry = fh * 0.62;
-
-    let svg = '';
-    for (let i = rings; i >= 1; i--) {
-        const t = i / rings;
-        svg += path(closedLoop(cx, cy, rx * t, ry * t, seed + i * 5), {
-            stroke: LEAF_INK,
-            strokeWidth: i % 3 === 0 ? 3.5 : 2,
-            strokeOpacity: i % 3 === 0 ? 0.42 : 0.26,
-        });
-    }
-    if (level >= 3) {
-        svg += path(closedLoop(cx, cy, rx * 0.5, ry * 0.5, seed + 11, 0.14), {
-            fill: rarity,
-            opacity: 0.07,
-        });
-    }
-
-    const points: Point[] = projected.map(([x, y]) => [
-        x + fx + pad,
-        y + fy + pad,
-    ]);
-    const d = polylinePath(points, isClosedLoop(points, fw, fh));
-
-    const traceColour =
-        facts.form === 'pr' ? CITRUS : level >= 3 ? rarity : INK;
-    svg += path(d, { stroke: CREAM, strokeWidth: 22 });
-    svg += path(d, { stroke: traceColour, strokeWidth: level >= 4 ? 13 : 10 });
-    if (level >= 4) {
-        svg += path(d, {
-            stroke: CREAM,
-            strokeWidth: 3,
-            strokeOpacity: 0.7,
-            dash: '2 22',
-        });
-    }
-
-    const start = points[0];
-    const finish = points.at(-1);
-    if (start === undefined || finish === undefined) return svg;
-
-    svg += circle(start[0], start[1], 16, {
-        fill: CREAM,
-        stroke: INK,
-        strokeWidth: 5,
-    });
-    svg += fieldLabel('START', start[0], start[1] + 8, fx, fw);
-
-    if (facts.form === 'race') {
-        for (let i = 0; i < 8; i++) {
-            svg += rect(
-                finish[0] - 18 + (i % 2) * 18,
-                finish[1] - 36 + Math.trunc(i / 2) * 18,
-                18,
-                18,
-                {
-                    fill: (i + Math.trunc(i / 2)) % 2 === 1 ? INK : CREAM,
-                    stroke: INK,
-                    strokeWidth: 1.5,
-                },
-            );
-        }
-        svg += fieldLabel('FINISH', finish[0], finish[1] + 64, fx, fw);
-    }
-
-    const ticks = facts.form === 'long' ? 3 : facts.form === 'race' ? 4 : 0;
-    along(points, ticks).forEach(([mx, my], i) => {
-        const km = Math.round((facts.distanceKm / (ticks + 1)) * (i + 1));
-        svg += circle(mx, my, 15, {
-            fill: CREAM,
-            stroke: traceColour,
-            strokeWidth: 4,
-        });
-        svg += text(String(km), mx, my + 7, 18, INK, {
-            weight: 700,
-            anchor: 'middle',
-        });
-    });
-
-    return svg;
-}
-
-/** A label set away from the field edge it is nearest, so it never runs off. */
-function fieldLabel(
-    value: string,
-    x: number,
-    y: number,
-    fx: number,
-    fw: number,
-): string {
-    const leftward = x > fx + fw * 0.6;
-
-    return text(value, x + (leftward ? -34 : 34), y, 20, INK_2, {
-        anchor: leftward ? 'end' : 'start',
-        tracking: 3,
-    });
-}
-
-/** Nothing to survey: a blank grid under a diagonal hatch. */
-function unsurveyed(
-    facts: PrintFacts,
-    fx: number,
-    fy: number,
-    fw: number,
-    fh: number,
-    story: boolean,
-): string {
-    let svg = '';
-    for (let i = fx; i < fx + fw; i += 40) {
-        svg += line(i, fy, i, fy + fh, LINE, { width: 1, opacity: 0.7 });
-    }
-    for (let i = fy; i < fy + fh; i += 40) {
-        svg += line(fx, i, fx + fw, i, LINE, { width: 1, opacity: 0.7 });
-    }
-    for (let i = -fh; i < fw; i += 54) {
-        svg += line(fx + i, fy + fh, fx + i + fh, fy, LINE_STRONG, {
-            width: 3,
-            opacity: 0.5,
-        });
-    }
-
-    const cx = fx + fw / 2;
-    const cy = fy + fh / 2;
-    svg += text('UNSURVEYED', cx, cy - 18, story ? 68 : 54, INK_2, {
-        weight: 700,
-        anchor: 'middle',
-        tracking: 12,
-    });
-    svg += line(fx + 60, cy + 60, fx + fw - 60, cy + 60, INK, {
-        width: 12,
-        cap: 'butt',
-    });
+function heading(facts: PrintFacts, f: Frame, plate: Plate): string {
+    const size = f.story ? 30 : 26;
+    const dateSize = f.story ? 24 : 22;
+    const font = { weight: 700, tracking: 4 };
+    const right = plate.inner + plate.innerWidth;
+    const room =
+        plate.innerWidth -
+        measure(facts.dateLong, dateSize, { tracking: 2 }) -
+        40;
 
     return (
-        svg +
         text(
-            `NO TRACE · ${facts.km} KM`,
-            cx,
-            cy + 110,
-            story ? 26 : 22,
-            INK_3,
-            {
-                anchor: 'middle',
-                tracking: 5,
-            },
-        )
+            truncate(headingOf(facts), size, room, font),
+            plate.inner,
+            plate.y + 70,
+            size,
+            INK,
+            font,
+        ) +
+        text(facts.dateLong, right, plate.y + 70, dateSize, INK_3, {
+            tracking: 2,
+            anchor: 'end',
+        }) +
+        rarityTag(facts, right, plate.y + 108, 24)
     );
 }
 
-function scaleBar(x: number, y: number, km: number): string {
-    const segment = 54;
-    let svg = '';
-    for (let i = 0; i < 4; i++) {
-        svg += rect(x + i * segment, y, segment, 12, {
-            fill: i % 2 === 1 ? CREAM : INK,
-            stroke: INK,
-            strokeWidth: 2,
-        });
+function clip(plate: Plate, map: MapBox): string {
+    return `<clipPath id="relief"><rect x="${num(plate.inner)}" y="${num(map.top)}" width="${num(plate.innerWidth)}" height="${num(map.height)}" rx="20"/></clipPath>`;
+}
+
+function relief(facts: PrintFacts, plate: Plate, map: MapBox): string {
+    const cx = plate.inner + plate.innerWidth * 0.5;
+    const cy = map.top + map.height * 0.52;
+    const route = routeIn(
+        facts,
+        plate.inner + 70,
+        map.top + 60,
+        plate.innerWidth - 140,
+        map.height - 120,
+    );
+
+    let terrain = rect(plate.inner, map.top, plate.innerWidth, map.height, {
+        fill: CREAM,
+    });
+    terrain += route === null ? grid(plate, map) : rings(facts, plate, map);
+
+    let svg = group(terrain, { clip: 'url(#relief)' });
+    svg +=
+        route === null
+            ? unsurveyed(cx, cy)
+            : drawRoute(route, INK, map.height > 600 ? 11 : 9, {
+                  casing: SURFACE_ELEV,
+              });
+
+    const stampX = plate.inner + plate.innerWidth - 110;
+    const stampY = map.top + map.height - 110;
+    if (facts.form === 'pr') {
+        svg += surveyStamp(
+            'NEW BEST',
+            `${facts.km} KM`,
+            stampX,
+            stampY,
+            CITRUS,
+        );
+    } else if (facts.level >= 5) {
+        svg += surveyStamp(
+            'CERTIFIED',
+            facts.rarityLabel.toUpperCase(),
+            stampX,
+            stampY,
+            facts.rarityInk,
+        );
     }
 
-    return (
-        svg +
-        text('0', x, y + 34, 19, INK_2, { anchor: 'middle' }) +
-        text(`${km} KM`, x + segment * 4, y + 34, 19, INK_2, {
-            anchor: 'middle',
-        })
-    );
+    return svg;
 }
 
-function northArrow(x: number, y: number): string {
-    const d =
-        `M${num(x)},${num(y - 34)} L${num(x + 15)},${num(y + 16)} ` +
-        `L${num(x)},${num(y + 4)} L${num(x - 15)},${num(y + 16)} Z`;
+/** The relief: nine rings in lime, tinted in the rarity hue from epic. */
+function rings(facts: PrintFacts, plate: Plate, map: MapBox): string {
+    const seed = serialSeed(facts.serial);
+    const count = 9;
+    const tinted = facts.level >= 4;
+    let svg = '';
+
+    for (let i = count; i >= 1; i--) {
+        const k = i / count;
+        svg += path(
+            closedLoop(
+                plate.inner + plate.innerWidth * 0.5,
+                map.top + map.height * 0.52,
+                plate.innerWidth * 0.7 * k,
+                map.height * 0.72 * k,
+                seed + i,
+                0.15,
+            ),
+            {
+                fill: tinted ? facts.rarityHex : HORIZON,
+                opacity: 0.1 + (1 - k) * 0.45,
+                stroke: tinted ? facts.rarityInk : HORIZON_INK,
+                strokeWidth: 1.5,
+                strokeOpacity: 0.35,
+            },
+        );
+    }
+
+    return svg;
+}
+
+/** No trace: a flat survey grid with no relief. */
+function grid(plate: Plate, map: MapBox): string {
+    const step = 60;
+    const right = plate.inner + plate.innerWidth;
+    const bottom = map.top + map.height;
+    let svg = '';
+
+    for (let x = plate.inner + step; x < right; x += step) {
+        svg += line(x, map.top, x, bottom, INK_3, { opacity: 0.25 });
+    }
+    for (let y = map.top + step; y < bottom; y += step) {
+        svg += line(plate.inner, y, right, y, INK_3, { opacity: 0.25 });
+    }
+
+    return svg;
+}
+
+/** No trace: the flat grid, labelled as never surveyed. */
+function unsurveyed(cx: number, cy: number): string {
+    const label = 'UNSURVEYED';
+    const size = 34;
+    const font = { weight: 700, tracking: 10 };
+    const width = measure(label, size, font) + 60;
 
     return (
-        path(d, { fill: INK }) +
-        text('N', x, y + 44, 22, INK, { weight: 700, anchor: 'middle' })
+        rect(cx - width / 2, cy - 40, width, 80, {
+            fill: SURFACE_ELEV,
+            stroke: INK,
+            strokeWidth: 3,
+        }) + text(label, cx, cy + 12, size, INK, { ...font, anchor: 'middle' })
     );
 }
 
 function surveyStamp(
-    facts: PrintFacts,
-    x: number,
-    y: number,
-    rarityInk: string,
+    title: string,
+    value: string,
+    cx: number,
+    cy: number,
+    ink: string,
 ): string {
-    const isPr = facts.form === 'pr';
+    return group(
+        circle(0, 0, 82, { fill: SURFACE_ELEV, stroke: ink, strokeWidth: 5 }) +
+            circle(0, 0, 70, { stroke: ink, strokeWidth: 2 }) +
+            text(title, 0, -8, 22, ink, {
+                weight: 800,
+                tracking: 3,
+                anchor: 'middle',
+            }) +
+            text(value, 0, 26, 20, ink, {
+                weight: 700,
+                tracking: 2,
+                anchor: 'middle',
+            }),
+        { transform: `translate(${num(cx)} ${num(cy)}) rotate(-12)` },
+    );
+}
 
-    // Backed in paper: the stamp lands in a fixed corner of the field, and a
-    // real trace can run straight under it.
-    return (
-        circle(x, y, 92, { fill: CREAM, opacity: 0.92 }) +
-        circle(x, y, 92, {
-            stroke: rarityInk,
-            strokeWidth: 5,
-            strokeOpacity: 0.85,
-        }) +
-        circle(x, y, 78, {
-            stroke: rarityInk,
-            strokeWidth: 2,
-            strokeOpacity: 0.85,
-        }) +
-        text(isPr ? 'NEW BEST' : 'CERTIFIED', x, y - 10, 22, rarityInk, {
-            weight: 700,
-            anchor: 'middle',
-            tracking: 3,
-            opacity: 0.9,
-        }) +
-        text(
-            isPr ? `${facts.km} KM` : facts.rarityLabel.toUpperCase(),
-            x,
-            y + 30,
-            24,
-            rarityInk,
-            { weight: 700, anchor: 'middle', opacity: 0.9 },
+function figures(
+    facts: PrintFacts,
+    f: Frame,
+    plate: Plate,
+    mapBottom: number,
+): string {
+    const top = mapBottom + (f.story ? 90 : 60);
+    const big: Cell[] =
+        facts.form === 'race'
+            ? [
+                  ['FINISH', facts.time],
+                  ['KM', facts.km],
+                  ['PACE', facts.pace],
+              ]
+            : [
+                  ['KM', facts.km],
+                  ['TIME', facts.time],
+                  ['PACE', facts.pace],
+              ];
+    const step = plate.innerWidth / 3;
+    const size = Math.min(
+        ...big.map(([, value]) =>
+            fitSize(value, f.story ? 120 : 92, step - 24, {
+                ...MONO_BOLD,
+                tracking: -4,
+            }),
+        ),
+    );
+
+    let svg = big
+        .map(
+            ([label, value], i) =>
+                text(
+                    label,
+                    plate.inner + i * step,
+                    top,
+                    f.story ? 24 : 20,
+                    INK_3,
+                    {
+                        tracking: 4,
+                    },
+                ) +
+                text(
+                    value,
+                    plate.inner + i * step - 4,
+                    top + size * 0.95,
+                    size,
+                    INK,
+                    {
+                        ...MONO_BOLD,
+                        tracking: -size * 0.04,
+                    },
+                ),
         )
-    );
-}
+        .join('');
 
-function titleBlock(
-    facts: PrintFacts,
-    x: number,
-    top: number,
-    width: number,
-    story: boolean,
-): string {
-    let svg = titleRow(
-        x,
-        top,
-        width,
-        [
-            ['DISTANCE', `${facts.km} KM`],
-            [facts.form === 'race' ? 'FINISH' : 'TIME', facts.time],
-            ['PACE', `${facts.pace}/KM`],
-        ],
-        true,
-    );
-    let y = top + (story ? 128 : 118);
-
-    const second: Cell[] = [
-        ['DATE', facts.dateShort],
-        ['START', facts.clock],
-    ];
-    if (facts.heartRate !== null) second.push(['AVG HR', facts.heartRate]);
-    if (facts.elevation !== null) {
-        second.push(['ELEV', `${facts.elevation} M`]);
-    }
-    const secondRow = titleRow(x, y, width, second, false);
-    svg += secondRow;
-    // A row that drew nothing leaves no gap behind it: what follows moves up.
-    y += secondRow === '' ? 0 : story ? 96 : 90;
-
-    if (!story) return svg;
-
-    if (facts.form === 'race' && facts.splits.length > 0) {
-        svg += line(x, y, x + width, y, INK, { width: 2 });
-        svg += text('SPLITS', x + 18, y + 30, 19, INK_3, { tracking: 4 });
-        const cellWidth = (width - 36) / facts.splits.length;
-        facts.splits.forEach(([label, value], i) => {
-            const sx = x + 18 + i * cellWidth;
-            svg += text(label, sx, y + 62, 22, INK_3);
-            svg += text(value, sx, y + 92, 30, INK, { weight: 700 });
-        });
-    }
-
-    if (facts.form === 'long' && facts.paceProfile.length > 0) {
-        svg += paceProfile(facts, x, y, width);
+    if (f.story) {
+        svg += statRow(
+            filledCells([
+                ['AVG HR', facts.heartRate ?? ''],
+                [
+                    'CLIMB',
+                    facts.elevation === null ? '' : `${facts.elevation} m`,
+                ],
+                ['START', facts.clock],
+            ]),
+            plate.inner,
+            top + 200,
+            plate.innerWidth,
+            { label: 20, value: 40 },
+            { label: INK_3, value: INK_2 },
+        );
+        svg += badgesLine(
+            facts,
+            plate.inner,
+            top + 320,
+            22,
+            plate.innerWidth,
+            HORIZON_INK,
+        );
     }
 
     return svg;
 }
 
-/**
- * The run's own shape, km by km — the survey's record of effort rather than an
- * invented terrain profile, since no elevation series is stored.
- */
-function paceProfile(
-    facts: PrintFacts,
-    x: number,
-    y: number,
-    width: number,
-): string {
-    let svg = line(x, y, x + width, y, INK, { width: 2 });
-    svg += text('PACE PROFILE', x + 18, y + 28, 19, INK_3, { tracking: 4 });
-
-    const gx = x + 18;
-    const gy = y + 96;
-    const gw = width - 36;
-    const steps = facts.paceProfile.length;
-    let d = `M${num(gx)},${num(gy)}`;
-    facts.paceProfile.forEach((value, i) => {
-        const px = gx + (steps < 2 ? 0 : (i / (steps - 1)) * gw);
-        d += ` L${num(px)},${num(gy - 12 - value * 42)}`;
-    });
-    d += ` L${num(gx + gw)},${num(gy)} Z`;
+function foot(facts: PrintFacts, f: Frame, plate: Plate): string {
+    const bottom = plate.y + plate.height;
+    const mark = lockup(
+        plate.inner,
+        bottom - (f.story ? 50 : 40),
+        f.story ? 56 : 44,
+        INK,
+    );
+    const size = f.story ? 22 : 18;
 
     return (
-        svg +
-        path(d, { fill: LEAF, stroke: LEAF_INK, strokeWidth: 2, opacity: 0.22 })
-    );
-}
-
-function titleRow(
-    x: number,
-    y: number,
-    width: number,
-    items: Cell[],
-    big: boolean,
-): string {
-    const filled = filledCells(items);
-    if (filled.length === 0) return '';
-
-    let svg = line(x, y, x + width, y, INK, { width: 2 });
-    const cellWidth = width / filled.length;
-
-    filled.forEach(([label, value], i) => {
-        const cx = x + i * cellWidth;
-        if (i > 0) {
-            svg += line(cx, y, cx, y + (big ? 118 : 86), LINE, { width: 2 });
-        }
-        svg += text(label, cx + 18, y + 30, 19, INK_3, { tracking: 4 });
-        svg += text(value, cx + 18, y + (big ? 100 : 70), big ? 56 : 30, INK, {
-            weight: big ? 700 : 500,
-        });
-    });
-
-    return svg;
-}
-
-function legend(
-    facts: PrintFacts,
-    x: number,
-    width: number,
-    y: number,
-    story: boolean,
-    rarityInk: string,
-): string {
-    const size = story ? 22 : 19;
-    const textX = x + (story ? 200 : 180);
-    const column = width * 0.45;
-
-    let svg = wordmark(x, y, story ? 48 : 42, HORIZON_INK);
-    svg += text(
-        truncate(facts.placeShort, size, column, { tracking: 2 }),
-        textX,
-        y - 22,
-        size,
-        INK_2,
-        { tracking: 2 },
-    );
-    svg += text(
-        truncate((facts.weather ?? '').toUpperCase(), size, column, {
-            tracking: 2,
-        }),
-        textX,
-        y + 6,
-        size,
-        INK_3,
-        { tracking: 2 },
-    );
-
-    const badges = joinWithin(
-        facts.badges.map((badge) => badge.toUpperCase()),
-        '  ·  ',
-        size,
-        column,
-        { weight: 600, tracking: 2 },
-    );
-    if (badges !== '') {
-        svg += text(badges, x + width, y - 22, size, rarityInk, {
-            weight: 600,
-            anchor: 'end',
-            tracking: 2,
-        });
-    }
-
-    return (
-        svg +
-        text(facts.kind, x + width, y + 6, size, INK_3, {
-            anchor: 'end',
-            tracking: 4,
-        })
+        mark.svg +
+        text(
+            placeLine(facts, [], size, plate.innerWidth - mark.width - 60),
+            plate.inner + plate.innerWidth,
+            bottom - (f.story ? 42 : 32),
+            size,
+            INK_3,
+            { tracking: 3, anchor: 'end' },
+        )
     );
 }

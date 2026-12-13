@@ -7,6 +7,7 @@ import type { Rarity } from '@/types/inertia';
  * print never does.
  */
 export const SKY_DEEP = '#0b1017';
+export const SKY = '#171f28';
 export const HORIZON = '#ade047';
 export const HORIZON_INK = '#546d23';
 export const CREAM = '#f1f5f8';
@@ -17,15 +18,7 @@ export const INK_2 = '#34373c';
 export const INK_3 = '#60666d';
 export const INK_ON_SKY = '#9c9ea7';
 export const LINE = '#bfc5cc';
-export const LINE_STRONG = '#b2b9c2';
-export const LEAF = '#2f8f63';
-export const LEAF_INK = '#226748';
-export const EMBER = '#b23a4f';
-export const EMBER_INK = '#9b3245';
 export const CITRUS = '#c9971f';
-
-/** The broadsheet's warm PR field: sky-deep pulled toward the citrus hue. */
-export const PR_GROUND = '#140d16';
 
 /**
  * The `-ink` tier of each rarity family, mirrored from the light ground's

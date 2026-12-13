@@ -1,168 +1,138 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunForm } from '@/lib/card/types';
+
+import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
-import { CITRUS, INK, LEAF_INK } from '@/lib/card/palette';
+import { CITRUS, HORIZON, INK } from '@/lib/card/palette';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
 import {
     ALL_FACTS,
+    CARD_ASPECTS,
+    DEFAULT_FACTS,
+    SAFE_BOTTOM,
+    SAFE_TOP,
     type CardAspect,
     type CardFactsPayload,
 } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
 
+const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
+const FLAVOR = 'Held the line.';
+
 function render(
     overrides: Partial<CardFactsPayload> = {},
     aspect: CardAspect = 'story',
+    options = ALL_FACTS,
 ): string {
     return renderTopoPlate(
-        printFacts(makeCardFacts(overrides), ALL_FACTS),
+        printFacts(makeCardFacts(overrides), options),
         aspect,
     );
 }
 
-function occurrences(haystack: string, needle: string): number {
+function count(haystack: string, needle: string): number {
     return haystack.split(needle).length - 1;
 }
 
-describe('topo plate', () => {
-    it('frames the plate with a ticked collar, a scale bar and a north arrow', () => {
-        const svg = render();
+const RING = `fill="${HORIZON}"`;
 
-        expect(svg).toContain('PLATE 0418 · SENAYAN');
-        expect(svg).toContain('>N<');
-        expect(svg).toContain('>2 KM<');
+describe('topo plate', () => {
+    it.each(
+        FORMS.flatMap((form) => CARD_ASPECTS.map((aspect) => [form, aspect])),
+    )('draws the %s form at the %s size with the lockup', (form, aspect) => {
+        const svg = render(
+            form === 'nogps'
+                ? { form, polyline: null }
+                : { form: form as RunForm },
+            aspect as CardAspect,
+        );
+        const height = aspect === 'story' ? 1920 : 1080;
+
+        expect(svg).toContain(`width="1080" height="${height}"`);
+        expect(svg).toContain(MARK_ARCS.inner);
         expect(svg).toContain('>temari<');
     });
 
-    it('rules the title block with distance, time and pace, then the metadata row', () => {
+    it('frames the plate inside the story safe zone, the relief clipped to its map', () => {
         const svg = render();
 
-        expect(svg).toContain('>5.28 KM<');
-        expect(svg).toContain('>32:18<');
-        expect(svg).toContain('>6:07/KM<');
-        expect(svg).toContain('>13.09.26<');
-        expect(svg).toContain('>05:41<');
-        expect(svg).toContain('>142<');
-        expect(svg).toContain('>18 M<');
+        expect(svg).toContain(
+            `y="${SAFE_TOP}" width="960" height="${SAFE_BOTTOM - SAFE_TOP}"`,
+        );
+        expect(svg).toContain('clip-path="url(#relief)"');
+        expect(count(svg, RING)).toBe(9);
     });
 
-    it('drops a toggled-off cell from the metadata row rather than printing a gap', () => {
+    it('prints three big figures, finish first on a race', () => {
+        const easy = render();
+        const race = render({
+            form: 'race',
+            race_name: 'JAKARTA CITY 10K',
+            race_distance: '10K',
+        });
+
+        expect(easy.indexOf('>KM<')).toBeLessThan(easy.indexOf('>TIME<'));
+        expect(race.indexOf('>FINISH<')).toBeLessThan(race.indexOf('>KM<'));
+        expect(race).toContain('JAKARTA CITY 10K');
+    });
+
+    it('lays a flat survey grid with no relief or trace when there is none', () => {
+        const svg = render({ polyline: null });
+
+        expect(svg).toContain('>UNSURVEYED<');
+        expect(count(svg, RING)).toBe(0);
+        expect(svg).toContain('stroke-opacity="0.25"');
+        expect(svg).not.toContain('stroke-width="24.2"');
+        expect(render()).toContain('stroke-width="24.2"');
+    });
+
+    it('stamps a PR as a new best', () => {
+        expect(render({ form: 'pr' })).toContain('>NEW BEST<');
+        expect(render({ form: 'pr' })).toContain(`stroke="${CITRUS}"`);
+        expect(render()).not.toContain('>NEW BEST<');
+    });
+
+    it('prints the flavor line above the map only when the chip is on', () => {
+        expect(render({ flavor: FLAVOR })).toContain(FLAVOR);
+        expect(render({ flavor: FLAVOR }, 'feed')).toContain(FLAVOR);
+        expect(
+            render({ flavor: FLAVOR }, 'story', DEFAULT_FACTS),
+        ).not.toContain(FLAVOR);
+    });
+
+    it('escalates by tier: border, then the relief in the rarity hue, then a certified stamp', () => {
+        const border = (hex: string, width: number) =>
+            `stroke="${hex}" stroke-width="${width}"`;
+        const epic = render({ rarity: 'epic' });
+
+        expect(render({ rarity: 'common' })).toContain(border(INK, 4));
+        expect(render({ rarity: 'uncommon' })).toContain(
+            border(RARITY_HEX.uncommon, 6),
+        );
+        expect(render({ rarity: 'rare' })).toContain(
+            border(RARITY_HEX.rare, 10),
+        );
+        expect(count(render({ rarity: 'rare' }), RING)).toBe(9);
+        expect(count(epic, RING)).toBe(0);
+        expect(count(epic, `fill="${RARITY_HEX.epic}"`)).toBe(9);
+        expect(epic).not.toContain('>CERTIFIED<');
+        expect(render({ rarity: 'legendary' })).toContain('>CERTIFIED<');
+    });
+
+    it('drops a cell it has no value for from the story row', () => {
         const svg = render({ heart_rate: null, elevation: null });
 
-        expect(svg).not.toContain('AVG HR');
-        expect(svg).not.toContain('>ELEV<');
+        expect(svg).not.toContain('>AVG HR<');
+        expect(svg).not.toContain('>CLIMB<');
+        expect(svg).toContain('>START<');
     });
 
-    it('relabels time and gates the finish on a race', () => {
-        const svg = render({
-            form: 'race',
-            rarity: 'rare',
-            race_name: 'CITY 10K',
-            race_distance: '10K',
-            splits: [['2K', '11:08']],
-        });
-
-        expect(svg).toContain('>FINISH<');
-        expect(svg).toContain('>SPLITS<');
-        expect(svg).toContain('>11:08<');
-        expect(svg).not.toContain('>TIME<');
-    });
-
-    it('surveys nothing when there is no trace', () => {
-        const svg = render({ polyline: null, form: 'nogps' });
-
-        expect(svg).toContain('UNSURVEYED');
-        expect(svg).toContain('NO TRACE · 5.28 KM');
-        expect(svg).not.toContain('stroke-width="22"');
-        expect(svg).not.toContain(LEAF_INK);
-    });
-
-    it('numbers the kilometres along a long run and coarsens its scale bar', () => {
-        const svg = render({ form: 'long' });
-
-        expect(svg).toContain('>4 KM<');
-        expect(svg).toContain('stroke-width="4"');
-    });
-
-    it("records the run's own shape rather than an invented terrain profile", () => {
-        expect(render({ form: 'long', pace_profile: [0, 1, 0.5] })).toContain(
-            'PACE PROFILE',
-        );
-        expect(render({ form: 'long' })).not.toContain('PACE PROFILE');
-    });
-
-    it('escalates the survey density with the rarity tier', () => {
+    it('prints the weather in the foot only when the chip is on', () => {
+        expect(render()).toContain('29°C');
         expect(
-            occurrences(render({ rarity: 'common' }), `stroke="${LEAF_INK}"`),
-        ).toBe(7);
-        expect(
-            occurrences(
-                render({ rarity: 'legendary' }),
-                `stroke="${LEAF_INK}"`,
-            ),
-        ).toBe(15);
-    });
-
-    it('tints under the trace and promotes it to the rarity colour from rare up', () => {
-        expect(render({ rarity: 'uncommon' })).toContain(
-            `stroke="${INK}" stroke-width="10"`,
-        );
-        expect(render({ rarity: 'rare' })).toContain(
-            `stroke="${RARITY_HEX.rare}" stroke-width="10"`,
-        );
-        expect(render({ rarity: 'rare' })).toContain(
-            `fill="${RARITY_HEX.rare}" fill-opacity="0.07"`,
-        );
-    });
-
-    it('stamps the survey and centre-lines the trace from epic up', () => {
-        const svg = render({ rarity: 'epic' });
-
-        expect(svg).toContain('CERTIFIED');
-        expect(svg).toContain('stroke-dasharray="2 22"');
-
-        const pr = render({ form: 'pr', rarity: 'epic' });
-        expect(pr).toContain('NEW BEST');
-        expect(pr).toContain(CITRUS);
-    });
-
-    it('keeps the legend from colliding: whole badges only, never half a name', () => {
-        const svg = render({ badges: ['Speedster', 'Negative Split'] });
-
-        expect(svg).toContain('>SPEEDSTER<');
-        expect(svg).not.toContain('NEGATIVE SPL<');
-    });
-
-    it('rules no metadata row at all when every cell in it is empty', () => {
-        const svg = render({
-            polyline: null,
-            form: 'nogps',
-            heart_rate: null,
-            elevation: null,
-            date_short: '',
-            clock: '',
-        });
-
-        expect(svg).not.toContain('>DATE<');
-        expect(svg).not.toContain('>START<');
-        expect(svg).not.toContain('AVG HR');
-        expect(svg).not.toContain('>ELEV<');
-        expect(svg).toContain('>DISTANCE<');
-        expect(svg).toContain('UNSURVEYED');
-    });
-
-    it('leaves no caption behind a legend line it has no value for', () => {
-        const svg = render({ weather: null, badges: [] });
-
-        expect(svg).not.toContain('<text></text>');
-        expect(svg).toContain('>temari<');
-    });
-
-    it('sits the plate inside the story safe zone and fills the square feed card', () => {
-        expect(render()).toContain('y="270" width="972" height="1378"');
-        expect(render({}, 'feed')).toContain(
-            'width="1080" height="1080" viewBox="0 0 1080 1080"',
-        );
+            render({}, 'story', { ...ALL_FACTS, weather: false }),
+        ).not.toContain('29°C');
     });
 });

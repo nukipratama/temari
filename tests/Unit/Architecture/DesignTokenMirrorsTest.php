@@ -23,7 +23,6 @@ const OFF_TOKEN = [
     '#d99a1a' => 'chartTokens hrZone Z3',
     '#c46f1c' => 'chartTokens hrZone Z4',
     '#b8302f' => 'chartTokens hrZone Z5',
-    '#140d16' => 'card palette PR_GROUND — the broadsheet PR field, sky-deep pulled toward citrus, no token equivalent',
 ];
 
 const MIRROR_FILES = [

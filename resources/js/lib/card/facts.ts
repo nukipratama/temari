@@ -51,6 +51,7 @@ export interface PrintFacts {
     raceDistance: string | null;
     splits: Cell[];
     paceProfile: number[];
+    flavor: string | null;
 }
 
 const RARITY_LABELS: Record<Rarity, string> = {
@@ -78,6 +79,8 @@ export function hasFact(
             return facts.weather !== null;
         case 'badges':
             return facts.badges.length > 0;
+        case 'flavor':
+            return facts.flavor !== null;
     }
 }
 
@@ -117,6 +120,7 @@ export function printFacts(
         raceDistance: payload.race_distance,
         splits: payload.splits,
         paceProfile: payload.pace_profile,
+        flavor: options.flavor ? payload.flavor : null,
     };
 }
 
