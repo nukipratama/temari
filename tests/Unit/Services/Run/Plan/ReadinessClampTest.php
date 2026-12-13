@@ -147,7 +147,7 @@ it('reports the whole interval repetitions actually offered and falls back when 
     }
 });
 
-it('EasyOnly scales a long day down to a shorter easy run, sized Medium like the week\'s primary Easy day', function (): void {
+it('EasyOnly scales a long day down to a shorter easy run, sized Medium like a week\'s only Easy day', function (): void {
     $clamp = nonNull(applyClamp(SessionType::Long, ReadinessCeiling::EasyOnly));
     $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
 

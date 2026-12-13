@@ -128,9 +128,9 @@ final class SegmentGenerator
         $effectiveLong = min($longRunBaselineKm * $volumeMultiplier, $longRunCapKm);
 
         return round(min($longRunProgressionCapKm, match ($sessionType) {
-            SessionType::Long => min(
-                max($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO),
-                self::longRunCeilingKm($longRunCapKm, $easyFloorKm),
+            SessionType::Long => max(
+                min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $longRunCapKm),
+                ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO,
             ),
             SessionType::Tempo => $effectiveLong * self::MEDIUM_FRACTION_OF_LONG,
             SessionType::Interval => $effectiveLong * self::SHORT_FRACTION_OF_LONG,
@@ -145,7 +145,7 @@ final class SegmentGenerator
     }
 
     /** The one even share of the long run each of a week's `$easyDays` Easy days gets, so the week sums as the graded split did. */
-    public static function easyShareOfLong(int $easyDays): float
+    private static function easyShareOfLong(int $easyDays): float
     {
         $days = max(1, $easyDays);
 

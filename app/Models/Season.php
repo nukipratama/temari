@@ -131,7 +131,7 @@ class Season extends Model
             'return_level_km' => 'float',
             'return_break_weeks' => 'integer',
             'return_step' => 'integer',
-            'return_step_started_at' => 'date',
+            'return_step_started_at' => 'date:Y-m-d',
             'under_ready_noted_at' => 'datetime',
             'block_goals_appended_at' => 'datetime',
             'process_pct' => 'integer',

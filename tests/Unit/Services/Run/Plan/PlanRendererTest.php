@@ -428,7 +428,7 @@ it('dayPayload still fills distance_km with no VDOT estimate yet — only segmen
 
     expect($payload)->toHaveKey('segments.0.minutes')
         ->and(data_get($payload, 'segments.0.minutes'))->toBeNull()
-        ->and($payload['distance_km'])->toBe(13.0); // 20.0 * 0.65 (isPrimaryEasy=true), pace-independent
+        ->and($payload['distance_km'])->toBe(13.0); // 20.0 * 0.65 (the week's only Easy day), pace-independent
 });
 
 it('dayPayload reports an Interval day at what its reps add up to, not at its budget', function (): void {
