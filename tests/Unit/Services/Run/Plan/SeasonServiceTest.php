@@ -718,6 +718,20 @@ it('leaves the anchor alone while the trailing volume is at least three quarters
         ->and($season->return_level_km)->toBeNull();
 });
 
+it('starts a return when one strong week follows a long low stretch', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user, 6.95);
+    rampHistory($user, [16.8, 8.5, 6.6, 7.8, 0.0, 10.0, 10.2, 10.0, 3.4, 5.0, 0.0, 5.0, 0.0, 5.0, 5.2, 18.2, 15.2, 25.7, 22.4, 18.1, 20.5, 16.4, 3.2, 10.1, 7.1, 13.4]);
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_level_km)->toBe(19.8)
+        ->and($season->return_break_weeks)->toBe(15)
+        ->and($season->return_step)->toBe(0)
+        ->and($season->anchor_weekly_volume_km)->toBeGreaterThan(6.95);
+});
+
 it('climbs a step only once the step has run its weeks and the athlete followed the last one', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
