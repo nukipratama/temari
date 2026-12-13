@@ -891,3 +891,10 @@ it('counts the whole weeks since the athlete last ran a given volume', function 
     expect(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 15.0))->toBe(5)
         ->and(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 50.0))->toBe(26);
 });
+
+it('does not let one strong week after a long low stretch end the break', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [16.8, 8.5, 6.6, 7.8, 0.0, 10.0, 10.2, 10.0, 3.4, 5.0, 0.0, 5.0, 0.0, 5.0, 5.2, 18.2, 15.2, 25.7, 22.4, 18.1, 20.5, 16.4, 3.2, 10.1, 7.1, 13.4]);
+
+    expect(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 14.85))->toBe(15);
+});

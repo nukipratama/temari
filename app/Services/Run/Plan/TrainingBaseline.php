@@ -313,16 +313,28 @@ final class TrainingBaseline
     }
 
     /**
-     * Whole weeks since the athlete's last logged week of at least `$km`,
-     * counted back from `$asOf`'s week; the whole lookback when there is none.
+     * Whole weeks since the athlete's last logged week of at least `$km` whose
+     * trailing six-week mean also reached `$km`, so one strong week after a low
+     * stretch does not end it; counted back from `$asOf`'s week, and the whole
+     * lookback when there is none.
      */
     public function weeksSinceKm(User $user, Carbon $asOf, float $km): int
     {
-        $week = $this->establishedLevelWeeks($user, $asOf)->first(static fn (WeeklySnapshot $week): bool => (float) $week->distance_km >= $km);
+        $weeks = $this->establishedLevelWeeks($user, $asOf)->values();
+        $volumes = $weeks->map(static fn (WeeklySnapshot $week): float => (float) $week->distance_km);
+
+        $week = $weeks->first(static fn (WeeklySnapshot $week, int $i): bool => $volumes[$i] >= $km
+            && self::windowMean($volumes->slice($i, self::TRAILING_WEEKS)->values()) >= $km);
 
         return $week === null
             ? self::ESTABLISHED_LEVEL_WEEKS
             : (int) $week->week_ending->copy()->startOfDay()->diffInWeeks($asOf->copy()->startOfWeek(Carbon::MONDAY));
+    }
+
+    /** @param  Collection<int, float>  $volumes */
+    private static function windowMean(Collection $volumes): float
+    {
+        return $volumes->count() < self::MIN_WEEKS_TO_TRIM ? (float) $volumes->avg() : self::trimmedMean($volumes);
     }
 
     /** @return Collection<int, WeeklySnapshot> */
