@@ -12,9 +12,11 @@ use App\Services\Run\Metrics\RunDistanceTimes;
 use Illuminate\Support\Carbon;
 
 /**
- * The all-out 5K or 10K that takes one quality session's place, so the
- * supported time keeps resting on fresh evidence. See
- * `docs/decisions/a-time-trial-every-six-weeks.md`.
+ * The all-out 5K or 10K that takes one quality session's place, or the first
+ * easy run's in a week with none, so the supported time keeps resting on fresh
+ * evidence. A trial with no supported time to aim at is a 5K with no aim. See
+ * `docs/decisions/a-time-trial-every-six-weeks.md` and
+ * `docs/decisions/a-season-with-no-supported-time-gets-a-baseline-trial.md`.
  */
 final readonly class TimeTrial
 {
@@ -38,11 +40,15 @@ final readonly class TimeTrial
 
     public const string READ_SPLIT = 'split';
 
+    public const int UNAIMED_HARD_MINUTES = 30;
+
     private const string REASON = 'a time trial in place of this week’s quality session';
+
+    private const string EASY_RUN_REASON = 'a time trial in place of an easy run';
 
     public function __construct(
         public int $distanceM,
-        public int $aimTimeSec,
+        public ?int $aimTimeSec,
         public bool $retry = false,
     ) {
     }
@@ -68,31 +74,36 @@ final readonly class TimeTrial
         return $weeks === 1 ? "this week's {$trial} waits a week." : "this week's {$trial} waits {$weeks} weeks.";
     }
 
-    /** @return array{kind: string, distance_m: int, aim_time_sec: int, retry: int} */
+    /** @return array{kind: string, distance_m: int, aim_time_sec?: int, retry: int} */
     public function context(): array
     {
         return [
             'kind' => self::KIND,
             'distance_m' => $this->distanceM,
-            'aim_time_sec' => $this->aimTimeSec,
+            ...($this->aimTimeSec === null ? [] : ['aim_time_sec' => $this->aimTimeSec]),
             'retry' => (int) $this->retry,
         ];
     }
 
-    public function prescription(): IntensityPrescription
+    public function sessionType(): SessionType
+    {
+        return $this->distanceM <= self::SHORT_DISTANCE_M ? SessionType::Interval : SessionType::Tempo;
+    }
+
+    public function prescription(bool $replacesEasyRun = false): IntensityPrescription
     {
         return new IntensityPrescription(
-            (int) ceil($this->aimTimeSec / 60),
+            $this->aimTimeSec === null ? self::UNAIMED_HARD_MINUTES : (int) ceil($this->aimTimeSec / 60),
             $this->distanceM <= self::SHORT_DISTANCE_M ? PaceBand::Interval : PaceBand::Threshold,
-            (int) round($this->aimTimeSec / ($this->distanceM / 1000)),
-            self::REASON,
+            $this->aimTimeSec === null ? null : (int) round($this->aimTimeSec / ($this->distanceM / 1000)),
+            $replacesEasyRun ? self::EASY_RUN_REASON : self::REASON,
             $this->context(),
         );
     }
 
     /**
      * @param  array<string, int|float|string>|null  $context
-     * @phpstan-assert-if-true array{kind: string, distance_m: int, aim_time_sec: int, retry?: int} $context
+     * @phpstan-assert-if-true array{kind: string, distance_m: int, aim_time_sec?: int, retry?: int} $context
      */
     public static function isTrial(?array $context): bool
     {
@@ -112,7 +123,7 @@ final readonly class TimeTrial
             return null;
         }
 
-        return new self((int) $context['distance_m'], (int) $context['aim_time_sec'], (bool) ($context['retry'] ?? 0));
+        return new self((int) $context['distance_m'], isset($context['aim_time_sec']) ? (int) $context['aim_time_sec'] : null, (bool) ($context['retry'] ?? 0));
     }
 
     /**
@@ -182,8 +193,9 @@ final readonly class TimeTrial
      * Which test a run on the trial day passed, or null when it does not
      * count: its distance must be within the tolerance, and it must be run no
      * slower than the aim plus the slack, scaled to the run's own distance, or
-     * at an average heart rate in the effort zone or above. Heart rate only
-     * gates effort, it never becomes a time.
+     * at an average heart rate in the effort zone or above. A trial with no aim
+     * has only the heart-rate test. Heart rate only gates effort, it never
+     * becomes a time.
      *
      * @param  array<string, array{lo: int, hi: int}>  $zones
      */
@@ -192,7 +204,7 @@ final readonly class TimeTrial
         if ($runDistanceM <= 0.0 || abs($runDistanceM - $this->distanceM) / $this->distanceM > self::DISTANCE_TOLERANCE) {
             return null;
         }
-        if ($runTimeSec !== null && $runTimeSec > 0.0
+        if ($this->aimTimeSec !== null && $runTimeSec !== null && $runTimeSec > 0.0
             && $runTimeSec * $this->distanceM / $runDistanceM <= $this->aimTimeSec * (1 + self::AIM_SLACK)) {
             return self::GATE_PACE;
         }

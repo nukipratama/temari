@@ -110,6 +110,13 @@ final readonly class PlanInputs
         return $this->qualityRestored && ! $this->restoreLapsed() ? max(0, $this->adaptation['quality_delta']) : $this->adaptation['quality_delta'];
     }
 
+    public function hasQualitySlot(): bool
+    {
+        $runs = $this->runDays === null ? $this->sessionsPerWeek : count($this->runDays);
+
+        return $runs >= WeekPlanBuilder::MIN_SESSIONS_FOR_QUALITY || ($runs === 2 && $this->twoRunQualityEligible);
+    }
+
     public function qualityDeltaFor(Carbon $weekStart): int
     {
         return match (true) {

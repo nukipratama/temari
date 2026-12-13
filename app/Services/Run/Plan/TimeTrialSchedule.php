@@ -9,11 +9,14 @@ use Illuminate\Support\Carbon;
 
 /**
  * Which weeks of a season hold a time trial. A race season counts back from
- * race week, a season with no race counts forward from its own start; a trial
+ * race week, a season with no race counts forward from its own start, and a
+ * season with no supported time or no quality slot opens with a baseline
+ * trial in its second week, the cadence following it; a trial
  * due in a scheduled Deload week falls due the week before it, a trial that
  * cannot be placed in its week moves to the next week of its cycle, and a
  * skipped trial is offered once more the week after. See
- * `docs/decisions/a-time-trial-every-six-weeks.md`.
+ * `docs/decisions/a-time-trial-every-six-weeks.md` and
+ * `docs/decisions/a-season-with-no-supported-time-gets-a-baseline-trial.md`.
  */
 final class TimeTrialSchedule
 {
@@ -24,6 +27,8 @@ final class TimeTrialSchedule
     public const int TRIAL_FREE_WEEKS_BEFORE_RACE = 2;
 
     public const int SELF_SCALED_FIRST_WEEK = 3;
+
+    public const int BASELINE_WEEK = 2;
 
     public const int RECENT_EVIDENCE_WEEKS = 4;
 
@@ -53,17 +58,21 @@ final class TimeTrialSchedule
     public static function dueWeeks(PlanInputs $inputs): array
     {
         $arcStart = $inputs->arcStart();
+        $baseline = $inputs->timeTrialAimSec === null || ! $inputs->hasQualitySlot()
+            ? $arcStart->copy()->addWeeks(self::BASELINE_WEEK - 1)
+            : null;
         $weeks = [];
         if ($inputs->raceDate instanceof Carbon) {
+            $first = $baseline?->copy()->addWeek() ?? $arcStart;
             $week = $inputs->raceDate->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(self::LAST_TRIAL_WEEKS_BEFORE_RACE);
-            for (; $week->gte($arcStart); $week = $week->copy()->subWeeks(self::CADENCE_WEEKS)) {
+            for (; $week->gte($first); $week = $week->copy()->subWeeks(self::CADENCE_WEEKS)) {
                 array_unshift($weeks, $week->toDateString());
             }
 
-            return $weeks;
+            return $baseline instanceof Carbon ? [$baseline->toDateString(), ...$weeks] : $weeks;
         }
 
-        $week = $arcStart->copy()->addWeeks(self::SELF_SCALED_FIRST_WEEK - 1);
+        $week = $baseline ?? $arcStart->copy()->addWeeks(self::SELF_SCALED_FIRST_WEEK - 1);
         for (; $week->lte($inputs->seasonEnd); $week = $week->copy()->addWeeks(self::CADENCE_WEEKS)) {
             $weeks[] = $week->toDateString();
         }
@@ -74,13 +83,13 @@ final class TimeTrialSchedule
     /** The trial this week should hold, or null. */
     public function forWeek(Carbon $weekStart, PlanPhase $phase): ?TimeTrial
     {
-        $aimTimeSec = $this->inputs->timeTrialAimSec;
-        if ($aimTimeSec === null || ! $this->allows($weekStart, $phase)) {
+        if (! $this->allows($weekStart, $phase)) {
             return null;
         }
 
+        $aimTimeSec = $this->inputs->timeTrialAimSec;
         $week = $weekStart->toDateString();
-        $distanceM = TimeTrial::distanceFor($this->inputs->raceDistanceM);
+        $distanceM = TimeTrial::distanceFor($aimTimeSec === null ? null : $this->inputs->raceDistanceM);
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
             return new TimeTrial($distanceM, $aimTimeSec);

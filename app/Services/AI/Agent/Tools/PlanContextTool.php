@@ -104,7 +104,7 @@ final class PlanContextTool extends UserTool
             .'or marathon-pace work by that source, and call the pace goal pace only when pace_source is goal. '
             .'time_trial, when present, means the day is an all-out time '
             .'trial over time_trial.distance_km after a warmup, aiming around time_trial.aim_time, the '
-            .'supported time at that distance: call it a time trial, not tempo or intervals; it checks '
+            .'supported time at that distance, or with no aim when aim_time is null: call it a time trial, not tempo or intervals; it checks '
             .'their fitness so their paces stay honest. pacing_plan, on a race day or a time trial day '
             .'shown as written, is the split strategy the athlete chose (strategy, spread_pct, '
             .'first_km_pace, last_km_pace, km_paces), and a race day\'s target pace is their goal pace. Call this to say what was asked of them, not just what they did. An '

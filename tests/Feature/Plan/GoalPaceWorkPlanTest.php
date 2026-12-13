@@ -76,6 +76,7 @@ function goalPaceInputs(
             RaceAmbitionState::Ambitious => RaceAmbitionAssessor::steppingStoneTimeSec((int) round($goalTimeSec * GOAL_PACE_AMBITIOUS_SUPPORTED)),
             default => null,
         },
+        timeTrialEvidenceDates: [$raceDate->toDateString()],
         lastBuildQualityHardMinutes: $lastBuildQualityMinutes,
         lastPeakGoalPaceHardMinutes: $lastPeakGoalPaceMinutes,
     );

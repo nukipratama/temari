@@ -720,6 +720,7 @@ function arcInputs(
         pinnedDates: [],
         settledDates: [],
         projectedRaceSeconds: 3_540.0,
+        timeTrialEvidenceDates: [$raceDay ?? '2026-11-29'],
     );
 }
 

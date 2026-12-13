@@ -726,9 +726,15 @@ final readonly class Periodizer
             }
         }
 
-        $trialDate = !$trial instanceof TimeTrial || $unknownDemandingMinutes ? null : self::firstQualityDate($rows, $prescriptions);
+        $trialDate = !$trial instanceof TimeTrial || ($unknownDemandingMinutes && $trial->aimTimeSec !== null)
+            ? null
+            : self::firstQualityDate($rows, $prescriptions) ?? ($inputs->qualityDeltaFor($weekStart) < 0 ? null : self::firstEasyDate($rows, $inputs->recovery));
         if ($trial instanceof TimeTrial && $trialDate !== null) {
-            $prescriptions[$trialDate] = $trial->prescription();
+            $replacesEasyRun = $rows[$trialDate]['session_type'] === SessionType::Easy;
+            if ($replacesEasyRun) {
+                $rows[$trialDate]['session_type'] = $trial->sessionType();
+            }
+            $prescriptions[$trialDate] = $trial->prescription($replacesEasyRun);
             $kmByDate[$trialDate] = TimeTrial::dayKm($rows[$trialDate]['session_type'], $trial->context()) ?? $kmByDate[$trialDate];
         }
 
@@ -902,6 +908,20 @@ final readonly class Periodizer
 
         return array_find($dates, static fn (string $date): bool => in_array($rows[$date]['session_type'], [SessionType::Tempo, SessionType::Interval], true)
             && ! $prescriptions[$date]->isEasy());
+    }
+
+    /**
+     * The week's first Easy run a race recovery leaves open to hard work.
+     *
+     * @param  array<string, array{session_type: SessionType, ...}>  $rows
+     */
+    private static function firstEasyDate(array $rows, ?PostRaceRecovery $recovery): ?string
+    {
+        $dates = array_keys($rows);
+        sort($dates);
+
+        return array_find($dates, static fn (string $date): bool => $rows[$date]['session_type'] === SessionType::Easy
+            && (!$recovery instanceof PostRaceRecovery || ! $recovery->excludesQualityOn($date)));
     }
 
     /**

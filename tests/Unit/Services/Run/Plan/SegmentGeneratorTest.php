@@ -477,6 +477,14 @@ it('sizes a time trial day as the trial alone and writes it as one block at the 
         ->and(SegmentGenerator::forPrescription($type, PlanPhase::Build, 9.0, PACES, new IntensityPrescription(25, PaceBand::Interval, 300, null, $context)))->toHaveCount(1);
 })->with([SessionType::Tempo, SessionType::Interval]);
 
+it('writes a time trial with no aim as one block of the trial distance, with no pace or minutes', function (): void {
+    $context = ['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0];
+    $segments = SegmentGenerator::forPrescription(SessionType::Interval, PlanPhase::Base, 5.0, null, new IntensityPrescription(30, PaceBand::Interval, null, null, $context));
+
+    expect(array_map(static fn ($segment): array => [$segment->key->value, $segment->km, $segment->paceSecPerKm, $segment->minutes], $segments))
+        ->toBe([['main', 5.0, null, null]]);
+});
+
 it('closes an ambitious session at its goal pace: the final rep of four or more, otherwise the closing quarter of each block or of the last rep', function (): void {
     $paces = ['easy' => 380, 'marathon' => 320, 'threshold' => 295, 'interval' => 270];
     $half = ['distance_m' => 21_098, 'goal_pace_sec_per_km' => 304, 'kind' => 'half', 'band' => 'ambitious', 'final_pace_sec_per_km' => 299];

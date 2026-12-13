@@ -14,6 +14,7 @@ use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PlanPageAssembler;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\RaceGoalService;
+use App\Services\Run\Plan\TimeTrial;
 use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -100,6 +101,22 @@ function weekKm(User $user, string $weekStart): float
     return Numeric::float(collect(arrayOf($week['days']))->sum(fn (mixed $day): float => Numeric::float(arrayOf($day)['distance_km'] ?? 0)));
 }
 
+/**
+ * The Mondays from the resumed week on whose plan holds no time trial; a trial
+ * week sits outside the volume floor and its ramp
+ * (docs/decisions/trial-weeks-and-eased-taper-days-sit-outside-the-floor.md).
+ *
+ * @return list<string>
+ */
+function weeksWithoutTrial(User $user): array
+{
+    $trialWeeks = PlannedSession::query()->where('user_id', $user->id)->get()
+        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context))
+        ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->all();
+
+    return array_values(array_diff(['2026-10-05', '2026-10-12', '2026-10-19'], $trialWeeks));
+}
+
 it('resumes a postponed taper no higher than 10% above the recent actual weeks', function (): void {
     $user = postponementAthlete();
     [$taperKm, $resumedKm] = planTaperThenMoveRace($user);
@@ -116,8 +133,10 @@ it('ramps each later week by no more than 10% until the arc value is reached', f
     $first = weekKm($user, '2026-10-05');
     $second = weekKm($user, '2026-10-12');
 
-    expect($second)->toBeGreaterThan($first)
-        ->and($second)->toBeLessThanOrEqual($first * 1.10 + 0.1);
+    expect(weeksWithoutTrial($user))->not->toContain('2026-10-05')
+        ->and($first)->toBeLessThanOrEqual(40.0 * 1.10 + 0.1)
+        ->and($second)->toBeGreaterThan($first)
+        ->and($second)->toBeLessThanOrEqual(40.0 * 1.10 * 1.10 + 0.1);
 });
 
 it('keeps the ceiling for the week after a revision that resumes in a deload week', function (): void {
@@ -132,18 +151,18 @@ it('keeps the ceiling for the week after a revision that resumes in a deload wee
 
 it('leaves a plan regenerated without a recent revision as the arc says', function (): void {
     $user = postponementAthlete();
-    [, $uncapped] = planTaperThenMoveRace($user, viaRevision: false);
+    planTaperThenMoveRace($user, viaRevision: false);
 
-    expect($uncapped)->toBeGreaterThan(40.0 * 1.10);
+    expect(weekKm($user, weeksWithoutTrial($user)[0]))->toBeGreaterThan(40.0 * 1.10);
 });
 
 it('does not clamp a revision when there is too little recent history to bound it', function (): void {
     $user = postponementAthlete();
     WeeklySnapshot::query()->where('user_id', $user->id)->orderBy('week_ending')->limit(5)->delete();
 
-    [, $resumedKm] = planTaperThenMoveRace($user);
+    planTaperThenMoveRace($user);
 
-    expect($resumedKm)->toBeGreaterThan(40.0 * 1.10);
+    expect(weekKm($user, weeksWithoutTrial($user)[0]))->toBeGreaterThan(40.0 * 1.10);
 });
 
 function athleteThroughTaper(): User

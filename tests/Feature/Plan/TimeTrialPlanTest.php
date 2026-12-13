@@ -63,6 +63,23 @@ function trialPlanInputs(
     );
 }
 
+/** The same inputs with every cycle's trial covered by evidence, so no trial is offered. */
+function trialFree(PlanInputs $inputs): PlanInputs
+{
+    return planInputsWith($inputs, ['timeTrialEvidenceDates' => [$inputs->seasonEnd->toDateString()]]);
+}
+
+/** A two-run week with no quality slot, no supported time and no paces, opening its season on 2026-10-05. */
+function baselineTrialInputs(string $today = '2026-10-05', int $qualityDelta = 0): PlanInputs
+{
+    return planInputsWith(trialPlanInputs(null, today: $today, aimSec: null), [
+        'sessionsPerWeek' => 2,
+        'paces' => null,
+        'longRunBaselineKm' => 4.0,
+        'adaptation' => ['reason' => $qualityDelta < 0 ? AdaptationReason::RanTooHard : AdaptationReason::Steady, 'deload' => false, 'quality_delta' => $qualityDelta, 'adherence_pct' => 100, 'stimulus_adherence_pct' => 100],
+    ]);
+}
+
 /** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
 function trialPlan(PlanInputs $inputs): array
 {
@@ -115,7 +132,7 @@ function hardDaysByWeek(array $rows): array
  */
 function weeksWithQualitySlot(PlanInputs $inputs): array
 {
-    $plain = trialPlan(planInputsWith($inputs, ['timeTrialAimSec' => null]));
+    $plain = trialPlan(trialFree($inputs));
 
     return array_values(array_unique(array_map(
         static fn (string $date): string => Carbon::parse($date)->startOfWeek(Carbon::MONDAY)->toDateString(),
@@ -185,8 +202,43 @@ it('schedules a season with no race from its third week, then every six', functi
         ->and(array_column(trialRows($rows), 'prescription_race_context'))->each->toMatchArray(['distance_m' => 5_000, 'aim_time_sec' => 1_400, 'retry' => 0]);
 });
 
-it('puts no trial anywhere without a supported time to aim around', function (): void {
-    expect(trialRows(trialPlan(trialPlanInputs(10_000.0, aimSec: null))))->toBe([]);
+it('puts a 5K baseline trial with no aim in a two-run week with no quality slot on its first easy run, in the season\'s second week', function (): void {
+    $rows = trialPlan(baselineTrialInputs());
+    $without = trialPlan(trialFree(baselineTrialInputs()));
+    $date = nonNull(array_key_first(trialRows($rows)));
+    $week = array_filter($without, static fn (string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18', ARRAY_FILTER_USE_KEY);
+
+    expect(trialWeeksOf($rows)[0])->toBe('2026-10-12')
+        ->and($date)->toBe(array_find_key($week, static fn (array $row): bool => $row['session_type'] === SessionType::Easy))
+        ->and($rows[$date]['session_type'])->toBe(SessionType::Interval)
+        ->and($rows[$date]['prescribed_pace_sec_per_km'])->toBeNull()
+        ->and($rows[$date]['prescription_reason'])->toBe('a time trial in place of an easy run')
+        ->and($rows[$date]['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
+        ->and(array_column(array_filter($rows, static fn (string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18', ARRAY_FILTER_USE_KEY), 'session_type'))
+        ->toContain(SessionType::Long)
+        ->and(array_filter($without, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)))->toBe([]);
+});
+
+it('postpones a trial rather than putting it on an easy run when a ran-too-hard week took its quality', function (): void {
+    $rows = trialPlan(baselineTrialInputs(today: '2026-10-12', qualityDelta: -1));
+
+    expect(trialWeeksOf($rows)[0])->toBe('2026-10-19')
+        ->and(data_get(array_first($rows), 'deferred_time_trial'))->toBe(['moved_to' => '2026-10-19', 'distance_m' => 5_000]);
+});
+
+it('places a baseline trial past demanding work with unmeasured hard minutes, and the hard-minute ceiling leaves it whole', function (): void {
+    $demanding = ['actualSessions' => [['date' => '2026-10-05', 'duration_minutes' => 40, 'hard_minutes' => null, 'demanding' => true]]];
+    $baseline = planInputsWith(trialPlanInputs(null, today: '2026-10-06', aimSec: null), [...$demanding, 'paces' => null, 'seasonStart' => Carbon::parse('2026-09-28')]);
+    $aimed = planInputsWith(trialPlanInputs(null, today: '2026-10-06'), [...$demanding, 'seasonStart' => Carbon::parse('2026-09-21')]);
+    $week = static fn (array $rows): array => array_filter($rows, static fn (string $day): bool => $day <= '2026-10-11', ARRAY_FILTER_USE_KEY);
+    $trials = trialRows($week(trialPlan($baseline)));
+    $others = array_diff_key($week(trialPlan($baseline)), $trials);
+
+    expect($trials)->toHaveCount(1)
+        ->and(nonNull(array_first($trials))['prescribed_hard_minutes'])->toBe(TimeTrial::UNAIMED_HARD_MINUTES)
+        ->and(array_filter($others, static fn (array $row): bool => $row['prescribed_hard_minutes'] > 0))->toBe([])
+        ->and(TimeTrialSchedule::dueWeeks($aimed)[0])->toBe('2026-10-05')
+        ->and(trialRows($week(trialPlan($aimed))))->toBe([]);
 });
 
 it('moves a trial due in a deload week to the next week with a quality slot', function (): void {
@@ -199,7 +251,7 @@ it('moves a trial due in a deload week to the next week with a quality slot', fu
 
 it('replaces the week\'s first quality session, so a trial week never gains a hard day', function (?float $raceDistanceM): void {
     $withTrials = trialPlan(trialPlanInputs($raceDistanceM));
-    $without = trialPlan(trialPlanInputs($raceDistanceM, aimSec: null));
+    $without = trialPlan(trialFree(trialPlanInputs($raceDistanceM)));
 
     foreach (trialRows($withTrials) as $date => $row) {
         $week = Carbon::parse($date)->startOfWeek(Carbon::MONDAY);
