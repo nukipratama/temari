@@ -225,8 +225,11 @@ describe('splits maths', () => {
         expect(formatDuration(241)).toBe('4 min');
         expect(formatDuration(88)).toBe('90 s');
         expect(formatDuration(30)).toBe('30 s');
-        expect(formatDuration(45)).toBe('0:45');
-        expect(formatDuration(77)).toBe('1:17');
+        expect(formatDuration(45)).toBe('45 s');
+        expect(formatDuration(77)).toBe('77 s');
+        expect(formatDuration(115)).toBe('115 s');
+        expect(formatDuration(150)).toBe('2:30');
+        expect(formatDuration(197)).toBe('3:17');
         expect(rowText(printedRows(SPLIT_RUNS.timed)[1]!)).toBe(
             '4 min · 3:52/km',
         );

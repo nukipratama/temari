@@ -219,7 +219,7 @@ function splitColumns(
         });
 
         return count === 3
-            ? { left: 30 + c * 390, width: 370, gutter: 56, items }
+            ? { left: 12 + c * 392, width: 380, gutter: 60, items }
             : count === 2
               ? { left: 40 + c * 580, width: 540, gutter: 70, items }
               : { left: 120, width: 1000, gutter: 130, items };
@@ -241,7 +241,7 @@ function splitBars(f: PrintFacts, ink: string): string {
     const labelOf = (row: PrintedRow) =>
         lengthLabels && row.kind === 'rep' ? rowSize(row) : row.label;
 
-    const many = rows.length / columns.length > 9;
+    const many = columns.length === 3 || rows.length / columns.length > 9;
     const step = many ? 66 : 80;
     const natural = Math.max(
         ...columns.map(({ items }) =>
@@ -254,7 +254,7 @@ function splitBars(f: PrintFacts, ink: string): string {
     const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
     const rowH = step * fit;
     const figure =
-        (columns.length === 3 ? 46 : many || columns.length > 1 ? 58 : 68) *
+        (columns.length === 3 ? 42 : many || columns.length > 1 ? 58 : 68) *
         fit;
     const barH = rowH * 0.62;
     const unitSize = figure * 0.55;
@@ -291,7 +291,7 @@ function splitBars(f: PrintFacts, ink: string): string {
 
     for (const { left, width, items, ...column } of columns) {
         const gutter = Math.max(column.gutter, labelWidth);
-        const maxLen = width - gutter - room - 40;
+        const maxLen = width - gutter - room - (columns.length === 3 ? 26 : 40);
         const x0 = left + gutter;
         let y = SPLIT_TOP;
         for (const item of items) {

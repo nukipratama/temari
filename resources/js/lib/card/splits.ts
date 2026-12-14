@@ -62,15 +62,14 @@ export const ROUND_TIME_TOLERANCE_SEC = 3;
 
 export function formatDuration(seconds: number): string {
     const nearest = Math.round(seconds / 30) * 30;
-    if (
-        nearest > 0 &&
-        Math.abs(seconds - nearest) <= ROUND_TIME_TOLERANCE_SEC
-    ) {
-        return nearest % 60 === 0 ? `${nearest / 60} min` : `${nearest} s`;
-    }
-    const whole = Math.round(seconds);
+    const snapped =
+        nearest > 0 && Math.abs(seconds - nearest) <= ROUND_TIME_TOLERANCE_SEC
+            ? nearest
+            : Math.round(seconds);
+    if (snapped < 120) return `${snapped} s`;
+    if (snapped % 60 === 0) return `${snapped / 60} min`;
 
-    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+    return `${Math.floor(snapped / 60)}:${String(snapped % 60).padStart(2, '0')}`;
 }
 
 export function isQuiet(kind: SplitKind | 'chunk'): boolean {

@@ -391,11 +391,11 @@ describe('stickers', () => {
             ]);
             expect(labels(sticker('timePyramid'))).toEqual([
                 'WU',
-                '1 min',
+                '60 s',
                 '2 min',
                 '3 min',
                 '2 min',
-                '1 min',
+                '60 s',
                 'CD',
             ]);
             expect(perKm(sticker('timePyramid'))).toHaveLength(7);
@@ -421,11 +421,39 @@ describe('stickers', () => {
             expect(perKm(svg)).toHaveLength(27);
             expect(columns).toHaveLength(3);
             expect(columns[0]).toBeLessThan(STICKER_BOX / 3);
-            expect(columns[2]).toBeGreaterThan((STICKER_BOX * 2) / 3);
+            expect(columns[2]).toBeGreaterThan(STICKER_BOX / 2);
             expect(Math.max(...ys)).toBeLessThan(STICKER_BOX - 100);
             expect(
                 lefts.filter(({ label }) => /^\d+$/.test(label ?? '')),
             ).toHaveLength(25);
+        });
+
+        it('keeps three-column bars at least a third of their column, and the fastest-row caret inside the box', () => {
+            const svg = sticker('many');
+            const bars = shapes(svg)
+                .filter((d) => d.includes('h') && !d.includes('h60v'))
+                .map((d) => Number(/h([\d.]+)v/.exec(d)?.[1]));
+            const caret = shapes(svg).find((d) => d.includes('L')) ?? '';
+            const xs = [...caret.matchAll(/[ML]([\d.]+),/g)].map((match) =>
+                Number(match[1]),
+            );
+
+            expect(Math.max(...bars)).toBeGreaterThanOrEqual(380 * 0.3);
+            expect(xs).toHaveLength(3);
+            expect(Math.max(...xs)).toBeLessThanOrEqual(STICKER_BOX - 12);
+        });
+
+        it('sets a three-column figure no smaller than 70% of the two-column one', () => {
+            const figure = (run: 'four' | 'many') =>
+                Math.max(
+                    ...[
+                        ...sticker(run).matchAll(
+                            /font-family="Fraunces" font-size="([^"]+)"/g,
+                        ),
+                    ].map((match) => Number(match[1])),
+                );
+
+            expect(figure('many') / figure('four')).toBeGreaterThanOrEqual(0.7);
         });
 
         it('sets the /km unit at 0.55 of the pace figure and the summary above 36', () => {

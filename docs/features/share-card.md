@@ -86,8 +86,10 @@ The Splits style and its sticker chart what the run was made of, read by
 In reps mode the heading reads WORKOUT with the session ("6 × 800 m" or "4 × 4 min") when every rep shares a length
 or a time, and a rep length within 5% of a round 100 m prints as that figure. `CardFacts` ships `by` on the
 reps: `time` when every rep runs within 3 s of a whole or half minute and the lengths are not all within 2% of
-a round 100 m, otherwise `distance`, so an ambiguous set reads as distance. A timed rep prints as `4 min`, `90 s`
-or `1:17`; a session with unequal reps drops the count. Bars scale speed honestly, from 0.6×
+a round 100 m, otherwise `distance`, so an ambiguous set reads as distance. Time is read off the laps or stream blocks only,
+never the day's planned session, whose interval reps are always prescribed in minutes. A timed rep under 2 minutes
+prints in seconds (`45 s`, `90 s`); from 2 minutes up whole minutes print as `4 min` and anything else as `2:30`.
+A session with unequal reps drops the count. Bars scale speed honestly, from 0.6×
 the fastest bar (the floor) to the fastest; only a full km, or in reps mode a work rep, can be the
 fastest, never the part km, the warm-up or the cool-down. Anything that prints numbers merges a run of
 more than ten full km into whole-km chunks of `ceil(n / 10)` km, which the card hangs on brackets under
