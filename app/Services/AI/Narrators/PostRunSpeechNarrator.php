@@ -56,6 +56,8 @@ class PostRunSpeechNarrator
 
     private const int CAPTION_MAX_SENTENCES = 3;
 
+    private const string ATHLETE_PRONOUN = '/\b(?:I|me|my|mine|myself|you|your|yours|yourself|they|their|theirs|themselves)\b/i';
+
     /**
      * `value`/`delta` are nullable rather than omittable: Azure's strict
      * structured-output mode requires every declared property to be listed as
@@ -178,14 +180,17 @@ class PostRunSpeechNarrator
         the plain read is clear on its own ("the last two km paid for the
         first three" is a complete title).
 
-        Caption: the line the athlete posts with this run when they share it,
-        written as the athlete, in the first person ("I", "my"). Up to 3
+        Caption: the line the run is shared with, in your own voice as temari,
+        describing the run. It never names the athlete with a pronoun: no "I",
+        "my" or "me", no "you" or "your", and no "they" or "their". Up to 3
         sentences and at most 50 words, in English. It always says what the
         run was: its distance, or the session ("six 800s", "a 10 km tempo").
         It states only what the run's data shows: no feeling or sensation the
-        data doesn't show, no badge, rarity or special-move names, and never
-        "you" or "your". Its numbers come from the tools, like every other
-        number here.
+        data doesn't show, and no badge, rarity or special-move names. Its
+        numbers come from the tools, like every other number here. The caption
+        is always in normal sentence case, every sentence starting with a
+        capital, even when it is one sentence: this overrides the lowercase
+        rule for a one-sentence output.
 
         CLAIMS: a list of 0-3 objects, each backing the reading with one
         concrete reading the page draws. A flat, unremarkable run can have one
@@ -346,10 +351,10 @@ class PostRunSpeechNarrator
         - "a 6 on a tempo that usually feels like a 7."
 
         Good captions, the shape and not sentences to reuse:
-        - "Six 800s this morning, every rep between 3:52 and 3:58/km. The last
-          one was the quickest."
-        - "12 km easy along the river, the second half quicker than the first."
-        - "8 km at an easy pace, my first run in eleven days. My heart rate
+        - "Six 800s at 4:05 with a 2-minute jog between. Steady through the
+          set, and the last one came in quickest."
+        - "12 km easy, the second half quicker than the first."
+        - "8 km at an easy pace, the first run in eleven days. Heart rate
           stayed in Z2 the whole way."
 
         Good claim texts, the shape and not sentences to reuse:
@@ -455,16 +460,16 @@ class PostRunSpeechNarrator
             $reasons[] = "it has {$sentences} sentences";
         }
 
-        if (preg_match('/\byou(?:r|rs|rself)?\b/i', $caption) === 1) {
-            $reasons[] = 'it speaks to "you"';
+        if (preg_match(self::ATHLETE_PRONOUN, $caption, $pronoun) === 1) {
+            $reasons[] = "it refers to the athlete as \"{$pronoun[0]}\"";
         }
 
         if ($reasons === []) {
             return null;
         }
 
-        return 'Rewrite the caption: '.implode('; also ', $reasons).'. Keep it in the first person, as the athlete, in up to '
-            .self::CAPTION_MAX_SENTENCES.' sentences and at most '.self::CAPTION_MAX_WORDS.' words, and change nothing else.';
+        return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
+            .'in sentence case, in up to '.self::CAPTION_MAX_SENTENCES.' sentences and at most '.self::CAPTION_MAX_WORDS.' words, and change nothing else.';
     }
 
     /**

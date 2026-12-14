@@ -174,14 +174,14 @@ it('PostRunSpeechNarrator stores the lowercased title, the body, the caption as 
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
         ['anchor' => 'split:99', 'text' => 'A km this run never ran.', 'value' => null, 'delta' => null],
-    ], 'pacing', 'I ran 5 km this morning. Every km came in quicker than the one before.'));
+    ], 'pacing', '5 km this morning. Every km came in quicker than the one before.'));
 
     $stored = postRunNarrator($caller)->generate($a, $d->refresh(), 'blazing');
 
     expect(NarrationContent::fromStored($stored))->toEqual(new NarrationContent('quicker every km', "First paragraph.\n\nSecond paragraph.", [
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
-    ], 'I ran 5 km this morning. Every km came in quicker than the one before.'));
+    ], '5 km this morning. Every km came in quicker than the one before.'));
 });
 
 it('PostRunSpeechNarrator asks for reading, title, body, caption and claims, the reading picked from its seven angles, with no step override', function (): void {
@@ -234,20 +234,23 @@ it('PostRunSpeechNarrator prompt asks for a headline and a 150-220 word story in
         ->and($prompt)->not->toContain('2-4 sentences');
 });
 
-it('PostRunSpeechNarrator prompt asks for a first-person caption of up to 3 sentences and 50 words that says what the run was, with its own number ceiling', function (): void {
+it('PostRunSpeechNarrator prompt asks for a caption in temari\'s voice of up to 3 sentences and 50 words that says what the run was, in sentence case, with its own number ceiling', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
 
     expect($prompt)
         ->toContain('Output five fields, in this order')
         ->toContain('caption (the line the athlete shares the run with)')
-        ->toContain('written as the athlete, in the first person')
+        ->toContain('in your own voice as temari, describing the run')
+        ->toContain('It never names the athlete with a pronoun: no "I", "my" or "me", no "you" or "your", and no "they" or "their"')
+        ->toContain('always in normal sentence case')
+        ->toContain('this overrides the lowercase rule for a one-sentence output')
         ->toContain('Up to 3 sentences and at most 50 words, in English')
         ->toContain('It always says what the run was')
         ->toContain('no badge, rarity or special-move names')
-        ->toContain('never "you" or "your"')
         ->toContain('The caption has its own ceiling of 4 numbers')
         ->toContain('Good captions, the shape and not sentences to reuse')
-        ->and($prompt)->not->toContain('Output four fields');
+        ->and($prompt)->not->toContain('Output four fields')
+        ->and($prompt)->not->toContain('first person');
 });
 
 it('PostRunSpeechNarrator prompt drops the four-blocks lens and the bans it carried', function (): void {
@@ -1464,9 +1467,25 @@ it('PostRunSpeechNarrator re-asks a caption that runs long, past three sentences
 })->with([
     'over 50 words' => ['A quiet 5 km this morning'.str_repeat(' and then some more', 12).'.', 'it runs to 54 words'],
     'four sentences' => ['A quiet 5 km. Easy start. Easy finish. Done.', 'it has 4 sentences'],
-    'you' => ['A quiet 5 km, the kind you need.', 'it speaks to "you"'],
-    'your' => ['Your quiet 5 km this morning.', 'it speaks to "you"'],
+    'you' => ['A quiet 5 km, the kind you need.', 'it refers to the athlete as "you"'],
+    'your' => ['Your quiet 5 km this morning.', 'it refers to the athlete as "Your"'],
+    'I' => ['I ran a quiet 5 km this morning.', 'it refers to the athlete as "I"'],
+    'I in a contraction' => ['A quiet 5 km, the one I’d planned.', 'it refers to the athlete as "I"'],
+    'my' => ['A quiet 5 km, my easiest this week.', 'it refers to the athlete as "my"'],
+    'me' => ['A quiet 5 km that suited me.', 'it refers to the athlete as "me"'],
+    'they' => ['A quiet 5 km, and they held it.', 'it refers to the athlete as "they"'],
+    'they in a contraction' => ["A quiet 5 km, the one they'd planned.", 'it refers to the athlete as "they"'],
+    'their' => ['A quiet 5 km at their easy pace.', 'it refers to the athlete as "their"'],
 ]);
+
+it('PostRunSpeechNarrator keeps a caption whose words only contain a pronoun', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $caption = 'A quiet 5 km on the Iceland loop, the mystery hill in the middle, youthful legs and metres to spare.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
 
 it('PostRunSpeechNarrator keeps a caption of exactly 50 words in three sentences', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
@@ -2837,7 +2856,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     }
 })->with([
     'post-run story titles stay lowercase, claim texts in sentence case' => [PostRunSpeechNarrator::class, ['- "first run in eleven days, and the legs remembered most of it."', '- "the last two km paid for the first three."', '"Km 5 came in at 5:18', 'You had something left.'], ['"First run in eleven days', '"km 5 came in', 'you had something left']],
-    'post-run captions in sentence case from two sentences' => [PostRunSpeechNarrator::class, ['- "Six 800s this morning, every rep', '3:58/km. The last', 'eleven days. My heart rate'], ['- "six 800s this morning', '3:58/km. the last', 'eleven days. my heart rate']],
+    'post-run captions in sentence case, in temari\'s voice' => [PostRunSpeechNarrator::class, ['- "Six 800s at 4:05 with', 'between. Steady through', 'eleven days. Heart rate'], ['- "six 800s', 'between. steady', 'eleven days. heart rate', 'My heart rate', 'every rep between 3:52']],
     'profile voice' => [ProfileVoiceNarrator::class, ['"Six of your last ten sessions', 'Those two facts are the', '"Eleven weeks in a row with a run in them. That\'s not motivation'], ['"six of your last ten', 'those two facts', 'that\'s not motivation any more']],
     'profile voice examples stay inside its two evidence slots' => [ProfileVoiceNarrator::class, ['the stretch before that', 'come down 1:38 lately'], ['three hard ones', '1200 km of habit', 'across the last twelve weeks', '38 seconds', 'your 5k']],
     'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run today, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run today', '"a light']],

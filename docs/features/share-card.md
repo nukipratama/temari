@@ -173,8 +173,8 @@ every card and have no switch.
 
 **The one-liner chip** prints the post-run speech's caption
 ([NarrationContent::shareLine()](../../app/Services/AI/Narrators/NarrationContent.php)): a line the
-same speech call writes for sharing, in the first person as the athlete, up to 3 sentences and 50
-words, that says what the run was and quotes only figures the speech's fact check accepts. The run
+same speech call writes for sharing, in temari's voice with no pronoun for the athlete, in sentence
+case, up to 3 sentences and 50 words, that says what the run was and quotes only figures the speech's fact check accepts. The run
 page never shows it. A speech stored before the caption, or a rule-based one, has none, and the
 chip prints its headline instead, the line "What temari says" opens with: the speech's title, or
 its first sentence when it has none. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and

@@ -169,11 +169,11 @@ it('never ends the headline sentence on a stop inside a bold or cited span', fun
 });
 
 it('round-trips a caption next to the title, body and claims, keeping its casing', function (): void {
-    $content = new NarrationContent('a quiet tempo that held', 'Body.', [], 'Six 800s this morning. I held every rep.');
+    $content = new NarrationContent('a quiet tempo that held', 'Body.', [], 'Six 800s this morning. Every rep held.');
 
     $stored = $content->toStored();
 
-    expect($stored)->toBe('{"title":"a quiet tempo that held","body":"Body.","claims":[],"caption":"Six 800s this morning. I held every rep."}')
+    expect($stored)->toBe('{"title":"a quiet tempo that held","body":"Body.","claims":[],"caption":"Six 800s this morning. Every rep held."}')
         ->and(NarrationContent::fromStored($stored))->toEqual($content);
 });
 

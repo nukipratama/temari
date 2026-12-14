@@ -88,7 +88,7 @@ it('prints the run speech caption as the share one-liner when it has one, and ke
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create();
     RunCard::factory()->for($activity)->create();
-    Analysis::factory()->done(new NarrationContent('the last two km paid for the first three.', 'This was a plain 5 km. It held.', [], 'I ran 5 km this morning. The last two km were the slowest.')->toStored())->create([
+    Analysis::factory()->done(new NarrationContent('the last two km paid for the first three.', 'This was a plain 5 km. It held.', [], '5 km this morning. The last two km were the slowest.')->toStored())->create([
         'subject_type' => Activity::class,
         'subject_id' => $activity->id,
         'analysis_type' => AnalysisType::PostRunSpeech,
@@ -97,7 +97,7 @@ it('prints the run speech caption as the share one-liner when it has one, and ke
 
     $this->actingAs($user)->get("/activities/{$activity->id}")
         ->assertInertia(fn (Assert $page) => $page
-            ->where('card.facts.flavor', 'I ran 5 km this morning. The last two km were the slowest.')
+            ->where('card.facts.flavor', '5 km this morning. The last two km were the slowest.')
             ->where('speechAnalysis.title', 'the last two km paid for the first three.')
             ->where('speechAnalysis.content', 'This was a plain 5 km. It held.')
             ->missing('speechAnalysis.caption'));
