@@ -28,7 +28,7 @@ use App\Support\Numeric;
  */
 final readonly class CardFacts
 {
-    public const float SPLITS_MIN_DISTANCE_M = 3_000;
+    private const float SPLITS_MIN_DISTANCE_M = 3_000;
 
     /**
      * @param  list<string>  $badges  emoji-stripped display names
@@ -332,7 +332,7 @@ final readonly class CardFacts
     private static function streamBlocks(?ActivityDetail $detail, int $userId): ?array
     {
         $day = $detail?->start_date_local?->toDateString();
-        if (!$detail instanceof ActivityDetail || $day === null) {
+        if (! $detail instanceof ActivityDetail || $day === null) {
             return null;
         }
         $evidence = PlannedSession::query()

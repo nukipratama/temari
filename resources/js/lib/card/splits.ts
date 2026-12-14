@@ -1,5 +1,7 @@
 import type { SplitKind, SplitSegment, SplitsPayload } from '@/lib/card/types';
 
+import { formatPace } from '@/lib/pace';
+
 /**
  * The splits layout's reading of a run: one bar per segment, scaled honestly
  * on speed, and the rows a print sets numbers for. A run of more than ten full
@@ -38,12 +40,6 @@ export interface PrintedRow {
 
 export function paceOf(metres: number, seconds: number): number {
     return seconds / (metres / 1000);
-}
-
-export function formatPace(secPerKm: number): string {
-    const whole = Math.round(secPerKm);
-
-    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
 /** Within this share of a round 100 m, a length prints as the round figure. */

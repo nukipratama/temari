@@ -7,7 +7,6 @@ import {
     bars,
     chunkKm,
     formatLength,
-    formatPace,
     isWrapped,
     MIN_STRENGTH,
     printedRows,
@@ -252,9 +251,7 @@ describe('splits maths', () => {
         );
     });
 
-    it('formats paces and lengths for the mono labels', () => {
-        expect(formatPace(245.4)).toBe('4:05');
-        expect(formatPace(359.6)).toBe('6:00');
+    it('formats lengths for the mono labels', () => {
         expect(formatLength(800)).toBe('800 m');
         expect(formatLength(1500)).toBe('1.5 km');
     });
