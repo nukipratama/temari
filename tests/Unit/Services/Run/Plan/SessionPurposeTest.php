@@ -12,11 +12,11 @@ use App\Services\Run\Plan\SessionSegment;
  * @param  list<SessionSegment>  $segments
  * @param  array{pace_kind: string, pace_source: string}|null  $fastFinish
  * @param  array{pace_kind: string, pace_source: string}|null  $raceLong
- * @param  array{distance_m: int, aim_time_sec: int}|null  $timeTrial
+ * @param  array{distance_m: int, aim_time_sec: int|null}|null  $timeTrial
  */
-function purposeOf(SessionType $type, array $segments = [], ?string $goalPace = null, bool $steppingStone = false, bool $closesAtGoalPace = false, ?array $fastFinish = null, ?array $raceLong = null, ?array $timeTrial = null): ?string
+function purposeOf(SessionType $type, array $segments = [], ?string $goalPace = null, bool $steppingStone = false, bool $closesAtGoalPace = false, ?array $fastFinish = null, ?array $raceLong = null, ?array $timeTrial = null, bool $trialRetry = false): ?string
 {
-    return SessionPurpose::of($type, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial);
+    return SessionPurpose::of($type, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial, $trialRetry);
 }
 
 function purposeEasyBlock(): SessionSegment
@@ -53,6 +53,13 @@ it('only calls a quality day hard when it has work above Z2', function (SessionT
 it('says the time to aim around and what a time trial is for', function (): void {
     expect(purposeOf(SessionType::Interval, goalPace: '5k', timeTrial: ['distance_m' => 5_000, 'aim_time_sec' => 1_410]))
         ->toBe('aim around 23:30. checks your fitness so your paces stay honest.');
+});
+
+it('says what a baseline trial with no aim is for, with no time to aim around', function (): void {
+    expect(purposeOf(SessionType::Interval, timeTrial: ['distance_m' => 5_000, 'aim_time_sec' => null]))
+        ->toBe('a first all-out 5K, so the plan learns your fitness and sets your paces from it.')
+        ->and(purposeOf(SessionType::Interval, timeTrial: ['distance_m' => 5_000, 'aim_time_sec' => null], trialRetry: true))
+        ->toBe('another go at your baseline 5K, so the plan can set your paces from it.');
 });
 
 it('says which goal or stepping-stone pace the session rehearses', function (string $kind, bool $steppingStone, bool $closes, string $purpose): void {

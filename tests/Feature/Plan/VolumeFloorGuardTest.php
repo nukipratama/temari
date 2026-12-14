@@ -91,7 +91,9 @@ it('holds the race block at the athlete\'s own recent mean when load is fine, wi
         ->and(collect(storedLongRunsKm($user))->max())->toBe(11.0)
         ->and(array_sum(array_column($block, 'planned_km')) / count($block))->toBeGreaterThanOrEqual(25.91)
         ->and(storedBlockWeeksKm($user, $season))->toHaveCount(12)
-        ->and(array_sum(storedBlockWeeksKm($user, $season)) / 12)->toBeGreaterThanOrEqual(25.91)
+        ->and(storedTrialWeeks($user))->not->toBeEmpty()
+        ->and(collect(storedBlockWeeksKm($user, $season))->except(storedTrialWeeks($user))->avg())
+        ->toEqualWithDelta(collect($block)->keyBy(fn (array $week): string => $week['week_start']->toDateString())->except(storedTrialWeeks($user))->avg('planned_km'), 0.05)
         ->and(thisWeekKm($user))->toBeGreaterThanOrEqual(25.91)
         ->and(PlanAdaptation::query()->where('user_id', $user->id)->value('volume_floor_km'))->toBeNull();
 });
@@ -191,10 +193,13 @@ it('renders a block on the athlete\'s own run days at the mean the floor solve l
         fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK,
     );
     $stored = storedBlockWeeksKm($user, $season);
+    $withoutTrials = collect($stored)->except(storedTrialWeeks($user));
+    $predicted = collect($block)->keyBy(fn (array $week): string => $week['week_start']->toDateString())->except(storedTrialWeeks($user));
 
     expect($stored)->toHaveCount(count($block))
-        ->and(array_sum($stored) / count($stored))->toEqualWithDelta(array_sum(array_column($block, 'planned_km')) / count($block), 0.05)
-        ->and(array_sum($stored) / count($stored))->toBeGreaterThanOrEqual(25.91);
+        ->and($withoutTrials->count())->toBeLessThan(count($stored))
+        ->and($withoutTrials->avg())->toEqualWithDelta($predicted->avg('planned_km'), 0.05)
+        ->and(array_sum(array_column($block, 'planned_km')) / count($block))->toBeGreaterThanOrEqual(25.91);
 });
 
 it('backs off under the floor after a missed week, and says so on the plan', function (): void {
@@ -254,6 +259,19 @@ function storedLongRunsKm(User $user): array
         fn (PlannedSession $s): float => $kmByDate[$s->date->toDateString()],
         $sessions->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Long)->all(),
     ));
+}
+
+/**
+ * The Mondays of the weeks holding a stored time trial.
+ *
+ * @return list<string>
+ */
+function storedTrialWeeks(User $user): array
+{
+    return array_values(PlannedSession::query()->where('user_id', $user->id)->get()
+        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context))
+        ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
+        ->unique()->all());
 }
 
 /** @return array<string, float> each stored block week's rendered km, keyed by its Monday */

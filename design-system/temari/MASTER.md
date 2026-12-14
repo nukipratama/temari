@@ -61,11 +61,12 @@ Three faces, one job each. No fourth face.
 | Face | Class | Speaks |
 |------|-------|--------|
 | Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **page titles** |
-| Plus Jakarta Sans | `font-sans` | UI, controls, and multi-sentence narrator prose (`.narration`) |
-| JetBrains Mono | `font-mono` + `tabular-nums` | **Every number**, uppercase labels, timestamps |
+| Plus Jakarta Sans | `font-sans` | UI, controls, multi-sentence narrator prose (`.narration`), and **section labels and eyebrows** (`.text-eyebrow-*`, sentence case) |
+| JetBrains Mono | `font-mono` + `tabular-nums` | **Every number** (also inside a sans label), uppercase **data captions** beside a figure, chips, nav, timestamps |
 
-- **Section headings are mono uppercase eyebrows** (`.text-label-small`), never Fraunces. The serif
-  stays reserved for Temari's voice lines and page titles.
+- **Section headings are sentence-case sans eyebrows** (`.text-eyebrow-small`), never Fraunces. The
+  serif stays reserved for Temari's voice lines and page titles. A caption next to a figure
+  (DISTANCE, PACE, TRIMP) stays mono caps (`.text-label-*`); digits inside a sans label stay mono.
 - A voice line is at most two lines of what Temari says. Anything longer is prose, and prose is sans.
 - **Hero number:** each section leads with **one** number set large in mono (`.text-stat` and up).
   Its unit and target sit beside it at label size in `text-text-3`: `32.3 / 27.9 km`. Every other
@@ -110,7 +111,7 @@ component instead of hand-rolling a near copy.
 - A page is a column of **sections separated by lane dividers** (`border-t border-dashed border-border`),
   not a stack of bordered cards. `ui/LaneStack` draws them on a slot around each lane, so a card that
   sits in a lane keeps its own outline and padding.
-- A section opens with a mono uppercase eyebrow (`.text-label-small`), then its hero number or
+- A section opens with a sentence-case sans eyebrow (`.text-eyebrow-small`), then its hero number or
   voice line, then detail. The eyebrow is plain, with no trailing line: the lane divider does the
   separating.
 - **No card inside a card.** Nothing is nested inside a bordered surface.

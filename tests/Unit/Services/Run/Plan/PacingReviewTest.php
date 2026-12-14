@@ -56,7 +56,7 @@ function reviewRaceOn(User $user, array $attributes = []): RaceGoal
     ]);
 }
 
-function reviewTrialOn(User $user, int $distanceM, int $aimSec, ?int $position): PlannedSession
+function reviewTrialOn(User $user, int $distanceM, ?int $aimSec, ?int $position): PlannedSession
 {
     return PlannedSession::factory()->for($user)->create([
         'date' => REVIEW_DAY,
@@ -150,6 +150,14 @@ it('reviews a run exactly at the edge of the distance tolerance and no run past 
     'just past long' => [11_001.0, false],
     'just past short' => [8_999.0, false],
 ]);
+
+it('gives a run on a time-trial day with no aim no review', function (): void {
+    $user = User::factory()->create();
+    reviewTrialOn($user, 5_000, null, null);
+    $detail = reviewRun($user, 5_100, ['per_km' => reviewKmRows([290, 296, 301, 304, 309])]);
+
+    expect(PacingReview::for($user, $detail))->toBeNull();
+});
 
 it('gives an ordinary day no review', function (): void {
     $user = User::factory()->create();

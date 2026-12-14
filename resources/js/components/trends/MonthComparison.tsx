@@ -47,7 +47,7 @@ export default function MonthComparison({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                long-term load
+                Long-term load
             </Eyebrow>
             <p className="mt-1 text-xs text-text-3">{CTL_MEANING}</p>
             <div className="mt-3">

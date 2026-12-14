@@ -52,7 +52,7 @@ export default function RaceComparison({
         return (
             <section className={className}>
                 <Eyebrow as="h2" token="small" tone="ink-2">
-                    vs race day
+                    vs Race Day
                 </Eyebrow>
                 <p className="mt-3 text-sm leading-relaxed text-text-2">
                     no race set, so there&apos;s nothing to count down to. set
@@ -82,7 +82,7 @@ export default function RaceComparison({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                vs race day · {daysOut} days out
+                vs Race Day · {daysOut} days out
             </Eyebrow>
             <p className="mt-1 text-xs text-text-3">
                 {activeRace.name ?? 'your race'},{' '}

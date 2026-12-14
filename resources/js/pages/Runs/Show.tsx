@@ -117,7 +117,7 @@ export default function RunsShow({
                     </section>
                 )}
 
-                <Eyebrow token="hero" tone="ink-3">
+                <Eyebrow token="hero" tone="ink-2">
                     Activity
                 </Eyebrow>
 
@@ -174,7 +174,7 @@ export default function RunsShow({
                             />
 
                             <section>
-                                <Eyebrow as="h2" token="small" tone="ink-3">
+                                <Eyebrow as="h2" token="small" tone="ink-2">
                                     The breakdown
                                 </Eyebrow>
                                 <div className="mt-3 flex flex-col gap-4">
@@ -216,6 +216,7 @@ export default function RunsShow({
                 </LaneStack>
 
                 <Eyebrow
+                    kind="caption"
                     as="footer"
                     token="micro"
                     tone="ink-3"

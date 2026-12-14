@@ -5,6 +5,7 @@ import type { SeasonSummaryWeek } from '@/lib/plan';
 import type { PlanRaceCard } from '@/types/inertia';
 
 import { defined } from '@/test/defined';
+import { labelText } from '@/test/labelText';
 
 import SeasonHeaderCard from './SeasonHeaderCard';
 
@@ -158,7 +159,9 @@ describe('SeasonHeaderCard', () => {
     it('places the athlete in the season', () => {
         renderCard();
 
-        expect(screen.getByText('season · week 2 of 12')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Season · week 2 of 12')),
+        ).toBeInTheDocument();
     });
 
     it('leads with the current phase as the headline', () => {

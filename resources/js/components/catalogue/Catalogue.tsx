@@ -57,7 +57,7 @@ export default function Catalogue({
                 <nav aria-label="Components" className="mt-5 hidden lg:block">
                     {groupItems(shown).map(([group, members]) => (
                         <div key={group} className="mb-5">
-                            <Eyebrow token="micro" tone="ink-3" as="h2">
+                            <Eyebrow token="micro" tone="ink-2" as="h2">
                                 {group}
                             </Eyebrow>
                             <ul className="mt-1.5 flex flex-col gap-1">

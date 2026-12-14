@@ -137,7 +137,7 @@ export default function WeekComparison({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                vs last week
+                vs Last Week
             </Eyebrow>
             <p className="mt-1 text-xs text-text-3">
                 this week · {dateRangeLabel(date_ranges.this_week)}, last week ·{' '}

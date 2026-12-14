@@ -338,7 +338,7 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(screen.getByText('pacing')).toBeInTheDocument();
+        expect(screen.getByText('Pacing')).toBeInTheDocument();
         expect(screen.getByText('−0.5%')).toBeInTheDocument();
         expect(screen.getByText('30:35 / 30:25')).toBeInTheDocument();
         expect(
@@ -738,7 +738,7 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(screen.getByText('the point')).toBeInTheDocument();
+        expect(screen.getByText('The point')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'comfortably hard. teaches you to hold a pace without tipping over.',
@@ -1664,6 +1664,21 @@ describe('DayDetail override', () => {
         });
 
         expect(screen.getByText('time trial')).toHaveClass('line-through');
+    });
+
+    it('names a dropped baseline trial as a baseline trial', () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                dropped_from: {
+                    session_type: 'interval',
+                    time_trial: true,
+                    baseline: true,
+                },
+            }),
+        });
+
+        expect(screen.getByText('baseline trial')).toHaveClass('line-through');
     });
 
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {

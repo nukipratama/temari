@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { defined } from '@/test/defined';
 
-import TemariMark from './TemariMark';
+import TemariMark, { MARK_ARCS } from './TemariMark';
 
 function arcsOf(container: HTMLElement): SVGPathElement[] {
     return Array.from(container.querySelectorAll('path'));
@@ -22,6 +22,14 @@ describe('TemariMark', () => {
             'var(--color-foreground)',
         );
         expect(container.querySelector('g')?.getAttribute('fill')).toBe('none');
+    });
+
+    it('draws the shared arc geometry the share-card prints also use', () => {
+        const { container } = render(<TemariMark />);
+        const [outer, inner] = arcsOf(container);
+
+        expect(defined(outer).getAttribute('d')).toBe(MARK_ARCS.outer);
+        expect(defined(inner).getAttribute('d')).toBe(MARK_ARCS.inner);
     });
 
     it('sizes both axes from one prop', () => {

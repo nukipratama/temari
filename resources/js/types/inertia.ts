@@ -698,8 +698,9 @@ export interface WeekPlanDay {
         pace_source: 'goal' | 'stepping_stone' | 'supported';
     } | null;
     /** The time trial this session is, set only while the session shown is
-     *  that trial: its distance and the supported time to aim around. */
-    time_trial: { distance_m: number; aim_time_sec: number } | null;
+     *  that trial: its distance and the supported time to aim around, null
+     *  on a baseline trial with no supported time yet. */
+    time_trial: { distance_m: number; aim_time_sec: number | null } | null;
     /** A race or time-trial day's pacing position and the per-km splits it
      *  spreads the goal time or the trial's aim over; null on any other day. */
     pacing: PlanDayPacing | null;
@@ -719,7 +720,11 @@ export interface WeekPlanDay {
     /** The quality session a ran-too-hard week dropped from this day, while
      *  the day still shows something easier; kept once the day has passed.
      *  Null on every other day. */
-    dropped_from: { session_type: string; time_trial: boolean } | null;
+    dropped_from: {
+        session_type: string;
+        time_trial: boolean;
+        baseline?: boolean;
+    } | null;
     /** The two-hard-day count made this day easy, kept after the day passes. */
     hard_day_dropped: boolean;
     /** Why a long day that covered its distance still reads `partial` — it

@@ -24,7 +24,7 @@ final class SessionPurpose
      * @param  list<SessionSegment>  $segments
      * @param  array{pace_kind: string, pace_source: string}|null  $fastFinish
      * @param  array{pace_kind: string, pace_source: string}|null  $raceLong
-     * @param  array{distance_m: int, aim_time_sec: int}|null  $timeTrial
+     * @param  array{distance_m: int, aim_time_sec: int|null}|null  $timeTrial
      */
     public static function of(
         SessionType $type,
@@ -35,7 +35,13 @@ final class SessionPurpose
         ?array $fastFinish,
         ?array $raceLong,
         ?array $timeTrial,
+        bool $trialRetry = false,
     ): ?string {
+        if ($timeTrial !== null && $timeTrial['aim_time_sec'] === null) {
+            return $trialRetry
+                ? 'another go at your baseline 5K, so the plan can set your paces from it.'
+                : 'a first all-out 5K, so the plan learns your fitness and sets your paces from it.';
+        }
         if ($timeTrial !== null) {
             return 'aim around '.DurationFormatter::hms($timeTrial['aim_time_sec']).'. checks your fitness so your paces stay honest.';
         }

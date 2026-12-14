@@ -57,6 +57,28 @@ it('shows a single run detail with Temari speech + run card', function (): void 
             ->where('card.public_share_url', route('activities.show', ['activity' => $card->activity_id])));
 });
 
+it('prints the generated card flavor as the share card one-liner, and nothing before it is generated', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create();
+    $card = RunCard::factory()->for($activity)->create();
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', null));
+
+    Analysis::factory()->done('Held the line, and the line held.')->create([
+        'subject_type' => RunCard::class,
+        'subject_id' => $card->id,
+        'analysis_type' => AnalysisType::CardFlavor,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('card.facts.flavor', 'Held the line, and the line held.')
+            ->where('card.flavor_analysis.content', 'Held the line, and the line held.'));
+});
+
 it('sends the run page only the activity and detail fields it renders', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();

@@ -34,7 +34,7 @@ final readonly class PlanInputs
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool}> $fixedSessions
      * @param list<array{date: string, duration_minutes: int|null, hard_minutes: float|null, demanding: bool}> $actualSessions
      * @param  int|null  $timeTrialAimSec  the supported time at the season’s trial distance
-     * @param  list<array{date: string, retry: bool, skipped: bool}>  $timeTrials  the trials already run, excused or fixed
+     * @param  list<array{date: string, retry: bool, skipped: bool, baseline?: bool}>  $timeTrials  the trials already run, excused or fixed
      * @param  list<string>  $timeTrialEvidenceDates  Y-m-d of confirmed evidence or hard efforts at the trial distance
      * @param  int|null  $lastBuildQualityHardMinutes  the hard minutes of the latest Build-phase quality session already behind the athlete
      * @param  int|null  $lastPeakGoalPaceHardMinutes  the hard minutes of the latest Peak-phase goal-pace session already behind the athlete
@@ -44,7 +44,7 @@ final readonly class PlanInputs
      * @param  int|null  $supportedTenKTimeSec  the time the athlete's fitness supports over 10K
      * @param  bool  $qualityRestored  the athlete brought back the quality session this week's adaptation dropped
      * @param  bool  $restoredDayOpen  the overridden day is today or later and has no run yet
-     * @param  array{date: string, session_type: string, time_trial: bool}|null  $droppedQuality  the session this week's adaptation first dropped, kept once recorded
+     * @param  array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null  $droppedQuality  the session this week's adaptation first dropped, kept once recorded
      * @param  bool  $bringBackRefunded  the plan reads the same without the day the athlete brought back over its hard-minute budget or hard-day count
      * @param  bool  $nextWeekQualityDropped  plan next week as a ran-too-hard week would, to find the session it would lose
      */
@@ -109,6 +109,21 @@ final readonly class PlanInputs
     public function currentWeekQualityDelta(): int
     {
         return $this->qualityRestored && ! $this->restoreLapsed() ? max(0, $this->adaptation['quality_delta']) : $this->adaptation['quality_delta'];
+    }
+
+    public function runsPerWeek(): int
+    {
+        return $this->runDays === null ? $this->sessionsPerWeek : count($this->runDays);
+    }
+
+    public function hasQualitySlot(): bool
+    {
+        return self::holdsQualitySlot($this->runsPerWeek(), $this->twoRunQualityEligible);
+    }
+
+    public static function holdsQualitySlot(int $runsPerWeek, bool $twoRunQualityEligible): bool
+    {
+        return $runsPerWeek >= WeekPlanBuilder::MIN_SESSIONS_FOR_QUALITY || ($runsPerWeek === 2 && $twoRunQualityEligible);
     }
 
     public function qualityDeltaFor(Carbon $weekStart): int

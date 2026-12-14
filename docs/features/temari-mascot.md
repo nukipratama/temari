@@ -3,7 +3,7 @@ title: Temari's face
 description: The living brand mark (the logo's two arcs posed per mood), how each surface presents it, and the fixed brand mark itself.
 tags: [feature, temari]
 status: living
-reviewed: 2026-09-24
+reviewed: 2026-12-14
 code_refs:
   - resources/js/components/temari/TemariMascot.tsx
   - resources/js/components/temari/MascotWatermark.tsx
@@ -69,8 +69,9 @@ arcs, the outer always on `--color-horizon`, the inner following a `color` prop.
 built from its geometry, but the mark itself **never reacts** to mood. It is drawn by
 [HeaderBrandMark](../../resources/js/components/HeaderBrandMark.tsx),
 [BrandMark](../../resources/js/components/BrandMark.tsx) on Login,
-[RouteGlyph](../../resources/js/components/card/RouteGlyph.tsx), and the share card (see
-[[share-card]]).
+[RouteGlyph](../../resources/js/components/card/RouteGlyph.tsx), and every share-card print, which
+signs off with the Login lockup (the mark plus "temari" in JetBrains Mono 700) built from the same
+`MARK_ARCS` path data (see [[share-card]]).
 
 ## See also
 

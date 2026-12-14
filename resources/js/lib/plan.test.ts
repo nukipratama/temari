@@ -35,6 +35,7 @@ import {
     sessionLabel,
     sessionShape,
     targetLabel,
+    TIME_TRIAL_HINT,
     volumeAdjustedFrom,
     weekdayLabel,
     weeksLabel,
@@ -1047,6 +1048,18 @@ describe('a time trial', () => {
             'warm up first like you would before a race, then record the trial as its own run if you can.',
         );
         expect(sessionHint(planDay({}))).toBeNull();
+    });
+
+    it('is a baseline trial run all-out with no pace while it has no aim', () => {
+        const baseline = planDay({
+            session_type: 'interval',
+            time_trial: { distance_m: 5_000, aim_time_sec: null },
+        });
+
+        expect(sessionLabel(baseline)).toBe('baseline trial');
+        expect(workLabel(baseline)).toBe('baseline trial');
+        expect(targetLabel(baseline)).toBe('all-out · no pace yet');
+        expect(sessionHint(baseline)).toBe(TIME_TRIAL_HINT);
     });
 });
 

@@ -29,7 +29,7 @@ export default function SteppingStoneCard({
             )}
         >
             <Eyebrow as="h2" token="micro" tone="ink-2">
-                stepping stone
+                Stepping stone
             </Eyebrow>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
                 <span className="text-headline-xs font-extrabold text-foreground">

@@ -129,7 +129,7 @@ export default function NotificationPrefsPanel({
 /** Sub-heading inside a settings card, one tier below the section Eyebrow. */
 function GroupLabel({ children }: Readonly<{ children: ReactNode }>) {
     return (
-        <div className="mb-2 px-2 text-label-micro font-semibold text-text-3">
+        <div className="mb-2 px-2 text-eyebrow-micro text-text-2">
             {children}
         </div>
     );

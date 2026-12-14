@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { Footprints, Route } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import { labelText } from '@/test/labelText';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import ProfileHero from './ProfileHero';
@@ -60,7 +61,9 @@ describe('ProfileHero', () => {
         renderHero();
 
         expect(
-            screen.getByText('what temari says about you · est. 12 jun 2026'),
+            screen.getByText(
+                labelText('What temari says about you · est. 12 jun 2026'),
+            ),
         ).toBeInTheDocument();
         expect(screen.getByText('284.6')).toBeInTheDocument();
         expect(screen.getByText('Total runs')).toBeInTheDocument();
@@ -70,7 +73,7 @@ describe('ProfileHero', () => {
         renderHero({ firstRunAt: null });
 
         expect(
-            screen.getByText('what temari says about you'),
+            screen.getByText('What temari says about you'),
         ).toBeInTheDocument();
         expect(screen.queryByText(/est\./)).not.toBeInTheDocument();
     });
@@ -81,7 +84,7 @@ describe('ProfileHero', () => {
 
         renderHero({ timeInZone: { Z2: 100 } });
         expect(
-            screen.getByText(/Time in zone · last 12 weeks/),
+            screen.getByText(labelText('Time in zone · last 12 weeks')),
         ).toBeInTheDocument();
     });
 
