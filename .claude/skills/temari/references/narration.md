@@ -27,7 +27,7 @@ Briefing and analysis narration is LLM-backed via the tokengate gateway through 
 Miss one and it fails loudly: `php artisan` breaks on enum match exhaustiveness (PHPStan), or
 the structure / coverage gates fail. **Model the shape on an existing sibling and mirror it** —
 per-user follows `TrendRead` (`AnalyzeTrendReadJob`); per-activity group follows `PostRunSpeech` (`AnalyzeActivityJob`); per-row-model
-follows `WeeklyRecap` / `CardFlavor`. Let `Name` = StudlyCase, `snake` = snake_case.
+follows `WeeklyRecap`. Let `Name` = StudlyCase, `snake` = snake_case.
 
 1. **Narrator** — `app/Services/AI/Narrators/{Name}Narrator.php`. Inject `StructuredChatCaller`;
    expose `generate(...)` returning the narrated string. Build `$context` from real metrics
