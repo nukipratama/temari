@@ -130,3 +130,12 @@ it('does not claim a per-account AI switch the app has no toggle for', function 
 it('keeps the legal copy free of em-dashes like the rest of the voice', function (): void {
     expect(legalProse())->not->toContain('—');
 });
+
+it('promises that neither the AI service nor temari trains on run data', function (): void {
+    $prose = legalProse();
+
+    expect($prose)->toContain('neither it nor Temari trains on them')
+        ->and($prose)->toContain('neither it nor Temari trains on your data')
+        ->and($prose)->not->toContain('does not train on them')
+        ->and($prose)->not->toContain("doesn't train on your data");
+});
