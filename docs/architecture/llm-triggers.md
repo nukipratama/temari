@@ -304,7 +304,7 @@ them used to be checked.
 | type | narrator | subject · discriminator | origin | renders |
 |---|---|---|---|---|
 | `briefing_mascot_voice` | `BriefingMascotVoiceNarrator` | synthetic user+day · `Y-m-d` | scheduled + ingest + signup + Plan page | `TodaySession` on Home |
-| `post_run_speech` | `PostRunSpeechNarrator` | `Activity` · none | ingest (grouped) | `RunLenses`, "What temari says": headline, story and claims |
+| `post_run_speech` | `PostRunSpeechNarrator` | `Activity` · none | ingest (grouped) | `RunLenses`, "What temari says": headline, story and claims; its caption prints only on the share card, stickers and share sheet |
 | `run_insight` | none, retired 2026-11-09 (see *Retired surfaces*) | `Activity` · none | never dispatched | `RunLenses`, "What stood out" on an old run whose speech is still plain |
 | `weekly_recap` | `WeeklyRecapNarrator` | `WeeklySnapshot` · none | staged at ingest, narrated Mon | `WeekSection` and `CalendarWeekRow` |
 | `monthly_recap` | `MonthlyRecapNarrator` | synthetic user+month · `Y-m` | staged at ingest, narrated 1st | calendar month card |

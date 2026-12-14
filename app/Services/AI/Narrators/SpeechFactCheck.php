@@ -8,7 +8,7 @@ use App\Enums\IntentVerdict;
 use App\Services\Run\Metrics\PaceFormatter;
 
 /**
- * Whether a post-run story's title and body quote only paces, distances and
+ * Whether a post-run story's title, body and caption quote only paces, distances and
  * shares its tools returned, tell the day's stored verdict the same way round,
  * and never call the pacing even over km splits that spread past 4%. See
  * `docs/decisions/the-post-run-speech-is-checked-before-it-is-saved.md`.
@@ -60,7 +60,7 @@ final class SpeechFactCheck
             return null;
         }
 
-        return 'Rewrite the title and body: '.implode('; also ', $reasons).'. Quote only paces, distances and percentages '
+        return 'Rewrite the title, body and caption: '.implode('; also ', $reasons).'. Quote only paces, distances and percentages '
             .'a tool returned, take how the session went from intent and intent_detail, and change nothing else.';
     }
 

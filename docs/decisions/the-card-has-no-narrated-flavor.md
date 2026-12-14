@@ -14,6 +14,8 @@ code_refs:
 
 **Status:** Accepted (2026-12-14), #2658. Partly supersedes [[a-make-up-is-graded-against-the-moved-session]] and [[narrator-tiers-are-reviewed-config]].
 
+> **One fact below is superseded (noted 2026-12-14):** the share card and its caption print the post-run speech's own `caption` field, written in the same call, and fall back to the speech headline only for a speech without one. There is still no card flavor and no extra call.
+
 ## Context
 
 Every ingested run requested a one-line card flavor (`card_flavor`), an LLM call written about the card: its rarity, special move and badges. Its last two readers were the share card's opt-in one-liner and the share sheet's text caption. The owner found the line read as card jargon, and #2657 moved both to the post-run speech headline. After that, no page, share print, notification or push read the flavor text, yet ingest, a make-up, the return job, the early-pass settle and the hourly self-heal still paid for it. Prod logged 46 card-flavor calls in the 60 days before this decision.

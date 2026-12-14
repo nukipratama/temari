@@ -83,6 +83,26 @@ it('prints the run speech headline as the share one-liner, its first sentence wi
         ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', 'Another 10.5 km on the pile.'));
 });
 
+it('prints the run speech caption as the share one-liner when it has one, and keeps it off the run speech', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create();
+    RunCard::factory()->for($activity)->create();
+    Analysis::factory()->done(new NarrationContent('the last two km paid for the first three.', 'This was a plain 5 km. It held.', [], '5 km this morning. The last two km were the slowest.')->toStored())->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('card.facts.flavor', '5 km this morning. The last two km were the slowest.')
+            ->where('speechAnalysis.title', 'the last two km paid for the first three.')
+            ->where('speechAnalysis.content', 'This was a plain 5 km. It held.')
+            ->missing('speechAnalysis.caption'));
+});
+
 it('sends the run page only the activity and detail fields it renders', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();

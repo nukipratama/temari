@@ -52,6 +52,16 @@ class PostRunSpeechNarrator
 
     private const int MAX_CLAIMS = 3;
 
+    private const int CAPTION_MAX_WORDS = 50;
+
+    private const int CAPTION_MAX_SENTENCES = 3;
+
+    private const string ATHLETE_PRONOUN = '/\b(?:I|me|my|mine|myself|you|your|yours|yourself|they|their|theirs|themselves)\b/i';
+
+    private const int CAPTION_MAX_NUMBERS = 2;
+
+    private const string CAPTION_JARGON = '/\b(?:TRIMP|decoupling|VDOT|ACWR|Z[1-5])\b/i';
+
     /**
      * `value`/`delta` are nullable rather than omittable: Azure's strict
      * structured-output mode requires every declared property to be listed as
@@ -82,10 +92,11 @@ class PostRunSpeechNarrator
 
     private const string SYSTEM_PROMPT = <<<'PROMPT'
         Task: tell the story of this run, once the athlete has finished it.
-        Output four fields, in this order: reading (the one angle you commit
+        Output five fields, in this order: reading (the one angle you commit
         to), title (one short sentence, the headline, the takeaway of the run),
-        body (2 paragraphs, 150-220 words in total, explaining it) and
-        claims (0-3 anchored pieces of evidence for the reading). Title and
+        body (2 paragraphs, 150-220 words in total, explaining it), caption
+        (the line the athlete shares the run with) and claims (0-3 anchored
+        pieces of evidence for the reading). Title and
         body read as one idea at two sizes: the title is the takeaway, the body
         is why, and each claim points at the one reading on the page that
         backs it.
@@ -144,7 +155,8 @@ class PostRunSpeechNarrator
         ceiling, not a target. A comparison is two of them. A number you're
         not using to tell the reading shouldn't be mentioned at all. The
         claims carry their own figures in value and delta, and those don't
-        count against it.
+        count against it. The caption has its own ceiling of 2 numbers,
+        counted apart from the title and body.
 
         WHERE THE LENGTH COMES FROM. 150-220 words is room for material, not
         for more adjectives. Take it from the data:
@@ -171,6 +183,29 @@ class PostRunSpeechNarrator
         Title: one short sentence, the takeaway. A number is not required if
         the plain read is clear on its own ("the last two km paid for the
         first three" is a complete title).
+
+        Caption: the line the run is shared with, in your own voice as temari,
+        describing the run. It never names the athlete with a pronoun: no "I",
+        "my" or "me", no "you" or "your", and no "they" or "their". Up to 3
+        sentences and at most 50 words, in English. The card it prints on
+        already shows the distance, time and pace, so the caption never opens
+        with them: its first sentence names what kind of run it was ("six
+        800s", "an easy hour", "a half marathon") together with the one thing
+        that stood out, your reading in plain words for someone who wasn't
+        there, the same angle as the title. A card short of room prints only
+        that first sentence, so it has to stand on its own. When
+        get_personal_records lists a record this run set, the first sentence
+        leads with it. A stats line ("9.0 km in 56:15 (6:15/km). Average HR
+        156 bpm.") is a watch screen, not a caption: at most 2 numbers, never
+        a list, and no metric jargon (TRIMP, decoupling, load scores, zone
+        codes like Z2): say what it meant instead ("it cost more than a usual
+        long day", "the heart rate stayed easy").
+        It states only what the run's data shows: no feeling or sensation the
+        data doesn't show, and no badge, rarity or special-move names. Its
+        numbers come from the tools, like every other number here. The caption
+        is always in normal sentence case, every sentence starting with a
+        capital, even when it is one sentence: this overrides the lowercase
+        rule for a one-sentence output.
 
         CLAIMS: a list of 0-3 objects, each backing the reading with one
         concrete reading the page draws. A flat, unremarkable run can have one
@@ -330,6 +365,13 @@ class PostRunSpeechNarrator
         - "the last two km paid for the first three."
         - "a 6 on a tempo that usually feels like a 7."
 
+        Good captions, the shape and not sentences to reuse:
+        - "Six 800s at 4:05, steady through the set, and the last one came in
+          quickest."
+        - "An easy hour, the second half quicker than the first."
+        - "An easy return, the first run in eleven days. Heart rate stayed
+          low the whole way."
+
         Good claim texts, the shape and not sentences to reuse:
         - "Km 5 came in at 5:18, your quickest of the run and 14 seconds under
           the four before it. You had something left."
@@ -390,7 +432,7 @@ class PostRunSpeechNarrator
             systemPrompt: self::systemPrompt()."\n\n".NarratorContinuity::RULE,
             context: $context,
             schemaName: 'TemariPostRunSpeech',
-            requiredKeys: ['reading', 'title', 'body', 'claims'],
+            requiredKeys: ['reading', 'title', 'body', 'caption', 'claims'],
             options: new ChatCallOptions(
                 temperature: 0.8,
                 userId: $activity->user_id,
@@ -399,23 +441,64 @@ class PostRunSpeechNarrator
                 validator: function (array $answer) use ($tools, $verdict, $context, &$facts): ?string {
                     $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
 
-                    assert(is_string($answer['title']) && is_string($answer['body']));
+                    assert(is_string($answer['title']) && is_string($answer['body']) && is_string($answer['caption']));
 
-                    $speech = $answer['title']."\n\n".$answer['body'];
+                    $speech = $answer['title']."\n\n".$answer['body']."\n\n".$answer['caption'];
 
-                    return SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
-                        ?? OutcomeLabels::complaint($speech, 'the title or body');
+                    $complaints = array_filter([
+                        SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
+                            ?? OutcomeLabels::complaint($speech, 'the title, body or caption'),
+                        self::captionComplaint($answer['caption']),
+                    ]);
+
+                    return $complaints === [] ? null : implode("\n", $complaints);
                 },
                 deadlineSeconds: $deadlineSeconds,
             ),
             propertySchema: self::PROPERTY_SCHEMA,
         );
 
-        assert(is_string($decoded['title']) && is_string($decoded['body']) && is_array($decoded['claims']));
+        assert(is_string($decoded['title']) && is_string($decoded['body']) && is_string($decoded['caption']) && is_array($decoded['claims']));
 
         $claims = $this->resolveClaims($decoded['claims'], $detail, ($context['day_verdict'] ?? null) === IntentOutcome::EASY_HIT);
 
-        return new NarrationContent($decoded['title'], $decoded['body'], $claims)->toStored();
+        return new NarrationContent($decoded['title'], $decoded['body'], $claims, $decoded['caption'])->toStored();
+    }
+
+    private static function captionComplaint(string $caption): ?string
+    {
+        $reasons = [];
+
+        $words = count(preg_split('/\s+/u', trim($caption), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        if ($words > self::CAPTION_MAX_WORDS) {
+            $reasons[] = "it runs to {$words} words";
+        }
+
+        $sentences = count(preg_split('/(?<=[.!?]|[.!?]["\'\x{201D}\x{2019})])\s+/u', trim($caption), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        if ($sentences > self::CAPTION_MAX_SENTENCES) {
+            $reasons[] = "it has {$sentences} sentences";
+        }
+
+        if (preg_match(self::ATHLETE_PRONOUN, $caption, $pronoun) === 1) {
+            $reasons[] = "it refers to the athlete as \"{$pronoun[0]}\"";
+        }
+
+        $numbers = preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption);
+        if ($numbers > self::CAPTION_MAX_NUMBERS) {
+            $reasons[] = "it carries {$numbers} numbers";
+        }
+
+        if (preg_match(self::CAPTION_JARGON, $caption, $jargon) === 1) {
+            $reasons[] = "it uses the metric name \"{$jargon[0]}\"";
+        }
+
+        if ($reasons === []) {
+            return null;
+        }
+
+        return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
+            .'opening on what kind of run it was and what stood out, with at most '.self::CAPTION_MAX_NUMBERS.' numbers and no metric names, '
+            .'in sentence case, in up to '.self::CAPTION_MAX_SENTENCES.' sentences and at most '.self::CAPTION_MAX_WORDS.' words, and change nothing else.';
     }
 
     /**

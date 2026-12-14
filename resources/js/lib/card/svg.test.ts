@@ -23,6 +23,7 @@ import {
     serialSeed,
     text,
     truncate,
+    fittedCaption,
     voiceLine,
     wrap,
 } from '@/lib/card/svg';
@@ -190,6 +191,25 @@ describe('voice line', () => {
         ).not.toContain(MARK_ARCS.outer);
     });
 
+    it.each([40, 46])(
+        'steps a line too long for three rows down from %d no further than 0.85 of its size, then gives it more rows',
+        (nominal) => {
+            const caption =
+                'Twelve 400s at 3:45 with a 90-second jog between, after a 2 km warm-up. Steady through the first eight, a little quicker over the last four, and the final rep came in quickest of the session.';
+            const block = voiceLine(caption, 0, 0, 900, '#16181b', nominal);
+            const sizes = [...block.svg.matchAll(/font-size="([\d.]+)"/g)].map(
+                (match) => Number(match[1]),
+            );
+
+            expect(sizes.length).toBeGreaterThan(3);
+            expect(Math.min(...sizes)).toBeGreaterThanOrEqual(nominal * 0.85);
+            expect(block.height).toBeCloseTo(
+                sizes.length * (sizes[0] ?? 0) * 1.18,
+                5,
+            );
+        },
+    );
+
     it('keeps the nominal size when a higher row cap already fits the sentence', () => {
         const sentence =
             'Hold the Line did exactly what it said it would, the last three kilometres came in faster than the first three.';
@@ -199,6 +219,38 @@ describe('voice line', () => {
         expect(rows.length).toBeGreaterThan(3);
         expect(rows.length).toBeLessThanOrEqual(6);
         expect(block.svg).not.toMatch(/font-size="(?!40")\d+/);
+    });
+});
+
+describe('fitted caption', () => {
+    const caption =
+        'Six 800s at 4:05 with a 2-minute jog between. Steady through the set. The last one came in quickest.';
+    const within = (limit: number) => (value: string) => value.length <= limit;
+
+    it('keeps the whole caption when it fits', () => {
+        expect(fittedCaption(caption, within(500))).toBe(caption);
+    });
+
+    it('keeps as many leading whole sentences as fit', () => {
+        expect(fittedCaption(caption, within(80))).toBe(
+            'Six 800s at 4:05 with a 2-minute jog between. Steady through the set.',
+        );
+        expect(fittedCaption(caption, within(50))).toBe(
+            'Six 800s at 4:05 with a 2-minute jog between.',
+        );
+    });
+
+    it('cuts a first sentence too long for the room at a word, dropping its trailing comma, with an ellipsis', () => {
+        expect(fittedCaption(caption, within(34))).toBe(
+            'Six 800s at 4:05 with a 2-minute\u2026',
+        );
+        expect(fittedCaption('Twelve 400s, then home.', within(14))).toBe(
+            'Twelve 400s\u2026',
+        );
+    });
+
+    it('keeps at least the first word', () => {
+        expect(fittedCaption(caption, within(1))).toBe('Six\u2026');
     });
 });
 

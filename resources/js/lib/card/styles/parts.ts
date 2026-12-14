@@ -196,6 +196,11 @@ export function routeIn(
 /** Room kept between the rarity word's baseline and anything set under it. */
 export const TAG_CLEAR = 12;
 
+/** Room kept above and below the caption, the gap the cards leave between their own sections. */
+export function captionGap(f: Frame): number {
+    return f.story ? 40 : 32;
+}
+
 /** How far a drawn route reaches past its own points: the end ring's radius plus half its stroke. */
 export function routeReach(width: number): number {
     return width * 1.85;
