@@ -52,7 +52,7 @@ describe('TrainingPreferencesCard', () => {
 
         expect(
             screen.getByText(
-                'this only sets your first weeks. once your runs sync, they set the plan.',
+                'only sets your first weeks, then your runs take over.',
             ),
         ).toBeInTheDocument();
     });

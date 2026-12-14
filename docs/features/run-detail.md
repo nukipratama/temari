@@ -183,7 +183,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 connected paragraphs, and 0-3 claims that each back the reading with one
 concrete thing. The card renders it as one block: the headline, the body capped
 at prose width with its paragraph breaks kept, then the claims under a dashed
-hairline. The run page is a destination, so the story is always expanded and draws no `read more` toggle. `RunController` sends the claims beside the `title` and `content`
+hairline. The speech folds after its first two sentences (`AnalysisStatus` `foldAfterSentences`) behind a `read more` / `show less` toggle that opens in place, on the left of the generated stamp (folded on every mount), and the claims sit under that row behind their own `details` toggle (`renderDetails`), so nothing is dropped and the first view is two sentences. `RunController` sends the claims beside the `title` and `content`
 (body) every narration payload carries. Each claim is `{anchor, text, value?,
 delta?}`, with its value and delta as chips and a control that scrolls to the
 reading it names.

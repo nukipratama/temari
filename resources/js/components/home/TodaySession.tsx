@@ -391,7 +391,7 @@ export default function TodaySession({
                         analysis={voice}
                         inertiaReloadProps={['briefing']}
                         allowReanalyze={false}
-                        collapsible
+                        foldAfterSentences={titled ? 1 : 2}
                         awaitingSchedule={briefing.firstRead}
                         awaitingScheduleLabel="temari is reading your first week…"
                         renderContent={(text) => (

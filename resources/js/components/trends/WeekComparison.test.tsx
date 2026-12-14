@@ -161,19 +161,13 @@ describe('WeekComparison', () => {
         expect(screen.getByText('total cost')).toBeInTheDocument();
         expect(screen.getByText('467')).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 200 to 300.',
-            ),
+            screen.getByText('steady for you: 200 to 300.'),
         ).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 1.4 to 2.2.',
-            ),
+            screen.getByText('steady for you: 1.4 to 2.2.'),
         ).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 350 to 550.',
-            ),
+            screen.getByText('steady for you: 350 to 550.'),
         ).toBeInTheDocument();
     });
 

@@ -137,7 +137,7 @@ const STATE_LABEL: Record<Exclude<RaceAmbitionState, 'unknown'>, string> = {
     low_evidence: 'low evidence',
 };
 
-/** The race ambition in one plain sentence: the band, what it compares, and what the plan trains at. */
+/** The race ambition in one plain sentence: the band and what it compares. */
 export function ambitionNote(
     ambition: RaceAmbition,
     support: RaceSupport,
@@ -152,11 +152,11 @@ export function ambitionNote(
 
     switch (ambition.state) {
         case 'low_evidence':
-            return `${label}: your recent results cover less than half this distance, so the supported time is a rough guide and race pace won't be set faster than it.`;
+            return `${label}: your recent results cover less than half this distance.`;
         case 'unsupported':
-            return `${label}: your target is ${gap}% faster than your recent runs support, so the plan trains at the supported effort, with race-pace work at a stepping stone between the two. your target stays yours.`;
+            return `${label}: your target is ${gap}% faster than your recent runs support.`;
         case 'ambitious':
-            return `${label}: your target is ${gap}% faster than your recent runs support, so race-pace work runs at your stepping stone and closes at your target pace.`;
+            return `${label}: your target is ${gap}% faster than your recent runs support.`;
         default:
             return `${label}: your target is within 3% of what your recent runs support.`;
     }

@@ -6,7 +6,7 @@ import {
     MessageCircle,
     RefreshCw,
 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 
 import type {
     AnalysisPayload,
@@ -18,6 +18,7 @@ import type {
 import AnalysisStatus, {
     rendersNothing,
 } from '@/components/temari/AnalysisStatus';
+import FoldToggle from '@/components/temari/FoldToggle';
 import TemariMascot, { writingPose } from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -185,6 +186,38 @@ function ClaimList({
     );
 }
 
+function ClaimDetails({
+    claims,
+    drawn,
+}: Readonly<{
+    claims: RunClaim[];
+    drawn: ReadonlySet<string>;
+}>) {
+    const [open, setOpen] = useState(false);
+    const listId = useId();
+
+    return (
+        <div className="mt-3.5 border-t border-dashed border-border pt-3.5">
+            <FoldToggle
+                expanded={open}
+                onClick={() => setOpen((wasOpen) => !wasOpen)}
+                more="details"
+                less="hide details"
+                controls={listId}
+            />
+            <div id={listId}>
+                {open && (
+                    <ClaimList
+                        claims={claims}
+                        drawn={drawn}
+                        className="mt-2.5"
+                    />
+                )}
+            </div>
+        </div>
+    );
+}
+
 function LensLabel({
     icon,
     children,
@@ -267,20 +300,18 @@ export default function RunLenses({
                             chained
                             isChainHead={isChainHead}
                             allowReanalyze={!isChainHead}
+                            foldAfterSentences={2}
                             renderContent={(text) => (
-                                <>
-                                    <p className="narration">
-                                        {renderBold(text)}
-                                    </p>
-                                    {(story.claims?.length ?? 0) > 0 && (
-                                        <ClaimList
-                                            claims={story.claims ?? []}
-                                            drawn={drawnAnchors}
-                                            className="mt-3.5 border-t border-dashed border-border pt-3.5"
-                                        />
-                                    )}
-                                </>
+                                <p className="narration">{renderBold(text)}</p>
                             )}
+                            renderDetails={() =>
+                                (story.claims?.length ?? 0) > 0 && (
+                                    <ClaimDetails
+                                        claims={story.claims ?? []}
+                                        drawn={drawnAnchors}
+                                    />
+                                )
+                            }
                         />
                     </div>
                 )}

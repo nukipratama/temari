@@ -30,12 +30,12 @@ describe('SteppingStoneCard', () => {
         expect(screen.getByText('5:20/km')).toBeInTheDocument();
         expect(
             screen.getByText(
-                'the edge of on track, 3% faster than your supported time. your stepping-stone sessions run here, and it moves as you get fitter.',
+                '3% faster than your supported time: where your stepping-stone sessions run.',
             ),
         ).toBeInTheDocument();
     });
 
-    it('tells an ambitious goal its race-pace sessions run here and close at its goal pace', () => {
+    it('tells an ambitious goal its race-pace work runs here', () => {
         render(
             <SteppingStoneCard
                 ambition={{ ...UNSUPPORTED, state: 'ambitious' }}
@@ -47,7 +47,7 @@ describe('SteppingStoneCard', () => {
         ).toBeInTheDocument();
         expect(
             screen.getByText(
-                'the edge of on track, 3% faster than your supported time. your race-pace sessions run here and close at your goal pace. it moves as you get fitter.',
+                '3% faster than your supported time: where your race-pace work runs.',
             ),
         ).toBeInTheDocument();
     });

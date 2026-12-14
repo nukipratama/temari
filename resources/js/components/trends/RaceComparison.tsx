@@ -132,7 +132,7 @@ export default function RaceComparison({
                           ? 'learning'
                           : formStatusWord(load.form_status)
                 }
-                sub="where you are now, not a race-week forecast"
+                sub="now, not a race-week forecast."
             />
         </section>
     );

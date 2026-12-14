@@ -421,6 +421,9 @@ describe('RunLenses merged story', () => {
             />,
         );
 
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+        fireEvent.click(screen.getByRole('button', { name: 'details' }));
+
         const headline = screen.getByText(
             'the last two km paid for the first three',
         );
@@ -443,7 +446,97 @@ describe('RunLenses merged story', () => {
         expect(screen.getByText('+4% vs 28d avg')).toBeInTheDocument();
         expect(screen.queryByText("This run's story")).toBeNull();
         expect(screen.queryByText('What stood out')).toBeNull();
-        expect(screen.queryByRole('button', { name: /read more/ })).toBeNull();
+    });
+
+    it('folds the speech after its first two sentences and opens it in place, losing none of it', () => {
+        const { container } = render(
+            <RunLenses
+                mood="wobbly"
+                story={mergedStory()}
+                insight={makeAnalysis(2, 'run_insight', 'pending')}
+            />,
+        );
+        const body = () => container.querySelector('p.narration');
+        const opening = 'You went out at 5:40 and held it for three km.';
+
+        expect(body()?.textContent).toBe(`${opening} ${opening}`);
+        expect(
+            screen.getByRole('button', { name: 'read more' }),
+        ).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+
+        expect(body()?.textContent).toBe(MERGED_BODY.replaceAll('\n\n', ''));
+        expect(
+            screen.getByRole('button', { name: 'show less' }),
+        ).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'show less' }));
+
+        expect(body()?.textContent).toBe(`${opening} ${opening}`);
+    });
+
+    it('keeps the read more toggle on the left of the generated stamp, with the details below that row', () => {
+        render(
+            <RunLenses
+                mood="wobbly"
+                story={mergedStory({
+                    generated_at: new Date(
+                        Date.now() - 2 * 3_600_000,
+                    ).toISOString(),
+                })}
+                insight={makeAnalysis(2, 'run_insight', 'pending')}
+            />,
+        );
+        const toggle = screen.getByRole('button', { name: 'read more' });
+        const stamp = screen.getByText(/generated 2 hr ago/);
+        const details = screen.getByRole('button', { name: 'details' });
+
+        expect(toggle.parentElement).toBe(stamp.parentElement?.parentElement);
+        expect(
+            stamp.compareDocumentPosition(details) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('keeps the claim list behind a details toggle, and shows every claim once opened', () => {
+        render(
+            <RunLenses
+                mood="wobbly"
+                story={mergedStory()}
+                insight={makeAnalysis(2, 'run_insight', 'pending')}
+            />,
+        );
+
+        expect(
+            screen.queryByText('Km 3 was the last one at the opening pace.'),
+        ).toBeNull();
+        expect(screen.queryByText('+9%')).toBeNull();
+        expect(screen.getByRole('button', { name: 'details' })).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'details' }));
+
+        expect(
+            screen.getByText('Km 3 was the last one at the opening pace.'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'Heart rate pulled away from pace in the second half.',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.getByText('+9%')).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'hide details' }),
+        ).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'hide details' }));
+
+        expect(
+            screen.queryByText('Km 3 was the last one at the opening pace.'),
+        ).toBeNull();
     });
 
     it('hides an old run insight block once the story is merged', () => {
@@ -469,6 +562,7 @@ describe('RunLenses merged story', () => {
                 insight={claimsAnalysis(oneClaim)}
             />,
         );
+        fireEvent.click(screen.getByRole('button', { name: 'details' }));
 
         expect(
             screen.getByText('Km 3 was the last one at the opening pace.'),
@@ -490,6 +584,7 @@ describe('RunLenses merged story', () => {
             screen.getByText('the last two km paid for the first three'),
         ).toBeInTheDocument();
         expect(container.querySelector('.border-dashed')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'details' })).toBeNull();
     });
 
     it('keeps tap-to-scroll on a merged claim the page draws, and no control for one it does not', () => {
@@ -507,6 +602,7 @@ describe('RunLenses merged story', () => {
                 drawnAnchors={new Set(['split:3'])}
             />,
         );
+        fireEvent.click(screen.getByRole('button', { name: 'details' }));
         fireEvent.click(
             screen.getByRole('button', { name: 'Show km 3 on this page' }),
         );

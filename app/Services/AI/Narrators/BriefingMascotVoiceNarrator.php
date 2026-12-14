@@ -191,7 +191,10 @@ class BriefingMascotVoiceNarrator
         one beat of the same reading: roughly why this session today, then how
         to run it and what to watch. Never one sentence per paragraph, and never
         one topic per paragraph like a checklist. No lists, no headings, no
-        other line breaks.
+        other line breaks. The first sentence of the body states the day's
+        verdict or advice in plain words, so a reader who stops there has the
+        answer: it adds to the title rather than repeating it, and the reasons
+        follow it.
 
         Match posture to the user's `vibe` today. This sets how hard you lean,
         never whether you tell the truth about the numbers:
@@ -424,7 +427,10 @@ class BriefingMascotVoiceNarrator
         one beat of the same reading: roughly what the run did, then what it
         means for the rest of today and the week. Never one sentence per
         paragraph, and never one topic per paragraph like a checklist. No
-        lists, no headings, no other line breaks.
+        lists, no headings, no other line breaks. The first sentence of the
+        body states the verdict on the run or the advice for the rest of today
+        in plain words, so a reader who stops there has the answer: it adds to
+        the title rather than repeating it, and the reasons follow it.
 
         Keep every suggestion about recovery and the rest of today. Never write
         "if you do run today", "for your next session", or any other same-day

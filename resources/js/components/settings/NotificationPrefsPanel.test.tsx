@@ -55,55 +55,29 @@ describe('NotificationPrefsPanel', () => {
     // their real scope: maintainer alerts and bot replies bypass them entirely.
     // The group states that out loud so the toggle is not writing a cheque the
     // code will not honour. See MaintainerAlerter.
-    it('scopes the channel mutes to run notifications', () => {
+    it('scopes the channel mutes to run notifications and says how to keep only one', () => {
         renderPanel();
         expect(
-            screen.getByText(/controls your run notifications/),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText(/system alerts still come through/),
-        ).toBeInTheDocument();
-    });
-
-    it('says how to keep only one channel with the mutes', () => {
-        renderPanel();
-        expect(
-            screen.getByText(/to keep just one, mute the other/),
+            screen.getByText(
+                'Telegram and push each get every run notification: mute one to keep the other. system alerts and bot replies still arrive.',
+            ),
         ).toBeInTheDocument();
     });
 
     // The streak nudge had no toggle of its own and silently rode along on
     // "weekly recap"; the master switch names it so the coupling is visible.
-    it('names the streak nudge among what the master switch sends', () => {
+    it.each([
+        'post-run, weekly and monthly recaps',
+        'your morning briefing',
+        'a quicker race time',
+        'an all-out trial check',
+        'a warning when easy runs run too hard',
+        'plan changes',
+        'race heads-ups and check-ins',
+        'streak nudges',
+    ])('names %s among what the master switch sends', (named) => {
         renderPanel();
-        expect(
-            screen.getByText(/nudge when your streak's about to end/),
-        ).toBeInTheDocument();
-    });
-
-    it('names the race-outcome ask among what the master switch sends', () => {
-        renderPanel();
-        expect(
-            screen.getByText(/a check-in on how it went/),
-        ).toBeInTheDocument();
-    });
-
-    it('names the fitness-improved and time-trial asks among what the master switch sends', () => {
-        renderPanel();
-        expect(
-            screen.getByText(
-                /word when your race time gets quicker, a check on whether a hard run was your all-out trial/,
-            ),
-        ).toBeInTheDocument();
-    });
-
-    it('names the hot-easy-run warning among what the master switch sends', () => {
-        renderPanel();
-        expect(
-            screen.getByText(
-                /a warning when easy runs running hot will cost next week a quality session/,
-            ),
-        ).toBeInTheDocument();
+        expect(screen.getByText(new RegExp(named))).toBeInTheDocument();
     });
 
     it('patches the channel-neutral preferences when the master switch is flipped, carrying all current values', () => {

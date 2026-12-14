@@ -55,7 +55,7 @@ export default function NotificationPrefsPanel({
                     <SettingsRow
                         icon={Bell}
                         label="keep me posted"
-                        description="post-run recaps, weekly and monthly summaries, your morning briefing, word when your race time gets quicker, a check on whether a hard run was your all-out trial, a warning when easy runs running hot will cost next week a quality session, word when the plan changes a session still ahead this week, a heads-up the day before a race and a check-in on how it went, plus a nudge when your streak's about to end."
+                        description="post-run, weekly and monthly recaps, your morning briefing, a quicker race time, an all-out trial check, a warning when easy runs run too hard, plan changes, race heads-ups and check-ins, and streak nudges."
                         control={
                             <Toggle
                                 label="keep me posted"
@@ -93,9 +93,9 @@ export default function NotificationPrefsPanel({
                     admin Telegram chats without touching preferences, and the bot
                     still replies to /start and /stop. See MaintainerAlerter. */}
                 <p className="mb-2 px-2 font-sans text-xs text-text-3">
-                    controls your run notifications. Telegram and push each get
-                    all of them, so to keep just one, mute the other. bot
-                    replies and system alerts still come through.
+                    Telegram and push each get every run notification: mute one
+                    to keep the other. system alerts and bot replies still
+                    arrive.
                 </p>
                 <div className="flex flex-col">
                     <TelegramPanel
