@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { FoldToggle } from '@/components/temari/FoldedText';
+import FoldToggle from '@/components/temari/FoldToggle';
 
 const SUMMARIES: ReadonlyArray<readonly [RegExp, string]> = [
     [

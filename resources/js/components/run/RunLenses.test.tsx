@@ -476,6 +476,29 @@ describe('RunLenses merged story', () => {
         expect(body()?.textContent).toBe(`${opening} ${opening}`);
     });
 
+    it('keeps the read more toggle on the left of the generated stamp, with the details below that row', () => {
+        render(
+            <RunLenses
+                mood="wobbly"
+                story={mergedStory({
+                    generated_at: new Date(
+                        Date.now() - 2 * 3_600_000,
+                    ).toISOString(),
+                })}
+                insight={makeAnalysis(2, 'run_insight', 'pending')}
+            />,
+        );
+        const toggle = screen.getByRole('button', { name: 'read more' });
+        const stamp = screen.getByText(/generated 2 hr ago/);
+        const details = screen.getByRole('button', { name: 'details' });
+
+        expect(toggle.parentElement).toBe(stamp.parentElement?.parentElement);
+        expect(
+            stamp.compareDocumentPosition(details) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
     it('keeps the claim list behind a details toggle, and shows every claim once opened', () => {
         render(
             <RunLenses

@@ -18,7 +18,7 @@ import type {
 import AnalysisStatus, {
     rendersNothing,
 } from '@/components/temari/AnalysisStatus';
-import FoldedText, { FoldToggle } from '@/components/temari/FoldedText';
+import FoldToggle from '@/components/temari/FoldToggle';
 import TemariMascot, { writingPose } from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -186,47 +186,35 @@ function ClaimList({
     );
 }
 
-function MergedStory({
-    text,
+function ClaimDetails({
     claims,
     drawn,
 }: Readonly<{
-    text: string;
     claims: RunClaim[];
     drawn: ReadonlySet<string>;
 }>) {
-    const [detailsOpen, setDetailsOpen] = useState(false);
-    const detailsId = useId();
+    const [open, setOpen] = useState(false);
+    const listId = useId();
 
     return (
-        <>
-            <FoldedText
-                text={text}
-                sentences={2}
-                render={renderBold}
-                className="narration"
+        <div className="mt-3.5 border-t border-dashed border-border pt-3.5">
+            <FoldToggle
+                expanded={open}
+                onClick={() => setOpen((wasOpen) => !wasOpen)}
+                more="details"
+                less="hide details"
+                controls={listId}
             />
-            {claims.length > 0 && (
-                <div className="mt-3.5 border-t border-dashed border-border pt-3.5">
-                    <FoldToggle
-                        expanded={detailsOpen}
-                        onClick={() => setDetailsOpen((open) => !open)}
-                        more="details"
-                        less="hide details"
-                        controls={detailsId}
+            <div id={listId}>
+                {open && (
+                    <ClaimList
+                        claims={claims}
+                        drawn={drawn}
+                        className="mt-2.5"
                     />
-                    <div id={detailsId}>
-                        {detailsOpen && (
-                            <ClaimList
-                                claims={claims}
-                                drawn={drawn}
-                                className="mt-2.5"
-                            />
-                        )}
-                    </div>
-                </div>
-            )}
-        </>
+                )}
+            </div>
+        </div>
     );
 }
 
@@ -312,13 +300,18 @@ export default function RunLenses({
                             chained
                             isChainHead={isChainHead}
                             allowReanalyze={!isChainHead}
+                            foldAfterSentences={2}
                             renderContent={(text) => (
-                                <MergedStory
-                                    text={text}
-                                    claims={story.claims ?? []}
-                                    drawn={drawnAnchors}
-                                />
+                                <p className="narration">{renderBold(text)}</p>
                             )}
+                            renderDetails={() =>
+                                (story.claims?.length ?? 0) > 0 && (
+                                    <ClaimDetails
+                                        claims={story.claims ?? []}
+                                        drawn={drawnAnchors}
+                                    />
+                                )
+                            }
                         />
                     </div>
                 )}

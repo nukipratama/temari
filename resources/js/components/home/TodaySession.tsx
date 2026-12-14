@@ -15,7 +15,6 @@ import {
 import { AskedRanResult, ChangeRow } from '@/components/plan/DeltaPair';
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import { renderNarration } from '@/components/temari/Citation';
-import FoldedText from '@/components/temari/FoldedText';
 import MascotWatermark from '@/components/temari/MascotWatermark';
 import { type MascotPose, writingPose } from '@/components/temari/TemariMascot';
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -83,12 +82,7 @@ function SessionVoice({
 }>) {
     if (titled) {
         return (
-            <FoldedText
-                text={text}
-                sentences={1}
-                render={(shown) => renderNarration(shown, drawnAnchors)}
-                className="narration"
-            />
+            <p className="narration">{renderNarration(text, drawnAnchors)}</p>
         );
     }
 
@@ -104,12 +98,9 @@ function SessionVoice({
                 {renderNarration(stripEdgeQuotes(lead), drawnAnchors)}
             </p>
             {body !== '' && (
-                <FoldedText
-                    text={body}
-                    sentences={1}
-                    render={(shown) => renderNarration(shown, drawnAnchors)}
-                    className="narration-dense mt-2.5"
-                />
+                <p className="narration-dense mt-2.5">
+                    {renderNarration(body, drawnAnchors)}
+                </p>
             )}
         </>
     );
@@ -400,6 +391,7 @@ export default function TodaySession({
                         analysis={voice}
                         inertiaReloadProps={['briefing']}
                         allowReanalyze={false}
+                        foldAfterSentences={titled ? 1 : 2}
                         awaitingSchedule={briefing.firstRead}
                         awaitingScheduleLabel="temari is reading your first week…"
                         renderContent={(text) => (

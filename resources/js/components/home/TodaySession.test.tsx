@@ -352,6 +352,29 @@ describe('TodaySession', () => {
         ).toBeNull();
     });
 
+    it('keeps the read more toggle on the left of the generated stamp, in one row', () => {
+        const result = briefing(
+            'Keep it easy today. Thursday is in the legs.',
+            'done',
+            'a hook for today.',
+        );
+        result.mascotVoice = {
+            ...result.mascotVoice,
+            generated_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        };
+        render(<TodaySession briefing={result} />);
+        const toggle = () =>
+            screen.getByRole('button', { name: /read more|show less/ });
+        const stamp = screen.getByText(/generated 2 hr ago/);
+
+        expect(toggle().parentElement).toBe(stamp.parentElement?.parentElement);
+
+        fireEvent.click(toggle());
+
+        expect(toggle()).toHaveTextContent('show less');
+        expect(toggle().parentElement).toBe(stamp.parentElement?.parentElement);
+    });
+
     it('shows a one-sentence briefing whole, with no read more', () => {
         render(
             <TodaySession
