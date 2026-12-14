@@ -63,7 +63,7 @@ function session(
     return segments;
 }
 
-/** The four runs the splits layout was picked on: an easy 6.4, a 21.1 long run, 6×800 and 12×400. */
+/** The four runs the splits layout was picked on (an easy 6.4, a 21.1 long run, 6×800 and 12×400), plus a 400-800-1200-800-400 pyramid. */
 export const SPLIT_RUNS: Record<
     'easy' | 'long' | 'eight' | 'four' | 'pyramid',
     SplitsPayload

@@ -3,9 +3,9 @@ import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 
 import { STICKER_INK_HEX } from '@/lib/card/palette';
 import {
+    formatLength,
     isQuiet,
     isWrapped,
-    formatLength,
     printedRows,
     rowPace,
     sessionName,
