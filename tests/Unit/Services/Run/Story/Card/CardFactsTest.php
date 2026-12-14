@@ -163,3 +163,74 @@ it('ships no flavor sentence until one is generated', function (?string $flavor)
     'not generated' => [null],
     'blank' => ['   '],
 ]);
+
+/**
+ * @param  list<int>  $kmSeconds
+ * @param  array{distance_m: int, pace: string}|null  $partial
+ * @return array<string, mixed>
+ */
+function splitsSummary(array $kmSeconds, ?array $partial = null): array
+{
+    $perKm = [];
+    foreach ($kmSeconds as $index => $seconds) {
+        $perKm[] = ['km' => $index + 1, 'distance_m' => 1000, 'elapsed_sec' => $seconds, 'pace' => '0:00'];
+    }
+
+    return ['per_km' => $perKm, 'partial_split' => $partial];
+}
+
+it('ships every km of the stream summary as a split, the partial last km its own short one', function (): void {
+    $facts = factsFor([
+        'distance' => 6_400.0,
+        'stream_summary' => splitsSummary([362, 365, 367, 371, 374, 378], ['distance_m' => 400, 'pace' => '6:20']),
+    ]);
+
+    expect($facts->splitsUnavailable)->toBeNull()
+        ->and($facts->splits)->toBe([
+            'mode' => 'splits',
+            'segments' => [
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 362],
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 365],
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 367],
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 371],
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 374],
+                ['kind' => 'km', 'metres' => 1000, 'seconds' => 378],
+                ['kind' => 'partial', 'metres' => 400, 'seconds' => 152],
+            ],
+        ])
+        ->and($facts->toArray())->toHaveKey('splits', $facts->splits)
+        ->and($facts->toArray())->toHaveKey('splits_unavailable', null);
+});
+
+it('ships every km of a run over ten km whole, for the chart to draw before the print merges them', function (): void {
+    $facts = factsFor([
+        'distance' => 21_100.0,
+        'stream_summary' => splitsSummary(array_fill(0, 21, 330), ['distance_m' => 100, 'pace' => '4:58']),
+    ]);
+
+    $segments = $facts->splits['segments'] ?? [];
+
+    expect($segments)->toHaveCount(22)
+        ->and(array_count_values(array_column($segments, 'kind')))->toBe(['km' => 21, 'partial' => 1])
+        ->and(array_last($segments))->toBe(['kind' => 'partial', 'metres' => 100, 'seconds' => 30]);
+});
+
+it('ships no partial split when the run ended on a whole km', function (): void {
+    $segments = factsFor([
+        'distance' => 5_000.0,
+        'stream_summary' => splitsSummary([360, 360, 360, 360, 360]),
+    ])->splits['segments'] ?? [];
+
+    expect(array_column($segments, 'kind'))->toBe(['km', 'km', 'km', 'km', 'km']);
+});
+
+it('turns splits off under 3 km', function (): void {
+    $facts = factsFor([
+        'distance' => 2_900.0,
+        'stream_summary' => splitsSummary([360, 360], ['distance_m' => 900, 'pace' => '6:00']),
+    ]);
+
+    expect($facts->splits)->toBeNull()
+        ->and($facts->splitsUnavailable)->toBe('under 3 km')
+        ->and($facts->toArray())->toHaveKey('splits_unavailable', 'under 3 km');
+});

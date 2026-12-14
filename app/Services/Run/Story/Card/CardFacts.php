@@ -26,9 +26,12 @@ use App\Support\Numeric;
  */
 final readonly class CardFacts
 {
+    public const float SPLITS_MIN_DISTANCE_M = 3_000;
+
     /**
      * @param  list<string>  $badges  emoji-stripped display names
      * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
+     * @param  array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
      */
     public function __construct(
         public RunForm $form,
@@ -53,6 +56,8 @@ final readonly class CardFacts
         public ?string $raceDistance,
         public array $paceProfile,
         public ?string $flavor = null,
+        public ?array $splits = null,
+        public ?string $splitsUnavailable = null,
     ) {
     }
 
@@ -67,6 +72,7 @@ final readonly class CardFacts
         $isRace = $detail?->workout_type === 1;
         $form = self::resolveForm($isRace, $card->pr_set, $distance, $polyline);
         $secPerKm = PaceCalculator::secPerKm($distance, $elapsed);
+        $splitsUnavailable = self::splitsUnavailable($detail, $distance);
 
         return new self(
             form: $form,
@@ -95,6 +101,8 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             paceProfile: self::paceProfile($detail),
             flavor: self::flavorLine($flavor),
+            splits: $splitsUnavailable === null ? self::splits($detail) : null,
+            splitsUnavailable: $splitsUnavailable,
         );
     }
 
@@ -129,6 +137,8 @@ final readonly class CardFacts
             'race_distance' => $this->raceDistance,
             'pace_profile' => $this->paceProfile,
             'flavor' => $this->flavor,
+            'splits' => $this->splits,
+            'splits_unavailable' => $this->splitsUnavailable,
         ];
     }
 
@@ -255,6 +265,40 @@ final readonly class CardFacts
             fn (int $value): float => $span === 0 ? 0.5 : round(($slowest - $value) / $span, 3),
             $seconds,
         );
+    }
+
+    private static function splitsUnavailable(?ActivityDetail $detail, float $distance): ?string
+    {
+        return match (true) {
+            self::perKm($detail) === [] => 'no GPS stream',
+            $distance < self::SPLITS_MIN_DISTANCE_M => 'under 3 km',
+            default => null,
+        };
+    }
+
+    /**
+     * Every km the stream summary split the run into, then its trailing part km.
+     *
+     * @return array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}
+     */
+    private static function splits(?ActivityDetail $detail): array
+    {
+        $segments = [];
+        foreach (self::perKm($detail) as $row) {
+            $seconds = Numeric::int($row['elapsed_sec'] ?? 0);
+            if ($seconds > 0) {
+                $segments[] = ['kind' => 'km', 'metres' => Numeric::int($row['distance_m'] ?? 1000), 'seconds' => $seconds];
+            }
+        }
+
+        $partial = StreamSummary::fromArray($detail->stream_summary ?? [])->partialSplit();
+        $metres = Numeric::int($partial['distance_m'] ?? 0);
+        $pace = PaceFormatter::parse(is_string($partial['pace'] ?? null) ? $partial['pace'] : '');
+        if ($metres > 0 && $pace !== null) {
+            $segments[] = ['kind' => 'partial', 'metres' => $metres, 'seconds' => (int) round($pace * $metres / 1000)];
+        }
+
+        return ['mode' => 'splits', 'segments' => $segments];
     }
 
     /**
