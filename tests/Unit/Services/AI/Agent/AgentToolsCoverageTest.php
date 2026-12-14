@@ -7,7 +7,6 @@ use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\User;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\Agent\Tools\MonthRecordsTool;
@@ -15,7 +14,6 @@ use App\Services\AI\Agent\Tools\MonthRunsTool;
 use App\Services\AI\Agent\Tools\WeekRecordsTool;
 use App\Services\AI\Agent\Tools\WeekRunsTool;
 use App\Services\AI\Agent\Tools\WeekTotalsTool;
-use App\Services\AI\Agent\Tools\CardIdentityTool;
 use App\Services\AI\Agent\Tools\EffortContextTool;
 use App\Services\AI\Agent\Tools\PerceivedEffortTool;
 use App\Services\AI\Agent\Tools\GetThreadTool;
@@ -104,7 +102,6 @@ function agentToolFor(string $class): AgentTool
         PersonaMixTool::class, WeekStateTool::class => new $class($user, $today),
         EffortContextTool::class => new EffortContextTool($a, $d, app(RelativeEffort::class)),
         GetThreadTool::class => new GetThreadTool($a, 1),
-        CardIdentityTool::class => new CardIdentityTool(RunCard::factory()->create(['activity_id' => $a->id])),
         WeekTotalsTool::class => new WeekTotalsTool(WeeklySnapshot::factory()->for($user)->create()),
         WeekRunsTool::class => new WeekRunsTool(WeeklySnapshot::factory()->for($user)->create(), app(VerdictNarrator::class)),
         WeekRecordsTool::class => new WeekRecordsTool(WeeklySnapshot::factory()->for($user)->create()),
@@ -137,7 +134,6 @@ it('gives every tool an argument-free schema, so none can be pointed at another 
         ->and($tool->name())->toMatch('/^get_[a-z_]+$/')
         ->and($tool->description())->not->toBe('');
 })->with([
-    CardIdentityTool::class => [CardIdentityTool::class],
     EffortContextTool::class => [EffortContextTool::class],
     GetThreadTool::class => [GetThreadTool::class],
     HrZonesTool::class => [HrZonesTool::class],
@@ -860,32 +856,6 @@ it('reads an empty record list for a run that broke nothing, so no PR can be inv
     PersonalRecord::factory()->for($a->user)->create(['category' => '5km', 'value_sec' => 1400]);
 
     expect(new PersonalRecordsTool($a, $d)->handle([])['personal_records'])->toBe([]);
-});
-
-// ── CardIdentityTool ──────────────────────────────────────────────────
-
-it('reads the card identity with badge slugs humanised, so no raw code reaches the prompt', function (): void {
-    ['activity' => $a] = agentToolFixture();
-    $card = RunCard::factory()->create([
-        'activity_id' => $a->id,
-        'rarity' => 'rare',
-        'special_move' => 'Pembara Sabar',
-        'badges' => ['long_slow_distance', 'rain_warrior', 'not_a_real_badge'],
-    ]);
-
-    $reading = new CardIdentityTool($card)->handle([]);
-
-    expect($reading['rarity'])->toBe('rare')
-        ->and($reading['rarity_label'])->toBe('Rare')
-        ->and($reading['special_move'])->toBe('Pembara Sabar')
-        ->and($reading['badges'])->toBe(['Long Slow Distance', 'Rain Warrior']);
-});
-
-it('reads an empty badge list when the card carries none', function (): void {
-    ['activity' => $a] = agentToolFixture();
-    $card = RunCard::factory()->create(['activity_id' => $a->id, 'badges' => []]);
-
-    expect(new CardIdentityTool($card)->handle([])['badges'])->toBe([]);
 });
 
 // ── WeekStateTool ─────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ it('maps every notifiable analysis type to a kind', function (): void {
 });
 
 it('maps a non-notifiable analysis type to null', function (): void {
-    expect(NotificationKind::forAnalysisType(AnalysisType::CardFlavor))->toBeNull();
+    expect(NotificationKind::forAnalysisType(AnalysisType::TrendRead))->toBeNull();
 });
 
 it('maps each notifiable type to its own distinct kind', function (): void {

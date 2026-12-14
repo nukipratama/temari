@@ -40,12 +40,6 @@ function seedUserWithData(): array
         'discriminator' => null,
     ]);
     Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
-    ]);
-    Analysis::factory()->create([
         'subject_type' => AnalysisType::BRIEFING_SUBJECT_TYPE,
         'subject_id' => $user->id,
         'analysis_type' => AnalysisType::BriefingMascotVoice,

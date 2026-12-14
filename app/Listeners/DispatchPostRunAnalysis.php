@@ -11,7 +11,6 @@ use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisService;
@@ -59,7 +58,7 @@ class DispatchPostRunAnalysis implements ShouldQueue
     {
         app(NarrationOrigin::class)->set(AnalysisOrigin::Ingest);
 
-        $activity = Activity::query()->with(['detail', 'user', 'runCard'])->find($event->activityId);
+        $activity = Activity::query()->with(['detail', 'user'])->find($event->activityId);
         if ($activity === null || $activity->detail === null) {
             return;
         }
@@ -100,8 +99,6 @@ class DispatchPostRunAnalysis implements ShouldQueue
             $this->temari->refreshPostRunMood($activity, $detail);
             $this->planReconciliation->forActivity($activity);
         }
-
-        $this->requestCardFlavor($activity, $ruleBasedReason, $stageOnly, $delaySec);
 
         $this->dispatchActivityGroup($activity, $isBackfill, $ruleBasedReason, $stageOnly, $delaySec);
 
@@ -185,45 +182,6 @@ class DispatchPostRunAnalysis implements ShouldQueue
             ->where('user_id', $user->id)
             ->where('week_ending', $from->copy()->endOfWeek(Carbon::SUNDAY)->toDateString())
             ->first();
-    }
-
-    private function requestCardFlavor(Activity $activity, ?AnalysisOrigin $ruleBasedReason, bool $stageOnly, int $delaySec): void
-    {
-        $card = $activity->runCard;
-        if ($card === null) {
-            return;
-        }
-
-        if ($stageOnly) {
-            $this->analysisService->requestDeferred(RunCard::class, $card->id, AnalysisType::CardFlavor);
-
-            return;
-        }
-
-        if ($ruleBasedReason instanceof AnalysisOrigin) {
-            $this->analysisService->requestRuleBased(
-                subjectOrType: RunCard::class,
-                subjectId: $card->id,
-                type: AnalysisType::CardFlavor,
-                reason: $ruleBasedReason,
-                refillDone: false,
-            );
-
-            return;
-        }
-
-        $stamped = Analysis::query()
-            ->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)
-            ->where('status', AnalysisStatus::Done)
-            ->value('content_fingerprint');
-
-        $this->analysisService->request(
-            subjectOrType: RunCard::class,
-            subjectId: $card->id,
-            type: AnalysisType::CardFlavor,
-            delaySeconds: $delaySec,
-            invalidate: $stamped !== null && $stamped !== MaterialFingerprint::forActivity($activity),
-        );
     }
 
     /**

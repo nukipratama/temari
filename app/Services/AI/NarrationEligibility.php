@@ -6,7 +6,6 @@ namespace App\Services\AI;
 
 use App\Actions\AI\RecentlyActiveUsers;
 use App\Models\ActivityDetail;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Services\Run\Ingest\HydrationBacklog;
 
@@ -66,10 +65,9 @@ final readonly class NarrationEligibility
     {
         $activityId = match ($type) {
             AnalysisType::PostRunSpeech => $subjectId,
-            AnalysisType::CardFlavor => RunCard::query()->whereKey($subjectId)->value('activity_id'),
             default => null,
         };
 
-        return is_numeric($activityId) ? ActivityDetail::query()->where('activity_id', (int) $activityId)->first() : null;
+        return is_numeric($activityId) ? ActivityDetail::query()->where('activity_id', $activityId)->first() : null;
     }
 }

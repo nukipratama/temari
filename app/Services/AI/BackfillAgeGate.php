@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\AI;
 
 use App\Models\ActivityDetail;
-use App\Models\RunCard;
 use Illuminate\Support\Carbon;
 
 /**
@@ -51,7 +50,6 @@ class BackfillAgeGate
     public function blocksManualTrigger(AnalysisType $type, int $subjectId, ?string $discriminator): bool
     {
         return match ($type) {
-            AnalysisType::CardFlavor => $this->isTooOld($this->runDateForCard($subjectId)),
             AnalysisType::BriefingMascotVoice => $this->isTooOld($this->parseDay($discriminator)),
             // Chained: ChainResolver::isHeadRegenerate() admits only the true
             // chain head, so an old link resumes the chain forward instead of
@@ -80,18 +78,9 @@ class BackfillAgeGate
     public function runDateForSubject(AnalysisType $type, int $subjectId): ?Carbon
     {
         return match ($type) {
-            AnalysisType::CardFlavor => $this->runDateForCard($subjectId),
             AnalysisType::PostRunSpeech => $this->runDate($subjectId),
             default => null,
         };
-    }
-
-    private function runDateForCard(int $cardId): ?Carbon
-    {
-        $activityId = RunCard::query()->whereKey($cardId)->value('activity_id');
-        assert($activityId === null || is_numeric($activityId));
-
-        return $activityId === null ? null : $this->runDate((int) $activityId);
     }
 
     private function runDate(int $activityId): ?Carbon

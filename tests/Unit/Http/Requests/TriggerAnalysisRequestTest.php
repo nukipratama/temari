@@ -114,7 +114,6 @@ it('accepts the discriminator shape its own dispatch sites write', function (str
     'profile voice ISO week' => ['profile_voice', '2026-W21'],
     'monthly recap month' => ['monthly_recap', '2026-05'],
     'weekly recap keys off the snapshot id' => ['weekly_recap', null],
-    'card flavor keys off the card id' => ['card_flavor', null],
 ]);
 
 /**
@@ -160,12 +159,15 @@ it('rejects any discriminator on the types whose job ignores it', function (stri
 })->with([
     'post_run_speech',
     'weekly_recap',
-    'card_flavor',
 ]);
 
 it('rejects the retired run insight as a type to trigger', function (): void {
     expect(triggerAnalysisPasses('run_insight', null))->toBeFalse()
         ->and(triggerAnalysisPasses('post_run_speech', null))->toBeTrue();
+});
+
+it('rejects the retired card flavor as a type to trigger', function (): void {
+    expect(triggerAnalysisPasses('card_flavor', null))->toBeFalse();
 });
 
 it('requires the discriminator on the types keyed by one', function (string $type): void {

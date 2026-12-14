@@ -10,7 +10,6 @@ use App\Jobs\AI\AnalyzeActivityJob;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Ingest\HydrationBacklog;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,18 +29,11 @@ use Throwable;
  * block drops out to the /devtools/narration dead-letter.
  *
  * Every family sweeps only {@see RecentlyActiveUsers}; an athlete away from the app is caught up by
- * {@see \App\Jobs\AI\NarrateOnReturnJob}. A run or card whose older history is still hydrating
+ * {@see \App\Jobs\AI\NarrateOnReturnJob}. A run whose older history is still hydrating
  * waits for a later sweep ({@see HydrationBacklog::awaitsOlderHydration()}).
  */
 class SelfHealer
 {
-    /**
-     * Per-run drain cap for the non-cascading families (card flavor, PR context). Spend stays
-     * bounded by the ceiling, not this number, because each dispatched job re-checks the cost
-     * ceiling before calling the LLM (see AnalyzeBaseJob::haltForPausedGeneration).
-     */
-    private const int NONCASCADING_DRAIN_BATCH = 10;
-
     /**
      * Spacing between successive real dispatches within one sweep run, so an hourly sweep spreads
      * its batch instead of firing every resumed link at once.
@@ -122,7 +114,6 @@ class SelfHealer
             + $this->resumeWeekly()
             + $this->resumeMonthly()
             + $this->resumePerActivity()
-            + $this->resumeCardFlavor()
             + $this->resumeSingleRowType(AnalysisType::BriefingMascotVoice)
             + $this->resumeSingleRowType(AnalysisType::ProfileVoice)
             + $this->resumeSingleRowType(AnalysisType::TrendRead);
@@ -363,50 +354,6 @@ class SelfHealer
         }
 
         return $links->count();
-    }
-
-    /**
-     * Card-flavor narration: the earliest stalled CardFlavor rows per user, up to
-     * {@see self::NONCASCADING_DRAIN_BATCH}. CardFlavor is dispatched only at ingest and does not
-     * cascade (one kick narrates one card), so this sweep is its only recovery. Stalled +
-     * budget-bounded; demo excluded.
-     */
-    private function resumeCardFlavor(): int
-    {
-        // Not AnalyzedScope-guarded: a RunCard is only ever built (ActivityPipeline)
-        // once its activity is analyzed, so this join can't reach a stub — the
-        // predicate would be a no-op here, not a bug fix.
-        $toResume = Analysis::query()
-            ->stalled()
-            ->where('ai_analyses.subject_type', RunCard::class)
-            ->where('ai_analyses.analysis_type', AnalysisType::CardFlavor)
-            ->join('run_cards', 'run_cards.id', '=', 'ai_analyses.subject_id')
-            ->join('activities', 'activities.id', '=', 'run_cards.activity_id')
-            ->leftJoin('activity_details', 'activity_details.activity_id', '=', 'activities.id')
-            ->whereIn('activities.user_id', $this->activeUsers->query()->select('id'))
-            ->orderBy('ai_analyses.subject_id')
-            ->get(['ai_analyses.subject_id', 'activities.user_id', 'activity_details.start_date_local'])
-            ->reject(function (Analysis $row): bool {
-                $userId = $row->getAttribute('user_id');
-                assert(is_numeric($userId));
-
-                return $this->backlog->awaitsOlderHydration(
-                    (int) $userId,
-                    Carbon::make($row->getAttribute('start_date_local')),
-                );
-            })
-            ->groupBy('user_id')
-            ->flatMap(fn ($rows) => $rows->take(self::NONCASCADING_DRAIN_BATCH));
-
-        $toResume->values()->each(fn ($row, int $index) => $this->service->request(
-            subjectOrType: RunCard::class,
-            subjectId: (int) $row->subject_id,
-            type: AnalysisType::CardFlavor,
-            delaySeconds: $index * self::SWEEP_SPACING_SECONDS,
-            invalidate: false,
-        ));
-
-        return $toResume->count();
     }
 
     /**

@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\AnalysisController;
 use App\Http\Requests\TriggerAnalysisRequest;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
 use App\Jobs\AI\AnalyzeActivityJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Models\Activity;
@@ -201,22 +200,15 @@ it('GET show rejects unknown analysis types with 422', function (): void {
         ->assertJson(['error' => 'unknown_analysis_type']);
 });
 
-it('authorizes card_flavor only for the card activity owner', function (): void {
-    $owner = User::factory()->create();
-    $other = User::factory()->create();
-    $activity = Activity::factory()->for($owner)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::today(),
-    ]);
-    $card = RunCard::factory()->for($activity)->create();
+it('refuses a trigger for the retired card flavor', function (): void {
+    $user = User::factory()->create();
+    $card = RunCard::factory()->for(Activity::factory()->for($user)->analyzed())->create();
 
-    $this->actingAs($other)
+    $this->actingAs($user)
         ->postJson("/api/analyses/card_flavor/{$card->id}/trigger")
-        ->assertForbidden();
+        ->assertStatus(422);
 
-    $this->actingAs($owner)
-        ->postJson("/api/analyses/card_flavor/{$card->id}/trigger")
-        ->assertOk();
+    Bus::assertNothingDispatched();
 });
 
 it('returns 429 when the per-user rate limit is exceeded', function (): void {
@@ -529,60 +521,20 @@ it('still serves the demo account a rule-based narration while narration is paus
 });
 
 // ── trigger → narration age cutoff ──────────────────────────────────────────
-//
-// card_flavor is not chained, so nothing else stops a manual "Reread" on a
-// years-old run from billing exactly what the ingest-side cutoff routed to the
-// rule-based filler.
 
-function cardForRunAged(User $user, int $days): RunCard
-{
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::now()->subDays($days),
-    ]);
-
-    return RunCard::factory()->for($activity)->create();
-}
-
-it('serves a manual retry rule-based when the run is past the narration cutoff', function (): void {
+it('never overwrites narration a too-old briefing day was already billed for', function (): void {
     config()->set('ai.backfill_max_age_days', 84);
     $user = User::factory()->create();
-    $card = cardForRunAged($user, 200);
-
-    $response = $this->actingAs($user)
-        ->postJson("/api/analyses/card_flavor/{$card->id}/trigger")
-        ->assertSuccessful()
-        ->assertJson(['status' => 'done']);
-
-    expect($response->json('content'))->toBeString()->and($response->json('content'))->not->toBeEmpty()
-        ->and(Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->value('rule_based_reason'))->toBe(AnalysisOrigin::History);
-
-    Bus::assertNothingDispatched();
-});
-
-it('still bills a manual retry on a run just inside the cutoff', function (): void {
-    config()->set('ai.backfill_max_age_days', 84);
-    $user = User::factory()->create();
-    $card = cardForRunAged($user, 83);
-
-    $this->actingAs($user)->postJson("/api/analyses/card_flavor/{$card->id}/trigger")->assertSuccessful();
-
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
-});
-
-it('never overwrites narration a too-old run was already billed for', function (): void {
-    config()->set('ai.backfill_max_age_days', 84);
-    $user = User::factory()->create();
-    $card = cardForRunAged($user, 200);
+    $pastDay = Carbon::today()->subDays(200)->toDateString();
     Analysis::factory()->done('original narration, already billed')->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
+        'subject_type' => AnalysisType::BRIEFING_SUBJECT_TYPE,
+        'subject_id' => $user->id,
+        'analysis_type' => AnalysisType::BriefingMascotVoice,
+        'discriminator' => $pastDay,
     ]);
 
     $this->actingAs($user)
-        ->postJson("/api/analyses/card_flavor/{$card->id}/trigger")
+        ->postJson("/api/analyses/briefing_mascot_voice/{$user->id}/trigger?discriminator={$pastDay}")
         ->assertSuccessful()
         ->assertJson(['content' => 'original narration, already billed']);
 

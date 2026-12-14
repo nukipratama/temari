@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\Activity;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisSubjectAuthorizer;
@@ -26,9 +25,6 @@ it('lets the owner through and rejects a stranger for every AnalysisType', funct
         AnalysisType::PostRunSpeech,
         AnalysisType::RunInsight => Activity::factory()->for($owner)->create()->id,
         AnalysisType::WeeklyRecap => WeeklySnapshot::factory()->for($owner)->create()->id,
-        AnalysisType::CardFlavor => RunCard::factory()
-            ->for(Activity::factory()->for($owner))
-            ->create()->id,
     };
 
     expect(fn () => AnalysisSubjectAuthorizer::authorize($owner, $type, $subjectId))

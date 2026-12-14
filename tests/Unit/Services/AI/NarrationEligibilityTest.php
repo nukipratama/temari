@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
-use App\Models\RunCard;
 use App\Models\StravaConnection;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
@@ -110,16 +109,6 @@ it('serves a demo manual trigger rule-based before any age or backlog check', fu
         ->toBe(NarrationVerdict::Demo);
 });
 
-it('ranks too old above awaiting backlog on a manual trigger', function (): void {
-    $user = eligibilityAthlete();
-    eligibilityRun($user, '2025-01-01 06:00:00', IngestState::Summary);
-    $run = eligibilityRun($user, '2025-01-02 06:00:00');
-    $card = RunCard::factory()->create(['activity_id' => $run->id]);
-
-    expect(app(NarrationEligibility::class)->forManualTrigger($user, AnalysisType::CardFlavor, $card->id, null))
-        ->toBe(NarrationVerdict::TooOld);
-});
-
 it('holds a manual trigger on history while an older run in the window still hydrates', function (): void {
     $user = eligibilityAthlete();
     eligibilityRun($user, '2026-08-10 06:00:00', IngestState::Summary);
@@ -164,13 +153,11 @@ it('keeps a run too short to read anything into from the LLM, below demo and abo
     'a treadmill run that recorded no distance' => [0.0, 2400, NarrationVerdict::TooOld],
 ]);
 
-it('serves a manual trigger on a run too short to narrate rule-based, for its card and its story', function (): void {
+it('serves a manual trigger on a run too short to narrate rule-based', function (): void {
     $user = eligibilityAthlete();
     $run = Activity::factory()->for($user)->create(['ingest_state' => IngestState::Detailed, 'analyzed_at' => Carbon::now()]);
     ActivityDetail::factory()->for($run)->create(['start_date_local' => '2026-09-14 06:00:00', 'distance' => 210.0, 'moving_time' => 120]);
-    $card = RunCard::factory()->create(['activity_id' => $run->id]);
-    $eligibility = app(NarrationEligibility::class);
 
-    expect($eligibility->forManualTrigger($user, AnalysisType::PostRunSpeech, $run->id, null))->toBe(NarrationVerdict::TooShort)
-        ->and($eligibility->forManualTrigger($user, AnalysisType::CardFlavor, $card->id, null))->toBe(NarrationVerdict::TooShort);
+    expect(app(NarrationEligibility::class)->forManualTrigger($user, AnalysisType::PostRunSpeech, $run->id, null))
+        ->toBe(NarrationVerdict::TooShort);
 });

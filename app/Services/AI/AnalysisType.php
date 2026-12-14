@@ -8,13 +8,11 @@ use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
 use App\Jobs\AI\AnalyzeBaseJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeGroupJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
 use App\Jobs\AI\AnalyzeTrendReadJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Models\Activity;
-use App\Models\RunCard;
 use App\Models\WeeklySnapshot;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -27,7 +25,6 @@ enum AnalysisType: string
     case PostRunSpeech = 'post_run_speech';
     case RunInsight = 'run_insight';
     case WeeklyRecap = 'weekly_recap';
-    case CardFlavor = 'card_flavor';
     case ProfileVoice = 'profile_voice';
     case MonthlyRecap = 'monthly_recap';
     case TrendRead = 'trend_read';
@@ -96,7 +93,6 @@ enum AnalysisType: string
             self::PostRunSpeech => AnalyzeActivityJob::class,
             self::RunInsight => throw new LogicException('RunInsight is retired and is never narrated.'),
             self::WeeklyRecap => AnalyzeWeeklyRecapJob::class,
-            self::CardFlavor => AnalyzeCardFlavorJob::class,
             self::ProfileVoice => AnalyzeProfileVoiceJob::class,
             self::MonthlyRecap => AnalyzeMonthlyRecapJob::class,
             self::TrendRead => AnalyzeTrendReadJob::class,
@@ -171,8 +167,7 @@ enum AnalysisType: string
             self::PostRunSpeech,
             self::RunInsight,
             self::PlanClampVoice,
-            self::WeeklyRecap,
-            self::CardFlavor => ['prohibited'],
+            self::WeeklyRecap => ['prohibited'],
         };
     }
 
@@ -183,7 +178,6 @@ enum AnalysisType: string
             self::PostRunSpeech,
             self::RunInsight => Activity::class,
             self::WeeklyRecap => WeeklySnapshot::class,
-            self::CardFlavor => RunCard::class,
             self::ProfileVoice => self::PROFILE_VOICE_SUBJECT_TYPE,
             self::MonthlyRecap => self::MONTHLY_RECAP_SUBJECT_TYPE,
             self::TrendRead => self::TREND_READ_SUBJECT_TYPE,

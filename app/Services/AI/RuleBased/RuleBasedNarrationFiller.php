@@ -6,14 +6,12 @@ namespace App\Services\AI\RuleBased;
 
 use Illuminate\Support\Collection;
 use App\Actions\Run\Metrics\ResolveRunBaselineAction;
-use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\WeeklySnapshot;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
@@ -76,7 +74,6 @@ final readonly class RuleBasedNarrationFiller
             AnalysisType::PostRunSpeech => $this->postRunSpeech($seed),
             AnalysisType::RunInsight => throw new LogicException('RunInsight is retired and is never narrated.'),
             AnalysisType::WeeklyRecap => $this->weeklyRecap($seed),
-            AnalysisType::CardFlavor => $this->cardFlavor($seed),
             AnalysisType::ProfileVoice => $this->profileVoice($seed),
             AnalysisType::MonthlyRecap => $this->monthlyRecap($row->subject_id, $row->discriminator, $seed),
             AnalysisType::TrendRead => $this->trendRead($seed),
@@ -538,141 +535,6 @@ final readonly class RuleBasedNarrationFiller
             $ratio > self::BIG_VOLUME_RATIO => 'big',
             default => 'usual',
         };
-    }
-
-
-    private function cardFlavor(int $cardId): string
-    {
-        $card = RunCard::query()->with('activity.detail')->find($cardId);
-
-        return $card === null ? 'a quiet session, filed anyway.' : $this->cardFlavorFor($card);
-    }
-
-    /**
-     * Card flavor woven from the card's own context (rarity + special move +
-     * distance + first badge), seeded by card id so each card reads differently
-     * while staying deterministic. Mirrors the per-rarity pools of the real
-     * {@see \App\Services\AI\Narrators\CardFlavorNarrator}, minus the LLM.
-     */
-    public function cardFlavorFor(RunCard $card): string
-    {
-        $cardId = $card->id;
-        $move = $card->special_move;
-        $distance = $card->activity->detail?->distance;
-        $km = DistanceFormatter::kmString($distance !== null ? (float) $distance : null);
-
-        if ($card->activity->detail?->isTooShortToNarrate() === true) {
-            return $km === null || (float) $distance <= 0 ? 'a quick blip, nothing to read into it.' : "a {$km} km blip, nothing to read into it.";
-        }
-
-        $pool = self::FLAVOR_POOLS[$card->rarity->value];
-        $templates = $km === null
-            ? array_values(array_filter($pool, fn (string $t): bool => ! str_contains($t, '{km}')))
-            : $pool;
-
-        // Fold the badge set into the base pick (not just the appended clause) so
-        // two commons that differ only by badge don't also land on the identical
-        // base sentence. Badgeless cards fold a constant, so they still vary by id.
-        $flavorSeed = $cardId + crc32(implode(',', $card->badges ?? []));
-        $base = strtr($this->select($templates, $flavorSeed), ['{move}' => $move, '{km}' => (string) $km]);
-        $badgeClause = $this->badgeClause($card->badges, $cardId);
-
-        return $badgeClause === null ? $base : ucfirst($base).' '.$badgeClause;
-    }
-
-    /**
-     * Per-rarity flavor templates. `{move}` and `{km}` are filled from the card;
-     * km-less templates exist so a GPS-free run never renders an empty number.
-     *
-     * @var array<string, non-empty-list<string>>
-     */
-    private const array FLAVOR_POOLS = [
-        'common' => [
-            '"{move}" was routine start to finish. Not every card needs to be a story.',
-            'A flat {km} km. It goes on the pile with the rest.',
-            'No drama in "{move}". The rhythm just held.',
-            '"{move}", filed. Ordinary weeks are built out of runs like this.',
-            '{km} km, clean and unremarkable. Both of those are true.',
-            '"{move}" did exactly what it said it would.',
-            'a {km} km run with nothing in it that needs explaining.',
-            '"{move}" is the shape most of your weeks are made of.',
-            "{km} km that will blend into the rest of the month. That's fine.",
-            '"{move}" came and went without much to say about it.',
-            'A quiet {km} km. The pile it lands on is the point.',
-            '"{move}" is a base run, and the log needs plenty of those.',
-            '{km} km of nothing unusual. Most of the log looks like this.',
-            '"{move}" holds the line and doesn\'t try for more.',
-            'A {km} km run you\'ll have forgotten by next week. It still counts.',
-        ],
-        'uncommon' => [
-            '"{move}" had something in it the routine ones don\'t.',
-            'a {km} km run that reads a notch above your usual.',
-            'one stretch of "{move}" is the whole reason this card exists.',
-            '"{move}" didn\'t go the way your usual sessions go.',
-            "{km} km, and not the forgettable kind.",
-        ],
-        'rare' => [
-            '"{move}" doesn\'t turn up often. Worth knowing that.',
-            "a {km} km run you don't put together most weeks.",
-            'something in "{move}" separates it from the rest of the month.',
-            '"{move}" is the rare one, and the log agrees.',
-            '{km} km at a level you reach maybe once in a stretch.',
-        ],
-        'epic' => [
-            '"{move}" sat well above your usual gear.',
-            'a {km} km run that took real work, and it shows.',
-            '"{move}" is the kind of session that shifts what normal means for you.',
-            '"{move}" was you at the top of your current range.',
-            "{km} km that cost you something. That's why the card looks like this.",
-        ],
-        'legendary' => [
-            '"{move}" is one you\'ll still be referencing months from now.',
-            'a {km} km run that goes straight into your own history.',
-            '"{move}" is the outlier. Every other card sits under it.',
-            '"{move}" reset the ceiling.',
-            "{km} km. There's no ordinary version of this one.",
-        ],
-    ];
-
-    /**
-     * Short badge-driven coda, picked deterministically when the card carries a
-     * badge. Returns null when there's nothing notable to add.
-     *
-     * @param  array<int, string>|null  $badges
-     */
-    private function badgeClause(?array $badges, int $seed): ?string
-    {
-        if ($badges === null || $badges === []) {
-            return null;
-        }
-
-        $clauses = [
-            Badge::NegativeSplit->value => 'Second half came in faster than the first.',
-            Badge::HeatTamer->value => $this->select(['Run in real heat.', 'The heat put a price on this one.', 'Hot enough that the pace undersells it.'], $seed),
-            Badge::RainWarrior->value => 'Ran it in the rain.',
-            Badge::EarlyBird->value => 'Out the door before the city woke up.',
-            Badge::LongSlowDistance->value => "Long, slow, and you didn't rush it.",
-            Badge::HeldBack->value => 'Pace held back from the first km.',
-            Badge::NightOwl->value => 'Logged well after dark.',
-            Badge::Climber->value => 'Serious elevation on this one.',
-            Badge::FirstTimer->value => 'First of its kind in your log.',
-            Badge::Speedster->value => 'Sub-5 per km.',
-            Badge::LongHauler->value => 'Half marathon distance and up.',
-            Badge::Z2Master->value => 'Mostly Z2, which takes discipline to hold.',
-            Badge::ColdRunner->value => "Early enough that the air hadn't warmed up yet.",
-            Badge::AllOut->value => 'Average heart rate sat close to your max.',
-            Badge::EasyMiles->value => 'Average heart rate stayed in easy territory.',
-            Badge::Headwind->value => 'Headwind the whole way.',
-        ];
-
-        // Highlight one of the card's badges, chosen by seed so multi-badge
-        // cards don't all lean on the same coda.
-        $known = array_values(array_filter($badges, fn (string $b): bool => isset($clauses[$b])));
-        if ($known === []) {
-            return null;
-        }
-
-        return $clauses[$known[abs($seed) % count($known)]];
     }
 
     /**
