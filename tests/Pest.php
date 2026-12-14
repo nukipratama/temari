@@ -705,11 +705,13 @@ function arcInputs(
     AdaptationReason $reason = AdaptationReason::Steady,
     ?string $raceDay = GOAL_RACE_DAY,
 ): PlanInputs {
+    $seasonEnd = $raceDay ?? '2026-11-29';
+
     return new PlanInputs(
         userId: 1,
         today: Carbon::parse($today),
         seasonStart: Carbon::parse(ARC_OPENS),
-        seasonEnd: Carbon::parse($raceDay ?? '2026-11-29'),
+        seasonEnd: Carbon::parse($seasonEnd),
         recovery: null,
         raceDate: $raceDay === null ? null : Carbon::parse($raceDay),
         raceDistanceM: $raceDay === null ? null : 10_000.0,
@@ -720,6 +722,7 @@ function arcInputs(
         pinnedDates: [],
         settledDates: [],
         projectedRaceSeconds: 3_540.0,
+        timeTrialEvidenceDates: [$seasonEnd],
     );
 }
 

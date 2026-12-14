@@ -526,7 +526,7 @@ final class SegmentGenerator
 
         return [new SessionSegment(
             SegmentKey::Main,
-            round((int) ($prescription->raceContext['aim_time_sec'] ?? 0) / 60, 1),
+            isset($prescription->raceContext['aim_time_sec']) ? round((int) $prescription->raceContext['aim_time_sec'] / 60, 1) : null,
             self::zoneFor($pace),
             $pace,
             $prescription->paceSecPerKm,

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\Run\Plan\TimeTrial;
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\IngestState;
@@ -623,6 +624,22 @@ it('drops the goal for a kind the plan never schedules, and brings it back once 
     expect($quality->target)->toBe(1.0)
         ->and($quality->unit)->toBe('sessions')
         ->and($quality->title)->toBe('Nail your quality sessions');
+});
+
+it('sets no quality goal for a season whose only tempo or interval days are time trials', function (): void {
+    $user = User::factory()->create();
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+    PlannedSession::factory()->for($user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => SessionType::Long]);
+    PlannedSession::factory()->for($user)->create([
+        'date' => Carbon::today()->addDays(2)->toDateString(),
+        'session_type' => SessionType::Interval,
+        'prescription_race_context' => new TimeTrial(5_000, null)->context(),
+    ]);
+
+    seasonServiceUnderTest()->recountPlannedGoals($user);
+
+    expect(seasonGoalTargets($season))->not->toHaveKey('season_quality_completed')
+        ->and(seasonGoalTargets($season)['season_sessions_completed'])->toBe(2.0);
 });
 
 it('recounts a season closed early on only the rows inside its shortened range before its record settles', function (): void {

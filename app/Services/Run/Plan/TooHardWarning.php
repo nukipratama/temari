@@ -50,7 +50,7 @@ final readonly class TooHardWarning
         return $this->send($user, $today->copy()->startOfWeek(Carbon::MONDAY), EasyTooHardNotification::LOCKED, $outlook, null);
     }
 
-    /** @param array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool}|null, blocker: string|null} $outlook */
+    /** @param array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null, blocker: string|null} $outlook */
     private function send(User $user, Carbon $weekStart, string $state, array $outlook, ?string $causeDate): bool
     {
         $dedupeKey = EasyTooHardNotification::dedupeKeyFor($weekStart, $state);

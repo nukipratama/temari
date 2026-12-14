@@ -21,7 +21,7 @@ use App\Services\Run\Metrics\PaceFormatter;
  * @phpstan-type Segment array{key: string, minutes: float|null, km: float|null, zone: string, pace_label: string, pace_sec_per_km: int|null, pace_range?: array{fast_sec_per_km: int, slow_sec_per_km: int}|null}
  * @phpstan-type PaceRange array{fast_sec_per_km: int, slow_sec_per_km: int}
  * @phpstan-type Split array{km: int, distance_m: int, time_sec: int, pace_sec_per_km: int, pace_range: PaceRange}
- * @phpstan-type Day array{session_type: string, distance_km: float|int|null, segments: list<Segment>, time_trial: array{distance_m: float|int, aim_time_sec: int}|null, pacing?: array{position: int, splits: list<Split>}|null, purpose: string|null}
+ * @phpstan-type Day array{session_type: string, distance_km: float|int|null, segments: list<Segment>, time_trial: array{distance_m: float|int, aim_time_sec: int|null}|null, pacing?: array{position: int, splits: list<Split>}|null, purpose: string|null}
  * @phpstan-type HeartRate array{threshold_bpm: int, max_hr: int, hr_zones: array<string, array{lo: int, hi: int}>}
  * @phpstan-type Step array{line: string, work: bool, recovery: bool}
  */

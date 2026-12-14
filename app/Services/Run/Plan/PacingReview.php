@@ -105,7 +105,7 @@ final class PacingReview
 
         $session = PlannedSession::query()->where('user_id', $user->id)->whereDate('date', $day)->first();
         $trial = $session instanceof PlannedSession ? TimeTrial::of($session) : null;
-        if ($session instanceof PlannedSession && $trial instanceof TimeTrial) {
+        if ($session instanceof PlannedSession && $trial instanceof TimeTrial && $trial->aimTimeSec !== null) {
             $plans[] = [$trial->distanceM, $trial->aimTimeSec, $session->pacing_position];
         }
 

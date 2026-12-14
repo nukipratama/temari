@@ -14,6 +14,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Metrics\TrainingLoad;
+use App\Services\Run\Plan\TimeTrial;
 use App\Support\Numeric;
 use Illuminate\Support\Carbon;
 
@@ -84,7 +85,8 @@ final readonly class SeasonGamificationContext
             }
 
             $sessionsCompleted++;
-            if (in_array($session->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Race], true)) {
+            if (in_array($session->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Race], true)
+                && ! TimeTrial::isTrial($session->prescription_race_context)) {
                 $qualityCompleted++;
             }
             if ($session->session_type === SessionType::Long) {

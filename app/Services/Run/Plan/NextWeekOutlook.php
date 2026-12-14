@@ -29,7 +29,7 @@ final readonly class NextWeekOutlook
     }
 
     /**
-     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool}|null, blocker: string|null}|null
+     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null, blocker: string|null}|null
      */
     public function for(User $user, Carbon $today): ?array
     {
@@ -82,10 +82,10 @@ final readonly class NextWeekOutlook
         return ($named === [] ? $last : implode(', ', $named)." and {$last}").' went over your heart-rate cap';
     }
 
-    /** @param array{date: string, session_type: string, time_trial: bool} $drop */
+    /** @param array{date: string, session_type: string, time_trial: bool, baseline?: bool} $drop */
     public static function dropLabel(array $drop): string
     {
-        return self::dayOf($drop['date'])."'s ".($drop['time_trial'] ? 'time trial' : PlanChangedNotification::label(SessionType::from($drop['session_type'])));
+        return self::dayOf($drop['date'])."'s ".($drop['time_trial'] ? TimeTrial::noun($drop['baseline'] ?? false) : PlanChangedNotification::label(SessionType::from($drop['session_type'])));
     }
 
     public static function bringBackLine(?string $blocker, bool $would = false): string

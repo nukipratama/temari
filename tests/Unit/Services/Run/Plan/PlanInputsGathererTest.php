@@ -93,6 +93,34 @@ function gathererAthlete(): User
     return $user;
 }
 
+it('looks trial evidence up at 5K for a half marathon goal while there is no supported time', function (): void {
+    $user = gathererAthlete();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 21_098, 'goal_time_sec' => 7_200]);
+    PerformanceEvidence::query()->create([
+        'user_id' => $user->id, 'activity_id' => null, 'kind' => 'test', 'distance_m' => 5_000, 'elapsed_time_sec' => 1_500,
+        'performed_on' => '2026-09-01', 'confirmed_at' => Carbon::parse('2026-09-01'),
+    ]);
+
+    $inputs = planInputsGatherer()->forUser($user, Carbon::today());
+
+    expect($inputs->timeTrialAimSec)->toBeNull()
+        ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-09-01']);
+});
+
+it('aims a half marathon athlete with no quality slot at the supported 5K, and one with a slot at the supported 10K', function (int $sessions, int $distanceM): void {
+    $user = gathererAthlete();
+    TrainingPreference::query()->create(['user_id' => $user->id, 'sessions_per_week' => $sessions]);
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 21_098, 'goal_time_sec' => 7_200]);
+    seedConfirmedEffort($user, 5_000, 1_500, Carbon::today()->subWeeks(2));
+    $estimate = nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()));
+
+    expect(planInputsGatherer()->forUser($user, Carbon::today())->timeTrialAimSec)
+        ->toBe((int) round((float) app(VdotEstimator::class)->raceTimeForVdot($estimate['vdot'], $distanceM)));
+})->with([
+    'two runs, no quality slot' => [2, 5_000],
+    'four runs' => [4, 10_000],
+]);
+
 it('opens a season for an athlete who does not have one yet', function (): void {
     $user = gathererAthlete();
 
@@ -444,10 +472,10 @@ it('carries the trial aim, the season\'s fixed trials read as run or skipped, an
 
     expect($inputs->timeTrialAimSec)->toBe((int) round(nonNull(app(VdotEstimator::class)->raceTimeForVdot($estimate['vdot'], 5_000))))
         ->and($inputs->timeTrials)->toBe([
-            ['date' => '2026-08-18', 'retry' => false, 'skipped' => true],
-            ['date' => '2026-08-25', 'retry' => true, 'skipped' => false],
-            ['date' => '2026-09-01', 'retry' => false, 'skipped' => true],
-            ['date' => '2026-09-10', 'retry' => false, 'skipped' => false],
+            ['date' => '2026-08-18', 'retry' => false, 'baseline' => false, 'skipped' => true],
+            ['date' => '2026-08-25', 'retry' => true, 'baseline' => false, 'skipped' => false],
+            ['date' => '2026-09-01', 'retry' => false, 'baseline' => false, 'skipped' => true],
+            ['date' => '2026-09-10', 'retry' => false, 'baseline' => false, 'skipped' => false],
         ])
         ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-08-20', '2026-08-28']);
 });

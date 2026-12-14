@@ -199,7 +199,7 @@ final class PlanPageAssembler
      * The session next week loses, or would lose, to this week's hot easy days so far. Null
      * while nothing next week is at stake.
      *
-     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool}, blocker: string|null}|null
+     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}, blocker: string|null}|null
      */
     public function nextWeek(User $user, Carbon $today): ?array
     {

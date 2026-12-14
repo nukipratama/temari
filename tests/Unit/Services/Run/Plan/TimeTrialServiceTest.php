@@ -100,6 +100,37 @@ it('asks once about a run on the day that misses the gate', function (float $met
     'the wrong distance' => [8_000.0, 2_400],
 ]);
 
+it('confirms a baseline trial with no aim on heart rate as test evidence', function (): void {
+    $user = User::factory()->create();
+    $session = trialDay($user, ['prescribed_pace_sec_per_km' => null, 'prescribed_hard_minutes' => TimeTrial::UNAIMED_HARD_MINUTES, 'prescription_race_context' => new TimeTrial(5_000, null)->context()]);
+    $run = trialRun($user, 5_020.0, 1_740, 172.0);
+
+    expect(timeTrialService()->settle($session))->toBe(TimeTrialOutcome::Confirmed)
+        ->and(PerformanceEvidence::query()->sole()->only(['kind', 'distance_m', 'elapsed_time_sec', 'activity_id']))->toBe([
+            'kind' => PerformanceEvidenceKind::Test,
+            'distance_m' => 5_020,
+            'elapsed_time_sec' => 1_740,
+            'activity_id' => $run->id,
+        ]);
+    Notification::assertNothingSent();
+});
+
+it('asks about a baseline trial with no aim run under the effort zone, and a yes records it as test evidence', function (): void {
+    $user = User::factory()->create();
+    $session = trialDay($user, ['prescribed_pace_sec_per_km' => null, 'prescribed_hard_minutes' => TimeTrial::UNAIMED_HARD_MINUTES, 'prescription_race_context' => new TimeTrial(5_000, null)->context()]);
+    trialRun($user, 5_000.0, 1_320, 150.0);
+
+    expect(timeTrialService()->settle($session))->toBe(TimeTrialOutcome::Asked)
+        ->and(PerformanceEvidence::query()->count())->toBe(0)
+        ->and(timeTrialService()->answer($user, $session->refresh(), true))->toBe(TimeTrialOutcome::Confirmed)
+        ->and(PerformanceEvidence::query()->sole()->only(['kind', 'distance_m', 'elapsed_time_sec']))->toBe([
+            'kind' => PerformanceEvidenceKind::Test,
+            'distance_m' => 5_000,
+            'elapsed_time_sec' => 1_320,
+        ]);
+    Notification::assertSentToTimes($user, TimeTrialNotification::class, 1);
+});
+
 it('leaves a trial that was not run, excused or eased to the plan\'s retry', function (array $attributes, bool $ran): void {
     $user = User::factory()->create();
     $session = trialDay($user, $attributes);

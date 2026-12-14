@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\Run\Plan\TimeTrial;
 use App\Enums\RaceOutcome;
 use App\Enums\SessionType;
 use App\Models\Activity;
@@ -67,6 +68,21 @@ it('counts only tempo/interval sessions as quality completed', function (): void
 
     expect(ctxFor($user, $season)->qualityCompleted)->toBe(1)
         ->and(ctxFor($user, $season)->sessionsCompleted)->toBe(2);
+});
+
+it('does not count a run time trial as a quality session completed', function (): void {
+    $user = User::factory()->create();
+    $season = seasonFor($user);
+    $trialDate = Carbon::today()->subDays(2);
+    PlannedSession::factory()->for($user)->create([
+        'date' => $trialDate->toDateString(),
+        'session_type' => SessionType::Interval,
+        'prescription_race_context' => new TimeTrial(5_000, null)->context(),
+    ]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->create())->create(['start_date_local' => $trialDate]);
+
+    expect(ctxFor($user, $season)->qualityCompleted)->toBe(0)
+        ->and(ctxFor($user, $season)->sessionsCompleted)->toBe(1);
 });
 
 it('reports the longest completed long-band run', function (): void {

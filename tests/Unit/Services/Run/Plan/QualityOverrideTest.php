@@ -85,6 +85,12 @@ it('names a dropped time trial as a time trial', function (): void {
     expect(data_get(overrideFor(overrideDay('2026-09-17', SessionType::Easy), $week), 'label'))->toBe("bring back thursday's time trial");
 });
 
+it('names a dropped baseline trial as a baseline trial', function (): void {
+    $week = overrideWeek(['restorable_quality' => ['date' => '2026-09-17', 'session_type' => 'interval', 'time_trial' => true, 'baseline' => true]]);
+
+    expect(data_get(overrideFor(overrideDay('2026-09-17', SessionType::Easy), $week), 'label'))->toBe("bring back thursday's baseline trial");
+});
+
 it('offers no weekly drop off its natural day, once that day is gone, or on a week that dropped nothing', function (PlannedSession $day, PlanAdaptation $week, string $today): void {
     Carbon::setTestNow($today.' 08:00:00');
 

@@ -38,7 +38,7 @@ class EasyTooHardNotification extends Notification implements ShouldQueue
     public array $backoff = [30, 120];
 
     /**
-     * @param  array{state: string, egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool}|null, blocker: string|null}  $outlook  from {@see NextWeekOutlook::for()}
+     * @param  array{state: string, egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null, blocker: string|null}  $outlook  from {@see NextWeekOutlook::for()}
      * @param  string|null  $causeDate  the run that set off a warning; a Sunday lock names every hot day
      */
     public function __construct(
