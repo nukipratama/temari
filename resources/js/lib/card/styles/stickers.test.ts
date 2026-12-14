@@ -142,7 +142,7 @@ describe('stickers', () => {
 
             expect(rows.length, ink).toBeGreaterThan(0);
             expect(rows.length, ink).toBeLessThanOrEqual(3);
-            expect(rows.join(' ').replace(/&apos;/g, "'")).toBe(LINE);
+            expect(rows.join(' ')).toBe(LINE);
             expect(svg).toContain(`stroke="${HORIZON}"`);
         }
     });

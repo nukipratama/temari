@@ -1,6 +1,6 @@
 ---
 title: Share card — one browser renderer, three print styles
-description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, three card styles and four stickers the athlete picks, five run forms, two aspects, no server round trip.
+description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, three card styles and five stickers the athlete picks, five run forms, two aspects, no server round trip.
 tags: [feature, cards]
 status: living
 reviewed: 2026-12-14
@@ -83,12 +83,12 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Five s
 | Route + stats | The route line, the same three facts in a row under it, the lockup |
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
-| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped to a 760-unit measure and stepped down until it sets in three rows |
+| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped to a 760-unit measure and stepped down until it sets in at most three rows |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
 There is no plate, border, chip or shadow, so the ink is the only legibility control: white holds
-on dark photos and black on bright ones. A sticker prints none of the optional facts, so
+on dark photos and black on bright ones. No sticker follows the fact chips, so
 `printsFact` is false for each of them and the popup shows no chips in sticker mode. The one-liner
 is its own sticker instead, so the athlete can place it apart from the numbers, and picking it is
 the opt-in: it prints the flavor sentence whatever the card chip says. The picker hides a sticker

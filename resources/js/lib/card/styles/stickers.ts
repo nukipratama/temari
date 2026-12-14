@@ -14,6 +14,7 @@ import {
     num,
     path,
     text,
+    VOICE,
     voiceLine,
     wrap,
     type Font,
@@ -140,7 +141,7 @@ function line(f: PrintFacts, ink: string): string {
     let size = 64;
     while (
         size > 12 &&
-        wrap(f.flavor, size, LINE_MEASURE - size * 1.4, FIGURE).length >
+        wrap(f.flavor, size, LINE_MEASURE - size * 1.4, VOICE).length >
             LINE_ROWS
     ) {
         size -= 1;

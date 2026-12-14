@@ -301,7 +301,7 @@ export function wrap(
     return rows;
 }
 
-const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
+export const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
 
 /**
  * The flavor sentence as a Fraunces voice line, beside a small mark unless

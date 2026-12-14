@@ -133,7 +133,7 @@ describe('stickers', () => {
         ink: 'white',
     };
 
-    it('prints none of the optional facts, so no chip shows for a sticker', () => {
+    it('follows none of the fact chips, so no chip shows for a sticker', () => {
         for (const key of Object.keys(ALL_FACTS) as Array<
             keyof typeof ALL_FACTS
         >) {

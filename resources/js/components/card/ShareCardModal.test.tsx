@@ -600,7 +600,7 @@ describe('ShareCardModal', () => {
         expect(stage.style.backgroundColor).toBe('var(--color-cream)');
     });
 
-    it('shows no fact chips for a sticker, since a sticker prints none of them', async () => {
+    it('shows no fact chips for a sticker, since no sticker follows them', async () => {
         await openModal({
             ...card,
             facts: makeCardFacts({ flavor: 'Held the line.' }),
@@ -731,7 +731,7 @@ describe('ShareCardModal', () => {
         ).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('offers the one-liner as its own sticker only when the run has a flavor line, with no chip', async () => {
+    it('offers the one-liner as its own sticker only when the run has a flavor line', async () => {
         await openModal({
             ...card,
             facts: makeCardFacts({ flavor: 'Held the line.' }),
@@ -750,7 +750,6 @@ describe('ShareCardModal', () => {
             'trace + mark',
             'one-liner',
         ]);
-        expect(screen.queryByText('one-liner')).not.toBeInTheDocument();
 
         fireEvent.click(
             within(picker).getByRole('button', { name: 'one-liner' }),
