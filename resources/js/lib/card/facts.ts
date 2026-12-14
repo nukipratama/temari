@@ -79,6 +79,10 @@ export function hasFact(
     }
 }
 
+export function hasRoute(facts: CardFactsPayload): boolean {
+    return tracePoints(facts.polyline, 1, 1) !== null;
+}
+
 export function printFacts(
     payload: CardFactsPayload,
     options: CardOptions,

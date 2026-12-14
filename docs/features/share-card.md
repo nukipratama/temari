@@ -88,7 +88,10 @@ Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
 There is no plate, border, chip or shadow, so the ink is the only legibility control: white holds
 on dark photos and black on bright ones. A sticker prints none of the optional facts, so
-`printsFact` is false for each of them and the popup shows no chips in sticker mode.
+`printsFact` is false for each of them and the popup shows no chips in sticker mode. A run with
+no drawable route gets neither route-led sticker (`printTargets` in
+[print.ts](../../resources/js/lib/card/print.ts)), so its picker offers only the stats column and
+the big figure.
 
 A sticker has no aspect. `renderPrint` draws it at twice its square box, finds the box round every
 pixel with any alpha (`contentBox`), and scales that box so the file's long side is 1080px with a

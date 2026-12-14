@@ -89,7 +89,7 @@ export function useCardPrints(
         if (facts === null) return;
 
         let live = true;
-        const targets = printTargets(kind, aspect, ink);
+        const targets = printTargets(facts, kind, aspect, ink);
         currentRef.current = new Set(
             targets.map((target) => printKey(target, options)),
         );
@@ -155,7 +155,9 @@ export function useCardPrints(
     const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
     const states: States = {};
-    for (const target of printTargets(kind, aspect, ink)) {
+    for (const target of facts === null
+        ? []
+        : printTargets(facts, kind, aspect, ink)) {
         const each = target.style;
         const key = printKey(target, options);
         const result = results[each];

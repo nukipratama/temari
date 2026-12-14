@@ -136,20 +136,43 @@ describe('stickers', () => {
     });
 
     it('lists every print of a kind at the current aspect or ink', () => {
-        expect(printTargets('card', 'feed', 'black')).toEqual(
+        expect(printTargets(makeCardFacts(), 'card', 'feed', 'black')).toEqual(
             CARD_STYLES.map((style) => ({
                 kind: 'card',
                 style,
                 aspect: 'feed',
             })),
         );
-        expect(printTargets('sticker', 'feed', 'black')).toEqual(
+        expect(
+            printTargets(makeCardFacts(), 'sticker', 'feed', 'black'),
+        ).toEqual(
             STICKER_STYLES.map((style) => ({
                 kind: 'sticker',
                 style,
                 ink: 'black',
             })),
         );
+    });
+
+    it('offers no route-led sticker for a run with no drawable route', () => {
+        for (const polyline of [null, '']) {
+            expect(
+                printTargets(
+                    makeCardFacts({ polyline }),
+                    'sticker',
+                    'story',
+                    'white',
+                ).map((target) => target.style),
+            ).toEqual(['stats', 'figure']);
+        }
+        expect(
+            printTargets(
+                makeCardFacts({ polyline: null }),
+                'card',
+                'story',
+                'white',
+            ),
+        ).toHaveLength(CARD_STYLES.length);
     });
 
     it('keys a sticker by its kind, style and ink, and not by facts it never prints', () => {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasFact, printFacts, statCells, tracePoints } from '@/lib/card/facts';
+import {
+    hasFact,
+    hasRoute,
+    printFacts,
+    statCells,
+    tracePoints,
+} from '@/lib/card/facts';
 import { ALL_FACTS } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
 
@@ -81,6 +87,15 @@ describe('fact availability', () => {
         expect(hasFact(bare, 'elevation')).toBe(false);
         expect(hasFact(bare, 'weather')).toBe(false);
         expect(hasFact(bare, 'badges')).toBe(false);
+    });
+});
+
+describe('route', () => {
+    it('has a route only when the polyline draws at least two points', () => {
+        expect(hasRoute(makeCardFacts())).toBe(true);
+        expect(hasRoute(makeCardFacts({ polyline: null }))).toBe(false);
+        expect(hasRoute(makeCardFacts({ polyline: '' }))).toBe(false);
+        expect(hasRoute(makeCardFacts({ polyline: '_p~iF~ps|U' }))).toBe(false);
     });
 });
 

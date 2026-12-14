@@ -671,4 +671,40 @@ describe('ShareCardModal', () => {
             screen.getByRole('button', { name: 'trace + mark' }),
         ).toHaveAttribute('aria-pressed', 'true');
     });
+
+    it('hides both route-led stickers for a run with no route', async () => {
+        await openModal({ ...card, facts: makeCardFacts({ polyline: null }) });
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(5));
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual(['stats column', 'big figure']);
+        expect(
+            renderPrint.mock.calls.slice(3).map((call) => call[2].style),
+        ).toEqual(['stats', 'figure']);
+    });
+
+    it('falls back to the stats column when the next run has no route for the picked sticker', async () => {
+        const { rerender } = render(
+            <ShareCardModal open card={card} onClose={vi.fn()} />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        fireEvent.click(screen.getByRole('button', { name: 'trace + mark' }));
+
+        rerender(
+            <ShareCardModal
+                open
+                card={{ ...card, facts: makeCardFacts({ polyline: null }) }}
+                onClose={vi.fn()}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'stats column' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+    });
 });

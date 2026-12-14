@@ -22,10 +22,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
 import { hasFact } from '@/lib/card/facts';
 import { STICKER_INK_HEX } from '@/lib/card/palette';
-import { printsFact, type Print } from '@/lib/card/print';
+import { printsFact, printTargets, type Print } from '@/lib/card/print';
 import {
     CARD_ASPECTS,
-    CARD_STYLES,
     PRINT_KINDS,
     STICKER_INKS,
     STICKER_STYLES,
@@ -125,12 +124,15 @@ export default function ShareCardModal({
     } | null>(null);
 
     const sticker = kind === 'sticker';
-    const style = sticker ? stickerStyle : cardStyle;
-    const styles: ReadonlyArray<CardStyle | StickerStyle> = sticker
-        ? STICKER_STYLES
-        : CARD_STYLES;
-
     const payload = card?.facts ?? null;
+    const styles =
+        payload === null
+            ? []
+            : printTargets(payload, kind, aspect, ink).map(
+                  (target) => target.style,
+              );
+    const shownSticker = styles.includes(stickerStyle) ? stickerStyle : 'stats';
+    const style = sticker ? shownSticker : cardStyle;
     const chips = useMemo(
         () =>
             payload === null
