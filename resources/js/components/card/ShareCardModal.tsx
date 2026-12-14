@@ -127,7 +127,7 @@ export default function ShareCardModal({
     const payload = card?.facts ?? null;
     const targets =
         payload === null ? [] : printTargets(payload, kind, aspect, ink);
-    const styles = targets.map((target) => target.style);
+    const styles = targets.map((each) => each.style);
     const shownSticker = styles.includes(stickerStyle) ? stickerStyle : 'stats';
     const style = sticker ? shownSticker : cardStyle;
     const target = targets.find((each) => each.style === style);
@@ -460,7 +460,7 @@ export default function ShareCardModal({
                         tone="horizon"
                         onClick={handleCopy}
                         disabled={!ready}
-                        className="flex flex-1 justify-center py-3.5 text-base font-semibold disabled:opacity-40"
+                        className="flex-1 justify-center py-3.5 text-base font-semibold disabled:opacity-40"
                     >
                         <Icon icon={Copy} width={18} aria-hidden />
                         copy image

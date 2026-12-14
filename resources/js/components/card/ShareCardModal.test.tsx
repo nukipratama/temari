@@ -188,7 +188,7 @@ describe('ShareCardModal', () => {
         );
     });
 
-    it('gives the close and shape controls shared hit targets and press feedback', async () => {
+    it('gives the close, kind and shape controls shared hit targets and press feedback', async () => {
         await openModal();
 
         expect(screen.getByRole('button', { name: 'close' })).toHaveClass(
