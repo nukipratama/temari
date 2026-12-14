@@ -9,7 +9,7 @@ name: temari-shared-services
 
 services:
     mysql:
-        image: 'mysql:9.7@sha256:1f2ca53a9e94ff9f1f313099fa7dc7fb2f72e180ca5b2ef83574031e451bbbf1'
+        image: 'mysql:9.7@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb'
         container_name: temari-shared-mysql
         restart: unless-stopped
         command:
@@ -43,7 +43,7 @@ services:
         networks: [shared-services]
 
     mysql-test:
-        image: 'mysql:9.7@sha256:1f2ca53a9e94ff9f1f313099fa7dc7fb2f72e180ca5b2ef83574031e451bbbf1'
+        image: 'mysql:9.7@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb'
         container_name: temari-shared-mysql-test
         restart: unless-stopped
         # Test workload: tmpfs storage, no durability — same tuning as
