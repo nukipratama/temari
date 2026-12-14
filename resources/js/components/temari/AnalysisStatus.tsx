@@ -119,7 +119,7 @@ interface Props {
      */
     foldAfterSentences?: number;
     /** Drawn under the meta row once the block is done, outside the fold. */
-    renderDetails?: (content: string) => ReactNode;
+    renderDetails?: () => ReactNode;
 }
 
 const CLAMP_LINES = 4;
@@ -401,7 +401,7 @@ export default function AnalysisStatus({
                         </div>
                     </div>
                 )}
-                {renderDetails?.(content)}
+                {renderDetails?.()}
                 {canRegenerate && (
                     <div className="flex items-center justify-end gap-2">
                         {rereadButton}

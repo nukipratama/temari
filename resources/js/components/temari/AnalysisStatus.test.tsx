@@ -5,7 +5,7 @@ import {
     screen,
     waitFor,
 } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { AnalysisPayload } from '@/types/inertia';
 
@@ -259,6 +259,9 @@ describe('AnalysisStatus', () => {
             content = CONTENT,
         ) {
             vi.useFakeTimers();
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
             vi.setSystemTime(new Date('2026-07-07T12:00:00Z'));
 
             return render(
@@ -294,7 +297,6 @@ describe('AnalysisStatus', () => {
             expect(screen.getByTestId('body').textContent).toBe(
                 'Keep it easy.',
             );
-            vi.useRealTimers();
         });
 
         it('keeps the toggle on the left of the generated stamp in one row, folded and open', () => {
@@ -318,7 +320,6 @@ describe('AnalysisStatus', () => {
             expect(toggle().parentElement).toBe(
                 stamp().parentElement?.parentElement,
             );
-            vi.useRealTimers();
         });
 
         it('draws no toggle when the text fits within the fold', () => {
@@ -330,7 +331,6 @@ describe('AnalysisStatus', () => {
             expect(
                 screen.queryByRole('button', { name: 'read more' }),
             ).toBeNull();
-            vi.useRealTimers();
         });
 
         it('draws the details under the meta row, outside the fold', () => {
@@ -347,7 +347,6 @@ describe('AnalysisStatus', () => {
             ).toBeTruthy();
             fireEvent.click(toggle);
             expect(screen.getByTestId('details')).toBeInTheDocument();
-            vi.useRealTimers();
         });
 
         it('draws no details while the block is not done', () => {
