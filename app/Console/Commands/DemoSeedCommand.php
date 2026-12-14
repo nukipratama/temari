@@ -9,7 +9,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('demo:seed {--with-edge-states : Also flip a few Analysis rows to pending/processing/failed, for the audits. Not for the public demo.}')]
+#[Signature('demo:seed {--with-edge-states : Also flip a few Analysis rows to processing/failed, for the audits. Not for the public demo.}')]
 #[Description("Seed a realistic demo dataset (no Strava HTTP) so every page renders with believable content. Idempotent: safe to re-run.")]
 class DemoSeedCommand extends Command
 {

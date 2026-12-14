@@ -3,7 +3,7 @@ title: Decisions — Map of Content
 description: The architecture decision timeline (ADRs)
 tags: [decision, moc]
 status: living
-reviewed: 2026-10-13
+reviewed: 2026-12-14
 ---
 
 # Decisions (ADRs)
@@ -62,6 +62,7 @@ _AI cost & flow_
 - [[narration-spends-only-on-active-athletes]] — a synced run, the recap kickoffs and self-heal spend only on active athletes too, one verdict ranks every reason a run is kept from the LLM, and the first visit after a gap catches the athlete up without a push *(day-read part superseded by [[a-plan-day-has-no-narrated-read]])*
 - [[history-narrates-on-demand]] — pre-connect runs hydrate fully but narrate rule-based, with the LLM read left to the athlete and held until the window has hydrated *(day-read part superseded by [[a-plan-day-has-no-narrated-read]])*
 - [[kickoff-catch-up-is-upsert-only]] — an hourly upsert-only sweep recreates the kickoff rows a missed scheduler minute never staged; self-heal still owns filling them
+- [[the-card-has-no-narrated-flavor]] — the card flavor narration is retired now that nothing displays it; no run bills a flavor call, and the stored lines and their flags are deleted while their cost history stays
 
 _Plan_
 - [[plan-volume-anchors-on-weekly-mean]] — the long run is a share of a robust weekly volume, capped by race distance and time on feet, rather than the single longest recent run
@@ -113,7 +114,7 @@ _Plan_
 - [[run-narrators-share-the-days-verdict]] — the post-run speech, the run insight and the post-run briefing repeat the stored intent verdict and its numbers, never their own pace comparison
 - [[a-first-effort-score-re-narrates-the-run]] — the speech and insight read the effort score against the CR-10 range the day's session usually feels, and a first score re-narrates the run once *(supersedes the narration half of [[an-effort-score-is-collected-on-every-run]])*
 - [[the-post-run-speech-is-checked-before-it-is-saved]] — a speech quoting a pace, distance or share no tool returned, or turning the day's verdict around, is re-asked once and then served rule-based
-- [[a-make-up-is-graded-against-the-moved-session]] — an unrun past day of the week moves onto a rest day a run landed on or one still ahead, is graded against the moved session with `advice_history: declared_after_run` unless it was shown before its run, and leaves its own day as made-up rest that counts as no honored rest *(an exception to [[grading-follows-shown-advice-and-actual-stimulus]])* *(day-read part superseded by [[a-plan-day-has-no-narrated-read]])* *(hard-neighbour refusal superseded by [[a-manual-edit-may-stack-hard-days-with-a-warning]])*
+- [[a-make-up-is-graded-against-the-moved-session]] — an unrun past day of the week moves onto a rest day a run landed on or one still ahead, is graded against the moved session with `advice_history: declared_after_run` unless it was shown before its run, and leaves its own day as made-up rest that counts as no honored rest *(an exception to [[grading-follows-shown-advice-and-actual-stimulus]])* *(day-read part superseded by [[a-plan-day-has-no-narrated-read]])* *(hard-neighbour refusal superseded by [[a-manual-edit-may-stack-hard-days-with-a-warning]])* *(card-flavor part superseded by [[the-card-has-no-narrated-flavor]])*
 - [[a-plan-day-has-no-narrated-read]] — the per-day "Temari's read" is removed with no replacement; a day's verdict stays in its grade and on the day card, and the stored reads and their flags are deleted *(season-voice part superseded by [[the-season-has-no-narrated-read]])*
 - [[todays-ease-stays-a-stepdown]] — today's recorded ease, before credit, renders exactly like an unrecorded one on both Home and Plan, and a blind-clamp guard holds the clamp (render and recorder) while recent load is still unscored *(superseded by [[the-advised-session-leads-every-day]])*
 - [[easy-running-absorbs-the-week]] — a week running ahead trims easy days only; long, tempo and interval never resize *(its shortfall top-up is superseded by [[no-automatic-mileage-debt]])*

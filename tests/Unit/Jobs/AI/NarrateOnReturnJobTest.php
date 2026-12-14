@@ -5,14 +5,12 @@ declare(strict_types=1);
 use App\Enums\IngestState;
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBaseJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Jobs\AI\NarrateOnReturnJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\StravaConnection;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
@@ -52,11 +50,8 @@ function runLeftPendingWhileAway(User $user, string $startedAt): Activity
         'moving_time' => 1500,
         'elapsed_time' => 1500,
     ]);
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
-    $service = app(AnalysisService::class);
-    $service->requestActivityGroupDeferred($activity);
-    $service->requestDeferred(RunCard::class, $card->id, AnalysisType::CardFlavor);
+    app(AnalysisService::class)->requestActivityGroupDeferred($activity);
 
     return $activity;
 }
@@ -104,17 +99,11 @@ it('narrates the runs of the last seven days and fills older ones rule-based', f
     Bus::assertDispatched(fn (AnalyzeActivityJob $job): bool => $job->subjectId === $recent->id
         && $job->origin === AnalysisOrigin::Return);
     Bus::assertDispatchedTimes(AnalyzeActivityJob::class, 1);
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class, dispatchedOnReturn(AnalyzeCardFlavorJob::class));
-    Bus::assertDispatchedTimes(AnalyzeCardFlavorJob::class, 1);
 
-    $olderCardId = nonNull($older->runCard)->id;
     $olderRows = Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $older->id)->get();
     expect($olderRows->every(fn (Analysis $row): bool => $row->status === AnalysisStatus::Done
         && $row->served_by === ServedBy::RuleBased
-        && $row->rule_based_reason === AnalysisOrigin::Return))->toBeTrue()
-        ->and(returnRowStatus(RunCard::class, $olderCardId, AnalysisType::CardFlavor))->toBe(AnalysisStatus::Done)
-        ->and(Analysis::query()->forSubject(RunCard::class, $olderCardId, AnalysisType::CardFlavor)->firstOrFail()->rule_based_reason)
-        ->toBe(AnalysisOrigin::Return);
+        && $row->rule_based_reason === AnalysisOrigin::Return))->toBeTrue();
 });
 
 it('narrates the latest closed week and month and fills older missed recaps rule-based', function (): void {
@@ -207,7 +196,6 @@ it('bills nothing twice when the return job runs again', function (): void {
     narrateOnReturn($athlete);
 
     Bus::assertDispatchedTimes(AnalyzeActivityJob::class, 1);
-    Bus::assertDispatchedTimes(AnalyzeCardFlavorJob::class, 1);
     Bus::assertDispatchedTimes(AnalyzeWeeklyRecapJob::class, 1);
     Bus::assertDispatchedTimes(AnalyzeMonthlyRecapJob::class, 1);
 });

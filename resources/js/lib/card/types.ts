@@ -89,7 +89,7 @@ export interface CardFactsPayload {
     race_name: string | null;
     race_distance: string | null;
     pace_profile: number[];
-    /** The card flavor sentence, null until it is generated. */
+    /** The run's speech headline, null until the speech is generated. */
     flavor: string | null;
     /** Null exactly when `splits_unavailable` says why. */
     splits: SplitsPayload | null;

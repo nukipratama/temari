@@ -448,7 +448,7 @@ it('applies the edge states after the seed when --with-edge-states is passed', f
         ->assertSuccessful();
 });
 
-it('seeds the pending, processing and failed states the audits cannot otherwise reach', function (): void {
+it('seeds the processing and failed states the audits cannot otherwise reach', function (): void {
     ensureBareDemoSeeded();
     app(DemoRunSeeder::class)->seedEdgeStates();
 
@@ -460,7 +460,7 @@ it('seeds the pending, processing and failed states the audits cannot otherwise 
         ->values()
         ->all();
 
-    expect($statuses)->toBe(['failed', 'pending', 'processing']);
+    expect($statuses)->toBe(['failed', 'processing']);
 
     // A failed row has to carry what the dead-letter UI reads, or the state
     // renders as merely empty rather than as failed.

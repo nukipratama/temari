@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Carbon\CarbonInterface;
 use App\Actions\AI\SettleEarlyNarrationAction;
-use App\Models\RunCard;
 use App\Actions\Run\DeleteIngestedRunAction;
 use App\Services\Run\Metrics\PersonalRecords;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
@@ -85,14 +84,6 @@ it('deletes the run, recomputes the week, rebuilds PRs, and purges orphaned narr
         ]);
     }
 
-    // The doomed run's card carries a CardFlavor analysis (keyed by card id).
-    $doomedCard = RunCard::factory()->create(['activity_id' => $doomed->id]);
-    Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $doomedCard->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-    ]);
-
     new CleanupDeletedActivityJob($user->id, 7_001)->handle(
         app(StravaClient::class),
         app(SettleEarlyNarrationAction::class),
@@ -108,9 +99,7 @@ it('deletes the run, recomputes the week, rebuilds PRs, and purges orphaned narr
         ->and(PersonalRecord::query()->where('activity_id', $doomed->id)->exists())->toBeFalse()
         // Orphaned narration purged; the survivor's stays.
         ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $doomed->id)->exists())->toBeFalse()
-        ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $survivor->id)->exists())->toBeTrue()
-        // The deleted card's CardFlavor analysis is purged too.
-        ->and(Analysis::query()->where('subject_type', RunCard::class)->where('subject_id', $doomedCard->id)->exists())->toBeFalse();
+        ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $survivor->id)->exists())->toBeTrue();
 });
 
 it('fires the replay when deleting the last backlog row empties it', function (): void {

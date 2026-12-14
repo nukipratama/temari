@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\Activity;
-use App\Models\ActivityDetail;
-use App\Models\RunCard;
-use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BackfillAgeGate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,18 +23,6 @@ afterEach(function (): void {
     Carbon::setTestNow();
 });
 
-/** A run $days old, returned as its card. */
-function agedRunCard(int $days): RunCard
-{
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::now()->subDays($days),
-    ]);
-
-    return RunCard::factory()->for($activity)->create();
-}
-
 it('treats the cutoff day itself as too old and the day before it as narratable', function (): void {
     expect(backfillAgeGate()->isTooOld(Carbon::now()->subDays(84)))->toBeTrue()
         ->and(backfillAgeGate()->isTooOld(Carbon::now()->subDays(83)))->toBeFalse();
@@ -52,14 +36,6 @@ it('reads the cutoff from config rather than hardcoding it', function (): void {
 
 it('narrates an undated run, since there is no age to judge it by', function (): void {
     expect(backfillAgeGate()->isTooOld(null))->toBeFalse();
-});
-
-it('blocks a manual card_flavor trigger on a run past the cutoff', function (): void {
-    expect(backfillAgeGate()->blocksManualTrigger(AnalysisType::CardFlavor, agedRunCard(200)->id, null))->toBeTrue();
-});
-
-it('lets a manual card_flavor trigger through on a recent run', function (): void {
-    expect(backfillAgeGate()->blocksManualTrigger(AnalysisType::CardFlavor, agedRunCard(3)->id, null))->toBeFalse();
 });
 
 it('blocks a hand-crafted briefing trigger for a long-past day', function (): void {
@@ -85,11 +61,4 @@ it('states a choice for every analysis type, so a new one cannot slip through un
     foreach (AnalysisType::cases() as $type) {
         expect(backfillAgeGate()->blocksManualTrigger($type, 1, null))->toBeBool();
     }
-});
-
-it('narrates a subject whose run date is unknown rather than guessing its age', function (): void {
-    $detaillessCard = RunCard::factory()->create();
-
-    expect(backfillAgeGate()->blocksManualTrigger(AnalysisType::CardFlavor, $detaillessCard->id, null))->toBeFalse()
-        ->and(backfillAgeGate()->blocksManualTrigger(AnalysisType::CardFlavor, 999999, null))->toBeFalse();
 });
