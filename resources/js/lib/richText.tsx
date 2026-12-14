@@ -26,6 +26,27 @@ export function stripEdgeQuotes(text: string): string {
         : trimmed.slice(1, closeIdx) + trimmed.slice(closeIdx + 1);
 }
 
+const MARKED_SPAN = /\[[^\]]*\]\([^)]*\)|\*\*.+?\*\*/g;
+const SENTENCE_END = /[.!?]["'”’)]*\s+/g;
+
+/**
+ * The first `count` sentences of `text`, or all of it when it has no more. A
+ * stop only ends a sentence when whitespace follows, so "25.5 km" stays whole,
+ * and a stop inside a `**bold**` or `[cited](anchor)` span never ends one.
+ */
+export function leadingSentences(text: string, count: number): string {
+    const masked = text.replace(MARKED_SPAN, (span) => 'x'.repeat(span.length));
+    let found = 0;
+    for (const match of masked.matchAll(SENTENCE_END)) {
+        found += 1;
+        if (found === count) {
+            return text.slice(0, match.index + match[0].trimEnd().length);
+        }
+    }
+
+    return text;
+}
+
 /**
  * Renders Temari narration text, converting `**bold**` spans to <strong>. Only
  * bold is supported: the TemariPersona prompt allows a single bold emphasis but

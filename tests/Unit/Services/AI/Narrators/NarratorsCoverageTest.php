@@ -719,6 +719,18 @@ it('BriefingMascotVoiceNarrator prompts ask for a headline and a 120-180 word st
         ->and($prompt)->not->toContain('mascot_voice');
 })->with(['pre-run' => ['SYSTEM_PROMPT'], 'post-run' => ['POST_RUN_SYSTEM_PROMPT']]);
 
+it('BriefingMascotVoiceNarrator prompts put the day\'s verdict or advice in the first sentence of the body', function (string $constant, string $opening): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorConstant(BriefingMascotVoiceNarrator::class, $constant));
+
+    expect($prompt)
+        ->toContain($opening)
+        ->toContain('so a reader who stops there has the answer')
+        ->toContain('it adds to the title rather than repeating it, and the reasons follow it');
+})->with([
+    'pre-run' => ['SYSTEM_PROMPT', 'The first sentence of the body states the day\'s verdict or advice in plain words'],
+    'post-run' => ['POST_RUN_SYSTEM_PROMPT', 'The first sentence of the body states the verdict on the run or the advice for the rest of today in plain words'],
+]);
+
 it('BriefingMascotVoiceNarrator prompt asks for a title with a hook for today, never the bare session label', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(BriefingMascotVoiceNarrator::class));
 

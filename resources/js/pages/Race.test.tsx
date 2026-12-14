@@ -160,7 +160,7 @@ describe('Race', () => {
         const order = [
             'your target',
             'Jakarta 10K',
-            'the edge of on track',
+            '3% faster than your supported time',
             'edit race',
         ];
         const positions = order.map((h) => text.indexOf(h));

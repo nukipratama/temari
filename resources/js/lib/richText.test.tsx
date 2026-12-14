@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { renderBold, stripEdgeQuotes } from './richText';
+import { leadingSentences, renderBold, stripEdgeQuotes } from './richText';
 
 describe('stripEdgeQuotes', () => {
     it('leaves text without a leading quote untouched', () => {
@@ -38,6 +38,49 @@ describe('stripEdgeQuotes', () => {
         expect(stripEdgeQuotes('pace 5\'30" is great')).toBe(
             'pace 5\'30" is great',
         );
+    });
+});
+
+describe('leadingSentences', () => {
+    const text = 'Keep it easy. Thursday is in the legs.\n\nHold your pace.';
+
+    it('returns the first sentence', () => {
+        expect(leadingSentences(text, 1)).toBe('Keep it easy.');
+    });
+
+    it('returns the first two sentences across a paragraph break', () => {
+        expect(leadingSentences(text, 2)).toBe(
+            'Keep it easy. Thursday is in the legs.',
+        );
+    });
+
+    it('returns all of the text when it has no more sentences than asked for', () => {
+        expect(leadingSentences(text, 3)).toBe(text);
+        expect(leadingSentences('Keep it easy.', 1)).toBe('Keep it easy.');
+    });
+
+    it('keeps a decimal inside its sentence', () => {
+        expect(leadingSentences('You ran 25.5 km. Easy now.', 1)).toBe(
+            'You ran 25.5 km.',
+        );
+    });
+
+    it('ends a sentence on a stop followed by a closing quote or bracket', () => {
+        expect(leadingSentences('He said "go." Then he went.', 1)).toBe(
+            'He said "go."',
+        );
+    });
+
+    it('never ends a sentence inside a bold or cited span', () => {
+        expect(leadingSentences('So **go easy. Really.** Then rest.', 1)).toBe(
+            'So **go easy. Really.** Then rest.',
+        );
+        expect(
+            leadingSentences(
+                'Keep to [an easy run. Short.](session:today). Rest.',
+                1,
+            ),
+        ).toBe('Keep to [an easy run. Short.](session:today).');
     });
 });
 

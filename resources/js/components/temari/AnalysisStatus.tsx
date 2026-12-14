@@ -1,4 +1,4 @@
-import { ChevronDown, Clock, HeartPulse, RefreshCw } from 'lucide-react';
+import { Clock, HeartPulse, RefreshCw } from 'lucide-react';
 import {
     useId,
     useLayoutEffect,
@@ -12,6 +12,7 @@ import type {
     AnalysisStatus as AnalysisStatusValue,
 } from '@/types/inertia';
 
+import { FoldToggle } from '@/components/temari/FoldedText';
 import TemariMascot from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
@@ -358,25 +359,11 @@ export default function AnalysisStatus({
                     analysis.id !== null) && (
                     <div className="flex items-center gap-3">
                         {clamp !== null && (
-                            <button
-                                type="button"
+                            <FoldToggle
+                                expanded={expanded}
                                 onClick={() => setExpanded((open) => !open)}
-                                aria-expanded={expanded}
-                                aria-controls={storyId}
-                                className="focus-ring pressable inline-flex min-h-6 items-center gap-1 rounded-xs text-[0.8125rem] font-semibold text-leaf-ink"
-                            >
-                                <span>
-                                    {expanded ? 'show less' : 'read more'}
-                                </span>
-                                <Icon
-                                    icon={ChevronDown}
-                                    className={cn(
-                                        'size-3.5 stroke-[2.25] transition-transform duration-200 motion-reduce:transition-none',
-                                        expanded && 'rotate-180',
-                                    )}
-                                    aria-hidden
-                                />
-                            </button>
+                                controls={storyId}
+                            />
                         )}
                         <div className="ml-auto flex items-center gap-1.5">
                             {generatedAt !== null && (

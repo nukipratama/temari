@@ -6,7 +6,7 @@ import {
     MessageCircle,
     RefreshCw,
 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 
 import type {
     AnalysisPayload,
@@ -18,6 +18,7 @@ import type {
 import AnalysisStatus, {
     rendersNothing,
 } from '@/components/temari/AnalysisStatus';
+import FoldedText, { FoldToggle } from '@/components/temari/FoldedText';
 import TemariMascot, { writingPose } from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -185,6 +186,50 @@ function ClaimList({
     );
 }
 
+function MergedStory({
+    text,
+    claims,
+    drawn,
+}: Readonly<{
+    text: string;
+    claims: RunClaim[];
+    drawn: ReadonlySet<string>;
+}>) {
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    const detailsId = useId();
+
+    return (
+        <>
+            <FoldedText
+                text={text}
+                sentences={2}
+                render={renderBold}
+                className="narration"
+            />
+            {claims.length > 0 && (
+                <div className="mt-3.5 border-t border-dashed border-border pt-3.5">
+                    <FoldToggle
+                        expanded={detailsOpen}
+                        onClick={() => setDetailsOpen((open) => !open)}
+                        more="details"
+                        less="hide details"
+                        controls={detailsId}
+                    />
+                    <div id={detailsId}>
+                        {detailsOpen && (
+                            <ClaimList
+                                claims={claims}
+                                drawn={drawn}
+                                className="mt-2.5"
+                            />
+                        )}
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
+
 function LensLabel({
     icon,
     children,
@@ -268,18 +313,11 @@ export default function RunLenses({
                             isChainHead={isChainHead}
                             allowReanalyze={!isChainHead}
                             renderContent={(text) => (
-                                <>
-                                    <p className="narration">
-                                        {renderBold(text)}
-                                    </p>
-                                    {(story.claims?.length ?? 0) > 0 && (
-                                        <ClaimList
-                                            claims={story.claims ?? []}
-                                            drawn={drawnAnchors}
-                                            className="mt-3.5 border-t border-dashed border-border pt-3.5"
-                                        />
-                                    )}
-                                </>
+                                <MergedStory
+                                    text={text}
+                                    claims={story.claims ?? []}
+                                    drawn={drawnAnchors}
+                                />
                             )}
                         />
                     </div>

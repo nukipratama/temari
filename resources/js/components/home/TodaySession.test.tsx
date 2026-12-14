@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BriefingResult, WeekPlanDay } from '@/types/inertia';
 
 import { showToast } from '@/hooks/useToast';
-import { makeUser, setMockPage, stubNarrationLayout } from '@/test/setup';
+import { makeUser, setMockPage } from '@/test/setup';
 
 import TodaySession from './TodaySession';
 
@@ -258,6 +258,12 @@ describe('TodaySession', () => {
         );
         const story = container.querySelector<HTMLElement>('p.narration');
         expect(headline).toHaveClass('font-serif', 'italic');
+        expect(story?.textContent).toBe(
+            'Thursday is still in the legs, and the week is two runs deep.',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+
         expect(story?.textContent).toBe(body.replaceAll('\n\n', ''));
         expect(story?.querySelectorAll('[data-paragraph-gap]')).toHaveLength(
             body.split('\n\n').length - 1,
@@ -306,12 +312,11 @@ describe('TodaySession', () => {
         ).toHaveTextContent('an easy run');
     });
 
-    it('clamps a long briefing behind a read more toggle, keeping the session citation in both states', () => {
-        stubNarrationLayout(200);
+    it('folds a briefing after its first sentence behind a read more toggle, keeping the session citation in both states', () => {
         render(
             <TodaySession
                 briefing={briefing(
-                    'So I am keeping this to [an easy run](session:today).\n\nDrop to a walk if HR climbs early.',
+                    'So I am keeping this to [an easy run](session:today). Drop to a walk if HR climbs early.',
                     'done',
                     'a hook for today.',
                 )}
@@ -324,6 +329,9 @@ describe('TodaySession', () => {
             screen.getByRole('button', { name: /show .* on this page/i });
         expect(citation()).toHaveTextContent('an easy run');
         expect(
+            screen.queryByText(/Drop to a walk if HR climbs early/),
+        ).toBeNull();
+        expect(
             screen.getByRole('button', { name: 'read more' }),
         ).toHaveAttribute('aria-expanded', 'false');
 
@@ -331,8 +339,51 @@ describe('TodaySession', () => {
 
         expect(citation()).toHaveTextContent('an easy run');
         expect(
+            screen.getByText(/Drop to a walk if HR climbs early/),
+        ).toBeInTheDocument();
+        expect(
             screen.getByRole('button', { name: 'show less' }),
         ).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'show less' }));
+
+        expect(
+            screen.queryByText(/Drop to a walk if HR climbs early/),
+        ).toBeNull();
+    });
+
+    it('shows a one-sentence briefing whole, with no read more', () => {
+        render(
+            <TodaySession
+                briefing={briefing('Keep it easy today.', 'done', 'a hook.')}
+            />,
+        );
+
+        expect(screen.getByText('Keep it easy today.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'read more' })).toBeNull();
+    });
+
+    it('folds an untitled briefing body after its first sentence, below the lead', () => {
+        render(
+            <TodaySession
+                briefing={briefing(
+                    'Easy 6k.\n\nKeep it under 6:00. Drop to a walk if HR climbs.',
+                )}
+            />,
+        );
+
+        expect(screen.getByText('Keep it under 6:00.')).toHaveClass(
+            'narration-dense',
+        );
+        expect(screen.queryByText(/Drop to a walk/)).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+
+        expect(
+            screen.getByText(
+                'Keep it under 6:00. Drop to a walk if HR climbs.',
+            ),
+        ).toBeInTheDocument();
     });
 
     it('keeps an untitled briefing in the compact lead and body rendering', () => {

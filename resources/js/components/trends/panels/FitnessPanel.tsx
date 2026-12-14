@@ -392,8 +392,7 @@ export default function FitnessPanel({
             </div>
             <div className="mt-2.5 flex flex-wrap items-end justify-between gap-3">
                 <p className="max-w-[34ch] text-xs leading-relaxed text-text-2">
-                    the line is your long-term load. the strip under it shows
-                    your load balance along the way.
+                    line: long-term load. strip: load balance.
                 </p>
                 <div className="flex flex-wrap gap-3 text-label-micro text-text-2">
                     {bucketsPresent.map((bucket) => (

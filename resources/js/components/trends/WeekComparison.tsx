@@ -47,15 +47,14 @@ function TileLabel({
 
 type WeeklyRange = { low: number; high: number } | null;
 
-/** "over your last 7 days. a steady week for you sits around 400 to 500.":
- *  the window plus the athlete's own normal range, when there's enough
- *  history to size one. */
+/** "steady for you: 400 to 500.": the athlete's own normal range, when
+ *  there's enough history to size one. */
 function trimpMeaning(weeklyTrimp: number | null, range: WeeklyRange): string {
     if (weeklyTrimp === null || range === null) {
         return 'heart rate and time, added up over your last 7 days.';
     }
 
-    return `over your last 7 days. a steady week for you sits around ${range.low} to ${range.high}.`;
+    return `steady for you: ${range.low} to ${range.high}.`;
 }
 
 /** Same shape as {@link trimpMeaning}, for how varied the week was. */
@@ -68,7 +67,7 @@ function monotonyMeaning(monotony: number | null, range: WeeklyRange): string {
         return "how varied your training's been over your last 7 days.";
     }
 
-    return `over your last 7 days. a steady week for you sits around ${range.low.toFixed(1)} to ${range.high.toFixed(1)}.`;
+    return `steady for you: ${range.low.toFixed(1)} to ${range.high.toFixed(1)}.`;
 }
 
 /** Same shape as {@link trimpMeaning}, for the week's total cost. */
@@ -81,7 +80,7 @@ function strainMeaning(strain: number | null, range: WeeklyRange): string {
         return "the week's effort multiplied by how varied it was, over your last 7 days.";
     }
 
-    return `over your last 7 days. a steady week for you sits around ${range.low} to ${range.high}.`;
+    return `steady for you: ${range.low} to ${range.high}.`;
 }
 
 function dateParts(iso: string): {
