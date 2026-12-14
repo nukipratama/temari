@@ -32,6 +32,7 @@ import {
 import {
     circle,
     doc,
+    filledCells,
     fitSize,
     group,
     line,
@@ -160,7 +161,11 @@ function body(facts: PrintFacts, f: Frame, pass: Pass): string {
     const inner = pass.width - 100;
     const metaY = pass.top + pass.band + (f.story ? 70 : 55);
     let svg = statRow(
-        [['DATE', facts.dateShort], ['START', facts.clock], classOf(facts)],
+        filledCells([
+            ['DATE', facts.dateShort],
+            ['START', facts.clock],
+            classOf(facts),
+        ]),
         pass.pad,
         metaY,
         inner,

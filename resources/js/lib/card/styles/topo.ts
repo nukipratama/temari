@@ -92,9 +92,7 @@ export function renderTopoPlate(facts: PrintFacts, aspect: CardAspect): string {
 
     let top = plate.y + 110;
     if (facts.flavor !== null) {
-        if (facts.level >= 2) {
-            top = Math.max(top, tagBaseline(plate) + TAG_CLEAR);
-        }
+        if (rare) top = Math.max(top, tagBaseline(plate) + TAG_CLEAR);
         const voice = voiceLine(
             facts.flavor,
             plate.inner,

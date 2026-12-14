@@ -85,6 +85,14 @@ describe('ticket', () => {
         expect(svg).toContain('>32:18<');
     });
 
+    it('drops a meta cell it has no value for rather than printing a bare label', () => {
+        const svg = render({ date_short: '', clock: '' });
+
+        expect(svg).not.toContain('>DATE<');
+        expect(svg).not.toContain('>START<');
+        expect(svg).toContain('>CLASS<');
+    });
+
     it('prints a PR on a citrus record-pass band', () => {
         const svg = render({ form: 'pr' });
 
