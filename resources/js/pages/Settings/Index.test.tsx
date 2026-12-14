@@ -71,11 +71,12 @@ describe('Settings', () => {
             'The fine print',
             'Account',
         ]) {
-            expect(screen.getByText(label)).toHaveClass('text-label-small');
+            expect(screen.getByText(label)).toHaveClass('text-eyebrow-small');
         }
-        for (const label of ['Theme', 'Training preferences']) {
-            expect(screen.getByText(label)).toHaveClass('text-label-micro');
-        }
+        expect(screen.getByText('Training preferences')).toHaveClass(
+            'text-eyebrow-micro',
+        );
+        expect(screen.getByText('Theme')).toHaveClass('text-label-micro');
         expect(container.querySelector('.h-px.flex-1')).toBeNull();
     });
 
@@ -137,12 +138,12 @@ describe('Settings', () => {
         render(
             <Settings
                 dataUse={{
-                    headline: 'your data',
+                    headline: 'Your data',
                     points: ['Inference only, never training.'],
                 }}
             />,
         );
-        expect(screen.getByText('your data')).toBeInTheDocument();
+        expect(screen.getByText('Your data')).toBeInTheDocument();
         expect(
             screen.getByText('Inference only, never training.'),
         ).toBeInTheDocument();

@@ -77,7 +77,7 @@ export default function SeasonHeaderCard({
     return (
         <section>
             <Eyebrow token="small" tone="ink-2">
-                season · week {weekIndex} of {totalWeeks}
+                Season · week {weekIndex} of {totalWeeks}
             </Eyebrow>
             {currentGroupKey && (
                 <h2 className="mt-2 font-serif text-quote-lg text-foreground italic">

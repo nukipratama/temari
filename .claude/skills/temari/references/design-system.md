@@ -115,11 +115,14 @@ Three families (self-hosted via
 [fonts.css](../../../../resources/css/fonts.css)): **Fraunces** italic is
 `font-serif` (page titles and Temari's one- or two-line voice lines; multi-sentence narrator prose is sans; renamed from
 `font-display` in F3 to match the prototype's own token name); **Plus Jakarta Sans** is `font-sans`, the default
-family for body/UI/buttons; **JetBrains Mono** is `font-mono`, for *numbers, stats and small
-uppercase metadata labels* (section labels, chips, stat-tile / card captions, timestamps). Oswald
-(`font-collectible`) is retired: the Card uses the same stack as everything else. Because `font-sans` is Tailwind's default, every small uppercase label must carry an
+family for body/UI/buttons and for sentence-case section labels (`Eyebrow`, `.text-eyebrow-*`);
+**JetBrains Mono** is `font-mono`, for *numbers, stats and uppercase data captions* (chips,
+stat-tile / card captions beside a figure, nav, timestamps). Oswald
+(`font-collectible`) is retired: the Card uses the same stack as everything else. Because `font-sans` is Tailwind's default, every uppercase data caption must carry an
 **explicit `font-mono`** (or the `.text-label-micro` / `.text-label-small` utilities) or it falls back to
-the sans. Keep `tabular-nums` on numeric / stat displays.
+the sans. Keep `tabular-nums` on numeric / stat displays, and set digits inside a sans label in
+mono (`MonoDigits`; `Eyebrow` does it itself). A call site is a title (sans) or a caption (mono)
+by meaning, not by whether it uses `Eyebrow`; `<Eyebrow kind="caption">` is the mono form.
 The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headline-*`,
 `text-quote-*`), each bundling its own line-height + letter-spacing, so one utility lands the full spec.
 
@@ -131,6 +134,7 @@ The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headli
 | Temari voice line (one-liner, verdict headline) | `font-serif italic text-headline-sm text-foreground` |
 | Narrator prose | `.narration` (`font-sans text-[14px] leading-[1.45] text-foreground`) |
 | Narrator prose, compact | `.narration-dense` (`font-sans text-[12px] leading-[1.45] text-foreground`) |
+| Section label / eyebrow | `.text-eyebrow-small text-text-2` (sans, sentence case) |
 | Sub-label (KPI/table cap) | `font-mono text-xs font-semibold uppercase tracking-wider text-text-3` |
 | Body paragraph | `font-sans text-sm leading-relaxed text-foreground` |
 | Caption / supporting | `text-sm text-text-2 leading-relaxed` |

@@ -12,6 +12,7 @@ import {
     rememberPlanSelectedDay,
 } from '@/lib/navigationMemory';
 import { defined } from '@/test/defined';
+import { labelText } from '@/test/labelText';
 import { setMockPage } from '@/test/setup';
 
 import Plan from './Plan';
@@ -289,7 +290,9 @@ describe('Plan', () => {
         expect(card).toHaveAttribute('href', '/race');
         expect(card).not.toHaveTextContent('supported');
         expect(
-            card.compareDocumentPosition(screen.getByText(/season · week 1/i)),
+            card.compareDocumentPosition(
+                screen.getByText(labelText(/^Season · week 1\b/)),
+            ),
         ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(
             screen.queryByRole('link', { name: '+ add a race' }),
@@ -319,7 +322,9 @@ describe('Plan', () => {
     it('renders the season header card above the week and the weeks list', () => {
         renderPlan();
 
-        expect(screen.getByText('season · week 1 of 12')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Season · week 1 of 12')),
+        ).toBeInTheDocument();
         expect(screen.getByText('82%')).toBeInTheDocument();
         expect(
             screen.getByRole('list', { name: 'season weeks' }),

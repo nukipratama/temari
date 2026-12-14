@@ -7,7 +7,7 @@ import { formMock, setMockPage } from '@/test/setup';
 import Login from './Login';
 
 const DATA_USE = {
-    headline: 'your data',
+    headline: 'Your data',
     points: ['Temari reads your Strava activities.', 'Delete it and it goes.'],
 };
 
@@ -105,7 +105,7 @@ describe('Login', () => {
         expect(
             screen.getByText(/matched against one you have already done/i),
         ).toBeInTheDocument();
-        expect(screen.getByText('running companion')).toBeInTheDocument();
+        expect(screen.getByText('Running companion')).toBeInTheDocument();
         expect(
             screen.getByText('temari · your running companion, every step'),
         ).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('Login', () => {
 
         const column = screen.getByRole('heading', { level: 1 }).parentElement;
         const lane = screen
-            .getByText('start with your history')
+            .getByText('Start with your history')
             .closest('section');
 
         const columnClasses = [

@@ -4,6 +4,7 @@ import { router } from '@inertiajs/react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Calendar, {
@@ -184,7 +185,9 @@ describe('calendar', () => {
                 lifetime={{ total_runs: 63 }}
             />,
         );
-        expect(screen.getByText('History · 63 activities')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('History · 63 activities')),
+        ).toBeInTheDocument();
     });
 
     it('renders the consistency line derived from the cells', () => {

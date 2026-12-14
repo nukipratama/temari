@@ -29,7 +29,7 @@ export default function VerdictHero({
     return (
         <section>
             <Eyebrow token="micro" className="text-foreground">
-                You vs Past You · Last {trend.window_days} Days
+                You vs past you · last {trend.window_days} days
             </Eyebrow>
 
             <h2

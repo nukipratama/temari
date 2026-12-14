@@ -26,7 +26,7 @@ export default function RacePacingCard({
             )}
         >
             <Eyebrow as="h2" token="micro" tone="ink-2">
-                pacing
+                Pacing
             </Eyebrow>
             <p className="mt-1 text-xs leading-relaxed text-text-2">
                 {pacing.editable

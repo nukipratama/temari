@@ -200,7 +200,7 @@ function LensLabel({
 }
 
 /**
- * "What Temari says" — the run's story and what stood out, in one voice card.
+ * "What temari says" — the run's story and what stood out, in one voice card.
  * A merged story is one block: its headline, its body at prose width, then its
  * claims. An old run keeps its two `Analysis` rows, separated by a hairline
  * rather than split into two cards.
@@ -250,7 +250,7 @@ export default function RunLenses({
                 />
                 <div className="min-w-0 flex-1">
                     <Eyebrow as="h2" token="small" tone="ink-2">
-                        What Temari says
+                        What temari says
                     </Eyebrow>
                     <p className="mt-0.5 text-sm text-text-2">
                         the story of this run, and what stood out.

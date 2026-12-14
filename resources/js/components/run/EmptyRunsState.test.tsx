@@ -134,7 +134,7 @@ describe('EmptyRunsState', () => {
         renderWithState('ready');
 
         expect(screen.getByText('While you wait')).toHaveClass(
-            'text-label-small',
+            'text-eyebrow-small',
         );
         expect(document.querySelector('.h-px.flex-1')).toBeNull();
     });

@@ -43,7 +43,7 @@ export default function WeeksList({
     return (
         <div>
             <Eyebrow as="h2" token="small" className="mb-2.5 text-foreground">
-                season weeks
+                Season weeks
             </Eyebrow>
             <ol
                 aria-label="season weeks"

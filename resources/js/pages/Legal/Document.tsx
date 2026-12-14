@@ -97,7 +97,7 @@ export default function LegalDocument({
                             as="h2"
                             className="text-foreground"
                         >
-                            the short version
+                            The short version
                         </Eyebrow>
                         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4.5 font-sans text-sm leading-relaxed text-foreground marker:text-text-3">
                             {summary.map((line) => (

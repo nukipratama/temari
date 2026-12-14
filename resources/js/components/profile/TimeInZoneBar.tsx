@@ -32,7 +32,7 @@ export default function TimeInZoneBar({
 
     return (
         <div>
-            <Eyebrow token="micro" tone="ink-3">
+            <Eyebrow token="micro" tone="ink-2">
                 {label}
             </Eyebrow>
             <div

@@ -184,7 +184,7 @@ describe('WeekView', () => {
     it('opens with the hard-minute wallet when the week carries one, and not otherwise', () => {
         const { rerender } = renderWeek();
         expect(
-            screen.queryByText('hard min this week'),
+            screen.queryByText('Hard min this week'),
         ).not.toBeInTheDocument();
 
         rerender({
@@ -196,7 +196,7 @@ describe('WeekView', () => {
             },
         });
 
-        expect(screen.getByText('hard min this week')).toBeInTheDocument();
+        expect(screen.getByText('Hard min this week')).toBeInTheDocument();
     });
 
     it('shows what this week does to next week only when something is at stake', () => {

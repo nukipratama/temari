@@ -127,7 +127,7 @@ export default function AskAboutRun({
                     <Eyebrow
                         as="h3"
                         token="micro"
-                        tone="ink-3"
+                        tone="ink-2"
                         className="mb-2 mt-1"
                     >
                         Keep going
@@ -145,7 +145,7 @@ export default function AskAboutRun({
                     <Eyebrow
                         as="h3"
                         token="micro"
-                        tone="ink-3"
+                        tone="ink-2"
                         className="mb-2 mt-3.5"
                     >
                         Starting points

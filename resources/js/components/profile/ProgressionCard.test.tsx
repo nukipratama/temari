@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { labelText } from '@/test/labelText';
+
 import ProgressionCard, { type ProgressionSeries } from './ProgressionCard';
 
 vi.mock('@/components/profile/JourneyChart', () => ({
@@ -43,7 +45,9 @@ describe('ProgressionCard', () => {
             />,
         );
 
-        expect(screen.getByText(/Journey · 10 km/)).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Journey · 10 km')),
+        ).toBeInTheDocument();
         expect(screen.getByTestId('journey-chart')).toBeInTheDocument();
         expect(
             screen.getByText('“0:49 faster over 2 weeks.”'),
@@ -62,7 +66,9 @@ describe('ProgressionCard', () => {
         expect(
             within(group).getByRole('button', { name: '5K' }),
         ).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByText(/Journey · 5 km/)).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Journey · 5 km')),
+        ).toBeInTheDocument();
     });
 
     it('offers no pills when only one distance has times', () => {

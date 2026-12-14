@@ -75,7 +75,7 @@ export default function RaceDuel({
             />
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
                 <div className="min-w-0">
-                    <Eyebrow token="micro" tone="ink-2">
+                    <Eyebrow kind="caption" token="micro" tone="ink-2">
                         your target
                     </Eyebrow>
                     <p className={cn(TIME, 'text-foreground')}>
@@ -95,7 +95,7 @@ export default function RaceDuel({
                 )}
                 {supportedSec !== null && (
                     <div className="min-w-0 text-right">
-                        <Eyebrow token="micro" tone="ink-2">
+                        <Eyebrow kind="caption" token="micro" tone="ink-2">
                             {supportedEyebrow(ambition)}
                         </Eyebrow>
                         <p className={cn(TIME, SUPPORTED_TONE[tone])}>
