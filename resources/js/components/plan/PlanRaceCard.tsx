@@ -103,7 +103,7 @@ function ResultPending({
             aria-label="race result"
             className={cn(CARD, 'border-border', className)}
         >
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 {formatNaiveMonthDayId(card.race_date)} ·{' '}
                 {candidate === null ? 'how did it go?' : 'is this your race?'}
             </Eyebrow>
@@ -207,7 +207,7 @@ export default function PlanRaceCard({
                     className,
                 )}
             >
-                <Eyebrow token="micro" className="text-sky">
+                <Eyebrow kind="caption" token="micro" className="text-sky">
                     race day · {distance}
                 </Eyebrow>
                 <p className="mt-2 font-serif text-quote-lg text-sky italic">
@@ -228,7 +228,11 @@ export default function PlanRaceCard({
 
         return (
             <RaceLinkCard className={cn('border-citrus', className)}>
-                <Eyebrow token="micro" className="text-citrus-ink">
+                <Eyebrow
+                    kind="caption"
+                    token="micro"
+                    className="text-citrus-ink"
+                >
                     {days === 7
                         ? 'race in 7 days'
                         : `race ${weekday(card.race_date)}`}
@@ -243,7 +247,7 @@ export default function PlanRaceCard({
 
     return (
         <RaceLinkCard className={cn('border-border', className)}>
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 race · {formatNaiveMonthDayId(card.race_date)} ·{' '}
                 {countdown(card, today)}
             </Eyebrow>

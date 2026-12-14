@@ -52,8 +52,8 @@ export default function NextWeekCard({
             aria-label="next week, as of now"
             className="rounded-md bg-muted pad-panel"
         >
-            <p className="text-label-micro text-text-3">
-                next week · as of now
+            <p className="text-eyebrow-micro text-text-2">
+                Next week · as of now
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
                 <span className="text-label-micro text-text-2">

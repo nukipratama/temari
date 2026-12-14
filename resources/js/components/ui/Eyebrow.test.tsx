@@ -1,16 +1,64 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { labelText } from '@/test/labelText';
+
 import Eyebrow from './Eyebrow';
 
 describe('Eyebrow', () => {
     it.each([
+        ['micro', 'text-eyebrow-micro'],
+        ['small', 'text-eyebrow-small'],
+        ['hero', 'text-eyebrow-hero'],
+    ] as const)(
+        'renders token="%s" as a sans section label',
+        (token, expected) => {
+            render(<Eyebrow token={token}>Token {token}</Eyebrow>);
+            const el = screen.getByText(`Token ${token}`);
+            expect(el).toHaveClass(expected);
+            expect(el.className).not.toContain('text-label-');
+        },
+    );
+
+    it.each([
         ['micro', 'text-label-micro'],
         ['small', 'text-label-small'],
         ['hero', 'text-label-hero'],
-    ] as const)('renders token="%s"', (token, expected) => {
-        render(<Eyebrow token={token}>Token {token}</Eyebrow>);
-        expect(screen.getByText(`Token ${token}`)).toHaveClass(expected);
+    ] as const)(
+        'renders kind="caption" token="%s" as a mono caps caption',
+        (token, expected) => {
+            render(
+                <Eyebrow kind="caption" token={token}>
+                    Caption {token}
+                </Eyebrow>,
+            );
+            const el = screen.getByText(`Caption ${token}`);
+            expect(el).toHaveClass(expected);
+            expect(el.className).not.toContain('text-eyebrow-');
+        },
+    );
+
+    it('sets digits in mono inside a section label', () => {
+        const { container } = render(
+            <Eyebrow token="small">Season · week 4 of 13</Eyebrow>,
+        );
+
+        expect(
+            Array.from(container.querySelectorAll('.font-mono')).map(
+                (el) => el.textContent,
+            ),
+        ).toEqual(['4', '13']);
+    });
+
+    it('leaves a caption as plain text, since the caption face is already mono', () => {
+        const { container } = render(
+            <Eyebrow kind="caption" token="micro">
+                Week 4
+            </Eyebrow>,
+        );
+
+        expect(container.querySelector('.font-mono')).toBeNull();
+        expect(screen.getByText('Week 4')).toBeInTheDocument();
     });
 
     it.each(['div', 'span', 'h3', 'dt', 'footer'] as const)(
@@ -21,7 +69,7 @@ describe('Eyebrow', () => {
                     Label {tag}
                 </Eyebrow>,
             );
-            expect(screen.getByText(`Label ${tag}`).tagName).toBe(
+            expect(screen.getByText(labelText(`Label ${tag}`)).tagName).toBe(
                 tag.toUpperCase(),
             );
         },
@@ -43,7 +91,9 @@ describe('Eyebrow', () => {
                 Tone {tone}
             </Eyebrow>,
         );
-        expect(screen.getByText(`Tone ${tone}`)).toHaveClass(expected);
+        expect(screen.getByText(labelText(`Tone ${tone}`))).toHaveClass(
+            expected,
+        );
     });
 
     it('omits a color class when tone is unset, so className can supply a one-off color', () => {
@@ -69,6 +119,6 @@ describe('Eyebrow', () => {
         );
         const el = screen.getByText('Overridden');
         expect(el.className).toContain('text-[0.7rem]');
-        expect(el.className).not.toContain('text-label-micro');
+        expect(el.className).not.toContain('text-eyebrow-micro');
     });
 });

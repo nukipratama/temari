@@ -49,7 +49,7 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('set your race')).toBeInTheDocument();
+        expect(screen.getByText('Set your race')).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'set race' }),
         ).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('edit your race')).toBeInTheDocument();
+        expect(screen.getByText('Edit your race')).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'update race' }),
         ).toBeInTheDocument();
@@ -609,8 +609,8 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('edit your race')).toBeInTheDocument();
-        expect(screen.queryByText('set your race')).not.toBeInTheDocument();
+        expect(screen.getByText('Edit your race')).toBeInTheDocument();
+        expect(screen.queryByText('Set your race')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'update race' }),
         ).toBeInTheDocument();

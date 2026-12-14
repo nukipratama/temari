@@ -120,6 +120,7 @@ export default function RunCardMini({
                         {RARITY_SYMBOL[rarity]}
                     </span>
                     <Eyebrow
+                        kind="caption"
                         as="span"
                         token="micro"
                         className={cn(

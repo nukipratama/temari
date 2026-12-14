@@ -124,7 +124,7 @@ export default function Login({
                     token="micro"
                     className="mb-2.5 text-foreground"
                 >
-                    why the comparison is fair
+                    Why the comparison is fair
                 </Eyebrow>
                 <WhyList
                     items={WHY_FAIR}
@@ -136,7 +136,7 @@ export default function Login({
                     token="micro"
                     className="mb-2.5 text-foreground"
                 >
-                    what you get
+                    What you get
                 </Eyebrow>
                 <CardTeaser />
                 <WhyList
@@ -189,7 +189,7 @@ function Hero() {
                 <BrandMark tone="cream" />
 
                 <Eyebrow token="hero" tone="horizon" className="mt-4.5">
-                    running companion
+                    Running companion
                 </Eyebrow>
                 <h1 className="mt-2 font-serif text-display-sm font-semibold text-cream italic">
                     you vs
@@ -225,8 +225,8 @@ function ConnectPanel({
 }: Readonly<ConnectPanelProps>) {
     return (
         <section className="border-t border-dashed border-border px-4.5 py-6.5 text-foreground min-[900px]:mx-auto min-[900px]:max-w-column min-[1280px]:max-w-column-wide min-[900px]:px-6 min-[900px]:py-9">
-            <div className="text-label-micro text-foreground">
-                start with your history
+            <div className="text-eyebrow-micro text-foreground">
+                Start with your history
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-text-2">
                 sign in through Strava. no separate account, no password.

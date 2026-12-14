@@ -144,7 +144,9 @@ export default function InboxRow({
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                        <Eyebrow token="micro">{KIND_LABEL[item.kind]}</Eyebrow>
+                        <Eyebrow kind="caption" token="micro">
+                            {KIND_LABEL[item.kind]}
+                        </Eyebrow>
                         <button
                             type="button"
                             onClick={() => setShowAbsolute((prev) => !prev)}

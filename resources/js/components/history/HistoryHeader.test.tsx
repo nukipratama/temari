@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { labelText } from '@/test/labelText';
+
 import HistoryHeader from './HistoryHeader';
 
 describe('HistoryHeader', () => {
@@ -15,7 +17,9 @@ describe('HistoryHeader', () => {
     it('names the lifetime activity count in the eyebrow', () => {
         render(<HistoryHeader active="feed" activityCount={42} />);
 
-        expect(screen.getByText('History · 42 activities')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('History · 42 activities')),
+        ).toBeInTheDocument();
     });
 
     it('falls back to a bare label while the count is unknown', () => {

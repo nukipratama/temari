@@ -89,7 +89,7 @@ describe('RunLenses', () => {
     it('heads the one voice card and labels both halves of it', () => {
         render(<RunLenses {...defaultProps} isChainHead />);
         expect(
-            screen.getByRole('heading', { name: 'What Temari says' }),
+            screen.getByRole('heading', { name: 'What temari says' }),
         ).toBeInTheDocument();
         expect(screen.getByText("This run's story")).toBeInTheDocument();
         expect(screen.getByText('What stood out')).toBeInTheDocument();
@@ -273,7 +273,7 @@ describe('RunLenses', () => {
         },
     );
 
-    it('draws no "What Temari says" section when both lenses are empty', () => {
+    it('draws no "What temari says" section when both lenses are empty', () => {
         render(
             <RunLenses
                 mood="easy"
@@ -283,7 +283,7 @@ describe('RunLenses', () => {
             />,
         );
         expect(
-            screen.queryByRole('heading', { name: 'What Temari says' }),
+            screen.queryByRole('heading', { name: 'What temari says' }),
         ).not.toBeInTheDocument();
         expect(screen.queryByText("This run's story")).not.toBeInTheDocument();
         expect(screen.queryByText('What stood out')).not.toBeInTheDocument();
@@ -298,7 +298,7 @@ describe('RunLenses', () => {
             />,
         );
         expect(
-            screen.getByRole('heading', { name: 'What Temari says' }),
+            screen.getByRole('heading', { name: 'What temari says' }),
         ).toBeInTheDocument();
     });
 

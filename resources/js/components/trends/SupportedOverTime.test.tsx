@@ -114,7 +114,7 @@ describe('SupportedOverTime', () => {
             />,
         );
 
-        expect(screen.getByText('supported over time')).toBeInTheDocument();
+        expect(screen.getByText('Supported over time')).toBeInTheDocument();
         expect(screen.getByText('51:45')).toBeInTheDocument();
         expect(screen.getByText('3:15 faster since aug 3')).toHaveClass(
             'text-leaf-ink',

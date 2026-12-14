@@ -78,7 +78,7 @@ function runSummary(run: PlanDay['activities'][number]): string {
 function RunList({ runs }: Readonly<{ runs: PlanDay['activities'] }>) {
     return (
         <div className="mt-3">
-            <p className="text-label-micro text-text-2">
+            <p className="text-eyebrow-micro text-text-2">
                 {runs.length === 1 ? 'Run' : 'Runs'}
             </p>
             <ul className="mt-1 divide-y divide-border">
@@ -496,7 +496,7 @@ export default function DayDetail({
                 <div
                     className={cn(changed || day.override ? 'mt-3' : undefined)}
                 >
-                    <p className="text-label-micro text-text-3">the point</p>
+                    <p className="text-eyebrow-micro text-text-2">The point</p>
                     {purpose && (
                         <p className="mt-1 text-xs leading-relaxed text-foreground">
                             {purpose}
@@ -550,7 +550,7 @@ export default function DayDetail({
             />
             {day.pacing && (
                 <div className="mt-3">
-                    <p className="text-label-micro text-text-3">pacing</p>
+                    <p className="text-eyebrow-micro text-text-2">Pacing</p>
                     {day.pacing.editable && day.pacing.by_position ? (
                         <PacingSetter
                             position={day.pacing.position}

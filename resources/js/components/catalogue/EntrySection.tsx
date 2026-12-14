@@ -37,7 +37,7 @@ export default function EntrySection({
 
             {item.states.map((state) => (
                 <div key={state.name} className="mt-5">
-                    <Eyebrow token="micro" tone="ink-3" as="h3">
+                    <Eyebrow token="micro" tone="ink-2" as="h3">
                         {state.name}
                     </Eyebrow>
                     <div className="mt-2">
@@ -76,10 +76,10 @@ function VariantMatrix({ matrix }: Readonly<{ matrix: CatalogueMatrix }>) {
 
     return (
         <div className="mt-5">
-            <Eyebrow token="micro" tone="ink-3" as="h3">
+            <Eyebrow token="micro" tone="ink-2" as="h3">
                 {columnAxis === undefined
-                    ? `variants · ${rowAxis}`
-                    : `variants · ${rowAxis} × ${columnAxis}`}
+                    ? `Variants · ${rowAxis}`
+                    : `Variants · ${rowAxis} × ${columnAxis}`}
             </Eyebrow>
             <div className="mt-2">
                 <GroundFrame>

@@ -195,7 +195,7 @@ describe('Home', () => {
 
         const order = [
             screen.getByText('Easy 6k.'),
-            screen.getByText("this week's plan"),
+            screen.getByText("This week's plan"),
             screen.getByText("you're faster than you were in march."),
         ];
 
@@ -262,7 +262,7 @@ describe('Home', () => {
     it("draws the prototype's no-plan card when the backend shipped no plan", () => {
         renderHome(trend(), null);
 
-        expect(screen.queryByText("this week's plan")).not.toBeInTheDocument();
+        expect(screen.queryByText("This week's plan")).not.toBeInTheDocument();
         expect(screen.getByText('no plan yet.')).toBeInTheDocument();
     });
 
@@ -490,6 +490,6 @@ describe('Home', () => {
         );
 
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-        expect(screen.queryByText('gut check')).not.toBeInTheDocument();
+        expect(screen.queryByText('Gut check')).not.toBeInTheDocument();
     });
 });

@@ -13,7 +13,7 @@ describe('PacingReview', () => {
         render(<PacingReview review={{ position: -1, splits }} />);
 
         expect(
-            screen.getByRole('heading', { name: 'pacing plan vs run' }),
+            screen.getByRole('heading', { name: 'Pacing plan vs run' }),
         ).toBeInTheDocument();
         expect(screen.getByText('−0.5%')).toBeInTheDocument();
         expect(screen.getByText('start slower')).toBeInTheDocument();

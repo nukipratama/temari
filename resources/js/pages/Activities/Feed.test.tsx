@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
+import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import RunsIndex from './Feed';
@@ -190,7 +191,9 @@ describe('Activities/Feed', () => {
                 weeklySnapshots={[]}
             />,
         );
-        expect(screen.getByText(/History · 42 activities/)).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('History · 42 activities')),
+        ).toBeInTheDocument();
     });
 
     it('groups runs into weekly buckets + renders weekly snapshot stats', () => {

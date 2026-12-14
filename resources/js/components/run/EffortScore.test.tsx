@@ -49,9 +49,9 @@ describe('EffortPicker', () => {
     it('opens with a gut-check eyebrow and a temari voice line', () => {
         renderPicker();
 
-        expect(screen.getByText('gut check')).toHaveClass(
-            'text-label-small',
-            'text-text-3',
+        expect(screen.getByText('Gut check')).toHaveClass(
+            'text-eyebrow-small',
+            'text-text-2',
         );
         expect(screen.getByText(VOICE_LINE)).toHaveClass(
             'font-serif',
@@ -71,7 +71,7 @@ describe('EffortPicker', () => {
         );
         expect(svg.parentElement?.firstElementChild).toBe(svg);
         expect(svg.nextElementSibling).toContainElement(
-            screen.getByText('gut check'),
+            screen.getByText('Gut check'),
         );
     });
 
