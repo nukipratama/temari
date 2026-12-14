@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Models\PlannedSession;
 use App\Models\RunCard;
+use App\Models\User;
 use App\Services\Run\Story\Card\CardFacts;
 use App\Services\Run\Story\Card\RunForm;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+
+uses(RefreshDatabase::class);
 
 /**
  * @param  array<string, mixed>  $detailAttrs
  * @param  array<string, mixed>  $cardAttrs
  */
-function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavor = null): CardFacts
+function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavor = null, int $userId = 1): CardFacts
 {
     $detail = ActivityDetail::factory()->make(array_merge([
         'activity_id' => 1,
@@ -30,7 +35,7 @@ function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavo
         'stream_summary' => null,
     ], $detailAttrs));
 
-    $activity = Activity::factory()->make(['id' => 1, 'user_id' => 1]);
+    $activity = Activity::factory()->make(['id' => 1, 'user_id' => $userId]);
     $activity->setRelation('detail', $detail);
 
     $card = RunCard::factory()->make(array_merge([
@@ -233,4 +238,92 @@ it('turns splits off under 3 km', function (): void {
     expect($facts->splits)->toBeNull()
         ->and($facts->splitsUnavailable)->toBe('under 3 km')
         ->and($facts->toArray())->toHaveKey('splits_unavailable', 'under 3 km');
+});
+
+it('turns splits off when the run has no km splits', function (): void {
+    $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => null]);
+
+    expect($facts->splits)->toBeNull()
+        ->and($facts->splitsUnavailable)->toBe('no km splits');
+});
+
+/**
+ * @param  list<array{0: int, 1: int}>  $laps  [distance_m, elapsed_sec]
+ * @return array<string, mixed>
+ */
+function lapSummary(array $laps): array
+{
+    return splitsSummary(array_fill(0, 9, 330)) + ['laps' => array_map(
+        static fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1]],
+        $laps,
+        array_keys($laps),
+    )];
+}
+
+const LAP_SESSION = [[2000, 710], [800, 197], [400, 150], [800, 196], [400, 150], [800, 193], [1500, 550]];
+
+it('charts the reps the run page reads off the laps, with the laps around them as warm-up, recoveries and cool-down', function (): void {
+    $facts = factsFor(['distance' => 6_700.0, 'stream_summary' => lapSummary(LAP_SESSION)]);
+
+    expect($facts->splits)->toBe([
+        'mode' => 'reps',
+        'segments' => [
+            ['kind' => 'warmup', 'metres' => 2000, 'seconds' => 710],
+            ['kind' => 'rep', 'metres' => 800, 'seconds' => 197],
+            ['kind' => 'recovery', 'metres' => 400, 'seconds' => 150],
+            ['kind' => 'rep', 'metres' => 800, 'seconds' => 196],
+            ['kind' => 'recovery', 'metres' => 400, 'seconds' => 150],
+            ['kind' => 'rep', 'metres' => 800, 'seconds' => 193],
+            ['kind' => 'cooldown', 'metres' => 1500, 'seconds' => 550],
+        ],
+    ]);
+});
+
+/**
+ * @param  array<string, int|string>  $evidence
+ */
+function judgedDay(User $user, array $evidence): void
+{
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-09-13',
+        'session_type' => 'tempo',
+        'intent_verdict' => 'hit',
+        'intent_evidence' => $evidence,
+    ]);
+}
+
+it('charts the blocks the judge found in the stream for this run, split around them', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['block_source' => 'stream', 'stream_spans' => '600:1200:1500:3500,1380:1980:3900:5867', 'stream_activity_id' => 1]);
+
+    $facts = factsFor(['distance' => 8_000.0, 'elapsed_time' => 2_880, 'stream_summary' => splitsSummary(array_fill(0, 8, 360))], userId: $user->id);
+
+    expect($facts->splits)->toBe([
+        'mode' => 'reps',
+        'segments' => [
+            ['kind' => 'warmup', 'metres' => 1500, 'seconds' => 600],
+            ['kind' => 'rep', 'metres' => 2000, 'seconds' => 600],
+            ['kind' => 'recovery', 'metres' => 400, 'seconds' => 180],
+            ['kind' => 'rep', 'metres' => 1967, 'seconds' => 600],
+            ['kind' => 'cooldown', 'metres' => 2133, 'seconds' => 900],
+        ],
+    ]);
+});
+
+it('ignores stream blocks the judge found in another run of the day', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 99]);
+
+    $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => splitsSummary(array_fill(0, 8, 360))], userId: $user->id);
+
+    expect($facts->splits['mode'] ?? null)->toBe('splits');
+});
+
+it('reads reps off the laps before any stream blocks the judge stored', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 1]);
+
+    $facts = factsFor(['distance' => 6_700.0, 'stream_summary' => lapSummary(LAP_SESSION)], userId: $user->id);
+
+    expect(array_column($facts->splits['segments'] ?? [], 'kind'))->toBe(['warmup', 'rep', 'recovery', 'rep', 'recovery', 'rep', 'cooldown']);
 });
