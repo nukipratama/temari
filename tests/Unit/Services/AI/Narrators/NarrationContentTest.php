@@ -151,3 +151,14 @@ it('keeps each bold pair its own when a number sits between two bold words', fun
     expect(NarrationContent::unboldNumbers('the **record** fell by 5 seconds, **steady** all the way'))
         ->toBe('the **record** fell by 5 seconds, **steady** all the way');
 });
+
+it('heads a narration with its title', function (): void {
+    expect(new NarrationContent('  you did the easy day exactly the way it was written. ', 'This was a plain 5 km. It held.')->headline())
+        ->toBe('you did the easy day exactly the way it was written.');
+});
+
+it('heads an untitled narration with the first sentence of its body, links read as their text', function (): void {
+    expect(new NarrationContent(null, 'Another [10.5 km](cite:distance) on the pile. The easy running went over the cap.')->headline())
+        ->toBe('Another 10.5 km on the pile.')
+        ->and(new NarrationContent('', 'One sentence with no stop')->headline())->toBe('One sentence with no stop');
+});

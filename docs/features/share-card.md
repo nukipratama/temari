@@ -83,7 +83,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Five s
 | Route + stats | The route line, the same three facts in a row under it, the lockup |
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
-| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
+| One-liner | The run's one-liner alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
@@ -91,10 +91,10 @@ There is no plate, border, chip or shadow, so the ink is the only legibility con
 on dark photos and black on bright ones. No sticker follows the fact chips, so
 `printsFact` is false for each of them and the popup shows no chips in sticker mode. The one-liner
 is its own sticker instead, so the athlete can place it apart from the numbers, and picking it is
-the opt-in: it prints the flavor sentence whatever the card chip says. The picker hides a sticker
+the opt-in: it prints the one-liner whatever the card chip says. The picker hides a sticker
 the run cannot fill rather than disabling it (`printTargets` in
 [print.ts](../../resources/js/lib/card/print.ts)): a run with no drawable route gets neither
-route-led sticker, and a run with no flavor sentence gets no one-liner.
+route-led sticker, and a run with no one-liner yet gets no one-liner sticker.
 
 A sticker has no aspect. `renderPrint` draws it at twice its square box, finds the box round every
 pixel with any alpha (`contentBox`), and scales that box so the file's long side is 1080px with a
@@ -139,11 +139,13 @@ gets a skeleton. A draw that fails offers a retry.
 Distance, time, pace, the route or its placeholder, the date, the place and the lockup are on
 every card and have no switch.
 
-**The one-liner chip** prints the card flavor sentence, the line Temari already wrote for the card,
-as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
+**The one-liner chip** prints the run's speech headline, the same line "What temari says" opens
+with on the run page ([NarrationContent::headline()](../../app/Services/AI/Narrators/NarrationContent.php)):
+the post-run speech's title, or its first sentence when it has none. It never prints the card
+flavor text, which is written about the card (rarity, special move) rather than the run. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
 alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
-from the same flavor narration the run page reads, null until it is generated, and the chip is
-hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
+([RunController](../../app/Http/Controllers/RunController.php) `cardPayload()`), null until the
+speech is generated, and the chip is hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
 in size until it sets in three rows. The sentence also rides along as the share sheet's caption.
 
 ## The lockup

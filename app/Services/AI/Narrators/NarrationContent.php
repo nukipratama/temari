@@ -75,6 +75,18 @@ final readonly class NarrationContent
         return $this->title ?? Str::words($this->body, $words, '');
     }
 
+    public function headline(): string
+    {
+        $title = trim($this->title ?? '');
+        if ($title !== '') {
+            return $title;
+        }
+
+        $body = trim((string) preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $this->body));
+
+        return preg_match('/^.*?[.!?]["\'”’)]*(?=\s|$)/su', $body, $sentence) === 1 ? $sentence[0] : $body;
+    }
+
     /** @return list<array{anchor: string, text: string, value: string|null, delta: string|null}>|null */
     private static function claimsFrom(mixed $claims): ?array
     {
