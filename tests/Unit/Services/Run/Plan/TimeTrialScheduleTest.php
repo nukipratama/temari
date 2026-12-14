@@ -201,6 +201,15 @@ it('keeps four clear weeks after a stored late baseline, retry included', functi
         ->and(offeredWeeks($skipped, ['2026-09-21']))->toBe(['2026-09-21' => 'none']);
 });
 
+it('lets a baseline skipped twice hold no clear weeks, so the next count-back trial runs', function (): void {
+    $abandoned = new TimeTrialSchedule(trialScheduleInputs(trials: [
+        ['date' => '2026-09-01', 'retry' => false, 'skipped' => true, 'baseline' => true],
+        ['date' => '2026-09-08', 'retry' => true, 'skipped' => true, 'baseline' => true],
+    ], sessions: 2, raceDay: '2026-10-17'));
+
+    expect(offeredWeeks($abandoned, ['2026-09-14']))->toBe(['2026-09-14' => 'trial']);
+});
+
 it('offers a skipped late baseline its retry in a count-back due week the clear weeks hold', function (): void {
     $schedule = new TimeTrialSchedule(trialScheduleInputs(trials: [['date' => '2026-09-08', 'retry' => false, 'skipped' => true, 'baseline' => true]], sessions: 2, raceDay: '2026-10-17'));
 

@@ -22,7 +22,7 @@ code_refs:
   - tests/Feature/Plan/BaselineTimeTrialRegenerationTest.php
 ---
 
-> **Clarified (2026-12-14), #2653.** Rule 2's 4 clear weeks count from the week the baseline actually lands, stored or placed, not its due week, so a baseline that slipped late and a count-back trial pulled a week early out of a deload never land 2 weeks apart.
+> **Clarified (2026-12-14), #2653.** Rule 2's 4 clear weeks count from the week the baseline actually lands, stored or placed, not its due week, so a baseline that slipped late and a count-back trial pulled a week early out of a deload never land 2 weeks apart. A baseline whose retry was skipped too ran no effort and holds no clear weeks.
 
 # A season with no supported time or no quality slot gets a baseline trial
 

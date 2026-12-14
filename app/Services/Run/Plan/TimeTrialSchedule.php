@@ -52,9 +52,10 @@ final class TimeTrialSchedule
             self::dueWeeks($inputs),
         );
         $this->opensWithBaseline = self::opensWithBaseline($inputs);
+        $baselineAbandoned = array_any($inputs->timeTrials, static fn (array $trial): bool => ($trial['baseline'] ?? false) && $trial['retry'] && $trial['skipped']);
         foreach ($inputs->timeTrials as $trial) {
             $this->trialWeeks[self::weekOf($trial['date'])] = true;
-            if ($trial['baseline'] ?? false) {
+            if (($trial['baseline'] ?? false) && (!$baselineAbandoned || !$trial['skipped'])) {
                 $this->baselineWeek = max($this->baselineWeek ?? '', self::weekOf($trial['date']));
             }
         }
