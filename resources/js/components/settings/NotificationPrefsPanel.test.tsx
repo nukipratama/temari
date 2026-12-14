@@ -77,9 +77,7 @@ describe('NotificationPrefsPanel', () => {
         'streak nudges',
     ])('names %s among what the master switch sends', (named) => {
         renderPanel();
-        expect(
-            screen.getByText(new RegExp(named.replaceAll('-', '\\-'))),
-        ).toBeInTheDocument();
+        expect(screen.getByText(new RegExp(named))).toBeInTheDocument();
     });
 
     it('patches the channel-neutral preferences when the master switch is flipped, carrying all current values', () => {
