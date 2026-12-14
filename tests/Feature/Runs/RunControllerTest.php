@@ -13,6 +13,7 @@ use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Metrics\PrBibResolver;
 use App\Services\Run\Story\PastYouMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,21 +53,17 @@ it('shows a single run detail with Temari speech + run card', function (): void 
             ->where('detail.name', 'Morning Run')
             ->where('storyLine.speech', 'A solid run, iron lungs on show.')
             ->where('card.special_move', 'Paru-paru Baja')
-            ->has('card.flavor_analysis')
+            ->missing('card.flavor_analysis')
             ->where('card.edition', ['index' => 1, 'total' => 1])
             ->where('card.public_share_url', route('activities.show', ['activity' => $card->activity_id])));
 });
 
-it('prints the generated card flavor as the share card one-liner, and nothing before it is generated', function (): void {
+it('prints the run speech headline as the share one-liner, its first sentence without one, and nothing before the speech', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create();
     $card = RunCard::factory()->for($activity)->create();
-
-    $this->actingAs($user)->get("/activities/{$activity->id}")
-        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', null));
-
-    Analysis::factory()->done('Held the line, and the line held.')->create([
+    Analysis::factory()->done('Quick Feet fits the Common badge.')->create([
         'subject_type' => RunCard::class,
         'subject_id' => $card->id,
         'analysis_type' => AnalysisType::CardFlavor,
@@ -74,9 +71,22 @@ it('prints the generated card flavor as the share card one-liner, and nothing be
     ]);
 
     $this->actingAs($user)->get("/activities/{$activity->id}")
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('card.facts.flavor', 'Held the line, and the line held.')
-            ->where('card.flavor_analysis.content', 'Held the line, and the line held.'));
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', null));
+
+    $speech = Analysis::factory()->done(new NarrationContent('you did the easy day exactly the way it was written.', 'This was a plain 5 km. It held.')->toStored())->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', 'you did the easy day exactly the way it was written.'));
+
+    $speech->update(['content' => new NarrationContent(null, 'Another 10.5 km on the pile. File it and move on.')->toStored()]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', 'Another 10.5 km on the pile.'));
 });
 
 it('sends the run page only the activity and detail fields it renders', function (): void {

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Story;
 
-use App\Models\AI\Analysis;
 use App\Models\RunCard;
-use App\Services\AI\AnalysisType;
 use App\Support\Numeric;
 
 class CardPresenter
@@ -44,17 +42,5 @@ class CardPresenter
             'special_move' => $card->special_move,
             'badges' => $card->badges,
         ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function flavorAnalysis(RunCard $card): array
-    {
-        $flavor = Analysis::query()
-            ->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)
-            ->first();
-
-        return Analysis::toPayload($flavor, AnalysisType::CardFlavor, RunCard::class, $card->id);
     }
 }
