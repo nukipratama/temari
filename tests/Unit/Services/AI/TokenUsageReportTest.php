@@ -236,14 +236,14 @@ it('sums per-day cost across deployments in the stacked series', function () use
 });
 
 it('orders the stack by kind spend, heaviest band first, and labels it', function () use ($range): void {
-    seedReportUsage('card_flavor', 10, 5, Carbon::parse('2026-05-10'));
+    seedReportUsage('post_run_speech', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('briefing', 1_000_000, 0, Carbon::parse('2026-05-11'));
 
     [$from, $to] = $range();
     $chart = tokenUsageReport()->dailyCostByKind($from, $to);
 
-    expect(array_column($chart['kinds'], 'kind'))->toBe(['briefing', 'card_flavor'])
-        ->and($chart['kinds'][1]['label'])->toBe('CardFlavor');
+    expect(array_column($chart['kinds'], 'kind'))->toBe(['briefing', 'post_run_speech'])
+        ->and($chart['kinds'][1]['label'])->toBe('PostRunSpeech');
 });
 
 it('leaves a kind that cost nothing out of the stack and its legend', function () use ($range): void {
@@ -268,15 +268,16 @@ it('narrows the stacked series to one athlete when the chart filter names one', 
     expect(tokenUsageReport()->dailyCostByKind($from, $to, $alice->id)['days'][0]['cost'])->toBe(2.50);
 });
 
-it('labels available kinds via AnalysisType, falling back to the raw value', function () use ($range): void {
+it('labels available kinds via AnalysisType, falling back to the raw value for a retired or unknown kind', function () use ($range): void {
+    seedReportUsage('post_run_speech', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('card_flavor', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('totally-unknown-kind', 10, 5, Carbon::parse('2026-05-11'));
 
     [$from, $to] = $range();
     $kinds = collect(tokenUsageReport()->build($from, $to, null)['availableKinds'])->keyBy('value');
 
-    // A known kind resolves to the AnalysisType case name; unknown stays raw.
-    expect(nonNull($kinds->get('card_flavor'))['label'])->toBe('CardFlavor')
+    expect(nonNull($kinds->get('post_run_speech'))['label'])->toBe('PostRunSpeech')
+        ->and(nonNull($kinds->get('card_flavor'))['label'])->toBe('card_flavor')
         ->and(nonNull($kinds->get('totally-unknown-kind'))['label'])->toBe('totally-unknown-kind');
 });
 
