@@ -281,6 +281,56 @@ describe('stickers', () => {
             expect(paces(sticker('eight')).length).toBe(8);
         });
 
+        const monoTexts = (svg: string) =>
+            [
+                ...svg.matchAll(
+                    /<text[^>]*font-family="JetBrains Mono"[^>]*>([^<]*)</g,
+                ),
+            ].map((match) => match[1]);
+
+        const perKm = (svg: string) =>
+            monoTexts(svg).filter((each) => each === '/km');
+
+        it('opens with the run distance and time in mono above the first bar', () => {
+            for (const run of ['easy', 'long', 'eight', 'four'] as const) {
+                const svg = renderSticker(
+                    printFacts(
+                        splitFacts(run, { km: '9.65', time: '50:32' }),
+                        ALL_FACTS,
+                    ),
+                    'splitbars',
+                    'white',
+                );
+                const summary =
+                    /<text x="[^"]+" y="([^"]+)"[^>]*JetBrains Mono[^>]*>9\.65 km · 50:32</.exec(
+                        svg,
+                    );
+                const firstPace =
+                    /<text x="[^"]+" y="([^"]+)" font-family="Fraunces"/.exec(
+                        svg,
+                    );
+
+                expect(summary, run).not.toBeNull();
+                expect(Number(summary?.[1]), run).toBeLessThan(
+                    Number(firstPace?.[1]),
+                );
+            }
+        });
+
+        it('marks every pace figure /km, in splits mode, reps mode and two columns', () => {
+            for (const run of ['easy', 'long', 'eight', 'four'] as const) {
+                const svg = sticker(run);
+
+                expect(perKm(svg), run).toHaveLength(paces(svg).length);
+            }
+        });
+
+        it('draws no rect', () => {
+            for (const run of ['easy', 'long', 'eight', 'four'] as const) {
+                expect(sticker(run)).not.toContain('<rect');
+            }
+        });
+
         it('sets every glyph in one ink, with nothing behind them', () => {
             for (const ink of STICKER_INKS) {
                 const svg = sticker('eight', ink);

@@ -178,7 +178,11 @@ function caret(cx: number, tip: number, size: number, ink: string): string {
     );
 }
 
-const SPLIT_TOP = 100;
+const SPLIT_TOP = 170;
+const SUMMARY_BASELINE = 110;
+const SUMMARY_SIZE = 36;
+const UNIT = '/km';
+const UNIT_FONT: Font = { weight: 500 };
 const SPLIT_FOOT = 160;
 const REST_STEP = 26;
 
@@ -243,13 +247,28 @@ function splitBars(f: PrintFacts, ink: string): string {
     const rowH = step * fit;
     const figure = (many || columns.length > 1 ? 58 : 68) * fit;
     const barH = rowH * 0.62;
+    const unitSize = figure * 0.4;
+    const unitGap = figure * 0.1;
+    const unitWidth = unitGap + measure(UNIT, unitSize, UNIT_FONT);
     const room =
         Math.max(
             0,
             ...rows.map((row) => measure(rowPace(row), figure, FIGURE)),
-        ) + 30;
+        ) +
+        unitWidth +
+        30;
     let bottom = SPLIT_TOP;
-    let svg = '';
+    let svg = text(
+        `${f.km} km · ${f.time}`,
+        CENTRE,
+        SUMMARY_BASELINE,
+        SUMMARY_SIZE,
+        ink,
+        {
+            ...LABEL,
+            anchor: 'middle',
+        },
+    );
 
     for (const { left, width, gutter, items } of columns) {
         const maxLen = width - gutter - room - 40;
@@ -280,17 +299,20 @@ function splitBars(f: PrintFacts, ink: string): string {
                 tracking: 2,
             });
             const pace = rowPace(item);
+            const baseline = y + h / 2 + figure * 0.34;
+            const paceWidth = measure(pace, figure, FIGURE);
+            svg += text(pace, x0 + len + 20, baseline, figure, ink, FIGURE);
             svg += text(
-                pace,
-                x0 + len + 20,
-                y + h / 2 + figure * 0.34,
-                figure,
+                UNIT,
+                x0 + len + 20 + paceWidth + unitGap,
+                baseline,
+                unitSize,
                 ink,
-                FIGURE,
+                UNIT_FONT,
             );
             if (item.fastest) {
                 svg += caret(
-                    x0 + len + 20 + measure(pace, figure, FIGURE) + 34,
+                    x0 + len + 20 + paceWidth + unitWidth + 34,
                     y + h / 2 + 12 * fit,
                     12 * fit,
                     ink,
