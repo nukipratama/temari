@@ -77,16 +77,6 @@ const runCard: NonNullable<Parameters<typeof RunsShow>[0]['card']> = {
     badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
-    flavor_analysis: {
-        id: 2,
-        status: 'done',
-        content: 'Strong breathing all the way to the end.',
-        title: null,
-        type: 'card_flavor',
-        subject_type: String.raw`App\Models\RunCard`,
-        subject_id: 1,
-        discriminator: null,
-    },
     public_share_url: '/activities/255',
 };
 

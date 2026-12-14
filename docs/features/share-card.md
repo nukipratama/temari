@@ -146,8 +146,8 @@ flavor text, which is written about the card (rarity, special move) rather than 
 alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
 ([RunController](../../app/Http/Controllers/RunController.php) `cardPayload()`), null until the
 speech is generated, and the chip is hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
-in size until it sets in three rows. The share sheet's caption is still the card flavor text
-(`flavor_analysis`, read as `quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)).
+in size until it sets in three rows. The share sheet's text caption is the same line
+(`quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)), so the image and its caption agree.
 
 ## The lockup
 

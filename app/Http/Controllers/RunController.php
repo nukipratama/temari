@@ -217,7 +217,6 @@ class RunController extends Controller
 
         return [
             ...$cards->base($card),
-            'flavor_analysis' => $cards->flavorAnalysis($card),
             'facts' => CardFacts::from($card, $speech?->headline())->toArray(),
             'edition' => $cards->edition($card, $user->id),
             'public_share_url' => route('activities.show', ['activity' => $card->activity_id]),

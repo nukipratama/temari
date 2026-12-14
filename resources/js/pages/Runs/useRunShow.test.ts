@@ -38,16 +38,6 @@ const runCard: RunCardDetail = {
     badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
-    flavor_analysis: {
-        id: 2,
-        status: 'done',
-        content: 'Breathing strong to the end.',
-        title: null,
-        type: 'card_flavor',
-        subject_type: String.raw`App\Models\RunCard`,
-        subject_id: 1,
-        discriminator: null,
-    },
     public_share_url: '/activities/255',
 };
 
@@ -162,6 +152,22 @@ describe('useRunShow', () => {
             shareUrl: '/activities/255',
         });
         expect(withCard.current.shareData?.facts?.km).toBe('5.28');
+
+        const { result: withLine } = renderHook(() =>
+            useRunShow(
+                hookProps({
+                    card: {
+                        ...runCard,
+                        facts: makeCardFacts({
+                            flavor: 'easy effort, with the heart staying honest about it.',
+                        }),
+                    },
+                }),
+            ),
+        );
+        expect(withLine.current.shareData?.quote).toBe(
+            'easy effort, with the heart staying honest about it.',
+        );
 
         const { result: withoutCard } = renderHook(() =>
             useRunShow(hookProps({ card: null })),

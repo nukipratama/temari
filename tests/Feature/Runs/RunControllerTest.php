@@ -53,7 +53,7 @@ it('shows a single run detail with Temari speech + run card', function (): void 
             ->where('detail.name', 'Morning Run')
             ->where('storyLine.speech', 'A solid run, iron lungs on show.')
             ->where('card.special_move', 'Paru-paru Baja')
-            ->has('card.flavor_analysis')
+            ->missing('card.flavor_analysis')
             ->where('card.edition', ['index' => 1, 'total' => 1])
             ->where('card.public_share_url', route('activities.show', ['activity' => $card->activity_id])));
 });
