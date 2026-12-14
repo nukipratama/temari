@@ -114,7 +114,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Six sh
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
 | One-liner | The run's one-liner alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
-| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`); then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a small mono `/km`, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, and more than ten reps sit in two columns |
+| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`), led by the session (`6 × 800 m`) when every rep is the same length; then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a mono `/km`, a rep row labelled by its length (`400 m`, `1.2 km`) instead of its number when the reps differ, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, and more than ten reps sit in two columns |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.

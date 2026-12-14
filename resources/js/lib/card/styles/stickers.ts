@@ -5,8 +5,10 @@ import { STICKER_INK_HEX } from '@/lib/card/palette';
 import {
     isQuiet,
     isWrapped,
+    formatLength,
     printedRows,
     rowPace,
+    sessionName,
     strengthOf,
     type PrintedRow,
 } from '@/lib/card/splits';
@@ -180,7 +182,7 @@ function caret(cx: number, tip: number, size: number, ink: string): string {
 
 const SPLIT_TOP = 170;
 const SUMMARY_BASELINE = 110;
-const SUMMARY_SIZE = 36;
+const SUMMARY_SIZE = 40;
 const UNIT = '/km';
 const UNIT_FONT: Font = { weight: 500 };
 const SPLIT_FOOT = 160;
@@ -232,6 +234,12 @@ function splitBars(f: PrintFacts, ink: string): string {
     );
     const top = Math.max(0, ...firm.map((row) => row.metres / row.seconds));
     const columns = splitColumns(rows, splits);
+    const session = sessionName(splits);
+    const lengthLabels = splits.mode === 'reps' && session === null;
+    const labelOf = (row: PrintedRow) =>
+        lengthLabels && row.kind === 'rep'
+            ? formatLength(row.metres)
+            : row.label;
 
     const many = rows.length / columns.length > 9;
     const step = many ? 66 : 80;
@@ -247,7 +255,7 @@ function splitBars(f: PrintFacts, ink: string): string {
     const rowH = step * fit;
     const figure = (many || columns.length > 1 ? 58 : 68) * fit;
     const barH = rowH * 0.62;
-    const unitSize = figure * 0.4;
+    const unitSize = figure * 0.55;
     const unitGap = figure * 0.1;
     const unitWidth = unitGap + measure(UNIT, unitSize, UNIT_FONT);
     const room =
@@ -258,8 +266,17 @@ function splitBars(f: PrintFacts, ink: string): string {
         unitWidth +
         30;
     let bottom = SPLIT_TOP;
+    const labelWidth =
+        Math.max(
+            0,
+            ...rows.map((row) =>
+                measure(labelOf(row), 30 * fit, { weight: 500, tracking: 2 }),
+            ),
+        ) + 20;
     let svg = text(
-        `${f.km} km · ${f.time}`,
+        [session, `${f.km} km`, f.time]
+            .filter((part) => part !== null)
+            .join(' · '),
         CENTRE,
         SUMMARY_BASELINE,
         SUMMARY_SIZE,
@@ -270,7 +287,8 @@ function splitBars(f: PrintFacts, ink: string): string {
         },
     );
 
-    for (const { left, width, gutter, items } of columns) {
+    for (const { left, width, items, ...column } of columns) {
+        const gutter = Math.max(column.gutter, labelWidth);
         const maxLen = width - gutter - room - 40;
         const x0 = left + gutter;
         let y = SPLIT_TOP;
@@ -294,10 +312,17 @@ function splitBars(f: PrintFacts, ink: string): string {
                       strokeWidth: 6,
                   })
                 : path(box(x0, y, len, h), { fill: ink });
-            svg += text(item.label, left, y + h / 2 + 11 * fit, 30 * fit, ink, {
-                weight: 500,
-                tracking: 2,
-            });
+            svg += text(
+                labelOf(item),
+                left,
+                y + h / 2 + 11 * fit,
+                30 * fit,
+                ink,
+                {
+                    weight: 500,
+                    tracking: 2,
+                },
+            );
             const pace = rowPace(item);
             const baseline = y + h / 2 + figure * 0.34;
             const paceWidth = measure(pace, figure, FIGURE);

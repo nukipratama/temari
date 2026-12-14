@@ -291,6 +291,26 @@ describe('stickers', () => {
         const perKm = (svg: string) =>
             monoTexts(svg).filter((each) => each === '/km');
 
+        const summaryOf = (
+            run: Parameters<typeof splitFacts>[0],
+            km: string,
+            time: string,
+        ) =>
+            monoTexts(
+                renderSticker(
+                    printFacts(splitFacts(run, { km, time }), ALL_FACTS),
+                    'splitbars',
+                    'white',
+                ),
+            )[0];
+
+        const labels = (svg: string) =>
+            [
+                ...svg.matchAll(
+                    /<text[^>]*font-family="JetBrains Mono"[^>]*letter-spacing="2"[^>]*>([^<]*)</g,
+                ),
+            ].map((match) => match[1]);
+
         it('opens with the run distance and time in mono above the first bar', () => {
             for (const run of ['easy', 'long', 'eight', 'four'] as const) {
                 const svg = renderSticker(
@@ -302,7 +322,7 @@ describe('stickers', () => {
                     'white',
                 );
                 const summary =
-                    /<text x="[^"]+" y="([^"]+)"[^>]*JetBrains Mono[^>]*>9\.65 km · 50:32</.exec(
+                    /<text x="[^"]+" y="([^"]+)"[^>]*JetBrains Mono[^>]*>(?:\d+ × \d+ m · )?9\.65 km · 50:32</.exec(
                         svg,
                     );
                 const firstPace =
@@ -317,8 +337,74 @@ describe('stickers', () => {
             }
         });
 
+        it('names the session first when every rep is the same length', () => {
+            expect(summaryOf('eight', '9.65', '50:32')).toBe(
+                '6 × 800 m · 9.65 km · 50:32',
+            );
+            expect(summaryOf('four', '10.50', '55:27')).toBe(
+                '12 × 400 m · 10.50 km · 55:27',
+            );
+            expect(summaryOf('easy', '6.40', '39:29')).toBe('6.40 km · 39:29');
+        });
+
+        it('drops the session and labels each rep by its length when the reps differ', () => {
+            const svg = sticker('pyramid');
+
+            expect(summaryOf('pyramid', '7.20', '47:24')).toBe(
+                '7.20 km · 47:24',
+            );
+            expect(labels(svg)).toEqual([
+                'WU',
+                '400 m',
+                '800 m',
+                '1.2 km',
+                '800 m',
+                '400 m',
+                'CD',
+            ]);
+            expect(labels(sticker('eight'))).toEqual([
+                'WU',
+                '1',
+                '2',
+                '3',
+                '4',
+                '5',
+                '6',
+                'CD',
+            ]);
+        });
+
+        it('sets the /km unit at 0.55 of the pace figure and the summary above 36', () => {
+            for (const run of ['easy', 'eight', 'four', 'pyramid'] as const) {
+                const svg = sticker(run);
+                const sizes = (pattern: RegExp) =>
+                    [...svg.matchAll(pattern)].map((match) => Number(match[1]));
+                const units = sizes(
+                    /font-family="JetBrains Mono" font-size="([^"]+)"[^>]*>\/km</g,
+                );
+                const figures = sizes(
+                    /font-family="Fraunces" font-size="([^"]+)"/g,
+                );
+                const summary = sizes(
+                    /font-family="JetBrains Mono" font-size="([^"]+)"/g,
+                )[0];
+
+                expect(units, run).toHaveLength(figures.length);
+                units.forEach((unit, i) => {
+                    expect(unit / (figures[i] ?? 1), run).toBeCloseTo(0.55, 2);
+                });
+                expect(summary, run).toBeGreaterThan(36);
+            }
+        });
+
         it('marks every pace figure /km, in splits mode, reps mode and two columns', () => {
-            for (const run of ['easy', 'long', 'eight', 'four'] as const) {
+            for (const run of [
+                'easy',
+                'long',
+                'eight',
+                'four',
+                'pyramid',
+            ] as const) {
                 const svg = sticker(run);
 
                 expect(perKm(svg), run).toHaveLength(paces(svg).length);
@@ -326,7 +412,13 @@ describe('stickers', () => {
         });
 
         it('draws no rect', () => {
-            for (const run of ['easy', 'long', 'eight', 'four'] as const) {
+            for (const run of [
+                'easy',
+                'long',
+                'eight',
+                'four',
+                'pyramid',
+            ] as const) {
                 expect(sticker(run)).not.toContain('<rect');
             }
         });

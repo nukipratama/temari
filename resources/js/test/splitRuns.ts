@@ -65,7 +65,7 @@ function session(
 
 /** The four runs the splits layout was picked on: an easy 6.4, a 21.1 long run, 6×800 and 12×400. */
 export const SPLIT_RUNS: Record<
-    'easy' | 'long' | 'eight' | 'four',
+    'easy' | 'long' | 'eight' | 'four' | 'pyramid',
     SplitsPayload
 > = {
     easy: {
@@ -101,6 +101,22 @@ export const SPLIT_RUNS: Record<
             [200, 90],
             [1500, 362],
         ),
+    },
+    pyramid: {
+        mode: 'reps',
+        segments: [
+            { kind: 'warmup', metres: 2000, seconds: 710 },
+            { kind: 'rep', metres: 400, seconds: 92 },
+            { kind: 'recovery', metres: 200, seconds: 90 },
+            { kind: 'rep', metres: 800, seconds: 190 },
+            { kind: 'recovery', metres: 200, seconds: 90 },
+            { kind: 'rep', metres: 1200, seconds: 292 },
+            { kind: 'recovery', metres: 200, seconds: 90 },
+            { kind: 'rep', metres: 800, seconds: 191 },
+            { kind: 'recovery', metres: 200, seconds: 90 },
+            { kind: 'rep', metres: 400, seconds: 90 },
+            { kind: 'cooldown', metres: 1500, seconds: 540 },
+        ],
     },
 };
 
