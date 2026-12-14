@@ -86,6 +86,17 @@ it('finds each block as its own stretch in the stream, in the order they were ru
         ->and((int) round($blocks[1]['seconds'] / $blocks[1]['km']))->toBe(350);
 });
 
+it('says where each stretch found in the stream began, in seconds and metres', function (): void {
+    $stream = paceStream([[600, 430], [600, 330], [120, 700], [600, 350], [900, 430]]);
+
+    $blocks = nonNull(WorkBlocks::fromStream($stream, [600, 600]));
+
+    expect($blocks[0]['start_sec'])->toBe(600.0)
+        ->and(round($blocks[0]['start_m']))->toBe(round(600 * 1000 / 430))
+        ->and($blocks[1]['start_sec'])->toBe(1320.0)
+        ->and(round($blocks[1]['start_m']))->toBe(round(600 * 1000 / 430 + 600 * 1000 / 330 + 120 * 1000 / 700));
+});
+
 it('measures a block at its exact length, not a shorter window', function (): void {
     $stream = paceStream([[600, 430], [300, 320], [600, 360], [600, 430]]);
 

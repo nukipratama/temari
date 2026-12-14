@@ -676,3 +676,101 @@ it('finds reps in the raw stream when no laps mark them, averaging only the stre
         ->and($short['verdict'])->toBe(IntentVerdict::Missed)
         ->and($short['evidence'])->toMatchArray(['reps_at_pace' => 2, 'rep_pace_sec' => 280]);
 });
+
+/**
+ * @param  array<string, int|float|string>  $evidence
+ * @return array<string, int|float|string>
+ */
+function verdictFields(array $evidence): array
+{
+    return array_diff_key($evidence, ['stream_spans' => 0, 'stream_activity_id' => 0]);
+}
+
+it('keeps every verdict field of a stream-found tempo day exactly as it was', function (): void {
+    $run = judgeRun(8.0, 2880)->forceFill(['activity_id' => 7]);
+    $stream = judgeStream([[600, 400], [600, 300], [180, 450], [600, 305], [900, 400]]);
+
+    $reading = SessionIntentJudge::judge(SessionType::Tempo, tempoBlocksDay(blocks: 2), JUDGE_PACES, [$run], streams: [7 => $stream]);
+
+    expect($reading['verdict'])->toBe(IntentVerdict::Hit)
+        ->and(verdictFields($reading['evidence']))->toBe([
+            'block_minutes' => 20.0,
+            'target_pace_sec' => 310,
+            'tolerance_sec' => 10,
+            'blocks_prescribed' => 2,
+            'blocks_at_pace' => 2,
+            'block_paces' => '300,305',
+            'block_targets' => '310,310',
+            'block_pace_sec' => 302,
+            'block_source' => 'stream',
+            'basis' => 'pace',
+            'control' => 'controlled',
+            'stimulus_family' => 'tempo',
+            'stimulus_source' => 'window',
+            'stimulus_minutes' => 20.0,
+        ]);
+});
+
+it('keeps every verdict field of a stream-found interval day exactly as it was, hit or missed', function (): void {
+    $run = judgeRun(6.0, 2520)->forceFill(['activity_id' => 7]);
+    $rep = [[180, 280], [120, 450]];
+    $all = judgeStream([[720, 400], ...$rep, ...$rep, ...$rep, ...$rep, [600, 400]]);
+    $half = judgeStream([[720, 400], ...$rep, ...$rep, [180, 400], [120, 450], [180, 400], [120, 450], [600, 400]]);
+
+    $done = SessionIntentJudge::judge(SessionType::Interval, intervalDay(), JUDGE_PACES, [$run], streams: [7 => $all]);
+    $short = SessionIntentJudge::judge(SessionType::Interval, intervalDay(), JUDGE_PACES, [$run], streams: [7 => $half]);
+
+    $prescribed = ['reps_prescribed' => 4, 'reps_needed' => 3, 'rep_minutes' => 3.0, 'target_pace_sec' => 285, 'tolerance_sec' => 10];
+    expect($done['verdict'])->toBe(IntentVerdict::Hit)
+        ->and(verdictFields($done['evidence']))->toBe($prescribed + [
+            'reps_at_pace' => 4,
+            'rep_pace_sec' => 280,
+            'basis' => 'window',
+            'control' => 'controlled',
+            'stimulus_family' => 'interval',
+            'stimulus_source' => 'window',
+            'stimulus_minutes' => 12.0,
+        ])
+        ->and($short['verdict'])->toBe(IntentVerdict::Missed)
+        ->and(verdictFields($short['evidence']))->toBe($prescribed + [
+            'reps_at_pace' => 2,
+            'rep_pace_sec' => 280,
+            'basis' => 'pace',
+            'stimulus_family' => 'easy',
+            'stimulus_source' => 'window',
+        ]);
+});
+
+it('stores where each stream-found tempo block ran, in seconds and metres from the start', function (): void {
+    $run = judgeRun(8.0, 2880)->forceFill(['activity_id' => 7]);
+    $stream = judgeStream([[600, 400], [600, 300], [180, 450], [600, 305], [900, 400]]);
+
+    $reading = SessionIntentJudge::judge(SessionType::Tempo, tempoBlocksDay(blocks: 2), JUDGE_PACES, [$run], streams: [7 => $stream]);
+
+    expect($reading['evidence'])->toMatchArray([
+        'stream_spans' => '600:1200:1500:3500,1380:1980:3900:5867',
+        'stream_activity_id' => 7,
+    ]);
+});
+
+it('stores where each stream-found rep ran, whether or not the day hit', function (): void {
+    $run = judgeRun(6.0, 2520)->forceFill(['activity_id' => 7]);
+    $rep = [[180, 280], [120, 450]];
+    $all = judgeStream([[720, 400], ...$rep, ...$rep, ...$rep, ...$rep, [600, 400]]);
+
+    $done = SessionIntentJudge::judge(SessionType::Interval, intervalDay(), JUDGE_PACES, [$run], streams: [7 => $all]);
+
+    expect($done['evidence'])->toMatchArray([
+        'stream_spans' => '720:900:1800:2443,1020:1200:2710:3352,1320:1500:3619:4262,1620:1800:4529:5171',
+        'stream_activity_id' => 7,
+    ]);
+});
+
+it('stores no stream spans for blocks read off the laps', function (): void {
+    $run = twoBlockLapRun([[1000, 280], [1000, 285]], [[1000, 300], [1000, 305]]);
+
+    $reading = SessionIntentJudge::judge(SessionType::Tempo, tempoBlocksDay(blocks: 2), JUDGE_PACES, [$run]);
+
+    expect($reading['evidence'])->not->toHaveKey('stream_spans')
+        ->and($reading['evidence'])->not->toHaveKey('stream_activity_id');
+});
