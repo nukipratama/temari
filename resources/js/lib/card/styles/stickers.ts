@@ -4,9 +4,11 @@ import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 import { STICKER_INK_HEX } from '@/lib/card/palette';
 import {
     isQuiet,
-    isWrapped,
     printedRows,
     rowPace,
+    rowSize,
+    sessionName,
+    stickerColumns,
     strengthOf,
     type PrintedRow,
 } from '@/lib/card/splits';
@@ -178,7 +180,11 @@ function caret(cx: number, tip: number, size: number, ink: string): string {
     );
 }
 
-const SPLIT_TOP = 100;
+const SPLIT_TOP = 170;
+const SUMMARY_BASELINE = 110;
+const SUMMARY_SIZE = 40;
+const UNIT = '/km';
+const UNIT_FONT: Font = { weight: 500 };
 const SPLIT_FOOT = 160;
 const REST_STEP = 26;
 
@@ -189,16 +195,16 @@ interface SplitColumn {
     items: Array<PrintedRow | 'rest'>;
 }
 
-/** The rows in one column, or above ten reps in two side by side, each with a tick after any rep a recovery follows. */
+/** The rows in one column, two above ten reps, three above twenty, side by side, each with a tick after any rep a recovery follows. */
 function splitColumns(
     rows: PrintedRow[],
     splits: SplitsPayload,
 ): SplitColumn[] {
-    const wrapped = isWrapped(splits);
-    const perColumn = wrapped ? Math.ceil(rows.length / 2) : rows.length;
-    const groups = wrapped
-        ? [rows.slice(0, perColumn), rows.slice(perColumn)]
-        : [rows];
+    const count = stickerColumns(splits);
+    const perColumn = Math.ceil(rows.length / count);
+    const groups = Array.from({ length: count }, (_, c) =>
+        rows.slice(c * perColumn, (c + 1) * perColumn),
+    );
 
     return groups.map((group, c) => {
         const items: Array<PrintedRow | 'rest'> = [];
@@ -212,9 +218,11 @@ function splitColumns(
             }
         });
 
-        return wrapped
-            ? { left: 40 + c * 580, width: 540, gutter: 70, items }
-            : { left: 120, width: 1000, gutter: 130, items };
+        return count === 3
+            ? { left: 12 + c * 392, width: 380, gutter: 60, items }
+            : count === 2
+              ? { left: 40 + c * 580, width: 540, gutter: 70, items }
+              : { left: 120, width: 1000, gutter: 130, items };
     });
 }
 
@@ -228,8 +236,12 @@ function splitBars(f: PrintFacts, ink: string): string {
     );
     const top = Math.max(0, ...firm.map((row) => row.metres / row.seconds));
     const columns = splitColumns(rows, splits);
+    const session = sessionName(splits);
+    const lengthLabels = splits.mode === 'reps' && session === null;
+    const labelOf = (row: PrintedRow) =>
+        lengthLabels && row.kind === 'rep' ? rowSize(row) : row.label;
 
-    const many = rows.length / columns.length > 9;
+    const many = columns.length === 3 || rows.length / columns.length > 9;
     const step = many ? 66 : 80;
     const natural = Math.max(
         ...columns.map(({ items }) =>
@@ -241,18 +253,45 @@ function splitBars(f: PrintFacts, ink: string): string {
     );
     const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
     const rowH = step * fit;
-    const figure = (many || columns.length > 1 ? 58 : 68) * fit;
+    const figure =
+        (columns.length === 3 ? 42 : many || columns.length > 1 ? 58 : 68) *
+        fit;
     const barH = rowH * 0.62;
+    const unitSize = figure * 0.55;
+    const unitGap = figure * 0.1;
+    const unitWidth = unitGap + measure(UNIT, unitSize, UNIT_FONT);
     const room =
         Math.max(
             0,
             ...rows.map((row) => measure(rowPace(row), figure, FIGURE)),
-        ) + 30;
+        ) +
+        unitWidth +
+        30;
     let bottom = SPLIT_TOP;
-    let svg = '';
+    const labelWidth =
+        Math.max(
+            0,
+            ...rows.map((row) =>
+                measure(labelOf(row), 30 * fit, { weight: 500, tracking: 2 }),
+            ),
+        ) + 20;
+    let svg = text(
+        [session, `${f.km} km`, f.time]
+            .filter((part) => part !== null)
+            .join(' · '),
+        CENTRE,
+        SUMMARY_BASELINE,
+        SUMMARY_SIZE,
+        ink,
+        {
+            ...LABEL,
+            anchor: 'middle',
+        },
+    );
 
-    for (const { left, width, gutter, items } of columns) {
-        const maxLen = width - gutter - room - 40;
+    for (const { left, width, items, ...column } of columns) {
+        const gutter = Math.max(column.gutter, labelWidth);
+        const maxLen = width - gutter - room - (columns.length === 3 ? 26 : 40);
         const x0 = left + gutter;
         let y = SPLIT_TOP;
         for (const item of items) {
@@ -275,22 +314,32 @@ function splitBars(f: PrintFacts, ink: string): string {
                       strokeWidth: 6,
                   })
                 : path(box(x0, y, len, h), { fill: ink });
-            svg += text(item.label, left, y + h / 2 + 11 * fit, 30 * fit, ink, {
-                weight: 500,
-                tracking: 2,
-            });
-            const pace = rowPace(item);
             svg += text(
-                pace,
-                x0 + len + 20,
-                y + h / 2 + figure * 0.34,
-                figure,
+                labelOf(item),
+                left,
+                y + h / 2 + 11 * fit,
+                30 * fit,
                 ink,
-                FIGURE,
+                {
+                    weight: 500,
+                    tracking: 2,
+                },
+            );
+            const pace = rowPace(item);
+            const baseline = y + h / 2 + figure * 0.34;
+            const paceWidth = measure(pace, figure, FIGURE);
+            svg += text(pace, x0 + len + 20, baseline, figure, ink, FIGURE);
+            svg += text(
+                UNIT,
+                x0 + len + 20 + paceWidth + unitGap,
+                baseline,
+                unitSize,
+                ink,
+                UNIT_FONT,
             );
             if (item.fastest) {
                 svg += caret(
-                    x0 + len + 20 + measure(pace, figure, FIGURE) + 34,
+                    x0 + len + 20 + paceWidth + unitWidth + 34,
                     y + h / 2 + 12 * fit,
                     12 * fit,
                     ink,

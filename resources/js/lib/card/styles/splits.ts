@@ -4,11 +4,11 @@ import { CREAM, HORIZON, INK_ON_SKY, SKY_DEEP } from '@/lib/card/palette';
 import {
     averageStrength,
     bars,
-    formatLength,
     isQuiet,
     isWrapped,
     printedRows,
     rowPace,
+    rowSize,
     rowText,
     sessionName,
     type Bar,
@@ -334,9 +334,11 @@ function repList(
     const fields = [
         { head: 'REP', x: 0, value: (row: PrintedRow) => row.label },
         {
-            head: 'LENGTH',
+            head: rows.some((row) => row.kind === 'rep' && row.by === 'time')
+                ? 'TIME'
+                : 'LENGTH',
             x: colWidth * 0.16,
-            value: (row: PrintedRow) => formatLength(row.metres),
+            value: rowSize,
         },
         {
             head: 'PACE',

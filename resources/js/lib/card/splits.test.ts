@@ -6,6 +6,7 @@ import {
     averageStrength,
     bars,
     chunkKm,
+    formatDuration,
     formatLength,
     isWrapped,
     MIN_STRENGTH,
@@ -13,6 +14,7 @@ import {
     RECOVERY_STRENGTH,
     rowText,
     sessionName,
+    stickerColumns,
     strengthOf,
 } from '@/lib/card/splits';
 import { SPLIT_RUNS } from '@/test/splitRuns';
@@ -215,6 +217,29 @@ describe('splits maths', () => {
             }),
         ).toBeNull();
         expect(sessionName({ mode: 'reps', segments: [] })).toBeNull();
+    });
+
+    it('names a timed session by its rep time, and drops the count when the times differ', () => {
+        expect(sessionName(SPLIT_RUNS.timed)).toBe('4 × 4 min');
+        expect(sessionName(SPLIT_RUNS.timePyramid)).toBeNull();
+        expect(formatDuration(241)).toBe('4 min');
+        expect(formatDuration(88)).toBe('90 s');
+        expect(formatDuration(30)).toBe('30 s');
+        expect(formatDuration(45)).toBe('45 s');
+        expect(formatDuration(77)).toBe('77 s');
+        expect(formatDuration(115)).toBe('115 s');
+        expect(formatDuration(150)).toBe('2:30');
+        expect(formatDuration(197)).toBe('3:17');
+        expect(rowText(printedRows(SPLIT_RUNS.timed)[1]!)).toBe(
+            '4 min · 3:52/km',
+        );
+    });
+
+    it('sets a sticker in three columns above twenty reps', () => {
+        expect(stickerColumns(SPLIT_RUNS.eight)).toBe(1);
+        expect(stickerColumns(SPLIT_RUNS.four)).toBe(2);
+        expect(stickerColumns(SPLIT_RUNS.many)).toBe(3);
+        expect(stickerColumns(SPLIT_RUNS.long)).toBe(1);
     });
 
     it('rounds a rep length to the nearest 100 m within 5% of it, and prints whole metres otherwise', () => {

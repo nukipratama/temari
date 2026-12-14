@@ -30,10 +30,16 @@ final readonly class CardFacts
 {
     private const float SPLITS_MIN_DISTANCE_M = 3_000;
 
+    private const int TIMED_REP_STEP_SEC = 30;
+
+    private const int TIMED_REP_TOLERANCE_SEC = 3;
+
+    private const float ROUND_REP_LENGTH_SHARE = 0.02;
+
     /**
      * @param  list<string>  $badges  emoji-stripped display names
      * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
-     * @param  array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
+     * @param  array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
      */
     public function __construct(
         public RunForm $form,
@@ -282,7 +288,7 @@ final readonly class CardFacts
      * The reps the laps show by the run page's own interval check, else the
      * blocks the day's judge found in this run's stream, else every km.
      *
-     * @return array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}
+     * @return array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}
      */
     private static function splits(?ActivityDetail $detail, int $userId): array
     {
@@ -290,7 +296,26 @@ final readonly class CardFacts
 
         return $segments === null
             ? ['mode' => 'splits', 'segments' => self::kmSplits($detail)]
-            : ['mode' => 'reps', 'segments' => $segments];
+            : ['mode' => 'reps', 'by' => self::repsBy($segments), 'segments' => $segments];
+    }
+
+    /**
+     * `time` when every rep runs within a few seconds of a whole or half minute and the lengths
+     * are not all round 100 m; `distance` otherwise, so an ambiguous set reads as distance.
+     *
+     * @param  list<array{kind: string, metres: int, seconds: int}>  $segments
+     */
+    private static function repsBy(array $segments): string
+    {
+        $reps = array_filter($segments, static fn (array $segment): bool => $segment['kind'] === 'rep');
+        $timed = array_all($reps, static fn (array $rep): bool => abs($rep['seconds'] - self::TIMED_REP_STEP_SEC * round($rep['seconds'] / self::TIMED_REP_STEP_SEC)) <= self::TIMED_REP_TOLERANCE_SEC);
+        $roundLengths = array_all($reps, static function (array $rep): bool {
+            $nearest = round($rep['metres'] / 100) * 100;
+
+            return $nearest > 0 && abs($rep['metres'] - $nearest) <= $nearest * self::ROUND_REP_LENGTH_SHARE;
+        });
+
+        return $timed && ! $roundLengths ? 'time' : 'distance';
     }
 
     /**

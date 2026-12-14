@@ -267,6 +267,7 @@ it('charts the reps the run page reads off the laps, with the laps around them a
 
     expect($facts->splits)->toBe([
         'mode' => 'reps',
+        'by' => 'distance',
         'segments' => [
             ['kind' => 'warmup', 'metres' => 2000, 'seconds' => 710],
             ['kind' => 'rep', 'metres' => 800, 'seconds' => 197],
@@ -300,6 +301,7 @@ it('charts the blocks the judge found in the stream for this run, split around t
 
     expect($facts->splits)->toBe([
         'mode' => 'reps',
+        'by' => 'distance',
         'segments' => [
             ['kind' => 'warmup', 'metres' => 1500, 'seconds' => 600],
             ['kind' => 'rep', 'metres' => 2000, 'seconds' => 600],
@@ -326,4 +328,38 @@ it('reads reps off the laps before any stream blocks the judge stored', function
     $facts = factsFor(['distance' => 6_700.0, 'stream_summary' => lapSummary(LAP_SESSION)], userId: $user->id);
 
     expect(array_column($facts->splits['segments'] ?? [], 'kind'))->toBe(['warmup', 'rep', 'recovery', 'rep', 'recovery', 'rep', 'cooldown']);
+});
+
+it('reads reps whose laps run a whole or half minute, over lengths that are no round 100 m, as time-based', function (): void {
+    $facts = factsFor(['distance' => 6_000.0, 'stream_summary' => lapSummary([[2000, 710], [1070, 240], [400, 180], [1050, 242], [400, 180], [1090, 238], [1500, 550]])]);
+
+    expect($facts->splits['mode'] ?? null)->toBe('reps')
+        ->and($facts->splits['by'] ?? null)->toBe('time');
+});
+
+it('reads reps over round 100 m lengths as distance-based even when their laps run round minutes', function (): void {
+    $facts = factsFor(['distance' => 6_000.0, 'stream_summary' => lapSummary([[2000, 710], [400, 90], [200, 90], [400, 91], [200, 90], [400, 89], [1500, 550]])]);
+
+    expect($facts->splits['by'] ?? null)->toBe('distance');
+});
+
+it('defaults reps that fit neither reading to distance-based', function (): void {
+    $facts = factsFor(['distance' => 6_000.0, 'stream_summary' => lapSummary([[2000, 710], [877, 197], [400, 150], [861, 196], [400, 150], [869, 193], [1500, 550]])]);
+
+    expect($facts->splits['by'] ?? null)->toBe('distance');
+});
+
+it('reads stream blocks by the same rule, a run of round-minute blocks over odd lengths being time-based', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['stream_spans' => '600:840:1500:2570,1020:1260:2970:4010', 'stream_activity_id' => 1]);
+
+    $facts = factsFor(['distance' => 6_000.0, 'elapsed_time' => 1_800, 'stream_summary' => splitsSummary(array_fill(0, 6, 300))], userId: $user->id);
+
+    expect($facts->splits['by'] ?? null)->toBe('time');
+});
+
+it('ships no basis for a run charted by its km', function (): void {
+    $facts = factsFor(['distance' => 9_000.0, 'stream_summary' => splitsSummary(array_fill(0, 9, 330))]);
+
+    expect($facts->splits)->not->toHaveKey('by');
 });

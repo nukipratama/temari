@@ -36,6 +36,7 @@ export interface PrintedRow {
     from: number;
     to: number;
     fastest: boolean;
+    by: 'time' | 'distance';
 }
 
 export function paceOf(metres: number, seconds: number): number {
@@ -54,6 +55,21 @@ export function formatLength(metres: number): string {
             : Math.round(metres);
 
     return `${shown} m`;
+}
+
+/** Within this many seconds of a whole or half minute, a rep's time prints as that figure. */
+export const ROUND_TIME_TOLERANCE_SEC = 3;
+
+export function formatDuration(seconds: number): string {
+    const nearest = Math.round(seconds / 30) * 30;
+    const snapped =
+        nearest > 0 && Math.abs(seconds - nearest) <= ROUND_TIME_TOLERANCE_SEC
+            ? nearest
+            : Math.round(seconds);
+    if (snapped < 120) return `${snapped} s`;
+    if (snapped % 60 === 0) return `${snapped / 60} min`;
+
+    return `${Math.floor(snapped / 60)}:${String(snapped % 60).padStart(2, '0')}`;
 }
 
 export function isQuiet(kind: SplitKind | 'chunk'): boolean {
@@ -145,6 +161,19 @@ export function isWrapped(splits: SplitsPayload): boolean {
     return splits.mode === 'reps' && repCount(splits) > MAX_PRINTED;
 }
 
+export const MAX_TWO_COLUMNS = 20;
+
+/** The columns a sticker sets its rows in: one, two above ten reps, three above twenty. */
+export function stickerColumns(splits: SplitsPayload): 1 | 2 | 3 {
+    if (splits.mode !== 'reps') return 1;
+
+    return repCount(splits) > MAX_TWO_COLUMNS
+        ? 3
+        : repCount(splits) > MAX_PRINTED
+          ? 2
+          : 1;
+}
+
 /** Whole km per printed chunk: one until a run passes ten full km, then enough to print at most ten. */
 export function chunkKm(fullKm: number): number {
     return fullKm > MAX_PRINTED ? Math.ceil(fullKm / MAX_PRINTED) : 1;
@@ -163,7 +192,10 @@ function sum(list: SplitSegment[], key: 'metres' | 'seconds'): number {
     return list.reduce((total, each) => total + each[key], 0);
 }
 
-function repRows(segments: SplitSegment[]): PrintedRow[] {
+function repRows(
+    segments: SplitSegment[],
+    by: 'time' | 'distance',
+): PrintedRow[] {
     const rows: PrintedRow[] = [];
     let rep = 0;
     segments.forEach((s, i) => {
@@ -182,6 +214,7 @@ function repRows(segments: SplitSegment[]): PrintedRow[] {
             from: i,
             to: i,
             fastest: false,
+            by,
         });
     });
 
@@ -208,6 +241,7 @@ function kmRows(segments: SplitSegment[]): PrintedRow[] {
             from: first.i,
             to: last.i,
             fastest: false,
+            by: 'distance',
         });
     }
     const ranked = withFastest(rows, ['km', 'chunk']);
@@ -222,6 +256,7 @@ function kmRows(segments: SplitSegment[]): PrintedRow[] {
             from: i,
             to: i,
             fastest: false,
+            by: 'distance',
         });
     });
 
@@ -231,7 +266,7 @@ function kmRows(segments: SplitSegment[]): PrintedRow[] {
 /** The rows a print sets numbers for: every rep with its warm-up and cool-down, or the km or chunks plus the partial km. */
 export function printedRows(splits: SplitsPayload): PrintedRow[] {
     return splits.mode === 'reps'
-        ? repRows(splits.segments)
+        ? repRows(splits.segments, splits.by ?? 'distance')
         : kmRows(splits.segments);
 }
 
@@ -245,16 +280,26 @@ export function rowText(row: PrintedRow): string {
         return rowPace(row);
     }
 
-    return `${formatLength(row.metres)} · ${rowPace(row)}/km`;
+    return `${rowSize(row)} · ${rowPace(row)}/km`;
 }
 
-/** The session's name, e.g. "6 × 800 m", when every rep is the same length. */
+/** A row's length, or a timed rep's duration. */
+export function rowSize(row: PrintedRow): string {
+    return row.kind === 'rep' && row.by === 'time'
+        ? formatDuration(row.seconds)
+        : formatLength(row.metres);
+}
+
+/** The session's name, e.g. "6 × 800 m" or "4 × 4 min", when every rep is the same length or time. */
 export function sessionName(splits: SplitsPayload): string | null {
     if (splits.mode !== 'reps') return null;
+    const timed = splits.by === 'time';
     const lengths = new Set(
         splits.segments
             .filter((s) => s.kind === 'rep')
-            .map((s) => formatLength(s.metres)),
+            .map((s) =>
+                timed ? formatDuration(s.seconds) : formatLength(s.metres),
+            ),
     );
     const [only] = lengths;
     if (only === undefined || lengths.size > 1) return null;
