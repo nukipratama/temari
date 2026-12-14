@@ -40,6 +40,13 @@ describe('svg primitives', () => {
         expect(text('a & b', 0, 0, 20, '#000')).toContain('a &amp; b');
     });
 
+    it('sets a font variation as inline style, and none when it has none', () => {
+        expect(
+            text('a', 0, 0, 20, '#000', { variation: "'WONK' 0" }),
+        ).toContain(`style="font-variation-settings:'WONK' 0"`);
+        expect(text('a', 0, 0, 20, '#000')).not.toContain('style=');
+    });
+
     it('omits an attribute it was given nothing for', () => {
         const plain = rect(0, 0, 10, 10);
         expect(plain).not.toContain('stroke=');

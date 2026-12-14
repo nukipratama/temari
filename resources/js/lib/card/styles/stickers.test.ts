@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { printFacts } from '@/lib/card/facts';
 import { HORIZON, INK, WHITE } from '@/lib/card/palette';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
+import { resetMeasureContext } from '@/lib/card/svg';
 import {
     ALL_FACTS,
     STICKER_INKS,
@@ -10,6 +11,7 @@ import {
     type RunForm,
 } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
+import { stubBrowserTextMetrics } from '@/test/cardMetrics';
 import { splitFacts } from '@/test/splitRuns';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
@@ -26,13 +28,6 @@ const facts = (form: RunForm = 'easy', flavor: string | null = LINE) =>
         }),
         ALL_FACTS,
     );
-
-const voiceRows = (svg: string) =>
-    [
-        ...svg.matchAll(
-            /<text[^>]*font-family="Fraunces"[^>]*font-style="italic"[^>]*>([^<]*)</g,
-        ),
-    ].map((match) => match[1]);
 
 const fills = (svg: string) =>
     new Set(
@@ -136,40 +131,138 @@ describe('stickers', () => {
         expect(svg).toContain('transform="scale(2)"');
     });
 
-    it('sets the one-liner as a block beside the mark, in at most six rows', () => {
-        for (const ink of STICKER_INKS) {
-            const svg = renderSticker(facts(), 'line', ink);
-            const rows = voiceRows(svg);
+    describe('one-liner', () => {
+        const EIGHT = 'a tempo that turned into a harder workout.';
+        const FIFTY =
+            'Ten kilometres at 5:37 a kilometre, and the last three were the quickest of the day. That is a body that wanted more, not one that was spent. Next week the long run gets longer, the easy days stay easy, and temari keeps the score, so nobody ever quietly coasts.';
 
-            expect(rows.length, ink).toBeGreaterThan(3);
-            expect(rows.length, ink).toBeLessThanOrEqual(6);
-            expect(rows.join(' ')).toBe(LINE);
-            expect(svg, ink).not.toContain('font-size="64"');
+        beforeEach(() => stubBrowserTextMetrics());
+        afterEach(() => {
+            vi.restoreAllMocks();
+            resetMeasureContext();
+        });
+
+        const rowsOf = (svg: string) =>
+            [
+                ...svg.matchAll(
+                    /<text x="([\d.-]+)" y="([\d.-]+)"[^>]*font-family="Fraunces"[^>]*font-size="([\d.]+)"[^>]*font-style="italic"[^>]*>([^<]*)</g,
+                ),
+            ].map((match) => ({
+                x: Number(match[1]),
+                y: Number(match[2]),
+                size: Number(match[3]),
+                value: match[4],
+            }));
+
+        const markOf = (svg: string) => {
+            const match =
+                /<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.]+)\)"><g[^>]*><path stroke="#[0-9a-f]{6}" d="M50 12\.5/.exec(
+                    svg,
+                );
+            if (match === null) throw new Error('no mark');
+            const scale = Number(match[3]);
+
+            return {
+                left: Number(match[1]) + 7 * scale,
+                right: Number(match[1]) + 93 * scale,
+                top: Number(match[2]) + 7 * scale,
+                bottom: Number(match[2]) + 93 * scale,
+            };
+        };
+
+        it('sets a short caption on two rows at the full voice size', () => {
+            for (const ink of STICKER_INKS) {
+                const svg = renderSticker(facts('easy', EIGHT), 'line', ink);
+                const rows = rowsOf(svg);
+
+                expect(rows.length, ink).toBeLessThanOrEqual(2);
+                expect(rows.map((row) => row.value).join(' ')).toBe(EIGHT);
+                expect(rows[0]?.size).toBe(64);
+            }
+        });
+
+        it('wraps to a 900-unit block, steps a long caption down and keeps every word', () => {
+            const rows = rowsOf(
+                renderSticker(facts('easy', FIFTY), 'line', 'white'),
+            );
+            const size = rows[0]?.size ?? 0;
+
+            expect(rows.map((row) => row.value).join(' ')).toBe(FIFTY);
+            expect(size).toBeLessThan(64);
+            expect(rows.length).toBeLessThanOrEqual(6);
+            for (const row of rows) {
+                expect(row.x - rows[0]!.x, 'rows share one left edge').toBe(0);
+            }
+        });
+
+        it('keeps a mid-length caption at the full voice size while it fits the row cap', () => {
+            const svg = renderSticker(facts(), 'line', 'white');
+            const rows = rowsOf(svg);
+
+            expect(rows.map((row) => row.value).join(' ')).toBe(LINE);
+            expect(rows.length).toBeLessThanOrEqual(6);
+            expect(svg).toContain('font-size="64"');
+        });
+
+        it('puts a cap-height mark on the first line, left of the first word, with no wrapped line under it', () => {
+            for (const caption of [EIGHT, LINE, FIFTY]) {
+                const svg = renderSticker(
+                    facts('easy', caption),
+                    'line',
+                    'white',
+                );
+                const rows = rowsOf(svg);
+                const first = rows[0]!;
+                const mark = markOf(svg);
+                const capHeight = first.size * 0.7;
+                const middle = (mark.top + mark.bottom) / 2;
+
+                expect(mark.right, caption).toBeLessThan(first.x);
+                expect(mark.bottom - mark.top, caption).toBeCloseTo(
+                    capHeight,
+                    0,
+                );
+                expect(middle, caption).toBeCloseTo(first.y - capHeight / 2, 0);
+                expect(
+                    svg.match(/stroke="#[0-9a-f]{6}" d="M50 12\.5/g),
+                ).toHaveLength(1);
+                for (const row of rows.slice(1)) {
+                    expect(row.x, caption).toBe(first.x);
+                    expect(row.y, caption).toBeGreaterThan(mark.bottom);
+                }
+            }
+        });
+
+        it('keeps the mark in its brand colours', () => {
+            const svg = renderSticker(facts('easy', EIGHT), 'line', 'black');
+
             expect(svg).toContain(`stroke="${HORIZON}"`);
+            expect(svg).toContain(`stroke="${INK}"`);
+        });
+
+        it('turns the wonky alternates off on every row of the sticker text', () => {
+            for (const ink of STICKER_INKS) {
+                const svg = renderSticker(facts(), 'line', ink);
+                const texts = [...svg.matchAll(/<text [^>]*>/g)].map(
+                    (match) => match[0],
+                );
+
+                expect(texts.length, ink).toBeGreaterThan(1);
+                for (const open of texts) {
+                    expect(open).toContain(
+                        `style="font-variation-settings:'WONK' 0"`,
+                    );
+                }
+            }
+        });
+    });
+
+    it('leaves the wonky alternates on for the other stickers', () => {
+        for (const style of STICKER_STYLES.filter((each) => each !== 'line')) {
+            expect(renderSticker(facts(), style, 'white'), style).not.toContain(
+                'font-variation-settings',
+            );
         }
-    });
-
-    it('keeps a short one-liner at the full voice size', () => {
-        const svg = renderSticker(
-            facts('easy', 'even splits.'),
-            'line',
-            'white',
-        );
-
-        expect(voiceRows(svg)).toEqual(['even splits.']);
-        expect(svg).toContain('font-size="64"');
-    });
-
-    it('keeps a mid-length one-liner at the full voice size while it fits six rows', () => {
-        const value =
-            'even splits the whole way, and the last one was the fastest.';
-        const svg = renderSticker(facts('easy', value), 'line', 'white');
-        const rows = voiceRows(svg);
-
-        expect(rows.length).toBeGreaterThan(3);
-        expect(rows.length).toBeLessThanOrEqual(6);
-        expect(rows.join(' ')).toBe(value);
-        expect(svg).toContain('font-size="64"');
     });
 
     it('draws nothing for the one-liner when the run has no flavor line', () => {

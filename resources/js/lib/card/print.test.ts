@@ -431,6 +431,28 @@ describe('rasterising', () => {
         expect(drawn).toContain('data:font/woff2;base64,');
     });
 
+    it('embeds the Fraunces italic face that carries the WONK axis', async () => {
+        const fetched: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => {
+            fetched.push(url);
+
+            return {
+                ok: true,
+                arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+            };
+        });
+
+        await renderPrint(
+            makeCardFacts(),
+            ALL_FACTS,
+            card('broadsheet', 'story'),
+        );
+
+        const fraunces = fetched.filter((url) => url.includes('fraunces'));
+        expect(fraunces).toHaveLength(1);
+        expect(fraunces[0]).toContain('fraunces-latin-full-italic.woff2');
+    });
+
     it('hands back a png at the aspect size for every style, form and aspect', async () => {
         for (const style of CARD_STYLES) {
             for (const form of FORMS) {
@@ -797,5 +819,48 @@ describe('a caption on the card', () => {
         expect(printed.length).toBeLessThan(
             (LONG_FIRST_CAPTION.split(/(?<=[.!?])\s+/)[0] ?? '').length,
         );
+    });
+
+    it('sets the caption rows with the wonky alternates off and no other Fraunces text', () => {
+        const caption =
+            'you turned a stepping-stone tempo into a harder workout.';
+        const style = `style="font-variation-settings:'WONK' 0"`;
+
+        let unvaried = 0;
+        for (const cardStyle of CARD_STYLES) {
+            for (const aspect of CARD_ASPECTS) {
+                const svg = buildCardSvg(
+                    makeCardFacts({ flavor: caption }),
+                    ALL_FACTS,
+                    cardStyle,
+                    aspect,
+                );
+                const fraunces = [
+                    ...svg.matchAll(
+                        /<text [^>]*font-family="Fraunces"[^>]*>([^<]*)</g,
+                    ),
+                ];
+                const rows = fraunces.filter((match) =>
+                    caption.includes(match[1] ?? '\0'),
+                );
+                const others = fraunces.filter(
+                    (match) => !rows.includes(match),
+                );
+
+                expect(rows.length, `${cardStyle}/${aspect}`).toBeGreaterThan(
+                    0,
+                );
+                unvaried += others.length;
+                for (const match of rows) {
+                    expect(match[0], `${cardStyle}/${aspect}`).toContain(style);
+                }
+                for (const match of others) {
+                    expect(match[0], `${cardStyle}/${aspect}`).not.toContain(
+                        'font-variation-settings',
+                    );
+                }
+            }
+        }
+        expect(unvaried).toBeGreaterThan(0);
     });
 });
