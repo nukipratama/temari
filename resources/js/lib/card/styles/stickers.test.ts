@@ -10,6 +10,7 @@ import {
     type RunForm,
 } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
+import { splitFacts } from '@/test/splitRuns';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
@@ -175,5 +176,138 @@ describe('stickers', () => {
         expect(
             renderSticker(facts('easy', null), 'line', 'white'),
         ).not.toContain('<text');
+    });
+
+    describe('splits', () => {
+        const sticker = (
+            run: Parameters<typeof splitFacts>[0],
+            ink: (typeof STICKER_INKS)[number] = 'white',
+        ) =>
+            renderSticker(
+                printFacts(splitFacts(run), ALL_FACTS),
+                'splitbars',
+                ink,
+            );
+
+        const paces = (svg: string) =>
+            [
+                ...svg.matchAll(
+                    /<text[^>]*font-family="Fraunces" font-size="[^"]+" font-weight="600" font-style="italic"[^>]*>([^<]*)</g,
+                ),
+            ].map((match) => match[1]);
+
+        const shapes = (svg: string) =>
+            [...svg.matchAll(/<path d="(M[^"]+)"/g)].map(
+                (match) => match[1] ?? '',
+            );
+
+        it('ends each bar in its pace in the Fraunces figure, a caret on the fastest', () => {
+            const svg = sticker('easy');
+
+            expect(paces(svg)).toEqual([
+                '6:02',
+                '6:05',
+                '6:07',
+                '6:11',
+                '6:14',
+                '6:18',
+                '6:20',
+            ]);
+            expect(shapes(svg).filter((d) => d.includes('L'))).toHaveLength(1);
+        });
+
+        it('draws a long run as its whole-km chunks, the partial km apart', () => {
+            const svg = sticker('long');
+
+            expect(paces(svg)).toEqual([
+                '5:44',
+                '5:40',
+                '5:36',
+                '5:31',
+                '5:27',
+                '5:22',
+                '5:14',
+                '4:58',
+            ]);
+            for (const label of ['3', '6', '21', '21.1']) {
+                expect(svg).toContain(`>${label}<`);
+            }
+        });
+
+        it('ticks each recovery between the reps and outlines warm-up and cool-down', () => {
+            const svg = sticker('eight');
+            const ticks = shapes(svg).filter((d) => d.includes('h60v'));
+
+            expect(paces(svg)).toEqual([
+                '5:55',
+                '4:07',
+                '4:06',
+                '4:05',
+                '4:05',
+                '4:04',
+                '4:01',
+                '6:05',
+            ]);
+            expect(ticks).toHaveLength(5);
+            expect(svg.match(/stroke-width="6"/g)).toHaveLength(2);
+        });
+
+        it('wraps a session of more than ten reps into two columns side by side, inside its box', () => {
+            const svg = sticker('four');
+            const xs = [
+                ...svg.matchAll(
+                    /<text x="([^"]+)" y="([^"]+)" font-family="Fraunces"/g,
+                ),
+            ].map((match) => ({ x: Number(match[1]), y: Number(match[2]) }));
+            const columns = new Set(
+                xs.map(({ x }) => (x < STICKER_BOX / 2 ? 'left' : 'right')),
+            );
+
+            const labelX = (label: string) =>
+                Number(
+                    new RegExp(`<text x="([^"]+)"[^>]*>${label}</text>`).exec(
+                        svg,
+                    )?.[1],
+                );
+
+            expect(paces(svg)).toHaveLength(14);
+            expect(columns).toEqual(new Set(['left', 'right']));
+            expect(labelX('1')).toBeLessThan(STICKER_BOX / 2);
+            expect(labelX('7')).toBeGreaterThan(STICKER_BOX / 2);
+            expect(labelX('7')).toBe(labelX('CD'));
+            expect(Math.max(...xs.map(({ y }) => y))).toBeLessThan(
+                STICKER_BOX - 100,
+            );
+            expect(paces(sticker('eight')).length).toBe(8);
+        });
+
+        it('sets every glyph in one ink, with nothing behind them', () => {
+            for (const ink of STICKER_INKS) {
+                const svg = sticker('eight', ink);
+
+                expect(fills(svg), ink).toEqual(
+                    new Set([ink === 'white' ? WHITE : INK, HORIZON]),
+                );
+                expect(svg, ink).not.toMatch(
+                    /<rect|<filter|<image|fill-opacity|stroke-opacity/,
+                );
+            }
+        });
+
+        it('draws nothing without splits', () => {
+            expect(
+                renderSticker(
+                    printFacts(
+                        makeCardFacts({
+                            splits: null,
+                            splits_unavailable: 'under 3 km',
+                        }),
+                        ALL_FACTS,
+                    ),
+                    'splitbars',
+                    'white',
+                ),
+            ).not.toContain('<text');
+        });
     });
 });

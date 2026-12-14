@@ -72,12 +72,13 @@ final class WorkBlocks
 
     /**
      * The quickest stretches of the given lengths that don't overlap, longest
-     * length first, returned in the order they were run. Null when the
-     * recording can't hold them all.
+     * length first, returned in the order they were run with where each began,
+     * in seconds and metres into the recording. Null when the recording can't
+     * hold them all.
      *
      * @param  array<string, mixed>  $stream  raw Strava streams dict
      * @param  non-empty-list<int>  $lengths  seconds
-     * @return list<array{seconds: float, km: float}>|null
+     * @return list<array{seconds: float, km: float, start_sec: float, start_m: float}>|null
      */
     public static function fromStream(array $stream, array $lengths): ?array
     {
@@ -106,15 +107,20 @@ final class WorkBlocks
 
         usort($taken, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
 
-        return array_map(static fn (array $stretch): array => ['seconds' => (float) $stretch['length'], 'km' => $stretch['metres'] / 1000], $taken);
+        return array_map(static fn (array $stretch): array => [
+            'seconds' => (float) $stretch['length'],
+            'km' => $stretch['metres'] / 1000,
+            'start_sec' => $stretch['start'],
+            'start_m' => $stretch['from'],
+        ], $taken);
     }
 
     /**
      * @param  list<float>  $time
      * @param  list<float>  $segmentDist  metres covered between sample i and i + 1
      * @param  list<float>  $cumulative  metres covered by each sample
-     * @param  list<array{start: float, length: int, metres: float}>  $taken
-     * @return array{start: float, length: int, metres: float}|null
+     * @param  list<array{start: float, length: int, metres: float, from: float}>  $taken
+     * @return array{start: float, length: int, metres: float, from: float}|null
      */
     private static function quickestFree(array $time, array $segmentDist, array $cumulative, int $count, int $length, array $taken): ?array
     {
@@ -133,7 +139,7 @@ final class WorkBlocks
             if ($overshoot > 0) {
                 $metres -= $segmentDist[$end - 1] * $overshoot / ($time[$end] - $time[$end - 1]);
             }
-            $candidates[] = ['start' => $time[$start], 'length' => $length, 'metres' => $metres];
+            $candidates[] = ['start' => $time[$start], 'length' => $length, 'metres' => $metres, 'from' => $cumulative[$start]];
         }
 
         usort($candidates, static fn (array $a, array $b): int => $b['metres'] <=> $a['metres']);

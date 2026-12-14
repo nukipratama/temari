@@ -7,9 +7,11 @@ namespace App\Services\Run\Story\Card;
 use App\Enums\Badge;
 use App\Enums\Rarity;
 use App\Models\ActivityDetail;
+use App\Models\PlannedSession;
 use App\Models\RunCard;
 use App\Services\Run\Metrics\DistanceFormatter;
 use App\Services\Run\Metrics\DurationFormatter;
+use App\Services\Run\Metrics\IntervalDetector;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\StreamSummary;
@@ -26,9 +28,12 @@ use App\Support\Numeric;
  */
 final readonly class CardFacts
 {
+    private const float SPLITS_MIN_DISTANCE_M = 3_000;
+
     /**
      * @param  list<string>  $badges  emoji-stripped display names
      * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
+     * @param  array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
      */
     public function __construct(
         public RunForm $form,
@@ -53,6 +58,8 @@ final readonly class CardFacts
         public ?string $raceDistance,
         public array $paceProfile,
         public ?string $flavor = null,
+        public ?array $splits = null,
+        public ?string $splitsUnavailable = null,
     ) {
     }
 
@@ -67,6 +74,7 @@ final readonly class CardFacts
         $isRace = $detail?->workout_type === 1;
         $form = self::resolveForm($isRace, $card->pr_set, $distance, $polyline);
         $secPerKm = PaceCalculator::secPerKm($distance, $elapsed);
+        $splitsUnavailable = self::splitsUnavailable($detail, $distance);
 
         return new self(
             form: $form,
@@ -95,6 +103,8 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             paceProfile: self::paceProfile($detail),
             flavor: self::flavorLine($flavor),
+            splits: $splitsUnavailable === null ? self::splits($detail, $card->activity->user_id) : null,
+            splitsUnavailable: $splitsUnavailable,
         );
     }
 
@@ -129,6 +139,8 @@ final readonly class CardFacts
             'race_distance' => $this->raceDistance,
             'pace_profile' => $this->paceProfile,
             'flavor' => $this->flavor,
+            'splits' => $this->splits,
+            'splits_unavailable' => $this->splitsUnavailable,
         ];
     }
 
@@ -255,6 +267,138 @@ final readonly class CardFacts
             fn (int $value): float => $span === 0 ? 0.5 : round(($slowest - $value) / $span, 3),
             $seconds,
         );
+    }
+
+    private static function splitsUnavailable(?ActivityDetail $detail, float $distance): ?string
+    {
+        return match (true) {
+            self::perKm($detail) === [] => 'no km splits',
+            $distance < self::SPLITS_MIN_DISTANCE_M => 'under 3 km',
+            default => null,
+        };
+    }
+
+    /**
+     * The reps the laps show by the run page's own interval check, else the
+     * blocks the day's judge found in this run's stream, else every km.
+     *
+     * @return array{mode: string, segments: list<array{kind: string, metres: int, seconds: int}>}
+     */
+    private static function splits(?ActivityDetail $detail, int $userId): array
+    {
+        $segments = self::lapReps($detail) ?? self::streamBlocks($detail, $userId);
+
+        return $segments === null
+            ? ['mode' => 'splits', 'segments' => self::kmSplits($detail)]
+            : ['mode' => 'reps', 'segments' => $segments];
+    }
+
+    /**
+     * @return list<array{kind: string, metres: int, seconds: int}>|null
+     */
+    private static function lapReps(?ActivityDetail $detail): ?array
+    {
+        $laps = array_values(StreamSummary::fromArray($detail->stream_summary ?? [])->laps() ?? []);
+        $work = IntervalDetector::detect(IntervalDetector::lapPaces($laps));
+        if ($work === []) {
+            return null;
+        }
+
+        $first = min($work);
+        $stretches = [];
+        $pending = [0.0, 0.0];
+        foreach ($laps as $position => $lap) {
+            $lapStretch = [Numeric::float($lap['distance_m'] ?? 0), Numeric::float($lap['elapsed_sec'] ?? 0)];
+            if (in_array($position, $work, true)) {
+                $stretches[] = [$position === $first ? 'warmup' : 'recovery', ...$pending];
+                $stretches[] = ['rep', ...$lapStretch];
+                $pending = [0.0, 0.0];
+
+                continue;
+            }
+            $pending = [$pending[0] + $lapStretch[0], $pending[1] + $lapStretch[1]];
+        }
+        $stretches[] = ['cooldown', ...$pending];
+
+        return self::segments($stretches);
+    }
+
+    /**
+     * The blocks the day's judge found in this run's stream, as
+     * `start_sec:end_sec:start_m:end_m` spans, with the run around them.
+     *
+     * @return list<array{kind: string, metres: int, seconds: int}>|null
+     */
+    private static function streamBlocks(?ActivityDetail $detail, int $userId): ?array
+    {
+        $day = $detail?->start_date_local?->toDateString();
+        if (! $detail instanceof ActivityDetail || $day === null) {
+            return null;
+        }
+        $evidence = PlannedSession::query()
+            ->where('user_id', $userId)
+            ->whereDate('date', $day)
+            ->first(['intent_evidence'])
+            ->intent_evidence ?? [];
+        $spans = $evidence['stream_spans'] ?? null;
+        if (! is_string($spans) || $spans === '' || ($evidence['stream_activity_id'] ?? null) !== $detail->activity_id) {
+            return null;
+        }
+
+        $stretches = [];
+        $at = [0.0, 0.0];
+        foreach (explode(',', $spans) as $index => $span) {
+            [$startSec, $endSec, $startM, $endM] = array_map(floatval(...), explode(':', $span) + [0, 0, 0, 0]);
+            $stretches[] = [$index === 0 ? 'warmup' : 'recovery', $startM - $at[0], $startSec - $at[1]];
+            $stretches[] = ['rep', $endM - $startM, $endSec - $startSec];
+            $at = [$endM, $endSec];
+        }
+        $stretches[] = ['cooldown', (float) ($detail->distance ?? 0) - $at[0], (float) ($detail->elapsed_time ?? 0) - $at[1]];
+
+        return self::segments($stretches);
+    }
+
+    /**
+     * @param  list<array{0: string, 1: float, 2: float}>  $stretches  kind, metres, seconds
+     * @return list<array{kind: string, metres: int, seconds: int}>
+     */
+    private static function segments(array $stretches): array
+    {
+        $segments = [];
+        foreach ($stretches as [$kind, $metres, $seconds]) {
+            $metres = (int) round($metres);
+            $seconds = (int) round($seconds);
+            if ($metres > 0 && $seconds > 0) {
+                $segments[] = ['kind' => $kind, 'metres' => $metres, 'seconds' => $seconds];
+            }
+        }
+
+        return $segments;
+    }
+
+    /**
+     * Every km the stream summary split the run into, then its trailing part km.
+     *
+     * @return list<array{kind: string, metres: int, seconds: int}>
+     */
+    private static function kmSplits(?ActivityDetail $detail): array
+    {
+        $segments = [];
+        foreach (self::perKm($detail) as $row) {
+            $seconds = Numeric::int($row['elapsed_sec'] ?? 0);
+            if ($seconds > 0) {
+                $segments[] = ['kind' => 'km', 'metres' => Numeric::int($row['distance_m'] ?? 1000), 'seconds' => $seconds];
+            }
+        }
+
+        $partial = StreamSummary::fromArray($detail->stream_summary ?? [])->partialSplit();
+        $metres = Numeric::int($partial['distance_m'] ?? 0);
+        $pace = PaceFormatter::parse(is_string($partial['pace'] ?? null) ? $partial['pace'] : '');
+        if ($metres > 0 && $pace !== null) {
+            $segments[] = ['kind' => 'partial', 'metres' => $metres, 'seconds' => (int) round($pace * $metres / 1000)];
+        }
+
+        return $segments;
     }
 
     /**

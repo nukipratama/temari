@@ -1,5 +1,6 @@
 import {
     Award,
+    ChartColumn,
     Cloud,
     Copy,
     Download,
@@ -55,11 +56,13 @@ const STYLE_LABELS: Record<CardStyle | StickerStyle, string> = {
     broadsheet: 'broadsheet',
     ticket: 'ticket',
     topo: 'topo plate',
+    splits: 'splits',
     stats: 'stats column',
     route: 'route + stats',
     figure: 'big figure',
     trace: 'trace + mark',
     line: 'one-liner',
+    splitbars: 'splits',
 };
 
 /** The see-through checkerboard behind a sticker, dark under white ink and light under black. */
@@ -126,6 +129,7 @@ export default function ShareCardModal({
 
     const sticker = kind === 'sticker';
     const payload = card?.facts ?? null;
+    const splitsOff = payload?.splits_unavailable ?? null;
     const targets =
         payload === null ? [] : printTargets(payload, kind, aspect, ink);
     const styles = targets.map((each) => each.style);
@@ -377,7 +381,19 @@ export default function ShareCardModal({
                         onSelect={() => pick(each)}
                     />
                 ))}
+                {splitsOff !== null && (
+                    <UnavailableThumbnail
+                        label={STYLE_LABELS.splits}
+                        reason={splitsOff}
+                    />
+                )}
             </div>
+            {splitsOff !== null && (
+                <p className="mx-[18px] mt-2 flex items-center gap-1.5 text-xs text-text-3 min-[900px]:mx-[22px]">
+                    <Icon icon={ChartColumn} width={13} aria-hidden />
+                    splits are off: {splitsOff}
+                </p>
+            )}
 
             <div className="mx-[18px] mt-3.5 min-[900px]:mx-[22px]">
                 {sticker ? (
@@ -567,6 +583,24 @@ function Thumbnail({
                     className="max-h-full max-w-full object-contain"
                 />
             )}
+        </button>
+    );
+}
+
+/** A style the run cannot fill, greyed out in the picker with the reason as its name. */
+function UnavailableThumbnail({
+    label,
+    reason,
+}: Readonly<{ label: string; reason: string }>) {
+    return (
+        <button
+            type="button"
+            aria-label={`${label}: ${reason}`}
+            aria-disabled
+            title={reason}
+            className="flex h-14 w-12 flex-none cursor-not-allowed items-center justify-center rounded-md border border-dashed border-border-strong bg-muted text-text-3 opacity-60"
+        >
+            <Icon icon={ChartColumn} width={18} aria-hidden />
         </button>
     );
 }

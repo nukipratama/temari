@@ -4,6 +4,7 @@ import type {
     CardOptions,
     Cell,
     RunForm,
+    SplitsPayload,
 } from '@/lib/card/types';
 import type { Rarity } from '@/types/inertia';
 
@@ -47,6 +48,7 @@ export interface PrintFacts {
     raceDistance: string | null;
     paceProfile: number[];
     flavor: string | null;
+    splits: SplitsPayload | null;
 }
 
 const RARITY_LABELS: Record<Rarity, string> = {
@@ -83,6 +85,10 @@ export function hasRoute(facts: CardFactsPayload): boolean {
     return tracePoints(facts.polyline, 1, 1) !== null;
 }
 
+export function hasSplits(facts: CardFactsPayload): boolean {
+    return (facts.splits?.segments.length ?? 0) > 0;
+}
+
 export function printFacts(
     payload: CardFactsPayload,
     options: CardOptions,
@@ -117,6 +123,7 @@ export function printFacts(
         raceDistance: payload.race_distance,
         paceProfile: payload.pace_profile,
         flavor: options.flavor ? payload.flavor : null,
+        splits: payload.splits,
     };
 }
 

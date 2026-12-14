@@ -102,6 +102,9 @@ describe('card svg', () => {
         expect(printsFact(card('topo', 'feed'), 'badges')).toBe(false);
         expect(printsFact(card('topo', 'story'), 'hr')).toBe(true);
         expect(printsFact(card('ticket', 'feed'), 'badges')).toBe(true);
+        expect(printsFact(card('splits', 'story'), 'badges')).toBe(false);
+        expect(printsFact(card('splits', 'feed'), 'badges')).toBe(false);
+        expect(printsFact(card('splits', 'feed'), 'flavor')).toBe(true);
     });
 
     it('keys a print by its style, aspect and facts, and nothing else', () => {
@@ -174,13 +177,20 @@ describe('stickers', () => {
                 'white',
             ).map((target) => target.style);
 
-        expect(styles(null)).toEqual(['stats', 'route', 'figure', 'trace']);
+        expect(styles(null)).toEqual([
+            'stats',
+            'route',
+            'figure',
+            'trace',
+            'splitbars',
+        ]);
         expect(styles('Held the line.')).toEqual([
             'stats',
             'route',
             'figure',
             'trace',
             'line',
+            'splitbars',
         ]);
     });
 
@@ -193,7 +203,7 @@ describe('stickers', () => {
                     'story',
                     'white',
                 ).map((target) => target.style),
-            ).toEqual(['stats', 'figure']);
+            ).toEqual(['stats', 'figure', 'splitbars']);
         }
         expect(
             printTargets(
@@ -203,6 +213,28 @@ describe('stickers', () => {
                 'white',
             ),
         ).toHaveLength(CARD_STYLES.length);
+    });
+
+    it('leaves the splits style of either kind out when the run has no splits, for the popup to grey out', () => {
+        const off = makeCardFacts({
+            splits: null,
+            splits_unavailable: 'under 3 km',
+        });
+        const styles = (kind: 'card' | 'sticker') =>
+            printTargets(off, kind, 'story', 'white').map(
+                (target) => target.style,
+            );
+
+        expect(styles('card')).toEqual(['broadsheet', 'ticket', 'topo']);
+        expect(styles('sticker')).not.toContain('splitbars');
+        expect(
+            printTargets(
+                makeCardFacts({ splits: { mode: 'splits', segments: [] } }),
+                'card',
+                'story',
+                'white',
+            ).map((target) => target.style),
+        ).not.toContain('splits');
     });
 
     it('keys a sticker by its kind, style and ink, and not by facts it never prints', () => {

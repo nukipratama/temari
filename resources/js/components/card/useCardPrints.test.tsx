@@ -35,7 +35,11 @@ function print(): Print {
     };
 }
 
-const facts = makeCardFacts();
+const facts = makeCardFacts({
+    splits: null,
+    splits_unavailable: 'under 3 km',
+});
+const UNSPLIT_CARDS = CARD_STYLES.filter((style) => style !== 'splits');
 
 beforeEach(() => {
     issued = 0;
@@ -238,7 +242,7 @@ describe('useCardPrints', () => {
             rerender({ options });
             await waitFor(() =>
                 expect(renderPrint).toHaveBeenCalledTimes(
-                    (index + 2) * CARD_STYLES.length,
+                    (index + 2) * UNSPLIT_CARDS.length,
                 ),
             );
         }
@@ -257,7 +261,7 @@ describe('useCardPrints', () => {
             'blob:print-5',
             'blob:print-6',
         ]);
-        for (const each of CARD_STYLES) {
+        for (const each of UNSPLIT_CARDS) {
             const url = result.current.states[each]?.print?.url;
             expect(url).toEqual(expect.any(String));
             expect(revoked).not.toContain(url);
