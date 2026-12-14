@@ -21,6 +21,7 @@ import {
     rarityTag,
     routeIn,
     statRow,
+    TAG_CLEAR,
     type Frame,
 } from '@/lib/card/styles/parts';
 import {
@@ -91,6 +92,9 @@ export function renderTopoPlate(facts: PrintFacts, aspect: CardAspect): string {
 
     let top = plate.y + 110;
     if (facts.flavor !== null) {
+        if (facts.level >= 2) {
+            top = Math.max(top, tagBaseline(plate) + TAG_CLEAR);
+        }
         const voice = voiceLine(
             facts.flavor,
             plate.inner,
@@ -137,8 +141,12 @@ function heading(facts: PrintFacts, f: Frame, plate: Plate): string {
             tracking: 2,
             anchor: 'end',
         }) +
-        rarityTag(facts, right, plate.y + 108, 24)
+        rarityTag(facts, right, tagBaseline(plate), 24)
     );
+}
+
+function tagBaseline(plate: Plate): number {
+    return plate.y + 108;
 }
 
 function clip(plate: Plate, map: MapBox): string {

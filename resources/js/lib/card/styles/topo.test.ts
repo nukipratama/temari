@@ -5,6 +5,7 @@ import type { RunForm } from '@/lib/card/types';
 import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
 import { CITRUS, HORIZON, INK } from '@/lib/card/palette';
+import { TAG_CLEAR } from '@/lib/card/styles/parts';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
 import {
     ALL_FACTS,
@@ -17,9 +18,12 @@ import {
 } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
+import { tagBaseline, voiceTop } from '@/test/cardGeometry';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 const FLAVOR = 'Held the line.';
+const LONG_FLAVOR =
+    'Hold the Line did exactly what it said it would, the last three kilometres came in faster than the first three, and the heat never got a word in edgewise today.';
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
@@ -120,6 +124,21 @@ describe('topo plate', () => {
         expect(epic).not.toContain('>CERTIFIED<');
         expect(render({ rarity: 'legendary' })).toContain('>CERTIFIED<');
     });
+
+    it.each(
+        (['uncommon', 'rare', 'epic', 'legendary'] as const).flatMap((rarity) =>
+            CARD_ASPECTS.map((aspect) => [rarity, aspect] as const),
+        ),
+    )(
+        'starts the voice line clear of the %s rarity word on the %s card',
+        (rarity, aspect) => {
+            const svg = render({ rarity, flavor: LONG_FLAVOR }, aspect);
+
+            expect(voiceTop(svg)).toBeGreaterThanOrEqual(
+                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
+            );
+        },
+    );
 
     it('drops a cell it has no value for from the story row', () => {
         const svg = render({ heart_rate: null, elevation: null });
