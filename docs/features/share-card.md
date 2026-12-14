@@ -1,6 +1,6 @@
 ---
-title: Share card — one browser renderer, three print styles
-description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, three card styles and five stickers the athlete picks, five run forms, two aspects, no server round trip.
+title: Share card — one browser renderer, four print styles
+description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, four card styles and six stickers the athlete picks, five run forms, two aspects, no server round trip.
 tags: [feature, cards]
 status: living
 reviewed: 2026-12-14
@@ -9,11 +9,13 @@ code_refs:
   - resources/js/lib/card/svg.ts
   - resources/js/lib/card/styles/parts.ts
   - resources/js/lib/card/styles/stickers.ts
+  - resources/js/lib/card/styles/splits.ts
+  - resources/js/lib/card/splits.ts
   - app/Services/Run/Story/Card/CardFacts.php
   - resources/js/components/card/ShareCardModal.tsx
 ---
 
-# Share card — one browser renderer, three print styles
+# Share card — one browser renderer, four print styles
 
 A run's card leaves the app as a PNG the browser makes: the print in the share popup, the file the
 athlete downloads or copies, and the file the native share sheet hands on are all the same blob.
@@ -47,13 +49,14 @@ and dropping a fact the client can already see would cost a request to get it ba
 
 ## Styles, forms and aspects
 
-Three styles ship and the athlete picks; none is suggested as a default.
+Four styles ship and the athlete picks; none is suggested as a default.
 
 | Style | Composition | PR | No route | Rarity escalates by |
 |---|---|---|---|---|
 | Broadsheet | Lime block: a full-bleed brand-lime field over a cream foot, the route in ink on the field, one huge Fraunces-italic figure straddling the fold, a mono stat row under it | Finish time becomes the hero; an ink "new best" stamp on the field | A dashed frame marked "no GPS" | The rarity word from uncommon; the route in the rarity colour between rarity edge bars on the field from epic; a rarity wash over the foot at legendary |
 | Ticket | Boarding pass: a high-contrast cream pass on the dark mat, an ink band carrying the lockup, a mono hero, the route in a window, a tear-off foot whose barcode is the run's pace profile, km by km | A citrus "record pass" band | The window cancelled with a hatch and an ink "no route" band | A rarity bar under the band from uncommon, thicker at rare; from epic the band itself in the rarity colour, which replaces the bar (a PR's citrus band keeps it); a rarity border round the whole pass at legendary |
 | Topo plate | Relief plate: a cream plate whose map is a lime-tinted hypsometric relief under the route, three big mono figures, a lockup foot | A round "new best" survey stamp | A flat survey grid with no relief, labelled `UNSURVEYED` | A rarity border from uncommon, heavier from rare; the relief tinted in the rarity hue from epic; a round certified stamp at legendary |
+| Splits | Skyline on the sky ground: one bar per km, or per stretch of a workout, its height the stretch's speed; each printed pace stands on its bar, flat when it fits and turned up when it doesn't. The fastest bar is lime; warm-up and cool-down are dimmed; recoveries are thin, low and unnumbered | Finish time becomes the hero, the distance moves into the stat row, and a lime "new best" tag sits by the heading | Draws no route, so has no placeholder | Rarity does not escalate it |
 
 Form follows the run. [RunForm](../../app/Services/Run/Story/Card/RunForm.php) resolves to race
 (Strava `workout_type` 1), then PR, then long, then no-GPS, then easy. A race heads every style
@@ -63,7 +66,34 @@ route box starts below the word by the end ring's reach, so a route ending in th
 touches it. A one-liner under a rarity word (the broadsheet, the topo plate) likewise starts a
 fixed clearance below it. The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
 style's placeholder whatever its form. Weather, when its chip is on, rides in each style's foot
-beside the place. No style prints a race's splits.
+beside the place. Only the Splits style prints a race's splits: the race name heads it, and the race's average pace lies across its km bars as a dashed lime line.
+
+## Splits
+
+The Splits style and its sticker chart what the run was made of, read by
+[CardFacts](../../app/Services/Run/Story/Card/CardFacts.php) and shipped as `splits`:
+
+- **Reps** when the laps show them by the run page's own interval check
+  ([IntervalDetector](../../app/Services/Run/Metrics/IntervalDetector.php), the read
+  [SessionIntent](../../app/Services/Run/Metrics/SessionIntent.php) makes), with the laps before,
+  between and after them as warm-up, recoveries and cool-down.
+- Otherwise **the blocks the day's judge found in this run's stream**:
+  [SessionIntentJudge](../../app/Services/Run/Plan/SessionIntentJudge.php) stores where each one ran
+  (`stream_spans`, seconds and metres from the start, with `stream_activity_id`) beside its verdict,
+  and the card splits the run around them.
+- Otherwise **every km** of the stream summary, then the trailing part km as its own short bar.
+
+In reps mode the heading reads WORKOUT with the session ("6 × 800 m") when every rep shares a length,
+and a rep length within 5% of a round 100 m prints as that figure. Bars scale speed honestly, from 0.6×
+the fastest bar (the floor) to the fastest; only a full km, or in reps mode a work rep, can be the
+fastest, never the part km, the warm-up or the cool-down. Anything that prints numbers merges a run of
+more than ten full km into whole-km chunks of `ceil(n / 10)` km, which the card hangs on brackets under
+its axis and the sticker draws as its bars; above ten reps the numbers wrap into two columns. The
+maths is [splits.ts](../../resources/js/lib/card/splits.ts). See the decision on the build issue.
+
+A run under 3 km, or one with no km splits, ships `splits_unavailable` instead, and the picker greys
+the Splits thumbnail out of either kind with "splits are off: under 3 km" or "splits are off: no km
+splits", rather than hiding it the way a route-less sticker is hidden.
 
 Two aspects: `story` at 1080x1920 and `feed` at 1080x1080. A story card holds its content inside
 `SAFE_TOP`..`SAFE_BOTTOM` ([types.ts](../../resources/js/lib/card/types.ts)), and the band above
@@ -73,7 +103,7 @@ chrome covers nothing.
 ## Stickers
 
 A sticker is the run's numbers or shape with nothing behind them, to paste onto the athlete's own
-photo or video in a story editor, in the genre of Strava's stats overlay. Five ship
+photo or video in a story editor, in the genre of Strava's stats overlay. Six ship
 ([stickers.ts](../../resources/js/lib/card/styles/stickers.ts), `STICKER_STYLES` in
 [types.ts](../../resources/js/lib/card/types.ts)):
 
@@ -84,6 +114,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Five s
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
 | One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
+| Splits | A bar per printed row with its pace in the Fraunces figure at the bar's end, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, and more than ten reps sit in two columns |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
@@ -118,7 +149,8 @@ stickers the white/black ink; both are the shared
 optional facts, and a chip is hidden rather than disabled both for a fact the run lacks and for
 one the chosen print leaves off (`printsFact` in
 [print.ts](../../resources/js/lib/card/print.ts)): badges on the broadsheet's feed card, heart
-rate, elevation and badges on the topo plate's, and every chip on a sticker. An action bar is
+rate, elevation and badges on the topo plate's, badges on either Splits card, and every chip on
+a sticker. An action bar is
 pinned to the sheet's foot: copy image leads, with share (the PNG as a file, falling back to the
 run's URL) and download as icon buttons beside it.
 
