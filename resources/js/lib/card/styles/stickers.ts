@@ -3,12 +3,12 @@ import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 
 import { STICKER_INK_HEX } from '@/lib/card/palette';
 import {
-    formatLength,
     isQuiet,
-    isWrapped,
     printedRows,
     rowPace,
+    rowSize,
     sessionName,
+    stickerColumns,
     strengthOf,
     type PrintedRow,
 } from '@/lib/card/splits';
@@ -195,16 +195,16 @@ interface SplitColumn {
     items: Array<PrintedRow | 'rest'>;
 }
 
-/** The rows in one column, or above ten reps in two side by side, each with a tick after any rep a recovery follows. */
+/** The rows in one column, two above ten reps, three above twenty, side by side, each with a tick after any rep a recovery follows. */
 function splitColumns(
     rows: PrintedRow[],
     splits: SplitsPayload,
 ): SplitColumn[] {
-    const wrapped = isWrapped(splits);
-    const perColumn = wrapped ? Math.ceil(rows.length / 2) : rows.length;
-    const groups = wrapped
-        ? [rows.slice(0, perColumn), rows.slice(perColumn)]
-        : [rows];
+    const count = stickerColumns(splits);
+    const perColumn = Math.ceil(rows.length / count);
+    const groups = Array.from({ length: count }, (_, c) =>
+        rows.slice(c * perColumn, (c + 1) * perColumn),
+    );
 
     return groups.map((group, c) => {
         const items: Array<PrintedRow | 'rest'> = [];
@@ -218,9 +218,11 @@ function splitColumns(
             }
         });
 
-        return wrapped
-            ? { left: 40 + c * 580, width: 540, gutter: 70, items }
-            : { left: 120, width: 1000, gutter: 130, items };
+        return count === 3
+            ? { left: 30 + c * 390, width: 370, gutter: 56, items }
+            : count === 2
+              ? { left: 40 + c * 580, width: 540, gutter: 70, items }
+              : { left: 120, width: 1000, gutter: 130, items };
     });
 }
 
@@ -237,9 +239,7 @@ function splitBars(f: PrintFacts, ink: string): string {
     const session = sessionName(splits);
     const lengthLabels = splits.mode === 'reps' && session === null;
     const labelOf = (row: PrintedRow) =>
-        lengthLabels && row.kind === 'rep'
-            ? formatLength(row.metres)
-            : row.label;
+        lengthLabels && row.kind === 'rep' ? rowSize(row) : row.label;
 
     const many = rows.length / columns.length > 9;
     const step = many ? 66 : 80;
@@ -253,7 +253,9 @@ function splitBars(f: PrintFacts, ink: string): string {
     );
     const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
     const rowH = step * fit;
-    const figure = (many || columns.length > 1 ? 58 : 68) * fit;
+    const figure =
+        (columns.length === 3 ? 46 : many || columns.length > 1 ? 58 : 68) *
+        fit;
     const barH = rowH * 0.62;
     const unitSize = figure * 0.55;
     const unitGap = figure * 0.1;

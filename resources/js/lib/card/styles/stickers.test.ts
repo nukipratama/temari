@@ -374,6 +374,60 @@ describe('stickers', () => {
             ]);
         });
 
+        it('names a timed session by its minutes, and a mixed-time one by each rep time', () => {
+            expect(summaryOf('timed', '10.20', '52:10')).toBe(
+                '4 × 4 min · 10.20 km · 52:10',
+            );
+            expect(summaryOf('timePyramid', '8.10', '41:20')).toBe(
+                '8.10 km · 41:20',
+            );
+            expect(labels(sticker('timed'))).toEqual([
+                'WU',
+                '1',
+                '2',
+                '3',
+                '4',
+                'CD',
+            ]);
+            expect(labels(sticker('timePyramid'))).toEqual([
+                'WU',
+                '1 min',
+                '2 min',
+                '3 min',
+                '2 min',
+                '1 min',
+                'CD',
+            ]);
+            expect(perKm(sticker('timePyramid'))).toHaveLength(7);
+        });
+
+        it('sets more than twenty reps in three columns, every rep on its own row, inside its box', () => {
+            const svg = sticker('many');
+            const lefts = [
+                ...svg.matchAll(
+                    /<text x="([^"]+)" y="[^"]+" font-family="JetBrains Mono"[^>]*letter-spacing="2"[^>]*>([^<]*)</g,
+                ),
+            ].map((match) => ({ x: Number(match[1]), label: match[2] }));
+            const columns = [...new Set(lefts.map(({ x }) => x))].sort(
+                (a, b) => a - b,
+            );
+            const ys = [
+                ...svg.matchAll(
+                    /<text x="[^"]+" y="([^"]+)" font-family="Fraunces"/g,
+                ),
+            ].map((match) => Number(match[1]));
+
+            expect(paces(svg)).toHaveLength(27);
+            expect(perKm(svg)).toHaveLength(27);
+            expect(columns).toHaveLength(3);
+            expect(columns[0]).toBeLessThan(STICKER_BOX / 3);
+            expect(columns[2]).toBeGreaterThan((STICKER_BOX * 2) / 3);
+            expect(Math.max(...ys)).toBeLessThan(STICKER_BOX - 100);
+            expect(
+                lefts.filter(({ label }) => /^\d+$/.test(label ?? '')),
+            ).toHaveLength(25);
+        });
+
         it('sets the /km unit at 0.55 of the pace figure and the summary above 36', () => {
             for (const run of ['easy', 'eight', 'four', 'pyramid'] as const) {
                 const svg = sticker(run);

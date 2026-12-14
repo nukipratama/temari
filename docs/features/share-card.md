@@ -83,12 +83,15 @@ The Splits style and its sticker chart what the run was made of, read by
   and the card splits the run around them.
 - Otherwise **every km** of the stream summary, then the trailing part km as its own short bar.
 
-In reps mode the heading reads WORKOUT with the session ("6 × 800 m") when every rep shares a length,
-and a rep length within 5% of a round 100 m prints as that figure. Bars scale speed honestly, from 0.6×
+In reps mode the heading reads WORKOUT with the session ("6 × 800 m" or "4 × 4 min") when every rep shares a length
+or a time, and a rep length within 5% of a round 100 m prints as that figure. `CardFacts` ships `by` on the
+reps: `time` when every rep runs within 3 s of a whole or half minute and the lengths are not all within 2% of
+a round 100 m, otherwise `distance`, so an ambiguous set reads as distance. A timed rep prints as `4 min`, `90 s`
+or `1:17`; a session with unequal reps drops the count. Bars scale speed honestly, from 0.6×
 the fastest bar (the floor) to the fastest; only a full km, or in reps mode a work rep, can be the
 fastest, never the part km, the warm-up or the cool-down. Anything that prints numbers merges a run of
 more than ten full km into whole-km chunks of `ceil(n / 10)` km, which the card hangs on brackets under
-its axis and the sticker draws as its bars; above ten reps the numbers wrap into two columns. The
+its axis and the sticker draws as its bars; above ten reps the numbers wrap into two columns on the card, and the sticker uses three above twenty. The
 maths is [splits.ts](../../resources/js/lib/card/splits.ts). See the decision on the build issue.
 
 A run under 3 km, or one with no km splits, ships `splits_unavailable` instead, and the picker greys
@@ -114,7 +117,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Six sh
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
 | One-liner | The run's one-liner alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
-| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`), led by the session (`6 × 800 m`) when every rep is the same length; then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a mono `/km`, a rep row labelled by its length (`400 m`, `1.2 km`) instead of its number when the reps differ, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, and more than ten reps sit in two columns |
+| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`), led by the session (`6 × 800 m`, `4 × 4 min`) when every rep is the same length or time; then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a mono `/km`, a rep row labelled by its length (`400 m`, `1.2 km`) or time (`2 min`) instead of its number when the reps differ, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, more than ten reps sit in two columns, and more than twenty in three |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.

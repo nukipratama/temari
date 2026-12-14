@@ -233,6 +233,14 @@ describe('splits card', () => {
         expect(render('long')).not.toContain('stroke-dasharray');
     });
 
+    it('heads a timed session by its minutes and a mixed-time one by its kind alone', () => {
+        expect(texts(render('timed'))[0]?.value).toBe('WORKOUT · 4 × 4 MIN');
+        expect(texts(render('timePyramid'))[0]?.value).toBe('WORKOUT');
+        expect(texts(render('timed')).map((label) => label.value)).toContain(
+            '4 min · 3:52/km',
+        );
+    });
+
     it('keeps a race in reps mode headed as a workout', () => {
         expect(
             texts(

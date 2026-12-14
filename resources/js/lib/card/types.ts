@@ -63,6 +63,8 @@ export interface SplitSegment {
 /** A run's km splits, or its judged reps with the stretches around them. */
 export interface SplitsPayload {
     mode: 'splits' | 'reps';
+    /** What the reps were set by, in reps mode: a time (`4 × 4 min`) or a distance (`6 × 800 m`). */
+    by?: 'time' | 'distance';
     segments: SplitSegment[];
 }
 
