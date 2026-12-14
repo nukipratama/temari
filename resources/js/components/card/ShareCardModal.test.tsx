@@ -772,7 +772,7 @@ describe('ShareCardModal', () => {
             ...card,
             facts: makeCardFacts({
                 splits: null,
-                splits_unavailable: 'treadmill run',
+                splits_unavailable: 'no km splits',
             }),
         });
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
@@ -781,13 +781,13 @@ describe('ShareCardModal', () => {
             fireEvent.click(screen.getByRole('button', { name: kind }));
             const picker = screen.getByRole('group', { name: 'style' });
             const off = within(picker).getByRole('button', {
-                name: 'splits: treadmill run',
+                name: 'splits: no km splits',
             });
 
             expect(off).toHaveAttribute('aria-disabled', 'true');
-            expect(off).toHaveAttribute('title', 'treadmill run');
+            expect(off).toHaveAttribute('title', 'no km splits');
             expect(
-                screen.getByText('splits are off: treadmill run'),
+                screen.getByText('splits are off: no km splits'),
             ).toBeInTheDocument();
 
             fireEvent.click(off);

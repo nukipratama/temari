@@ -1,9 +1,10 @@
 import type { PrintFacts } from '@/lib/card/facts';
-import type { StickerInk, StickerStyle } from '@/lib/card/types';
+import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 
 import { STICKER_INK_HEX } from '@/lib/card/palette';
 import {
     isQuiet,
+    isWrapped,
     printedRows,
     rowPace,
     strengthOf,
@@ -181,6 +182,42 @@ const SPLIT_TOP = 100;
 const SPLIT_FOOT = 160;
 const REST_STEP = 26;
 
+interface SplitColumn {
+    left: number;
+    width: number;
+    gutter: number;
+    items: Array<PrintedRow | 'rest'>;
+}
+
+/** The rows in one column, or above ten reps in two side by side, each with a tick after any rep a recovery follows. */
+function splitColumns(
+    rows: PrintedRow[],
+    splits: SplitsPayload,
+): SplitColumn[] {
+    const wrapped = isWrapped(splits);
+    const perColumn = wrapped ? Math.ceil(rows.length / 2) : rows.length;
+    const groups = wrapped
+        ? [rows.slice(0, perColumn), rows.slice(perColumn)]
+        : [rows];
+
+    return groups.map((group, c) => {
+        const items: Array<PrintedRow | 'rest'> = [];
+        group.forEach((row, i) => {
+            items.push(row);
+            if (
+                i < group.length - 1 &&
+                splits.segments[row.to + 1]?.kind === 'recovery'
+            ) {
+                items.push('rest');
+            }
+        });
+
+        return wrapped
+            ? { left: 40 + c * 580, width: 540, gutter: 70, items }
+            : { left: 120, width: 1000, gutter: 130, items };
+    });
+}
+
 /** A bar per printed row with its pace at the bar's end, a caret on the fastest and a tick for each recovery. */
 function splitBars(f: PrintFacts, ink: string): string {
     const splits = f.splits;
@@ -190,78 +227,81 @@ function splitBars(f: PrintFacts, ink: string): string {
         (row) => !isQuiet(row.kind) && row.kind !== 'partial',
     );
     const top = Math.max(0, ...firm.map((row) => row.metres / row.seconds));
-    const items: Array<PrintedRow | 'rest'> = [];
-    for (const row of rows) {
-        items.push(row);
-        if (splits.segments[row.to + 1]?.kind === 'recovery')
-            items.push('rest');
-    }
+    const columns = splitColumns(rows, splits);
 
-    const many = rows.length > 9;
-    const natural =
-        (many ? 66 : 80) * rows.length +
-        REST_STEP * (items.length - rows.length);
+    const many = rows.length / columns.length > 9;
+    const step = many ? 66 : 80;
+    const natural = Math.max(
+        ...columns.map(({ items }) =>
+            items.reduce(
+                (total, item) => total + (item === 'rest' ? REST_STEP : step),
+                0,
+            ),
+        ),
+    );
     const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
-    const rowH = (many ? 66 : 80) * fit;
-    const figure = (many ? 58 : 68) * fit;
+    const rowH = step * fit;
+    const figure = (many || columns.length > 1 ? 58 : 68) * fit;
     const barH = rowH * 0.62;
-    const left = 120;
-    const gutter = 130;
     const room =
         Math.max(
             0,
             ...rows.map((row) => measure(rowPace(row), figure, FIGURE)),
         ) + 30;
-    const maxLen = 1000 - gutter - room - 40;
-    const x0 = left + gutter;
-    let y = SPLIT_TOP;
+    let bottom = SPLIT_TOP;
     let svg = '';
 
-    for (const item of items) {
-        if (item === 'rest') {
-            svg += path(box(x0, y + 4 * fit, 60, 8 * fit), { fill: ink });
-            y += REST_STEP * fit;
-            continue;
-        }
-        const h =
-            item.kind === 'partial'
-                ? barH * Math.max(0.4, item.metres / 1000)
-                : barH;
-        const len = Math.max(
-            strengthOf(item.metres / item.seconds, top) * maxLen,
-            20,
-        );
-        svg += isQuiet(item.kind)
-            ? path(box(x0 + 3, y + 3, len - 6, h - 6), {
-                  stroke: ink,
-                  strokeWidth: 6,
-              })
-            : path(box(x0, y, len, h), { fill: ink });
-        svg += text(item.label, left, y + h / 2 + 11 * fit, 30 * fit, ink, {
-            weight: 500,
-            tracking: 2,
-        });
-        const pace = rowPace(item);
-        svg += text(
-            pace,
-            x0 + len + 20,
-            y + h / 2 + figure * 0.34,
-            figure,
-            ink,
-            FIGURE,
-        );
-        if (item.fastest) {
-            svg += caret(
-                x0 + len + 20 + measure(pace, figure, FIGURE) + 34,
-                y + h / 2 + 12 * fit,
-                12 * fit,
-                ink,
+    for (const { left, width, gutter, items } of columns) {
+        const maxLen = width - gutter - room - 40;
+        const x0 = left + gutter;
+        let y = SPLIT_TOP;
+        for (const item of items) {
+            if (item === 'rest') {
+                svg += path(box(x0, y + 4 * fit, 60, 8 * fit), { fill: ink });
+                y += REST_STEP * fit;
+                continue;
+            }
+            const h =
+                item.kind === 'partial'
+                    ? barH * Math.max(0.4, item.metres / 1000)
+                    : barH;
+            const len = Math.max(
+                strengthOf(item.metres / item.seconds, top) * maxLen,
+                20,
             );
+            svg += isQuiet(item.kind)
+                ? path(box(x0 + 3, y + 3, len - 6, h - 6), {
+                      stroke: ink,
+                      strokeWidth: 6,
+                  })
+                : path(box(x0, y, len, h), { fill: ink });
+            svg += text(item.label, left, y + h / 2 + 11 * fit, 30 * fit, ink, {
+                weight: 500,
+                tracking: 2,
+            });
+            const pace = rowPace(item);
+            svg += text(
+                pace,
+                x0 + len + 20,
+                y + h / 2 + figure * 0.34,
+                figure,
+                ink,
+                FIGURE,
+            );
+            if (item.fastest) {
+                svg += caret(
+                    x0 + len + 20 + measure(pace, figure, FIGURE) + 34,
+                    y + h / 2 + 12 * fit,
+                    12 * fit,
+                    ink,
+                );
+            }
+            y += rowH;
         }
-        y += rowH;
+        bottom = Math.max(bottom, y);
     }
 
-    return svg + centredLockup(y + 80, 46, ink);
+    return svg + centredLockup(bottom + 80, 46, ink);
 }
 
 const BUILDERS: Record<StickerStyle, (f: PrintFacts, ink: string) => string> = {

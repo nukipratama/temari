@@ -2,6 +2,7 @@ import type { PrintFacts } from '@/lib/card/facts';
 
 import { CREAM, HORIZON, INK_ON_SKY, SKY_DEEP } from '@/lib/card/palette';
 import {
+    averageStrength,
     bars,
     formatLength,
     isQuiet,
@@ -16,7 +17,9 @@ import {
 import {
     FIGURE,
     frame,
+    headingOf,
     heroCells,
+    heroOf,
     MONO_BOLD,
     placeLine,
     statRow,
@@ -97,14 +100,21 @@ function heading(
     const size = story ? 30 : 26;
     const dateSize = story ? 26 : 22;
     const session = sessionName(splits);
-    const kind = splits.mode === 'reps' ? 'WORKOUT' : facts.kind;
+    const kind = splits.mode === 'reps' ? 'WORKOUT' : headingOf(facts);
     const label =
         session === null ? kind : `${kind} · ${session.toUpperCase()}`;
+    const tag = facts.form === 'pr' ? newBest(size) : null;
     const room =
-        W - 2 * M - measure(facts.dateLong, dateSize, { tracking: 2 }) - 40;
+        W -
+        2 * M -
+        measure(facts.dateLong, dateSize, { tracking: 2 }) -
+        40 -
+        (tag === null ? 0 : tag.width + 24);
+    const shown = truncate(label, size, room, HEAD);
 
     return (
-        text(truncate(label, size, room, HEAD), M, y, size, CREAM, HEAD) +
+        text(shown, M, y, size, CREAM, HEAD) +
+        (tag === null ? '' : tag.draw(M + measure(shown, size, HEAD) + 24, y)) +
         text(facts.dateLong, W - M, y, dateSize, INK_ON_SKY, {
             tracking: 2,
             anchor: 'end',
@@ -112,27 +122,69 @@ function heading(
     );
 }
 
+/** The lime "new best" tag a PR sets beside its heading. */
+function newBest(size: number): {
+    width: number;
+    draw: (x: number, y: number) => string;
+} {
+    const font: Font = { weight: 700, tracking: 3 };
+    const label = 'NEW BEST';
+    const textSize = size * 0.8;
+    const pad = size * 0.4;
+    const width = measure(label, textSize, font) + 2 * pad;
+
+    return {
+        width,
+        draw: (x, y) =>
+            rect(x, y - size, width, size * 1.4, { fill: HORIZON, radius: 6 }) +
+            text(label, x + pad, y, textSize, SKY_DEEP, font),
+    };
+}
+
+/** The distance, or a PR's finish time with no unit. */
 function hero(
     facts: PrintFacts,
     top: number,
     nominal: number,
 ): { svg: string; bottom: number } {
-    const size = fitSize(facts.km, nominal, W - 2 * M - 160, FIGURE);
+    const figure = heroOf(facts, facts.form === 'pr');
+    const size = fitSize(figure.value, nominal, W - 2 * M - 160, FIGURE);
     const baseline = top + size * 0.78;
 
     return {
         svg:
-            text(facts.km, M, baseline, size, CREAM, FIGURE) +
-            text(
-                'KM',
-                M + measure(facts.km, size, FIGURE) + 18,
-                baseline,
-                size * 0.2,
-                HORIZON,
-                MONO_BOLD,
-            ),
+            text(figure.value, M, baseline, size, CREAM, FIGURE) +
+            (figure.km
+                ? text(
+                      'KM',
+                      M + measure(figure.value, size, FIGURE) + 18,
+                      baseline,
+                      size * 0.2,
+                      HORIZON,
+                      MONO_BOLD,
+                  )
+                : ''),
         bottom: baseline + size * 0.06,
     };
+}
+
+/** A race's average pace as a dashed lime line across its km bars, on their own scale. */
+function evenPace(
+    facts: PrintFacts,
+    splits: SplitsPayload,
+    baseline: number,
+    height: number,
+    story: boolean,
+): string {
+    const y = baseline - averageStrength(splits) * height;
+
+    return (
+        line(M, y, W - M, y, HORIZON, { width: 3, dash: '10 8' }) +
+        text(`AVG ${facts.pace}`, M, y - 12, story ? 22 : 18, HORIZON, {
+            weight: 700,
+            tracking: 3,
+        })
+    );
 }
 
 function foot(facts: PrintFacts, f: Frame): string {
@@ -359,7 +411,7 @@ export function renderSplits(facts: PrintFacts, aspect: CardAspect): string {
     out += figure.svg;
     y = figure.bottom + (story ? 60 : 40);
     out += statRow(
-        heroCells(facts, false),
+        heroCells(facts, facts.form === 'pr'),
         M,
         y,
         W - 2 * M,
@@ -379,16 +431,20 @@ export function renderSplits(facts: PrintFacts, aspect: CardAspect): string {
               0,
               ...rows.map((row) => measure(rowText(row), labelSize, MONO_BOLD)),
           ) + 24;
+    const chartHeight = Math.max(baseline - y - labelRoom, 80);
     const columns = layoutColumns(
         bars(splits),
         M,
         baseline,
         W - 2 * M,
-        Math.max(baseline - y - labelRoom, 80),
+        chartHeight,
         story ? 8 : 6,
     );
 
     out += skyline(columns, splits, baseline, story, !chunked);
+    if (facts.form === 'race' && splits.mode === 'splits') {
+        out += evenPace(facts, splits, baseline, chartHeight, story);
+    }
     out += wrapped
         ? repList(rows, baseline + underAxis + 30, rowH, story ? 28 : 22)
         : standingLabels(rows, columns, labelSize, baseline, story);

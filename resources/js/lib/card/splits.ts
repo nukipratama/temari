@@ -46,10 +46,18 @@ export function formatPace(secPerKm: number): string {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
+/** Within this share of a round 100 m, a length prints as the round figure. */
+export const ROUND_LENGTH_SHARE = 0.05;
+
 export function formatLength(metres: number): string {
-    return metres < 1000
-        ? `${Math.round(metres)} m`
-        : `${(metres / 1000).toFixed(1)} km`;
+    if (metres >= 1000) return `${(metres / 1000).toFixed(1)} km`;
+    const round = Math.round(metres / 100) * 100;
+    const shown =
+        round > 0 && Math.abs(metres - round) <= round * ROUND_LENGTH_SHARE
+            ? round
+            : Math.round(metres);
+
+    return `${shown} m`;
 }
 
 export function isQuiet(kind: SplitKind | 'chunk'): boolean {
@@ -91,14 +99,32 @@ function fastestOf<T extends { metres: number; seconds: number }>(
     return index;
 }
 
-export function bars(splits: SplitsPayload): Bar[] {
-    const segments = splits.segments;
-    const top = Math.max(
+/** The fastest speed the bars scale on: every stretch but a recovery or the partial km. */
+function topSpeed(segments: SplitSegment[]): number {
+    return Math.max(
         0,
         ...segments
             .filter((s) => s.kind !== 'recovery' && s.kind !== 'partial')
             .map(speedOf),
     );
+}
+
+/** The whole run's average speed on the bars' own scale. */
+export function averageStrength(splits: SplitsPayload): number {
+    const segments = splits.segments;
+
+    return strengthOf(
+        speedOf({
+            metres: sum(segments, 'metres'),
+            seconds: sum(segments, 'seconds'),
+        }),
+        topSpeed(segments),
+    );
+}
+
+export function bars(splits: SplitsPayload): Bar[] {
+    const segments = splits.segments;
+    const top = topSpeed(segments);
     const racing = racingKind(splits);
     const fastest = fastestOf(segments, (s) => s.kind === racing);
 

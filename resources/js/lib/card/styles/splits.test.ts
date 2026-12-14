@@ -191,6 +191,59 @@ describe('splits card', () => {
         expect(labels).not.toContain('DISTANCE');
     });
 
+    it('makes a PR finish time the hero, tagged new best by the heading, the distance in the stat row', () => {
+        const svg = render('easy', 'story', {
+            form: 'pr',
+            kind: 'PERSONAL RECORD',
+            time: '39:29',
+        });
+        const labels = texts(svg);
+
+        expect(labels[0]?.value).toBe('PERSONAL RECORD');
+        expect(labels[1]).toMatchObject({ value: 'NEW BEST', fill: SKY_DEEP });
+        expect(
+            rects(svg).some(
+                (rect) => rect.fill === HORIZON && rect.height < 50,
+            ),
+        ).toBe(true);
+        expect(svg).toMatch(/font-family="Fraunces"[^>]*>39:29</);
+        expect(labels.map((label) => label.value)).toEqual(
+            expect.arrayContaining(['DISTANCE', '6.40 km']),
+        );
+        expect(labels.some((label) => label.value === 'KM')).toBe(false);
+        expect(labels.some((label) => label.value === 'TIME')).toBe(false);
+    });
+
+    it('heads a race with its name and lays its average pace across the bars as a dashed line', () => {
+        const svg = render('long', 'story', {
+            form: 'race',
+            kind: 'RACE',
+            race_name: 'JAKARTA HALF MARATHON',
+            pace: '5:30',
+        });
+        const labels = texts(svg);
+
+        expect(labels[0]?.value).toBe('JAKARTA HALF MARATHON');
+        expect(labels.map((label) => label.value)).toEqual(
+            expect.arrayContaining(['TIME', 'KM', 'AVG 5:30']),
+        );
+        expect(svg).toMatch(
+            /<line [^>]*stroke="#ade047"[^>]*stroke-dasharray="10 8"/,
+        );
+        expect(render('long')).not.toContain('stroke-dasharray');
+    });
+
+    it('keeps a race in reps mode headed as a workout', () => {
+        expect(
+            texts(
+                render('eight', 'story', {
+                    form: 'race',
+                    race_name: 'TRACK MEET',
+                }),
+            )[0]?.value,
+        ).toBe('WORKOUT · 6 × 800 M');
+    });
+
     it('draws only the frame and the run facts when there are no splits', () => {
         const svg = renderSplits(
             printFacts(

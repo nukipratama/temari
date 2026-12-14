@@ -252,14 +252,33 @@ describe('stickers', () => {
             expect(svg.match(/stroke-width="6"/g)).toHaveLength(2);
         });
 
-        it('keeps a twelve-rep session inside its box', () => {
+        it('wraps a session of more than ten reps into two columns side by side, inside its box', () => {
             const svg = sticker('four');
-            const ys = [...svg.matchAll(/<text x="[^"]+" y="([^"]+)"/g)].map(
-                (match) => Number(match[1]),
+            const xs = [
+                ...svg.matchAll(
+                    /<text x="([^"]+)" y="([^"]+)" font-family="Fraunces"/g,
+                ),
+            ].map((match) => ({ x: Number(match[1]), y: Number(match[2]) }));
+            const columns = new Set(
+                xs.map(({ x }) => (x < STICKER_BOX / 2 ? 'left' : 'right')),
             );
 
+            const labelX = (label: string) =>
+                Number(
+                    new RegExp(`<text x="([^"]+)"[^>]*>${label}</text>`).exec(
+                        svg,
+                    )?.[1],
+                );
+
             expect(paces(svg)).toHaveLength(14);
-            expect(Math.max(...ys)).toBeLessThan(STICKER_BOX);
+            expect(columns).toEqual(new Set(['left', 'right']));
+            expect(labelX('1')).toBeLessThan(STICKER_BOX / 2);
+            expect(labelX('7')).toBeGreaterThan(STICKER_BOX / 2);
+            expect(labelX('7')).toBe(labelX('CD'));
+            expect(Math.max(...xs.map(({ y }) => y))).toBeLessThan(
+                STICKER_BOX - 100,
+            );
+            expect(paces(sticker('eight')).length).toBe(8);
         });
 
         it('sets every glyph in one ink, with nothing behind them', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SplitsPayload } from '@/lib/card/types';
 
 import {
+    averageStrength,
     bars,
     chunkKm,
     formatLength,
@@ -215,6 +216,40 @@ describe('splits maths', () => {
             }),
         ).toBeNull();
         expect(sessionName({ mode: 'reps', segments: [] })).toBeNull();
+    });
+
+    it('rounds a rep length to the nearest 100 m within 5% of it, and prints whole metres otherwise', () => {
+        expect(formatLength(803)).toBe('800 m');
+        expect(formatLength(797)).toBe('800 m');
+        expect(formatLength(381)).toBe('400 m');
+        expect(formatLength(250)).toBe('250 m');
+        expect(formatLength(437)).toBe('437 m');
+        expect(
+            sessionName({
+                mode: 'reps',
+                segments: [
+                    { kind: 'rep', metres: 803, seconds: 196 },
+                    { kind: 'rep', metres: 797, seconds: 195 },
+                ],
+            }),
+        ).toBe('2 × 800 m');
+    });
+
+    it('scales the run average on the same honest scale as its bars', () => {
+        const run: SplitsPayload = {
+            mode: 'splits',
+            segments: [
+                { kind: 'km', metres: 1000, seconds: 300 },
+                { kind: 'km', metres: 1000, seconds: 400 },
+            ],
+        };
+
+        expect(averageStrength(run)).toBeCloseTo(
+            strengthOf(2000 / 700, 1000 / 300),
+        );
+        expect(averageStrength({ mode: 'splits', segments: [] })).toBe(
+            MIN_STRENGTH,
+        );
     });
 
     it('formats paces and lengths for the mono labels', () => {
