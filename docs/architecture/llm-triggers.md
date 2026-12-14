@@ -512,7 +512,7 @@ Three-way, and **proposed, not ruled** — the reasoning is here so the call can
 **Tool shortlist** — flagged rather than ruled, since only a handful are worth acting on:
 
 - `PlanContextTool` is the one plan read bound to a *span* rather than a row, so a narrator with no
-  `PlannedSession` in hand can still say what was prescribed. The three per-run narrators bind it to
+  `PlannedSession` in hand can still say what was prescribed. The two per-run narrators bind it to
   a single day, the date of the run they are describing; the weekly and monthly recaps bind it to
   their own window.
 - `PlanAdherenceTool` is its aggregate counterpart, and the split is about payload shape rather

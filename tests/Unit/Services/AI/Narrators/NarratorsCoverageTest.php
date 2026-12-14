@@ -1206,17 +1206,6 @@ it('TrendReadNarrator ignores a retired 7d trend read and reads its versions in 
     });
 });
 
-/**
- * @param  array<string, mixed>  $context
- */
-function assertOneStepWithContext(ClientFake $client, array $context): void
-{
-    $client->assertSent(Responses::class, 1);
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $method === 'create'
-        && $params['input'][1]['content'] === json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
-        && ! array_key_exists('tools', $params));
-}
-
 it('OutcomeLabels catches a verdict label, and passes a described outcome', function (string $text, bool $label, string $labels): void {
     assert(is_a($labels, OutcomeLabels::class, true));
 
