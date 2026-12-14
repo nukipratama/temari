@@ -140,10 +140,10 @@ describe('stickers', () => {
             const svg = renderSticker(facts(), 'line', ink);
             const rows = voiceRows(svg);
 
-            expect(rows.length, ink).toBeGreaterThan(0);
             expect(rows.length, ink).toBeGreaterThan(3);
             expect(rows.length, ink).toBeLessThanOrEqual(6);
             expect(rows.join(' ')).toBe(LINE);
+            expect(svg, ink).not.toContain('font-size="64"');
             expect(svg).toContain(`stroke="${HORIZON}"`);
         }
     });
