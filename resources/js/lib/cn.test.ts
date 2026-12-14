@@ -42,6 +42,16 @@ describe('cn', () => {
         expect(cn('text-label-small', 'text-lg')).toBe('text-lg');
     });
 
+    it('keeps an eyebrow tier alongside a text color and overrides it by size', () => {
+        expect(cn('text-eyebrow-small', 'text-text-2')).toBe(
+            'text-eyebrow-small text-text-2',
+        );
+        expect(cn('text-eyebrow-small', 'text-eyebrow-micro')).toBe(
+            'text-eyebrow-micro',
+        );
+        expect(cn('text-eyebrow-micro', 'text-lg')).toBe('text-lg');
+    });
+
     it('keeps display/headline/quote/stat scale tokens alongside a text color', () => {
         // These also bundle no color (see StatTile's `lg` size, which combines
         // text-stat with a color).

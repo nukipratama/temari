@@ -4,7 +4,7 @@ export type InboxBucket = 'today' | 'week' | 'earlier';
 
 export const BUCKET_LABEL: Record<InboxBucket, string> = {
     today: 'Today',
-    week: 'This Week',
+    week: 'This week',
     earlier: 'Earlier',
 };
 

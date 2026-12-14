@@ -186,7 +186,7 @@ describe('Race', () => {
         );
 
         const text = container.textContent ?? '';
-        const positions = ['your target', 'pacing', 'edit race'].map((h) =>
+        const positions = ['your target', 'Pacing', 'edit race'].map((h) =>
             text.indexOf(h),
         );
 
@@ -220,7 +220,7 @@ describe('Race', () => {
             screen.getByText(/set a race and temari compares your target/),
         ).toBeInTheDocument();
         expect(screen.queryByText('your target')).not.toBeInTheDocument();
-        expect(screen.queryByText('set your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Set your race')).not.toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: /clear race/i }),
         ).not.toBeInTheDocument();
@@ -235,20 +235,20 @@ describe('Race', () => {
 
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(toggle).toHaveAttribute('aria-controls', 'race-goal-form');
-        expect(await screen.findByText('set your race')).toBeInTheDocument();
+        expect(await screen.findByText('Set your race')).toBeInTheDocument();
     });
 
     it('keeps the goal form collapsed until "edit race" opens it', async () => {
         render(<Race has_race race={RACE} projection={PROJECTION} />);
 
-        expect(screen.queryByText('edit your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Edit your race')).not.toBeInTheDocument();
         const toggle = screen.getByRole('button', { name: 'edit race' });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
         fireEvent.click(toggle);
 
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(await screen.findByText('edit your race')).toBeInTheDocument();
+        expect(await screen.findByText('Edit your race')).toBeInTheDocument();
     });
 
     it('collapses the form again after a successful save', async () => {
@@ -264,7 +264,7 @@ describe('Race', () => {
                 ?.onSuccess?.({} as never);
         });
 
-        expect(screen.queryByText('edit your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Edit your race')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'edit race' }),
         ).toHaveAttribute('aria-expanded', 'false');

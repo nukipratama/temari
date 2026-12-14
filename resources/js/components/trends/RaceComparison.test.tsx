@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActiveRace, TrainingLoad } from '@/types/inertia';
 
+import { labelText } from '@/test/labelText';
+
 import RaceComparison from './RaceComparison';
 
 function race(overrides: Partial<ActiveRace> = {}): ActiveRace {
@@ -40,7 +42,7 @@ describe('RaceComparison', () => {
         );
 
         expect(
-            screen.getByText(/vs race day · \d+ days out/),
+            screen.getByText(labelText(/^Vs race day · \d+ days out$/)),
         ).toBeInTheDocument();
         expect(screen.getByText(/Bandung 10K, nov 8/)).toBeInTheDocument();
     });
@@ -154,7 +156,7 @@ describe('RaceComparison', () => {
             <RaceComparison activeRace={null} outlook={null} load={load()} />,
         );
 
-        expect(screen.getByText('vs race day')).toBeInTheDocument();
+        expect(screen.getByText('Vs race day')).toBeInTheDocument();
         expect(screen.getByText(/no race set/)).toBeInTheDocument();
         expect(screen.queryByText('best this year')).not.toBeInTheDocument();
         expect(

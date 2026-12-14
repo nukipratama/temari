@@ -105,7 +105,7 @@ describe('Login', () => {
         expect(
             screen.getByText(/matched against one you have already done/i),
         ).toBeInTheDocument();
-        expect(screen.getByText('running companion')).toBeInTheDocument();
+        expect(screen.getByText('Running companion')).toBeInTheDocument();
         expect(
             screen.getByText('temari · your running companion, every step'),
         ).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('Login', () => {
 
         const column = screen.getByRole('heading', { level: 1 }).parentElement;
         const lane = screen
-            .getByText('start with your history')
+            .getByText('Start with your history')
             .closest('section');
 
         const columnClasses = [

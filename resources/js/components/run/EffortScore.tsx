@@ -114,7 +114,7 @@ export function EffortPicker({
                 <TemariMascot pose={effortPose(draft)} size={44} />
                 <div className="min-w-0">
                     <Eyebrow token="small" tone="ink-3">
-                        gut check
+                        Gut check
                     </Eyebrow>
                     <label
                         htmlFor={inputId}

@@ -338,7 +338,7 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(screen.getByText('pacing')).toBeInTheDocument();
+        expect(screen.getByText('Pacing')).toBeInTheDocument();
         expect(screen.getByText('−0.5%')).toBeInTheDocument();
         expect(screen.getByText('30:35 / 30:25')).toBeInTheDocument();
         expect(
@@ -738,7 +738,7 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(screen.getByText('the point')).toBeInTheDocument();
+        expect(screen.getByText('The point')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'comfortably hard. teaches you to hold a pace without tipping over.',

@@ -12,7 +12,7 @@ export default function PacingReview({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                pacing plan vs run
+                Pacing plan vs run
             </Eyebrow>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
                 <span className="font-mono text-sm font-bold text-foreground tabular-nums">

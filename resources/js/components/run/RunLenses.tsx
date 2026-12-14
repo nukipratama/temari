@@ -200,7 +200,7 @@ function LensLabel({
 }
 
 /**
- * "What Temari says" — the run's story and what stood out, in one voice card.
+ * "What temari says" — the run's story and what stood out, in one voice card.
  * A merged story is one block: its headline, its body at prose width, then its
  * claims. An old run keeps its two `Analysis` rows, separated by a hairline
  * rather than split into two cards.

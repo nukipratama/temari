@@ -322,8 +322,8 @@ describe('Runs/Show', () => {
             }),
         ).toBeInTheDocument();
         expect(screen.queryByText(/\/10$/)).not.toBeInTheDocument();
-        expect(precedes('gut check', 'Activity')).toBe(true);
-        expect(precedes('gut check', 'Morning Run')).toBe(true);
+        expect(precedes('Gut check', 'Activity')).toBe(true);
+        expect(precedes('Gut check', 'Morning Run')).toBe(true);
     });
 
     it('collapses a saved score to a chip in the hero that reopens the picker', () => {
@@ -420,14 +420,14 @@ describe('Runs/Show', () => {
                 name: 'km 1: planned 6:08, ran 6:01, −7 s ahead',
             }),
         ).toBeInTheDocument();
-        expect(precedes('Splits per km', 'pacing plan vs run')).toBe(true);
-        expect(precedes('pacing plan vs run', 'Laps')).toBe(true);
+        expect(precedes('Splits per km', 'Pacing plan vs run')).toBe(true);
+        expect(precedes('Pacing plan vs run', 'Laps')).toBe(true);
     });
 
     it('draws no pacing review for a run with no plan', () => {
         renderShow();
         expect(
-            screen.queryByText('pacing plan vs run'),
+            screen.queryByText('Pacing plan vs run'),
         ).not.toBeInTheDocument();
     });
 

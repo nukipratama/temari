@@ -78,8 +78,8 @@ function VariantMatrix({ matrix }: Readonly<{ matrix: CatalogueMatrix }>) {
         <div className="mt-5">
             <Eyebrow token="micro" tone="ink-3" as="h3">
                 {columnAxis === undefined
-                    ? `variants · ${rowAxis}`
-                    : `variants · ${rowAxis} × ${columnAxis}`}
+                    ? `Variants · ${rowAxis}`
+                    : `Variants · ${rowAxis} × ${columnAxis}`}
             </Eyebrow>
             <div className="mt-2">
                 <GroundFrame>

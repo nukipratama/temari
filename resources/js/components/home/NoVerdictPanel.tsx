@@ -21,7 +21,7 @@ export default function NoVerdictPanel({
     return (
         <section>
             <Eyebrow as="h2" token="micro" className="text-foreground">
-                You vs Past You · Last {trend.window_days} Days
+                You vs past you · last {trend.window_days} days
             </Eyebrow>
 
             <EmptyPanel

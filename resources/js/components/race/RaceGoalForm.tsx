@@ -167,7 +167,7 @@ export default function RaceGoalForm({
             )}
         >
             <Eyebrow as="h2" token="micro" tone="ink-2">
-                {hasRace ? 'edit your race' : 'set your race'}
+                {hasRace ? 'Edit your race' : 'Set your race'}
             </Eyebrow>
             <form onSubmit={submit} className="mt-3.5 flex flex-col gap-3.5">
                 {hasRace && (

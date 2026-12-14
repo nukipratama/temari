@@ -41,7 +41,7 @@ describe('WeekComparison', () => {
     it('labels both calendar slices and the rolling load window with date ranges', () => {
         render(<WeekComparison weekComparison={payload()} load={load()} />);
 
-        expect(screen.getByText('vs last week')).toBeInTheDocument();
+        expect(screen.getByText('Vs last week')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'this week · 11–14 may 2026, last week · 4–7 may 2026',

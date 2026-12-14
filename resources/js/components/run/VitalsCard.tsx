@@ -144,7 +144,12 @@ export default function VitalsCard({
 
             {avgHr !== null && (
                 <>
-                    <Eyebrow token="micro" tone="ink-3" className="mb-1.5">
+                    <Eyebrow
+                        kind="caption"
+                        token="micro"
+                        tone="ink-3"
+                        className="mb-1.5"
+                    >
                         Heart rate
                     </Eyebrow>
                     <div className="flex items-end justify-between gap-3">
@@ -222,7 +227,7 @@ function Decoupling({
     return (
         <div id="anchor-metric-decoupling" className="mt-3.5">
             <div className="flex items-center justify-between gap-3">
-                <Eyebrow token="micro" tone="ink-3" as="span">
+                <Eyebrow kind="caption" token="micro" tone="ink-3" as="span">
                     Decoupling
                 </Eyebrow>
                 <b

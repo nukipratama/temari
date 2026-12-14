@@ -216,6 +216,7 @@ export default function RunsShow({
                 </LaneStack>
 
                 <Eyebrow
+                    kind="caption"
                     as="footer"
                     token="micro"
                     tone="ink-3"

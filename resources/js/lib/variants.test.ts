@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     chipVariants,
+    eyebrowVariants,
     iconButtonVariants,
     inputVariants,
     outlineChipVariants,
@@ -11,6 +12,32 @@ import {
 
 /** Split into class tokens, so `toContain` matches a whole class, not a prefix of one. */
 const tokens = (cls: string) => cls.split(' ');
+
+describe('eyebrowVariants', () => {
+    it.each([
+        ['micro', 'text-eyebrow-micro'],
+        ['small', 'text-eyebrow-small'],
+        ['hero', 'text-eyebrow-hero'],
+    ] as const)(
+        'sets a title at the %s tier in sans sentence case',
+        (token, expected) => {
+            expect(tokens(eyebrowVariants({ token }))).toEqual([expected]);
+        },
+    );
+
+    it.each([
+        ['micro', 'text-label-micro'],
+        ['small', 'text-label-small'],
+        ['hero', 'text-label-hero'],
+    ] as const)(
+        'sets a caption at the %s tier in mono caps',
+        (token, expected) => {
+            expect(tokens(eyebrowVariants({ kind: 'caption', token }))).toEqual(
+                [expected],
+            );
+        },
+    );
+});
 
 describe('pillButtonVariants', () => {
     it.each([
