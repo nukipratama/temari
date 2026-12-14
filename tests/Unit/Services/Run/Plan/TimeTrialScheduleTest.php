@@ -121,7 +121,7 @@ it('keeps a trial pending through a week that could not hold it', function (): v
 it('skips a trial when evidence at its distance landed in the four weeks before it', function (string $evidenceOn, string $offered): void {
     $schedule = new TimeTrialSchedule(trialScheduleInputs(evidence: [$evidenceOn]));
 
-    expect(offeredWeeks($schedule, ['2026-08-24', '2026-08-31'])['2026-08-24'])->toBe($offered);
+    expect(offeredWeeks($schedule, ['2026-08-24', '2026-08-31']))->toHaveKey('2026-08-24', $offered);
 })->with([
     'three weeks before' => ['2026-08-03', 'none'],
     'exactly four weeks before' => ['2026-07-27', 'none'],

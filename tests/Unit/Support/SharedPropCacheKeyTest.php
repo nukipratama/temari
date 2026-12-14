@@ -45,11 +45,11 @@ it('computes once and serves the cached value afterwards', function (): void {
     $compute = function () use (&$calls): string {
         $calls++;
 
-        return 'value';
+        return 'computed';
     };
 
-    expect(SharedPropCacheKey::StravaZoneScopeMissing->remember(1, $compute))->toBe('value')
-        ->and(SharedPropCacheKey::StravaZoneScopeMissing->remember(1, $compute))->toBe('value')
+    expect(SharedPropCacheKey::StravaZoneScopeMissing->remember(1, $compute))->toBe('computed')
+        ->and(SharedPropCacheKey::StravaZoneScopeMissing->remember(1, $compute))->toBe('computed')
         ->and($calls)->toBe(1);
 });
 
