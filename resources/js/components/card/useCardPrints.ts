@@ -28,7 +28,7 @@ type PrintStyle = CardStyle | StickerStyle;
 
 type States = Partial<Record<PrintStyle, PrintState>>;
 
-/** Four tuples of three styles: the one on screen plus the last few toggles a user flips back through. */
+/** The prints on screen plus the last few toggles a user flips back through. */
 const MAX_MEMO = 12;
 
 /** Revokes the oldest prints beyond the bound, sparing the pinned keys, and returns the evicted keys. */

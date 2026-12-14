@@ -117,6 +117,12 @@ describe('card svg', () => {
         expect(printKey(card('ticket', 'feed'), ALL_FACTS)).not.toBe(
             printKey(card('ticket', 'story'), ALL_FACTS),
         );
+        expect(
+            printKey(card('broadsheet', 'feed'), {
+                ...ALL_FACTS,
+                badges: false,
+            }),
+        ).toBe(printKey(card('broadsheet', 'feed'), ALL_FACTS));
     });
 });
 

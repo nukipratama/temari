@@ -145,7 +145,7 @@ in size until it sets in three rows. The sentence also rides along as the share 
 
 ## The lockup
 
-Every print signs off with the Login lockup: the real [TemariMark](../../resources/js/components/TemariMark.tsx)
+Every card signs off with the Login lockup: the real [TemariMark](../../resources/js/components/TemariMark.tsx)
 arcs, shared as `MARK_ARCS` rather than redrawn, then "temari" in JetBrains Mono 700
 (`lockup()` in [svg.ts](../../resources/js/lib/card/svg.ts)). The outer arc is always horizon, so
 the lockup sits where lime shows: the broadsheet's cream foot, the ticket's ink band, the plate's

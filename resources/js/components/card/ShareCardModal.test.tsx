@@ -204,7 +204,7 @@ describe('ShareCardModal', () => {
         );
     });
 
-    it('walks the rack with the arrow keys', async () => {
+    it('walks the cards with the arrow keys', async () => {
         await openModal();
         const stage = screen.getByRole('toolbar', { name: 'print style' });
 
@@ -242,7 +242,7 @@ describe('ShareCardModal', () => {
             'true',
         );
 
-        // A nudge too small to be a swipe leaves the rack where it was.
+        // A nudge too small to be a swipe leaves the pick where it was.
         fireEvent.touchStart(stage, {
             touches: [{ identifier: 2, clientX: 200, clientY: 100 }],
         });
@@ -342,6 +342,23 @@ describe('ShareCardModal', () => {
         await waitFor(() =>
             expect(screen.getAllByRole('img').length).toBeGreaterThan(0),
         );
+    });
+
+    it('offers a retry when a sticker cannot be made', async () => {
+        await openModal();
+        renderPrint.mockRejectedValue(new Error('boom'));
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        expect(
+            await screen.findByText("couldn't make the print."),
+        ).toBeInTheDocument();
+
+        renderPrint.mockResolvedValue(print());
+        fireEvent.click(screen.getByText('try again'));
+
+        expect(
+            await screen.findByRole('img', { name: 'stats column sticker' }),
+        ).toBeInTheDocument();
     });
 
     it('shares the print itself as a file when the sheet takes one', async () => {

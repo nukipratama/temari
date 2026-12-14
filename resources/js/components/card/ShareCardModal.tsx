@@ -9,7 +9,7 @@ import {
     Share,
     X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
     useCardPrints,
@@ -27,13 +27,13 @@ import {
     CARD_ASPECTS,
     PRINT_KINDS,
     STICKER_INKS,
-    STICKER_STYLES,
     type CardAspect,
     type CardFactsPayload,
     type CardOptions,
     type CardStyle,
     DEFAULT_FACTS,
     type PrintKind,
+    type PrintTarget,
     type StickerInk,
     type StickerStyle,
 } from '@/lib/card/types';
@@ -125,30 +125,18 @@ export default function ShareCardModal({
 
     const sticker = kind === 'sticker';
     const payload = card?.facts ?? null;
-    const styles =
-        payload === null
-            ? []
-            : printTargets(payload, kind, aspect, ink).map(
-                  (target) => target.style,
-              );
+    const targets =
+        payload === null ? [] : printTargets(payload, kind, aspect, ink);
+    const styles = targets.map((target) => target.style);
     const shownSticker = styles.includes(stickerStyle) ? stickerStyle : 'stats';
     const style = sticker ? shownSticker : cardStyle;
-    const chips = useMemo(
-        () =>
-            payload === null
-                ? []
-                : FACT_CHIPS.filter(
-                      ({ key }) =>
-                          hasFact(payload, key) &&
-                          printsFact(
-                              kind === 'sticker'
-                                  ? { kind, style: stickerStyle, ink }
-                                  : { kind, style: cardStyle, aspect },
-                              key,
-                          ),
-                  ),
-        [payload, kind, cardStyle, stickerStyle, aspect, ink],
-    );
+    const target = targets.find((each) => each.style === style);
+    const chips =
+        payload === null || target === undefined
+            ? []
+            : FACT_CHIPS.filter(
+                  ({ key }) => hasFact(payload, key) && printsFact(target, key),
+              );
 
     const { states, retry } = useCardPrints(
         payload,
@@ -166,16 +154,16 @@ export default function ShareCardModal({
         return () => globalThis.clearTimeout(id);
     }, [status]);
 
-    const pick = (next: CardStyle | StickerStyle) => {
-        if ((STICKER_STYLES as readonly string[]).includes(next)) {
-            setStickerStyle(next as StickerStyle);
+    const pick = (next: PrintTarget) => {
+        if (next.kind === 'sticker') {
+            setStickerStyle(next.style);
         } else {
-            setCardStyle(next as CardStyle);
+            setCardStyle(next.style);
         }
     };
 
     const step = (delta: number) => {
-        const next = styles[styles.indexOf(style) + delta];
+        const next = targets[styles.indexOf(style) + delta];
         if (next !== undefined) pick(next);
     };
 
@@ -378,12 +366,12 @@ export default function ShareCardModal({
                 aria-label="style"
                 className="mx-[18px] mt-3 flex gap-2 min-[900px]:mx-[22px]"
             >
-                {styles.map((each) => (
+                {targets.map((each) => (
                     <Thumbnail
-                        key={each}
-                        label={STYLE_LABELS[each]}
-                        state={states[each] ?? EMPTY_STATE}
-                        selected={each === style}
+                        key={each.style}
+                        label={STYLE_LABELS[each.style]}
+                        state={states[each.style] ?? EMPTY_STATE}
+                        selected={each.style === style}
                         checker={sticker ? CHECKER[ink] : undefined}
                         onSelect={() => pick(each)}
                     />
@@ -472,7 +460,7 @@ export default function ShareCardModal({
                         tone="horizon"
                         onClick={handleCopy}
                         disabled={!ready}
-                        className="flex flex-1 items-center justify-center gap-2 py-3.5 text-base font-semibold disabled:opacity-40"
+                        className="flex flex-1 justify-center py-3.5 text-base font-semibold disabled:opacity-40"
                     >
                         <Icon icon={Copy} width={18} aria-hidden />
                         copy image

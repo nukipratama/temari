@@ -242,23 +242,24 @@ export function contentBox(
 export const STICKER_MARGIN = 24;
 
 /** The output size for a content box scaled to the sticker's long side, inside a clear margin. */
-export function stickerCrop(
-    content: Box,
-    longSide = STICKER_LONG_SIDE,
-    margin = STICKER_MARGIN,
-): { width: number; height: number; inner: Box } {
+export function stickerCrop(content: Box): {
+    width: number;
+    height: number;
+    inner: Box;
+} {
     const scale =
-        (longSide - margin * 2) / Math.max(content.width, content.height);
+        (STICKER_LONG_SIDE - STICKER_MARGIN * 2) /
+        Math.max(content.width, content.height);
     const inner = {
-        x: margin,
-        y: margin,
+        x: STICKER_MARGIN,
+        y: STICKER_MARGIN,
         width: Math.round(content.width * scale),
         height: Math.round(content.height * scale),
     };
 
     return {
-        width: inner.width + margin * 2,
-        height: inner.height + margin * 2,
+        width: inner.width + STICKER_MARGIN * 2,
+        height: inner.height + STICKER_MARGIN * 2,
         inner,
     };
 }
