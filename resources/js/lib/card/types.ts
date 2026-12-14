@@ -9,6 +9,23 @@ export type CardStyle = (typeof CARD_STYLES)[number];
 export const CARD_ASPECTS = ['story', 'feed'] as const;
 export type CardAspect = (typeof CARD_ASPECTS)[number];
 
+export const PRINT_KINDS = ['card', 'sticker'] as const;
+export type PrintKind = (typeof PRINT_KINDS)[number];
+
+export const STICKER_STYLES = ['stats', 'route', 'figure', 'trace'] as const;
+export type StickerStyle = (typeof STICKER_STYLES)[number];
+
+export const STICKER_INKS = ['white', 'black'] as const;
+export type StickerInk = (typeof STICKER_INKS)[number];
+
+/** Everything that decides which image a print is, apart from the facts. */
+export type PrintTarget =
+    | { kind: 'card'; style: CardStyle; aspect: CardAspect }
+    | { kind: 'sticker'; style: StickerStyle; ink: StickerInk };
+
+/** The exported sticker's long side, margin included. */
+export const STICKER_LONG_SIDE = 1080;
+
 /** Both export shapes are 1080 wide; only the height changes. */
 export const CARD_WIDTH = 1080;
 

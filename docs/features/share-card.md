@@ -1,6 +1,6 @@
 ---
 title: Share card — one browser renderer, three print styles
-description: The card a run is shared as. One SVG renderer in the browser, three print styles the athlete picks, five run forms, two aspects, no server round trip.
+description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, three card styles and four stickers the athlete picks, five run forms, two aspects, no server round trip.
 tags: [feature, cards]
 status: living
 reviewed: 2026-12-14
@@ -8,6 +8,7 @@ code_refs:
   - resources/js/lib/card/print.ts
   - resources/js/lib/card/svg.ts
   - resources/js/lib/card/styles/parts.ts
+  - resources/js/lib/card/styles/stickers.ts
   - app/Services/Run/Story/Card/CardFacts.php
   - resources/js/components/card/ShareCardModal.tsx
 ---
@@ -69,6 +70,31 @@ Two aspects: `story` at 1080x1920 and `feed` at 1080x1080. A story card holds it
 and below is the card's own ground — a deliberate mat rather than dead space, so a story app's
 chrome covers nothing.
 
+## Stickers
+
+A sticker is the run's numbers or shape with nothing behind them, to paste onto the athlete's own
+photo or video in a story editor, in the genre of Strava's stats overlay. Four ship
+([stickers.ts](../../resources/js/lib/card/styles/stickers.ts), `STICKER_STYLES` in
+[types.ts](../../resources/js/lib/card/types.ts)):
+
+| Sticker | Draws |
+|---|---|
+| Stats column | Distance, pace and time stacked, a mono label over each Fraunces figure, the lockup under them |
+| Route + stats | The route line, the same three facts in a row under it, the lockup |
+| Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
+| Trace + mark | The route line alone, the mark small at its foot |
+
+Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
+[palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
+There is no plate, border, chip or shadow, so the ink is the only legibility control: white holds
+on dark photos and black on bright ones. A sticker prints none of the optional facts, so
+`printsFact` is false for each of them and the popup shows no chips in sticker mode.
+
+A sticker has no aspect. `renderPrint` draws it at twice its square box, finds the box round every
+pixel with any alpha (`contentBox`), and scales that box so the file's long side is 1080px with a
+clear 24px margin (`stickerCrop`), so every corner pixel is transparent and a pasted sticker stays
+sharp when resized. Copy, download and the share sheet all hand out that same PNG, alpha intact.
+
 The exported image is fixed-palette: every value in
 [palette.ts](../../resources/js/lib/card/palette.ts) is the literal light-ground token, because a
 shared image has no ground to follow. Only the popup's own chrome is ground-reactive.
@@ -78,21 +104,28 @@ shared image has no ground to follow. Only the popup's own chrome is ground-reac
 [ShareCardModal](../../resources/js/components/card/ShareCardModal.tsx) is a bottom sheet at phone
 width and a centred 480px dialog from 900px up, on the shared
 [Overlay](../../resources/js/components/ui/Overlay.tsx), so Back closes it. It draws no grip, since
-only a real drag-to-dismiss sheet may. The story/feed choice sits above the print; the
-three prints sit side by side in a clipped carousel with their neighbours peeking, swipeable and
-walkable with the arrow keys; a strip under them names the styles. Both choices are the shared
+only a real drag-to-dismiss sheet may. A card/sticker switch sits in the header. Under it is one
+large preview, swipeable and walkable with the arrow keys, then a thumbnail picker with one
+thumbnail per style of the chosen kind. Under the picker, cards get the story/feed choice and
+stickers the white/black ink; both are the shared
 [ToggleGroup](../../resources/js/components/ui/toggle-group.tsx). Icon chips toggle the
 optional facts, and a chip is hidden rather than disabled both for a fact the run lacks and for
-one the chosen style leaves off at the chosen aspect (`printsFact` in
+one the chosen print leaves off (`printsFact` in
 [print.ts](../../resources/js/lib/card/print.ts)): badges on the broadsheet's feed card, heart
-rate, elevation and badges on the topo plate's. Three equal
-actions follow: share (the PNG as a file, falling back to the run's URL), copy image, download.
+rate, elevation and badges on the topo plate's, and every chip on a sticker. An action bar is
+pinned to the sheet's foot: copy image leads, with share (the PNG as a file, falling back to the
+run's URL) and download as icon buttons beside it.
+
+A sticker previews over a checkerboard, dark under white ink and light under black. The popup
+draws it behind the transparent print, so it never reaches the file.
 
 In story mode a faint scrim marks the bands a story app's own UI covers. It is drawn over the
 print by the popup and never by the renderer, so it cannot reach the exported file.
 
 [useCardPrints](../../resources/js/components/card/useCardPrints.ts) draws the style on screen
-first and its neighbours after, and memoises every result by `{style, aspect, facts}`. Switching
+first and the other thumbnails after, and memoises every result by `{kind, style, aspect or ink,
+facts}`, counting only the facts that print shows (`printKey`), so a chip flip never redraws a
+sticker. Switching
 back to a tuple already drawn is a map lookup, so no progress is shown for it at all; a genuinely
 new one keeps the previous print on screen under a bar, and only a first draw with nothing to show
 gets a skeleton. A draw that fails offers a retry.

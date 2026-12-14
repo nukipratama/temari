@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     buildCardSvg,
+    contentBox,
     printKey,
     printsFact,
+    printTargets,
     renderPrint,
     resetEmbeddedFonts,
+    STICKER_MARGIN,
+    stickerCrop,
 } from '@/lib/card/print';
 import { resetMeasureContext } from '@/lib/card/svg';
 import {
@@ -14,9 +18,20 @@ import {
     CARD_STYLES,
     CARD_WIDTH,
     cardHeight,
+    STICKER_LONG_SIDE,
+    STICKER_STYLES,
+    type CardAspect,
+    type CardStyle,
+    type PrintTarget,
     type RunForm,
 } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
+
+const card = (style: CardStyle, aspect: CardAspect): PrintTarget => ({
+    kind: 'card',
+    style,
+    aspect,
+});
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
@@ -80,28 +95,159 @@ describe('card svg', () => {
     });
 
     it('knows which facts a style leaves off at an aspect, so their chips can hide', () => {
-        expect(printsFact('broadsheet', 'feed', 'badges')).toBe(false);
-        expect(printsFact('broadsheet', 'story', 'badges')).toBe(true);
-        expect(printsFact('topo', 'feed', 'hr')).toBe(false);
-        expect(printsFact('topo', 'feed', 'elevation')).toBe(false);
-        expect(printsFact('topo', 'feed', 'badges')).toBe(false);
-        expect(printsFact('topo', 'story', 'hr')).toBe(true);
-        expect(printsFact('ticket', 'feed', 'badges')).toBe(true);
+        expect(printsFact(card('broadsheet', 'feed'), 'badges')).toBe(false);
+        expect(printsFact(card('broadsheet', 'story'), 'badges')).toBe(true);
+        expect(printsFact(card('topo', 'feed'), 'hr')).toBe(false);
+        expect(printsFact(card('topo', 'feed'), 'elevation')).toBe(false);
+        expect(printsFact(card('topo', 'feed'), 'badges')).toBe(false);
+        expect(printsFact(card('topo', 'story'), 'hr')).toBe(true);
+        expect(printsFact(card('ticket', 'feed'), 'badges')).toBe(true);
     });
 
     it('keys a print by its style, aspect and facts, and nothing else', () => {
-        expect(printKey('ticket', 'story', ALL_FACTS)).toBe(
-            'ticket:story:1:1:1:1:1',
+        expect(printKey(card('ticket', 'story'), ALL_FACTS)).toBe(
+            'card:ticket:story:1:1:1:1:1',
         );
         expect(
-            printKey('ticket', 'story', { ...ALL_FACTS, flavor: false }),
-        ).not.toBe(printKey('ticket', 'story', ALL_FACTS));
+            printKey(card('ticket', 'story'), { ...ALL_FACTS, flavor: false }),
+        ).not.toBe(printKey(card('ticket', 'story'), ALL_FACTS));
         expect(
-            printKey('ticket', 'story', { ...ALL_FACTS, hr: false }),
-        ).not.toBe(printKey('ticket', 'story', ALL_FACTS));
-        expect(printKey('ticket', 'feed', ALL_FACTS)).not.toBe(
-            printKey('ticket', 'story', ALL_FACTS),
+            printKey(card('ticket', 'story'), { ...ALL_FACTS, hr: false }),
+        ).not.toBe(printKey(card('ticket', 'story'), ALL_FACTS));
+        expect(printKey(card('ticket', 'feed'), ALL_FACTS)).not.toBe(
+            printKey(card('ticket', 'story'), ALL_FACTS),
         );
+    });
+});
+
+describe('stickers', () => {
+    const sticker: PrintTarget = {
+        kind: 'sticker',
+        style: 'stats',
+        ink: 'white',
+    };
+
+    it('prints none of the optional facts, so no chip shows for a sticker', () => {
+        for (const key of Object.keys(ALL_FACTS) as Array<
+            keyof typeof ALL_FACTS
+        >) {
+            expect(printsFact(sticker, key)).toBe(false);
+        }
+    });
+
+    it('lists every print of a kind at the current aspect or ink', () => {
+        expect(printTargets('card', 'feed', 'black')).toEqual(
+            CARD_STYLES.map((style) => ({
+                kind: 'card',
+                style,
+                aspect: 'feed',
+            })),
+        );
+        expect(printTargets('sticker', 'feed', 'black')).toEqual(
+            STICKER_STYLES.map((style) => ({
+                kind: 'sticker',
+                style,
+                ink: 'black',
+            })),
+        );
+    });
+
+    it('keys a sticker by its kind, style and ink, and not by facts it never prints', () => {
+        expect(printKey(sticker, ALL_FACTS)).toBe(
+            'sticker:stats:white:0:0:0:0:0',
+        );
+        expect(printKey(sticker, { ...ALL_FACTS, hr: false })).toBe(
+            printKey(sticker, ALL_FACTS),
+        );
+        expect(printKey({ ...sticker, ink: 'black' }, ALL_FACTS)).not.toBe(
+            printKey(sticker, ALL_FACTS),
+        );
+        expect(printKey({ ...sticker, style: 'figure' }, ALL_FACTS)).not.toBe(
+            printKey(sticker, ALL_FACTS),
+        );
+    });
+});
+
+describe('the sticker crop', () => {
+    function rgba(
+        width: number,
+        height: number,
+        inked: Array<[number, number]>,
+    ) {
+        const data = new Uint8ClampedArray(width * height * 4);
+        for (const [x, y] of inked) data[(y * width + x) * 4 + 3] = 1;
+        return data;
+    }
+
+    it('finds the box round every pixel with any alpha', () => {
+        expect(
+            contentBox(
+                rgba(10, 8, [
+                    [2, 3],
+                    [6, 5],
+                    [4, 4],
+                ]),
+                10,
+                8,
+            ),
+        ).toEqual({
+            x: 2,
+            y: 3,
+            width: 5,
+            height: 3,
+        });
+        expect(contentBox(rgba(4, 4, [[0, 0]]), 4, 4)).toEqual({
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+        });
+    });
+
+    it('finds nothing on a fully transparent canvas', () => {
+        expect(contentBox(rgba(6, 6, []), 6, 6)).toBeNull();
+    });
+
+    it('scales a wide sticker to the long side inside a clear margin', () => {
+        const crop = stickerCrop({ x: 300, y: 200, width: 1600, height: 1000 });
+
+        expect(crop.width).toBe(STICKER_LONG_SIDE);
+        expect(crop.inner).toEqual({
+            x: STICKER_MARGIN,
+            y: STICKER_MARGIN,
+            width: 1032,
+            height: 645,
+        });
+        expect(crop.height).toBe(645 + STICKER_MARGIN * 2);
+    });
+
+    it('scales a tall sticker the same way, so its height is the long side', () => {
+        const crop = stickerCrop({ x: 0, y: 0, width: 800, height: 1800 });
+
+        expect(crop.height).toBe(STICKER_LONG_SIDE);
+        expect(crop.width).toBe(459 + STICKER_MARGIN * 2);
+    });
+
+    it('keeps every corner of the file outside the drawn content', () => {
+        for (const box of [
+            { x: 0, y: 0, width: 2400, height: 2400 },
+            { x: 10, y: 10, width: 40, height: 900 },
+        ]) {
+            const { width, height, inner } = stickerCrop(box);
+            for (const [cx, cy] of [
+                [0, 0],
+                [width - 1, 0],
+                [0, height - 1],
+                [width - 1, height - 1],
+            ] as const) {
+                const inside =
+                    cx >= inner.x &&
+                    cx < inner.x + inner.width &&
+                    cy >= inner.y &&
+                    cy < inner.y + inner.height;
+                expect(inside).toBe(false);
+            }
+        }
     });
 });
 
@@ -161,8 +307,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            'broadsheet',
-            'story',
+            card('broadsheet', 'story'),
         );
 
         expect(fontsResolved).toBe(true);
@@ -172,7 +317,7 @@ describe('rasterising', () => {
     });
 
     it('carries the faces inside the file, since an <img> SVG has no page fonts', async () => {
-        await renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'feed');
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
 
         expect(drawn).toContain('@font-face');
         expect(drawn).toContain("font-family:'JetBrains Mono'");
@@ -186,8 +331,7 @@ describe('rasterising', () => {
                     const print = await renderPrint(
                         forForm(form),
                         ALL_FACTS,
-                        style,
-                        aspect,
+                        card(style, aspect),
                     );
 
                     expect(
@@ -208,8 +352,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            'broadsheet',
-            'feed',
+            card('broadsheet', 'feed'),
         );
 
         expect(print.blob.type).toBe('image/png');
@@ -226,10 +369,10 @@ describe('rasterising', () => {
             });
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'feed');
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
         expect(drawn).not.toContain('@font-face');
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'feed');
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
         await vi.waitFor(() => expect(drawn).toContain('@font-face'));
         expect(fetchFaces.mock.calls.length).toBeGreaterThan(3);
     });
@@ -245,8 +388,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            'broadsheet',
-            'feed',
+            card('broadsheet', 'feed'),
         );
 
         expect(print.blob.type).toBe('image/png');
@@ -261,8 +403,8 @@ describe('rasterising', () => {
         }));
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'feed');
-        await renderPrint(makeCardFacts(), ALL_FACTS, 'topo', 'story');
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('topo', 'story'));
 
         expect(fetchFaces).toHaveBeenCalledTimes(3);
     });
@@ -276,7 +418,7 @@ describe('rasterising', () => {
         });
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, 'topo', 'story'),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('topo', 'story')),
         ).rejects.toThrow('svg failed to load');
     });
 
@@ -286,7 +428,7 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'story'),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'story')),
         ).rejects.toThrow('canvas produced no png');
     });
 
@@ -296,7 +438,73 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, 'ticket', 'story'),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'story')),
         ).rejects.toThrow('no 2d context');
+    });
+
+    it('crops a sticker to its content and scales it to the long side', async () => {
+        const side = 2400;
+        const data = new Uint8ClampedArray(side * side * 4);
+        for (const [x, y] of [
+            [400, 300],
+            [1999, 1499],
+        ] as const) {
+            data[(y * side + x) * 4 + 3] = 255;
+        }
+        const drawImage = vi.fn();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            drawImage,
+            getImageData: () => ({ data }),
+            measureText: (value: string) => ({ width: value.length * 600 }),
+        } as never);
+
+        const print = await renderPrint(makeCardFacts(), ALL_FACTS, {
+            kind: 'sticker',
+            style: 'stats',
+            ink: 'white',
+        });
+
+        const expected = stickerCrop({
+            x: 400,
+            y: 300,
+            width: 1600,
+            height: 1200,
+        });
+        expect([print.width, print.height]).toEqual([
+            expected.width,
+            expected.height,
+        ]);
+        expect(drawImage).toHaveBeenLastCalledWith(
+            expect.anything(),
+            400,
+            300,
+            1600,
+            1200,
+            STICKER_MARGIN,
+            STICKER_MARGIN,
+            expected.inner.width,
+            expected.inner.height,
+        );
+        await vi.waitFor(() =>
+            expect(drawn).toContain(`width="${side}" height="${side}"`),
+        );
+    });
+
+    it('rejects a sticker that drew nothing at all', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            drawImage: vi.fn(),
+            getImageData: () => ({
+                data: new Uint8ClampedArray(2400 * 2400 * 4),
+            }),
+            measureText: (value: string) => ({ width: value.length * 600 }),
+        } as never);
+
+        await expect(
+            renderPrint(makeCardFacts(), ALL_FACTS, {
+                kind: 'sticker',
+                style: 'trace',
+                ink: 'black',
+            }),
+        ).rejects.toThrow('sticker drew nothing');
     });
 });
