@@ -174,7 +174,7 @@ final readonly class RuleBasedNarrationFiller
         $distanceLine = match (true) {
             $plannedKm === null => "{$actual} km logged, no plan for today",
             $plannedKm <= 0 => "{$actual} km logged on a planned rest day",
-            $creditedKm !== null && $creditedKm !== $actualKm => "{$actual} km logged, ".(DistanceFormatter::kmString($creditedKm * 1000) ?? '?').' km credited against '.(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
+            $creditedKm !== $actualKm => "{$actual} km logged, ".(DistanceFormatter::kmString($creditedKm * 1000) ?? '?').' km credited against '.(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
             default => "{$actual} km done against ".(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
         };
         $status = $planned?->status;
@@ -569,9 +569,6 @@ final readonly class RuleBasedNarrationFiller
         $templates = $km === null
             ? array_values(array_filter($pool, fn (string $t): bool => ! str_contains($t, '{km}')))
             : $pool;
-        if ($templates === []) {
-            $templates = $pool; // every pool keeps km-less variants; stay non-empty regardless
-        }
 
         // Fold the badge set into the base pick (not just the appended clause) so
         // two commons that differ only by badge don't also land on the identical

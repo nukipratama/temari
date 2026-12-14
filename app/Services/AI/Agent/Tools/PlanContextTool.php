@@ -191,7 +191,7 @@ final class PlanContextTool extends UserTool
                 $raceDistanceM = $raceGoal === null ? null : (float) ($session->race_distance_m ?? $raceGoal->distance_m);
                 $pacingPlan = PlanRenderer::pacingPlanForNarration($session, $sessionType, $today, $raceGoal);
                 $targetPaceSec = match (true) {
-                    $raceGoal !== null && $raceDistanceM !== null => (int) round($raceGoal->goal_time_sec / $raceDistanceM * 1000),
+                    $raceGoal !== null => (int) round($raceGoal->goal_time_sec / $raceDistanceM * 1000),
                     $goalPace === [] && $timeTrial === null => self::targetPaceSec($session, $sessionType, $paces),
                     default => $session->prescribed_pace_sec_per_km,
                 };

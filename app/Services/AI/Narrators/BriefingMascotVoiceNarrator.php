@@ -505,11 +505,12 @@ class BriefingMascotVoiceNarrator
                 maxTokens: 1800,
                 toolbox: $this->toolbox($user, $asOf),
                 validator: $postRun
-                    ? static fn (array $answer): ?string => OutcomeLabels::complaint(
-                        $answer['title']."\n\n".$answer['body'],
-                        'the title or body',
-                    )
-                    : null,
+                    ? static function (array $answer): ?string {
+                        assert(is_string($answer['title']) && is_string($answer['body']));
+
+                        return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body');
+                    }
+                : null,
             ),
             propertySchema: $postRun ? self::POST_RUN_READING_PROPERTY_SCHEMA : self::READING_PROPERTY_SCHEMA,
         );
