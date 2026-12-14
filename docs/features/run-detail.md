@@ -181,7 +181,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 `effort_vs_usual`, `plan`, `record`, `conditions` or `week_arc`) and returns
 `{title, body, caption, claims}`: a lowercase headline, a 150-220 word body in 2
 connected paragraphs, a share caption in temari's voice (no pronoun for the
-athlete, sentence case) of up to 3 sentences and 50 words, and 0-3 claims that each back the reading with one concrete thing. The
+athlete, sentence case) of up to 3 sentences and 50 words, opening on what kind of run it was and what stood out rather than the distance and time the card already prints, and 0-3 claims that each back the reading with one concrete thing. The
 caption prints only on the share card, its stickers and the share sheet
 ([[share-card]]), never on this page. The card renders it as one block: the headline, the body capped
 at prose width with its paragraph breaks kept, then the claims under a dashed
@@ -224,8 +224,9 @@ body or caption that calls the run's pacing even ("even pace", "almost perfectly
 when the full km splits `get_km_splits` returned spread more than 4%
 (`SpeechFactCheck::complaint()`); the claims'
 figures are left to the anchor check. The same re-ask covers a caption over 50
-words or 3 sentences, or one that names the athlete with a pronoun ("I", "my",
-"me", "you", "your", "they", "their"). The rule-based fallback
+words or 3 sentences, one that names the athlete with a pronoun ("I", "my",
+"me", "you", "your", "they", "their"), one with more than 2 numbers, or one
+that uses a metric name (TRIMP, decoupling, VDOT, ACWR, a zone code like Z2). The rule-based fallback
 ([RuleBasedRunInsights](../../app/Services/AI/RuleBased/RuleBasedRunInsights.php))
 puts the same claims shape, read from deterministic thresholds, beside the
 rule-based speech line, so it never needs the falsifiability check to begin with.

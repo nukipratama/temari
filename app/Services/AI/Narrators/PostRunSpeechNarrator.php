@@ -58,6 +58,10 @@ class PostRunSpeechNarrator
 
     private const string ATHLETE_PRONOUN = '/\b(?:I|me|my|mine|myself|you|your|yours|yourself|they|their|theirs|themselves)\b/i';
 
+    private const int CAPTION_MAX_NUMBERS = 2;
+
+    private const string CAPTION_JARGON = '/\b(?:TRIMP|decoupling|VDOT|ACWR|Z[1-5])\b/i';
+
     /**
      * `value`/`delta` are nullable rather than omittable: Azure's strict
      * structured-output mode requires every declared property to be listed as
@@ -183,12 +187,19 @@ class PostRunSpeechNarrator
         Caption: the line the run is shared with, in your own voice as temari,
         describing the run. It never names the athlete with a pronoun: no "I",
         "my" or "me", no "you" or "your", and no "they" or "their". Up to 3
-        sentences and at most 50 words, in English. It always says what the
-        run was: its distance, or the session ("six 800s", "a 10 km tempo").
-        Then it tells your reading in plain words, for someone who wasn't
-        there: the one thing that stood out, the same angle as the title. A
-        stats line ("9.0 km in 56:15 (6:15/km). Average HR 156 bpm.") is a
-        watch screen, not a caption: at most 2 numbers, and never a list.
+        sentences and at most 50 words, in English. The card it prints on
+        already shows the distance, time and pace, so the caption never opens
+        with them: its first sentence names what kind of run it was ("six
+        800s", "an easy hour", "a half marathon") together with the one thing
+        that stood out, your reading in plain words for someone who wasn't
+        there, the same angle as the title. A card short of room prints only
+        that first sentence, so it has to stand on its own. When
+        get_personal_records lists a record this run set, the first sentence
+        leads with it. A stats line ("9.0 km in 56:15 (6:15/km). Average HR
+        156 bpm.") is a watch screen, not a caption: at most 2 numbers, never
+        a list, and no metric jargon (TRIMP, decoupling, load scores, zone
+        codes like Z2): say what it meant instead ("it cost more than a usual
+        long day", "the heart rate stayed easy").
         It states only what the run's data shows: no feeling or sensation the
         data doesn't show, and no badge, rarity or special-move names. Its
         numbers come from the tools, like every other number here. The caption
@@ -468,11 +479,21 @@ class PostRunSpeechNarrator
             $reasons[] = "it refers to the athlete as \"{$pronoun[0]}\"";
         }
 
+        $numbers = preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption);
+        if ($numbers > self::CAPTION_MAX_NUMBERS) {
+            $reasons[] = "it carries {$numbers} numbers";
+        }
+
+        if (preg_match(self::CAPTION_JARGON, $caption, $jargon) === 1) {
+            $reasons[] = "it uses the metric name \"{$jargon[0]}\"";
+        }
+
         if ($reasons === []) {
             return null;
         }
 
         return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
+            .'opening on what kind of run it was and what stood out, with at most '.self::CAPTION_MAX_NUMBERS.' numbers and no metric names, '
             .'in sentence case, in up to '.self::CAPTION_MAX_SENTENCES.' sentences and at most '.self::CAPTION_MAX_WORDS.' words, and change nothing else.';
     }
 

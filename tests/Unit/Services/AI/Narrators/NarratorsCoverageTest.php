@@ -245,11 +245,14 @@ it('PostRunSpeechNarrator prompt asks for a caption in temari\'s voice of up to 
         ->toContain('always in normal sentence case')
         ->toContain('this overrides the lowercase rule for a one-sentence output')
         ->toContain('Up to 3 sentences and at most 50 words, in English')
-        ->toContain('It always says what the run was')
+        ->toContain('its first sentence names what kind of run it was')
         ->toContain('no badge, rarity or special-move names')
         ->toContain('The caption has its own ceiling of 2 numbers')
-        ->toContain('Then it tells your reading in plain words, for someone who wasn\'t there')
+        ->toContain('so the caption never opens')
+        ->toContain('A card short of room prints only')
+        ->toContain('the first sentence leads with it')
         ->toContain('is a watch screen, not a caption')
+        ->toContain('no metric jargon (TRIMP, decoupling')
         ->toContain('Good captions, the shape and not sentences to reuse')
         ->and($prompt)->not->toContain('Output four fields')
         ->and($prompt)->not->toContain('first person');
@@ -1478,6 +1481,9 @@ it('PostRunSpeechNarrator re-asks a caption that runs long, past three sentences
     'they' => ['A quiet 5 km, and they held it.', 'it refers to the athlete as "they"'],
     'they in a contraction' => ["A quiet 5 km, the one they'd planned.", 'it refers to the athlete as "they"'],
     'their' => ['A quiet 5 km at their easy pace.', 'it refers to the athlete as "their"'],
+    'three numbers' => ['A quiet 5 km, then 5 km more, and 5 km again.', 'it carries 3 numbers'],
+    'metric jargon' => ['A quiet 5 km with a low TRIMP.', 'it uses the metric name "TRIMP"'],
+    'a zone code' => ['A quiet 5 km, all of it in Z2.', 'it uses the metric name "Z2"'],
 ]);
 
 it('PostRunSpeechNarrator keeps a caption whose words only contain a pronoun', function (): void {
