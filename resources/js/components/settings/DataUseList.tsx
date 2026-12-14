@@ -9,7 +9,7 @@ const SUMMARIES: ReadonlyArray<readonly [RegExp, string]> = [
     ],
     [
         /^to write those notes/i,
-        "your run stats go to a third-party AI service that doesn't train on them.",
+        'your run stats go to a third-party AI service, and neither it nor temari trains on them.',
     ],
     [
         /^delete your account/i,

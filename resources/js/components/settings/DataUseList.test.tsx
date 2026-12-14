@@ -23,7 +23,7 @@ describe('DataUseList', () => {
         ).toBeInTheDocument();
         expect(
             screen.getByText(
-                /your run stats go to a third-party AI service that doesn't train on them\./,
+                /your run stats go to a third-party AI service, and neither it nor temari trains on them\./,
             ),
         ).toBeInTheDocument();
         expect(

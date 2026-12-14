@@ -94,7 +94,8 @@ export default function NotificationPrefsPanel({
                     still replies to /start and /stop. See MaintainerAlerter. */}
                 <p className="mb-2 px-2 font-sans text-xs text-text-3">
                     Telegram and push each get every run notification: mute one
-                    to keep the other. system alerts still arrive.
+                    to keep the other. system alerts and bot replies still
+                    arrive.
                 </p>
                 <div className="flex flex-col">
                     <TelegramPanel

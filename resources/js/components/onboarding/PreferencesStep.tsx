@@ -14,8 +14,7 @@ import { revealDelay } from '@/lib/styles';
 import BackButton from './BackButton';
 import { EXPERIENCE_OPTIONS, GOAL_OPTIONS } from './options';
 
-const EXPERIENCE_NOTE =
-    'this only sets your first weeks. once your runs sync, they set the plan.';
+const EXPERIENCE_NOTE = 'only sets your first weeks, then your runs take over.';
 
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 

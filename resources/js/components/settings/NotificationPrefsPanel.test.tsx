@@ -59,7 +59,7 @@ describe('NotificationPrefsPanel', () => {
         renderPanel();
         expect(
             screen.getByText(
-                'Telegram and push each get every run notification: mute one to keep the other. system alerts still arrive.',
+                'Telegram and push each get every run notification: mute one to keep the other. system alerts and bot replies still arrive.',
             ),
         ).toBeInTheDocument();
     });
