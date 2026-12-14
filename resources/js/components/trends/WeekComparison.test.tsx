@@ -38,10 +38,18 @@ function load(overrides: Partial<TrainingLoad> = {}): TrainingLoad {
 }
 
 describe('WeekComparison', () => {
+    it('writes its heading as "vs Last Week", a lowercase vs then Title Case', () => {
+        render(<WeekComparison weekComparison={payload()} load={load()} />);
+
+        const heading = screen.getByRole('heading', { level: 2 });
+        expect(heading.textContent).toBe('vs Last Week');
+        expect(heading.textContent).not.toMatch(/^Vs /);
+    });
+
     it('labels both calendar slices and the rolling load window with date ranges', () => {
         render(<WeekComparison weekComparison={payload()} load={load()} />);
 
-        expect(screen.getByText('Vs last week')).toBeInTheDocument();
+        expect(screen.getByText('vs Last Week')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'this week · 11–14 may 2026, last week · 4–7 may 2026',

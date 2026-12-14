@@ -426,9 +426,9 @@ built with `@apply` so they compose with token utilities. Prefer these over re-t
 | `.text-label-micro` | `font-mono text-[11px] font-bold uppercase tracking-[0.12em]` | Smallest uppercase data caption (card / stat captions, chips, nav) |
 | `.text-label-small` | `font-mono text-[12px] font-bold uppercase tracking-[0.14em]` | Chip-sized and form-field data captions |
 | `.text-label-hero` | `font-mono text-[11px] font-bold uppercase tracking-[0.18em]` | Wide-tracked data caption |
-| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-medium normal-case tracking-[0.005em]` | Sentence-case section label, smallest tier (sub-section titles) |
-| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-semibold normal-case tracking-[0.005em]` | Sentence-case section label (card and section titles) |
-| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-semibold normal-case tracking-[0.01em]` | Sentence-case page-hero eyebrow |
+| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em]` | Sentence-case section label, smallest tier (sub-section titles) |
+| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em]` | Sentence-case section label (card and section titles) |
+| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em]` | Sentence-case page-hero eyebrow |
 | `.text-prose` | `font-sans text-quote-md text-text-2` | Narrator / body sentences |
 | `.text-stat` | `font-mono text-stat font-bold tabular-nums text-foreground` | The big tabular KPI / PR number |
 | `.text-stat-sm` | `font-mono text-2xl font-bold tabular-nums text-foreground` | Smaller stat figure (compact tiles) |
@@ -441,7 +441,7 @@ A section label is [Eyebrow](../resources/js/components/ui/Eyebrow.tsx) over the
 boundary: a **title** names a section or block and is sans sentence case; a **caption** labels one
 figure, control, chip, tab, unit or column and stays mono caps (`<Eyebrow kind="caption">`, or the
 `.text-label-*` utility directly in a form or table). "Hard min this week" is a title; the eyebrow
-above a figure in VitalsCard is a caption. A label whose content is a date or countdown is a
+above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`; comparison titles write "vs" lowercase and the rest in Title Case ("vs Last Week"). A label whose content is a date or countdown is a
 caption, since the date formatters write lowercase months. The operator screens keep their own sans
 [SectionHeading](../resources/js/components/narration/SectionHeading.tsx), which nothing outside
 `components/narration/` imports.

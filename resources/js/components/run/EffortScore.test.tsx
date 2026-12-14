@@ -51,7 +51,7 @@ describe('EffortPicker', () => {
 
         expect(screen.getByText('Gut check')).toHaveClass(
             'text-eyebrow-small',
-            'text-text-3',
+            'text-text-2',
         );
         expect(screen.getByText(VOICE_LINE)).toHaveClass(
             'font-serif',

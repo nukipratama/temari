@@ -99,7 +99,7 @@ describe('Trends', () => {
         const { container } = render(<Trends {...BASE_PROPS} />);
 
         const verdict = screen.getByText('holding steady this week.');
-        const weekSection = screen.getByText('Vs last week');
+        const weekSection = screen.getByText('vs Last Week');
 
         expect(
             verdict.compareDocumentPosition(weekSection) &
@@ -117,9 +117,9 @@ describe('Trends', () => {
 
         expect(headings).toEqual([
             "temari's read",
-            'Vs last week',
+            'vs Last Week',
             'Long-term load',
-            'Vs race day',
+            'vs Race Day',
         ]);
     });
 
@@ -153,7 +153,7 @@ describe('Trends', () => {
             .map((h) => h.textContent);
 
         expect(headings.slice(-2)).toEqual([
-            'Vs race day',
+            'vs Race Day',
             'Supported over time',
         ]);
     });
@@ -172,7 +172,7 @@ describe('Trends', () => {
         render(<Trends {...BASE_PROPS} ctlTrend={yearOfTrend()} />);
 
         expect(
-            screen.getByText(labelText(/^Vs race day · \d+ days out$/)),
+            screen.getByText(labelText(/^vs Race Day · \d+ days out$/)),
         ).toBeInTheDocument();
     });
 
@@ -211,7 +211,7 @@ describe('Trends', () => {
         const { container } = render(<Trends />);
 
         expect(screen.getByText('am i getting fitter,')).toBeInTheDocument();
-        expect(screen.queryByText('Vs last week')).not.toBeInTheDocument();
+        expect(screen.queryByText('vs Last Week')).not.toBeInTheDocument();
         expect(screen.queryByText('Long-term load')).not.toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
             0,

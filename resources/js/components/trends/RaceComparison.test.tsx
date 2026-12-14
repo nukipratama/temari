@@ -42,7 +42,7 @@ describe('RaceComparison', () => {
         );
 
         expect(
-            screen.getByText(labelText(/^Vs race day · \d+ days out$/)),
+            screen.getByText(labelText(/^vs Race Day · \d+ days out$/)),
         ).toBeInTheDocument();
         expect(screen.getByText(/Bandung 10K, nov 8/)).toBeInTheDocument();
     });
@@ -151,12 +151,22 @@ describe('RaceComparison', () => {
         ).toBeInTheDocument();
     });
 
+    it('writes its heading as "vs Race Day", a lowercase vs then Title Case', () => {
+        render(
+            <RaceComparison activeRace={null} outlook={null} load={load()} />,
+        );
+
+        const heading = screen.getByRole('heading', { level: 2 });
+        expect(heading.textContent).toBe('vs Race Day');
+        expect(heading.textContent).not.toMatch(/^Vs /);
+    });
+
     it('offers a set-a-race link and repeats no long-term load figure when there is no race', () => {
         render(
             <RaceComparison activeRace={null} outlook={null} load={load()} />,
         );
 
-        expect(screen.getByText('Vs race day')).toBeInTheDocument();
+        expect(screen.getByText('vs Race Day')).toBeInTheDocument();
         expect(screen.getByText(/no race set/)).toBeInTheDocument();
         expect(screen.queryByText('best this year')).not.toBeInTheDocument();
         expect(

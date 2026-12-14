@@ -944,15 +944,15 @@ body:has(#app > *) #boot-shell {
     }
     /* Sentence-case section label — micro tier (12px). */
     .text-eyebrow-micro {
-        @apply font-sans text-[0.75rem] font-medium normal-case tracking-[0.005em];
+        @apply font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em];
     }
     /* Sentence-case section label — small tier (14px). */
     .text-eyebrow-small {
-        @apply font-sans text-[0.875rem] font-semibold normal-case tracking-[0.005em];
+        @apply font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em];
     }
     /* Sentence-case section label — hero tier (13px). */
     .text-eyebrow-hero {
-        @apply font-sans text-[0.8125rem] font-semibold normal-case tracking-[0.01em];
+        @apply font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em];
     }
     /* Narrator / body sentences. */
     .text-prose {

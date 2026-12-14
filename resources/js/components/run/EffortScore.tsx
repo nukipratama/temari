@@ -113,7 +113,7 @@ export function EffortPicker({
             <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5">
                 <TemariMascot pose={effortPose(draft)} size={44} />
                 <div className="min-w-0">
-                    <Eyebrow token="small" tone="ink-3">
+                    <Eyebrow token="small" tone="ink-2">
                         Gut check
                     </Eyebrow>
                     <label

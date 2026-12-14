@@ -40,7 +40,7 @@ export default function HardMinuteWallet({
 
     return (
         <div>
-            <p className="text-eyebrow-micro text-text-3">Hard min this week</p>
+            <p className="text-eyebrow-micro text-text-2">Hard min this week</p>
             <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <span className="text-stat-sm">{balance}</span>
                 <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-text-2">
