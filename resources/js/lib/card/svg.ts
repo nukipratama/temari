@@ -351,7 +351,7 @@ export function voiceLine(
     const indent = seal ? nominal * 1.4 : 0;
     let size = nominal;
     let rows = wrap(value, size, width - indent, VOICE);
-    while (rows.length > maxRows && size > nominal * 0.85) {
+    while (rows.length > maxRows && size - 1 >= nominal * 0.85) {
         size -= 1;
         rows = wrap(value, size, width - indent, VOICE);
     }

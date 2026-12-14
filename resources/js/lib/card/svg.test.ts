@@ -191,21 +191,24 @@ describe('voice line', () => {
         ).not.toContain(MARK_ARCS.outer);
     });
 
-    it('steps a line too long for three rows down no further than 0.85 of its size, then gives it more rows', () => {
-        const caption =
-            'Twelve 400s at 3:45 with a 90-second jog between, after a 2 km warm-up. Steady through the first eight, a little quicker over the last four, and the final rep came in quickest of the session.';
-        const block = voiceLine(caption, 0, 0, 900, '#16181b', 40);
-        const sizes = [...block.svg.matchAll(/font-size="([\d.]+)"/g)].map(
-            (match) => Number(match[1]),
-        );
+    it.each([40, 46])(
+        'steps a line too long for three rows down from %d no further than 0.85 of its size, then gives it more rows',
+        (nominal) => {
+            const caption =
+                'Twelve 400s at 3:45 with a 90-second jog between, after a 2 km warm-up. Steady through the first eight, a little quicker over the last four, and the final rep came in quickest of the session.';
+            const block = voiceLine(caption, 0, 0, 900, '#16181b', nominal);
+            const sizes = [...block.svg.matchAll(/font-size="([\d.]+)"/g)].map(
+                (match) => Number(match[1]),
+            );
 
-        expect(sizes.length).toBeGreaterThan(3);
-        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(40 * 0.85);
-        expect(block.height).toBeCloseTo(
-            sizes.length * (sizes[0] ?? 0) * 1.18,
-            5,
-        );
-    });
+            expect(sizes.length).toBeGreaterThan(3);
+            expect(Math.min(...sizes)).toBeGreaterThanOrEqual(nominal * 0.85);
+            expect(block.height).toBeCloseTo(
+                sizes.length * (sizes[0] ?? 0) * 1.18,
+                5,
+            );
+        },
+    );
 
     it('keeps the nominal size when a higher row cap already fits the sentence', () => {
         const sentence =

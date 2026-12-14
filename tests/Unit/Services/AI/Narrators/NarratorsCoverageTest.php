@@ -255,7 +255,10 @@ it('PostRunSpeechNarrator prompt asks for a caption in temari\'s voice of up to 
         ->toContain('no metric jargon (TRIMP, decoupling')
         ->toContain('Good captions, the shape and not sentences to reuse')
         ->and($prompt)->not->toContain('Output four fields')
-        ->and($prompt)->not->toContain('first person');
+        ->and($prompt)->not->toContain('first person')
+        ->and($prompt)->not->toContain('stayed in Z2')
+        ->and($prompt)->not->toContain('- "12 km easy')
+        ->and($prompt)->not->toContain('- "8 km at an easy pace');
 });
 
 it('PostRunSpeechNarrator prompt drops the four-blocks lens and the bans it carried', function (): void {
@@ -1485,6 +1488,19 @@ it('PostRunSpeechNarrator re-asks a caption that runs long, past three sentences
     'metric jargon' => ['A quiet 5 km with a low TRIMP.', 'it uses the metric name "TRIMP"'],
     'a zone code' => ['A quiet 5 km, all of it in Z2.', 'it uses the metric name "Z2"'],
 ]);
+
+it('PostRunSpeechNarrator asks for a story fix and a caption fix in the same re-ask', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('a quiet morning', '5 km, and 0.9 km more than last time.', caption: 'A quiet 5 km, the kind you need.')),
+        fakeLlmResponse(speechAnswer('a quiet morning', 'Nothing more to it.', caption: 'A quiet 5 km this morning.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('A quiet 5 km this morning.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes 0.9')
+        && str_contains((string) end($params['input'])['content'], 'Rewrite the caption: it refers to the athlete as "you"'));
+});
 
 it('PostRunSpeechNarrator keeps a caption whose words only contain a pronoun', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();

@@ -368,9 +368,9 @@ class PostRunSpeechNarrator
         Good captions, the shape and not sentences to reuse:
         - "Six 800s at 4:05, steady through the set, and the last one came in
           quickest."
-        - "12 km easy, the second half quicker than the first."
-        - "8 km at an easy pace, the first run in eleven days. Heart rate
-          stayed in Z2 the whole way."
+        - "An easy hour, the second half quicker than the first."
+        - "An easy return, the first run in eleven days. Heart rate stayed
+          low the whole way."
 
         Good claim texts, the shape and not sentences to reuse:
         - "Km 5 came in at 5:18, your quickest of the run and 14 seconds under
@@ -445,9 +445,13 @@ class PostRunSpeechNarrator
 
                     $speech = $answer['title']."\n\n".$answer['body']."\n\n".$answer['caption'];
 
-                    return SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
-                        ?? OutcomeLabels::complaint($speech, 'the title, body or caption')
-                        ?? self::captionComplaint($answer['caption']);
+                    $complaints = array_filter([
+                        SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
+                            ?? OutcomeLabels::complaint($speech, 'the title, body or caption'),
+                        self::captionComplaint($answer['caption']),
+                    ]);
+
+                    return $complaints === [] ? null : implode("\n", $complaints);
                 },
                 deadlineSeconds: $deadlineSeconds,
             ),
