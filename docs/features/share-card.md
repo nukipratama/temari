@@ -176,14 +176,25 @@ gets a skeleton. A draw that fails offers a retry.
 Distance, time, pace, the route or its placeholder, the date, the place and the lockup are on
 every card and have no switch.
 
-**The one-liner chip** prints the run's speech headline, the same line "What temari says" opens
-with on the run page ([NarrationContent::headline()](../../app/Services/AI/Narrators/NarrationContent.php)):
-the post-run speech's title, or its first sentence when it has none. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
+**The one-liner chip** prints the post-run speech's caption
+([NarrationContent::shareLine()](../../app/Services/AI/Narrators/NarrationContent.php)): a line the
+same speech call writes for sharing, in temari's voice with no pronoun for the athlete, in sentence
+case, up to 3 sentences and 50 words, that says what the run was and quotes only figures the speech's fact check accepts. The run
+page never shows it. A speech stored before the caption, or a rule-based one, has none, and the
+chip prints its headline instead, the line "What temari says" opens with: the speech's title, or
+its first sentence when it has none. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
 alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
 ([RunController](../../app/Http/Controllers/RunController.php) `cardPayload()`), null until the
 speech is generated, and the chip is hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
-in size until it sets in three rows. The share sheet's text caption is the same line
-(`quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)), so the image and its caption agree.
+in size towards three rows, no further than 0.85 of its size, then takes more rows. It keeps the
+card's own section gap above and below it (`captionGap()` in
+[parts.ts](../../resources/js/lib/card/styles/parts.ts): 40 on a story card, 32 on a feed card).
+The broadsheet, in both aspects, and the ticket's story card have no room for a long caption and
+their route: they print as many of the caption's leading whole sentences as fit, or its first
+sentence cut at a word with an ellipsis when not even that fits (`fittedCaption()` in
+[svg.ts](../../resources/js/lib/card/svg.ts)). Every other card prints it whole, and the one-liner
+sticker and the share sheet's text always carry it whole: the text is the same line
+(`quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)).
 
 ## The lockup
 

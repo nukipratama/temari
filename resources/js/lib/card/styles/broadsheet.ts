@@ -10,6 +10,7 @@ import {
 } from '@/lib/card/palette';
 import {
     badgesLine,
+    captionGap,
     drawRoute,
     FIGURE,
     frame,
@@ -27,6 +28,7 @@ import {
 import {
     doc,
     fitSize,
+    fittedCaption,
     group,
     lockup,
     measure,
@@ -82,7 +84,7 @@ export function renderBroadsheet(
 }
 
 function heading(facts: PrintFacts, f: Frame): string {
-    const y = tagBaseline(f) - 48;
+    const y = headingBaseline(f);
     const size = f.story ? 32 : 28;
     const dateSize = f.story ? 28 : 24;
     const font = { weight: 700, tracking: 4 };
@@ -119,18 +121,27 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
     const routeWidth = f.story ? 13 : 11;
 
     if (facts.flavor !== null) {
-        if (tagged) top = Math.max(top, tagBaseline(f) + TAG_CLEAR);
-        const voice = voiceLine(
-            facts.flavor,
-            MARGIN,
+        const gap = captionGap(f);
+        top = Math.max(
             top,
-            CARD_WIDTH - 2 * MARGIN,
-            SKY_DEEP,
-            f.story ? 46 : 34,
-            false,
+            (tagged ? tagBaseline(f) : headingBaseline(f)) + gap,
+        );
+        const set = (value: string) =>
+            voiceLine(
+                value,
+                MARGIN,
+                top,
+                CARD_WIDTH - 2 * MARGIN,
+                SKY_DEEP,
+                f.story ? 46 : 34,
+                false,
+            );
+        const room = bottom - 80 - gap - routeReach(routeWidth) - top;
+        const voice = set(
+            fittedCaption(facts.flavor, (value) => set(value).height <= room),
         );
         svg += voice.svg;
-        top += voice.height + (f.story ? 30 : 16);
+        top += voice.height + gap + routeReach(routeWidth);
     }
     if (tagged) {
         top = Math.max(
@@ -163,6 +174,10 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
 
 function tagBaseline(f: Frame): number {
     return f.top + 88;
+}
+
+function headingBaseline(f: Frame): number {
+    return tagBaseline(f) - 48;
 }
 
 function stamp(cx: number, cy: number, scale: number): string {

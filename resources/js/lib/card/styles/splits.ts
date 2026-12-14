@@ -15,6 +15,7 @@ import {
     type PrintedRow,
 } from '@/lib/card/splits';
 import {
+    captionGap,
     FIGURE,
     frame,
     headingOf,
@@ -35,6 +36,7 @@ import {
     rect,
     text,
     truncate,
+    VOICE_MARK_LIFT,
     voiceLine,
     type Font,
 } from '@/lib/card/svg';
@@ -395,19 +397,18 @@ export function renderSplits(facts: PrintFacts, aspect: CardAspect): string {
     const chunked = rows.some((row) => row.kind === 'chunk');
     let out = rect(0, 0, W, f.height, { fill: SKY_DEEP });
 
-    out += heading(facts, splits, f.top + (story ? 60 : 44), story);
+    const headingY = f.top + (story ? 60 : 44);
+    out += heading(facts, splits, headingY, story);
     let y = f.top + (story ? 100 : 72);
     if (facts.flavor !== null) {
-        const voice = voiceLine(
-            facts.flavor,
-            M,
-            y,
-            W - 2 * M,
-            CREAM,
-            story ? 42 : 30,
-        );
+        const gap = captionGap(f);
+        const nominal = story ? 42 : 30;
+        const headingBottom =
+            headingY + (facts.form === 'pr' ? (story ? 30 : 26) * 0.4 : 0);
+        y = Math.max(y, headingBottom + gap + nominal * VOICE_MARK_LIFT);
+        const voice = voiceLine(facts.flavor, M, y, W - 2 * M, CREAM, nominal);
         out += voice.svg;
-        y += voice.height + (story ? 28 : 14);
+        y += voice.height + gap;
     }
     const figure = hero(facts, y, story ? 220 : 130);
     out += figure.svg;

@@ -16,6 +16,7 @@ import {
 } from '@/lib/card/palette';
 import {
     badgesLine,
+    captionGap,
     drawRoute,
     frame,
     heroCells,
@@ -34,6 +35,7 @@ import {
     doc,
     filledCells,
     fitSize,
+    fittedCaption,
     group,
     line,
     lockup,
@@ -41,11 +43,14 @@ import {
     num,
     rect,
     text,
+    VOICE_MARK_LIFT,
     voiceLine,
 } from '@/lib/card/svg';
 import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
 
 const FEED_ROUTE = 7;
+const WINDOW = 280;
+const MIN_WINDOW = 130;
 
 interface Pass {
     x: number;
@@ -175,16 +180,14 @@ function body(facts: PrintFacts, f: Frame, pass: Pass): string {
 
     let heroY = metaY + (f.story ? 120 : 90);
     if (!f.story && facts.flavor !== null) {
-        const voice = voiceLine(
-            facts.flavor,
-            pass.pad,
-            metaY + 70,
-            inner,
-            INK,
-            30,
-        );
+        const gap = captionGap(f);
+        const top = metaY + 32 * 1.15 + gap + 30 * VOICE_MARK_LIFT;
+        const voice = voiceLine(facts.flavor, pass.pad, top, inner, INK, 30);
         svg += voice.svg;
-        heroY += voice.height + 10;
+        heroY = Math.max(
+            heroY,
+            top + voice.height + gap + 15 + routeReach(FEED_ROUTE),
+        );
     }
     svg += rarityTag(facts, CARD_WIDTH - pass.pad, heroY, f.story ? 22 : 18);
 
@@ -235,11 +238,19 @@ function storyWindow(facts: PrintFacts, pass: Pass, top: number): string {
     let svg = '';
     let windowTop = top;
     if (facts.flavor !== null) {
-        const voice = voiceLine(facts.flavor, pass.pad, top, inner, INK, 40);
+        const gap = captionGap(frame('story'));
+        const set = (value: string) =>
+            voiceLine(value, pass.pad, top, inner, INK, 40);
+        const voice = set(
+            fittedCaption(
+                facts.flavor,
+                (value) => set(value).height <= WINDOW - MIN_WINDOW - gap,
+            ),
+        );
         svg += voice.svg;
-        windowTop += voice.height + 24;
+        windowTop += voice.height + gap;
     }
-    const height = Math.max(top + 280 - windowTop, 130);
+    const height = Math.max(top + WINDOW - windowTop, MIN_WINDOW);
 
     svg += rect(pass.pad, windowTop, inner, height, {
         fill: SURFACE_ELEV,

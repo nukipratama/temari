@@ -41,9 +41,10 @@ function context(): CanvasRenderingContext2D | null {
     return measureContext;
 }
 
-/** Test seam: forget the measuring context between tests. */
+/** Test seam: forget the measuring context and what it measured between tests. */
 export function resetMeasureContext(): void {
     measureContext = undefined;
+    advances.clear();
 }
 
 /** The width of one string at font-size 1 when set at `size`, letter spacing excluded. */
@@ -304,6 +305,35 @@ export function wrap(
 export const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
 
 /**
+ * As many leading whole sentences of a caption as `fits` accepts, or its first
+ * sentence cut at a word with an ellipsis when not even that sentence fits.
+ */
+export function fittedCaption(
+    value: string,
+    fits: (text: string) => boolean,
+): string {
+    const sentences = value.trim().split(/(?<=[.!?]["'\u201D\u2019)]?)\s+/);
+    for (let n = sentences.length; n > 0; n--) {
+        const shown = sentences.slice(0, n).join(' ');
+        if (fits(shown)) return shown;
+    }
+
+    const words = (sentences[0] ?? '').split(/\s+/);
+    for (let n = words.length - 1; n > 1; n--) {
+        const shown = `${words
+            .slice(0, n)
+            .join(' ')
+            .replace(/[,;:.!?]+$/, '')}\u2026`;
+        if (fits(shown)) return shown;
+    }
+
+    return `${(words[0] ?? '').replace(/[,;:.!?]+$/, '')}\u2026`;
+}
+
+/** How far above its top the voice line's mark sits, as a share of the nominal size. */
+export const VOICE_MARK_LIFT = 0.08;
+
+/**
  * The flavor sentence as a Fraunces voice line, beside a small mark unless
  * `seal` is off, wrapped to `width` and stepped down until it sets in
  * `maxRows` rows. Its top sits at y; returns the svg and the height it took.
@@ -321,7 +351,7 @@ export function voiceLine(
     const indent = seal ? nominal * 1.4 : 0;
     let size = nominal;
     let rows = wrap(value, size, width - indent, VOICE);
-    while (rows.length > maxRows && size > nominal * 0.7) {
+    while (rows.length > maxRows && size - 1 >= nominal * 0.85) {
         size -= 1;
         rows = wrap(value, size, width - indent, VOICE);
     }
@@ -329,7 +359,9 @@ export function voiceLine(
 
     return {
         svg:
-            (seal ? mark(x, y - nominal * 0.08, nominal * 0.96, ink) : '') +
+            (seal
+                ? mark(x, y - nominal * VOICE_MARK_LIFT, nominal * 0.96, ink)
+                : '') +
             rows
                 .map((row, i) =>
                     text(
