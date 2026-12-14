@@ -135,13 +135,14 @@ describe('stickers', () => {
         expect(svg).toContain('transform="scale(2)"');
     });
 
-    it('sets the one-liner as a voice line beside the mark, in at most three rows', () => {
+    it('sets the one-liner as a block beside the mark, in at most six rows', () => {
         for (const ink of STICKER_INKS) {
             const svg = renderSticker(facts(), 'line', ink);
             const rows = voiceRows(svg);
 
             expect(rows.length, ink).toBeGreaterThan(0);
-            expect(rows.length, ink).toBeLessThanOrEqual(3);
+            expect(rows.length, ink).toBeGreaterThan(3);
+            expect(rows.length, ink).toBeLessThanOrEqual(6);
             expect(rows.join(' ')).toBe(LINE);
             expect(svg).toContain(`stroke="${HORIZON}"`);
         }
@@ -155,6 +156,18 @@ describe('stickers', () => {
         );
 
         expect(voiceRows(svg)).toEqual(['even splits.']);
+        expect(svg).toContain('font-size="64"');
+    });
+
+    it('keeps a mid-length one-liner at the full voice size while it fits six rows', () => {
+        const value =
+            'even splits the whole way, and the last one was the fastest.';
+        const svg = renderSticker(facts('easy', value), 'line', 'white');
+        const rows = voiceRows(svg);
+
+        expect(rows.length).toBeGreaterThan(3);
+        expect(rows.length).toBeLessThanOrEqual(6);
+        expect(rows.join(' ')).toBe(value);
         expect(svg).toContain('font-size="64"');
     });
 

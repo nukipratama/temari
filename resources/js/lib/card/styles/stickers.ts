@@ -132,8 +132,8 @@ function traceMark(f: PrintFacts, ink: string): string {
     );
 }
 
-const LINE_MEASURE = 760;
-const LINE_ROWS = 3;
+const LINE_MEASURE = 560;
+const LINE_ROWS = 6;
 
 function line(f: PrintFacts, ink: string): string {
     if (f.flavor === null) return '';
@@ -154,6 +154,8 @@ function line(f: PrintFacts, ink: string): string {
         LINE_MEASURE,
         ink,
         size,
+        true,
+        LINE_ROWS,
     ).svg;
 }
 

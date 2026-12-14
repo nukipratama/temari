@@ -83,7 +83,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Five s
 | Route + stats | The route line, the same three facts in a row under it, the lockup |
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
-| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped to a 760-unit measure and stepped down until it sets in at most three rows |
+| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped as a block to a 560-unit measure at 64 units, stepped down only when it needs more than six rows |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.

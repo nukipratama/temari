@@ -274,17 +274,17 @@ describe('the sticker crop', () => {
         expect(crop.height).toBe(645 + STICKER_MARGIN * 2);
     });
 
-    it('scales a wide, flat one-liner to the long side with the same margin', () => {
-        const crop = stickerCrop({ x: 140, y: 180, width: 1520, height: 316 });
+    it('scales a block one-liner to the long side with the same margin', () => {
+        const crop = stickerCrop({ x: 200, y: 200, width: 1120, height: 614 });
 
         expect(crop.width).toBe(STICKER_LONG_SIDE);
         expect(crop.inner).toEqual({
             x: STICKER_MARGIN,
             y: STICKER_MARGIN,
             width: 1032,
-            height: 215,
+            height: 566,
         });
-        expect(crop.height).toBe(215 + STICKER_MARGIN * 2);
+        expect(crop.height).toBe(566 + STICKER_MARGIN * 2);
     });
 
     it('scales a tall sticker the same way, so its height is the long side', () => {
