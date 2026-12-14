@@ -84,7 +84,7 @@ describe('stickers', () => {
             'DISTANCE',
             '5.28 km',
             'PACE',
-            '6:07 /km',
+            '6:07/km',
             'TIME',
             '32:18',
             'temari',

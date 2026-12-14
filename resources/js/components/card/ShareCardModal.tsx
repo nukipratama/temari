@@ -299,7 +299,7 @@ export default function ShareCardModal({
                 <ToggleGroup
                     value={kind}
                     onValueChange={setKind}
-                    size="sm"
+                    size="md"
                     aria-label="print kind"
                     className="flex-none flex-nowrap"
                 >

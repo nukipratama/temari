@@ -202,6 +202,12 @@ describe('ShareCardModal', () => {
         expect(screen.getByRole('button', { name: 'feed' })).toHaveClass(
             'pressable',
         );
+        for (const kind of ['card', 'sticker']) {
+            expect(screen.getByRole('button', { name: kind })).toHaveClass(
+                'min-h-11',
+                'pressable',
+            );
+        }
     });
 
     it('walks the cards with the arrow keys', async () => {

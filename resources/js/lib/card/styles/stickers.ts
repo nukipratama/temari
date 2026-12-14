@@ -32,7 +32,7 @@ const LABEL: Font = { weight: 500, tracking: 7 };
 function stats(f: PrintFacts): Array<[string, string]> {
     return [
         ['DISTANCE', `${f.km} km`],
-        ['PACE', `${f.pace} /km`],
+        ['PACE', `${f.pace}/km`],
         ['TIME', f.time],
     ];
 }
