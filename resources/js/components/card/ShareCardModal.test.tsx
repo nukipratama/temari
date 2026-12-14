@@ -78,10 +78,10 @@ describe('ShareCardModal', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('opens on cards and draws all three, one per thumbnail', async () => {
+    it('opens on cards and draws all four, one per thumbnail', async () => {
         await openModal();
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(4));
         expect(screen.getByRole('button', { name: 'card' })).toHaveAttribute(
             'aria-pressed',
             'true',
@@ -91,7 +91,7 @@ describe('ShareCardModal', () => {
             within(picker)
                 .getAllByRole('button')
                 .map((button) => button.getAttribute('aria-label')),
-        ).toEqual(['broadsheet', 'ticket', 'topo plate']);
+        ).toEqual(['broadsheet', 'ticket', 'topo plate', 'splits']);
         expect(
             screen.getByRole('button', { name: 'broadsheet' }),
         ).toHaveAttribute('aria-pressed', 'true');
@@ -99,21 +99,21 @@ describe('ShareCardModal', () => {
 
     it('redraws nothing when switching back to a print it already made', async () => {
         await openModal();
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(4));
 
         fireEvent.click(screen.getByRole('button', { name: 'ticket' }));
         fireEvent.click(screen.getByRole('button', { name: 'broadsheet' }));
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(4));
     });
 
     it('redraws when a fact chip changes the print', async () => {
         await openModal();
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(4));
 
         fireEvent.click(screen.getByText('elevation'));
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(6));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(8));
     });
 
     it('hides a chip for a fact the run does not have, rather than disabling it', async () => {
@@ -544,7 +544,7 @@ describe('ShareCardModal', () => {
         expect(defined(bar.parentElement)).toHaveClass('sticky', 'bottom-0');
     });
 
-    it('switches to stickers: four thumbnails, the ink toggle, no shape', async () => {
+    it('switches to stickers: five thumbnails, the ink toggle, no shape', async () => {
         await openModal();
         expect(
             screen.queryByRole('group', { name: 'ink' }),
@@ -555,9 +555,9 @@ describe('ShareCardModal', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(7));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(9));
         expect(renderPrint).toHaveBeenNthCalledWith(
-            4,
+            5,
             expect.anything(),
             expect.anything(),
             { kind: 'sticker', style: 'stats', ink: 'white' },
@@ -572,6 +572,7 @@ describe('ShareCardModal', () => {
             'route + stats',
             'big figure',
             'trace + mark',
+            'splits',
         ]);
         expect(screen.getByRole('group', { name: 'ink' })).toBeInTheDocument();
         expect(
@@ -585,13 +586,13 @@ describe('ShareCardModal', () => {
     it('draws the stickers again in the other ink, behind a matching checkerboard', async () => {
         await openModal();
         fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(7));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(9));
         const stage = screen.getByRole('toolbar', { name: 'print style' });
         expect(stage.style.backgroundColor).toBe('var(--color-sky)');
 
         fireEvent.click(screen.getByRole('button', { name: 'black ink' }));
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(11));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(14));
         expect(renderPrint).toHaveBeenLastCalledWith(
             expect.anything(),
             expect.anything(),
@@ -689,26 +690,28 @@ describe('ShareCardModal', () => {
         fireEvent.keyDown(stage, { key: 'ArrowRight' });
         fireEvent.keyDown(stage, { key: 'ArrowRight' });
         fireEvent.keyDown(stage, { key: 'ArrowRight' });
+        fireEvent.keyDown(stage, { key: 'ArrowRight' });
 
-        expect(
-            screen.getByRole('button', { name: 'trace + mark' }),
-        ).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'splits' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
     });
 
     it('hides both route-led stickers for a run with no route', async () => {
         await openModal({ ...card, facts: makeCardFacts({ polyline: null }) });
         fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
 
-        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(5));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(7));
         const picker = screen.getByRole('group', { name: 'style' });
         expect(
             within(picker)
                 .getAllByRole('button')
                 .map((button) => button.getAttribute('aria-label')),
-        ).toEqual(['stats column', 'big figure']);
+        ).toEqual(['stats column', 'big figure', 'splits']);
         expect(
-            renderPrint.mock.calls.slice(3).map((call) => call[2].style),
-        ).toEqual(['stats', 'figure']);
+            renderPrint.mock.calls.slice(4).map((call) => call[2].style),
+        ).toEqual(['stats', 'figure', 'splitbars']);
     });
 
     it('falls back to the stats column when the next run has no route for the picked sticker', async () => {
@@ -749,6 +752,7 @@ describe('ShareCardModal', () => {
             'big figure',
             'trace + mark',
             'one-liner',
+            'splits',
         ]);
 
         fireEvent.click(
@@ -760,6 +764,55 @@ describe('ShareCardModal', () => {
                 expect.anything(),
                 { kind: 'sticker', style: 'line', ink: 'white' },
             ),
+        );
+    });
+
+    it('greys the splits style out with its reason when the run has no splits', async () => {
+        await openModal({
+            ...card,
+            facts: makeCardFacts({
+                splits: null,
+                splits_unavailable: 'treadmill run',
+            }),
+        });
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
+
+        for (const kind of ['card', 'sticker']) {
+            fireEvent.click(screen.getByRole('button', { name: kind }));
+            const picker = screen.getByRole('group', { name: 'style' });
+            const off = within(picker).getByRole('button', {
+                name: 'splits: treadmill run',
+            });
+
+            expect(off).toHaveAttribute('aria-disabled', 'true');
+            expect(off).toHaveAttribute('title', 'treadmill run');
+            expect(
+                screen.getByText('splits are off: treadmill run'),
+            ).toBeInTheDocument();
+
+            fireEvent.click(off);
+            expect(off).not.toHaveAttribute('aria-pressed');
+        }
+        expect(
+            renderPrint.mock.calls.map((call) => call[2].style),
+        ).not.toContain('splits');
+        expect(
+            renderPrint.mock.calls.map((call) => call[2].style),
+        ).not.toContain('splitbars');
+    });
+
+    it('offers the splits style live, with no reason line, when the run has splits', async () => {
+        await openModal();
+
+        expect(
+            screen.getByRole('button', { name: 'splits' }),
+        ).not.toHaveAttribute('aria-disabled');
+        expect(screen.queryByText(/splits are off/)).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'splits' }));
+        expect(screen.getByRole('button', { name: 'splits' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
         );
     });
 
