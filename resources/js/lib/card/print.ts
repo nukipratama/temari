@@ -2,9 +2,10 @@ import frauncesItalicUrl from '@fontsource-variable/fraunces/files/fraunces-lati
 import jetbrainsMonoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import plusJakartaUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
 
-import { hasFact, hasRoute, printFacts } from '@/lib/card/facts';
+import { hasFact, hasRoute, hasSplits, printFacts } from '@/lib/card/facts';
 import { DISPLAY, MONO, SANS } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
+import { renderSplits } from '@/lib/card/styles/splits';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
 import { renderTicket } from '@/lib/card/styles/ticket';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
@@ -44,6 +45,7 @@ const RENDERERS = {
     broadsheet: renderBroadsheet,
     ticket: renderTicket,
     topo: renderTopoPlate,
+    splits: renderSplits,
 } as const;
 
 /** Facts a style leaves off at an aspect, so the popup hides their chips there. */
@@ -52,6 +54,8 @@ const UNPRINTED: Partial<
 > = {
     'broadsheet:feed': ['badges'],
     'topo:feed': ['hr', 'elevation', 'badges'],
+    'splits:story': ['badges'],
+    'splits:feed': ['badges'],
 };
 
 export function printsFact(
@@ -65,23 +69,32 @@ export function printsFact(
 
 const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
 
-/** Every print of one kind at the current aspect or ink, in picker order; a sticker whose route or line the run lacks is left out. */
+/**
+ * Every print of one kind at the current aspect or ink, in picker order. A
+ * sticker whose route or line the run lacks is left out, and so is the splits
+ * style of either kind when the run has no splits: the popup greys that one
+ * out with its reason instead.
+ */
 export function printTargets(
     payload: CardFactsPayload,
     kind: PrintKind,
     aspect: CardAspect,
     ink: StickerInk,
 ): PrintTarget[] {
+    const split = hasSplits(payload);
     if (kind === 'card') {
-        return CARD_STYLES.map((style) => ({ kind, style, aspect }));
+        return CARD_STYLES.filter((style) => split || style !== 'splits').map(
+            (style) => ({ kind, style, aspect }),
+        );
     }
     const routed = hasRoute(payload);
 
-    return STICKER_STYLES.filter((style) =>
-        style === 'line'
-            ? hasFact(payload, 'flavor')
-            : routed || !ROUTE_LED.includes(style),
-    ).map((style) => ({ kind, style, ink }));
+    return STICKER_STYLES.filter((style) => {
+        if (style === 'line') return hasFact(payload, 'flavor');
+        if (style === 'splitbars') return split;
+
+        return routed || !ROUTE_LED.includes(style);
+    }).map((style) => ({ kind, style, ink }));
 }
 
 /** The SVG a style draws for these facts, without the embedded font faces. */

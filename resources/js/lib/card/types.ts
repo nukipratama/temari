@@ -3,7 +3,7 @@ import type { Rarity } from '@/types/inertia';
 /** Which composition the run earns, resolved server-side in `CardFacts`. */
 export type RunForm = 'easy' | 'long' | 'race' | 'pr' | 'nogps';
 
-export const CARD_STYLES = ['broadsheet', 'ticket', 'topo'] as const;
+export const CARD_STYLES = ['broadsheet', 'ticket', 'topo', 'splits'] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
 
 export const CARD_ASPECTS = ['story', 'feed'] as const;
@@ -18,6 +18,7 @@ export const STICKER_STYLES = [
     'figure',
     'trace',
     'line',
+    'splitbars',
 ] as const;
 export type StickerStyle = (typeof STICKER_STYLES)[number];
 
@@ -49,6 +50,22 @@ export function cardHeight(aspect: CardAspect): number {
 /** A label + value pair a ruled row prints. */
 export type Cell = [string, string];
 
+export type SplitKind =
+    'km' | 'partial' | 'warmup' | 'rep' | 'recovery' | 'cooldown';
+
+/** One stretch of the run as the splits layout charts it, in run order. */
+export interface SplitSegment {
+    kind: SplitKind;
+    metres: number;
+    seconds: number;
+}
+
+/** A run's km splits, or its judged reps with the stretches around them. */
+export interface SplitsPayload {
+    mode: 'splits' | 'reps';
+    segments: SplitSegment[];
+}
+
 /** The card payload the run page ships, straight off `CardFacts::toArray()`. */
 export interface CardFactsPayload {
     form: RunForm;
@@ -74,6 +91,9 @@ export interface CardFactsPayload {
     pace_profile: number[];
     /** The card flavor sentence, null until it is generated. */
     flavor: string | null;
+    /** Null exactly when `splits_unavailable` says why. */
+    splits: SplitsPayload | null;
+    splits_unavailable: string | null;
 }
 
 /**

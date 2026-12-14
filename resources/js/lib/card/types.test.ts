@@ -23,8 +23,8 @@ describe('card shapes', () => {
         expect(SAFE_BOTTOM).toBeLessThan(cardHeight('story'));
     });
 
-    it('offers three styles, two aspects, and every fact on by default', () => {
-        expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo']);
+    it('offers four styles, two aspects, and every fact on by default', () => {
+        expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo', 'splits']);
         expect(CARD_ASPECTS).toEqual(['story', 'feed']);
         expect(Object.values(ALL_FACTS).every(Boolean)).toBe(true);
     });

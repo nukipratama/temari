@@ -2,6 +2,13 @@ import type { PrintFacts } from '@/lib/card/facts';
 import type { StickerInk, StickerStyle } from '@/lib/card/types';
 
 import { STICKER_INK_HEX } from '@/lib/card/palette';
+import {
+    isQuiet,
+    printedRows,
+    rowPace,
+    strengthOf,
+    type PrintedRow,
+} from '@/lib/card/splits';
 import { FIGURE, routeIn } from '@/lib/card/styles/parts';
 import {
     circle,
@@ -159,12 +166,111 @@ function line(f: PrintFacts, ink: string): string {
     ).svg;
 }
 
+function box(x: number, y: number, width: number, height: number): string {
+    return `M${num(x)},${num(y)}h${num(width)}v${num(height)}h${num(-width)}Z`;
+}
+
+function caret(cx: number, tip: number, size: number, ink: string): string {
+    return path(
+        `M${num(cx - size)},${num(tip - size * 1.2)}L${num(cx + size)},${num(tip - size * 1.2)}L${num(cx)},${num(tip)}Z`,
+        { fill: ink },
+    );
+}
+
+const SPLIT_TOP = 100;
+const SPLIT_FOOT = 160;
+const REST_STEP = 26;
+
+/** A bar per printed row with its pace at the bar's end, a caret on the fastest and a tick for each recovery. */
+function splitBars(f: PrintFacts, ink: string): string {
+    const splits = f.splits;
+    if (splits === null) return '';
+    const rows = printedRows(splits);
+    const firm = rows.filter(
+        (row) => !isQuiet(row.kind) && row.kind !== 'partial',
+    );
+    const top = Math.max(0, ...firm.map((row) => row.metres / row.seconds));
+    const items: Array<PrintedRow | 'rest'> = [];
+    for (const row of rows) {
+        items.push(row);
+        if (splits.segments[row.to + 1]?.kind === 'recovery')
+            items.push('rest');
+    }
+
+    const many = rows.length > 9;
+    const natural =
+        (many ? 66 : 80) * rows.length +
+        REST_STEP * (items.length - rows.length);
+    const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
+    const rowH = (many ? 66 : 80) * fit;
+    const figure = (many ? 58 : 68) * fit;
+    const barH = rowH * 0.62;
+    const left = 120;
+    const gutter = 130;
+    const room =
+        Math.max(
+            0,
+            ...rows.map((row) => measure(rowPace(row), figure, FIGURE)),
+        ) + 30;
+    const maxLen = 1000 - gutter - room - 40;
+    const x0 = left + gutter;
+    let y = SPLIT_TOP;
+    let svg = '';
+
+    for (const item of items) {
+        if (item === 'rest') {
+            svg += path(box(x0, y + 4 * fit, 60, 8 * fit), { fill: ink });
+            y += REST_STEP * fit;
+            continue;
+        }
+        const h =
+            item.kind === 'partial'
+                ? barH * Math.max(0.4, item.metres / 1000)
+                : barH;
+        const len = Math.max(
+            strengthOf(item.metres / item.seconds, top) * maxLen,
+            20,
+        );
+        svg += isQuiet(item.kind)
+            ? path(box(x0 + 3, y + 3, len - 6, h - 6), {
+                  stroke: ink,
+                  strokeWidth: 6,
+              })
+            : path(box(x0, y, len, h), { fill: ink });
+        svg += text(item.label, left, y + h / 2 + 11 * fit, 30 * fit, ink, {
+            weight: 500,
+            tracking: 2,
+        });
+        const pace = rowPace(item);
+        svg += text(
+            pace,
+            x0 + len + 20,
+            y + h / 2 + figure * 0.34,
+            figure,
+            ink,
+            FIGURE,
+        );
+        if (item.fastest) {
+            svg += caret(
+                x0 + len + 20 + measure(pace, figure, FIGURE) + 34,
+                y + h / 2 + 12 * fit,
+                12 * fit,
+                ink,
+            );
+        }
+        y += rowH;
+    }
+
+    return svg + centredLockup(y + 80, 46, ink);
+}
+
 const BUILDERS: Record<StickerStyle, (f: PrintFacts, ink: string) => string> = {
     stats: statsColumn,
     route: routeStats,
     figure: bigFigure,
     trace: traceMark,
     line,
+    splitbars: splitBars,
 };
 
 /** The sticker's SVG at `scale` times its box. */
