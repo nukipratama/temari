@@ -431,6 +431,28 @@ describe('rasterising', () => {
         expect(drawn).toContain('data:font/woff2;base64,');
     });
 
+    it('embeds the Fraunces italic face that carries the WONK axis', async () => {
+        const fetched: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => {
+            fetched.push(url);
+
+            return {
+                ok: true,
+                arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+            };
+        });
+
+        await renderPrint(
+            makeCardFacts(),
+            ALL_FACTS,
+            card('broadsheet', 'story'),
+        );
+
+        const fraunces = fetched.filter((url) => url.includes('fraunces'));
+        expect(fraunces).toHaveLength(1);
+        expect(fraunces[0]).toContain('fraunces-latin-full-italic.woff2');
+    });
+
     it('hands back a png at the aspect size for every style, form and aspect', async () => {
         for (const style of CARD_STYLES) {
             for (const form of FORMS) {

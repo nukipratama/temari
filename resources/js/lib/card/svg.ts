@@ -19,6 +19,8 @@ export interface Font {
     italic?: boolean;
     /** Per-character letter spacing, added after every glyph as SVG does. */
     tracking?: number;
+    /** A `font-variation-settings` value, such as `'WONK' 0`. */
+    variation?: string;
 }
 
 /**
@@ -216,6 +218,10 @@ export function text(
             'fill-opacity':
                 options.opacity === undefined ? null : num(options.opacity),
             transform: options.transform,
+            style:
+                options.variation === undefined
+                    ? null
+                    : `font-variation-settings:${options.variation}`,
         },
         escape(value),
     );

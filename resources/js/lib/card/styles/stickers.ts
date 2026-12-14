@@ -25,7 +25,6 @@ import {
     path,
     text,
     VOICE,
-    voiceLine,
     wrap,
     type Font,
 } from '@/lib/card/svg';
@@ -142,31 +141,51 @@ function traceMark(f: PrintFacts, ink: string): string {
     );
 }
 
-const LINE_MEASURE = 560;
+const LINE_MEASURE = 900;
 const LINE_ROWS = 6;
+const LINE_VOICE: Font = { ...VOICE, variation: "'WONK' 0" };
+const CAP_HEIGHT = 0.7;
+const MARK_GAP = 0.3;
+const MARK_DRAWN = 0.86;
+const MARK_INSET = 0.07;
 
 function line(f: PrintFacts, ink: string): string {
     if (f.flavor === null) return '';
+    const caption = f.flavor;
+    const indent = (size: number) => size * (CAP_HEIGHT + MARK_GAP);
+    const rowsAt = (size: number) =>
+        wrap(caption, size, LINE_MEASURE - indent(size), LINE_VOICE);
 
     let size = 64;
-    while (
-        size > 12 &&
-        wrap(f.flavor, size, LINE_MEASURE - size * 1.4, VOICE).length >
-            LINE_ROWS
-    ) {
+    while (size > 12 && rowsAt(size).length > LINE_ROWS) {
         size -= 1;
     }
 
-    return voiceLine(
-        f.flavor,
-        CENTRE - LINE_MEASURE / 2,
-        100,
-        LINE_MEASURE,
-        ink,
-        size,
-        true,
-        LINE_ROWS,
-    ).svg;
+    const left = CENTRE - LINE_MEASURE / 2;
+    const baseline = 100 + size * 0.8;
+    const capHeight = size * CAP_HEIGHT;
+    const markSize = capHeight / MARK_DRAWN;
+
+    return (
+        mark(
+            left - markSize * MARK_INSET,
+            baseline - capHeight / 2 - markSize / 2,
+            markSize,
+            ink,
+        ) +
+        rowsAt(size)
+            .map((row, i) =>
+                text(
+                    row,
+                    left + indent(size),
+                    baseline + i * size * 1.18,
+                    size,
+                    ink,
+                    LINE_VOICE,
+                ),
+            )
+            .join('')
+    );
 }
 
 function box(x: number, y: number, width: number, height: number): string {
