@@ -181,8 +181,15 @@ its first sentence when it has none. It sets as a Fraunces voice line above the 
 alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
 ([RunController](../../app/Http/Controllers/RunController.php) `cardPayload()`), null until the
 speech is generated, and the chip is hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
-in size until it sets in three rows. The share sheet's text caption is the same line
-(`quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)), so the image and its caption agree.
+in size towards three rows, no further than 0.85 of its size, then takes more rows. It keeps the
+card's own section gap above and below it (`captionGap()` in
+[parts.ts](../../resources/js/lib/card/styles/parts.ts): 40 on a story card, 32 on a feed card).
+The broadsheet, in both aspects, and the ticket's story card have no room for a long caption and
+their route: they print as many of the caption's leading whole sentences as fit, or its first
+sentence cut at a word with an ellipsis when not even that fits (`fittedCaption()` in
+[svg.ts](../../resources/js/lib/card/svg.ts)). Every other card prints it whole, and the one-liner
+sticker and the share sheet's text always carry it whole: the text is the same line
+(`quote` in [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)).
 
 ## The lockup
 

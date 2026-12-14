@@ -13,6 +13,7 @@ import {
 } from '@/lib/card/palette';
 import {
     badgesLine,
+    captionGap,
     drawRoute,
     frame,
     headingOf,
@@ -21,7 +22,6 @@ import {
     rarityTag,
     routeIn,
     statRow,
-    TAG_CLEAR,
     type Frame,
 } from '@/lib/card/styles/parts';
 import {
@@ -40,6 +40,7 @@ import {
     serialSeed,
     text,
     truncate,
+    VOICE_MARK_LIFT,
     voiceLine,
 } from '@/lib/card/svg';
 import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
@@ -92,17 +93,24 @@ export function renderTopoPlate(facts: PrintFacts, aspect: CardAspect): string {
 
     let top = plate.y + 110;
     if (facts.flavor !== null) {
-        if (rare) top = Math.max(top, tagBaseline(plate) + TAG_CLEAR);
+        const gap = captionGap(f);
+        const nominal = f.story ? 42 : 32;
+        top = Math.max(
+            top,
+            (rare ? tagBaseline(plate) : headingBaseline(plate)) +
+                gap +
+                nominal * VOICE_MARK_LIFT,
+        );
         const voice = voiceLine(
             facts.flavor,
             plate.inner,
             top,
             plate.innerWidth,
             INK,
-            f.story ? 42 : 32,
+            nominal,
         );
         out += voice.svg;
-        top += voice.height + 24;
+        top += voice.height + gap;
     }
     const map: MapBox = {
         top,
@@ -130,12 +138,12 @@ function heading(facts: PrintFacts, f: Frame, plate: Plate): string {
         text(
             truncate(headingOf(facts), size, room, font),
             plate.inner,
-            plate.y + 70,
+            headingBaseline(plate),
             size,
             INK,
             font,
         ) +
-        text(facts.dateLong, right, plate.y + 70, dateSize, INK_3, {
+        text(facts.dateLong, right, headingBaseline(plate), dateSize, INK_3, {
             tracking: 2,
             anchor: 'end',
         }) +
@@ -145,6 +153,10 @@ function heading(facts: PrintFacts, f: Frame, plate: Plate): string {
 
 function tagBaseline(plate: Plate): number {
     return plate.y + 108;
+}
+
+function headingBaseline(plate: Plate): number {
+    return plate.y + 70;
 }
 
 function clip(plate: Plate, map: MapBox): string {

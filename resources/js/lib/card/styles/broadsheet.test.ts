@@ -109,7 +109,7 @@ describe('broadsheet', () => {
         expect(render({ flavor: null })).not.toContain('font-size="46"');
     });
 
-    it('starts the flavor line below the rarity word rather than under it', () => {
+    it('starts the caption a section gap below the heading, or below the rarity word when it prints', () => {
         const firstRow = (svg: string) =>
             Number(
                 /<text x="80" y="([\d.]+)" font-family="Fraunces"/.exec(
@@ -118,12 +118,12 @@ describe('broadsheet', () => {
             );
 
         expect(firstRow(render({ flavor: FLAVOR }, 'feed'))).toBeCloseTo(
-            161.2,
+            163.2,
             1,
         );
         expect(
             firstRow(render({ flavor: FLAVOR, rarity: 'rare' }, 'feed')),
-        ).toBeCloseTo(191.2, 1);
+        ).toBeCloseTo(211.2, 1);
     });
 
     it('escalates by tier: the word, then a rarity route between edge bars, then a foot wash', () => {
