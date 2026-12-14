@@ -3,10 +3,11 @@ title: Share card — one browser renderer, three print styles
 description: The card a run is shared as. One SVG renderer in the browser, three print styles the athlete picks, five run forms, two aspects, no server round trip.
 tags: [feature, cards]
 status: living
-reviewed: 2026-09-18
+reviewed: 2026-12-14
 code_refs:
   - resources/js/lib/card/print.ts
   - resources/js/lib/card/svg.ts
+  - resources/js/lib/card/styles/parts.ts
   - app/Services/Run/Story/Card/CardFacts.php
   - resources/js/components/card/ShareCardModal.tsx
 ---
@@ -34,7 +35,8 @@ measuring before the faces load silently measures a fallback.
 context for `measureText` and caches each face's advance at font-size 1, so `fitSize` steps a
 figure down to exactly the room it has, `truncate` clips a label to a pixel budget, and
 `joinWithin` drops a whole badge rather than half a name. The mono boxes stay exact, as they were
-when they were arithmetic on JetBrains Mono's fixed advance.
+when they were arithmetic on JetBrains Mono's fixed advance. Below 144px a face is measured at the
+size it is set, since Fraunces' optical-size axis sets it wider there than at the 1000px reference.
 
 [CardFacts](../../app/Services/Run/Story/Card/CardFacts.php) stays on the server and is the single
 reading of the run: distance at the app's own two decimals, elapsed time, pace, place, the date in
@@ -46,18 +48,21 @@ and dropping a fact the client can already see would cost a request to get it ba
 
 Three styles ship and the athlete picks; none is suggested as a default.
 
-| Style | Composition | Rarity escalates by |
-|---|---|---|
-| Broadsheet | Editorial poster: masthead rule, one huge Fraunces-italic figure over a ghosted route, ruled stat baseline | Additive chrome: rarity word, edge bar, coloured band, diagonal wedge with a misregistered echo, whole-card wash |
-| Ticket | Printed stock: ink band, boxed cells, perforated tear, stub. Mono throughout | Print finishing: band ink, second ruled border, foil strip, second perforation row |
-| Topo plate | Surveyed map sheet: ticked collar, contour terrain, scale bar, north arrow, ruled title block | Survey density: 7 to 15 contour rings, hypsometric tint, promoted and centre-lined trace, round survey stamp |
+| Style | Composition | PR | No route | Rarity escalates by |
+|---|---|---|---|---|
+| Broadsheet | Lime block: a full-bleed brand-lime field over a cream foot, the route in ink on the field, one huge Fraunces-italic figure straddling the fold, a mono stat row under it | Finish time becomes the hero; an ink "new best" stamp on the field | A dashed frame marked "no GPS" | The rarity word from uncommon; the route in the rarity colour between rarity edge bars on the field from epic; a rarity wash over the foot at legendary |
+| Ticket | Boarding pass: a high-contrast cream pass on the dark mat, an ink band carrying the lockup, a mono hero, the route in a window, a tear-off foot whose barcode is the run's pace profile, km by km | A citrus "record pass" band | The window cancelled with a hatch and an ink "no route" band | A rarity bar under the band from uncommon, thicker at rare; from epic the band itself in the rarity colour, which replaces the bar (a PR's citrus band keeps it); a rarity border round the whole pass at legendary |
+| Topo plate | Relief plate: a cream plate whose map is a lime-tinted hypsometric relief under the route, three big mono figures, a lockup foot | A round "new best" survey stamp | A flat survey grid with no relief, labelled `UNSURVEYED` | A rarity border from uncommon, heavier from rare; the relief tinted in the rarity hue from epic; a round certified stamp at legendary |
 
 Form follows the run. [RunForm](../../app/Services/Run/Story/Card/RunForm.php) resolves to race
-(Strava `workout_type` 1), then PR, then long, then no-GPS, then easy, and each style composes
-differently per form — a race turns the ticket into a bib, the broadsheet swaps its hero from
-distance to finish time, the plate adds a chequered finish gate and a splits row. The route
-placeholder is keyed on the polyline rather than the form, so any route-less run gets the
-typographic belt, the cancelled window or the `UNSURVEYED` field whatever its form.
+(Strava `workout_type` 1), then PR, then long, then no-GPS, then easy. A race heads every style
+with its name and makes the finish time the hero, so the stat row spends its time cell on distance.
+Where the rarity word sits beside the route (the broadsheet's field, the ticket's feed card), the
+route box starts below the word by the end ring's reach, so a route ending in that corner never
+touches it. A one-liner under a rarity word (the broadsheet, the topo plate) likewise starts a
+fixed clearance below it. The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
+style's placeholder whatever its form. Weather, when its chip is on, rides in each style's foot
+beside the place. No style prints a race's splits.
 
 Two aspects: `story` at 1080x1920 and `feed` at 1080x1080. A story card holds its content inside
 `SAFE_TOP`..`SAFE_BOTTOM` ([types.ts](../../resources/js/lib/card/types.ts)), and the band above
@@ -77,7 +82,10 @@ only a real drag-to-dismiss sheet may. The story/feed choice sits above the prin
 three prints sit side by side in a clipped carousel with their neighbours peeking, swipeable and
 walkable with the arrow keys; a strip under them names the styles. Both choices are the shared
 [ToggleGroup](../../resources/js/components/ui/toggle-group.tsx). Icon chips toggle the
-optional facts, and a chip for a fact the run lacks is hidden rather than disabled. Three equal
+optional facts, and a chip is hidden rather than disabled both for a fact the run lacks and for
+one the chosen style leaves off at the chosen aspect (`printsFact` in
+[print.ts](../../resources/js/lib/card/print.ts)): badges on the broadsheet's feed card, heart
+rate, elevation and badges on the topo plate's. Three equal
 actions follow: share (the PNG as a file, falling back to the run's URL), copy image, download.
 
 In story mode a faint scrim marks the bands a story app's own UI covers. It is drawn over the
@@ -89,9 +97,23 @@ back to a tuple already drawn is a map lookup, so no progress is shown for it at
 new one keeps the previous print on screen under a bar, and only a first draw with nothing to show
 gets a skeleton. A draw that fails offers a retry.
 
-Distance, time, pace, the route or its placeholder, the date, the place and the wordmark are on
-every card and have no switch. Temari's narration is never printed on the card; the card-flavor
-line rides along as the share sheet's caption instead.
+Distance, time, pace, the route or its placeholder, the date, the place and the lockup are on
+every card and have no switch.
+
+**The one-liner chip** prints the card flavor sentence, the line Temari already wrote for the card,
+as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
+alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
+from the same flavor narration the run page reads, null until it is generated, and the chip is
+hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down
+in size until it sets in three rows. The sentence also rides along as the share sheet's caption.
+
+## The lockup
+
+Every print signs off with the Login lockup: the real [TemariMark](../../resources/js/components/TemariMark.tsx)
+arcs, shared as `MARK_ARCS` rather than redrawn, then "temari" in JetBrains Mono 700
+(`lockup()` in [svg.ts](../../resources/js/lib/card/svg.ts)). The outer arc is always horizon, so
+the lockup sits where lime shows: the broadsheet's cream foot, the ticket's ink band, the plate's
+foot.
 
 ## See also
 

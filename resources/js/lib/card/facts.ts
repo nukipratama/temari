@@ -27,8 +27,6 @@ export interface PrintFacts {
     rarityLabel: string;
     /** 1 at common through 5 at legendary, the ladder every style escalates on. */
     level: number;
-    /** Thread-band accent density. */
-    bandCount: number;
     kind: string;
     km: string;
     distanceKm: number;
@@ -44,13 +42,11 @@ export interface PrintFacts {
     clock: string;
     badges: string[];
     serial: string;
-    /** The bib slot's number: the print's own serial, since no bib is recorded. */
-    bib: string;
     polyline: string | null;
     raceName: string | null;
     raceDistance: string | null;
-    splits: Cell[];
     paceProfile: number[];
+    flavor: string | null;
 }
 
 const RARITY_LABELS: Record<Rarity, string> = {
@@ -78,6 +74,8 @@ export function hasFact(
             return facts.weather !== null;
         case 'badges':
             return facts.badges.length > 0;
+        case 'flavor':
+            return facts.flavor !== null;
     }
 }
 
@@ -95,7 +93,6 @@ export function printFacts(
         raritySymbol: RARITY_SYMBOL[payload.rarity],
         rarityLabel: RARITY_LABELS[payload.rarity],
         level: rank + 1,
-        bandCount: rank + 1,
         kind: payload.kind,
         km: payload.km,
         distanceKm: payload.distance_km,
@@ -111,12 +108,11 @@ export function printFacts(
         clock: payload.clock,
         badges: options.badges ? payload.badges : [],
         serial: payload.serial,
-        bib: payload.serial.slice(-4),
         polyline: payload.polyline,
         raceName: payload.race_name,
         raceDistance: payload.race_distance,
-        splits: payload.splits,
         paceProfile: payload.pace_profile,
+        flavor: options.flavor ? payload.flavor : null,
     };
 }
 

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MARK_ARCS } from '@/components/TemariMark';
+import { DISPLAY, HORIZON } from '@/lib/card/palette';
 import {
-    along,
     circle,
     closedLoop,
     doc,
@@ -9,19 +10,21 @@ import {
     filledCells,
     fitSize,
     group,
-    isClosedLoop,
     joinWithin,
     line,
+    lockup,
+    mark,
     measure,
     num,
     path,
     polylinePath,
     rect,
+    resetMeasureContext,
     serialSeed,
     text,
     truncate,
-    wordmark,
-    type Point,
+    voiceLine,
+    wrap,
 } from '@/lib/card/svg';
 
 describe('svg primitives', () => {
@@ -59,9 +62,27 @@ describe('svg primitives', () => {
         expect(doc(1, 1, '')).not.toContain('<defs>');
     });
 
-    it('sets the wordmark in the one italic display face', () => {
-        expect(wordmark(0, 0, 40, '#000')).toContain('font-style="italic"');
-        expect(wordmark(0, 0, 40, '#000')).toContain('Fraunces');
+    it("draws TemariMark's own arcs, the outer on horizon and the inner in the ink it is given", () => {
+        const svg = mark(10, 20, 50, '#16181b');
+
+        expect(svg).toContain(`stroke="${HORIZON}" d="${MARK_ARCS.outer}"`);
+        expect(svg).toContain(`stroke="#16181b" d="${MARK_ARCS.inner}"`);
+        expect(svg).toContain('transform="translate(10 20) scale(0.5)"');
+    });
+
+    it('locks the mark up with the mono wordmark, as on Login', () => {
+        const start = lockup(100, 200, 56, '#16181b');
+        const end = lockup(900, 200, 56, '#16181b', 'end');
+
+        expect(start.svg).toContain(MARK_ARCS.inner);
+        expect(start.svg).toContain(
+            'font-family="JetBrains Mono" font-size="39.76" font-weight="700"',
+        );
+        expect(start.svg).toContain('>temari<');
+        expect(end.width).toBeCloseTo(start.width, 5);
+        expect(end.svg).toContain(
+            `translate(${num(900 - end.width)} ${num(200 - 28)})`,
+        );
     });
 
     it('emits the other primitives with their own geometry', () => {
@@ -76,6 +97,11 @@ describe('svg primitives', () => {
 });
 
 describe('measurement', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        resetMeasureContext();
+    });
+
     it('scales linearly with the size and adds the tracking per glyph', () => {
         const single = measure('ABCD', 100);
         expect(measure('ABCD', 200)).toBeCloseTo(single * 2, 5);
@@ -106,6 +132,27 @@ describe('measurement', () => {
         expect(truncate('SHORT', 900, 1)).toBe('');
     });
 
+    it('measures a face below its optical maximum at the size it is set, not scaled down from 1000px', () => {
+        const metrics = vi.fn((value: string) => ({ width: value.length }));
+        let px = 0;
+        const fake = {
+            set font(value: string) {
+                px = Number(/(\d+)px/.exec(value)?.[1]);
+            },
+            measureText: (value: string) => ({
+                width: metrics(value).width * px * (px < 144 ? 0.7 : 0.5),
+            }),
+        };
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            fake as unknown as CanvasRenderingContext2D,
+        );
+        resetMeasureContext();
+
+        const font = { family: DISPLAY, weight: 600, italic: true };
+        expect(measure('optical', 46, font)).toBeCloseTo(7 * 0.7 * 46, 5);
+        expect(measure('optical', 300, font)).toBeCloseTo(7 * 0.5 * 300, 5);
+    });
+
     it('joins as many parts as fit and never splits one', () => {
         const parts = ['HEAT TAMER', 'SPEEDSTER', 'NIGHT OWL'];
         const joined = joinWithin(parts, '  ·  ', 20, 260);
@@ -116,15 +163,35 @@ describe('measurement', () => {
     });
 });
 
-describe('geometry', () => {
-    const square: Point[] = [
-        [0, 0],
-        [10, 0],
-        [10, 10],
-        [0, 10],
-        [0, 0],
-    ];
+describe('voice line', () => {
+    it('wraps on whole words to the measured width', () => {
+        const rows = wrap('one two three four five six', 10, 60);
 
+        expect(rows.join(' ')).toBe('one two three four five six');
+        for (const row of rows) {
+            expect(measure(row, 10)).toBeLessThanOrEqual(60);
+        }
+        expect(wrap('unbreakable', 10, 5)).toEqual(['unbreakable']);
+    });
+
+    it('sets the sentence in Fraunces beside the mark and steps down to three rows', () => {
+        const sentence =
+            'Hold the Line did exactly what it said it would, the last three kilometres came in faster than the first three.';
+        const roomy = voiceLine('A short line.', 0, 0, 900, '#16181b', 40);
+        const tight = voiceLine(sentence, 0, 0, 900, '#16181b', 40);
+
+        expect(roomy.svg).toContain(MARK_ARCS.outer);
+        expect(roomy.svg).toContain('font-family="Fraunces"');
+        expect(roomy.height).toBeCloseTo(40 * 1.18, 5);
+        expect(tight.svg.match(/<text /g)).toHaveLength(3);
+        expect(tight.height).toBeLessThan(3 * 40 * 1.18);
+        expect(
+            voiceLine('A short line.', 0, 0, 900, '#16181b', 40, false).svg,
+        ).not.toContain(MARK_ARCS.outer);
+    });
+});
+
+describe('geometry', () => {
     it('builds a path out of projected points, open or closed', () => {
         expect(
             polylinePath([
@@ -142,18 +209,6 @@ describe('geometry', () => {
             ),
         ).toBe('M0,0L1,2Z');
         expect(polylinePath([])).toBe('');
-    });
-
-    it('reads a trace that ends where it started as a loop', () => {
-        expect(isClosedLoop(square, 10, 10)).toBe(true);
-        expect(isClosedLoop(square.slice(0, 3), 10, 10)).toBe(false);
-        expect(isClosedLoop([[0, 0]], 10, 10)).toBe(false);
-    });
-
-    it('picks evenly along a trace for km ticks', () => {
-        expect(along(square, 2)).toHaveLength(2);
-        expect(along(square, 0)).toEqual([]);
-        expect(along([], 3)).toEqual([]);
     });
 
     it('draws the same landscape for the same seed', () => {

@@ -8,6 +8,7 @@ import {
     SAFE_BOTTOM,
     SAFE_TOP,
     cardHeight,
+    DEFAULT_FACTS,
 } from '@/lib/card/types';
 
 describe('card shapes', () => {
@@ -26,5 +27,9 @@ describe('card shapes', () => {
         expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo']);
         expect(CARD_ASPECTS).toEqual(['story', 'feed']);
         expect(Object.values(ALL_FACTS).every(Boolean)).toBe(true);
+    });
+
+    it('opens the popup with every fact on but the opt-in flavor line', () => {
+        expect(DEFAULT_FACTS).toEqual({ ...ALL_FACTS, flavor: false });
     });
 });

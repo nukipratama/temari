@@ -67,7 +67,8 @@ included) · serif italic = display/headlines**.
 into the print rather than tokenised. The exemption has one shape — the three print styles in
 [resources/js/lib/card/styles/](../resources/js/lib/card/styles/)
 set every figure and label in mono, and Fraunces italic appears in exactly two places, the
-wordmark and the broadsheet's hero figure. No sans is drawn on a card at all.
+broadsheet's hero figure and the opt-in one-liner voice line; the lockup's wordmark is mono.
+No sans is drawn on a card at all.
 [RunCardMini.tsx](../resources/js/components/card/RunCardMini.tsx) stays mono the same way,
 and the mono-for-numbers-and-uppercase-metadata rule is absolute everywhere else in the app.
 
