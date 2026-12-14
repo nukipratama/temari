@@ -167,3 +167,34 @@ it('never ends the headline sentence on a stop inside a bold or cited span', fun
     expect(new NarrationContent(null, 'So **go easy. Really.** Then rest. Tomorrow too.')->headline())->toBe('So **go easy. Really.** Then rest.')
         ->and(new NarrationContent(null, 'Keep to [an easy run. Short](session:today). Rest.')->headline())->toBe('Keep to an easy run. Short.');
 });
+
+it('round-trips a caption next to the title, body and claims, keeping its casing', function (): void {
+    $content = new NarrationContent('a quiet tempo that held', 'Body.', [], 'Six 800s this morning. I held every rep.');
+
+    $stored = $content->toStored();
+
+    expect($stored)->toBe('{"title":"a quiet tempo that held","body":"Body.","claims":[],"caption":"Six 800s this morning. I held every rep."}')
+        ->and(NarrationContent::fromStored($stored))->toEqual($content);
+});
+
+it('reads a stored speech without a usable caption as having none', function (string $json): void {
+    expect(nonNull(NarrationContent::fromStored($json))->caption)->toBeNull();
+})->with([
+    'no caption' => ['{"title":"t","body":"b","claims":[]}'],
+    'null caption' => ['{"title":"t","body":"b","caption":null}'],
+    'numeric caption' => ['{"title":"t","body":"b","caption":5}'],
+    'blank caption' => ['{"title":"t","body":"b","caption":"  "}'],
+]);
+
+it('leaves the caption out of storage when there is none', function (): void {
+    expect(new NarrationContent('t', 'b', [])->toStored())->toBe('{"title":"t","body":"b","claims":[]}');
+});
+
+it('shares the caption when there is one, otherwise the headline', function (): void {
+    expect(new NarrationContent('the last two km paid for the first three', 'Body.', [], ' 8 km easy along the river. ')->shareLine())
+        ->toBe('8 km easy along the river.')
+        ->and(new NarrationContent('the last two km paid for the first three', 'Body.')->shareLine())
+        ->toBe('the last two km paid for the first three')
+        ->and(new NarrationContent(null, 'Another 10.5 km on the pile. File it.', null, '')->shareLine())
+        ->toBe('Another 10.5 km on the pile.');
+});

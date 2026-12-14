@@ -16,6 +16,7 @@ final readonly class NarrationContent
         public ?string $title,
         public string $body,
         public ?array $claims = null,
+        public ?string $caption = null,
     ) {
     }
 
@@ -32,12 +33,11 @@ final readonly class NarrationContent
         }
 
         if (is_array($decoded) && is_string($decoded['body'] ?? null)) {
-            $title = $decoded['title'] ?? null;
-
             return new self(
-                is_string($title) && trim($title) !== '' ? $title : null,
+                self::nonBlank($decoded['title'] ?? null),
                 $decoded['body'],
                 self::claimsFrom($decoded['claims'] ?? null),
+                self::nonBlank($decoded['caption'] ?? null),
             );
         }
 
@@ -60,6 +60,9 @@ final readonly class NarrationContent
         $stored = ['title' => $title, 'body' => self::unboldNumbers($this->body)];
         if ($this->claims !== null) {
             $stored['claims'] = $this->claims;
+        }
+        if ($this->caption !== null) {
+            $stored['caption'] = $this->caption;
         }
 
         return json_encode($stored, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -89,6 +92,18 @@ final readonly class NarrationContent
             : $body;
 
         return (string) preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $sentence);
+    }
+
+    public function shareLine(): string
+    {
+        $caption = trim($this->caption ?? '');
+
+        return $caption !== '' ? $caption : $this->headline();
+    }
+
+    private static function nonBlank(mixed $text): ?string
+    {
+        return is_string($text) && trim($text) !== '' ? $text : null;
     }
 
     /** @return list<array{anchor: string, text: string, value: string|null, delta: string|null}>|null */

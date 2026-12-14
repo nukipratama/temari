@@ -121,9 +121,9 @@ function postRunNarrator(StructuredChatCaller $caller): PostRunSpeechNarrator
  *
  * @param  list<array<string, mixed>>  $claims
  */
-function speechAnswer(string $title = 'a quiet one', string $body = 'A quiet morning out.', array $claims = [], string $reading = 'conditions'): string
+function speechAnswer(string $title = 'a quiet one', string $body = 'A quiet morning out.', array $claims = [], string $reading = 'conditions', string $caption = 'A quiet 5 km this morning.'): string
 {
-    return json_encode(['reading' => $reading, 'title' => $title, 'body' => $body, 'claims' => $claims], JSON_THROW_ON_ERROR);
+    return json_encode(['reading' => $reading, 'title' => $title, 'body' => $body, 'caption' => $caption, 'claims' => $claims], JSON_THROW_ON_ERROR);
 }
 
 function briefingAnswer(string $title = 'a hook for today', string $body = 'A quiet day.', string $sessionType = 'rest', string $reading = 'plan_reason'): string
@@ -163,7 +163,7 @@ function postRunFixture(): array
     return ['activity' => $activity, 'detail' => $detail];
 }
 
-it('PostRunSpeechNarrator stores the lowercased title, the body and the claims that resolve', function (): void {
+it('PostRunSpeechNarrator stores the lowercased title, the body, the caption as written and the claims that resolve', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $d->update(['stream_summary' => [
         'per_km' => [['km' => 1, 'pace' => '6:00'], ['km' => 2, 'pace' => '5:50'], ['km' => 3, 'pace' => '5:45']],
@@ -174,17 +174,17 @@ it('PostRunSpeechNarrator stores the lowercased title, the body and the claims t
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
         ['anchor' => 'split:99', 'text' => 'A km this run never ran.', 'value' => null, 'delta' => null],
-    ], 'pacing'));
+    ], 'pacing', 'I ran 5 km this morning. Every km came in quicker than the one before.'));
 
     $stored = postRunNarrator($caller)->generate($a, $d->refresh(), 'blazing');
 
     expect(NarrationContent::fromStored($stored))->toEqual(new NarrationContent('quicker every km', "First paragraph.\n\nSecond paragraph.", [
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
-    ]));
+    ], 'I ran 5 km this morning. Every km came in quicker than the one before.'));
 });
 
-it('PostRunSpeechNarrator asks for reading, title, body and claims, the reading picked from its seven angles, with no step override', function (): void {
+it('PostRunSpeechNarrator asks for reading, title, body, caption and claims, the reading picked from its seven angles, with no step override', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     [$caller, $client] = capturingCaller(speechAnswer());
 
@@ -193,7 +193,8 @@ it('PostRunSpeechNarrator asks for reading, title, body and claims, the reading 
     $client->assertSent(Responses::class, function (string $method, array $params): bool {
         $schema = data_get($params, 'text.format.schema');
 
-        return data_get($schema, 'required') === ['reading', 'title', 'body', 'claims']
+        return data_get($schema, 'required') === ['reading', 'title', 'body', 'caption', 'claims']
+            && data_get($schema, 'properties.caption.type') === 'string'
             && data_get($schema, 'properties.reading.enum') === ['pacing', 'heart_rate', 'effort_vs_usual', 'plan', 'record', 'conditions', 'week_arc']
             && data_get($schema, 'properties.claims.items.required') === ['anchor', 'text', 'value', 'delta']
             && data_get($params, 'max_output_tokens') === 3500;
@@ -233,6 +234,22 @@ it('PostRunSpeechNarrator prompt asks for a headline and a 150-220 word story in
         ->and($prompt)->not->toContain('2-4 sentences');
 });
 
+it('PostRunSpeechNarrator prompt asks for a first-person caption of up to 3 sentences and 50 words that says what the run was, with its own number ceiling', function (): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
+
+    expect($prompt)
+        ->toContain('Output five fields, in this order')
+        ->toContain('caption (the line the athlete shares the run with)')
+        ->toContain('written as the athlete, in the first person')
+        ->toContain('Up to 3 sentences and at most 50 words, in English')
+        ->toContain('It always says what the run was')
+        ->toContain('no badge, rarity or special-move names')
+        ->toContain('never "you" or "your"')
+        ->toContain('The caption has its own ceiling of 4 numbers')
+        ->toContain('Good captions, the shape and not sentences to reuse')
+        ->and($prompt)->not->toContain('Output four fields');
+});
+
 it('PostRunSpeechNarrator prompt drops the four-blocks lens and the bans it carried', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
 
@@ -254,7 +271,7 @@ it('PostRunSpeechNarrator ranks the run-scoped reads above the shared week pair'
 
 it('PostRunSpeechNarrator throws on a missing key', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
-    $caller = fakeCaller(json_encode(['reading' => 'pacing', 'title' => 'x', 'body' => 'y'], JSON_THROW_ON_ERROR));
+    $caller = fakeCaller(json_encode(['reading' => 'pacing', 'title' => 'x', 'body' => 'y', 'claims' => []], JSON_THROW_ON_ERROR));
 
     postRunNarrator($caller)->generate($a, $d, 'blazing');
 })->throws(UnavailableException::class);
@@ -1381,7 +1398,7 @@ it('PostRunSpeechNarrator re-asks a story that repeats the day\'s verdict senten
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->body)
         ->toBe('Nothing more to it.');
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body or caption'));
 })->with([
     'a copied sentence' => ['A calm morning, and '.IntentOutcome::EASY_HIT.'.'],
     'a label' => ['The day came to intent hit.'],
@@ -1412,11 +1429,53 @@ it('PostRunSpeechNarrator re-asks a story whose title or body quotes a distance 
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->title)
         ->toBe('5 km on a quiet morning');
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title and body: it quotes 0.9, which no tool returned'));
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes 0.9, which no tool returned'));
 })->with([
     'in the title' => ['0.9 km more than last time', 'A quiet morning.'],
     'in the body' => ['a quiet morning', '5 km, and 0.9 km more than last time.'],
 ]);
+
+it('PostRunSpeechNarrator re-asks a story whose caption quotes a number no tool returned', function (string $caption): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer(caption: '5 km this morning, nothing more to it.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('5 km this morning, nothing more to it.');
+    $client->assertSent(Responses::class, 2);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes '));
+})->with([
+    'a distance' => ['I ran 7.3 km this morning.'],
+    'a pace' => ['5 km at 4:12/km this morning.'],
+]);
+
+it('PostRunSpeechNarrator re-asks a caption that runs long, past three sentences or to the reader', function (string $caption, string $complaint): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer(caption: 'A quiet 5 km this morning.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('A quiet 5 km this morning.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the caption: '.$complaint));
+})->with([
+    'over 50 words' => ['A quiet 5 km this morning'.str_repeat(' and then some more', 12).'.', 'it runs to 54 words'],
+    'four sentences' => ['A quiet 5 km. Easy start. Easy finish. Done.', 'it has 4 sentences'],
+    'you' => ['A quiet 5 km, the kind you need.', 'it speaks to "you"'],
+    'your' => ['Your quiet 5 km this morning.', 'it speaks to "you"'],
+]);
+
+it('PostRunSpeechNarrator keeps a caption of exactly 50 words in three sentences', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $caption = 'A quiet 5 km this morning'.str_repeat(' and then some more', 10).'. Easy start. Easy finish.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
 
 it('PostRunSpeechNarrator leaves the claims figures to the anchor gate, not the fact check', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
@@ -1455,7 +1514,7 @@ it('PostRunSpeechNarrator re-asks a story that calls an uneven run even', functi
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d->refresh(), 'easy')))->title)
         ->toBe('a fade from 6:30 to 7:00');
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title and body: pace was not even: km splits ran 6:30 to 7:00'));
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: pace was not even: km splits ran 6:30 to 7:00'));
 });
 
 it('hands the post-run story and the post-run brief the same plan verdict rule', function (): void {
@@ -2778,6 +2837,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     }
 })->with([
     'post-run story titles stay lowercase, claim texts in sentence case' => [PostRunSpeechNarrator::class, ['- "first run in eleven days, and the legs remembered most of it."', '- "the last two km paid for the first three."', '"Km 5 came in at 5:18', 'You had something left.'], ['"First run in eleven days', '"km 5 came in', 'you had something left']],
+    'post-run captions in sentence case from two sentences' => [PostRunSpeechNarrator::class, ['- "Six 800s this morning, every rep', '3:58/km. The last', 'eleven days. My heart rate'], ['- "six 800s this morning', '3:58/km. the last', 'eleven days. my heart rate']],
     'profile voice' => [ProfileVoiceNarrator::class, ['"Six of your last ten sessions', 'Those two facts are the', '"Eleven weeks in a row with a run in them. That\'s not motivation'], ['"six of your last ten', 'those two facts', 'that\'s not motivation any more']],
     'profile voice examples stay inside its two evidence slots' => [ProfileVoiceNarrator::class, ['the stretch before that', 'come down 1:38 lately'], ['three hard ones', '1200 km of habit', 'across the last twelve weeks', '38 seconds', 'your 5k']],
     'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run today, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run today', '"a light']],

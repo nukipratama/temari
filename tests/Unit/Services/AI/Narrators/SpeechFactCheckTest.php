@@ -45,7 +45,7 @@ it('rejects a distance, pace or share no tool returned', function (string $speec
     expect(SpeechFactCheck::complaint($speech, speechFacts(), null))
         ->toContain($figure)
         ->toContain('no tool returned')
-        ->toStartWith('Rewrite the title and body: ');
+        ->toStartWith('Rewrite the title, body and caption: ');
 })->with([
     'derived distance' => ['you went 0.9 km past the plan.', '0.9'],
     'made-up pace' => ['you held 5:50/km through the block.', '5:50'],
@@ -114,7 +114,7 @@ function splitFacts(array $paces): array
 it('rejects a speech that calls the pacing even over km splits that spread past 4%', function (string $speech): void {
     expect(SpeechFactCheck::complaint($speech, splitFacts(['6:30', '6:45', '7:00']), null))
         ->toContain('pace was not even: km splits ran 6:30 to 7:00')
-        ->toStartWith('Rewrite the title and body: ');
+        ->toStartWith('Rewrite the title, body and caption: ');
 })->with([
     'almost perfectly even' => ['The run was almost perfectly even from the first km to the last.'],
     'even pace' => ['An even pace the whole way.'],
