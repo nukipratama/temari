@@ -214,13 +214,13 @@ describe('Runs/Show', () => {
     it('renders the prototype section list in order', () => {
         renderShow();
         expect(screen.getByText('Activity')).toBeInTheDocument();
-        expect(screen.getByText('What Temari says')).toBeInTheDocument();
+        expect(screen.getByText('What temari says')).toBeInTheDocument();
         expect(screen.getByText('Ask about this run')).toBeInTheDocument();
         expect(screen.getByText('The breakdown')).toBeInTheDocument();
         expect(screen.getByText('Vitals')).toBeInTheDocument();
         expect(screen.getByText('Splits per km')).toBeInTheDocument();
 
-        expect(precedes('What Temari says', 'Ask about this run')).toBe(true);
+        expect(precedes('What temari says', 'Ask about this run')).toBe(true);
         expect(precedes('Ask about this run', 'The breakdown')).toBe(true);
         expect(precedes('The breakdown', 'Vitals')).toBe(true);
         expect(precedes('Vitals', 'Splits per km')).toBe(true);
@@ -273,7 +273,7 @@ describe('Runs/Show', () => {
             screen.getByRole('heading', { name: 'Morning Run' }),
         ).toBeInTheDocument();
         expect(screen.queryByText('You vs past you')).not.toBeInTheDocument();
-        expect(screen.queryByText('What Temari says')).not.toBeInTheDocument();
+        expect(screen.queryByText('What temari says')).not.toBeInTheDocument();
         expect(
             screen.queryByText('Ask about this run'),
         ).not.toBeInTheDocument();
@@ -297,7 +297,7 @@ describe('Runs/Show', () => {
             },
         });
         expect(screen.getByText('You vs past you')).toBeInTheDocument();
-        expect(precedes('You vs past you', 'What Temari says')).toBe(true);
+        expect(precedes('You vs past you', 'What temari says')).toBe(true);
     });
 
     it('omits the past-you card entirely when there is no match', () => {

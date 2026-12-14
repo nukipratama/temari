@@ -250,7 +250,7 @@ export default function RunLenses({
                 />
                 <div className="min-w-0 flex-1">
                     <Eyebrow as="h2" token="small" tone="ink-2">
-                        What Temari says
+                        What temari says
                     </Eyebrow>
                     <p className="mt-0.5 text-sm text-text-2">
                         the story of this run, and what stood out.

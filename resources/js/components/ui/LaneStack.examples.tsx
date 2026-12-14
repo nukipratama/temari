@@ -18,7 +18,7 @@ export default {
                 <LaneStack>
                     <section>
                         <Eyebrow token="small" tone="ink-3">
-                            this week
+                            This week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             32.3 km across five runs.
@@ -26,7 +26,7 @@ export default {
                     </section>
                     <section>
                         <Eyebrow token="small" tone="ink-3">
-                            last week
+                            Last week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             27.9 km across four runs.
@@ -41,7 +41,7 @@ export default {
                 <LaneStack>
                     <section>
                         <Eyebrow token="small" tone="ink-3">
-                            time in zone
+                            Time in zone
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             mostly zone 2 this month.

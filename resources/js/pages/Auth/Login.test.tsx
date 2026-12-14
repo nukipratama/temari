@@ -7,7 +7,7 @@ import { formMock, setMockPage } from '@/test/setup';
 import Login from './Login';
 
 const DATA_USE = {
-    headline: 'your data',
+    headline: 'Your data',
     points: ['Temari reads your Strava activities.', 'Delete it and it goes.'],
 };
 

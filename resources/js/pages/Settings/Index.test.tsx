@@ -138,12 +138,12 @@ describe('Settings', () => {
         render(
             <Settings
                 dataUse={{
-                    headline: 'your data',
+                    headline: 'Your data',
                     points: ['Inference only, never training.'],
                 }}
             />,
         );
-        expect(screen.getByText('your data')).toBeInTheDocument();
+        expect(screen.getByText('Your data')).toBeInTheDocument();
         expect(
             screen.getByText('Inference only, never training.'),
         ).toBeInTheDocument();
