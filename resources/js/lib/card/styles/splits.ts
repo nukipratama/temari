@@ -359,7 +359,7 @@ export function renderSplits(facts: PrintFacts, aspect: CardAspect): string {
     out += figure.svg;
     y = figure.bottom + (story ? 60 : 40);
     out += statRow(
-        heroCells(facts),
+        heroCells(facts, false),
         M,
         y,
         W - 2 * M,

@@ -182,6 +182,15 @@ describe('splits card', () => {
         expect(render('eight', 'feed', { flavor: LINE })).toMatch(/>Six clean/);
     });
 
+    it('keeps the time in the stat row on a race, never a second distance under the distance hero', () => {
+        const labels = texts(
+            render('long', 'story', { form: 'race', kind: 'RACE' }),
+        ).map((label) => label.value);
+
+        expect(labels).toContain('TIME');
+        expect(labels).not.toContain('DISTANCE');
+    });
+
     it('draws only the frame and the run facts when there are no splits', () => {
         const svg = renderSplits(
             printFacts(
