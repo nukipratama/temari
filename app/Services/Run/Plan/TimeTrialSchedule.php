@@ -42,6 +42,8 @@ final class TimeTrialSchedule
 
     private readonly bool $opensWithBaseline;
 
+    private ?string $baselineWeek = null;
+
     /** @param  list<string>  $deloadWeeks  the Mondays of the arc's Deload weeks */
     public function __construct(private readonly PlanInputs $inputs, array $deloadWeeks = [])
     {
@@ -50,8 +52,12 @@ final class TimeTrialSchedule
             self::dueWeeks($inputs),
         );
         $this->opensWithBaseline = self::opensWithBaseline($inputs);
+        $baselineAbandoned = array_any($inputs->timeTrials, static fn (array $trial): bool => ($trial['baseline'] ?? false) && $trial['retry'] && $trial['skipped']);
         foreach ($inputs->timeTrials as $trial) {
             $this->trialWeeks[self::weekOf($trial['date'])] = true;
+            if (($trial['baseline'] ?? false) && (!$baselineAbandoned || !$trial['skipped'])) {
+                $this->baselineWeek = max($this->baselineWeek ?? '', self::weekOf($trial['date']));
+            }
         }
     }
 
@@ -95,7 +101,10 @@ final class TimeTrialSchedule
         $distanceM = TimeTrial::distanceFor($aimTimeSec === null || ! $this->inputs->hasQualitySlot() ? null : $this->inputs->raceDistanceM);
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
-            return new TimeTrial($distanceM, $aimTimeSec, baseline: $this->opensWithBaseline && $due === $this->dueWeeks[0]);
+            $baseline = $this->opensWithBaseline && $due === $this->dueWeeks[0];
+            if ($baseline || $this->clearOfBaseline($weekStart)) {
+                return new TimeTrial($distanceM, $aimTimeSec, baseline: $baseline);
+            }
         }
 
         $previous = $weekStart->copy()->subWeek()->toDateString();
@@ -104,8 +113,10 @@ final class TimeTrialSchedule
             static fn (array $trial): bool => ! $trial['retry'] && $trial['skipped'] && self::weekOf($trial['date']) === $previous,
         );
 
-        return $skipped !== null && ! isset($this->trialWeeks[$week]) && ! $this->hasEvidenceSince($previous)
-            ? new TimeTrial($distanceM, $aimTimeSec, retry: true, baseline: $skipped['baseline'] ?? false)
+        $baseline = $skipped['baseline'] ?? false;
+
+        return $skipped !== null && ! isset($this->trialWeeks[$week]) && ! $this->hasEvidenceSince($previous) && ($baseline || $this->clearOfBaseline($weekStart))
+            ? new TimeTrial($distanceM, $aimTimeSec, retry: true, baseline: $baseline)
             : null;
     }
 
@@ -116,9 +127,19 @@ final class TimeTrialSchedule
             || array_any($inputs->timeTrials, static fn (array $trial): bool => $trial['baseline'] ?? false);
     }
 
-    public function placedIn(Carbon $weekStart): void
+    public function placedIn(Carbon $weekStart, bool $baseline = false): void
     {
         $this->trialWeeks[$weekStart->toDateString()] = true;
+        if ($baseline) {
+            $this->baselineWeek = $weekStart->toDateString();
+        }
+    }
+
+    /** No other trial lands in the clear weeks after the week the baseline actually ran, however late it slipped. */
+    private function clearOfBaseline(Carbon $weekStart): bool
+    {
+        return $this->baselineWeek === null
+            || $weekStart->gte(Carbon::parse($this->baselineWeek)->addWeeks(self::BASELINE_CLEAR_WEEKS + 1));
     }
 
     private function allows(Carbon $weekStart, PlanPhase $phase): bool
