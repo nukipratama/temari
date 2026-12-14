@@ -80,6 +80,52 @@ describe('card svg', () => {
         }
     });
 
+    it('sets the caption rows with the wonky alternates off and no other Fraunces text', () => {
+        stubBrowserTextMetrics();
+        const caption =
+            'you turned a stepping-stone tempo into a harder workout.';
+        const style = `style="font-variation-settings:'WONK' 0"`;
+
+        let unvaried = 0;
+        for (const cardStyle of CARD_STYLES) {
+            for (const aspect of CARD_ASPECTS) {
+                const svg = buildCardSvg(
+                    makeCardFacts({ flavor: caption }),
+                    ALL_FACTS,
+                    cardStyle,
+                    aspect,
+                );
+                const fraunces = [
+                    ...svg.matchAll(
+                        /<text [^>]*font-family="Fraunces"[^>]*>([^<]*)</g,
+                    ),
+                ];
+                const rows = fraunces.filter((match) =>
+                    caption.includes(match[1] ?? '\0'),
+                );
+                const others = fraunces.filter(
+                    (match) => !rows.includes(match),
+                );
+
+                expect(rows.length, `${cardStyle}/${aspect}`).toBeGreaterThan(
+                    0,
+                );
+                unvaried += others.length;
+                for (const match of rows) {
+                    expect(match[0], `${cardStyle}/${aspect}`).toContain(style);
+                }
+                for (const match of others) {
+                    expect(match[0], `${cardStyle}/${aspect}`).not.toContain(
+                        'font-variation-settings',
+                    );
+                }
+            }
+        }
+        expect(unvaried).toBeGreaterThan(0);
+        vi.restoreAllMocks();
+        resetMeasureContext();
+    });
+
     it('never captions a block it has no value for, with any chip set', () => {
         for (const options of [ALL_FACTS, NO_FACTS]) {
             for (const style of CARD_STYLES) {

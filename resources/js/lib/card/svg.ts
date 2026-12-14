@@ -308,7 +308,12 @@ export function wrap(
     return rows;
 }
 
-export const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
+export const VOICE: Font = {
+    family: DISPLAY,
+    weight: 600,
+    italic: true,
+    variation: "'WONK' 0",
+};
 
 /**
  * As many leading whole sentences of a caption as `fits` accepts, or its first

@@ -143,7 +143,6 @@ function traceMark(f: PrintFacts, ink: string): string {
 
 const LINE_MEASURE = 900;
 const LINE_ROWS = 6;
-const LINE_VOICE: Font = { ...VOICE, variation: "'WONK' 0" };
 const CAP_HEIGHT = 0.7;
 const MARK_GAP = 0.3;
 const MARK_DRAWN = 0.86;
@@ -154,7 +153,7 @@ function line(f: PrintFacts, ink: string): string {
     const caption = f.flavor;
     const indent = (size: number) => size * (CAP_HEIGHT + MARK_GAP);
     const rowsAt = (size: number) =>
-        wrap(caption, size, LINE_MEASURE - indent(size), LINE_VOICE);
+        wrap(caption, size, LINE_MEASURE - indent(size), VOICE);
 
     let size = 64;
     while (size > 12 && rowsAt(size).length > LINE_ROWS) {
@@ -181,7 +180,7 @@ function line(f: PrintFacts, ink: string): string {
                     baseline + i * size * 1.18,
                     size,
                     ink,
-                    LINE_VOICE,
+                    VOICE,
                 ),
             )
             .join('')
