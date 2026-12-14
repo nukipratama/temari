@@ -17,7 +17,7 @@ export default {
             render: () => (
                 <LaneStack>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
+                        <Eyebrow token="small" tone="ink-2">
                             This week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
@@ -25,7 +25,7 @@ export default {
                         </p>
                     </section>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
+                        <Eyebrow token="small" tone="ink-2">
                             Last week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
@@ -40,7 +40,7 @@ export default {
             render: () => (
                 <LaneStack>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
+                        <Eyebrow token="small" tone="ink-2">
                             Time in zone
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
