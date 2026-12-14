@@ -189,6 +189,17 @@ describe('voice line', () => {
             voiceLine('A short line.', 0, 0, 900, '#16181b', 40, false).svg,
         ).not.toContain(MARK_ARCS.outer);
     });
+
+    it('keeps the nominal size when a higher row cap already fits the sentence', () => {
+        const sentence =
+            'Hold the Line did exactly what it said it would, the last three kilometres came in faster than the first three.';
+        const block = voiceLine(sentence, 0, 0, 900, '#16181b', 40, true, 6);
+        const rows = block.svg.match(/<text /g) ?? [];
+
+        expect(rows.length).toBeGreaterThan(3);
+        expect(rows.length).toBeLessThanOrEqual(6);
+        expect(block.svg).not.toMatch(/font-size="(?!40")\d+/);
+    });
 });
 
 describe('geometry', () => {

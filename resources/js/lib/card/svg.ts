@@ -301,12 +301,12 @@ export function wrap(
     return rows;
 }
 
-const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
+export const VOICE: Font = { family: DISPLAY, weight: 600, italic: true };
 
 /**
  * The flavor sentence as a Fraunces voice line, beside a small mark unless
- * `seal` is off, wrapped to `width` and stepped down until it sets in three
- * rows. Its top sits at y; returns the svg and the height it took.
+ * `seal` is off, wrapped to `width` and stepped down until it sets in
+ * `maxRows` rows. Its top sits at y; returns the svg and the height it took.
  */
 export function voiceLine(
     value: string,
@@ -316,11 +316,12 @@ export function voiceLine(
     ink: string,
     nominal: number,
     seal = true,
+    maxRows = 3,
 ): { svg: string; height: number } {
     const indent = seal ? nominal * 1.4 : 0;
     let size = nominal;
     let rows = wrap(value, size, width - indent, VOICE);
-    while (rows.length > 3 && size > nominal * 0.7) {
+    while (rows.length > maxRows && size > nominal * 0.7) {
         size -= 1;
         rows = wrap(value, size, width - indent, VOICE);
     }

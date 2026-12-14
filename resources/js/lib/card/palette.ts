@@ -1,3 +1,4 @@
+import type { StickerInk } from '@/lib/card/types';
 import type { Rarity } from '@/types/inertia';
 
 /**
@@ -19,6 +20,12 @@ export const INK_3 = '#60666d';
 export const INK_ON_SKY = '#9c9ea7';
 export const LINE = '#bfc5cc';
 export const CITRUS = '#c9971f';
+export const WHITE = '#ffffff';
+
+export const STICKER_INK_HEX: Record<StickerInk, string> = {
+    white: WHITE,
+    black: INK,
+};
 
 /**
  * The `-ink` tier of each rarity family, mirrored from the light ground's

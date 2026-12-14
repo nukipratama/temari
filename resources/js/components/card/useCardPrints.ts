@@ -6,10 +6,12 @@ import type {
     CardFactsPayload,
     CardOptions,
     CardStyle,
+    PrintKind,
+    StickerInk,
+    StickerStyle,
 } from '@/lib/card/types';
 
-import { printKey, renderPrint } from '@/lib/card/print';
-import { CARD_STYLES } from '@/lib/card/types';
+import { printKey, printTargets, renderPrint } from '@/lib/card/print';
 
 export interface PrintState {
     /** The print for the current tuple, once it has been drawn. */
@@ -22,9 +24,11 @@ export interface PrintState {
 /** The last thing each style produced, and which tuple it was for. */
 type Result = { key: string; print: Print | null };
 
-type States = Record<CardStyle, PrintState>;
+type PrintStyle = CardStyle | StickerStyle;
 
-/** Four tuples of three styles: the one on screen plus the last few toggles a user flips back through. */
+type States = Partial<Record<PrintStyle, PrintState>>;
+
+/** The prints on screen plus the last few toggles a user flips back through. */
 const MAX_MEMO = 12;
 
 /** Revokes the oldest prints beyond the bound, sparing the pinned keys, and returns the evicted keys. */
@@ -45,19 +49,22 @@ function evictOldest(
 }
 
 /**
- * Draws all three prints for the current aspect and fact toggles, current style
- * first so the hero lands before its neighbours, and memoises every result by
- * `{style, aspect, facts}` — switching back to a tuple already drawn is a map
- * lookup, not a redraw. The memo is bounded to {@link MAX_MEMO} prints; the
- * oldest beyond it are revoked, never the tuple on screen or a style's last print.
+ * Draws every print of the current kind for the current aspect or ink and fact
+ * toggles, current style first so the hero lands before its neighbours, and
+ * memoises every result by `{kind, style, aspect or ink, facts}` — switching
+ * back to a tuple already drawn is a map lookup, not a redraw. The memo is
+ * bounded to {@link MAX_MEMO} prints; the oldest beyond it are revoked, never
+ * the tuple on screen or a style's last print.
  */
 export function useCardPrints(
     facts: CardFactsPayload | null,
     options: CardOptions,
+    kind: PrintKind,
+    style: PrintStyle,
     aspect: CardAspect,
-    style: CardStyle,
+    ink: StickerInk,
 ): { states: States; retry: () => void } {
-    const [results, setResults] = useState<Partial<Record<CardStyle, Result>>>(
+    const [results, setResults] = useState<Partial<Record<PrintStyle, Result>>>(
         {},
     );
     const [prints, setPrints] = useState<Record<string, Print>>({});
@@ -65,7 +72,7 @@ export function useCardPrints(
     const memoRef = useRef(new Map<string, Print>());
     const openRef = useRef(true);
     const currentRef = useRef(new Set<string>());
-    const lastDrawnRef = useRef<Partial<Record<CardStyle, string>>>({});
+    const lastDrawnRef = useRef<Partial<Record<PrintStyle, string>>>({});
 
     useEffect(() => {
         const cache = memoRef.current;
@@ -82,16 +89,21 @@ export function useCardPrints(
         if (facts === null) return;
 
         let live = true;
+        const targets = printTargets(facts, kind, aspect, ink);
         currentRef.current = new Set(
-            CARD_STYLES.map((each) => printKey(each, aspect, options)),
+            targets.map((target) => printKey(target, options)),
         );
-        // The style on screen is drawn first; the two peeking past the stage
-        // edge can arrive a beat later without anyone noticing.
-        const order = [style, ...CARD_STYLES.filter((each) => each !== style)];
+        // The style on screen is drawn first; the thumbnails can arrive a beat
+        // later without anyone noticing.
+        const order = [
+            ...targets.filter((target) => target.style === style),
+            ...targets.filter((target) => target.style !== style),
+        ];
 
         void (async () => {
-            for (const each of order) {
-                const key = printKey(each, aspect, options);
+            for (const target of order) {
+                const each = target.style;
+                const key = printKey(target, options);
                 const memoised = memoRef.current.get(key);
                 if (memoised !== undefined) {
                     memoRef.current.delete(key);
@@ -101,7 +113,7 @@ export function useCardPrints(
 
                 let print: Print | null = null;
                 try {
-                    print = await renderPrint(facts, options, each, aspect);
+                    print = await renderPrint(facts, options, target);
                 } catch {
                     print = null;
                 }
@@ -138,13 +150,16 @@ export function useCardPrints(
         return () => {
             live = false;
         };
-    }, [facts, options, aspect, style, attempt]);
+    }, [facts, options, kind, aspect, ink, style, attempt]);
 
     const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-    const states = {} as States;
-    for (const each of CARD_STYLES) {
-        const key = printKey(each, aspect, options);
+    const states: States = {};
+    for (const target of facts === null
+        ? []
+        : printTargets(facts, kind, aspect, ink)) {
+        const each = target.style;
+        const key = printKey(target, options);
         const result = results[each];
         states[each] = {
             print: prints[key] ?? null,

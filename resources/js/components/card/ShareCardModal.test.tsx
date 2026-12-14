@@ -5,6 +5,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,21 +78,31 @@ describe('ShareCardModal', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('draws all three prints so the neighbours can peek past the stage', async () => {
+    it('opens on cards and draws all three, one per thumbnail', async () => {
         await openModal();
 
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
-        expect(screen.getByText('broadsheet')).toBeInTheDocument();
-        expect(screen.getByText('ticket')).toBeInTheDocument();
-        expect(screen.getByText('topo plate')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'card' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual(['broadsheet', 'ticket', 'topo plate']);
+        expect(
+            screen.getByRole('button', { name: 'broadsheet' }),
+        ).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('redraws nothing when switching back to a print it already made', async () => {
         await openModal();
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
 
-        fireEvent.click(screen.getByText('ticket'));
-        fireEvent.click(screen.getByText('broadsheet'));
+        fireEvent.click(screen.getByRole('button', { name: 'ticket' }));
+        fireEvent.click(screen.getByRole('button', { name: 'broadsheet' }));
 
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
     });
@@ -129,7 +140,6 @@ describe('ShareCardModal', () => {
             expect.anything(),
             expect.objectContaining({ flavor: false }),
             expect.anything(),
-            expect.anything(),
         );
 
         fireEvent.click(screen.getByText('one-liner'));
@@ -138,7 +148,6 @@ describe('ShareCardModal', () => {
             expect(renderPrint).toHaveBeenCalledWith(
                 expect.anything(),
                 expect.objectContaining({ flavor: true }),
-                expect.anything(),
                 expect.anything(),
             ),
         );
@@ -151,7 +160,7 @@ describe('ShareCardModal', () => {
         expect(screen.queryByText('badges')).not.toBeInTheDocument();
         expect(screen.getByText('HR')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByText('topo plate'));
+        fireEvent.click(screen.getByRole('button', { name: 'topo plate' }));
         expect(screen.queryByText('HR')).not.toBeInTheDocument();
         expect(screen.queryByText('elevation')).not.toBeInTheDocument();
         expect(screen.queryByText('badges')).not.toBeInTheDocument();
@@ -179,7 +188,7 @@ describe('ShareCardModal', () => {
         );
     });
 
-    it('gives the close and shape controls shared hit targets and press feedback', async () => {
+    it('gives the close, kind and shape controls shared hit targets and press feedback', async () => {
         await openModal();
 
         expect(screen.getByRole('button', { name: 'close' })).toHaveClass(
@@ -193,9 +202,15 @@ describe('ShareCardModal', () => {
         expect(screen.getByRole('button', { name: 'feed' })).toHaveClass(
             'pressable',
         );
+        for (const kind of ['card', 'sticker']) {
+            expect(screen.getByRole('button', { name: kind })).toHaveClass(
+                'min-h-11',
+                'pressable',
+            );
+        }
     });
 
-    it('walks the rack with the arrow keys', async () => {
+    it('walks the cards with the arrow keys', async () => {
         await openModal();
         const stage = screen.getByRole('toolbar', { name: 'print style' });
 
@@ -233,7 +248,7 @@ describe('ShareCardModal', () => {
             'true',
         );
 
-        // A nudge too small to be a swipe leaves the rack where it was.
+        // A nudge too small to be a swipe leaves the pick where it was.
         fireEvent.touchStart(stage, {
             touches: [{ identifier: 2, clientX: 200, clientY: 100 }],
         });
@@ -245,18 +260,6 @@ describe('ShareCardModal', () => {
             'aria-pressed',
             'true',
         );
-    });
-
-    it('only applies carousel transitions in the motion-safe path', async () => {
-        await openModal();
-        const stage = screen.getByRole('toolbar', { name: 'print style' });
-        const rack = stage.firstElementChild as HTMLDivElement;
-
-        expect(rack).toHaveClass(
-            'motion-safe:transition-transform',
-            'motion-safe:duration-300',
-        );
-        expect(rack).not.toHaveClass('transition-transform');
     });
 
     it('does not treat vertical or diagonal-dominant movement as a swipe', async () => {
@@ -347,6 +350,23 @@ describe('ShareCardModal', () => {
         );
     });
 
+    it('offers a retry when a sticker cannot be made', async () => {
+        await openModal();
+        renderPrint.mockRejectedValue(new Error('boom'));
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        expect(
+            await screen.findByText("couldn't make the print."),
+        ).toBeInTheDocument();
+
+        renderPrint.mockResolvedValue(print());
+        fireEvent.click(screen.getByText('try again'));
+
+        expect(
+            await screen.findByRole('img', { name: 'stats column sticker' }),
+        ).toBeInTheDocument();
+    });
+
     it('shares the print itself as a file when the sheet takes one', async () => {
         const share = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'share', {
@@ -359,7 +379,7 @@ describe('ShareCardModal', () => {
         });
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /share/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'share' }));
 
         await waitFor(() => expect(share).toHaveBeenCalled());
         const files = defined(share.mock.calls[0])[0].files as File[];
@@ -379,7 +399,7 @@ describe('ShareCardModal', () => {
         });
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /share/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'share' }));
 
         await waitFor(() => expect(share).toHaveBeenCalled());
         expect(defined(share.mock.calls[0])[0].url).toBe('/activities/7');
@@ -393,7 +413,7 @@ describe('ShareCardModal', () => {
         });
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /share/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'share' }));
 
         await waitFor(() =>
             expect(writeText).toHaveBeenCalledWith('/activities/7'),
@@ -404,7 +424,7 @@ describe('ShareCardModal', () => {
     it('says so when the browser can neither share nor copy', async () => {
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /share/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'share' }));
 
         expect(
             await screen.findByText("this browser can't share."),
@@ -419,7 +439,7 @@ describe('ShareCardModal', () => {
         });
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /copy/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'copy image' }));
 
         await waitFor(() => expect(write).toHaveBeenCalled());
         expect(await screen.findByText('print copied.')).toBeInTheDocument();
@@ -433,7 +453,7 @@ describe('ShareCardModal', () => {
         });
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /copy/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'copy image' }));
 
         expect(
             await screen.findByText(
@@ -445,7 +465,7 @@ describe('ShareCardModal', () => {
     it('says so when the browser cannot copy an image at all', async () => {
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /copy/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'copy image' }));
 
         expect(
             await screen.findByText(
@@ -468,7 +488,7 @@ describe('ShareCardModal', () => {
         );
         await openModal();
 
-        fireEvent.click(screen.getByRole('button', { name: /download/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'download' }));
 
         expect(click).toHaveBeenCalled();
         expect(anchor.download).toBe('counter-kick-broadsheet.png');
@@ -503,5 +523,252 @@ describe('ShareCardModal', () => {
         expect(
             screen.getByRole('dialog', { name: 'share this run' }),
         ).toHaveAttribute('aria-modal', 'true');
+    });
+
+    it('pins copy image as the lead action, with share and download as icons', async () => {
+        await openModal();
+
+        const copy = screen.getByRole('button', { name: 'copy image' });
+        const bar = defined(copy.parentElement);
+        expect(within(bar).getAllByRole('button')).toEqual([
+            copy,
+            screen.getByRole('button', { name: 'share' }),
+            screen.getByRole('button', { name: 'download' }),
+        ]);
+        expect(screen.getByRole('button', { name: 'share' })).toHaveTextContent(
+            '',
+        );
+        expect(
+            screen.getByRole('button', { name: 'download' }),
+        ).toHaveTextContent('');
+        expect(defined(bar.parentElement)).toHaveClass('sticky', 'bottom-0');
+    });
+
+    it('switches to stickers: four thumbnails, the ink toggle, no shape', async () => {
+        await openModal();
+        expect(
+            screen.queryByRole('group', { name: 'ink' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('group', { name: 'shape' }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(7));
+        expect(renderPrint).toHaveBeenNthCalledWith(
+            4,
+            expect.anything(),
+            expect.anything(),
+            { kind: 'sticker', style: 'stats', ink: 'white' },
+        );
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual([
+            'stats column',
+            'route + stats',
+            'big figure',
+            'trace + mark',
+        ]);
+        expect(screen.getByRole('group', { name: 'ink' })).toBeInTheDocument();
+        expect(
+            screen.queryByRole('group', { name: 'shape' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('shaded bands = what story apps cover'),
+        ).not.toBeInTheDocument();
+    });
+
+    it('draws the stickers again in the other ink, behind a matching checkerboard', async () => {
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(7));
+        const stage = screen.getByRole('toolbar', { name: 'print style' });
+        expect(stage.style.backgroundColor).toBe('var(--color-sky)');
+
+        fireEvent.click(screen.getByRole('button', { name: 'black ink' }));
+
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(11));
+        expect(renderPrint).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.anything(),
+            expect.objectContaining({ kind: 'sticker', ink: 'black' }),
+        );
+        expect(stage.style.backgroundColor).toBe('var(--color-cream)');
+    });
+
+    it('shows no fact chips for a sticker, since no sticker follows them', async () => {
+        await openModal({
+            ...card,
+            facts: makeCardFacts({ flavor: 'Held the line.' }),
+        });
+        expect(screen.getByText('one-liner')).toBeInTheDocument();
+        expect(screen.getByText('HR')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        for (const chip of [
+            'HR',
+            'elevation',
+            'weather',
+            'badges',
+            'one-liner',
+        ]) {
+            expect(screen.queryByText(chip)).not.toBeInTheDocument();
+        }
+
+        fireEvent.click(screen.getByRole('button', { name: 'card' }));
+        expect(screen.getByText('one-liner')).toBeInTheDocument();
+    });
+
+    it('remembers the card and sticker picks apart', async () => {
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'ticket' }));
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        fireEvent.click(screen.getByRole('button', { name: 'big figure' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'card' }));
+        expect(screen.getByRole('button', { name: 'ticket' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        expect(
+            screen.getByRole('button', { name: 'big figure' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('copies and downloads a sticker under its style and ink', async () => {
+        const write = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { write },
+            configurable: true,
+        });
+        const click = vi.fn();
+        const anchor = { href: '', download: '', click };
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        fireEvent.click(screen.getByRole('button', { name: 'black ink' }));
+        await waitFor(() =>
+            expect(
+                screen.getByRole('button', { name: 'copy image' }),
+            ).toBeEnabled(),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'copy image' }));
+        await waitFor(() => expect(write).toHaveBeenCalled());
+        const [item] = defined(write.mock.calls[0])[0] as Array<{
+            data: Record<string, Blob>;
+        }>;
+        expect(Object.keys(defined(item).data)).toEqual(['image/png']);
+        expect(await screen.findByText('sticker copied.')).toBeInTheDocument();
+
+        vi.spyOn(document, 'createElement').mockImplementation(
+            (tag: string) =>
+                (tag === 'a'
+                    ? anchor
+                    : document.createElementNS(
+                          'http://www.w3.org/1999/xhtml',
+                          tag,
+                      )) as HTMLElement,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'download' }));
+        expect(anchor.download).toBe('counter-kick-stats-black.png');
+    });
+
+    it('walks the stickers with the arrow keys', async () => {
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        const stage = screen.getByRole('toolbar', { name: 'print style' });
+
+        fireEvent.keyDown(stage, { key: 'ArrowRight' });
+        fireEvent.keyDown(stage, { key: 'ArrowRight' });
+        fireEvent.keyDown(stage, { key: 'ArrowRight' });
+        fireEvent.keyDown(stage, { key: 'ArrowRight' });
+
+        expect(
+            screen.getByRole('button', { name: 'trace + mark' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('hides both route-led stickers for a run with no route', async () => {
+        await openModal({ ...card, facts: makeCardFacts({ polyline: null }) });
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(5));
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual(['stats column', 'big figure']);
+        expect(
+            renderPrint.mock.calls.slice(3).map((call) => call[2].style),
+        ).toEqual(['stats', 'figure']);
+    });
+
+    it('falls back to the stats column when the next run has no route for the picked sticker', async () => {
+        const { rerender } = render(
+            <ShareCardModal open card={card} onClose={vi.fn()} />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+        fireEvent.click(screen.getByRole('button', { name: 'trace + mark' }));
+
+        rerender(
+            <ShareCardModal
+                open
+                card={{ ...card, facts: makeCardFacts({ polyline: null }) }}
+                onClose={vi.fn()}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'stats column' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('offers the one-liner as its own sticker only when the run has a flavor line', async () => {
+        await openModal({
+            ...card,
+            facts: makeCardFacts({ flavor: 'Held the line.' }),
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual([
+            'stats column',
+            'route + stats',
+            'big figure',
+            'trace + mark',
+            'one-liner',
+        ]);
+
+        fireEvent.click(
+            within(picker).getByRole('button', { name: 'one-liner' }),
+        );
+        await waitFor(() =>
+            expect(renderPrint).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.anything(),
+                { kind: 'sticker', style: 'line', ink: 'white' },
+            ),
+        );
+    });
+
+    it('hides the one-liner sticker when the run has no flavor line', async () => {
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        expect(
+            screen.queryByRole('button', { name: 'one-liner' }),
+        ).not.toBeInTheDocument();
     });
 });
