@@ -13,14 +13,25 @@ import { makeCardFacts } from '@/test/cardFacts';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
-const facts = (form: RunForm = 'easy') =>
+const LINE =
+    'Held 5:37 for all ten kilometres and still had a kick left. That is not tired legs talking, so next week the long run gets longer, and longer.';
+
+const facts = (form: RunForm = 'easy', flavor: string | null = LINE) =>
     printFacts(
         makeCardFacts({
             form,
+            flavor,
             polyline: form === 'nogps' ? null : makeCardFacts().polyline,
         }),
         ALL_FACTS,
     );
+
+const voiceRows = (svg: string) =>
+    [
+        ...svg.matchAll(
+            /<text[^>]*font-family="Fraunces"[^>]*font-style="italic"[^>]*>([^<]*)</g,
+        ),
+    ].map((match) => match[1]);
 
 const fills = (svg: string) =>
     new Set(
@@ -122,5 +133,34 @@ describe('stickers', () => {
             `width="${STICKER_BOX * 2}" height="${STICKER_BOX * 2}" viewBox="0 0 ${STICKER_BOX * 2} ${STICKER_BOX * 2}"`,
         );
         expect(svg).toContain('transform="scale(2)"');
+    });
+
+    it('sets the one-liner as a voice line beside the mark, in at most three rows', () => {
+        for (const ink of STICKER_INKS) {
+            const svg = renderSticker(facts(), 'line', ink);
+            const rows = voiceRows(svg);
+
+            expect(rows.length, ink).toBeGreaterThan(0);
+            expect(rows.length, ink).toBeLessThanOrEqual(3);
+            expect(rows.join(' ').replace(/&apos;/g, "'")).toBe(LINE);
+            expect(svg).toContain(`stroke="${HORIZON}"`);
+        }
+    });
+
+    it('keeps a short one-liner at the full voice size', () => {
+        const svg = renderSticker(
+            facts('easy', 'even splits.'),
+            'line',
+            'white',
+        );
+
+        expect(voiceRows(svg)).toEqual(['even splits.']);
+        expect(svg).toContain('font-size="64"');
+    });
+
+    it('draws nothing for the one-liner when the run has no flavor line', () => {
+        expect(
+            renderSticker(facts('easy', null), 'line', 'white'),
+        ).not.toContain('<text');
     });
 });

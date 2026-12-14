@@ -730,4 +730,46 @@ describe('ShareCardModal', () => {
             screen.getByRole('button', { name: 'stats column' }),
         ).toHaveAttribute('aria-pressed', 'true');
     });
+
+    it('offers the one-liner as its own sticker only when the run has a flavor line, with no chip', async () => {
+        await openModal({
+            ...card,
+            facts: makeCardFacts({ flavor: 'Held the line.' }),
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        const picker = screen.getByRole('group', { name: 'style' });
+        expect(
+            within(picker)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual([
+            'stats column',
+            'route + stats',
+            'big figure',
+            'trace + mark',
+            'one-liner',
+        ]);
+        expect(screen.queryByText('one-liner')).not.toBeInTheDocument();
+
+        fireEvent.click(
+            within(picker).getByRole('button', { name: 'one-liner' }),
+        );
+        await waitFor(() =>
+            expect(renderPrint).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.anything(),
+                { kind: 'sticker', style: 'line', ink: 'white' },
+            ),
+        );
+    });
+
+    it('hides the one-liner sticker when the run has no flavor line', async () => {
+        await openModal();
+        fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
+
+        expect(
+            screen.queryByRole('button', { name: 'one-liner' }),
+        ).not.toBeInTheDocument();
+    });
 });

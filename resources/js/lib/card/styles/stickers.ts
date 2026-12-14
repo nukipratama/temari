@@ -14,6 +14,8 @@ import {
     num,
     path,
     text,
+    voiceLine,
+    wrap,
     type Font,
 } from '@/lib/card/svg';
 
@@ -129,11 +131,37 @@ function traceMark(f: PrintFacts, ink: string): string {
     );
 }
 
+const LINE_MEASURE = 760;
+const LINE_ROWS = 3;
+
+function line(f: PrintFacts, ink: string): string {
+    if (f.flavor === null) return '';
+
+    let size = 64;
+    while (
+        size > 12 &&
+        wrap(f.flavor, size, LINE_MEASURE - size * 1.4, FIGURE).length >
+            LINE_ROWS
+    ) {
+        size -= 1;
+    }
+
+    return voiceLine(
+        f.flavor,
+        CENTRE - LINE_MEASURE / 2,
+        100,
+        LINE_MEASURE,
+        ink,
+        size,
+    ).svg;
+}
+
 const BUILDERS: Record<StickerStyle, (f: PrintFacts, ink: string) => string> = {
     stats: statsColumn,
     route: routeStats,
     figure: bigFigure,
     trace: traceMark,
+    line,
 };
 
 /** The sticker's SVG at `scale` times its box. */

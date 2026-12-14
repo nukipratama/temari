@@ -73,7 +73,7 @@ chrome covers nothing.
 ## Stickers
 
 A sticker is the run's numbers or shape with nothing behind them, to paste onto the athlete's own
-photo or video in a story editor, in the genre of Strava's stats overlay. Four ship
+photo or video in a story editor, in the genre of Strava's stats overlay. Five ship
 ([stickers.ts](../../resources/js/lib/card/styles/stickers.ts), `STICKER_STYLES` in
 [types.ts](../../resources/js/lib/card/types.ts)):
 
@@ -83,15 +83,18 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Four s
 | Route + stats | The route line, the same three facts in a row under it, the lockup |
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
+| One-liner | The card flavor sentence alone as the cards' Fraunces voice line beside the small mark, wrapped to a 760-unit measure and stepped down until it sets in three rows |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
 There is no plate, border, chip or shadow, so the ink is the only legibility control: white holds
 on dark photos and black on bright ones. A sticker prints none of the optional facts, so
-`printsFact` is false for each of them and the popup shows no chips in sticker mode. A run with
-no drawable route gets neither route-led sticker (`printTargets` in
-[print.ts](../../resources/js/lib/card/print.ts)), so its picker offers only the stats column and
-the big figure.
+`printsFact` is false for each of them and the popup shows no chips in sticker mode. The one-liner
+is its own sticker instead, so the athlete can place it apart from the numbers, and picking it is
+the opt-in: it prints the flavor sentence whatever the card chip says. The picker hides a sticker
+the run cannot fill rather than disabling it (`printTargets` in
+[print.ts](../../resources/js/lib/card/print.ts)): a run with no drawable route gets neither
+route-led sticker, and a run with no flavor sentence gets no one-liner.
 
 A sticker has no aspect. `renderPrint` draws it at twice its square box, finds the box round every
 pixel with any alpha (`contentBox`), and scales that box so the file's long side is 1080px with a

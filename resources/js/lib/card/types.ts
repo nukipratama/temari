@@ -12,7 +12,13 @@ export type CardAspect = (typeof CARD_ASPECTS)[number];
 export const PRINT_KINDS = ['card', 'sticker'] as const;
 export type PrintKind = (typeof PRINT_KINDS)[number];
 
-export const STICKER_STYLES = ['stats', 'route', 'figure', 'trace'] as const;
+export const STICKER_STYLES = [
+    'stats',
+    'route',
+    'figure',
+    'trace',
+    'line',
+] as const;
 export type StickerStyle = (typeof STICKER_STYLES)[number];
 
 export const STICKER_INKS = ['white', 'black'] as const;

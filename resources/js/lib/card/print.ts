@@ -2,13 +2,14 @@ import frauncesItalicUrl from '@fontsource-variable/fraunces/files/fraunces-lati
 import jetbrainsMonoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import plusJakartaUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
 
-import { hasRoute, printFacts } from '@/lib/card/facts';
+import { hasFact, hasRoute, printFacts } from '@/lib/card/facts';
 import { DISPLAY, MONO, SANS } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
 import { renderTicket } from '@/lib/card/styles/ticket';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
 import {
+    ALL_FACTS,
     CARD_STYLES,
     CARD_WIDTH,
     cardHeight,
@@ -64,7 +65,7 @@ export function printsFact(
 
 const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
 
-/** Every print of one kind at the current aspect or ink, in picker order; a run with no route gets no route-led sticker. */
+/** Every print of one kind at the current aspect or ink, in picker order; a sticker whose route or line the run lacks is left out. */
 export function printTargets(
     payload: CardFactsPayload,
     kind: PrintKind,
@@ -76,8 +77,10 @@ export function printTargets(
     }
     const routed = hasRoute(payload);
 
-    return STICKER_STYLES.filter(
-        (style) => routed || !ROUTE_LED.includes(style),
+    return STICKER_STYLES.filter((style) =>
+        style === 'line'
+            ? hasFact(payload, 'flavor')
+            : routed || !ROUTE_LED.includes(style),
     ).map((style) => ({ kind, style, ink }));
 }
 
@@ -323,7 +326,7 @@ export async function renderPrint(
 
     if (target.kind === 'sticker') {
         const svg = renderSticker(
-            printFacts(payload, options),
+            printFacts(payload, ALL_FACTS),
             target.style,
             target.ink,
             STICKER_SCALE,

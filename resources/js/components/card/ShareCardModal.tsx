@@ -59,6 +59,7 @@ const STYLE_LABELS: Record<CardStyle | StickerStyle, string> = {
     route: 'route + stats',
     figure: 'big figure',
     trace: 'trace + mark',
+    line: 'one-liner',
 };
 
 /** The see-through checkerboard behind a sticker, dark under white ink and light under black. */

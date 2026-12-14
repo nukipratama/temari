@@ -309,10 +309,11 @@ describe('useCardPrints', () => {
     });
 
     it('switches between cards and stickers without redrawing either', async () => {
+        const voiced = makeCardFacts({ flavor: 'Held the line.' });
         const { result, rerender } = renderHook(
             ({ kind }: { kind: PrintKind }) =>
                 useCardPrints(
-                    facts,
+                    voiced,
                     ALL_FACTS,
                     kind,
                     kind === 'card' ? 'ticket' : 'trace',

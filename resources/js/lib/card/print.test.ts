@@ -150,7 +150,12 @@ describe('stickers', () => {
             })),
         );
         expect(
-            printTargets(makeCardFacts(), 'sticker', 'feed', 'black'),
+            printTargets(
+                makeCardFacts({ flavor: 'Held the line.' }),
+                'sticker',
+                'feed',
+                'black',
+            ),
         ).toEqual(
             STICKER_STYLES.map((style) => ({
                 kind: 'sticker',
@@ -158,6 +163,25 @@ describe('stickers', () => {
                 ink: 'black',
             })),
         );
+    });
+
+    it('offers the one-liner sticker only when the run has a flavor line', () => {
+        const styles = (flavor: string | null) =>
+            printTargets(
+                makeCardFacts({ flavor }),
+                'sticker',
+                'story',
+                'white',
+            ).map((target) => target.style);
+
+        expect(styles(null)).toEqual(['stats', 'route', 'figure', 'trace']);
+        expect(styles('Held the line.')).toEqual([
+            'stats',
+            'route',
+            'figure',
+            'trace',
+            'line',
+        ]);
     });
 
     it('offers no route-led sticker for a run with no drawable route', () => {
@@ -248,6 +272,19 @@ describe('the sticker crop', () => {
             height: 645,
         });
         expect(crop.height).toBe(645 + STICKER_MARGIN * 2);
+    });
+
+    it('scales a wide, flat one-liner to the long side with the same margin', () => {
+        const crop = stickerCrop({ x: 140, y: 180, width: 1520, height: 316 });
+
+        expect(crop.width).toBe(STICKER_LONG_SIDE);
+        expect(crop.inner).toEqual({
+            x: STICKER_MARGIN,
+            y: STICKER_MARGIN,
+            width: 1032,
+            height: 215,
+        });
+        expect(crop.height).toBe(215 + STICKER_MARGIN * 2);
     });
 
     it('scales a tall sticker the same way, so its height is the long side', () => {
@@ -535,5 +572,27 @@ describe('rasterising', () => {
                 ink: 'black',
             }),
         ).rejects.toThrow('sticker drew nothing');
+    });
+
+    it('prints the one-liner sticker whether or not the card chip is on', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            drawImage: vi.fn(),
+            getImageData: () => {
+                const data = new Uint8ClampedArray(2400 * 2400 * 4);
+                data[3] = 255;
+                return { data };
+            },
+            measureText: (value: string) => ({ width: value.length * 600 }),
+        } as never);
+
+        await renderPrint(
+            makeCardFacts({ flavor: 'Held the line.' }),
+            { ...ALL_FACTS, flavor: false },
+            { kind: 'sticker', style: 'line', ink: 'white' },
+        );
+
+        await vi.waitFor(() =>
+            expect(drawn).toMatch(/>Held<.*>the<.*>line\.</),
+        );
     });
 });
