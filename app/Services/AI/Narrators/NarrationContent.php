@@ -82,9 +82,13 @@ final readonly class NarrationContent
             return $title;
         }
 
-        $body = trim((string) preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $this->body));
+        $body = trim($this->body);
+        $masked = (string) preg_replace_callback('/\[[^\]]*\]\([^)]*\)|\*\*.+?\*\*/', fn (array $span): string => str_repeat('x', strlen($span[0])), $body);
+        $sentence = preg_match('/[.!?]["\'”’)]*(?=\s|$)/u', $masked, $end, PREG_OFFSET_CAPTURE) === 1
+            ? substr($body, 0, $end[0][1] + strlen($end[0][0]))
+            : $body;
 
-        return preg_match('/^.*?[.!?]["\'”’)]*(?=\s|$)/su', $body, $sentence) === 1 ? $sentence[0] : $body;
+        return (string) preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $sentence);
     }
 
     /** @return list<array{anchor: string, text: string, value: string|null, delta: string|null}>|null */

@@ -162,3 +162,8 @@ it('heads an untitled narration with the first sentence of its body, links read 
         ->toBe('Another 10.5 km on the pile.')
         ->and(new NarrationContent('', 'One sentence with no stop')->headline())->toBe('One sentence with no stop');
 });
+
+it('never ends the headline sentence on a stop inside a bold or cited span', function (): void {
+    expect(new NarrationContent(null, 'So **go easy. Really.** Then rest. Tomorrow too.')->headline())->toBe('So **go easy. Really.** Then rest.')
+        ->and(new NarrationContent(null, 'Keep to [an easy run. Short](session:today). Rest.')->headline())->toBe('Keep to an easy run. Short.');
+});
