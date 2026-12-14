@@ -101,8 +101,9 @@ final class TimeTrialSchedule
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
             $baseline = $this->opensWithBaseline && $due === $this->dueWeeks[0];
-
-            return $baseline || $this->clearOfBaseline($weekStart) ? new TimeTrial($distanceM, $aimTimeSec, baseline: $baseline) : null;
+            if ($baseline || $this->clearOfBaseline($weekStart)) {
+                return new TimeTrial($distanceM, $aimTimeSec, baseline: $baseline);
+            }
         }
 
         $previous = $weekStart->copy()->subWeek()->toDateString();

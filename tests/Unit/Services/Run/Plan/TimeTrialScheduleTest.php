@@ -192,8 +192,19 @@ it('keeps four clear weeks after the week a late baseline landed, not after its 
 
 it('keeps four clear weeks after a stored late baseline, retry included', function (): void {
     $stored = new TimeTrialSchedule(trialScheduleInputs(trials: [['date' => '2026-09-05', 'retry' => false, 'skipped' => false, 'baseline' => true]], sessions: 2, raceDay: '2026-10-17'));
+    $skipped = new TimeTrialSchedule(trialScheduleInputs(trials: [
+        ['date' => '2026-09-05', 'retry' => false, 'skipped' => false, 'baseline' => true],
+        ['date' => '2026-09-15', 'retry' => false, 'skipped' => true, 'baseline' => false],
+    ], sessions: 2, raceDay: '2026-10-17'));
 
-    expect(offeredWeeks($stored, ['2026-09-14', '2026-09-21']))->toBe(['2026-09-14' => 'none', '2026-09-21' => 'none']);
+    expect(offeredWeeks($stored, ['2026-09-14', '2026-09-21']))->toBe(['2026-09-14' => 'none', '2026-09-21' => 'none'])
+        ->and(offeredWeeks($skipped, ['2026-09-21']))->toBe(['2026-09-21' => 'none']);
+});
+
+it('offers a skipped late baseline its retry in a count-back due week the clear weeks hold', function (): void {
+    $schedule = new TimeTrialSchedule(trialScheduleInputs(trials: [['date' => '2026-09-08', 'retry' => false, 'skipped' => true, 'baseline' => true]], sessions: 2, raceDay: '2026-10-17'));
+
+    expect($schedule->forWeek(Carbon::parse('2026-09-14'), PlanPhase::Build))->toEqual(new TimeTrial(5_000, 1_500, retry: true, baseline: true));
 });
 
 it('marks the trial of the baseline week and its retry as the baseline, and no later trial', function (): void {
