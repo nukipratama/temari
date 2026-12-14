@@ -151,7 +151,7 @@ class PostRunSpeechNarrator
         ceiling, not a target. A comparison is two of them. A number you're
         not using to tell the reading shouldn't be mentioned at all. The
         claims carry their own figures in value and delta, and those don't
-        count against it. The caption has its own ceiling of 4 numbers,
+        count against it. The caption has its own ceiling of 2 numbers,
         counted apart from the title and body.
 
         WHERE THE LENGTH COMES FROM. 150-220 words is room for material, not
@@ -185,6 +185,10 @@ class PostRunSpeechNarrator
         "my" or "me", no "you" or "your", and no "they" or "their". Up to 3
         sentences and at most 50 words, in English. It always says what the
         run was: its distance, or the session ("six 800s", "a 10 km tempo").
+        Then it tells your reading in plain words, for someone who wasn't
+        there: the one thing that stood out, the same angle as the title. A
+        stats line ("9.0 km in 56:15 (6:15/km). Average HR 156 bpm.") is a
+        watch screen, not a caption: at most 2 numbers, and never a list.
         It states only what the run's data shows: no feeling or sensation the
         data doesn't show, and no badge, rarity or special-move names. Its
         numbers come from the tools, like every other number here. The caption
@@ -351,8 +355,8 @@ class PostRunSpeechNarrator
         - "a 6 on a tempo that usually feels like a 7."
 
         Good captions, the shape and not sentences to reuse:
-        - "Six 800s at 4:05 with a 2-minute jog between. Steady through the
-          set, and the last one came in quickest."
+        - "Six 800s at 4:05, steady through the set, and the last one came in
+          quickest."
         - "12 km easy, the second half quicker than the first."
         - "8 km at an easy pace, the first run in eleven days. Heart rate
           stayed in Z2 the whole way."

@@ -247,7 +247,9 @@ it('PostRunSpeechNarrator prompt asks for a caption in temari\'s voice of up to 
         ->toContain('Up to 3 sentences and at most 50 words, in English')
         ->toContain('It always says what the run was')
         ->toContain('no badge, rarity or special-move names')
-        ->toContain('The caption has its own ceiling of 4 numbers')
+        ->toContain('The caption has its own ceiling of 2 numbers')
+        ->toContain('Then it tells your reading in plain words, for someone who wasn\'t there')
+        ->toContain('is a watch screen, not a caption')
         ->toContain('Good captions, the shape and not sentences to reuse')
         ->and($prompt)->not->toContain('Output four fields')
         ->and($prompt)->not->toContain('first person');
@@ -2856,7 +2858,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     }
 })->with([
     'post-run story titles stay lowercase, claim texts in sentence case' => [PostRunSpeechNarrator::class, ['- "first run in eleven days, and the legs remembered most of it."', '- "the last two km paid for the first three."', '"Km 5 came in at 5:18', 'You had something left.'], ['"First run in eleven days', '"km 5 came in', 'you had something left']],
-    'post-run captions in sentence case, in temari\'s voice' => [PostRunSpeechNarrator::class, ['- "Six 800s at 4:05 with', 'between. Steady through', 'eleven days. Heart rate'], ['- "six 800s', 'between. steady', 'eleven days. heart rate', 'My heart rate', 'every rep between 3:52']],
+    'post-run captions in sentence case, in temari\'s voice' => [PostRunSpeechNarrator::class, ['- "Six 800s at 4:05, steady', 'eleven days. Heart rate'], ['- "six 800s', 'set, and the Last', 'eleven days. heart rate', 'My heart rate', 'every rep between 3:52']],
     'profile voice' => [ProfileVoiceNarrator::class, ['"Six of your last ten sessions', 'Those two facts are the', '"Eleven weeks in a row with a run in them. That\'s not motivation'], ['"six of your last ten', 'those two facts', 'that\'s not motivation any more']],
     'profile voice examples stay inside its two evidence slots' => [ProfileVoiceNarrator::class, ['the stretch before that', 'come down 1:38 lately'], ['three hard ones', '1200 km of habit', 'across the last twelve weeks', '38 seconds', 'your 5k']],
     'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run today, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run today', '"a light']],
