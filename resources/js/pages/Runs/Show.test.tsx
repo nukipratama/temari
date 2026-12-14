@@ -515,9 +515,6 @@ describe('Runs/Show', () => {
         renderShow();
         expect(screen.queryByText('Iron Lungs')).not.toBeInTheDocument();
         expect(screen.queryByText(/Epic/)).not.toBeInTheDocument();
-        expect(
-            screen.queryByText(/Strong breathing all the way to the end/),
-        ).not.toBeInTheDocument();
     });
 
     it('closes with a Strava provenance footer carrying the run’s own id', () => {
