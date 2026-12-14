@@ -59,7 +59,8 @@ Form follows the run. [RunForm](../../app/Services/Run/Story/Card/RunForm.php) r
 with its name and makes the finish time the hero, so the stat row spends its time cell on distance.
 Where the rarity word sits beside the route (the broadsheet's field, the ticket's feed card), the
 route box starts below the word by the end ring's reach, so a route ending in that corner never
-touches it. The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
+touches it. A one-liner under a rarity word (the broadsheet, the topo plate) likewise starts a
+fixed clearance below it. The route placeholder is keyed on the polyline rather than the form, so any route-less run gets its
 style's placeholder whatever its form. Weather, when its chip is on, rides in each style's foot
 beside the place. No style prints a race's splits.
 
