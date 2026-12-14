@@ -204,14 +204,15 @@ final readonly class SeasonService
         $sessions = PlannedSession::query()
             ->where('user_id', $season->user_id)
             ->whereBetween('date', [$season->starts_at->toDateString(), $season->ends_at->toDateString()])
-            ->get(['session_type', 'made_up_on']);
+            ->get(['session_type', 'made_up_on', 'prescription_race_context']);
         if ($sessions->isEmpty()) {
             return;
         }
 
         $counts = [
             'season_sessions_completed' => $sessions->filter(fn (PlannedSession $s): bool => $s->session_type !== SessionType::Rest)->count(),
-            'season_quality_completed' => $sessions->filter(fn (PlannedSession $s): bool => in_array($s->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Race], true))->count(),
+            'season_quality_completed' => $sessions->filter(fn (PlannedSession $s): bool => in_array($s->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Race], true)
+                && ! TimeTrial::isTrial($s->prescription_race_context))->count(),
             'season_rest_honored' => $sessions->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Rest && $s->made_up_on === null)->count(),
         ];
 

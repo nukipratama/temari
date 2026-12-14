@@ -371,7 +371,7 @@ it('seeds a complete, login-ready demo dataset', function (): void {
         ->and($snapshot->supported_source_date)->not->toBeNull();
 
     // The 10K that backs that goal is itself flagged as a race, so the
-    // share card's `race` form (bib chassis, chip splits) is reachable on the
+    // share card's `race` form is reachable on the
     // demo account instead of unconditionally falling through to the other
     // four forms.
     $raceDetail = ActivityDetail::query()

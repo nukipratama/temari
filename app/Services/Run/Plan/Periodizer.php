@@ -561,7 +561,7 @@ final readonly class Periodizer
      * week is planned as written, with the type it would hold there.
      *
      * @param  array<string, array{session_type: SessionType, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
-     * @return array{date: string, time_trial: bool, session_type: string}|null
+     * @return array{date: string, time_trial: bool, baseline?: bool, session_type: string}|null
      */
     public function restorableQuality(PlanInputs $inputs, array $rows): ?array
     {
@@ -578,7 +578,7 @@ final readonly class Periodizer
             }
             if (QualityOverride::isWorkout($row['session_type']) && ! QualityOverride::isWorkout($dropped[$date]['session_type'] ?? SessionType::Rest)) {
                 // MySQL's JSON key order, so an unchanged value reads clean on the next rebuild.
-                return ['date' => $date, 'time_trial' => TimeTrial::isTrial($row['prescription_race_context']), 'session_type' => $row['session_type']->value];
+                return ['date' => $date, ...(TimeTrial::isBaseline($row['prescription_race_context']) ? ['baseline' => true] : []), 'time_trial' => TimeTrial::isTrial($row['prescription_race_context']), 'session_type' => $row['session_type']->value];
             }
         }
 
@@ -590,7 +590,7 @@ final readonly class Periodizer
      * workout next week holds as planned that a ran-too-hard plan of it would not.
      *
      * @param  array<string, array{session_type: SessionType, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
-     * @return array{date: string, session_type: string, time_trial: bool}|null
+     * @return array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null
      */
     public function nextWeekDrop(PlanInputs $inputs, array $rows): ?array
     {
@@ -606,7 +606,7 @@ final readonly class Periodizer
             }
             if (QualityOverride::isWorkout($row['session_type']) && ! QualityOverride::isWorkout($dropped[$date]['session_type'] ?? SessionType::Rest)) {
                 // MySQL's JSON key order, so an unchanged value reads clean on the next rebuild.
-                return ['date' => $date, 'time_trial' => TimeTrial::isTrial($row['prescription_race_context']), 'session_type' => $row['session_type']->value];
+                return ['date' => $date, ...(TimeTrial::isBaseline($row['prescription_race_context']) ? ['baseline' => true] : []), 'time_trial' => TimeTrial::isTrial($row['prescription_race_context']), 'session_type' => $row['session_type']->value];
             }
         }
 
@@ -712,7 +712,7 @@ final readonly class Periodizer
             );
         };
 
-        $twoRunWeek = ($inputs->runDays === null ? $inputs->sessionsPerWeek : count($inputs->runDays)) === 2;
+        $twoRunWeek = $inputs->runsPerWeek() === 2;
         $prescriptions = [];
         foreach ($rows as $date => $row) {
             $prescriptions[$date] = $resolve($date);
@@ -727,9 +727,21 @@ final readonly class Periodizer
             }
         }
 
-        $trialDate = !$trial instanceof TimeTrial || $unknownDemandingMinutes ? null : self::firstQualityDate($rows, $prescriptions);
+        $trialDate = null;
+        if ($trial instanceof TimeTrial && (! $unknownDemandingMinutes || $trial->aimTimeSec === null)) {
+            $trialDate = self::firstQualityDate($rows, $prescriptions);
+            if ($trialDate === null && $inputs->qualityDeltaFor($weekStart) >= 0) {
+                $trialDate = self::firstEasyDate($rows, $workloadSessions + $priorRows, $inputs->fixedSessions + $priorRows, $inputs->recovery)
+                    ?? self::longRunDate($rows, $inputs->recovery);
+            }
+        }
         if ($trial instanceof TimeTrial && $trialDate !== null) {
-            $prescriptions[$trialDate] = $trial->prescription();
+            $replaced = $rows[$trialDate]['session_type'];
+            if ($rows[$trialDate]['session_type'] === SessionType::Easy || $rows[$trialDate]['session_type'] === SessionType::Long) {
+                $rows[$trialDate]['session_type'] = $trial->sessionType();
+                $kmByDate = self::plannedKmByDate($rows, $multiplier, $inputs);
+            }
+            $prescriptions[$trialDate] = $trial->prescription($replaced);
             $kmByDate[$trialDate] = TimeTrial::dayKm($rows[$trialDate]['session_type'], $trial->context()) ?? $kmByDate[$trialDate];
         }
 
@@ -903,6 +915,41 @@ final readonly class Periodizer
 
         return array_find($dates, static fn (string $date): bool => in_array($rows[$date]['session_type'], [SessionType::Tempo, SessionType::Interval], true)
             && ! $prescriptions[$date]->isEasy());
+    }
+
+    /**
+     * The week's long run, when a race recovery leaves it open to hard work.
+     *
+     * @param  array<string, array{session_type: SessionType, ...}>  $rows
+     */
+    private static function longRunDate(array $rows, ?PostRaceRecovery $recovery): ?string
+    {
+        return array_find(array_keys($rows), static fn (string $date): bool => $rows[$date]['session_type'] === SessionType::Long
+            && (! $recovery instanceof PostRaceRecovery || ! $recovery->excludesQualityOn($date)));
+    }
+
+    /**
+     * The week's first Easy run a race recovery leaves open to hard work, at
+     * least two days from every long run, next week's included, and hard day.
+     *
+     * @param  array<string, array{session_type: SessionType, ...}>  $rows
+     * @param  array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, demanding?: bool, ...}>  $workload
+     * @param  array<string, array{session_type: SessionType, ...}>  $planned
+     */
+    private static function firstEasyDate(array $rows, array $workload, array $planned, ?PostRaceRecovery $recovery): ?string
+    {
+        $longOrRace = array_keys(array_filter($rows + $planned, static fn (array $row): bool => in_array($row['session_type'], [SessionType::Long, SessionType::Race], true)));
+        $anchors = [
+            ...$longOrRace,
+            ...array_map(static fn (string $date): string => Carbon::parse($date)->addWeek()->toDateString(), $longOrRace),
+            ...array_keys(array_filter($workload, static fn (array $session): bool => $session['session_type'] === SessionType::Long || self::isHardDay($session))),
+        ];
+        $dates = array_keys($rows);
+        sort($dates);
+
+        return array_find($dates, static fn (string $date): bool => $rows[$date]['session_type'] === SessionType::Easy
+            && (! $recovery instanceof PostRaceRecovery || ! $recovery->excludesQualityOn($date))
+            && ! array_any($anchors, static fn (string $anchor): bool => self::daysApart($date, $anchor) < 2));
     }
 
     /**

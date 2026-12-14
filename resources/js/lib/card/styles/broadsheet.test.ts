@@ -1,27 +1,37 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunForm } from '@/lib/card/types';
+
+import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
-import { PR_GROUND, SKY_DEEP } from '@/lib/card/palette';
+import { HORIZON, RARITY_INK_HEX } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
+import { routeReach, TAG_CLEAR } from '@/lib/card/styles/parts';
 import {
     ALL_FACTS,
-    SAFE_TOP,
+    CARD_ASPECTS,
+    DEFAULT_FACTS,
     type CardAspect,
     type CardFactsPayload,
 } from '@/lib/card/types';
+import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
+import { routeTop, tagBaseline, TALL_ROUTE } from '@/test/cardGeometry';
+
+const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
+const FLAVOR = 'Held the line.';
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
     aspect: CardAspect = 'story',
+    options = ALL_FACTS,
 ): string {
     return renderBroadsheet(
-        printFacts(makeCardFacts(overrides), ALL_FACTS),
+        printFacts(makeCardFacts(overrides), options),
         aspect,
     );
 }
 
-/** The value set in the one italic display face — the card's hero figure. */
 function hero(svg: string): string {
     return (
         /font-family="Fraunces" font-size="\d{3}(?:\.\d+)?"[^>]*>([^<]+)</.exec(
@@ -31,110 +41,131 @@ function hero(svg: string): string {
 }
 
 describe('broadsheet', () => {
-    it('sets the masthead with the wordmark, the rarity word and the meta line', () => {
+    it.each(
+        FORMS.flatMap((form) => CARD_ASPECTS.map((aspect) => [form, aspect])),
+    )('draws the %s form at the %s size with the lockup', (form, aspect) => {
+        const svg = render(
+            form === 'nogps'
+                ? { form, polyline: null }
+                : { form: form as RunForm },
+            aspect as CardAspect,
+        );
+        const height = aspect === 'story' ? 1920 : 1080;
+
+        expect(svg).toContain(`width="1080" height="${height}"`);
+        expect(svg).toContain(MARK_ARCS.outer);
+        expect(svg).toContain(MARK_ARCS.inner);
+        expect(svg).toContain('>temari<');
+    });
+
+    it('lays the lime field over the cream foot and sets the figure across the fold', () => {
         const svg = render();
 
-        expect(svg).toContain('>temari<');
-        expect(svg).toContain('COMMON');
-        expect(svg).toContain('SENAYAN · 29°C');
-        expect(svg).toContain('SUN 13 SEP 2026');
+        expect(svg).toContain(`width="1080" height="1030" fill="${HORIZON}"`);
+        expect(hero(svg)).toBe('5.28');
+        expect(svg).toContain('>KILOMETRES<');
     });
 
-    it('makes distance the hero on a normal run and finish time on a race or a PR', () => {
-        expect(hero(render())).toBe('5.28');
-        expect(hero(render({ form: 'race', race_name: 'CITY 10K' }))).toBe(
-            '32:18',
-        );
-        expect(hero(render({ form: 'pr' }))).toBe('32:18');
-    });
-
-    it('right-anchors the unit mark at the far margin rather than trailing the figure', () => {
-        expect(render()).toContain(
-            'x="996" y="1370" font-family="JetBrains Mono" font-size="62" font-weight="600" text-anchor="end"',
-        );
-    });
-
-    it('fits the hero to the room it has instead of stepping a fixed ladder', () => {
-        const sizeOf = (svg: string) =>
-            Number(
-                /font-family="Fraunces" font-size="(\d{3}(?:\.\d+)?)"/.exec(
-                    svg,
-                )?.[1] ?? 0,
-            );
-
-        // A wider figure takes a smaller size; a narrow one is never inflated
-        // past the style's nominal.
-        expect(sizeOf(render({ km: '188.40' }))).toBeLessThan(
-            sizeOf(render({ km: '5.28' })),
-        );
-        expect(sizeOf(render({ km: '5.28' }))).toBeLessThanOrEqual(400);
-    });
-
-    it('replaces the masthead with a rarity band on a race, inside the safe zone', () => {
+    it('makes finish time the hero on a race and heads it with the race name', () => {
         const svg = render({
             form: 'race',
-            rarity: 'rare',
             race_name: 'JAKARTA CITY 10K',
             race_distance: '10K',
         });
 
+        expect(hero(svg)).toBe('32:18');
         expect(svg).toContain('JAKARTA CITY 10K');
-        expect(svg).toContain('BIB 0418');
-        expect(svg).toContain(`y="${SAFE_TOP}" width="1080" height="104"`);
+        expect(svg).toContain('>DISTANCE<');
+        expect(svg).not.toContain('>KILOMETRES<');
     });
 
-    it('turns the route into a typographic belt when there is no trace', () => {
-        const svg = render({ polyline: null, form: 'nogps' });
+    it('keeps the lime field on a PR, makes finish time the hero and stamps it a new best', () => {
+        const svg = render({ form: 'pr' });
 
-        expect(svg).toContain('NO GPS · NO ROUTE');
-        expect(svg).not.toContain('stroke-width="11"');
+        expect(svg).toContain(`width="1080" height="1030" fill="${HORIZON}"`);
+        expect(hero(svg)).toBe('32:18');
+        expect(svg).toContain('>DISTANCE<');
+        expect(svg).toContain('>NEW BEST<');
+        expect(render()).not.toContain('>NEW BEST<');
     });
 
-    it('promotes the route and rules the edge down the right on a long run', () => {
-        const svg = render({ form: 'long' });
+    it('frames the route room as no GPS when there is no trace', () => {
+        const svg = render({ form: 'long', polyline: null });
 
-        expect(svg).toContain('stroke-width="16"');
-        expect(svg).toContain('LONG RUN');
-        expect(svg).toContain('rotate(90)');
+        expect(svg).toContain('>NO GPS<');
+        expect(svg).toContain('stroke-dasharray="14 14"');
+        expect(svg).not.toContain('stroke-width="13"');
     });
 
-    it('escalates its chrome one additive layer per rarity tier', () => {
-        const edgeBar = 'y="270" width="10"';
-        const wedge = 'M0,1920 L0,806.4';
+    it('prints the flavor line only when the chip is on and the sentence exists, with no mark on the lime', () => {
+        const svg = render({ flavor: FLAVOR });
 
-        expect(render({ rarity: 'common' })).not.toContain(edgeBar);
-        expect(render({ rarity: 'uncommon' })).toContain(edgeBar);
-        expect(render({ rarity: 'uncommon' })).not.toContain(wedge);
-        expect(render({ rarity: 'epic' })).toContain(wedge);
-        expect(render({ rarity: 'legendary' })).toContain(
-            'width="1080" height="1920" fill="#f5a623"',
+        expect(svg).toContain(FLAVOR);
+        expect(svg.split(MARK_ARCS.outer)).toHaveLength(2);
+        expect(render({ flavor: FLAVOR }, 'feed')).toContain(FLAVOR);
+        expect(
+            render({ flavor: FLAVOR }, 'story', DEFAULT_FACTS),
+        ).not.toContain(FLAVOR);
+        expect(render({ flavor: null })).not.toContain('font-size="46"');
+    });
+
+    it('starts the flavor line below the rarity word rather than under it', () => {
+        const firstRow = (svg: string) =>
+            Number(
+                /<text x="80" y="([\d.]+)" font-family="Fraunces"/.exec(
+                    svg,
+                )?.[1],
+            );
+
+        expect(firstRow(render({ flavor: FLAVOR }, 'feed'))).toBeCloseTo(
+            161.2,
+            1,
         );
+        expect(
+            firstRow(render({ flavor: FLAVOR, rarity: 'rare' }, 'feed')),
+        ).toBeCloseTo(191.2, 1);
     });
 
-    it('warms the ground on a PR and cools it back on anything else', () => {
-        expect(render({ form: 'pr' })).toContain(PR_GROUND);
-        expect(render()).toContain(SKY_DEEP);
+    it('escalates by tier: the word, then a rarity route between edge bars, then a foot wash', () => {
+        const edge = 'width="14" height="1030"';
+        const wash = 'y="1030" width="1080" height="890"';
+        const epic = render({ rarity: 'epic' });
+
+        expect(render({ rarity: 'common' })).not.toContain('COMMON');
+        expect(render({ rarity: 'uncommon' })).toContain(
+            RARITY_INK_HEX.uncommon,
+        );
+        expect(render({ rarity: 'rare' })).not.toContain(edge);
+        expect(epic.split(edge)).toHaveLength(3);
+        expect(epic).toContain(`stroke="${RARITY_HEX.epic}" stroke-width="13"`);
+        expect(epic).not.toContain(wash);
+        expect(render({ rarity: 'legendary' })).toContain(wash);
     });
 
-    it('boxes a badge chip around the measured label, or falls back to the serial', () => {
+    it.each(
+        (['rare', 'epic', 'legendary'] as const).flatMap((rarity) =>
+            CARD_ASPECTS.map((aspect) => [rarity, aspect] as const),
+        ),
+    )(
+        'keeps the route clear of the %s rarity word on the %s card',
+        (rarity, aspect) => {
+            const width = aspect === 'story' ? 13 : 11;
+            const svg = render({ rarity, polyline: TALL_ROUTE }, aspect);
+
+            expect(
+                routeTop(svg, width) - routeReach(width),
+            ).toBeGreaterThanOrEqual(
+                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
+            );
+        },
+    );
+
+    it('prints the badges on the story card and the weather in the foot', () => {
         expect(render({ badges: ['Heat Tamer'] })).toContain('HEAT TAMER');
-        expect(render({ badges: [] })).toContain('TMR-0418');
-    });
-
-    it("prints a race's splits as a right-anchored column", () => {
-        const svg = render({
-            form: 'race',
-            race_name: 'CITY 10K',
-            race_distance: '10K',
-            splits: [
-                ['2K', '11:08'],
-                ['4K', '11:02'],
-            ],
-        });
-
-        expect(svg).toContain('SPLITS');
-        expect(svg).toContain('2K  11:08');
-        expect(svg).toContain('4K  11:02');
+        expect(render({}, 'feed')).toContain('29°C');
+        expect(
+            render({}, 'feed', { ...ALL_FACTS, weather: false }),
+        ).not.toContain('29°C');
     });
 
     it('drops a stat cell it cannot fill rather than ruling an empty one', () => {
@@ -144,11 +175,5 @@ describe('broadsheet', () => {
         expect(svg).toContain('>PACE<');
         expect(svg).not.toContain('>START<');
         expect(svg).not.toContain('>AVG HR<');
-    });
-
-    it('draws the feed card at the square size', () => {
-        expect(render({}, 'feed')).toContain(
-            'width="1080" height="1080" viewBox="0 0 1080 1080"',
-        );
     });
 });

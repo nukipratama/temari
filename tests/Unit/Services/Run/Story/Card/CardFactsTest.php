@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * @param  array<string, mixed>  $detailAttrs
  * @param  array<string, mixed>  $cardAttrs
  */
-function factsFor(array $detailAttrs = [], array $cardAttrs = []): CardFacts
+function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavor = null): CardFacts
 {
     $detail = ActivityDetail::factory()->make(array_merge([
         'activity_id' => 1,
@@ -42,7 +42,7 @@ function factsFor(array $detailAttrs = [], array $cardAttrs = []): CardFacts
     $card->id = 418;
     $card->setRelation('activity', $activity);
 
-    return CardFacts::from($card);
+    return CardFacts::from($card, $flavor);
 }
 
 it('reads distance at the app\'s two decimals, not the one-decimal copy precision', function (): void {
@@ -122,24 +122,6 @@ it('names a race by its title and its round distance', function (): void {
         ->and(factsFor(['workout_type' => 1, 'distance' => 8_000.0])->raceDistance)->toBe('8K');
 });
 
-it('folds a race\'s kilometre splits into at most five printed cells', function (): void {
-    $perKm = array_map(
-        fn (int $km): array => ['km' => $km, 'pace' => '5:34', 'elapsed_sec' => 334],
-        range(1, 10),
-    );
-    $facts = factsFor(['workout_type' => 1, 'stream_summary' => ['per_km' => $perKm]]);
-
-    expect($facts->splits)->toHaveCount(5)
-        ->and($facts->splits[0])->toBe(['2K', '11:08'])
-        ->and($facts->splits[4])->toBe(['10K', '11:08']);
-});
-
-it('leaves the splits empty on a run that is not a race', function (): void {
-    $perKm = [['km' => 1, 'pace' => '6:07', 'elapsed_sec' => 367]];
-
-    expect(factsFor(['stream_summary' => ['per_km' => $perKm]])->splits)->toBe([]);
-});
-
 it('normalises the pace profile, and skips it below three splits', function (): void {
     $perKm = [
         ['km' => 1, 'elapsed_sec' => 400],
@@ -166,3 +148,18 @@ it('shortens a geocoded place to its first segment for the tight labels', functi
 it('numbers the print from the card', function (): void {
     expect(factsFor()->serial)->toBe('TMR-0418');
 });
+
+it('ships the card flavor sentence for the one-liner, bold markers removed', function (): void {
+    $facts = factsFor(flavor: '  Held **Z2** the whole way. ');
+
+    expect($facts->flavor)->toBe('Held Z2 the whole way.')
+        ->and($facts->toArray()['flavor'])->toBe('Held Z2 the whole way.');
+});
+
+it('ships no flavor sentence until one is generated', function (?string $flavor): void {
+    expect(factsFor(flavor: $flavor)->flavor)->toBeNull()
+        ->and(factsFor(flavor: $flavor)->toArray())->toHaveKey('flavor', null);
+})->with([
+    'not generated' => [null],
+    'blank' => ['   '],
+]);

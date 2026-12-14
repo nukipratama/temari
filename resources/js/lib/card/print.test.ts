@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     buildCardSvg,
     printKey,
+    printsFact,
     renderPrint,
     resetEmbeddedFonts,
 } from '@/lib/card/print';
@@ -24,6 +25,7 @@ const NO_FACTS = {
     elevation: false,
     weather: false,
     badges: false,
+    flavor: false,
 };
 
 const forForm = (form: RunForm) =>
@@ -77,10 +79,23 @@ describe('card svg', () => {
         }
     });
 
+    it('knows which facts a style leaves off at an aspect, so their chips can hide', () => {
+        expect(printsFact('broadsheet', 'feed', 'badges')).toBe(false);
+        expect(printsFact('broadsheet', 'story', 'badges')).toBe(true);
+        expect(printsFact('topo', 'feed', 'hr')).toBe(false);
+        expect(printsFact('topo', 'feed', 'elevation')).toBe(false);
+        expect(printsFact('topo', 'feed', 'badges')).toBe(false);
+        expect(printsFact('topo', 'story', 'hr')).toBe(true);
+        expect(printsFact('ticket', 'feed', 'badges')).toBe(true);
+    });
+
     it('keys a print by its style, aspect and facts, and nothing else', () => {
         expect(printKey('ticket', 'story', ALL_FACTS)).toBe(
-            'ticket:story:1:1:1:1',
+            'ticket:story:1:1:1:1:1',
         );
+        expect(
+            printKey('ticket', 'story', { ...ALL_FACTS, flavor: false }),
+        ).not.toBe(printKey('ticket', 'story', ALL_FACTS));
         expect(
             printKey('ticket', 'story', { ...ALL_FACTS, hr: false }),
         ).not.toBe(printKey('ticket', 'story', ALL_FACTS));

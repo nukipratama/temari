@@ -311,6 +311,18 @@ const GOAL_PACE_RACE: Record<NonNullable<PlanDay['goal_pace']>, string> = {
 
 export const TIME_TRIAL_LABEL = 'time trial';
 
+export const UNAIMED_TRIAL_LABEL = 'baseline trial';
+
+const UNAIMED_TRIAL_TARGET = 'all-out · no pace yet';
+
+function isUnaimedTrial(day: Pick<PlanDay, 'time_trial'>): boolean {
+    return day.time_trial !== null && day.time_trial.aim_time_sec === null;
+}
+
+function trialLabel(day: Pick<PlanDay, 'time_trial'>): string {
+    return isUnaimedTrial(day) ? UNAIMED_TRIAL_LABEL : TIME_TRIAL_LABEL;
+}
+
 export const FAST_FINISH_LABEL = 'long run with a fast finish';
 
 function goalPaceLabel(
@@ -374,7 +386,7 @@ export function sessionLabel(
     >,
 ): string {
     if (day.time_trial !== null) {
-        return TIME_TRIAL_LABEL;
+        return trialLabel(day);
     }
     if (day.fast_finish !== null) {
         return FAST_FINISH_LABEL;
@@ -395,7 +407,7 @@ export function workLabel(
     day: Pick<PlanDay, 'goal_pace' | 'stepping_stone' | 'time_trial'>,
 ): string | undefined {
     if (day.time_trial !== null) {
-        return TIME_TRIAL_LABEL;
+        return trialLabel(day);
     }
 
     return goalPaceLabel(day);
@@ -753,6 +765,9 @@ function workUnits(segments: PlanSessionSegment[]): WorkUnit[] {
  *  one, the heart-rate cap on an easy or long run, and the pace of a time
  *  trial or race. */
 export function targetLabel(day: PlanDay): string | null {
+    if (isUnaimedTrial(day)) {
+        return UNAIMED_TRIAL_TARGET;
+    }
     if (day.time_trial !== null || day.session_type === 'race') {
         return corePaceWithRange(day);
     }

@@ -325,7 +325,7 @@ final class PlanRenderer
             'race_long' => $raceLong,
             'time_trial' => $timeTrial,
             'pacing' => self::pacingOf($s, $sessionType, $today, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
-            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial),
+            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial, $timeTrial !== null && TimeTrial::of($s)?->retry === true),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
             'eased_from' => match (true) {
                 $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),
@@ -667,7 +667,7 @@ final class PlanRenderer
     /**
      * The time trial the session shown is, or null on any other session.
      *
-     * @return array{distance_m: int, aim_time_sec: int}|null
+     * @return array{distance_m: int, aim_time_sec: int|null}|null
      */
     public static function timeTrialOf(PlannedSession $s, SessionType $shownType): ?array
     {
@@ -688,7 +688,7 @@ final class PlanRenderer
     {
         $trial = self::timeTrialOf($s, $shownType);
         [$distanceM, $targetSec, $position] = match (true) {
-            $trial !== null => [$trial['distance_m'], $trial['aim_time_sec'], $s->pacing_position],
+            $trial !== null => [$trial['distance_m'], $trial['aim_time_sec'] ?? 0, $s->pacing_position],
             $shownType === SessionType::Race && $raceDistanceM !== null && $raceGoalTimeSec !== null => [(int) round($raceDistanceM), $raceGoalTimeSec, $racePacingPosition],
             default => [0, 0, null],
         };
@@ -766,12 +766,12 @@ final class PlanRenderer
     }
 
     /**
-     * @param  array{distance_m: int, aim_time_sec: int}  $trial
-     * @return array{distance_km: float, aim_time: string}
+     * @param  array{distance_m: int, aim_time_sec: int|null}  $trial
+     * @return array{distance_km: float, aim_time: string|null}
      */
     public static function timeTrialForNarration(array $trial): array
     {
-        return ['distance_km' => round($trial['distance_m'] / 1000, 1), 'aim_time' => DurationFormatter::hms($trial['aim_time_sec'])];
+        return ['distance_km' => round($trial['distance_m'] / 1000, 1), 'aim_time' => $trial['aim_time_sec'] === null ? null : DurationFormatter::hms($trial['aim_time_sec'])];
     }
 
     /**

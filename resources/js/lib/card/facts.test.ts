@@ -14,21 +14,27 @@ describe('print facts', () => {
         expect(facts({ rarity: 'rare' }).rarityLabel).toBe('Rare');
     });
 
-    it('prints the serial in the bib slot, since no bib is recorded', () => {
-        expect(facts().bib).toBe('0418');
-    });
-
     it('withholds a fact whose chip is off, and keeps the rest', () => {
         const off = facts(
-            {},
-            { hr: false, elevation: false, weather: false, badges: false },
+            { flavor: 'Held the line.' },
+            {
+                hr: false,
+                elevation: false,
+                weather: false,
+                badges: false,
+                flavor: false,
+            },
         );
 
         expect(off.heartRate).toBeNull();
         expect(off.elevation).toBeNull();
         expect(off.weather).toBeNull();
         expect(off.badges).toEqual([]);
+        expect(off.flavor).toBeNull();
         expect(off.km).toBe('5.28');
+        expect(facts({ flavor: 'Held the line.' }).flavor).toBe(
+            'Held the line.',
+        );
     });
 });
 
@@ -55,8 +61,10 @@ describe('stat cells', () => {
 
 describe('fact availability', () => {
     it('answers whether the run has the fact behind each chip', () => {
-        const payload = makeCardFacts();
+        const payload = makeCardFacts({ flavor: 'Held the line.' });
 
+        expect(hasFact(payload, 'flavor')).toBe(true);
+        expect(hasFact(makeCardFacts(), 'flavor')).toBe(false);
         expect(hasFact(payload, 'hr')).toBe(true);
         expect(hasFact(payload, 'elevation')).toBe(true);
         expect(hasFact(payload, 'weather')).toBe(true);

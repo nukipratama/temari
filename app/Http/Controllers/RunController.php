@@ -214,10 +214,13 @@ class RunController extends Controller
             return null;
         }
 
+        $flavor = $cards->flavorAnalysis($card);
+        $flavorLine = is_string($flavor['content'] ?? null) ? $flavor['content'] : null;
+
         return [
             ...$cards->base($card),
-            'flavor_analysis' => $cards->flavorAnalysis($card),
-            'facts' => CardFacts::from($card)->toArray(),
+            'flavor_analysis' => $flavor,
+            'facts' => CardFacts::from($card, $flavorLine)->toArray(),
             'edition' => $cards->edition($card, $user->id),
             'public_share_url' => route('activities.show', ['activity' => $card->activity_id]),
         ];

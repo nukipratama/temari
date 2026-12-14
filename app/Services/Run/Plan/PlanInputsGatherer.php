@@ -75,11 +75,12 @@ final readonly class PlanInputsGatherer
         $this->seasonService->releaseHeldIncreases($season, $user, $today);
 
         $race = ($this->activeRace)($user->id);
-        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal ? (float) $race->distance_m : null);
+        $estimate = $this->vdotEstimator->estimate($user, $today);
         $ambition = $race instanceof RaceGoal ? $this->ambition->assess($user, $race, $today) : null;
         $baseline = $this->baseline->forUser($user, $today);
         $layout = $this->baseline->weekLayout($user, $today);
-        $estimate = $this->vdotEstimator->estimate($user, $today);
+        $qualitySlot = PlanInputs::holdsQualitySlot($layout['run_days'] === null ? $baseline['sessions_per_week'] : count($layout['run_days']), $layout['two_run_quality_eligible']);
+        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal && $estimate !== null && $qualitySlot ? (float) $race->distance_m : null);
         $paces = $this->paceCalculator->fromVdotResult($estimate);
         ['pinned' => $pinnedDates, 'settled' => $settledDates, 'fixed' => $fixedSessions] = $this->fixedPlanDaysIn($user, $currentWeekStart->copy()->subWeek(), $today, $horizonEnd, $baseline, $paces);
         $actualSessions = self::budgetActuals($this->trainingStress->forUser($user, $today, 14)['sessions']);
@@ -241,6 +242,7 @@ final readonly class PlanInputsGatherer
         return array_values($trials->map(static fn (PlannedSession $trial): array => [
             'date' => $trial->date->toDateString(),
             'retry' => (bool) ($trial->prescription_race_context['retry'] ?? 0),
+            'baseline' => (bool) ($trial->prescription_race_context['baseline'] ?? 0),
             'skipped' => $trial->skipped || ($trial->date->lt($today) && TimeTrial::countsAsSkipped($trial, isset($ranOn[$trial->date->toDateString()]))),
         ])->all());
     }

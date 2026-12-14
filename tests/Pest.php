@@ -548,7 +548,6 @@ function stravaBadRequest(string $resource, string $field): array
  * is CardFactsTest's job). Override any field by name.
  *
  * @param  list<string>  $badges
- * @param  list<array{string, string}>  $splits
  * @param  list<float>  $paceProfile
  */
 function cardFacts(
@@ -561,7 +560,6 @@ function cardFacts(
     string $dateShort = '13.09.26',
     string $clock = '05:41',
     array $badges = [],
-    array $splits = [],
     array $paceProfile = [],
 ): CardFacts {
     return new CardFacts(
@@ -585,7 +583,6 @@ function cardFacts(
         polyline: $polyline,
         raceName: $form === RunForm::Race ? 'JAKARTA CITY 10K' : null,
         raceDistance: $form === RunForm::Race ? '10K' : null,
-        splits: $splits,
         paceProfile: $paceProfile,
     );
 }
@@ -705,11 +702,13 @@ function arcInputs(
     AdaptationReason $reason = AdaptationReason::Steady,
     ?string $raceDay = GOAL_RACE_DAY,
 ): PlanInputs {
+    $seasonEnd = $raceDay ?? '2026-11-29';
+
     return new PlanInputs(
         userId: 1,
         today: Carbon::parse($today),
         seasonStart: Carbon::parse(ARC_OPENS),
-        seasonEnd: Carbon::parse($raceDay ?? '2026-11-29'),
+        seasonEnd: Carbon::parse($seasonEnd),
         recovery: null,
         raceDate: $raceDay === null ? null : Carbon::parse($raceDay),
         raceDistanceM: $raceDay === null ? null : 10_000.0,
@@ -720,6 +719,7 @@ function arcInputs(
         pinnedDates: [],
         settledDates: [],
         projectedRaceSeconds: 3_540.0,
+        timeTrialEvidenceDates: [$seasonEnd],
     );
 }
 

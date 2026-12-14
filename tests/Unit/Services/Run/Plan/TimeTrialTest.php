@@ -84,6 +84,57 @@ it('counts a run that reaches the trial distance and the aim, or the effort zone
     'no distance' => [0.0, 1_500.0, 180.0, null],
 ]);
 
+it('prescribes a trial with no aim as hard work with no pace, as an interval day', function (): void {
+    $trial = new TimeTrial(5_000, null);
+    $prescription = $trial->prescription();
+
+    expect($prescription->paceSecPerKm)->toBeNull()
+        ->and($prescription->paceBand)->toBe(PaceBand::Interval)
+        ->and($prescription->hardMinutes)->toBe(TimeTrial::UNAIMED_HARD_MINUTES)
+        ->and($prescription->isEasy())->toBeFalse()
+        ->and($prescription->raceContext)->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
+        ->and($trial->sessionType())->toBe(SessionType::Interval)
+        ->and($prescription->reason)->toBe('a time trial in place of this week’s quality session')
+        ->and($trial->prescription(SessionType::Easy)->reason)->toBe('a time trial in place of an easy run')
+        ->and($trial->prescription(SessionType::Long)->reason)->toBe('a time trial in place of the long run')
+        ->and(new TimeTrial(10_000, null)->sessionType())->toBe(SessionType::Tempo);
+});
+
+it('stores and reads back a baseline trial\'s mark', function (): void {
+    $session = new PlannedSession()->forceFill([
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => TimeTrial::UNAIMED_HARD_MINUTES,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => null,
+        'prescription_race_context' => new TimeTrial(5_000, null, baseline: true)->context(),
+    ]);
+
+    expect(new TimeTrial(5_000, null, baseline: true)->context())->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
+        ->and(TimeTrial::of($session)?->baseline)->toBeTrue();
+});
+
+it('reads a stored trial with no aim back with no aim', function (): void {
+    $session = new PlannedSession()->forceFill([
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => TimeTrial::UNAIMED_HARD_MINUTES,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => null,
+        'prescription_race_context' => new TimeTrial(5_000, null)->context(),
+    ]);
+
+    expect(TimeTrial::of($session)?->aimTimeSec)->toBeNull()
+        ->and(TimeTrial::of($session)?->distanceM)->toBe(5_000);
+});
+
+it('counts a run on a trial with no aim only by the effort zone, leaving any other run to the ask', function (float $meters, ?float $seconds, ?float $heartRate, ?string $basis): void {
+    expect(new TimeTrial(5_000, null)->gate($meters, $seconds, $heartRate, TRIAL_ZONES))->toBe($basis);
+})->with([
+    'in zone 4' => [5_000.0, 1_800.0, 168.0, 'heart_rate'],
+    'fast but below zone 4' => [5_000.0, 1_100.0, 167.0, null],
+    'fast with no heart rate' => [5_000.0, 1_100.0, null, null],
+    'in zone 4 but too short' => [4_400.0, 1_500.0, 180.0, null],
+]);
+
 it('reads a trial as skipped when excused, not run, or eased to easy or rest', function (array $attributes, bool $ran, bool $skipped): void {
     $session = new PlannedSession()->forceFill([
         'session_type' => SessionType::Interval,

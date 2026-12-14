@@ -5,12 +5,11 @@ import {
     Download,
     Heart,
     Mountain,
+    Quote,
     Share,
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-
-import type { Print } from '@/lib/card/print';
 
 import {
     useCardPrints,
@@ -21,14 +20,15 @@ import Overlay from '@/components/ui/Overlay';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
 import { hasFact } from '@/lib/card/facts';
+import { printsFact, type Print } from '@/lib/card/print';
 import {
-    ALL_FACTS,
     CARD_ASPECTS,
     CARD_STYLES,
     type CardAspect,
     type CardFactsPayload,
     type CardOptions,
     type CardStyle,
+    DEFAULT_FACTS,
 } from '@/lib/card/types';
 import { cn } from '@/lib/cn';
 import { iconButtonVariants } from '@/lib/variants';
@@ -40,7 +40,7 @@ export interface ShareCardTarget {
     facts: CardFactsPayload | null;
     /** Run detail page URL, the fallback when native file sharing isn't available. */
     shareUrl: string;
-    /** Temari's card line. It rides along as the share sheet's text, never on the card itself. */
+    /** Temari's card line. It rides along as the share sheet's text; the one-liner chip prints it on the card. */
     quote: string | null;
 }
 
@@ -66,6 +66,7 @@ const FACT_CHIPS: Array<{
     { key: 'elevation', label: 'elevation', icon: Mountain },
     { key: 'weather', label: 'weather', icon: Cloud },
     { key: 'badges', label: 'badges', icon: Award },
+    { key: 'flavor', label: 'one-liner', icon: Quote },
 ];
 
 /**
@@ -87,7 +88,7 @@ export default function ShareCardModal({
 }>) {
     const [style, setStyle] = useState<CardStyle>('broadsheet');
     const [aspect, setAspect] = useState<CardAspect>('story');
-    const [facts, setFacts] = useState<CardOptions>(ALL_FACTS);
+    const [facts, setFacts] = useState<CardOptions>(DEFAULT_FACTS);
     const [status, setStatus] = useState<{
         tone: 'ok' | 'err';
         text: string;
@@ -98,8 +99,12 @@ export default function ShareCardModal({
         () =>
             payload === null
                 ? []
-                : FACT_CHIPS.filter(({ key }) => hasFact(payload, key)),
-        [payload],
+                : FACT_CHIPS.filter(
+                      ({ key }) =>
+                          hasFact(payload, key) &&
+                          printsFact(style, aspect, key),
+                  ),
+        [payload, style, aspect],
     );
 
     const { states, retry } = useCardPrints(payload, facts, aspect, style);

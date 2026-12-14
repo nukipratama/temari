@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\Run\Plan\TimeTrial;
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\IngestState;
@@ -625,6 +626,22 @@ it('drops the goal for a kind the plan never schedules, and brings it back once 
         ->and($quality->title)->toBe('Nail your quality sessions');
 });
 
+it('sets no quality goal for a season whose only tempo or interval days are time trials', function (): void {
+    $user = User::factory()->create();
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+    PlannedSession::factory()->for($user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => SessionType::Long]);
+    PlannedSession::factory()->for($user)->create([
+        'date' => Carbon::today()->addDays(2)->toDateString(),
+        'session_type' => SessionType::Interval,
+        'prescription_race_context' => new TimeTrial(5_000, null)->context(),
+    ]);
+
+    seasonServiceUnderTest()->recountPlannedGoals($user);
+
+    expect(seasonGoalTargets($season))->not->toHaveKey('season_quality_completed')
+        ->and(seasonGoalTargets($season)['season_sessions_completed'])->toBe(2.0);
+});
+
 it('recounts a season closed early on only the rows inside its shortened range before its record settles', function (): void {
     $user = User::factory()->create();
     $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
@@ -716,6 +733,20 @@ it('leaves the anchor alone while the trailing volume is at least three quarters
 
     expect($season->refresh()->anchor_weekly_volume_km)->toBe(30.0)
         ->and($season->return_level_km)->toBeNull();
+});
+
+it('starts a return when one strong week follows a long low stretch', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user, 6.95);
+    rampHistory($user, [16.8, 8.5, 6.6, 7.8, 0.0, 10.0, 10.2, 10.0, 3.4, 5.0, 0.0, 5.0, 0.0, 5.0, 5.2, 18.2, 15.2, 25.7, 22.4, 18.1, 20.5, 16.4, 3.2, 10.1, 7.1, 13.4]);
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->return_level_km)->toBe(19.8)
+        ->and($season->return_break_weeks)->toBe(15)
+        ->and($season->return_step)->toBe(0)
+        ->and($season->anchor_weekly_volume_km)->toBeGreaterThan(6.95);
 });
 
 it('climbs a step only once the step has run its weeks and the athlete followed the last one', function (): void {

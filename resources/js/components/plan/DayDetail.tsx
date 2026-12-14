@@ -41,6 +41,7 @@ import {
     SESSION_TYPE_LABEL,
     sessionLabel,
     TIME_TRIAL_LABEL,
+    UNAIMED_TRIAL_LABEL,
     STATUS_LABEL,
     STATUS_MEANING,
     targetLabel,
@@ -139,7 +140,9 @@ export function dayChanges(day: PlanDay) {
         droppedDelta: day.dropped_from
             ? {
                   from: day.dropped_from.time_trial
-                      ? TIME_TRIAL_LABEL
+                      ? day.dropped_from.baseline
+                          ? UNAIMED_TRIAL_LABEL
+                          : TIME_TRIAL_LABEL
                       : (SESSION_TYPE_LABEL[day.dropped_from.session_type] ??
                         day.dropped_from.session_type),
                   to: sessionLabel(day),

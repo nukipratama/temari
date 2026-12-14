@@ -71,4 +71,17 @@ describe('NextWeekCard', () => {
 
         expect(screen.getByText('time trial')).toBeInTheDocument();
     });
+
+    it('names a baseline trial by its own label', () => {
+        render(
+            <NextWeekCard
+                outlook={{
+                    ...set,
+                    drop: { ...set.drop, time_trial: true, baseline: true },
+                }}
+            />,
+        );
+
+        expect(screen.getByText('baseline trial')).toBeInTheDocument();
+    });
 });

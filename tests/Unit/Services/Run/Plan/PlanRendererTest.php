@@ -1526,6 +1526,27 @@ it('dayPayload names a time trial, sized as the trial alone at the aim, only whi
         ->and(PlanRenderer::timeTrialForNarration(['distance_m' => 10_000, 'aim_time_sec' => 3_125]))->toBe(['distance_km' => 10.0, 'aim_time' => '52:05']);
 });
 
+it('dayPayload names a baseline trial with no aim, with no pacing, and narrates it with no aim', function (): void {
+    $trial = PlannedSession::factory()->make([
+        'date' => '2026-08-12',
+        'phase' => PlanPhase::Base,
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 30,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => null,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0],
+    ]);
+    $payload = PlanRenderer::dayPayload($trial, Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned);
+
+    expect($payload['time_trial'])->toBe(['distance_m' => 5_000, 'aim_time_sec' => null])
+        ->and($payload['pacing'])->toBeNull()
+        ->and($payload['distance_km'])->toBe(5.0)
+        ->and($payload['purpose'])->toBe('a first all-out 5K, so the plan learns your fitness and sets your paces from it.')
+        ->and(PlanRenderer::dayPayload($trial->forceFill(['prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 1]]), Carbon::parse('2026-08-10'), null, [], null, 1, 20.0, 1.0, INF, null, PlannedSessionStatus::Planned)['purpose'])
+        ->toBe('another go at your baseline 5K, so the plan can set your paces from it.')
+        ->and(PlanRenderer::timeTrialForNarration(['distance_m' => 5_000, 'aim_time_sec' => null]))->toBe(['distance_km' => 5.0, 'aim_time' => null]);
+});
+
 it('dayPayload paces a time trial over its km at its own position, or the default', function (?int $stored, int $position): void {
     $trial = PlannedSession::factory()->make([
         'date' => '2026-08-12',

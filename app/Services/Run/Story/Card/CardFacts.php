@@ -26,12 +26,8 @@ use App\Support\Numeric;
  */
 final readonly class CardFacts
 {
-    /** How many split cells a race card prints, at most. */
-    private const int SPLIT_CELLS = 5;
-
     /**
      * @param  list<string>  $badges  emoji-stripped display names
-     * @param  list<array{0: string, 1: string}>  $splits  label + elapsed, race only
      * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
      */
     public function __construct(
@@ -55,12 +51,12 @@ final readonly class CardFacts
         public ?string $polyline,
         public ?string $raceName,
         public ?string $raceDistance,
-        public array $splits,
         public array $paceProfile,
+        public ?string $flavor = null,
     ) {
     }
 
-    public static function from(RunCard $card): self
+    public static function from(RunCard $card, ?string $flavor = null): self
     {
         $card->loadMissing('activity.detail');
         $detail = $card->activity->detail ?? null;
@@ -97,8 +93,8 @@ final readonly class CardFacts
             polyline: $polyline,
             raceName: $isRace ? mb_strtoupper(trim($detail->name ?? '') ?: 'race') : null,
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
-            splits: $isRace ? self::splits($detail) : [],
             paceProfile: self::paceProfile($detail),
+            flavor: self::flavorLine($flavor),
         );
     }
 
@@ -131,8 +127,8 @@ final readonly class CardFacts
             'polyline' => $this->polyline,
             'race_name' => $this->raceName,
             'race_distance' => $this->raceDistance,
-            'splits' => $this->splits,
             'pace_profile' => $this->paceProfile,
+            'flavor' => $this->flavor,
         ];
     }
 
@@ -190,6 +186,13 @@ final readonly class CardFacts
         return trim($stripped);
     }
 
+    private static function flavorLine(?string $flavor): ?string
+    {
+        $line = trim(str_replace('**', '', $flavor ?? ''));
+
+        return $line === '' ? null : $line;
+    }
+
     private static function firstSegment(?string $location): ?string
     {
         if ($location === null) {
@@ -225,34 +228,6 @@ final readonly class CardFacts
             abs($meters - 5_000) < 150 => '5K',
             default => (int) round($meters / 1000).'K',
         };
-    }
-
-    /**
-     * The run's kilometre splits folded into at most five contiguous buckets,
-     * labelled by the kilometre each bucket closes on.
-     *
-     * @return list<array{0: string, 1: string}>
-     */
-    private static function splits(?ActivityDetail $detail): array
-    {
-        $rows = self::perKm($detail);
-        if ($rows === []) {
-            return [];
-        }
-
-        $size = (int) ceil(count($rows) / self::SPLIT_CELLS);
-        $splits = [];
-        foreach (array_chunk($rows, max($size, 1)) as $chunk) {
-            $seconds = 0;
-            $lastKm = 0;
-            foreach ($chunk as $row) {
-                $seconds += Numeric::int($row['elapsed_sec'] ?? 0);
-                $lastKm = Numeric::int($row['km'] ?? $lastKm);
-            }
-            $splits[] = [$lastKm.'K', DurationFormatter::hms($seconds)];
-        }
-
-        return $splits;
     }
 
     /**
