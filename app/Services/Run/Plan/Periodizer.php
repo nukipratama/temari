@@ -251,7 +251,7 @@ final readonly class Periodizer
             $trialRows = $trial instanceof TimeTrial ? $this->withIntensityPrescriptions($weekRows, $week['multiplier'], $inputs, $week['week_start'], $rows, trial: $trial, buildQualityMinutes: $buildQualityMinutes, peakGoalPaceMinutes: $peakGoalPaceMinutes, fastFinish: $fastFinish, longestKm: $longestKm) : null;
             if ($trialRows !== null && array_any($trialRows, static fn (array $row): bool => TimeTrial::isTrial($row['prescription_race_context']))) {
                 $weekRows = $trialRows;
-                $trials->placedIn($week['week_start']);
+                $trials->placedIn($week['week_start'], $trial->baseline);
                 if ($deferredDates !== null && ! $trial->retry) {
                     foreach ($deferredDates as $date) {
                         $rows[$date] = [...$rows[$date], 'deferred_time_trial' => ['moved_to' => $week['week_start']->toDateString(), 'distance_m' => $trial->distanceM]];
