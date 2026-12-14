@@ -19,7 +19,6 @@ use App\Models\InboxNotification;
 use App\Models\PersonalRecord;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
-use App\Models\RunCard;
 use App\Models\Season;
 use App\Models\StravaConnection;
 use App\Models\TrainingPreference;
@@ -271,8 +270,6 @@ class DemoRunSeeder
     private function stagePendingAnalyses(User $user): void
     {
         $activities = Activity::query()->where('user_id', $user->id)->get();
-        /** @var list<int> $cardIds */
-        $cardIds = RunCard::query()->whereIn('activity_id', $activities->pluck('id'))->pluck('id')->all();
 
         $today = Carbon::today()->toDateString();
 
@@ -281,13 +278,6 @@ class DemoRunSeeder
             // insights) like production's post-ingest dispatch, so a run's detail
             // page is fully filled, not just its speech block.
             $this->analysisService->requestActivityGroup($activity);
-        }
-        foreach ($cardIds as $cardId) {
-            $this->analysisService->request(
-                subjectOrType: RunCard::class,
-                subjectId: $cardId,
-                type: AnalysisType::CardFlavor,
-            );
         }
         // Recaps never narrate the still-running current period (see RecapPeriod),
         // so the demo caps weekly recaps at the last fully-closed week to match
@@ -339,15 +329,13 @@ class DemoRunSeeder
     {
         $activityIds = Activity::query()->where('user_id', $user->id)->pluck('id');
         $weeklyIds = WeeklySnapshot::query()->where('user_id', $user->id)->pluck('id');
-        $cardIds = RunCard::query()->whereIn('activity_id', $activityIds)->pluck('id');
 
         $rows = Analysis::query()
             ->where('status', '!=', AnalysisStatus::Done)
             ->where('analysis_type', '!=', AnalysisType::RunInsight)
-            ->where(function ($q) use ($user, $activityIds, $weeklyIds, $cardIds): void {
+            ->where(function ($q) use ($user, $activityIds, $weeklyIds): void {
                 $q->where(fn ($qq) => $qq->where('subject_type', Activity::class)->whereIn('subject_id', $activityIds))
                     ->orWhere(fn ($qq) => $qq->where('subject_type', WeeklySnapshot::class)->whereIn('subject_id', $weeklyIds))
-                    ->orWhere(fn ($qq) => $qq->where('subject_type', RunCard::class)->whereIn('subject_id', $cardIds))
                     ->orWhere(fn ($qq) => $qq->whereIn('subject_type', [
                         AnalysisType::BRIEFING_SUBJECT_TYPE,
                         AnalysisType::PROFILE_VOICE_SUBJECT_TYPE,
@@ -798,12 +786,10 @@ class DemoRunSeeder
     private function resetGeneratedData(User $user, Closure $log): void
     {
         $activityIds = Activity::query()->where('user_id', $user->id)->pluck('id');
-        $cardIds = RunCard::query()->whereIn('activity_id', $activityIds)->pluck('id');
         $weeklyIds = WeeklySnapshot::query()->where('user_id', $user->id)->pluck('id');
 
         Analysis::query()
             ->where(fn ($q) => $q->where('subject_type', Activity::class)->whereIn('subject_id', $activityIds))
-            ->orWhere(fn ($q) => $q->where('subject_type', RunCard::class)->whereIn('subject_id', $cardIds))
             ->orWhere(fn ($q) => $q->where('subject_type', WeeklySnapshot::class)->whereIn('subject_id', $weeklyIds))
             ->delete();
 
@@ -922,8 +908,8 @@ class DemoRunSeeder
      * so the sweeps can see them and the demo stays pristine.
      *
      * The states land on the two pages a sweep actually visits: the newest
-     * activity carries a failed speech and a pending card flavor, and the
-     * user-level briefing carries a processing one.
+     * activity carries a failed speech, and the user-level briefing carries a
+     * processing one.
      */
     public function seedEdgeStates(?Closure $log = null): int
     {
@@ -944,10 +930,6 @@ class DemoRunSeeder
         $wanted = [];
         if ($newest instanceof Activity) {
             $wanted[] = [Activity::class, $newest->id, AnalysisType::PostRunSpeech, AnalysisStatus::Failed];
-            $cardId = RunCard::query()->where('activity_id', $newest->id)->value('id');
-            if (is_numeric($cardId)) {
-                $wanted[] = [RunCard::class, (int) $cardId, AnalysisType::CardFlavor, AnalysisStatus::Pending];
-            }
         }
         $wanted[] = [AnalysisType::BRIEFING_SUBJECT_TYPE, $user->id, AnalysisType::BriefingMascotVoice, AnalysisStatus::Processing];
 

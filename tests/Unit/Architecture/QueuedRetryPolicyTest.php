@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
 use App\Jobs\AI\AnalyzeTrendReadJob;
@@ -116,7 +115,6 @@ function resolvedRetryPolicy(string $class): array
 $expectedRetryPolicies = [
     AnalyzeActivityJob::class => [3, '10,60', 360, null, null],
     AnalyzeBriefingMascotVoiceJob::class => [3, '10,60', 360, null, null],
-    AnalyzeCardFlavorJob::class => [3, '10,60', 360, null, null],
     AnalyzeMonthlyRecapJob::class => [3, '10,60', 360, null, null],
     AnalyzeProfileVoiceJob::class => [3, '10,60', 360, null, null],
     AnalyzeTrendReadJob::class => [3, '10,60', 360, null, null],

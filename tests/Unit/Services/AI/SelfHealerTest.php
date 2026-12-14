@@ -10,7 +10,6 @@ use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\StravaConnection;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
@@ -483,51 +482,6 @@ it('resumes or fills a stalled run through its speech alone, minting no run insi
     'a run past the depth cap is filled rule-based' => ['2025-01-01 06:00:00', false],
 ]);
 
-it('re-kicks the earliest stalled CardFlavor per user with invalidate:false', function (): void {
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->create();
-    $card = RunCard::factory()->for($activity)->create();
-    Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    $captured = [];
-
-    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(1);
-
-    expect($captured)->toHaveCount(1)
-        ->and($captured[0]['subjectOrType'])->toBe(RunCard::class)
-        ->and($captured[0]['subjectId'])->toBe($card->id)
-        ->and($captured[0]['type'])->toBe(AnalysisType::CardFlavor)
-        ->and($captured[0]['invalidate'])->toBeFalse();
-});
-
-it('batches multiple stalled CardFlavor rows per user, capped at the drain batch', function (): void {
-    $user = User::factory()->create();
-    // 12 stalled cards; the non-cascading drain batch is 10.
-    for ($i = 0; $i < 12; $i++) {
-        $activity = Activity::factory()->for($user)->create();
-        $card = RunCard::factory()->for($activity)->create();
-        Analysis::factory()->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $card->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }
-
-    $captured = [];
-
-    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(10);
-
-    expect($captured)->toHaveCount(10)
-        ->and(collect($captured)->pluck('type')->unique()->all())->toBe([AnalysisType::CardFlavor])
-        ->and(array_column($captured, 'delaySeconds'))->toEqualCanonicalizing(range(0, 45, 5));
-});
-
 it('leaves Done links alone (nothing stalled to resume)', function (): void {
     $user = User::factory()->create();
     $snap = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-03', 'runs' => 3]);
@@ -762,15 +716,6 @@ it('never resumes a stalled block of an athlete away from the app', function (Cl
     'per-activity group' => [function (User $user): void {
         pendingActivityChainLink($user, '2026-06-15 06:00:00');
     }],
-    'card flavor' => [function (User $user): void {
-        $card = RunCard::factory()->for(Activity::factory()->for($user))->create();
-        Analysis::factory()->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $card->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }],
     'weekly recap' => [function (User $user): void {
         $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-06-14', 'runs' => 3]);
         Analysis::factory()->create([
@@ -920,21 +865,6 @@ it('releases the held per-activity group once the grace window after connecting 
     selfHealer(captureResumeRequests($captured))->run();
 
     expect(array_column($captured, 'subjectId'))->toContain($link->id);
-});
-
-it('holds a stalled card flavor while older history within past-you reach still hydrates', function (): void {
-    $user = athleteMidBackfill('2025-11-26 06:00:00');
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::parse('2026-06-15 06:00:00')]);
-    $card = RunCard::factory()->for($activity)->create();
-    Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
 });
 
 it('resumes a stalled daily-briefing row even while a run within past-you reach still awaits hydration', function (): void {

@@ -30,7 +30,6 @@ return [
         'profile_voice' => 'smart',
         'trend_read' => 'smart',
         'briefing_mascot_voice' => 'fast',
-        'card_flavor' => 'fast',
         'run_question' => 'fast',
         'budget_probe' => 'fast',
     ],

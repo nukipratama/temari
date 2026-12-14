@@ -111,7 +111,7 @@ it('reveals a retired-discriminator trend_read row only when withoutGlobalScope 
 
 it('does not hide a null-discriminator row of an unrelated type', function (): void {
     $row = Analysis::factory()->done('x')->create([
-        'analysis_type' => AnalysisType::CardFlavor,
+        'analysis_type' => AnalysisType::PostRunSpeech,
         'discriminator' => null,
     ]);
 

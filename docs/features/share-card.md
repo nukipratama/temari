@@ -141,8 +141,7 @@ every card and have no switch.
 
 **The one-liner chip** prints the run's speech headline, the same line "What temari says" opens
 with on the run page ([NarrationContent::headline()](../../app/Services/AI/Narrators/NarrationContent.php)):
-the post-run speech's title, or its first sentence when it has none. It never prints the card
-flavor text, which is written about the card (rarity, special move) rather than the run. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
+the post-run speech's title, or its first sentence when it has none. It sets as a Fraunces voice line above the route, beside a small mark on the ticket and the plate and
 alone on the broadsheet's lime, where the mark's outer arc would vanish. `CardFacts` ships it as `flavor`
 ([RunController](../../app/Http/Controllers/RunController.php) `cardPayload()`), null until the
 speech is generated, and the chip is hidden then. It is off by default (`DEFAULT_FACTS`), wraps to the measured width and steps down

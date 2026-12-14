@@ -62,13 +62,7 @@ it('prints the run speech headline as the share one-liner, its first sentence wi
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create();
-    $card = RunCard::factory()->for($activity)->create();
-    Analysis::factory()->done('Quick Feet fits the Common badge.')->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
-    ]);
+    RunCard::factory()->for($activity)->create();
 
     $this->actingAs($user)->get("/activities/{$activity->id}")
         ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', null));

@@ -18,7 +18,6 @@ use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Services\AI\TrendReadFingerprint;
 use App\Services\Run\Plan\RacePresenter;
 use App\Services\Run\Plan\SupportedTimeHistory;
-use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
@@ -26,7 +25,6 @@ use App\Models\AI\AnalysisVersion;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\TemariPersona;
-use App\Services\AI\Agent\Tools\CardIdentityTool;
 use App\Services\AI\Agent\Tools\LifetimeStatsTool;
 use App\Services\AI\Agent\Tools\MonthRecordsTool;
 use App\Services\AI\Agent\Tools\MonthRunsTool;
@@ -37,7 +35,6 @@ use App\Services\AI\Narrators\ProfileVoiceNarrator;
 use App\Services\AI\Anchor\CitationValidator;
 use App\Services\AI\Anchor\DayAnchorResolver;
 use App\Services\AI\Narrators\BriefingMascotVoiceNarrator;
-use App\Services\AI\Narrators\CardFlavorNarrator;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\AI\Narrators\NarratorContinuity;
 use App\Services\AI\Narrators\PlanVerdictRule;
@@ -138,11 +135,6 @@ function briefingAnswer(string $title = 'a hook for today', string $body = 'A qu
 function storedClaims(string $stored): array
 {
     return nonNull(nonNull(NarrationContent::fromStored($stored))->claims);
-}
-
-function cardFlavorNarrator(StructuredChatCaller $caller): CardFlavorNarrator
-{
-    return new CardFlavorNarrator($caller, app(RelativeEffort::class), app(TrainingBaseline::class), app(VdotEstimator::class), app(TrainingPaceCalculator::class));
 }
 
 function profileVoiceJson(string $paragraph): string
@@ -1214,17 +1206,6 @@ it('TrendReadNarrator ignores a retired 7d trend read and reads its versions in 
     });
 });
 
-/**
- * @param  array<string, mixed>  $context
- */
-function assertOneStepWithContext(ClientFake $client, array $context): void
-{
-    $client->assertSent(Responses::class, 1);
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $method === 'create'
-        && $params['input'][1]['content'] === json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
-        && ! array_key_exists('tools', $params));
-}
-
 it('OutcomeLabels catches a verdict label, and passes a described outcome', function (string $text, bool $label, string $labels): void {
     assert(is_a($labels, OutcomeLabels::class, true));
 
@@ -1620,118 +1601,6 @@ it('MonthlyRecapNarrator sends only the continuity line and reads the month', fu
     expect(array_keys(monthlyRecapNarrator(fakeCaller('{"narrative":"x"}'))->context($user, '2026-05')))
         ->toBe(NarratorContinuity::CONTEXT_KEYS);
 });
-
-// ── CardFlavorNarrator ────────────────────────────────────────────────
-
-function cardFixture(): RunCard
-{
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::today(),
-        'distance' => 5000.0,
-        'moving_time' => 1500,
-        'elapsed_time' => 1500,
-    ]);
-
-    return RunCard::factory()->create([
-        'activity_id' => $activity->id,
-        'rarity' => 'rare',
-        'special_move' => 'Pembara Sabar',
-    ]);
-}
-
-it('CardFlavorNarrator returns flavor on valid JSON', function (): void {
-    $card = cardFixture();
-    $caller = fakeCaller(json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR));
-    $narrator = cardFlavorNarrator($caller);
-    expect($narrator->generate($card))->toBe('card epic!');
-});
-
-it('CardFlavorNarrator lowercases an ordinary first word and keeps an acronym', function (string $flavor, string $expected): void {
-    $narrator = cardFlavorNarrator(fakeCaller(json_encode(['flavor' => $flavor], JSON_THROW_ON_ERROR)));
-
-    expect($narrator->generate(cardFixture()))->toBe($expected);
-})->with([
-    'an ordinary word' => ['Your fastest 5k landed inside this one.', 'your fastest 5k landed inside this one.'],
-    'an acronym' => ['HR stayed low the whole way.', 'HR stayed low the whole way.'],
-]);
-
-it('CardFlavorNarrator keeps the card\'s own names and a two-sentence flavor in sentence case', function (string $flavor): void {
-    $card = cardFixture();
-    $card->update(['badges' => ['negative_split']]);
-    $narrator = cardFlavorNarrator(fakeCaller(json_encode(['flavor' => $flavor], JSON_THROW_ON_ERROR)));
-
-    expect($narrator->generate($card))->toBe($flavor);
-})->with([
-    'the special move' => ['Pembara Sabar held the second half quicker than the first.'],
-    'a badge name' => ['Negative Split, and in the rain.'],
-    'two sentences' => ['Your fastest 5k landed inside this one. The Rare label is just the receipt.'],
-]);
-
-it('CardFlavorNarrator prompt writes its examples by sentence count', function (): void {
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('"your fastest 5k landed inside this one, and the Legendary label is just the')
-        ->and($prompt)->not->toContain('this one. The Legendary')
-        ->and($prompt)->not->toContain('8 degrees')
-        ->and($prompt)->toContain('Right: "you held Z2 for 90%');
-});
-
-it('CardFlavorNarrator gives a two-run day\'s distance and verdict to the day, not to this card', function (): void {
-    expect(narratorPrompt(CardFlavorNarrator::class))
-        ->toContain('this card\'s distance is')
-        ->toContain('this_run_km, and the gap is the day\'s, never this run\'s alone.');
-});
-
-it('CardFlavorNarrator hands the card identity in the user message', function (): void {
-    $card = cardFixture();
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
-
-    cardFlavorNarrator($caller)->generate($card);
-
-    $identity = json_encode([...new CardIdentityTool($card)->handle([]), ...NarratorContinuity::fields([])], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $params['input'][1]['content'] === $identity);
-});
-
-it('CardFlavorNarrator leaves the run reads optional and no longer offers the card identity as a tool', function (): void {
-    $card = cardFixture();
-
-    $names = array_column(
-        cardFlavorNarrator(fakeCaller('{"flavor":"x"}'))
-            ->toolbox($card)->definitions(),
-        'name',
-    );
-
-    expect($names)->toBe([
-        'get_run_summary',
-        'get_km_splits',
-        'get_weather',
-        'get_effort_context',
-        'get_personal_records',
-        'get_planned_sessions',
-    ]);
-});
-
-it('CardFlavorNarrator writes a never-detailed card from its identity in one step with no tools', function (): void {
-    $card = cardFixture();
-    nonNull($card->activity->detail)->delete();
-    $card = $card->fresh();
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
-
-    cardFlavorNarrator($caller)->generate(nonNull($card));
-
-    // Offering tools that can only answer null teaches the model to distrust them.
-    assertOneStepWithContext($client, [...new CardIdentityTool(nonNull($card))->handle([]), ...NarratorContinuity::fields([])]);
-});
-
-it('CardFlavorNarrator throws on missing flavor key', function (): void {
-    $card = cardFixture();
-    $caller = fakeCaller(json_encode(['other' => 'x'], JSON_THROW_ON_ERROR));
-    $narrator = cardFlavorNarrator($caller);
-    $narrator->generate($card);
-})->throws(UnavailableException::class);
 
 // ── MonthlyRecapNarrator ──────────────────────────────────────────────
 
@@ -2626,8 +2495,7 @@ function toolNamesByClass(): array
  * Each narrator paired with the tool names it can hand the model.
  *
  * Taken from the `new XxxTool(...)` sites in its source, so a conditionally
- * registered tool (CardFlavor varies its own by whether the run has detail)
- * counts as carried.
+ * registered tool counts as carried.
  *
  * @return array<string, array{0: string, 1: list<string>}>
  */
@@ -2766,9 +2634,6 @@ it('each narrator sends its mapped tier as the request model', function (string 
     'briefing_mascot_voice' => [briefingAnswer(), function (StructuredChatCaller $caller): void {
         bootMascotNarratorWithCaller($caller)->generate(User::factory()->create(), Carbon::today());
     }, 'fast'],
-    'card_flavor' => [json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
-        cardFlavorNarrator($caller)->generate(cardFixture());
-    }, 'fast'],
 ]);
 
 it('MonthlyRecapNarrator prompt skips the mood posture silently when mood_mix is empty', function (): void {
@@ -2902,17 +2767,6 @@ it('WeeklyRecapNarrator prompt caps the number count so the recap stops reading 
         ->and($prompt)->not->toContain('Sebutkan 1-2');
 });
 
-it('CardFlavorNarrator prompt refuses badge and move names stitched together', function (): void {
-    // Prod shipped "dapet badge Z2 Master, dibawa oleh special move Calm &
-    // Steady" -- two labels joined by a connective, with nothing earned in view.
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('labels, not a story')
-        ->toContain('carried by the Calm & Steady special move')
-        ->toContain('glued together');
-});
-
 it('narrator prompt examples follow the casing rule: sentence case from two sentences, lowercase for a headline or one line', function (string $class, array $present, array $absent): void {
     $prompt = narratorPrompt($class);
 
@@ -2932,7 +2786,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     'trend read titles stay lowercase' => [TrendReadNarrator::class, ['- "six weeks bigger than the six before, and the long-term load followed."'], ['"Six weeks bigger']],
 ]);
 
-// These four narrators' prompts must not train the model to front-load every
+// These three narrators' prompts must not train the model to front-load every
 // tool into one turn; the loop supports more steps, so this is prompt wording,
 // not code.
 it('invites iterative tool follow-up instead of front-loading everything into one turn', function (string $class): void {
@@ -2946,7 +2800,6 @@ it('invites iterative tool follow-up instead of front-loading everything into on
 })->with([
     PostRunSpeechNarrator::class => [PostRunSpeechNarrator::class],
     ProfileVoiceNarrator::class => [ProfileVoiceNarrator::class],
-    CardFlavorNarrator::class => [CardFlavorNarrator::class],
     BriefingMascotVoiceNarrator::class => [BriefingMascotVoiceNarrator::class],
 ]);
 
@@ -2963,26 +2816,6 @@ it('tells the model to call its tool for data that is never handed to it in cont
     'MonthlyRecapNarrator' => [MonthlyRecapNarrator::class, 'get_month_totals'],
 ]);
 
-it('CardFlavorNarrator prompt names rarity in English, not Indonesian', function (): void {
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('Common, Uncommon, Rare, Epic, Legendary')
-        ->and($prompt)->not->toContain('Biasa')
-        ->and($prompt)->not->toContain('Berkesan')
-        ->and($prompt)->not->toContain('Langka')
-        ->and($prompt)->not->toContain('Istimewa')
-        ->and($prompt)->not->toContain('Legendaris');
-});
-
-// ── Structural guard: no swept narrator invites a past-run comparison ──
-
-/**
- * No narrator states a past-run comparison; code renders it as its own fact
- * line next to the narration. Covers every narrator wired to past-you data
- * (PostRunSpeechNarrator, BriefingMascotVoiceNarrator); no other narrator's
- * toolbox or context() touches PastYouMatcher.
- */
 it('never invites a past-run comparison and never wires the retired past-you tools', function (string $class): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt($class));
 
@@ -3160,49 +2993,10 @@ it('BriefingMascotVoiceNarrator passes the five newest earlier daily notes, newe
     ]);
 });
 
-it('CardFlavorNarrator rotates against the athlete\'s five latest flavor lines on other cards and carries the continuity rule', function (): void {
-    $card = cardFixture();
-    $user = $card->activity->user;
-    $flavorFor = function (User $owner, string $content, string $generatedAt) {
-        $other = Activity::factory()->for($owner)->analyzed()->create();
-        $otherCard = RunCard::factory()->create(['activity_id' => $other->id]);
-        Analysis::factory()->done($content)->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $otherCard->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'discriminator' => null,
-            'generated_at' => $generatedAt,
-        ]);
-    };
-    foreach (range(1, 6) as $i) {
-        $flavorFor($user, "Flavor {$i}", "2026-05-0{$i} 10:00:00");
-    }
-    $flavorFor(User::factory()->create(), 'Another athlete flavor', '2026-05-09 10:00:00');
-    Analysis::factory()->done('The card itself.')->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
-        'generated_at' => '2026-05-08 10:00:00',
-    ]);
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
-
-    cardFlavorNarrator($caller)->generate($card);
-
-    $client->assertSent(Responses::class, function (string $method, array $params): bool {
-        $context = json_decode(Arr::string($params['input'][1], 'content'), true);
-
-        return is_array($context)
-            && $context['recent_openers'] === ['Flavor 6', 'Flavor 5', 'Flavor 4', 'Flavor 3', 'Flavor 2']
-            && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
-    });
-});
-
 it('keeps the phrase the briefings kept repeating out of the prompts that seeded it', function (string $class, string $constant): void {
     expect(narratorConstant($class, $constant))->not->toContain('on the board');
 })->with([
     'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
-    'card flavor' => [CardFlavorNarrator::class, 'SYSTEM_PROMPT'],
     'morning briefing' => [BriefingMascotVoiceNarrator::class, 'SYSTEM_PROMPT'],
     'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
     'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],

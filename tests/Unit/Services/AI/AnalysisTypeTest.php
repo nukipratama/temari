@@ -17,7 +17,6 @@ it('pins the exact case list, so adding or retiring a type is a deliberate edit'
         'post_run_speech',
         'run_insight',
         'weekly_recap',
-        'card_flavor',
         'profile_voice',
         'monthly_recap',
         'trend_read',
@@ -67,7 +66,6 @@ it('flags only the connected + chained kinds wired so far', function (AnalysisTy
     'monthly recap (wired)' => [AnalysisType::MonthlyRecap, true],
     'post-run speech (per-activity chain)' => [AnalysisType::PostRunSpeech, true],
     'run insight (retired, never narrated again)' => [AnalysisType::RunInsight, false],
-    'card flavor (standalone)' => [AnalysisType::CardFlavor, false],
     'briefing mascot voice (standalone)' => [AnalysisType::BriefingMascotVoice, false],
     'trend read (always as-of-now, never a sequence of closed periods)' => [AnalysisType::TrendRead, false],
 ]);
@@ -105,7 +103,6 @@ it('prohibits a discriminator on the types that key off subject_id alone', funct
     'post run speech' => [AnalysisType::PostRunSpeech],
     'run insight' => [AnalysisType::RunInsight],
     'weekly recap' => [AnalysisType::WeeklyRecap],
-    'card flavor' => [AnalysisType::CardFlavor],
 ]);
 
 it('requires the date shape each keyed type dispatches with', function (AnalysisType $type, string $rule): void {

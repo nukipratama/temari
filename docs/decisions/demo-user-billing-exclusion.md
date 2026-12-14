@@ -23,6 +23,8 @@ code_refs:
 **Status:** Accepted (documented 2026-06-20)
 
 
+> **Fact update, 2026-12-14.** `card_flavor` has since been retired as well ([[the-card-has-no-narrated-flavor]]), so no ingest-only, unchained narration is left; read its mentions here as historical.
+
 > **Fact update, 2026-09-04.** The decision and its reasoning stand unchanged. The `pr_context`
 > narration named below no longer exists: it was billed on every ingest and rendered on no page, so
 > the surface and its self-heal sweep were cut. Read every mention of it here as historical;

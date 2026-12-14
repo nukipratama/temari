@@ -2,16 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Enums\Badge;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
-use App\Enums\Rarity;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
@@ -33,16 +30,6 @@ function fillerRow(AnalysisType $type, int $subjectId, ?string $discriminator = 
     $row->discriminator = $discriminator;
 
     return $row;
-}
-
-/** @param  list<string>  $badges */
-function seededCard(Rarity $rarity, string $move, array $badges = [], float $distance = 8000.0, int $id = 1): RunCard
-{
-    $activity = new Activity()->setRelation('detail', new ActivityDetail()->forceFill(['distance' => $distance]));
-
-    return new RunCard()
-        ->forceFill(['id' => $id, 'rarity' => $rarity, 'special_move' => $move, 'badges' => $badges])
-        ->setRelation('activity', $activity);
 }
 
 function expectCasedByLength(string $text): void
@@ -83,54 +70,6 @@ function monthlyRunForFiller(User $user, string $date, float $distance): void
     ]);
 }
 
-it('weaves the card context (move or distance) into the flavor', function (): void {
-    $card = seededCard(Rarity::Epic, 'Threshold Hold', [], 10_010.0);
-
-    $flavor = app(RuleBasedNarrationFiller::class)->cardFlavorFor($card);
-
-    // Every template carries either the move name or the formatted distance.
-    expect($flavor)
-        ->toBeString()
-        ->and(str_contains($flavor, 'Threshold Hold') || str_contains($flavor, '10.0'))
-        ->toBeTrue();
-});
-
-it('is deterministic for the same card', function (): void {
-    $card = seededCard(Rarity::Rare, 'Steady Tempo');
-    $filler = app(RuleBasedNarrationFiller::class);
-
-    $first = $filler->cardFlavorFor($card);
-    $second = $filler->cardFlavorFor($card);
-
-    expect($first)->toBe($second);
-});
-
-it('varies the flavor across rarities', function (): void {
-    $filler = app(RuleBasedNarrationFiller::class);
-    $flavors = collect(Rarity::cases())
-        ->map(fn (Rarity $r): RunCard => seededCard($r, $r->value . ' Move'))
-        ->map(fn (RunCard $c): string => $filler->cardFlavorFor($c));
-
-    // Distinct pools per rarity + distinct moves → no two cards read the same.
-    expect($flavors->unique()->count())->toBe(5);
-});
-
-it('appends a badge coda when the card carries a known badge', function (): void {
-    $card = seededCard(Rarity::Uncommon, 'Closing Kick', [Badge::NegativeSplit->value]);
-
-    $flavor = app(RuleBasedNarrationFiller::class)->cardFlavorFor($card);
-
-    expect($flavor)->toContain('Second half');
-});
-
-it('appends the headwind badge coda', function (): void {
-    $card = seededCard(Rarity::Uncommon, 'Wind Breaker', [Badge::Headwind->value]);
-
-    $flavor = app(RuleBasedNarrationFiller::class)->cardFlavorFor($card);
-
-    expect($flavor)->toContain('Headwind the whole way.');
-});
-
 it('writes every one-sentence fallback in lowercase and every longer one in sentence case', function (): void {
     $filler = app(RuleBasedNarrationFiller::class);
 
@@ -142,7 +81,6 @@ it('writes every one-sentence fallback in lowercase and every longer one in sent
         expectHeadlineThenBody($filler->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $id)));
     }
 
-    expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::CardFlavor, 999_999)));
     expectCasedByLength($filler->fillFor(fillerRow(AnalysisType::PostRunSpeech, 999_999)));
 });
 
@@ -166,23 +104,6 @@ it('cases the post-run speech by its sentence count across a long feed', functio
 
         expectCasedByLength($filler->postRunSpeechFor($detail, $i));
     }
-});
-
-it('cases a card flavor by its sentence count, with and without a badge coda', function (): void {
-    $filler = app(RuleBasedNarrationFiller::class);
-
-    foreach (Rarity::cases() as $rarity) {
-        for ($id = 1; $id <= 20; $id++) {
-            expectCasedByLength($filler->cardFlavorFor(seededCard($rarity, "Move {$id}", [], 4000.0 + ($id * 211.0), $id)));
-            expectCasedByLength($filler->cardFlavorFor(seededCard($rarity, "Move {$id}", [Badge::NegativeSplit->value], 4000.0 + ($id * 211.0), $id)));
-        }
-    }
-});
-
-it('falls back to a flat line when the card is missing', function (): void {
-    $flavor = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::CardFlavor, 999_999));
-
-    expect($flavor)->toBe('a quiet session, filed anyway.');
 });
 
 it('varies the ecosystem briefing voices by seed deterministically', function (): void {
@@ -398,22 +319,6 @@ it('keeps the post-run speech distinct and inside the narrated register across a
     }
 
     expect(count(array_unique($linesFor())))->toBeGreaterThanOrEqual(150);
-});
-
-it('keeps the widened common flavor pool inside the narrated register', function (): void {
-    $filler = app(RuleBasedNarrationFiller::class);
-    $flavors = [];
-    for ($i = 0; $i < 40; $i++) {
-        $flavors[] = $filler->cardFlavorFor(seededCard(Rarity::Common, "Move {$i}", [], 4000.0 + ($i * 211.0), $i + 1));
-    }
-
-    foreach ($flavors as $flavor) {
-        expect($flavor)->not->toContain('—')
-            ->and($flavor)->not->toMatch('/\bAI\b/')
-            ->and($flavor)->not->toMatch('/\b[A-Z]{3,}\b/');
-    }
-
-    expect(count(array_unique($flavors)))->toBeGreaterThanOrEqual(30);
 });
 
 it('falls back to a flat post-run speech when the activity detail is missing', function (): void {
@@ -660,49 +565,8 @@ it('adds a real-signal coda to the post-run speech (negative split)', function (
         ->and($speech)->toContain('Second half actually got faster');
 });
 
-it('uses km-less flavor templates when the card has no distance', function (): void {
-    $activity = Activity::factory()->create();
-    ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => null]);
-    $card = RunCard::factory()->create([
-        'activity_id' => $activity->id,
-        'rarity' => Rarity::Common,
-        'special_move' => 'Langkah Tenang',
-        'badges' => [],
-    ]);
-
-    $flavor = app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::CardFlavor, $card->id));
-
-    // No GPS distance, so no rendered "km" number leaks into the copy.
-    expect($flavor)->not->toContain('km')
-        ->and($flavor)->toContain('Langkah Tenang');
-});
-
-it('omits the badge coda when the card carries only unknown badges', function (): void {
-    $known = seededCard(Rarity::Rare, 'Known session', [Badge::Speedster->value]);
-    $unknown = seededCard(Rarity::Rare, 'Mystery session', ['not_a_real_badge']);
-    $filler = app(RuleBasedNarrationFiller::class);
-
-    $withCoda = $filler->cardFlavorFor($known);
-    $withoutCoda = $filler->cardFlavorFor($unknown);
-
-    // Known badge appends a coda sentence; unknown badge appends nothing, so the
-    // bare-base copy is strictly shorter than its sibling's badge-decorated copy.
-    expect($withCoda)->toContain('Sub-5 per km.')
-        ->and($withoutCoda)->not->toContain('Sub-5 per km.');
-});
-
 it('keeps all copy free of em-dashes', function (): void {
-    $card = seededCard(Rarity::Legendary, 'Personal Best', [Badge::LongSlowDistance->value], 42_195.0);
-    $filler = app(RuleBasedNarrationFiller::class);
-
-    $samples = [
-        $filler->cardFlavorFor($card),
-        $filler->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, $card->id)),
-    ];
-
-    foreach ($samples as $sample) {
-        expect($sample)->not->toContain('—');
-    }
+    expect(app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::BriefingMascotVoice, 1)))->not->toContain('—');
 });
 
 it('words every stored form status as fresh, steady or heavy with no diagnosis', function (string $status): void {
@@ -727,29 +591,6 @@ it('gives overreaching and fatigued weeks the same heavy closer', function (): v
 
     expect($closer('overreaching'))->toBe($closer('fatigued'))
         ->and($closer('fatigued'))->toContain('under-fuelling');
-});
-
-it('words each heart-rate badge coda as what the badge measured, the run\'s average against max', function (): void {
-    $filler = app(RuleBasedNarrationFiller::class);
-
-    $easy = $filler->cardFlavorFor(seededCard(Rarity::Common, 'All Out', [Badge::EasyMiles->value]));
-    $allOut = $filler->cardFlavorFor(seededCard(Rarity::Common, 'Red Line', [Badge::AllOut->value]));
-
-    expect($easy)->toContain('Average heart rate stayed in easy territory.')
-        ->and($easy)->not->toContain('never climbed')
-        ->and($allOut)->toContain('Average heart rate sat close to your max.')
-        ->and($allOut)->not->toContain('HR stayed high');
-});
-
-it('says a hot card ran in heat without claiming the worst of the day, in more than one way', function (): void {
-    $filler = app(RuleBasedNarrationFiller::class);
-    $codas = array_map(
-        fn (int $id): string => $filler->cardFlavorFor(seededCard(Rarity::Common, 'Hot Lap', [Badge::HeatTamer->value], id: $id)),
-        range(1, 12),
-    );
-
-    expect(implode(' ', $codas))->not->toContain('worst heat of the day')
-        ->and(count(array_unique(array_map(fn (string $flavor): string => substr($flavor, (int) strrpos(rtrim($flavor, '.'), '.')), $codas))))->toBeGreaterThan(1);
 });
 
 it('closes a week with no load balance yet on its volume, never on a steady read it cannot make', function (): void {
@@ -790,17 +631,15 @@ it('varies the usual-month closer and never claims where the work banks', functi
         ->and(count(array_unique(array_map(fn (string $recap): string => substr($recap, (int) strrpos(rtrim($recap, '.'), '.')), $closers))))->toBeGreaterThan(1);
 });
 
-it('writes a run too short to read anything into as a short line with no claims, for its story and its card', function (): void {
+it('writes a run too short to read anything into as a short line with no claims', function (): void {
     $activity = Activity::factory()->create();
     ActivityDetail::factory()->create(['activity_id' => $activity->id, 'distance' => 210.0, 'moving_time' => 120]);
     $filler = app(RuleBasedNarrationFiller::class);
 
     $speech = nonNull(NarrationContent::fromStored($filler->fillFor(fillerRow(AnalysisType::PostRunSpeech, $activity->id))));
-    $card = $filler->cardFlavorFor(seededCard(Rarity::Common, 'Blip', [Badge::EasyMiles->value], distance: 210.0));
 
     expect($speech->body)->toBe('0.2 km, a quick one. Too short to read anything into.')
-        ->and($speech->claims)->toBe([])
-        ->and($card)->toBe('a 0.2 km blip, nothing to read into it.');
+        ->and($speech->claims)->toBe([]);
 });
 
 it('writes a short run with no distance without a dangling km', function (?float $distance): void {
@@ -809,11 +648,7 @@ it('writes a short run with no distance without a dangling km', function (?float
 
     $speech = nonNull(NarrationContent::fromStored(app(RuleBasedNarrationFiller::class)->fillFor(fillerRow(AnalysisType::PostRunSpeech, $activity->id))));
 
-    $card = seededCard(Rarity::Common, 'Blip');
-    $card->activity->setRelation('detail', new ActivityDetail()->forceFill(['distance' => $distance, 'moving_time' => 120]));
-
-    expect($speech->body)->toBe('A quick one. Too short to read anything into.')
-        ->and(app(RuleBasedNarrationFiller::class)->cardFlavorFor($card))->toBe('a quick blip, nothing to read into it.');
+    expect($speech->body)->toBe('A quick one. Too short to read anything into.');
 })->with(['no distance' => [null], 'a zero distance' => [0.0]]);
 
 /** @param  list<int>  $kmSeconds */

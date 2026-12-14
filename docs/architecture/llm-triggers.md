@@ -197,7 +197,7 @@ demo-exclusion tripwire.
 ### 2. Ingest cascade
 
 [`DispatchPostRunAnalysis::handle()`](../../app/Listeners/DispatchPostRunAnalysis.php) is queued
-on `ActivityIngested` and is where most per-run spend originates. In order: `CardFlavor` (invalidated only when the run's material fingerprint moved), then the
+on `ActivityIngested` and is where most per-run spend originates. In order: the
 grouped `PostRunSpeech` (one row since the run insight merged into it) — filled rule-based instead, with no dispatch, when
 [`NarrationEligibility::forIngestedRun()`](../../app/Services/AI/NarrationEligibility.php) says demo,
 too old, or pre-connect and older than the last 7 days (see *the history gate* below), and staged
@@ -235,7 +235,7 @@ narrate them once the window closes, which is why a pending recap row is not a b
   dispatch. See [[scoped-run-qa-not-an-analysis-row]] and [[run-qa-is-a-conversation-about-one-run]].
 - **`PlanController::update`, on a make-up move** — once the lock is released,
   [`RenarrateAfterMakeUp`](../../app/Actions/AI/RenarrateAfterMakeUp.php), called by the controller right after `MakeUpService::notify()`, re-requests the runs on both the made-up
-  day and the day it emptied (`post_run_speech`) and their `card_flavor` with
+  day and the day it emptied (`post_run_speech`) with
   `invalidate: true`, and re-requests
   today's `briefing_mascot_voice` through `AnalysisService::rebriefAfterPlanEdit()` when the make-up
   lands on today or takes today's session away. The demo athlete never reaches this route:
@@ -287,16 +287,16 @@ reaches tokengate leaves it tripped)
 [`StampLastSeen`](../../app/Http/Middleware/StampLastSeen.php) queues
 [`NarrateOnReturnJob`](../../app/Jobs/AI/NarrateOnReturnJob.php) on an athlete's first visit after
 the 7-day window lapsed (not for an account younger than the window). It sends the last 7 days of
-pending runs and cards and the latest closed week's and month's recaps to the LLM with
+pending runs and the latest closed week's and month's recaps to the LLM with
 `invalidate: false`, and fills anything older still `Pending` rule-based, as
 well as a latest closed month that ended before the athlete connected. An older week waits on
 [RecapHydrationReadiness](../../app/Services/AI/RecapHydrationReadiness.php) before that fill. The
 origin is `return`, and `AnalysisRowState::markDone()` sends no notification for it. See
 [[narration-spends-only-on-active-athletes]].
 
-## The ten surfaces
+## The nine surfaces
 
-Nine [`AnalysisType`](../../app/Services/AI/AnalysisType.php) cases plus the scoped run Q&A, which
+Eight [`AnalysisType`](../../app/Services/AI/AnalysisType.php) cases plus the scoped run Q&A, which
 is not an Analysis row. Every case but the retired `run_insight` and the rule-based `plan_clamp_voice` is dispatched by at least one origin
 above, and every case is rendered somewhere a user can see — both directions matter, and only one of
 them used to be checked.
@@ -306,7 +306,6 @@ them used to be checked.
 | `briefing_mascot_voice` | `BriefingMascotVoiceNarrator` | synthetic user+day · `Y-m-d` | scheduled + ingest + signup + Plan page | `TodaySession` on Home |
 | `post_run_speech` | `PostRunSpeechNarrator` | `Activity` · none | ingest (grouped) | `RunLenses`, "What temari says": headline, story and claims |
 | `run_insight` | none, retired 2026-11-09 (see *Retired surfaces*) | `Activity` · none | never dispatched | `RunLenses`, "What stood out" on an old run whose speech is still plain |
-| `card_flavor` | `CardFlavorNarrator` | `RunCard` · none | ingest | nothing: the share caption and the card image's one-liner print the `post_run_speech` headline ([[share-card]]) |
 | `weekly_recap` | `WeeklyRecapNarrator` | `WeeklySnapshot` · none | staged at ingest, narrated Mon | `WeekSection` and `CalendarWeekRow` |
 | `monthly_recap` | `MonthlyRecapNarrator` | synthetic user+month · `Y-m` | staged at ingest, narrated 1st | calendar month card |
 | `profile_voice` | `ProfileVoiceNarrator` | synthetic user · ISO week | scheduled + ingest | `ProfileHero` |
@@ -385,7 +384,6 @@ whole prefix. That single fact drives everything below.
 | narrator | tools | max steps | max output | temp | tier key |
 |---|---|---|---|---|---|
 | `RunQuestionNarrator` | up to 12 | default (10) | 1200 | 0.7 | `run_question` |
-| `CardFlavorNarrator` | up to 6 | default (10) | 400 | 0.8 | `card_flavor` |
 | `PostRunSpeechNarrator` | 14 | default (10) | 3500 | 0.8 | `post_run_speech` |
 | `BriefingMascotVoiceNarrator` | 6 | default (10) | 1800 | 0.8 | `briefing_mascot_voice` |
 | `ProfileVoiceNarrator` | 5 | default (10) | 1800 | 0.75 | `profile_voice` |
@@ -458,7 +456,6 @@ inline in its `toolbox()` method.
 | `MonthRunsTool` · `get_month_runs` | `month_start`, `month_ending`, `runs[]` of `day`, `date`, `name`, `km`, `moving_time`, `pace_formatted`, `avg_hr`, `mood`, `intensity`, `planned` (`{session_type, grade}` or null) and `read`, oldest first, bounded to the first to last day of the calendar month, leaving out a run `ActivityDetail::isTooShortToNarrate` flags | `ActivityDetail` rows a recap counts; `VerdictNarrator::between()` for mood, intensity and the one-line read; `PlannedSession` by date with `EffectiveSession::settledTypeOf()` |
 | `WeekRecordsTool` · `get_week_records` | `personal_records[]` of `category`, `value_sec`, `value_formatted`, `day`, `date`: the standing records a run that week set | `PersonalRecord` rows whose run falls in the week, formatted by `PersonalRecordsTool::entry()` |
 | `MonthRecordsTool` · `get_month_records` | `personal_records[]` of `category`, `value_sec`, `value_formatted`, `day`, `date`: the standing records a run that month set | `PersonalRecord` rows whose run falls in the month, formatted by `PersonalRecordsTool::entry()` |
-| `CardIdentityTool` · `get_card_identity` | `rarity`, `rarity_label`, `special_move`, `badges` | stored `RunCard` attributes; labels from `Badge::promptLabelsFor()` |
 | `PlanContextTool` · `get_planned_sessions` | `days[]` of `date`, `session_type`, `phase`, `distance_km`, `target_pace_sec`, `skipped`, `status`, `compliance_score`, `ran_anyway`, `overridden`, `intent` and `intent_detail` (the stored verdict worded by `IntentOutcome::outcome()` and `::detail()`); on a race day or a time-trial day shown as written also `pacing_plan` (`PlanRenderer::pacingPlanForNarration()`, which `PostRunSpeechNarrator::context()` also hands the post-run speech up front: `strategy`, `spread_pct` unless even, `first_km_pace`, `last_km_pace`, `km_paces`, no signed number); `this_run_km` and `runs_that_day` when the tool is bound to one run that shared its day with others | `PlannedSession` rows over the bound span; `RaceGoal` rows dated inside the span, read in one query only when the span holds a race day, for a race day's goal pace as `target_pace_sec` and its `pacing_plan` (`PlanRenderer::pacingPlanForNarration()`, [[race-day-runs-the-goal-time]]), a time-trial day's coming from its row's `pacing_position`; `PlanAdaptation::$override_date` for `overridden`, moved to the emptied day's `made_up_on` when that session was made up; `SegmentGenerator::coreKmFor()` for days `ComplianceScorer` has not yet written `prescribed_km` on; `VdotEstimator` into `TrainingPaceCalculator` for the pace |
 | `GetThreadTool` · `get_thread` | `thread`: up to 6 × `{question, answer}`, this run's earlier settled exchanges, oldest first, without the question being answered | stored `RunQuestion` rows for the bound activity and its owner |
 | `PlanAdherenceTool` · `get_plan_adherence` | `from`, `through`, `prescribed`, `done`, `partial`, `missed`, `overreached`, `excused`, `ran_anyway`, `mean_compliance` | `PlannedSession` rows up to the as-of date, counted by `PlannedSessionStatus`; a null `from` means the athlete's whole history |
@@ -470,16 +467,13 @@ inline in its `toolbox()` method.
 |---|---|
 | `RunQuestionNarrator` | `RunSummaryTool`, `GetThreadTool`, `TrainingLoadTool`, `RecentBaselineTool`, `TrainingPacesTool`, `PlanContextTool` always; `KmSplitsTool`, `LapsTool`, `HrZonesTool`, `TerrainTool`, `WeatherTool`, `EffortContextTool` only once the run is `Detailed` |
 | `PostRunSpeechNarrator` | `RunSummaryTool`, `KmSplitsTool`, `LapsTool`, `HrZonesTool`, `TerrainTool`, `WeatherTool`, `EffortContextTool`, `TrainingLoadTool`, `RecentBaselineTool`, `TrainingPacesTool`, `PlanContextTool`, `PerceivedEffortTool`, `PersonalRecordsTool`, `WeekStateTool` |
-| `CardFlavorNarrator` | `CardIdentityTool`'s payload in the context, always; `RunSummaryTool`, `KmSplitsTool`, `WeatherTool`, `EffortContextTool`, `PersonalRecordsTool`, `PlanContextTool` when the run has detail |
 | `BriefingMascotVoiceNarrator` | `WeekStateTool`, `RecentRunsTool`, `TrainingLoadTool`, `RecentBaselineTool`, `PlanContextTool` |
 | `ProfileVoiceNarrator` | `LifetimeStatsTool`, `PersonaMixTool`, `TrainingPacesTool`, `ProgressionSignalTool`, `PlanAdherenceTool` |
 | `WeeklyRecapNarrator` | `WeekTotalsTool`, `WeekRunsTool`, `PlanContextTool`, `WeekRecordsTool`, `TrendRangeTool` (`6w`) |
 | `MonthlyRecapNarrator` | `MonthTotalsTool`, `MonthRunsTool`, `PlanContextTool`, `MonthRecordsTool`, `TrendRangeTool` (`6w`) |
 | `TrendReadNarrator` | `TrendRangeTool` (`6w`, as of last Sunday), `PlanAdherenceTool` over those six weeks; with an active race, `RaceOutlookTool` too and adherence across the build from its season's start |
 
-Every one of the 29 tools is used by at least one narrator; none is orphaned. One of them,
-`CardIdentityTool`, is read into the context rather than offered as a tool, since the model had no
-choice to make about calling it.
+Every one of the 28 tools is used by at least one narrator; none is orphaned.
 
 ## The deterministic half
 
@@ -508,7 +502,6 @@ Three-way, and **proposed, not ruled** — the reasoning is here so the call can
 | `briefing_mascot_voice` | earns it | Synthesises five reads into one plain-language morning line. Nothing deterministic produces that. |
 | `post_run_speech` | earns it | The persona's reaction to a run is the product, and since it absorbed the run insight it also finds the non-obvious thing in the run and backs it with anchored claims. The most expensive call in the app — 14 tools, 3500 output tokens — but one call where there were two, and the input dominates its cost. |
 | `run_insight` | retired | Merged into `post_run_speech` on 2026-11-09; see *Retired surfaces*. |
-| `card_flavor` | earns it | One line capped at 400 output tokens from up to 6 tools, and it cannot tighten its budget while it carries them (`2 * (6 + 1)` already exceeds the default). Ruled 2026-09-04: the extra tools are conditional on the run having detail, so the 6-tool case is rarer than the table implies, and trimming them makes the flavour line generic. |
 | `weekly_recap` | earns it | Chained, reads a real snapshot. Five tools since the headline + story redesign, so it takes the default step budget (`2 * (5 + 1)` already exceeds it). |
 | `monthly_recap` | earns it | Same shape as the weekly: five tools, so it takes the default step budget (`2 * (5 + 1)` already exceeds it). |
 | `profile_voice` | earns it | Once a week, four reads, genuinely synthetic. |
@@ -518,10 +511,8 @@ Three-way, and **proposed, not ruled** — the reasoning is here so the call can
 
 **Tool shortlist** — flagged rather than ruled, since only a handful are worth acting on:
 
-- `CardIdentityTool` returns one bound read with nothing for the model to decide, so
-  `CardFlavorNarrator` hands the payload straight to the prompt and skips the tool round trip.
 - `PlanContextTool` is the one plan read bound to a *span* rather than a row, so a narrator with no
-  `PlannedSession` in hand can still say what was prescribed. The three per-run narrators bind it to
+  `PlannedSession` in hand can still say what was prescribed. The two per-run narrators bind it to
   a single day, the date of the run they are describing; the weekly and monthly recaps bind it to
   their own window.
 - `PlanAdherenceTool` is its aggregate counterpart, and the split is about payload shape rather
@@ -536,10 +527,18 @@ Three-way, and **proposed, not ruled** — the reasoning is here so the call can
 **Cost ranking**, order only, from a structural proxy (tools × step budget × output cap × calls per
 active user per week). It ranks surfaces against each other; it is not a dollar figure:
 
-`post_run_speech` › `briefing_mascot_voice` › run Q&A › `card_flavor` ›
+`post_run_speech` › `briefing_mascot_voice` › run Q&A ›
 `profile_voice` › `trend_read` › `weekly_recap` › `monthly_recap`
 
 ## Retired surfaces
+
+**`card_flavor`** (cut 2026-12-14, [[the-card-has-no-narrated-flavor]]). The card's one-line
+flavor was requested on every ingest, but once the share one-liner and the share-sheet caption moved
+to the post-run speech headline, nothing displayed it. The enum case, `CardFlavorNarrator`,
+`AnalyzeCardFlavorJob`, its `CardIdentityTool`, the authorizer, eligibility, age-gate, early-pass,
+self-heal and rule-based arms, the routing key, the demo fill and every request site (ingest, a
+make-up, the return job and the early-pass settle) are all gone. A migration deleted the stored
+rows and the `narration` flags on them; `ai_token_usages` keeps their cost history.
 
 **`run_insight`** (merged into `post_run_speech` 2026-11-09, #2428). The run page drew two
 narrations blind to each other: a thin story and 1-3 independent claims. `PostRunSpeechNarrator`

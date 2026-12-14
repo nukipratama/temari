@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Gamification\DetectActivityMilestonesAction;
 use App\Events\ActivityIngested;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
+use App\Jobs\AI\AnalyzeActivityJob;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\RunCard;
@@ -79,7 +79,7 @@ it('queues no AI job from inside the ingest transaction', function (): void {
     // can still exist here — SettleEarlyNarrationAction runs post-commit too,
     // rolls this run's week forward, and this single-run user's backlog is
     // trivially empty.
-    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
+    Bus::assertNotDispatched(AnalyzeActivityJob::class);
     expect(Analysis::query()->whereNotIn('analysis_type', [AnalysisType::TrendRead, AnalysisType::WeeklyRecap])->count())->toBe(0);
 });
 
