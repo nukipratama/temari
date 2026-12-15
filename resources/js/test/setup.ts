@@ -6,12 +6,12 @@ import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 
 import { installOverlayHistory } from '@/hooks/useOverlayHistory';
 
-// jsdom ships no matchMedia, so default every query to "no match" — a plain
+// Replace jsdom's matchMedia so every query defaults to "no match" — a plain
 // desktop browser tab. Reduced motion is the exception: under it the count-up
 // tween snaps to its target, which keeps time-based assertions deterministic and
 // stops a frame firing after a test file's jsdom env is torn down. Tests that
 // care override it per-file.
-if (typeof window !== 'undefined' && !window.matchMedia) {
+if (typeof window !== 'undefined') {
     window.matchMedia = ((query: string) => ({
         matches: query.includes('prefers-reduced-motion'),
         media: query,
