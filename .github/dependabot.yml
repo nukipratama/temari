@@ -1,35 +1,23 @@
 version: 2
+multi-ecosystem-groups:
+  weekly-deps:
+    schedule:
+      interval: weekly
 updates:
   - package-ecosystem: github-actions
     directories:
       - /
       - /.github/actions/*
-    schedule:
-      interval: weekly
-    groups:
-      actions-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-deps
   - package-ecosystem: composer
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      composer-static-analysis:
-        patterns:
-          - larastan/*
-          - phpstan/*
-          - rector/*
-          - driftingly/rector-laravel
-        update-types: [minor, patch]
-      composer-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-deps
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      npm-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-deps
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
@@ -39,11 +27,8 @@ updates:
     directories:
       - /
       - /docker/mysql
-    schedule:
-      interval: weekly
-    groups:
-      docker-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-deps
     ignore:
       - dependency-name: mysql
         versions: [">= 10"]
@@ -51,11 +36,8 @@ updates:
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      docker-compose-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-deps
     ignore:
       - dependency-name: mysql
         versions: [">= 10"]
