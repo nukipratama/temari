@@ -14,6 +14,13 @@ updates:
     schedule:
       interval: weekly
     groups:
+      composer-static-analysis:
+        patterns:
+          - larastan/*
+          - phpstan/*
+          - rector/*
+          - driftingly/rector-laravel
+        update-types: [minor, patch]
       composer-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: npm
