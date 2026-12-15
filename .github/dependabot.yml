@@ -34,6 +34,10 @@ updates:
         versions: [">= 10"]
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+      - dependency-name: dunglas/frankenphp
+        update-types: ["version-update:semver-major"]
+      - dependency-name: composer
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
     patterns: ["*"]
@@ -42,3 +46,5 @@ updates:
       - dependency-name: mysql
         versions: [">= 10"]
       - dependency-name: temari/mysql
+      - dependency-name: redis
+        update-types: ["version-update:semver-major"]
