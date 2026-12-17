@@ -750,6 +750,29 @@ it('starts a return when one strong week follows a long low stretch', function (
         ->and($season->anchor_weekly_volume_km)->toBeGreaterThan(6.95);
 });
 
+it('keeps the level the week opened at when the anchor moves twice in it', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user);
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    $season->refresh()->update(['anchor_weekly_volume_km' => 10.0]);
+
+    $service->ensureCurrent($user, Carbon::today());
+
+    expect($season->refresh()->anchor_moved_on?->toDateString())->toBe('2026-09-21')
+        ->and($season->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($season->anchor_moved_from_km)->toBe(30.0);
+});
+
+it('reads where a return stands, skipping the steps a race season\'s volume floor already covers', function (?float $floorKm, ?float $nextKm, int $inSteps): void {
+    $season = Season::factory()->make(['anchor_weekly_volume_km' => 9.9, 'volume_floor_km' => $floorKm, 'return_level_km' => 30.0, 'return_break_weeks' => 10, 'return_step' => 0]);
+
+    expect(SeasonService::returnProgress($season))->toBe(['step' => 1, 'steps' => 4, 'step_weeks' => 3, 'next_km' => $nextKm, 'next_in_steps' => $inSteps])
+        ->and(SeasonService::returnProgress(Season::factory()->make()))->toBeNull();
+})->with(['next step' => [null, 15.0, 1], 'floor over two steps' => [22.0, 25.5, 3], 'floor over the old level' => [31.0, null, 1]]);
+
 it('climbs a step only once the step has run its weeks and the athlete followed the last one', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();

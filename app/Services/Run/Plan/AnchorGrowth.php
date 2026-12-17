@@ -25,7 +25,7 @@ use Illuminate\Support\Collection;
  */
 final readonly class AnchorGrowth
 {
-    private const int STEADY_WEEKS = 3;
+    public const int STEADY_WEEKS = 3;
 
     /** The share of a week's prescribed distance that still counts as running it. */
     private const float STEADY_SHARE = 0.90;
@@ -45,7 +45,7 @@ final readonly class AnchorGrowth
     /** The weekly km the season should now be anchored at, or null when it stays where it is. */
     public function levelKm(User $user, Season $season, Carbon $today): ?float
     {
-        $currentKm = max((float) $season->anchor_weekly_volume_km, (float) $season->volume_floor_km);
+        $currentKm = $season->levelKm();
         if ($currentKm <= 0.0 || $season->increases_held || $season->return_level_km !== null) {
             return null;
         }

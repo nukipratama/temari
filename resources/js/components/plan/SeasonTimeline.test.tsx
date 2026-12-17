@@ -121,6 +121,7 @@ const DETAIL: Record<string, PlanWeek> = {
     },
 };
 
+const WEEK_SIZE = { line: 'a steady week.', facts: [] };
 const FOCUS = { headline: 'Holding the line.', detail: 'Volume stays put.' };
 
 function renderTimeline(
@@ -132,6 +133,7 @@ function renderTimeline(
             detailByWeekStart={DETAIL}
             today="2026-06-17"
             weekFocus={FOCUS}
+            weekSize={WEEK_SIZE}
             onMove={vi.fn()}
             onSkip={vi.fn()}
             onUnskip={vi.fn()}
@@ -176,6 +178,7 @@ describe('SeasonTimeline', () => {
         expect(shownWeek()).toHaveAccessibleName('week 3');
         expect(selectedTab()).toHaveAccessibleName(/today/);
         expect(screen.getByText('Holding the line.')).toBeInTheDocument();
+        expect(screen.getByText(WEEK_SIZE.line)).toBeInTheDocument();
         expect(
             within(
                 screen.getByRole('list', { name: 'season weeks' }),
@@ -198,6 +201,7 @@ describe('SeasonTimeline', () => {
         expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, tempo');
         expect(screen.getByRole('tabpanel')).toHaveTextContent('tempo');
         expect(screen.queryByText('Holding the line.')).not.toBeInTheDocument();
+        expect(screen.queryByText(WEEK_SIZE.line)).not.toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     });
 

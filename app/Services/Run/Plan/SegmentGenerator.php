@@ -135,11 +135,11 @@ final class SegmentGenerator
         return round(min($longRunProgressionCapKm, match ($sessionType) {
             SessionType::Long => max(
                 min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $cap->longKm, $longRunProgressionCapKm * PhaseSchedule::longRunCapShare($phase)),
-                self::easyFloorKm($easyFloorKm) * self::LONG_RUN_FLOOR_RATIO,
+                self::floorKmFor(SessionType::Long, $easyFloorKm),
             ),
             SessionType::Tempo => max($effectiveLong * self::MEDIUM_FRACTION_OF_LONG, $sessionKm),
             SessionType::Interval => max($effectiveLong * self::SHORT_FRACTION_OF_LONG, $sessionKm),
-            SessionType::Easy => max($effectiveLong * self::easyShareOfLong($easyDays), self::easyFloorKm($easyFloorKm)),
+            SessionType::Easy => max($effectiveLong * self::easyShareOfLong($easyDays), self::floorKmFor(SessionType::Easy, $easyFloorKm)),
         }), 1);
     }
 
@@ -147,6 +147,16 @@ final class SegmentGenerator
     public static function easyFloorKm(?float $easyFloorKm): float
     {
         return ceil(round(($easyFloorKm ?? 0.0) * 10, 6)) / 10;
+    }
+
+    /** The shortest an Easy or Long day gets, from {@see TrainingBaseline}'s `easy_floor_km`. Zero for any other day. */
+    public static function floorKmFor(SessionType $sessionType, ?float $easyFloorKm): float
+    {
+        return match ($sessionType) {
+            SessionType::Easy => self::easyFloorKm($easyFloorKm),
+            SessionType::Long => self::easyFloorKm($easyFloorKm) * self::LONG_RUN_FLOOR_RATIO,
+            default => 0.0,
+        };
     }
 
     /**
@@ -174,7 +184,7 @@ final class SegmentGenerator
     /** The long-run cap, raised to the long run's own floor where that is higher; only the progression cap bounds the floor. */
     public static function longRunCeilingKm(float|LongRunCap $longRunCapKm, ?float $easyFloorKm): float
     {
-        return max(LongRunCap::from($longRunCapKm)->longKm, self::easyFloorKm($easyFloorKm) * self::LONG_RUN_FLOOR_RATIO);
+        return max(LongRunCap::from($longRunCapKm)->longKm, self::floorKmFor(SessionType::Long, $easyFloorKm));
     }
 
     /** The one even share of the long run each of a week's `$easyDays` Easy days gets, so the week sums as the graded split did. */

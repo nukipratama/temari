@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Metrics\RestDayEasePace;
 use App\Services\Run\Plan\CurrentWeekPlanBuilder;
+use App\Services\Run\Plan\WeekSizeExplainer;
 use App\Services\Run\Story\BriefingComposer;
 use App\Services\Run\Story\BriefingResult;
 use App\Services\Run\Story\PastYouTrendBuilder;
@@ -37,6 +38,7 @@ class DashboardController extends Controller
         CurrentWeekPlanBuilder $weekPlanBuilder,
         ResolveTrailingWeeksAction $trailingWeeks,
         RestDayEasePace $restDayEasePace,
+        WeekSizeExplainer $weekSize,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -62,6 +64,7 @@ class DashboardController extends Controller
             'hasRuns' => fn (): bool => ActivityDetail::query()->forUser($user->id)->exists(),
             'pastYouTrend' => fn (): array => $pastYouTrend->payload($user, $today),
             'weekPlan' => fn (): ?array => $weekPlanBuilder->forUser($user, $today),
+            'weekSize' => fn (): ?array => $weekSize->changeFor($user, $today),
             'intervalsIcu' => function () use ($user, $today): ?string {
                 $connection = $user->intervalsIcuConnection;
 

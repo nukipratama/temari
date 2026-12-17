@@ -59,6 +59,7 @@ class PlanController extends Controller
             'seasonAdherencePct' => fn (): ?int => $plan->seasonAdherencePct($user, $today),
             'adaptation' => fn (): ?array => $plan->adaptation($user, $today),
             'nextWeek' => fn (): ?array => $plan->nextWeek($user, $today),
+            'weekSize' => fn (): ?array => $plan->weekSize($user, $today),
             'disclaimerLine' => TrainingDisclaimer::SHORT,
             'regenerateCooldownSeconds' => fn (): ?int => $plan->regenerateCooldownSeconds($user),
         ]);

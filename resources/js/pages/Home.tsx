@@ -6,6 +6,7 @@ import type {
     RestDayEasePace,
     WeekPlan,
     WeeklySnapshot,
+    WeekSize,
 } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
@@ -36,6 +37,7 @@ interface HomeProps {
     hasRuns: boolean;
     pastYouTrend?: PastYouTrend | null;
     weekPlan?: WeekPlan | null;
+    weekSize?: WeekSize | null;
     /** Only shipped, deferred, on a planned rest day. */
     restDayEasePace?: RestDayEasePace | null;
     pendingRaceOutcome?: PendingRaceOutcome | null;
@@ -55,6 +57,7 @@ export default function Home({
     hasRuns,
     pastYouTrend = null,
     weekPlan = null,
+    weekSize = null,
     restDayEasePace = null,
     pendingRaceOutcome = null,
     pendingTimeTrial = null,
@@ -101,6 +104,7 @@ export default function Home({
                             <WeekPlanWidget
                                 weekPlan={weekPlan}
                                 snapshot={snapshot}
+                                weekSize={weekSize}
                             />
                         ) : (
                             <NoPlanCard snapshot={snapshot} />

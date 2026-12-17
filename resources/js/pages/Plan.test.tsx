@@ -532,6 +532,7 @@ describe('Plan', () => {
                 'seasonSummary',
                 'seasonAdherencePct',
                 'adaptation',
+                'weekSize',
                 'flash',
             ]);
         });

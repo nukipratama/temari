@@ -209,6 +209,7 @@ it('still returns every dashboard prop on a full page load', function (): void {
             ->where('hasRuns', true)
             ->has('pastYouTrend')
             ->has('weekPlan')
+            ->where('weekSize', null)
             ->missing('load'));
 });
 

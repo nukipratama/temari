@@ -3,12 +3,14 @@ title: Dashboard
 description: The home page — today's session and the voice on it, this week's plan widget carrying the week's own numbers, then the Past You verdict and its evidence
 tags: [feature, dashboard]
 status: living
-reviewed: 2026-10-09
+reviewed: 2026-12-17
 code_refs:
   - resources/js/pages/Home.tsx
   - app/Http/Controllers/DashboardController.php
   - resources/js/components/home/WeekPlanWidget.tsx
   - app/Services/Run/Plan/CurrentWeekPlanBuilder.php
+  - app/Services/Run/Plan/WeekSizeExplainer.php
+  - resources/js/components/plan/WeekSizeLine.tsx
   - resources/js/components/home/VerdictHero.tsx
   - resources/js/components/home/EvidenceList.tsx
   - resources/js/components/home/NoVerdictPanel.tsx
@@ -43,6 +45,8 @@ The app's home (`/`), ported to the frozen prototype's `TodayScreen`. Three sect
 Both halves of the ring count **training days only, against the non-rest rows this week actually holds** (`sessions_this_week`), not the baseline's weekly target — a rest day always scores `Done`, so counting it would credit a day off, and a plan created mid-week holds fewer rows than the target it was sized from. Today is credited as soon as a qualifying run syncs rather than at the next morning's compliance pass. Both rules are [today-credits-when-earned](docs/decisions/today-credits-when-earned.md).
 
 `snapshot` is **the current week's row or null**, never the newest one behind it: the card reads it as this week's actual against `planned_km_this_week`, and an athlete whose open week has no snapshot yet (a fresh signup mid-backfill) would otherwise be shown a previous week's distance as their own week's total.
+
+In a week when something changed (a recovery week, the first taper week, a new comeback step, or the level moving), the card also says why the week is this size under its km figure, with the numbers one tap away ([WeekSizeLine](resources/js/components/plan/WeekSizeLine.tsx), the `weekSize` prop from `WeekSizeExplainer::changeFor()`). Any other week ships it null. See [[the-plan-explains-its-size-in-fixed-wording]].
 
 When `weekPlan` is null the slot draws [NoPlanCard](resources/js/components/home/NoPlanCard.tsx), the prototype's `planState: 'empty'` branch: Temari's 40px gutter tag, "No plan yet." and a link into Plan. The shipped page used to render nothing here at all. It carries the week's km and TRIMP on a strip under the rule, since the plan card that normally states them is not drawn: an athlete without a plan still ran this week, and the numbers used to live in the disclosure that is now gone.
 
