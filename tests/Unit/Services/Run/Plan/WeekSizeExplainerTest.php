@@ -321,3 +321,52 @@ it('explains nothing for a week with no session, and hands Home only a week that
     $season->update(['anchor_moved_from_km' => 20.0, 'anchor_moved_on' => WEEK_SIZE_MONDAY]);
     expect(nonNull($explainer->changeFor($user, Carbon::today()))['reason'])->toBe('raised');
 });
+
+it('gives the week\'s step in volume with its reason, for a level that moved or a comeback step', function (array $season, string $line, string $why): void {
+    $stepped = weekSizeSeason(['anchor_moved_on' => WEEK_SIZE_MONDAY, ...$season], longestKm: 14.0);
+    weekSizeWeek($stepped, PlanPhase::Build);
+
+    expect(app(WeekSizeExplainer::class)->stepFor($stepped->user, Carbon::today()))->toBe(['line' => $line, 'why' => $why]);
+})->with([
+    'up' => [
+        ['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 20.0],
+        'your plan moved up this week, from 20 to 24 km.',
+        'your recent weeks hold it. keep the easy runs easy.',
+    ],
+    'down' => [
+        ['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 33.0],
+        'your plan moved down this week, from 33 to 24 km.',
+        "you've run less than planned lately, so it builds again from where you are.",
+    ],
+    'comeback step' => [
+        ['anchor_weekly_volume_km' => 20.0, 'anchor_moved_from_km' => 13.2, 'return_level_km' => 40.0, 'return_break_weeks' => 12, 'return_step' => 1, 'return_step_started_at' => WEEK_SIZE_MONDAY],
+        'coming back from a break: step 2 of 4.',
+        'your plan moves from 13.2 to 20 km a week. next is 28 km, after 3 weeks, if you run at least 75% of the plan.',
+    ],
+]);
+
+it('gives a drop in a recovery week as a step, and says the week is one', function (): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 33.0, 'anchor_moved_on' => WEEK_SIZE_MONDAY]);
+    weekSizeWeek($season, PlanPhase::Deload, 0.65);
+
+    expect(app(WeekSizeExplainer::class)->stepFor($season->user, Carbon::today()))->toBe([
+        'line' => 'your plan moved down this week, from 33 to 24 km.',
+        'why' => "you've run less than planned lately, so it builds again from where you are. this one is a recovery week too.",
+    ])->and(weekSizeOf($season)['reason'])->toBe(WeekSizeReason::Recovery->value);
+});
+
+it('gives no step in a week whose volume the athlete sees no move in', function (array $season, PlanPhase $phase, float $longestKm): void {
+    $level = weekSizeSeason(['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 20.0, 'anchor_moved_on' => WEEK_SIZE_MONDAY, ...$season], $longestKm);
+    weekSizeWeek($level, $phase, $phase === PlanPhase::Deload ? 0.65 : 1.0);
+
+    expect(app(WeekSizeExplainer::class)->stepFor($level->user, Carbon::today()))->toBeNull();
+})->with([
+    'the level held' => [['anchor_moved_on' => '2026-09-14'], PlanPhase::Build, 14.0],
+    'a level raised in a recovery week' => [[], PlanPhase::Deload, 14.0],
+    'the runs sit on their minimum' => [['anchor_weekly_volume_km' => 8.0, 'anchor_moved_from_km' => 7.0], PlanPhase::Build, 5.6],
+    'short recent runs keep it small' => [['anchor_weekly_volume_km' => 40.0], PlanPhase::Build, 5.0],
+    'a comeback step the level already held' => [['anchor_moved_from_km' => 24.0, 'return_level_km' => 40.0, 'return_break_weeks' => 12, 'return_step' => 1, 'return_step_started_at' => WEEK_SIZE_MONDAY], PlanPhase::Build, 14.0],
+    'a comeback between steps' => [['return_level_km' => 40.0, 'return_break_weeks' => 12, 'return_step' => 1, 'return_step_started_at' => '2026-09-14'], PlanPhase::Build, 14.0],
+    'the season opened this week' => [['starts_at' => WEEK_SIZE_MONDAY], PlanPhase::Build, 14.0],
+    'a volume floor filled in late' => [['anchor_weekly_volume_km' => 20.0, 'volume_floor_km' => 24.0], PlanPhase::Build, 14.0],
+]);

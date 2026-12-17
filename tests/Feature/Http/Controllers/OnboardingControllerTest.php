@@ -158,7 +158,6 @@ it('creates a training_preferences row when the preferences step is filled in', 
         ->post('/onboarding', [
             'experience_level' => 'new_to_running',
             'sessions_per_week' => 3,
-            'goal_type' => 'consistent',
             'run_days' => [1, 3, 5],
             'long_run_day' => 5,
         ])
@@ -167,6 +166,31 @@ it('creates a training_preferences row when the preferences step is filled in', 
     $preference = nonNull(TrainingPreference::query()->where('user_id', $user->id)->first());
     expect($preference->sessions_per_week)->toBe(3)
         ->and($preference->run_days)->toBe([1, 3, 5])
+        ->and($user->refresh()->onboarded_at)->not->toBeNull();
+});
+
+it('ignores the removed goal type from a wizard opened before the deploy', function (string $goalType): void {
+    $user = User::factory()->needsOnboarding()->create();
+
+    $this->actingAs($user)
+        ->post('/onboarding', ['sessions_per_week' => 3, 'goal_type' => $goalType])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('dashboard'));
+
+    $preference = nonNull(TrainingPreference::query()->where('user_id', $user->id)->first());
+    expect($preference->sessions_per_week)->toBe(3)
+        ->and($user->refresh()->onboarded_at)->not->toBeNull();
+})->with(['an old option' => 'race', 'an unknown value' => 'glory']);
+
+it('saves no preferences when the removed goal type was the only answer', function (): void {
+    $user = User::factory()->needsOnboarding()->create();
+
+    $this->actingAs($user)
+        ->post('/onboarding', ['goal_type' => 'base'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('dashboard'));
+
+    expect(TrainingPreference::query()->where('user_id', $user->id)->exists())->toBeFalse()
         ->and($user->refresh()->onboarded_at)->not->toBeNull();
 });
 

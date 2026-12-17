@@ -41,7 +41,7 @@ class SettingsController extends Controller
     }
 
     /**
-     * @return array{experience_level: string|null, sessions_per_week: int|null, goal_type: string|null, run_days: list<int>|null, long_run_day: int|null}
+     * @return array{experience_level: string|null, sessions_per_week: int|null, run_days: list<int>|null, long_run_day: int|null}
      */
     private function resolveTrainingPreferences(User $user, ResolveTrainingPreferenceAction $trainingPreference): array
     {
@@ -50,7 +50,6 @@ class SettingsController extends Controller
         return [
             'experience_level' => $preference?->experience_level?->value,
             'sessions_per_week' => $preference?->sessions_per_week,
-            'goal_type' => $preference?->goal_type?->value,
             'run_days' => $preference?->run_days,
             'long_run_day' => $preference?->long_run_day,
         ];

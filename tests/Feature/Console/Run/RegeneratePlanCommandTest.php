@@ -3,14 +3,20 @@
 declare(strict_types=1);
 
 use App\Actions\Run\Plan\ResolveTrainingPreferenceAction;
+use App\Models\Activity;
+use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\TrainingPreference;
 use Illuminate\Support\Facades\Queue;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use App\Models\RaceGoal;
+use App\Models\Season;
+use App\Models\WeeklySnapshot;
+use App\Notifications\PlanWeekNotification;
 use App\Services\Run\Plan\PlanRegenerateCooldown;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
@@ -101,4 +107,38 @@ it('starts the manual regenerate cooldown only for recently active athletes', fu
     $cooldown = new PlanRegenerateCooldown();
     expect($cooldown->remaining($active))->not->toBeNull()
         ->and($cooldown->remaining($dormant))->toBeNull();
+});
+
+function athleteFallenUnderTheirLevel(bool $demo = false): User
+{
+    $user = $demo ? User::factory()->demo()->create() : User::factory()->create();
+    foreach (range(1, 12) as $i) {
+        $sunday = Carbon::parse('2026-09-21')->subWeeks($i)->addDays(6);
+        WeeklySnapshot::factory()->for($user)->create(['week_ending' => $sunday->toDateString(), 'distance_km' => 20.0, 'runs' => 4]);
+        ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+            'distance' => 10_000,
+            'moving_time' => 3_600,
+            'elapsed_time' => 3_600,
+            'start_date_local' => $sunday->copy()->setTime(7, 0),
+        ]);
+    }
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-03', 'ends_at' => '2026-10-25', 'anchor_weekly_volume_km' => 30.0]);
+
+    return $user;
+}
+
+it('tells an athlete once when the Monday rebuild moves their level, however often it runs again', function (): void {
+    Notification::fake();
+    Carbon::setTestNow('2026-09-21 00:26:00');
+    $user = athleteFallenUnderTheirLevel();
+    $demo = athleteFallenUnderTheirLevel(demo: true);
+
+    $this->artisan('plan:regenerate')->assertSuccessful();
+    $this->artisan('plan:regenerate')->assertSuccessful();
+
+    expect(Season::query()->where('user_id', $user->id)->sole()->anchor_weekly_volume_km)->toBe(20.0);
+    Notification::assertSentToTimes($user, PlanWeekNotification::class, 1);
+    Notification::assertNotSentTo($demo, PlanWeekNotification::class);
+    expect(new PlanWeekNotification('2026-09-21')->toInbox($user)->title)->toBe('Your plan moved down this week, from 30 to 20 km');
+    Carbon::setTestNow();
 });

@@ -9,8 +9,8 @@ const STEPS: ReadonlyArray<{ key: OnboardingStep; label: string }> = [
     { key: 'nudge', label: 'nudges' },
 ];
 
-/** Number of preferences sub-questions (experience, sessions, goal, days). */
-const PREFERENCES_SUB_STEPS = 4;
+/** Number of preferences sub-questions (experience, sessions, days). */
+const PREFERENCES_SUB_STEPS = 3;
 
 function circleTone(index: number, currentIndex: number): string {
     if (index < currentIndex) {
@@ -25,7 +25,7 @@ function circleTone(index: number, currentIndex: number): string {
 /**
  * The four-step overview (Welcome / Training / Race Goal / Nudges) that stays
  * mounted across the whole wizard, plus a row of sub-dots under Training
- * tracking progress through its four preference questions.
+ * tracking progress through its three preference questions.
  */
 export default function StepProgress({
     step,

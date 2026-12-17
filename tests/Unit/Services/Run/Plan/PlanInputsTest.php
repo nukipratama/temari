@@ -7,6 +7,7 @@ use App\Enums\FallOffTilt;
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Services\Run\Plan\IntensityPrescription;
 use App\Services\Run\Plan\Periodizer;
@@ -266,7 +267,7 @@ it('does not treat missing effort evidence on a completed quality slot as measur
     ]);
     $rows = app(Periodizer::class)->rowsFor($inputs);
     expect($rows['2026-09-24']['prescribed_hard_minutes'])->toBe(0)
-        ->and($rows['2026-09-24']['prescription_reason'])->toContain('unmeasured hard minutes');
+        ->and($rows['2026-09-24']['prescription_reason'])->toBe(PrescriptionReason::UnmeasuredHardRun);
 });
 
 it('includes measured hard minutes even when only one completed hard day exists', function (): void {
@@ -343,7 +344,7 @@ it('distinguishes credible easy race execution from unknown completed race effor
     $row = app(Periodizer::class)->rowsFor($inputs)['2026-09-24'];
     expect($row['prescribed_hard_minutes'] === 0)->toBe($withheld);
     if ($withheld) {
-        expect($row['prescription_reason'])->toContain('unmeasured hard minutes');
+        expect($row['prescription_reason'])->toBe(PrescriptionReason::UnmeasuredHardRun);
     }
 })->with(['credible easy' => [0.0, false], 'unknown completed race' => [null, true]]);
 
@@ -489,7 +490,7 @@ it('withholds the budget note, and so the bring-back, from a session the hard-da
     $unlocked = app(Periodizer::class)->rowsFor($base);
     $locked = app(Periodizer::class)->rowsFor(planInputsWith($base, ['lockedHardCapMinutes' => 10]));
 
-    expect($unlocked['2026-10-08']['prescription_reason'])->toBe('easy to preserve recovery between hard days')
+    expect($unlocked['2026-10-08']['prescription_reason'])->toBe(PrescriptionReason::HardDaySpacing)
         ->and($locked['2026-10-08']['prescribed_hard_minutes'])->toBe(0)
         ->and($locked['2026-10-08']['prescription_budget'] ?? null)->toBeNull();
 });
@@ -502,7 +503,7 @@ it('withholds the budget note, and so the bring-back, from a session whose full 
     $unlocked = app(Periodizer::class)->rowsFor($base);
     $locked = app(Periodizer::class)->rowsFor(planInputsWith($base, ['lockedHardCapMinutes' => 0]));
 
-    expect($unlocked['2026-09-10']['prescription_reason'])->toBe('easy because the outing cannot safely fit the minimum quality structure')
+    expect($unlocked['2026-09-10']['prescription_reason'])->toBe(PrescriptionReason::DayTooShort)
         ->and($locked['2026-09-10']['prescribed_hard_minutes'])->toBe(0)
         ->and($locked['2026-09-10']['prescription_budget'] ?? null)->toBeNull();
 });

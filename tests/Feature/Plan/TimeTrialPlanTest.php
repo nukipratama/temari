@@ -6,6 +6,7 @@ use App\Enums\AdaptationReason;
 use App\Enums\FallOffTilt;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
@@ -80,15 +81,15 @@ function baselineTrialInputs(string $today = '2026-10-05', int $qualityDelta = 0
     ]);
 }
 
-/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
+/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
 function trialPlan(PlanInputs $inputs): array
 {
     return app(Periodizer::class)->rowsFor($inputs);
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
- * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
  */
 function trialRows(array $rows): array
 {
@@ -96,7 +97,7 @@ function trialRows(array $rows): array
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return list<string>
  */
 function trialWeeksOf(array $rows): array
@@ -110,7 +111,7 @@ function trialWeeksOf(array $rows): array
 /**
  * Hard days per week: quality sessions with work, and a hard long run.
  *
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return array<string, int>
  */
 function hardDaysByWeek(array $rows): array
@@ -212,7 +213,7 @@ it('puts a 5K baseline trial with no aim in a two-run week with no quality slot 
         ->and($date)->toBe(array_find_key($week, static fn (array $row): bool => $row['session_type'] === SessionType::Easy))
         ->and($rows[$date]['session_type'])->toBe(SessionType::Interval)
         ->and($rows[$date]['prescribed_pace_sec_per_km'])->toBeNull()
-        ->and($rows[$date]['prescription_reason'])->toBe('a time trial in place of an easy run')
+        ->and($rows[$date]['prescription_reason'])->toBe(PrescriptionReason::TrialForEasyRun)
         ->and($rows[$date]['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
         ->and(array_column(array_filter($rows, static fn (string $day): bool => $day >= '2026-10-12' && $day <= '2026-10-18', ARRAY_FILTER_USE_KEY), 'session_type'))
         ->toContain(SessionType::Long)
@@ -242,7 +243,7 @@ it('gives a two-run athlete with a Saturday long run and a Sunday easy run a 5K 
 
     expect(array_map(static fn (array $row): string => $row['session_type']->value, $week))->toBe(['2026-10-17' => 'interval', '2026-10-18' => 'easy'])
         ->and($week['2026-10-17']['prescription_race_context'])->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0, 'baseline' => 1])
-        ->and($week['2026-10-17']['prescription_reason'])->toBe('a time trial in place of the long run');
+        ->and($week['2026-10-17']['prescription_reason'])->toBe(PrescriptionReason::TrialForLongRun);
 });
 
 it('keeps an easy-run trial off the day after last week\'s long run once that run is done', function (): void {

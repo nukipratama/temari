@@ -30,7 +30,6 @@ import {
     judgedDayResult,
     paceEaseDelta,
     planEditLanded,
-    prescriptionWhy,
     sessionHint,
     sessionLabel,
     sessionShape,
@@ -142,7 +141,7 @@ function TodayPrescription({
     const shape = judged === null ? sessionShape(day.segments) : null;
     const purpose = judged === null ? day.purpose : null;
     const hint = judged === null ? sessionHint(day) : null;
-    const doseWhy = judged === null ? prescriptionWhy(day) : null;
+    const doseWhy = judged === null ? day.prescription_why : null;
     const sync = day.session_type === 'rest' ? null : intervalsIcu;
     const syncReason = sync === null ? null : intervalsIcuReason(sync);
 

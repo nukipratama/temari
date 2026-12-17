@@ -13,6 +13,7 @@ use App\Enums\SegmentKey;
 use App\Enums\SessionType;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
@@ -302,7 +303,7 @@ final class PlanRenderer
             'phase' => $s->phase->value,
             'hard_minutes' => $s->prescribed_hard_minutes,
             'distance_km' => SegmentGenerator::segmentSumKm($originalSegments) ?? $askedKm,
-            'reason' => $s->prescription_reason,
+            'reason' => $s->prescription_reason?->value,
             'segments' => array_map(static fn (SessionSegment $segment): array => $segment->toArray(), $originalSegments),
         ], [
             'session_type' => ($shownClamp['session_type'] ?? $sessionType)->value,
@@ -310,7 +311,7 @@ final class PlanRenderer
             'segments' => array_map(static fn (SessionSegment $segment): array => $segment->toArray(), $shownClamp['segments'] ?? $segments),
             'paces' => $paces,
             'skipped' => $s->skipped,
-            'reason' => $shownClamp['note'] ?? ($effective->isEased() ? ReadinessClamp::noteFor($s->session_type, $effective->impliedCeiling(), $readinessReasons) : $s->prescription_reason),
+            'reason' => $shownClamp['note'] ?? ($effective->isEased() ? ReadinessClamp::noteFor($s->session_type, $effective->impliedCeiling(), $readinessReasons) : $s->prescription_reason?->value),
             'readiness_assessment' => $effective->isEased() ? $s->readiness_assessment : $currentReadinessAssessment,
         ]) : null;
         $easeAssessment = match (true) {
@@ -325,6 +326,15 @@ final class PlanRenderer
         $fastFinish = self::fastFinishOf($s, $sessionType);
         $raceLong = self::raceLongOf($s, $sessionType);
         $timeTrial = self::timeTrialOf($s, $sessionType);
+        $easedFrom = match (true) {
+            $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),
+            $headlinesAdvice && $advisoryClamp !== null => [
+                'session_type' => $s->session_type->value,
+                'distance_km' => $easedFromKm,
+                'voice' => $clampVoice ?? $advisoryClamp['note'],
+            ],
+            default => null,
+        };
 
         return [
             'id' => $s->id,
@@ -342,8 +352,8 @@ final class PlanRenderer
             'compliance_score' => $s->compliance_score,
             'prescribed_km' => $s->prescribed_km,
             'ran_anyway' => $ranAnyway ?? $s->ran_anyway,
-            'prescription_reason' => $s->prescription_reason,
-            'prescription_budget' => $s->prescription_budget,
+            'prescription_why' => $easedFrom === null ? self::prescriptionWhyOf($s, $segments) : null,
+            'budget_change' => self::budgetChangeOf($s, $segments),
             'fall_off_tilt' => $fallOffTilt?->value,
             'goal_pace' => $goalPace,
             'stepping_stone' => $steppingStone,
@@ -354,15 +364,7 @@ final class PlanRenderer
             'pacing' => self::pacingOf($s, $sessionType, $today, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
             'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial, $timeTrial !== null && TimeTrial::of($s)?->retry === true),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
-            'eased_from' => match (true) {
-                $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),
-                $headlinesAdvice && $advisoryClamp !== null => [
-                    'session_type' => $s->session_type->value,
-                    'distance_km' => $easedFromKm,
-                    'voice' => $clampVoice ?? $advisoryClamp['note'],
-                ],
-                default => null,
-            },
+            'eased_from' => $easedFrom,
             'pace_eased_from' => $effective->isPaceEased() ? [
                 'pace_sec_per_km' => $originalPaceSecPerKm,
                 'voice' => $status->isCredited() ? null : ReadinessClamp::paceEaseNote($readinessReasons),
@@ -383,8 +385,58 @@ final class PlanRenderer
             'flagged' => app(ResolveFlaggedSubjectsAction::class)(FeedbackSubject::PlanDay, $s->id),
             'override' => QualityOverride::forDay($s, $today, $status, ($activity['runs'] ?? []) !== [], $overrideWeek, $easeAssessment === null ? null : $shownClamp['note'] ?? null, $easeCeiling, $overrideTakenOn, $overrideRaceBlocker),
             'dropped_from' => QualityOverride::droppedFrom($s, $sessionType, $overrideWeek),
-            'hard_day_dropped' => in_array($s->prescription_reason, [Periodizer::HARD_DAYS_FULL_REASON, Periodizer::NO_FAST_FINISH_HARD_DAYS_REASON], true),
+            'hard_day_why' => $s->prescription_reason?->isHardDayCount() === true ? $s->prescription_reason->line() : null,
         ];
+    }
+
+    /**
+     * Why the plan chose the day's dose, while the segments shown still bear it out. A budget change says it in its own row.
+     *
+     * @param  list<SessionSegment>  $segments
+     */
+    private static function prescriptionWhyOf(PlannedSession $session, array $segments): ?string
+    {
+        $reason = $session->prescription_reason;
+
+        return $reason === null || $session->prescription_budget !== null || $reason->explainsWork() !== (self::hardMinutesShown($segments) !== null)
+            ? null
+            : $reason->line();
+    }
+
+    /**
+     * What the weekly hard-minute budget took off a day: the change row and its reason, or null when it left the day alone.
+     *
+     * @param  list<SessionSegment>  $segments
+     * @return array{label: string, from: string, to: string, why: string}|null
+     */
+    private static function budgetChangeOf(PlannedSession $session, array $segments): ?array
+    {
+        $budget = $session->prescription_budget;
+        if ($budget === null) {
+            return null;
+        }
+
+        $workMinutes = (int) round(self::hardMinutesShown($segments) ?? 0.0);
+        $change = match (true) {
+            $session->prescription_reason === PrescriptionReason::NoFastFinishBudget => ['label' => 'finish', 'from' => "{$budget['needed_minutes']} min", 'to' => 'easy'],
+            $session->prescription_reason === PrescriptionReason::BudgetSpent => ['label' => 'work', 'from' => "{$budget['needed_minutes']} hard min", 'to' => 'easy'],
+            $workMinutes > 0 => ['label' => 'work', 'from' => "{$budget['needed_minutes']} min", 'to' => "{$workMinutes} min"],
+            default => null,
+        };
+
+        return $change === null ? null : [...$change, 'why' => PrescriptionReason::budgetLine($session->prescription_reason, $budget)];
+    }
+
+    /**
+     * The minutes shown above Z2, null when the day holds no such work.
+     *
+     * @param  list<SessionSegment>  $segments
+     */
+    private static function hardMinutesShown(array $segments): ?float
+    {
+        $work = array_filter($segments, static fn (SessionSegment $segment): bool => $segment->zone > 'Z2');
+
+        return $work === [] ? null : array_sum(array_map(static fn (SessionSegment $segment): float => (float) $segment->minutes, $work));
     }
 
     /**

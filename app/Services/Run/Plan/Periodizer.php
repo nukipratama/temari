@@ -11,6 +11,7 @@ use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
 use App\Models\Feedback;
@@ -64,20 +65,6 @@ final readonly class Periodizer
      */
     public const int HORIZON_WEEKS = 12;
 
-    public const string BUDGET_SPENT_REASON = 'easy because the weekly hard-minute budget is spent';
-
-    private const string SESSION_TOO_LONG_REASON = 'easy because the outing cannot safely fit the minimum quality structure';
-
-    public const string NO_FAST_FINISH_REASON = 'no fast finish because the weekly hard-minute budget is spent';
-
-    public const string HARD_DAYS_FULL_REASON = 'easy because the weekly hard-day budget is already full';
-
-    public const string HARD_DAY_SPACING_REASON = 'easy to preserve recovery between hard days';
-
-    public const string NO_FAST_FINISH_HARD_DAYS_REASON = 'no fast finish because the week already has two hard days';
-
-    public const string NO_FAST_FINISH_SPACING_REASON = 'no fast finish to preserve recovery between hard days';
-
     /** The usual weekly ramp guideline, matching the long run's 1.1x progression cap. */
     private const float RESUME_WEEKLY_GROWTH = 1.10;
 
@@ -113,6 +100,7 @@ final readonly class Periodizer
             $baseline = $this->planChangeNotice->baseline($user, $today);
             $changed = $this->reconcileOrPersist($user, $today);
             $this->planChangeNotice->announce($user, $baseline, $today);
+            $this->planChangeNotice->announceWeek($user, $today, weekJustWritten: $baseline === null);
 
             return $changed;
         });
@@ -194,7 +182,7 @@ final readonly class Periodizer
      * {@see PlanInputs}.
      *
      * @param  int  $horizonWeeks  how many weeks from the current one to plan
-     * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+     * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
      */
     public function rowsFor(PlanInputs $inputs, int $horizonWeeks = self::HORIZON_WEEKS): array
     {
@@ -525,7 +513,7 @@ final readonly class Periodizer
     /**
      * The columns of a freshly planned day.
      *
-     * @param  array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}  $row
+     * @param  array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}  $row
      * @return array<string, mixed>
      */
     private static function sessionValues(PlanInputs $inputs, array $row): array
@@ -705,7 +693,7 @@ final readonly class Periodizer
     /**
      * @param array<string, array{phase: PlanPhase, session_type: SessionType, ...}> $rows
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, ...}> $priorRows
-     * @return array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+     * @return array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
      */
     private function withIntensityPrescriptions(array $rows, float $multiplier, PlanInputs $inputs, Carbon $weekStart, array $priorRows, ?GoalPaceWork $goalPace = null, ?TimeTrial $trial = null, ?int $buildQualityMinutes = null, ?int $peakGoalPaceMinutes = null, ?FastFinishLongRun $fastFinish = null, float $longestKm = 0.0): array
     {
@@ -753,11 +741,11 @@ final readonly class Periodizer
             if ($twoRunWeek) {
                 $prescription = $prescriptions[$date];
                 $prescriptions[$date] = $row['session_type'] === SessionType::Tempo
-                    ? new IntensityPrescription(min(10, $prescription->hardMinutes), $prescription->paceBand, $prescription->paceSecPerKm, 'modest quality for an established two-run week', $prescription->raceContext)
+                    ? new IntensityPrescription(min(10, $prescription->hardMinutes), $prescription->paceBand, $prescription->paceSecPerKm, PrescriptionReason::TwoRunWeek, $prescription->raceContext)
                     : new IntensityPrescription(0, null, null, null);
             }
             if ($inputs->recovery instanceof PostRaceRecovery && $inputs->recovery->excludesQualityOn($date) && ! $prescriptions[$date]->isEasy()) {
-                $prescriptions[$date] = new IntensityPrescription(0, null, null, 'easy while recovering from the race', $prescriptions[$date]->raceContext);
+                $prescriptions[$date] = new IntensityPrescription(0, null, null, PrescriptionReason::RaceRecovery, $prescriptions[$date]->raceContext);
             }
         }
 
@@ -798,8 +786,8 @@ final readonly class Periodizer
             }
             if ($candidate !== $full) {
                 $prescriptions[$date] = $candidate->isEasy()
-                    ? new IntensityPrescription(0, null, null, self::SESSION_TOO_LONG_REASON, $candidate->raceContext)
-                    : new IntensityPrescription($candidate->hardMinutes, $candidate->paceBand, $candidate->paceSecPerKm, 'bounded by the distance this day holds', $candidate->raceContext);
+                    ? new IntensityPrescription(0, null, null, PrescriptionReason::DayTooShort, $candidate->raceContext)
+                    : new IntensityPrescription($candidate->hardMinutes, $candidate->paceBand, $candidate->paceSecPerKm, PrescriptionReason::DayDistance, $candidate->raceContext);
             }
         }
 
@@ -823,7 +811,7 @@ final readonly class Periodizer
                 break;
             }
             if ($prescriptions[$date]->isEasy()) {
-                $prescriptions[$date] = new IntensityPrescription(0, null, null, self::BUDGET_SPENT_REASON, $prescriptions[$date]->raceContext);
+                $prescriptions[$date] = new IntensityPrescription(0, null, null, PrescriptionReason::BudgetSpent, $prescriptions[$date]->raceContext);
             }
 
             $hardCeiling = $unknownDemandingMinutes ? 0 : $this->hardCeiling($rows, $sized($prescriptions), $prescriptions, $inputs, $weekStart, $workloadSessions);
@@ -848,10 +836,10 @@ final readonly class Periodizer
                 $fullRows[$date] = [...$row, ...($fits($date, $full, $untrimmedKmByDate[$date]) ? $full : new IntensityPrescription(0, null, null, null))->toArray()];
             }
             if ($row['session_type'] === SessionType::Long && ! $prescription->isEasy() && ! $fits($date, $prescription, $kmByDate[$date])) {
-                $prescription = new IntensityPrescription(0, null, null, self::SESSION_TOO_LONG_REASON, $prescription->raceContext);
+                $prescription = new IntensityPrescription(0, null, null, PrescriptionReason::DayTooShort, $prescription->raceContext);
             }
             if ($prescription->isEasy() && $row['session_type']->isQuality() && $unknownDemandingMinutes) {
-                $prescription = new IntensityPrescription(0, null, null, 'easy because demanding work this week has unmeasured hard minutes', $prescription->raceContext);
+                $prescription = new IntensityPrescription(0, null, null, PrescriptionReason::UnmeasuredHardRun, $prescription->raceContext);
             }
             if ($prescription->isEasy() && in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)) {
                 $row['session_type'] = SessionType::Easy;
@@ -878,7 +866,7 @@ final readonly class Periodizer
                 $finishMinutes = $withFinish[$longDate]['prescribed_hard_minutes'];
                 $finishBudget = $this->hardBudget($withFinish, $kmByDate, $asPrescriptions, $inputs, $weekStart, $workloadSessions);
                 $fullRows[$longDate] = $withFinish[$longDate];
-                $rows[$longDate]['prescription_reason'] = self::NO_FAST_FINISH_REASON;
+                $rows[$longDate]['prescription_reason'] = PrescriptionReason::NoFastFinishBudget;
                 $rows[$longDate]['prescription_budget'] = $finishBudget === null ? null : self::budgetNote($finishBudget, $ceiling - $booked + $finishMinutes, $finishMinutes);
             }
         }
@@ -902,7 +890,7 @@ final readonly class Periodizer
 
         foreach ($capped as $date => &$row) {
             $row['hard_day_restorable'] = false;
-            if ($hardDayOverride !== null || ! in_array($row['prescription_reason'], [self::HARD_DAYS_FULL_REASON, self::NO_FAST_FINISH_HARD_DAYS_REASON], true)) {
+            if ($hardDayOverride !== null || $row['prescription_reason']?->isHardDayCount() !== true) {
                 continue;
             }
             $broughtBackWeek = self::capQualityAroundWeeklyHardDays($rows, $fixed, $weekStart, $date);
@@ -924,7 +912,7 @@ final readonly class Periodizer
             && $broughtBackWeek[$other]['prescribed_hard_minutes'] !== $row['prescribed_hard_minutes']);
     }
 
-    /** @param array{prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...} $row */
+    /** @param array{prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...} $row */
     private static function prescriptionOfRow(array $row): IntensityPrescription
     {
         return new IntensityPrescription($row['prescribed_hard_minutes'], $row['prescribed_pace_band'], $row['prescribed_pace_sec_per_km'], $row['prescription_reason'], $row['prescription_race_context']);
@@ -996,9 +984,9 @@ final readonly class Periodizer
     }
 
     /**
-     * @param array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}> $rows
+     * @param array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}> $rows
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool, ...}> $fixedSessions
-     * @return array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+     * @return array<string, array{phase: PlanPhase, session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
      */
     private static function capQualityAroundWeeklyHardDays(array $rows, array $fixedSessions, Carbon $weekStart, ?string $countExempt = null): array
     {
@@ -1039,7 +1027,7 @@ final readonly class Periodizer
                     'prescribed_hard_minutes' => 0,
                     'prescribed_pace_band' => null,
                     'prescribed_pace_sec_per_km' => null,
-                    'prescription_reason' => $tooCloseToHardDay ? self::HARD_DAY_SPACING_REASON : self::HARD_DAYS_FULL_REASON,
+                    'prescription_reason' => $tooCloseToHardDay ? PrescriptionReason::HardDaySpacing : PrescriptionReason::HardDaysFull,
                     'prescription_race_context' => null,
                     'prescription_budget' => null,
                 ];
@@ -1085,7 +1073,7 @@ final readonly class Periodizer
                 'prescribed_hard_minutes' => 0,
                 'prescribed_pace_band' => null,
                 'prescribed_pace_sec_per_km' => null,
-                'prescription_reason' => $tooCloseToHardDay ? self::HARD_DAY_SPACING_REASON : self::HARD_DAYS_FULL_REASON,
+                'prescription_reason' => $tooCloseToHardDay ? PrescriptionReason::HardDaySpacing : PrescriptionReason::HardDaysFull,
                 'prescription_race_context' => null,
                 'prescription_budget' => null,
             ];
@@ -1108,7 +1096,7 @@ final readonly class Periodizer
                 'prescribed_hard_minutes' => 0,
                 'prescribed_pace_band' => null,
                 'prescribed_pace_sec_per_km' => null,
-                'prescription_reason' => $tooCloseToHardDay ? self::NO_FAST_FINISH_SPACING_REASON : self::NO_FAST_FINISH_HARD_DAYS_REASON,
+                'prescription_reason' => $tooCloseToHardDay ? PrescriptionReason::NoFastFinishSpacing : PrescriptionReason::NoFastFinishHardDays,
                 'prescription_race_context' => null,
             ];
         }

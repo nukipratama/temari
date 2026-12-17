@@ -44,22 +44,17 @@ describe('Onboarding/PreferencesStep', () => {
         });
     });
 
-    it('dispatches the chosen goal type and a skip of that question', () => {
-        const dispatch = renderStep({ subIndex: 2 });
+    it('dispatches a skip of the sessions question', () => {
+        const dispatch = renderStep({ subIndex: 1 });
 
-        fireEvent.click(screen.getByRole('button', { name: 'build a base' }));
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
 
-        expect(dispatch).toHaveBeenCalledWith({
-            type: 'chooseGoalType',
-            value: 'base',
-        });
-        expect(dispatch).toHaveBeenCalledWith({ type: 'skipGoalQuestion' });
+        expect(dispatch).toHaveBeenCalledWith({ type: 'skipSessions' });
     });
 
     it('caps the run days at the sessions target and gates the long run', () => {
         const dispatch = renderStep({
-            subIndex: 3,
+            subIndex: 2,
             sessionsPerWeek: 2,
             runDays: [0, 2],
         });

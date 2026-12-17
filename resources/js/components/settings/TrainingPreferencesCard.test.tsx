@@ -11,7 +11,6 @@ import TrainingPreferencesCard, {
 const EMPTY_PAYLOAD: TrainingPreferencesPayload = {
     experience_level: null,
     sessions_per_week: null,
-    goal_type: null,
     run_days: null,
     long_run_day: null,
 };
@@ -19,7 +18,6 @@ const EMPTY_PAYLOAD: TrainingPreferencesPayload = {
 const SET_PAYLOAD: TrainingPreferencesPayload = {
     experience_level: 'experienced',
     sessions_per_week: 5,
-    goal_type: 'race',
     run_days: [0, 1, 3, 5, 6],
     long_run_day: 6,
 };
@@ -42,9 +40,7 @@ describe('TrainingPreferencesCard', () => {
             screen.getByRole('button', { name: 'experienced' }),
         ).toBeInTheDocument();
         expect(screen.getByRole('button', { name: '5x' })).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'chase a race time' }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Mon' })).toBeInTheDocument();
     });
 
     it('says the experience level only sets the first weeks', () => {
@@ -67,9 +63,6 @@ describe('TrainingPreferencesCard', () => {
             'aria-pressed',
             'true',
         );
-        expect(
-            screen.getByRole('button', { name: 'chase a race time' }),
-        ).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('caps day selection at the chosen session count', () => {
@@ -140,9 +133,7 @@ describe('TrainingPreferencesCard', () => {
             screen.getByRole('button', { name: /save changes/ }),
         ).toBeDisabled();
 
-        fireEvent.click(
-            screen.getByRole('button', { name: 'stay consistent' }),
-        );
+        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         expect(
             screen.getByRole('button', { name: /save changes/ }),
         ).toBeEnabled();
@@ -163,7 +154,7 @@ describe('TrainingPreferencesCard', () => {
         vi.mocked(router.patch).mockReset();
         render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'build a base' }));
+        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         fireEvent.click(screen.getByRole('button', { name: /save changes/ }));
 
         expect(
@@ -179,15 +170,14 @@ describe('TrainingPreferencesCard', () => {
         vi.mocked(router.patch).mockReset();
         render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'build a base' }));
+        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         await saveAndConfirm();
 
         expect(router.patch).toHaveBeenCalledWith(
             '/settings/training-preferences',
             {
-                experience_level: 'experienced',
+                experience_level: 'new_to_running',
                 sessions_per_week: 5,
-                goal_type: 'base',
                 run_days: [0, 1, 3, 5, 6],
                 long_run_day: 6,
             },
@@ -199,7 +189,7 @@ describe('TrainingPreferencesCard', () => {
         vi.mocked(router.patch).mockReset();
         render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'build a base' }));
+        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         await saveAndConfirm();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
 

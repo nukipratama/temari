@@ -25,7 +25,6 @@ import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { formatDurationHMS } from '@/lib/pace';
 import {
-    budgetChange,
     dayStatusGlyph,
     deltaDirection,
     easedFromDelta,
@@ -33,7 +32,6 @@ import {
     fastFinishPaceLabel,
     judgedDayResult,
     paceEaseDelta,
-    prescriptionWhy,
     raceLongPaceLabel,
     ranHot,
     sessionHint,
@@ -129,9 +127,6 @@ function complianceLabel(day: PlanDay): string {
 export const DROPPED_WHY =
     "last week's easy runs went too hard, so this stays easy.";
 
-export const HARD_DAY_WHY =
-    'this week already has two hard days, so this one is easy.';
-
 export function dayChanges(day: PlanDay) {
     const adjustedFrom = volumeAdjustedFrom(day);
     const trimmed = adjustedFrom !== null && adjustedFrom > day.distance_km;
@@ -148,10 +143,11 @@ export function dayChanges(day: PlanDay) {
                   to: sessionLabel(day),
               }
             : null,
-        budgetDelta: budgetChange(day),
-        hardDayDelta: day.hard_day_dropped
-            ? { from: 'hard', to: 'easy' }
-            : null,
+        budgetDelta: day.budget_change,
+        hardDayDelta:
+            day.hard_day_why === null
+                ? null
+                : { from: 'hard', to: 'easy', why: day.hard_day_why },
         sessionDelta: day.eased_from
             ? easedFromDelta(day.eased_from, day)
             : null,
@@ -176,7 +172,7 @@ function dayPoint(day: PlanDay) {
         purpose: ['long', 'tempo', 'interval'].includes(day.session_type)
             ? day.purpose
             : null,
-        doseWhy: prescriptionWhy(day),
+        doseWhy: day.hard_day_why === null ? day.prescription_why : null,
         tiltWhy: fallOffTiltWhy(day),
         hint: sessionHint(day),
     };
@@ -190,8 +186,14 @@ function dayPoint(day: PlanDay) {
  * only there, never in the headline.
  */
 export function hasDayDetail(day: EditablePlanDay): boolean {
-    const { droppedDelta, budgetDelta, sessionDelta, paceDelta, weekFitDelta } =
-        dayChanges(day);
+    const {
+        droppedDelta,
+        budgetDelta,
+        hardDayDelta,
+        sessionDelta,
+        paceDelta,
+        weekFitDelta,
+    } = dayChanges(day);
     const { purpose, doseWhy, tiltWhy, hint } = dayPoint(day);
     const { move, skip, restore } = day.actions;
 
@@ -199,6 +201,7 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         day.segments.some((s) => (s.minutes ?? 0) > 0) ||
         droppedDelta !== null ||
         budgetDelta !== null ||
+        hardDayDelta !== null ||
         sessionDelta !== null ||
         paceDelta !== null ||
         weekFitDelta !== null ||
@@ -410,7 +413,7 @@ export default function DayDetail({
                         tag="two hard days"
                     />
                     <p className="mt-1 text-xs text-text-2">
-                        {HARD_DAY_WHY}
+                        {hardDayDelta.why}
                         {whyLink('hard_day')}
                     </p>
                 </>

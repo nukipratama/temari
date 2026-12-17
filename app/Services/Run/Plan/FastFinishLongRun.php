@@ -6,6 +6,7 @@ namespace App\Services\Run\Plan;
 
 use Illuminate\Support\Carbon;
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\RaceSupport;
 
@@ -69,7 +70,7 @@ final readonly class FastFinishLongRun
     {
         $minutes = (int) round($longKm * self::SHARE * $this->paceSecPerKm / 60);
 
-        return new IntensityPrescription($minutes, $this->paceBand(), $this->paceSecPerKm, 'fast finish at race pace', $this->context());
+        return new IntensityPrescription($minutes, $this->paceBand(), $this->paceSecPerKm, PrescriptionReason::FastFinish, $this->context());
     }
 
     public function paceBand(): PaceBand
