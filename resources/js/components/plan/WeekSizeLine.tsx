@@ -1,12 +1,12 @@
 import { ChevronRight } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type { WeekSize } from '@/types/inertia';
 
 import { Icon } from '@/components/ui/Icon';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 
-const WeekSizeSheet = lazyIsland(() => import('./WeekSizeSheet'));
+const WeekSizeSheet = tapIsland(() => import('./WeekSizeSheet'));
 
 /**
  * Why this week is the size it is, in one line. A tap opens the numbers
@@ -18,16 +18,12 @@ export default function WeekSizeLine({
     weekSize,
 }: Readonly<{ weekSize: WeekSize }>) {
     const [open, setOpen] = useState(false);
-    const [asked, setAsked] = useState(false);
 
     return (
         <>
             <button
                 type="button"
-                onClick={() => {
-                    setAsked(true);
-                    setOpen(true);
-                }}
+                onClick={() => setOpen(true)}
                 aria-haspopup="dialog"
                 className="pressable focus-ring hit-area flex w-full items-start gap-1.5 text-left text-sm text-text-2 md:w-fit"
             >
@@ -38,15 +34,13 @@ export default function WeekSizeLine({
                     aria-hidden
                 />
             </button>
-            {asked && (
-                <Suspense fallback={null}>
-                    <WeekSizeSheet
-                        weekSize={weekSize}
-                        open={open}
-                        onOpenChange={setOpen}
-                    />
-                </Suspense>
-            )}
+            <WeekSizeSheet
+                asked={open}
+                onDownloadFailed={() => setOpen(false)}
+                weekSize={weekSize}
+                open={open}
+                onOpenChange={setOpen}
+            />
         </>
     );
 }

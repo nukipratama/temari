@@ -198,7 +198,7 @@ corner, on the `mon … sun` weekday row.
 Tap behaviour is per-day: one run links straight to [[run-detail]], 2+ runs
 opens [DayRunsSheet](../../resources/js/components/history/DayRunsSheet.tsx)
 (a bottom sheet on `resources/js/components/ui/Overlay.tsx`, lazy-loaded via
-`lazyIsland` so its Base UI Overlay chunk stays off Calendar's first paint)
+`tapIsland` so its Base UI Overlay chunk stays off Calendar's first paint)
 listing each run's name, distance, pace, effort and mood as a word, each
 linking on to its own detail; an empty day is inert. `BuildCalendarCellsAction`
 carries a per-day `runs` breakdown (activity id, name, distance, pace, effort,

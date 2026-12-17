@@ -50,6 +50,41 @@ function isolateDesignCatalogue(): Plugin {
     };
 }
 
+const JS_PRELOAD_GOES_HERE =
+    'if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;';
+
+/**
+ * Downloads a dynamic import's files with `fetch` instead of Vite's
+ * `modulepreload` links, and imports them only once all have arrived. WebKit
+ * keeps a failed link in memory and answers every later import of that file
+ * with it, reloads included, so a retry on an iPhone would never be sent.
+ */
+function preloadWithFetch(): Plugin {
+    return {
+        name: 'preload-with-fetch',
+        apply: 'build',
+        transform: {
+            filter: { id: /vite\/preload-helper/ },
+            handler(code) {
+                if (!code.includes(JS_PRELOAD_GOES_HERE)) {
+                    this.error(
+                        'Vite changed its preload helper; update preloadWithFetch to match.',
+                    );
+                }
+
+                return code.replace(
+                    JS_PRELOAD_GOES_HERE,
+                    `${JS_PRELOAD_GOES_HERE}
+                    if (!isCss) return fetch(dep.href).then((response) => {
+                        if (!response.ok) throw new Error('Unable to preload ' + dep.href);
+                        return response.arrayBuffer();
+                    });`,
+                );
+            },
+        },
+    };
+}
+
 export default defineConfig({
     plugins: [
         laravel({
@@ -63,6 +98,7 @@ export default defineConfig({
         react(),
         tailwindcss(),
         isolateDesignCatalogue(),
+        preloadWithFetch(),
     ],
     build: {
         rolldownOptions: {

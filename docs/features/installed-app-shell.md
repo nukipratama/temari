@@ -528,7 +528,8 @@ current page. Vite fires once per failed dependency, so the rest of that batch i
 swallowed while the reload runs. A failure on the reloaded page within ten seconds is
 left to surface, so a broken build cannot loop. Only a failure during a page visit is
 recovered: an idle tab-chunk prefetch that fails, offline for instance, keeps its own
-quiet catch rather than forcing a reload.
+quiet catch rather than forcing a reload, and a sheet, map or chart that fails on an
+open page tells the athlete and offers the reload (see [[frontend-architecture]]).
 
 ## Deliberately absent
 

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type {
     BriefingResult,
@@ -17,6 +17,7 @@ import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import { renderNarration } from '@/components/temari/Citation';
 import MascotWatermark from '@/components/temari/MascotWatermark';
 import { type MascotPose, writingPose } from '@/components/temari/TemariMascot';
+import DownloadNotice from '@/components/ui/DownloadNotice';
 import Eyebrow from '@/components/ui/Eyebrow';
 import PillButton from '@/components/ui/PillButton';
 import { useRecommendationView } from '@/hooks/useRecommendationView';
@@ -378,12 +379,18 @@ export default function TodaySession({
                     />
                 ))}
             {today?.override?.kind === 'readiness_ease' && (
-                <Suspense fallback={null}>
-                    <QualityOverrideAction
-                        sessionId={today.id}
-                        override={today.override}
-                    />
-                </Suspense>
+                <QualityOverrideAction
+                    missing={(state) => (
+                        <DownloadNotice
+                            what="your options for today"
+                            {...state}
+                            inline
+                            className="mt-2"
+                        />
+                    )}
+                    sessionId={today.id}
+                    override={today.override}
+                />
             )}
             {showsVoice && (
                 <div className={cn('mt-3', titled && '[&_p]:max-w-prose')}>
