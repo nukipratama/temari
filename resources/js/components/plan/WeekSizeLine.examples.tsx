@@ -46,12 +46,12 @@ export default {
             render: () => (
                 <WeekSizeLine
                     weekSize={{
-                        line: 'a steady week, holding your level at 26 km.',
+                        line: "a steady week, your level hasn't moved.",
                         facts: [
                             {
                                 label: 'built on',
                                 value: '26 km a week',
-                                note: 'your level, averaged over training and recovery weeks.',
+                                note: 'your current level. single weeks land above or below it.',
                             },
                             {
                                 label: 'to grow',

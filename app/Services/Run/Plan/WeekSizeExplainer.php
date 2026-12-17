@@ -74,9 +74,9 @@ final readonly class WeekSizeExplainer
             [SessionType::Easy, SessionType::Long],
             static fn (SessionType $type): bool => self::kmOf($type, $week, $baseline, $multiplier) < self::kmOf($type, $uncutWeek, $baseline, $uncutMultiplier),
         ));
-        $reason = self::reasonFor($season, $phase, $weekStart, $easyOnFloor, $longOnFloor, $isCut, self::capKeepsUnderLevel($season, $week, $baseline), self::builds($season, $phase, $week, $baseline, $multiplier, $longUnderCap));
-        $progress = SeasonService::returnProgress($season, $today);
         $longestKm = (($this->recentLongestRun)($user->id, $today, TrainingBaseline::RECENT_RUN_WINDOW_DAYS) ?? 0.0) / 1000;
+        $reason = self::reasonFor($season, $phase, $weekStart, $easyOnFloor, $longOnFloor, $isCut, $longestKm > 0.0 && self::capKeepsUnderLevel($season, $week, $baseline), self::builds($season, $phase, $week, $baseline, $multiplier, $longUnderCap));
+        $progress = SeasonService::returnProgress($season, $today);
 
         return [
             'reason' => $reason->value,
@@ -140,7 +140,7 @@ final readonly class WeekSizeExplainer
             WeekSizeReason::Raised => sprintf('your plan moved up this week, from %s to %s km.', self::km((float) $season->anchor_moved_from_km), $levelKm),
             WeekSizeReason::Lowered => sprintf('your plan moved down this week, from %s to %s km.', self::km((float) $season->anchor_moved_from_km), $levelKm),
             WeekSizeReason::Building => 'building toward race day, a little more at a time.',
-            WeekSizeReason::Steady => "a steady week, holding your level at {$levelKm} km.",
+            WeekSizeReason::Steady => "a steady week, your level hasn't moved.",
         };
     }
 
@@ -159,7 +159,7 @@ final readonly class WeekSizeExplainer
             'note' => match (true) {
                 self::comebackSetsLevel($season) => 'climbing back to the '.self::km((float) $season->return_level_km).' km a week you ran before the break.',
                 $movedFromKm !== null && self::km($movedFromKm) !== self::km($levelKm) => 'it was '.self::km($movedFromKm).' km until this week.',
-                default => 'your level, averaged over training and recovery weeks.',
+                default => 'your current level. single weeks land above or below it.',
             },
         ];
     }

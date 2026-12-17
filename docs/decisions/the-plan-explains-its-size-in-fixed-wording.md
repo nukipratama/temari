@@ -31,11 +31,11 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 |---|---|
 | recovery week, taper | the cut makes a run shorter than a training week would, even when it lands every run on its minimum (owner choice) |
 | minimum | the easy runs sit on thirty minutes, or the long run on its own minimum in a week with no easy day |
-| short recent runs | the 110% cap keeps the week under its level, outside a race build (owner choice, so the line never claims a level the week does not hold) |
+| short recent runs | a run in the last 30 days, and the 110% cap built on it keeps the week under its level, outside a race build (owner choice) |
 | comeback | a return ramp sets the level |
 | moved up, moved down | the level changed this week |
 | building | a race block asks for more than its level, is climbing back to it after the race moved later, or has a long run still climbing under the 110% cap |
-| steady | none of the above |
+| steady | none of the above; the line gives no level, since a steady week can ask for less than it (owner choice) |
 
 **3. The minimum comes before the comeback** (owner choice). When both hold, changing the comeback step would not change the week, so the step goes in the numbers.
 
