@@ -31,8 +31,8 @@ The plan now grows, climbs back from a break and drops with the athlete, and non
 | the level grows after three steady weeks, or a comeback ends | yes |
 | a comeback step that moves the level | yes |
 | the level drops | yes, in a recovery week too |
-| a recovery week with no drop | no, it is planned and the page says so |
-| any move in a taper week | no, the taper sets the week's size (implementation choice) |
+| a recovery week that shows its cut, with no drop | no, it is planned and the page says so |
+| any move in a taper week that shows its cut | no, the taper sets the week's size (implementation choice) |
 | a level raised by a volume floor filled in late | no, it corrects the level |
 | a level set by a season that opened this week | no, the athlete usually set it off themselves (implementation choice) |
 | a move the week doesn't show, under the thirty-minute minimum or short recent runs | no |
