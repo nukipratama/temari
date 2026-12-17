@@ -126,7 +126,7 @@ function forecastFor(User $user): array
 {
     app()->forgetScopedInstances();
 
-    return app(PlanForecast::class)->weeks($user, app(SeasonService::class)->ensureCurrent($user, Carbon::today()), Carbon::today());
+    return app(PlanForecast::class)->following($user, app(SeasonService::class)->ensureCurrent($user, Carbon::today()), Carbon::today())['km_by_week'] ?? [];
 }
 
 /**
@@ -264,7 +264,7 @@ it('writes nothing, reads little, and leaves the season as it stands', function 
     });
     app()->forgetScopedInstances();
 
-    app(PlanForecast::class)->weeks($user, $season, Carbon::today());
+    app(PlanForecast::class)->following($user, $season, Carbon::today());
 
     expect(array_filter($queries, fn (string $sql): bool => ! str_starts_with($sql, 'select')))->toBe([])
         ->and(count($queries))->toBeLessThanOrEqual(30)
@@ -275,7 +275,7 @@ it('forecasts nothing before there is a plan', function (): void {
     $user = forecastAthlete(array_fill(0, 20, 26.0), 4, null, null);
     $season = Season::factory()->for($user)->create(['starts_at' => Carbon::today(), 'ends_at' => Carbon::today()->addWeeks(12)]);
 
-    expect(app(PlanForecast::class)->weeks($user, $season, Carbon::today()))->toBe([]);
+    expect(app(PlanForecast::class)->following($user, $season, Carbon::today()))->toBeNull();
 });
 
 it('matches the easier week that follows a mostly missed one', function (): void {

@@ -36,15 +36,10 @@ final readonly class PlanForecast
     ) {
     }
 
-    /** @return array<string, float> the week's Monday => km, from next week to the season's last */
-    public function weeks(User $user, Season $season, Carbon $today): array
-    {
-        return $this->following($user, $season, $today)['km_by_week'] ?? [];
-    }
-
     /**
-     * Each week ahead, and the longest run behind the athlete when the season's last day starts. A
-     * `$movedRace`, the active race with a date not yet saved, is forecast as if it were saved today.
+     * The km of each week ahead by its Monday, from next week to the season's last, and the longest
+     * run behind the athlete when the season's last day starts. A `$movedRace`, the active race with a
+     * date not yet saved, is forecast as if it were saved today.
      *
      * @return array{km_by_week: array<string, float>, longest_run_km: float}|null null with no plan to follow
      */
