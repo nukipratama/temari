@@ -10,6 +10,7 @@ code_refs:
   - app/Models/Season.php
   - database/migrations/2026_12_18_000002_add_anchor_moved_from_km_to_seasons_table.php
   - resources/js/components/plan/WeekSizeLine.tsx
+  - resources/js/components/plan/WeekSizeSheet.tsx
   - tests/Unit/Services/Run/Plan/WeekSizeExplainerTest.php
 ---
 

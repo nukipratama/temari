@@ -1,26 +1,33 @@
 import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import type { WeekSize } from '@/types/inertia';
 
 import { Icon } from '@/components/ui/Icon';
-import Sheet from '@/components/ui/Sheet';
+import { lazyIsland } from '@/lib/lazyIsland';
+
+const WeekSizeSheet = lazyIsland(() => import('./WeekSizeSheet'));
 
 /**
  * Why this week is the size it is, in one line. A tap opens the numbers
  * behind it: the level the plan is built on, the limits that bind this week
- * and what makes the plan grow.
+ * and what makes the plan grow. Only the line is on the first-paint path;
+ * the sheet arrives with the first tap.
  */
 export default function WeekSizeLine({
     weekSize,
 }: Readonly<{ weekSize: WeekSize }>) {
     const [open, setOpen] = useState(false);
+    const [asked, setAsked] = useState(false);
 
     return (
         <>
             <button
                 type="button"
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                    setAsked(true);
+                    setOpen(true);
+                }}
                 aria-haspopup="dialog"
                 className="pressable focus-ring hit-area flex w-full items-start gap-1.5 text-left text-sm text-text-2 md:w-fit"
             >
@@ -31,32 +38,15 @@ export default function WeekSizeLine({
                     aria-hidden
                 />
             </button>
-            <Sheet
-                open={open}
-                onOpenChange={setOpen}
-                title="why this size"
-                centeredFromMd
-            >
-                <p className="mt-1 text-sm text-text-2">{weekSize.line}</p>
-                <dl className="mt-4 divide-y divide-border">
-                    {weekSize.facts.map((fact) => (
-                        <div
-                            key={fact.label}
-                            className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 first:pt-0 last:pb-0"
-                        >
-                            <dt className="text-label-micro text-text-2">
-                                {fact.label}
-                            </dt>
-                            <dd className="font-mono text-sm font-semibold text-foreground">
-                                {fact.value}
-                            </dd>
-                            <dd className="mt-0.5 w-full text-xs leading-relaxed text-text-2">
-                                {fact.note}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            </Sheet>
+            {asked && (
+                <Suspense fallback={null}>
+                    <WeekSizeSheet
+                        weekSize={weekSize}
+                        open={open}
+                        onOpenChange={setOpen}
+                    />
+                </Suspense>
+            )}
         </>
     );
 }
