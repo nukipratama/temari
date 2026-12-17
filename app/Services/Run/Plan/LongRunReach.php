@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
 final readonly class LongRunReach
 {
     /** The share of the race, or of the plan's own longest run where that is shorter, the longest run has to reach. */
-    public const float ENOUGH_SHARE = 0.9;
+    private const float ENOUGH_SHARE = 0.9;
 
     private const int LATEST_WEEKS = 16;
 
@@ -46,7 +46,7 @@ final readonly class LongRunReach
 
         $seasonDays = (int) $season->starts_at->copy()->startOfDay()->diffInDays($today->copy()->startOfDay());
         $km = max($following['longest_run_km'], round((($this->longestRun)($user->id, $today, $seasonDays) ?? 0.0) / 1000, 1));
-        if ($km >= self::ENOUGH_SHARE * $this->aimKm($user, $race, $today)) {
+        if ($km >= round(self::ENOUGH_SHARE * $this->aimKm($user, $race, $today), 2)) {
             return null;
         }
 

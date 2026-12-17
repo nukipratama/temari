@@ -76,6 +76,14 @@ it('says nothing when the plan gets the runner far enough', function (float $wee
     'a marathon, which never aims for its distance' => [20.0, 42_195, 10, 1_600],
 ]);
 
+it('is enough at exactly ninety percent of the race', function (float $longestKm, bool $short): void {
+    $race = reachRace(40.0, 21_097, 10, 1_200);
+    app()->forgetScopedInstances();
+    $season = app(SeasonService::class)->ensureCurrent($race->user, Carbon::today());
+
+    expect(app(LongRunReach::class)->shortfall($race->user, $season, $race, Carbon::today(), ['longest_run_km' => $longestKm]) !== null)->toBe($short);
+})->with([[18.9, false], [18.8, true]]);
+
 it('counts a longer run from earlier in the season', function (): void {
     $race = reachRace(10.0, 10_000, 10);
     Carbon::setTestNow('2026-11-10 08:00:00');
