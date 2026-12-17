@@ -19,4 +19,5 @@ it('sizes the other days from the level, or from the long run itself up to half 
     'the level asks for more than half the week' => [16.0, 16.0, 15.0, 1.25, 20.0],
     'the long run fits in half the week' => [10.0, 9.0, 13.0, 1.0, 10.0],
     'the long run\'s own cap still binds' => [30.0, 30.0, 15.0, 1.0, 20.0],
+    'a taper still cuts them when the race target is past half the week' => [16.0, 4.0, 10.0, 0.5, 5.0],
 ]);

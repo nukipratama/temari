@@ -28,7 +28,7 @@ Every other day takes its share of the long run, so dropping the cap alone would
 
 **1. The half-the-week cap on the long run is gone.** The race-distance band and 150 minutes remain its ceiling. The 110% single-run cap stages it there, at most 10% over the longest run of the last 30 days. One run may be more than half the week (owner choice).
 
-**2. In a race block, the other days are sized from the athlete's level, not from the race.** [TrainingBaseline::levelBaselineKm()](app/Services/Run/Plan/TrainingBaseline.php) solves the long run at which the block averages the anchor, or the volume floor when that is bigger. Easy, Tempo and Interval days take their share of that. They still follow the real long run up to half the week, as they did before, so no day gets shorter than it was ([LongRunCap::shareBasisKm()](app/Services/Run/Plan/LongRunCap.php)).
+**2. In a race block, the other days are sized from the athlete's level, not from the race.** [TrainingBaseline::levelBaselineKm()](app/Services/Run/Plan/TrainingBaseline.php) solves the long run at which the block averages the anchor, or the volume floor when that is bigger. Easy, Tempo and Interval days take their share of that. They still follow the real long run up to half the week, and a recovery or taper week still cuts them, as before, so no day gets shorter than it was ([LongRunCap::shareBasisKm()](app/Services/Run/Plan/LongRunCap.php)).
 
 **3. A season with no race is unchanged in kind.** Its long run already comes from its level, so one baseline sizes the whole week.
 
@@ -56,8 +56,9 @@ Simulated over a 12-week 10K block, every week run as written:
 
 | Runner | Long run before | Long run after | Other days |
 |---|---|---|---|
-| 8 km a week, 3 runs, longest recent run 5.6 km | 4.6 km every week | 6.2 km, building to 12 km in Peak | easy runs unchanged |
-| 26 km a week, 4 runs, longest recent run 10 km | 10.5–12 km | the same | the same |
+| 8 km a week, 3 runs, longest recent run 5.6 km | 4.6–5.0 km | 6.2 km, building to 12 km in Peak | easy runs unchanged |
+| 26 km a week, 4 runs, longest recent run 10 km | 10.4–12 km | the same | the same |
 
 - A runner with very short recent runs close to the race still can't reach its distance. `LongRunBuildUp` gives the distance they can reach, for the message that will say so.
 - A low-volume marathon plan may now ask for a long run well past half the week.
+- A long run that grows every week is always a new longest distance, so those weeks carry no fast finish ([[a-fast-finish-long-run-for-5k-to-half-goals]]).

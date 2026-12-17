@@ -36,7 +36,7 @@ final readonly class LongRunCap
     {
         return min($this->longKm, max(
             min($longRunBaselineKm, $this->levelBaselineKm) * $volumeMultiplier,
-            min($longRunBaselineKm * $volumeMultiplier, $this->halfWeekKm),
+            min(min($longRunBaselineKm, $this->halfWeekKm) * $volumeMultiplier, $this->halfWeekKm),
         ));
     }
 }
