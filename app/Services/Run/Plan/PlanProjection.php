@@ -87,7 +87,7 @@ final class PlanProjection
         $hard = ($row->prescribed_hard_minutes ?? 0) > 0;
         $row->fill([
             'status' => PlannedSessionStatus::Done,
-            'distance_score' => 100,
+            'distance_score' => $askedKm > 0.0 ? 100 : null,
             'prescribed_km' => $askedKm,
             'unfloored_km' => $unflooredKm,
             'intent_verdict' => $hard ? IntentVerdict::Hit : null,

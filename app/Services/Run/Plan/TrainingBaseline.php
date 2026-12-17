@@ -152,7 +152,7 @@ final class TrainingBaseline
     private const int VOLUME_FLOOR_WEEKS = 12;
 
     /** How far back the established level looks for the athlete's best six weeks. */
-    private const int ESTABLISHED_LEVEL_WEEKS = 26;
+    public const int ESTABLISHED_LEVEL_WEEKS = 26;
 
     public function __construct(
         private readonly VdotEstimator $vdotEstimator,

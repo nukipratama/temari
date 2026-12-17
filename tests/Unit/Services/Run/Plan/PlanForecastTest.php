@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ExperienceLevel;
 use App\Enums\IntentVerdict;
+use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceChangeKind;
 use App\Enums\SessionType;
 use App\Models\Activity;
@@ -105,6 +106,12 @@ function forecastCloseWeek(User $user, Carbon $monday): void
     $ranKm = (float) ActivityDetail::query()->forUser($user->id)->whereBetween('start_date_local', [$monday->copy()->startOfDay(), $monday->copy()->addDays(6)->endOfDay()])->sum('distance') / 1000;
     forecastSnapshot($user, $monday->copy()->addDays(6), $ranKm, 3);
     Carbon::setTestNow($monday->copy()->addWeek()->setTime(8, 0));
+    app()->forgetScopedInstances();
+    $unsettled = PlannedSession::query()->where('user_id', $user->id)->where('status', PlannedSessionStatus::Planned)->where('date', '<', Carbon::today()->toDateString())->orderBy('date')->get();
+    $verdicts = app(ComplianceScorer::class)->verdictsFor($user, $unsettled, Carbon::today());
+    foreach ($unsettled as $row) {
+        ComplianceScorer::applyVerdict($row, $verdicts[$row->date->toDateString()]);
+    }
     app()->forgetScopedInstances();
 }
 
@@ -267,6 +274,29 @@ it('forecasts nothing before there is a plan', function (): void {
     $season = Season::factory()->for($user)->create(['starts_at' => Carbon::today(), 'ends_at' => Carbon::today()->addWeeks(12)]);
 
     expect(app(PlanForecast::class)->weeks($user, $season, Carbon::today()))->toBe([]);
+});
+
+it('matches the easier week that follows a mostly missed one', function (): void {
+    $user = forecastAthlete(array_fill(0, 20, 26.0), 4, 10_000, '2026-12-13');
+    $monday = Carbon::today();
+    app(Periodizer::class)->regenerate($user, $monday);
+    Carbon::setTestNow('2026-09-27 08:00:00');
+    $forecast = forecastFor($user);
+    forecastRunDays($user, Carbon::today(), Carbon::today());
+    forecastCloseWeek($user, $monday);
+
+    expectForecastHeld(forecastFollowed($user, 3), array_slice($forecast, 0, 3));
+});
+
+it('holds a comeback at its step after a week with a skipped long run', function (): void {
+    $user = forecastAthlete([...array_fill(0, 14, 50.0), ...array_fill(0, 10, 12.0)], 3, null, null);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', ['2026-10-05', '2026-10-11'])->where('session_type', SessionType::Long)->sole()->update(['skipped' => true]);
+    $forecast = forecastFor($user);
+
+    $asked = forecastFollowed($user, 6);
+
+    expectForecastHeld(array_slice($asked, 1), array_slice($forecast, 0, 5));
 });
 
 it('does not count a day already missed this week as run', function (): void {

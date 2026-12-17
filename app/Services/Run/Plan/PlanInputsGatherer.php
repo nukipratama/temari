@@ -101,7 +101,7 @@ final readonly class PlanInputsGatherer
         $today = $today->copy()->startOfDay();
         $currentWeekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         // One read wide enough to serve every rule below from memory.
-        ($this->plannedSessions)($user->id, $season->starts_at->min($today->copy()->subDays(42))->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), self::horizonEnd($today)->toDateString());
+        $this->seasonRows($user, $today, $season);
 
         $race = ($this->activeRace)($user->id);
         $estimate = $this->vdotEstimator->estimate($user, $today);
@@ -119,6 +119,7 @@ final readonly class PlanInputsGatherer
             ->first(['override_kind', 'override_date', 'hard_cap_minutes', 'dropped_quality']);
         $restoredDay = $currentWeekAdaptation?->override_kind === PlanOverrideKind::WeeklyDrop ? $currentWeekAdaptation->override_date : null;
         $refundableDay = in_array($currentWeekAdaptation?->override_kind, [PlanOverrideKind::WeeklyDrop, PlanOverrideKind::BudgetDrop, PlanOverrideKind::HardDayDrop], true) ? $currentWeekAdaptation->override_date : null;
+
         return new PlanInputs(
             ...$this->fromHistory($user, $today, $season, $baseline, $layout, $race, $paces, $raceRevisedAt),
             userId: $user->id,
@@ -155,6 +156,12 @@ final readonly class PlanInputsGatherer
             droppedQuality: $currentWeekAdaptation?->dropped_quality,
             raceRevisedAt: $raceRevisedAt,
         );
+    }
+
+    /** @return Collection<int, PlannedSession> every row the rules read: from the season's start, or six weeks back, to the horizon's end */
+    public function seasonRows(User $user, Carbon $today, Season $season): Collection
+    {
+        return ($this->plannedSessions)($user->id, $season->starts_at->min($today->copy()->subDays(42))->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), self::horizonEnd($today)->toDateString());
     }
 
     /**

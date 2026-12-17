@@ -35,9 +35,9 @@ function WeekKm({
 /**
  * Every week of the season as one compact row: its number, dates, phase and
  * km (what was run for a week behind, this week's target, a forecast for the
- * weeks ahead), plus the adherence of a scored week behind. A row the page holds day rows for, or a
- * week behind it can load them for, is a button that shows that week above;
- * the rest are plain summary rows.
+ * weeks ahead), plus the adherence of a scored week behind. A row the page
+ * holds day rows for, or a week behind it can load them for, is a button that
+ * shows that week above; the rest are plain summary rows.
  */
 export default function WeeksList({
     weeks,

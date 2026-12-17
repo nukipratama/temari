@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
-use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\SessionType;
@@ -25,15 +24,11 @@ use Illuminate\Support\Collection;
  */
 final readonly class PlanForecast
 {
-    /** Past the eight weeks of growth and the 26 of the return ramp the rules look back over. */
-    private const int HISTORY_WEEKS = 26;
-
     public function __construct(
         private PlanInputsGatherer $gatherer,
         private SeasonService $seasonService,
         private TrainingBaseline $baseline,
         private Periodizer $periodizer,
-        private ResolvePlannedSessionsAction $plannedSessions,
         private ResolveTrailingWeeksAction $trailingWeeks,
     ) {
     }
@@ -69,7 +64,6 @@ final readonly class PlanForecast
     private function projectionFrom(User $user, Season $season, Carbon $today): PlanProjection
     {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
-        $rows = ($this->plannedSessions)($user->id, $season->starts_at->min($today->copy()->subDays(42))->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), $weekStart->copy()->addWeeks(Periodizer::HORIZON_WEEKS - 1)->addDays(6)->toDateString());
         $runs = ActivityDetail::query()
             ->forUser($user->id)
             ->where('start_date_local', '>=', $today->copy()->subDays(TrainingBaseline::RECENT_RUN_WINDOW_DAYS + Carbon::DAYS_PER_WEEK))
@@ -80,13 +74,16 @@ final readonly class PlanForecast
         return new PlanProjection(
             $user,
             $today,
-            $rows->toBase()->mapWithKeys(static fn (PlannedSession $row): array => [$row->date->toDateString() => clone $row]),
-            ($this->trailingWeeks)($user->id, $today->toDateString(), self::HISTORY_WEEKS)->toBase()->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($weekStart))->values(),
+            $this->gatherer->seasonRows($user, $today, $season)->toBase()->mapWithKeys(static fn (PlannedSession $row): array => [$row->date->toDateString() => clone $row]),
+            ($this->trailingWeeks)($user->id, $today->toDateString(), TrainingBaseline::ESTABLISHED_LEVEL_WEEKS)->toBase()->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($weekStart))->values(),
             array_values($runs->all()),
         );
     }
 
-    /** Runs what is left of a week as asked, each day sized by the runs before it, then closes the week. */
+    /**
+     * Runs what is left of a week as asked, each day sized by the runs before it, then closes the week.
+     * A skipped day and one that passed without its run settle the way the scorer settles them.
+     */
     private function follow(PlanProjection $projection, TrainingBaseline $baseline, User $user, Season $season, Carbon $weekStart): void
     {
         $week = $projection->week($weekStart);
@@ -94,7 +91,7 @@ final readonly class PlanForecast
         $unflooredKmByDate = [];
         $longestM = null;
         foreach ($week as $row) {
-            if ($row->status !== PlannedSessionStatus::Planned || $row->isExcused()) {
+            if ($row->status !== PlannedSessionStatus::Planned) {
                 continue;
             }
             $date = $row->date->toDateString();
@@ -107,8 +104,14 @@ final readonly class PlanForecast
             }
             $ranKm = $projection->ranKmOn($date);
             $askedKm = EffectiveSession::of($row, $askedKmByDate[$date])->coreKm;
-            if ($row->date->lt($projection->knownOn) && $ranKm <= 0.0 && $row->session_type !== SessionType::Rest) {
-                $row->fill(['status' => PlannedSessionStatus::Missed, 'distance_score' => 0, 'prescribed_km' => $askedKm]);
+            $missed = $row->date->lt($projection->knownOn) && $ranKm <= 0.0 && $row->session_type !== SessionType::Rest;
+            if ($row->isExcused() || $missed) {
+                $row->fill([
+                    'status' => $row->isExcused() ? PlannedSessionStatus::Skip : PlannedSessionStatus::Missed,
+                    'distance_score' => $row->isExcused() ? null : 0,
+                    'prescribed_km' => $askedKm,
+                    'unfloored_km' => $unflooredKmByDate[$date],
+                ]);
 
                 continue;
             }
