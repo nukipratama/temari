@@ -546,7 +546,7 @@ it('keeps the long run at least a quarter longer than the easy floor', function 
     expect(SegmentGenerator::coreKmFor(SessionType::Long, 0, 3.0, 0.65, INF, easyFloorKm: 3.9))->toBe(4.9);
 });
 
-it('lets the half-the-anchor cap bound the share but never cut below the floors', function (): void {
+it('lets the long-run cap bound the share but never cut below the floors', function (): void {
     expect(SegmentGenerator::coreKmFor(SessionType::Easy, 1, 6.0, 1.0, 3.475, easyFloorKm: 3.9))->toBe(3.9)
         ->and(SegmentGenerator::coreKmFor(SessionType::Long, 0, 6.0, 1.0, 3.475, easyFloorKm: 3.9))->toBe(4.9)
         ->and(SegmentGenerator::coreKmFor(SessionType::Long, 0, 20.0, 1.0, 12.0, easyFloorKm: 3.9))->toBe(12.0);

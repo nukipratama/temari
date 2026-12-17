@@ -93,7 +93,7 @@ final class SegmentGenerator
      * prescription: the long run from its own baseline, every other type from the one the athlete's level asks for.
      *
      * @param  int  $easyDays  the week's Easy-day count, which shares the non-long easy volume evenly
-     * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
+     * @param  float|LongRunCap  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
      * @param  ?float  $raceDistanceM  the active {@see \App\Models\RaceGoal}'s distance, required only on a `Race` day
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`
      * @param  ?FallOffTilt  $fallOffTilt  the row's persisted tilt, which lengthens only the Long day itself
@@ -185,7 +185,7 @@ final class SegmentGenerator
      *
      * @param  ?float  $raceDistanceM  the active {@see \App\Models\RaceGoal}'s distance, or null in self-scaled mode
      * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces  seconds per kilometre; null when the athlete has no VDOT estimate yet
-     * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
+     * @param  float|LongRunCap  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
      * @param  float  $volumeScale  from {@see VolumeRedistributor} — 1.0 outside a redistributed week
      * @param  ?int  $raceGoalTimeSec  the active race's `goal_time_sec`, which is what a `Race` day is run at
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`

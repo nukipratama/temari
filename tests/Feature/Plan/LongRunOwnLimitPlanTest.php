@@ -108,9 +108,12 @@ it('leaves that runner\'s easy days at their thirty minutes when the long run st
 });
 
 it('changes nothing for a four-run runner whose long run already fits in half the week', function (): void {
-    $user = ownLimitAthlete(30.0, 4, 14.0, 360, null);
+    $user = ownLimitAthlete(26.0, 4, 10.0, 400, '2026-12-13');
 
-    expect(ownLimitWeeks($user, 1, 360)[0]['long'])->toBe(12.4);
+    $first = ownLimitWeeks($user, 1, 400)[0];
+
+    expect($first['long'])->toBe(10.5)
+        ->and($first['easy'])->each->toBe(5.5);
 });
 
 it('asks the season\'s long-run goal for what the runner can build to, not for the full race target', function (float $longestKm, int $daysOut, float $atMost): void {

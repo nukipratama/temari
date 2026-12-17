@@ -843,7 +843,8 @@ it('caps the long run for a race beyond the marathon at the general aerobic ceil
     Season::factory()->for($ultraRunner)->create(['anchor_weekly_volume_km' => 90.0, 'starts_at' => Carbon::today(), 'ends_at' => Carbon::today()->addWeeks(10)]);
 
     expect($trainingBaseline->forUser($marathoner, Carbon::today())['long_run_cap_km']->longKm)->toBe(35.0)
-        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->longKm)->toBe(22.0);
+        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->longKm)->toBe(22.0)
+        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->levelBaselineKm)->toBe(INF);
 });
 
 function pacedRun(User $user, float $distanceKm, int $secPerKm, Carbon $startedAt): void

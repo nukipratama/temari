@@ -447,8 +447,11 @@ final class TrainingBaseline
      */
     private function levelBaselineKm(?RaceGoal $race, float $weekKm, ?Season $season, float $capKm, float $progressionCapKm, int $sessionsPerWeek, array $layout): float
     {
-        $block = $race instanceof RaceGoal && $season instanceof Season ? $this->block($race, $season) : [];
-        if (!$race instanceof RaceGoal || !$season instanceof Season || $block === []) {
+        if (!$race instanceof RaceGoal || !$season instanceof Season) {
+            return INF;
+        }
+        $block = $this->block($race, $season);
+        if ($block === []) {
             return INF;
         }
         $level = (clone $season)->fill(['volume_floor_km' => $weekKm]);
