@@ -163,7 +163,8 @@ final readonly class AnchorGrowth
 
     /**
      * The week's km at the current level before the floors. A week written under other settings or
-     * another race is held to what it asked for then, less the share the floors add.
+     * another race is held to what it asked for then, less the share the floors add, read off the
+     * days still holding their original ask: an eased or unscored day says nothing about the settings.
      *
      * @param  Collection<int, PlannedSession>  $rows
      * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null, ...}  $baseline
@@ -171,9 +172,11 @@ final readonly class AnchorGrowth
     private static function weekKmAtLevel(Collection $rows, array $baseline): float
     {
         $unflooredKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']));
-        $flooredKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']));
+        $flooredKmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
+        $asWritten = $rows->filter(static fn (PlannedSession $row): bool => $row->prescribed_km > 0.0 && $row->clamped_km === null);
+        $flooredKm = Numeric::float($asWritten->sum(static fn (PlannedSession $row): float => $flooredKmByDate[$row->date->toDateString()]));
 
-        return $flooredKm <= 0.0 ? $unflooredKm : max($unflooredKm, Numeric::float($rows->sum('prescribed_km')) * $unflooredKm / $flooredKm);
+        return $flooredKm <= 0.0 ? $unflooredKm : max($unflooredKm, Numeric::float($asWritten->sum('prescribed_km')) * $unflooredKm / $flooredKm);
     }
 
     /** @param  Collection<int, PlannedSession>  $rows */

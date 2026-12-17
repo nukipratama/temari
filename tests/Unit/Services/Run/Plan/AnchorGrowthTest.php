@@ -185,24 +185,44 @@ it('counts three new weeks before the next rise', function (): void {
         ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(nonNull($first) * 1.1);
 });
 
-it('keeps the anchor of an athlete who ran the plan as written when a setting or the race changes afterwards', function (int $sessions, ?string $raceDate, ?string $movedTo): void {
+it('keeps the anchor of an athlete who ran the plan as written when a setting or the race changes afterwards', function (int $sessions, ?string $raceDate, int $distanceM, array $raceEdit): void {
     $user = growthAthlete(30.0, sessions: $sessions, raceDate: $raceDate);
+    RaceGoal::query()->where('user_id', $user->id)->first()?->update(['distance_m' => $distanceM]);
     growthSeason($user);
     foreach (range(1, 3) as $week) {
         growthWeek($user);
     }
-    if ($movedTo === null) {
+    if ($raceEdit === []) {
         TrainingPreference::query()->where('user_id', $user->id)->sole()->update(['sessions_per_week' => 5]);
     } else {
-        RaceGoal::query()->where('user_id', $user->id)->sole()->update(['race_date' => $movedTo]);
+        RaceGoal::query()->where('user_id', $user->id)->sole()->update($raceEdit);
     }
 
     expect(growthSeason($user)->anchor_weekly_volume_km)->toBe(30.0);
 })->with([
-    'goal-less, 3 to 5 runs' => [3, null, null],
-    'goal-less, 4 to 5 runs' => [4, null, null],
-    '10K block, 3 to 5 runs' => [3, '2026-12-13', null],
-    '10K postponed' => [4, '2026-12-13', '2027-02-14'],
+    'goal-less, 3 to 5 runs' => [3, null, 10_000, []],
+    'goal-less, 4 to 5 runs' => [4, null, 10_000, []],
+    '10K block, 3 to 5 runs' => [3, '2026-12-13', 10_000, []],
+    '10K postponed' => [4, '2026-12-13', 10_000, ['race_date' => '2027-02-14']],
+    'half shortened to a 10K' => [4, '2026-12-13', 21_097, ['distance_m' => 10_000]],
+]);
+
+it('keeps that anchor when each week also held an eased or unscored day that was run in full', function (array $day): void {
+    $user = growthAthlete(30.0, sessions: 3);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        growthWeek($user);
+    }
+    PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Easy)->where('date', '<', Carbon::today()->toDateString())->get()
+        ->unique(fn (PlannedSession $row): string => $row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
+        ->each(fn (PlannedSession $row): bool => $row->update($day));
+    TrainingPreference::query()->where('user_id', $user->id)->sole()->update(['sessions_per_week' => 5]);
+
+    expect(growthSeason($user)->anchor_weekly_volume_km)->toBe(30.0);
+})->with([
+    'eased' => [['clamped_km' => 3.0, 'prescribed_km' => 3.0]],
+    'rest advised' => [['prescribed_km' => 0.0]],
+    'unscored' => [['prescribed_km' => null]],
 ]);
 
 it('ignores one big week', function (): void {
