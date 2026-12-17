@@ -74,7 +74,7 @@ final readonly class ComplianceScorer
 
         $contextRows = PlannedSession::query()
             ->where('user_id', $user->id)
-            ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+            ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->copy()->endOfWeek(Carbon::SUNDAY)->toDateString()])
             ->orderBy('date')
             ->get();
 
@@ -509,6 +509,7 @@ final readonly class ComplianceScorer
     /**
      * Records the denominator beside the verdict (prescribed km is otherwise recomputed from the
      * current baseline on every render) and persists the intent verdict and evidence the grade used.
+     * A settled day keeps the `unfloored_km` it was first graded with.
      *
      * @param  array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool, distance_score?: int|null, prescribed_km?: float|null, unfloored_km?: float|null, intent?: array{verdict: IntentVerdict, evidence: array<string, int|float|string>}|null}  $verdict
      */
@@ -519,7 +520,7 @@ final readonly class ComplianceScorer
             'compliance_score' => $verdict['score'],
             'distance_score' => $verdict['distance_score'] ?? null,
             'prescribed_km' => $verdict['prescribed_km'] ?? null,
-            'unfloored_km' => $verdict['unfloored_km'] ?? null,
+            'unfloored_km' => $row->status === PlannedSessionStatus::Planned ? $verdict['unfloored_km'] ?? null : $row->unfloored_km,
             'ran_anyway' => $verdict['ran_anyway'],
             'intent_verdict' => $verdict['intent']['verdict'] ?? null,
             'intent_evidence' => $verdict['intent']['evidence'] ?? null,

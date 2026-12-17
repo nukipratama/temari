@@ -15,6 +15,7 @@ use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\AnchorGrowth;
+use App\Services\Run\Plan\ComplianceScorer;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanRenderer;
 use App\Services\Run\Plan\SeasonService;
@@ -141,6 +142,32 @@ it('lifts the anchor by what the athlete held above the plan, on the third stead
         ->and($season->anchor_weekly_volume_km)->toEqualWithDelta(28.75, 0.05)
         ->and($season->anchor_moved_on?->toDateString())->toBe('2026-10-12');
 });
+
+it('reads weeks graded run by run as the share of the plan they were run at', function (float $share, float $anchorKm): void {
+    $user = growthAthlete(25.0);
+    foreach (range(1, 3) as $week) {
+        $monday = Carbon::today();
+        app(Periodizer::class)->regenerate($user, $monday);
+        $rows = PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()])->orderBy('date')->get();
+        $ranKm = 0.0;
+        foreach ($rows as $row) {
+            Carbon::setTestNow($row->date->copy()->setTime(8, 0));
+            app()->forgetScopedInstances();
+            $baseline = app(TrainingBaseline::class)->forUser($user, $row->date);
+            $km = $share * PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km'])[$row->date->toDateString()];
+            if ($km > 0.0) {
+                growthRun($user, $row->date, $km, 360);
+                app(ComplianceScorer::class)->creditIfEarned($user, $row->date, $row->date);
+                $ranKm += $km;
+            }
+        }
+        WeeklySnapshot::factory()->for($user)->create(['week_ending' => $monday->copy()->addDays(6)->toDateString(), 'distance_km' => $ranKm, 'runs' => 4, 'form_status' => 'optimal']);
+        Carbon::setTestNow($monday->copy()->addWeek()->setTime(8, 0));
+        app()->forgetScopedInstances();
+    }
+
+    expect(growthSeason($user)->anchor_weekly_volume_km)->toEqualWithDelta($anchorKm, 0.05);
+})->with(['exactly as written' => [1.0, 25.0], '15% over' => [1.15, 28.75]]);
 
 it('lifts a race season\'s volume floor with the anchor, so the block asks for the level held', function (): void {
     $user = growthAthlete(25.0, raceDate: '2026-12-13');

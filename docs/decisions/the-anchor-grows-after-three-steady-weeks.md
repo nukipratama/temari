@@ -8,6 +8,7 @@ code_refs:
   - app/Services/Run/Plan/AnchorGrowth.php
   - app/Services/Run/Plan/SeasonService.php
   - app/Services/Run/Plan/ComplianceScorer.php
+  - app/Services/Run/Plan/MakeUpService.php
   - app/Services/Run/Plan/PlanInputsGatherer.php
   - app/Services/Run/Plan/Periodizer.php
   - app/Services/Run/Plan/TrainingBaseline.php
@@ -32,7 +33,7 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 **1. Three steady weeks raise the anchor** ([AnchorGrowth::levelKm()](app/Services/Run/Plan/AnchorGrowth.php)). They are counted from the season's start or the week the anchor last moved (`anchor_moved_on`), whichever is later, over whole weeks only. A week is steady when the athlete ran at least 90% of its prescribed distance and its easy running did not go over the cap by the adapter's own test (`PlanAdapter::ranTooHard()`). A recovery week is passed over. A short week, a hot week, a taper week or a week with no plan ends the run. *Convention:* three weeks. *Heuristic:* 90%.
 
-**2. Each week is compared with what its level asked for, before the floors.** When a day is graded, `planned_sessions.unfloored_km` records what the season's level alone asked of it, without the thirty-minute floors, the 110% cap or a readiness ease ([ComplianceScorer::verdictsFor()](app/Services/Run/Plan/ComplianceScorer.php)). The distance run, as a share of the week's total, is how far the athlete stands above the level, and the anchor rises by the middle of the three shares.
+**2. Each week is compared with what its level asked for, before the floors.** When a day is first graded, `planned_sessions.unfloored_km` records what the season's level alone asked of it, without the thirty-minute floors, the 110% cap or a readiness ease ([ComplianceScorer::verdictsFor()](app/Services/Run/Plan/ComplianceScorer.php)). A later regrade keeps that figure, unless a make-up puts another session on the day ([MakeUpService](app/Services/Run/Plan/MakeUpService.php)). The distance run, as a share of the week's total, is how far the athlete stands above the level, and the anchor rises by the middle of the three shares.
 
 - An athlete who runs a Build ramp exactly as written scores 1.0 every week, so nothing compounds.
 - An athlete whose week the floors lift above a low anchor scores above 1.0 by following it, so the anchor catches up with the week they already hold.
