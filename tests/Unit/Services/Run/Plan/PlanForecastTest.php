@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\ExperienceLevel;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
@@ -359,6 +361,31 @@ it('forecasts a race moved later the way the engine plans it once it is saved', 
     '15K' => [15_000, 5, '2026-09-21'],
     'half' => [21_097, 8, '2026-09-25'],
 ]);
+
+it('writes nothing for a race moved later, and leaves the request\'s own reads as they were', function (): void {
+    $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-11-15', 1_917);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    app()->forgetScopedInstances();
+    $season = app(ResolveSeasonAction::class)->latest($user->id);
+    $race = app(ResolveActiveRaceAction::class)($user->id);
+    $before = app(PlanForecast::class)->following($user, nonNull($season), Carbon::today());
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
+    $writes = [];
+    DB::listen(function (QueryExecuted $query) use (&$writes): void {
+        if (! str_starts_with($query->sql, 'select')) {
+            $writes[] = $query->sql;
+        }
+    });
+
+    app(PlanForecast::class)->following($user, nonNull($season), Carbon::today(), (clone nonNull($race))->fill(['race_date' => '2026-12-20']));
+
+    expect($writes)->toBe([])
+        ->and(nonNull($season)->isDirty())->toBeFalse()
+        ->and(app(ResolveActiveRaceAction::class)($user->id))->toBe($race)
+        ->and(nonNull($race)->race_date->toDateString())->toBe('2026-11-15')
+        ->and(app(TrainingBaseline::class)->forUser($user, Carbon::today()))->toEqual($baseline)
+        ->and(app(PlanForecast::class)->following($user, nonNull($season), Carbon::today()))->toBe($before);
+});
 
 it('leaves the saved race as it stands when it forecasts a later one', function (): void {
     $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-11-15', 1_917);
