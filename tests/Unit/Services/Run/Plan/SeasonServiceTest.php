@@ -766,6 +766,28 @@ it('keeps the level the week opened at when the anchor moves twice in it', funct
         ->and($season->anchor_moved_from_km)->toBe(30.0);
 });
 
+it('counts a new season\'s level as a move from the one before it', function (bool $sameDay): void {
+    Carbon::setTestNow('2026-09-23 08:00:00');
+    $user = User::factory()->create();
+    Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 20.0, 'starts_at' => $sameDay ? '2026-09-23' : '2026-07-01', 'ends_at' => '2026-12-27']);
+    rampHistory($user, array_fill(0, 12, 26.0));
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 10_000]);
+
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($season->starts_at->toDateString())->toBe('2026-09-23')
+        ->and($season->levelKm())->toBe(26.0)
+        ->and($season->anchor_moved_from_km)->toBe(20.0)
+        ->and($season->anchor_moved_on?->toDateString())->toBe('2026-09-21');
+})->with(['next season' => [false], 'retargeted the day it opened' => [true]]);
+
+it('opens a first season with no move', function (): void {
+    $season = seasonServiceUnderTest()->ensureCurrent(User::factory()->create(), Carbon::today());
+
+    expect($season->refresh()->anchor_moved_on)->toBeNull()
+        ->and($season->anchor_moved_from_km)->toBeNull();
+});
+
 it('reads where a return stands, skipping the steps a race season\'s volume floor already covers', function (?float $floorKm, string $stepStartedAt, ?array $next): void {
     $season = Season::factory()->make(['anchor_weekly_volume_km' => 9.9, 'volume_floor_km' => $floorKm, 'return_level_km' => 30.0, 'return_break_weeks' => 10, 'return_step' => 0, 'return_step_started_at' => $stepStartedAt]);
     $today = Carbon::parse('2026-09-23');

@@ -134,12 +134,14 @@ final readonly class SeasonService
         $volumeFloorKm = $race !== null ? $this->baseline->recentWeeklyMeanKm($user, $today) : null;
         $increasesHeld = $race !== null && $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today);
         $endsAt = $race?->race_date->toDateString() ?? $today->copy()->addWeeks(self::SELF_SCALED_WEEKS)->toDateString();
+        $levelMove = $current !== null && $current->levelKm() > 0.0 ? self::movedThisWeek($current, $current->levelKm(), $today) : [];
         $blockGoalsAppendedAt = $race !== null && self::blockHasOpened($race, $today) ? Carbon::now() : null;
 
         // A mode switch on the day the current season started retargets that row in place:
         // `unique(user_id, starts_at)` forbids a second row for the same day.
         if ($current !== null && ! $today->isAfter($current->ends_at) && $current->starts_at->isSameDay($today)) {
             $current->update([
+                ...$levelMove,
                 'race_goal_id' => $race?->id,
                 'anchor_weekly_volume_km' => $anchorKm,
                 'volume_floor_km' => $volumeFloorKm,
@@ -166,6 +168,7 @@ final readonly class SeasonService
         }
 
         $season = Season::query()->create([
+            ...$levelMove,
             'user_id' => $user->id,
             'race_goal_id' => $race?->id,
             'anchor_weekly_volume_km' => $anchorKm,

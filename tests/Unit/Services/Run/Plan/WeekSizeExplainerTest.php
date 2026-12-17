@@ -111,6 +111,39 @@ it('never calls a recovery or taper week lighter while the 110% cap keeps it as 
     'taper' => [PlanPhase::Taper, 3.0, 10_000, WeekSizeReason::Steady, '3.3 km'],
 ]);
 
+it('says short recent runs keep a week small, instead of claiming it holds the level', function (): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 40.0], longestKm: 5.0);
+    weekSizeWeek($season, PlanPhase::Build);
+
+    $week = weekSizeOf($season);
+
+    expect($week['reason'])->toBe(WeekSizeReason::ShortRuns->value)
+        ->and($week['changed'])->toBeFalse()
+        ->and($week['line'])->toBe('your recent runs are short, so this week stays small.')
+        ->and($week['facts']['longest run'])->toBe('5.5 km | at most 10% past your longest of the last 30 days.');
+});
+
+it('calls a week still holding its level steady, though the 110% cap trims its long run', function (): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 40.0], longestKm: 11.0);
+    weekSizeWeek($season, PlanPhase::Build);
+
+    $week = weekSizeOf($season);
+
+    expect($week['reason'])->toBe(WeekSizeReason::Steady->value)
+        ->and($week['facts'])->toHaveKey('longest run');
+});
+
+it('names the recovery week when its cut lands every run on the minimum', function (): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 16.0]);
+    weekSizeWeek($season, PlanPhase::Deload, 0.65);
+
+    $week = weekSizeOf($season);
+
+    expect($week['reason'])->toBe(WeekSizeReason::Recovery->value)
+        ->and($week['changed'])->toBeTrue()
+        ->and($week['facts'])->toHaveKeys(['shortest easy run', 'shortest long run']);
+});
+
 it('claims no recent run when the last 30 days hold none', function (): void {
     $season = weekSizeSeason(['anchor_weekly_volume_km' => 40.0]);
     weekSizeWeek($season, PlanPhase::Build);
@@ -233,7 +266,7 @@ it('reads a move too small to print as no move', function (): void {
     expect(weekSizeOf($season)['reason'])->toBe(WeekSizeReason::Steady->value);
 });
 
-it('names a race build while the ramp or the long run climbs, and a steady week once its increases are held', function (float $multiplier, float $longestKm): void {
+it('names a race build while the ramp or the long run climbs, and stops once its increases are held', function (float $multiplier, float $longestKm, WeekSizeReason $heldReason): void {
     $season = weekSizeSeason(['anchor_weekly_volume_km' => 26.0, 'volume_floor_km' => 26.0], $longestKm, 10_000);
     weekSizeWeek($season, PlanPhase::Build, $multiplier);
 
@@ -244,9 +277,9 @@ it('names a race build while the ramp or the long run climbs, and a steady week 
     expect($week['reason'])->toBe(WeekSizeReason::Building->value)
         ->and($week['changed'])->toBeFalse()
         ->and($week['line'])->toBe('building toward race day, a little more at a time.')
-        ->and($held['reason'])->toBe(WeekSizeReason::Steady->value)
+        ->and($held['reason'])->toBe($heldReason->value)
         ->and($held['facts']['to grow'])->toBe('on hold | it waits until your recent runs are scored.');
-})->with(['ramp' => [1.16, 20.0], 'long run under the cap' => [1.0, 8.0], 'climbing back after the race moved later' => [0.8, 20.0]]);
+})->with(['ramp' => [1.16, 20.0, WeekSizeReason::Steady], 'long run under the cap' => [1.0, 8.0, WeekSizeReason::ShortRuns], 'climbing back after the race moved later' => [0.8, 20.0, WeekSizeReason::Steady]]);
 
 it('says a steady week holds the level, with the long run as long as the plan needs when it is', function (): void {
     $season = weekSizeSeason(['anchor_weekly_volume_km' => 120.0], longestKm: 30.0);

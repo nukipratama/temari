@@ -29,8 +29,9 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 
 | Reason | When |
 |---|---|
-| recovery week, taper | the cut makes a run shorter than a training week would, and at least one kind of run is above its minimum |
+| recovery week, taper | the cut makes a run shorter than a training week would, even when it lands every run on its minimum (owner choice) |
 | minimum | the easy runs sit on thirty minutes, or the long run on its own minimum in a week with no easy day |
+| short recent runs | the 110% cap keeps the week under its level, outside a race build (owner choice, so the line never claims a level the week does not hold) |
 | comeback | a return ramp sets the level |
 | moved up, moved down | the level changed this week |
 | building | a race block asks for more than its level, is climbing back to it after the race moved later, or has a long run still climbing under the 110% cap |
@@ -42,7 +43,7 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 
 **5. No second sizing model.** [WeekSizeExplainer](app/Services/Run/Plan/WeekSizeExplainer.php) asks `SegmentGenerator::coreKmFor()` for a day again without one limit. A limit that changes the answer binds.
 
-**6. The season keeps the level it moved from** (`anchor_moved_from_km`). The anchor alone cannot say whether it went up or down.
+**6. The season keeps the level it moved from** (`anchor_moved_from_km`). The anchor alone cannot say whether it went up or down. A new season keeps the level of the one before it, so a jump at a rollover or a race change counts as a move (owner choice).
 
 ## Rejected
 

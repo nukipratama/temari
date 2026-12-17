@@ -10,6 +10,7 @@ enum WeekSizeReason: string
     case Recovery = 'recovery';
     case Taper = 'taper';
     case Floor = 'floor';
+    case ShortRuns = 'short_runs';
     case Comeback = 'comeback';
     case Raised = 'raised';
     case Lowered = 'lowered';
