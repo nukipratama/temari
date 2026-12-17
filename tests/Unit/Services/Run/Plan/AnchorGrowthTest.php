@@ -185,6 +185,26 @@ it('counts three new weeks before the next rise', function (): void {
         ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(nonNull($first) * 1.1);
 });
 
+it('keeps the anchor of an athlete who ran the plan as written when a setting or the race changes afterwards', function (int $sessions, ?string $raceDate, ?string $movedTo): void {
+    $user = growthAthlete(30.0, sessions: $sessions, raceDate: $raceDate);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        growthWeek($user);
+    }
+    if ($movedTo === null) {
+        TrainingPreference::query()->where('user_id', $user->id)->sole()->update(['sessions_per_week' => 5]);
+    } else {
+        RaceGoal::query()->where('user_id', $user->id)->sole()->update(['race_date' => $movedTo]);
+    }
+
+    expect(growthSeason($user)->anchor_weekly_volume_km)->toBe(30.0);
+})->with([
+    'goal-less, 3 to 5 runs' => [3, null, null],
+    'goal-less, 4 to 5 runs' => [4, null, null],
+    '10K block, 3 to 5 runs' => [3, '2026-12-13', null],
+    '10K postponed' => [4, '2026-12-13', '2027-02-14'],
+]);
+
 it('ignores one big week', function (): void {
     $user = growthAthlete(25.0);
     growthSeason($user);

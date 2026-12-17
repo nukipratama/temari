@@ -151,7 +151,7 @@ final readonly class AnchorGrowth
             if ($rows === null || $ranKm === null || $phase === PlanPhase::Taper || ! $this->ranAsAsked($user, $week, $rows, $ranKm)) {
                 break;
             }
-            $levelKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']));
+            $levelKm = self::weekKmAtLevel($rows, $baseline);
             if ($levelKm <= 0.0) {
                 break;
             }
@@ -159,6 +159,21 @@ final readonly class AnchorGrowth
         }
 
         return $steady;
+    }
+
+    /**
+     * The week's km at the current level before the floors. A week written under other settings or
+     * another race is held to what it asked for then, less the share the floors add.
+     *
+     * @param  Collection<int, PlannedSession>  $rows
+     * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null, ...}  $baseline
+     */
+    private static function weekKmAtLevel(Collection $rows, array $baseline): float
+    {
+        $unflooredKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']));
+        $flooredKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']));
+
+        return $flooredKm <= 0.0 ? $unflooredKm : max($unflooredKm, Numeric::float($rows->sum('prescribed_km')) * $unflooredKm / $flooredKm);
     }
 
     /** @param  Collection<int, PlannedSession>  $rows */

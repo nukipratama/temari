@@ -33,6 +33,7 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 - An athlete who runs a Build ramp exactly as written scores 1.0 every week, so nothing compounds.
 - An athlete whose week the floors lift above a low anchor scores above 1.0 by following it, so the anchor catches up with the week they already hold.
+- A week written before a change of race or weekly sessions is held to what it asked for at the time, so the change itself never counts as growth.
 
 **3. The middle week decides, not the mean,** so one big week changes nothing.
 
