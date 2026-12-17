@@ -271,7 +271,7 @@ final readonly class SeasonService
         return [$today, $race, $current];
     }
 
-    /** Moves the anchor down past a collapse or along a return from a break, and dates the move. */
+    /** Moves the anchor down past a collapse or along a return from a break, and dates the move, or the one a volume floor filled in late makes. */
     private function moveAnchor(Season $season, User $user, Carbon $today): void
     {
         $openingAnchorKm = $season->anchor_weekly_volume_km;
@@ -281,7 +281,7 @@ final readonly class SeasonService
         $this->reanchorIfCollapsed($season, $user, $today);
 
         $returnEnded = $wasReturning && $season->return_level_km === null;
-        if ($returnEnded || ($openingAnchorKm !== null && $season->anchor_weekly_volume_km !== $openingAnchorKm)) {
+        if ($returnEnded || ($openingAnchorKm !== null && ($season->anchor_weekly_volume_km !== $openingAnchorKm || $season->levelKm() !== $openingLevelKm))) {
             $season->update(self::movedThisWeek($season, $openingLevelKm, $today));
         }
     }

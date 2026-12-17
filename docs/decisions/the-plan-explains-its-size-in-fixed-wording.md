@@ -43,7 +43,7 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 
 **5. No second sizing model.** [WeekSizeExplainer](app/Services/Run/Plan/WeekSizeExplainer.php) asks `SegmentGenerator::coreKmFor()` for a day again without one limit. A limit that changes the answer binds.
 
-**6. The season keeps the level it moved from** (`anchor_moved_from_km`). The anchor alone cannot say whether it went up or down. A new season keeps the level of the one before it, so a jump at a rollover or a race change counts as a move (owner choice).
+**6. The season keeps the level it moved from** (`anchor_moved_from_km`). The anchor alone cannot say whether it went up or down. A new season keeps the level of the one before it, so a jump at a rollover or a race change counts as a move (owner choice). So does a race season's volume floor filled in once the history lands, when it raises the level.
 
 ## Rejected
 

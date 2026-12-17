@@ -781,6 +781,22 @@ it('counts a new season\'s level as a move from the one before it', function (bo
         ->and($season->anchor_moved_on?->toDateString())->toBe('2026-09-21');
 })->with(['next season' => [false], 'retargeted the day it opened' => [true]]);
 
+it('counts a level raised by a volume floor filled in once the history lands as a move', function (float $weeklyKm, ?float $movedFromKm): void {
+    Carbon::setTestNow('2026-09-23 08:00:00');
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 10_000]);
+    $signup = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today())->refresh();
+    $signupLevelKm = $signup->levelKm();
+    rampHistory($user, array_fill(0, 12, $weeklyKm));
+
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($signupLevelKm)->toBe(15.0)
+        ->and($season->volume_floor_km)->toBe($weeklyKm)
+        ->and($season->anchor_moved_from_km)->toBe($movedFromKm)
+        ->and($season->anchor_moved_on?->toDateString())->toBe($movedFromKm === null ? null : '2026-09-21');
+})->with(['over the starting level' => [30.0, 15.0], 'under it' => [14.0, null]]);
+
 it('opens a first season with no move', function (): void {
     $season = seasonServiceUnderTest()->ensureCurrent(User::factory()->create(), Carbon::today());
 
