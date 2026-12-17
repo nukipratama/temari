@@ -32,6 +32,12 @@ class ResolveActiveRaceAction
             ->first();
     }
 
+    /** Serves every later read from this race, saved or not, instead of the database. */
+    public function remember(int $userId, ?RaceGoal $race): void
+    {
+        $this->memo[$userId] = $race;
+    }
+
     public function forget(int $userId): void
     {
         unset($this->memo[$userId]);

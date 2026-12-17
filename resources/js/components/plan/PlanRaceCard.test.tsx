@@ -40,6 +40,24 @@ function lastPostCall() {
 }
 
 describe('PlanRaceCard', () => {
+    it.each([
+        [false, 'your long run gets to 7.7 km of the 10 km before race day.'],
+        [true, 'your longest run going in is 7.7 km of the 10 km.'],
+    ])(
+        'says how far the longest run gets short of the race (tapering: %s)',
+        (tapering, line) => {
+            render(
+                <PlanRaceCard
+                    card={card()}
+                    today={TODAY}
+                    longestRun={{ km: 7.7, tapering }}
+                />,
+            );
+
+            expect(screen.getByRole('link')).toHaveTextContent(line);
+        },
+    );
+
     it('renders nothing without a race, or for a result the season card states', () => {
         const { container, rerender } = render(
             <PlanRaceCard card={null} today={TODAY} />,

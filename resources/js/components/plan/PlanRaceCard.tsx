@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import type {
+    LongestRunShortfall,
     PlanRaceCard as PlanRaceCardPayload,
     RaceOutcomeCandidate,
 } from '@/types/inertia';
@@ -22,7 +23,11 @@ import {
     parseNaiveLocalDate,
 } from '@/lib/pace';
 import { weeksLabel, weeksToRace } from '@/lib/plan';
-import { RACE_DEMO_BLOCKED, raceDistanceLabel } from '@/lib/raceGoal';
+import {
+    RACE_DEMO_BLOCKED,
+    raceDistanceLabel,
+    raceKmLabel,
+} from '@/lib/raceGoal';
 import { pillButtonVariants } from '@/lib/variants';
 
 const CARD = 'rounded-panel border bg-card pad-card';
@@ -171,6 +176,7 @@ export default function PlanRaceCard({
     today,
     supportedTimeSec,
     candidate,
+    longestRun,
     className,
 }: Readonly<{
     card: PlanRaceCardPayload | null;
@@ -179,6 +185,8 @@ export default function PlanRaceCard({
     supportedTimeSec?: number | null;
     /** Deferred: undefined until it loads. */
     candidate?: RaceOutcomeCandidate | null;
+    /** Deferred: undefined until it loads, null when the longest run gets far enough. */
+    longestRun?: LongestRunShortfall | null;
     className?: string;
 }>) {
     if (card === null || card.state === 'result_recorded') {
@@ -262,6 +270,13 @@ export default function PlanRaceCard({
                     </>
                 )}
             </p>
+            {longestRun && (
+                <p className="mt-1.5 text-xs leading-relaxed text-text-2">
+                    {longestRun.tapering
+                        ? `your longest run going in is ${longestRun.km} km of the ${raceKmLabel(card.distance_m)}.`
+                        : `your long run gets to ${longestRun.km} km of the ${raceKmLabel(card.distance_m)} before race day.`}
+                </p>
+            )}
         </RaceLinkCard>
     );
 }

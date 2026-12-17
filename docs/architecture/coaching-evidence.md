@@ -3,7 +3,7 @@ title: Coaching evidence
 description: The one curated reference list behind the app's coaching rules — each source keyed AuthorYear with grade and access, and a rule table mapping each rule to code and its label (evidence-supported, heuristic or product choice)
 tags: [architecture, run]
 status: living
-reviewed: 2026-12-17
+reviewed: 2026-12-18
 code_refs:
   - app/Services/Run/Metrics/TrainingPaceCalculator.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -79,6 +79,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A return after a gap is handled once, by the missed-week adaptation and the ramp, never as a separate strain deload | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php) | evidence-supported | [[#Frandsen2025]], [[#Impellizzeri2020]] |
 | No generated running session exceeds 110% of the longest run in the prior 30 days; with none, the cap is the cold-start long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | evidence-supported | [[#Frandsen2025]] |
 | No share of the week caps the long run: the race band, 150 minutes and the 110% cap do, and the other days of a race block are sized from a long run still held to half the week | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php), [LongRunCap.php](app/Services/Run/Plan/LongRunCap.php) | evidence-supported (no share cap), heuristic (how the other days are sized) | [[#Frandsen2025]], [[#Fokkema2020]] |
+| The Race page says the longest run falls short when it stays under 90% of the race, or of the longest run the plan ever asks for | [LongRunReach.php](app/Services/Run/Plan/LongRunReach.php) | product choice (the 90%), evidence-supported (half-marathon runners' longest run averaged about 91% of the race) | [[#Fokkema2020]] |
 | A recovery week's long run reaches at most 65% of the 110% single-run cap and a taper week's at most 80%, never under the long run's own floor | [PhaseSchedule::longRunCapShare()](app/Services/Run/Plan/PhaseSchedule.php), [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | evidence-supported (a taper cuts volume), heuristic (the two shares) | [[#Bosquet2007]], [[#Frandsen2025]] |
 | A Tempo or Interval day is long enough for its warmup, hard work and recoveries, under the 110% single-run cap; a session that can't fit shortens to ten hard minutes or two reps before the day turns Easy | [SegmentGenerator::sessionKm()](app/Services/Run/Plan/SegmentGenerator.php), [Periodizer.php](app/Services/Run/Plan/Periodizer.php) | evidence-supported (the cap), heuristic (the ten-minute minimum) | [[#Frandsen2025]], [[#Tjonna2013]], [[#GunnarssonBangsbo2012]], [[#Gliemann2015]] |
 | An easy day runs at least 30 minutes at the athlete's easy pace, deload and taper included, and only the 110% single-run cap may cut it | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Bosquet2007]], [[#Frandsen2025]] |

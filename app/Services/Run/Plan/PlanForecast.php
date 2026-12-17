@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\SessionType;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
@@ -30,24 +32,43 @@ final readonly class PlanForecast
         private TrainingBaseline $baseline,
         private Periodizer $periodizer,
         private ResolveTrailingWeeksAction $trailingWeeks,
+        private ResolveActiveRaceAction $activeRace,
     ) {
     }
 
     /** @return array<string, float> the week's Monday => km, from next week to the season's last */
     public function weeks(User $user, Season $season, Carbon $today): array
     {
+        return $this->following($user, $season, $today)['km_by_week'] ?? [];
+    }
+
+    /**
+     * Each week ahead, and the longest run behind the athlete when the season's last day starts. A
+     * `$movedRace`, the active race with a date not yet saved, is forecast as if it were saved today.
+     *
+     * @return array{km_by_week: array<string, float>, longest_run_km: float}|null null with no plan to follow
+     */
+    public function following(User $user, Season $season, Carbon $today, ?RaceGoal $movedRace = null): ?array
+    {
         $today = $today->copy()->startOfDay();
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
-        $known = $this->gatherer->forSeason($user, $today, $season);
-        $projection = $this->projectionFrom($user, $season, $today);
+        $season = clone $season;
+        $projection = $this->projectionFrom($user, $season, $today, $movedRace ?? ($this->activeRace)($user->id));
         if ($projection->week($weekStart)->isEmpty()) {
-            return [];
+            return null;
         }
 
-        $season = clone $season;
         $baseline = $this->baseline->reading($projection);
         $seasons = $this->seasonService->reading($projection);
         $gatherer = $this->gatherer->reading($projection);
+        if ($movedRace instanceof RaceGoal) {
+            $season->fill(['ends_at' => $movedRace->race_date]);
+            $seasons->projectLevel($season, $user, $today);
+            $known = $this->gatherer->withRace($projection->activeRace)->forSeason($user, $today, $season);
+            $projection->plan($this->periodizer->weekSessions($known));
+        } else {
+            $known = $this->gatherer->forSeason($user, $today, $season);
+        }
         $this->follow($projection, $baseline, $user, $season, $weekStart);
 
         $kmByWeek = [];
@@ -58,10 +79,10 @@ final readonly class PlanForecast
             $this->follow($projection, $baseline, $user, $season, $monday);
         }
 
-        return $kmByWeek;
+        return ['km_by_week' => $kmByWeek, 'longest_run_km' => $projection->longestRunKmBefore($season->ends_at)];
     }
 
-    private function projectionFrom(User $user, Season $season, Carbon $today): PlanProjection
+    private function projectionFrom(User $user, Season $season, Carbon $today, ?RaceGoal $race): PlanProjection
     {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $runs = ActivityDetail::query()
@@ -77,6 +98,7 @@ final readonly class PlanForecast
             $this->gatherer->seasonRows($user, $today, $season)->toBase()->mapWithKeys(static fn (PlannedSession $row): array => [$row->date->toDateString() => clone $row]),
             ($this->trailingWeeks)($user->id, $today->toDateString(), TrainingBaseline::ESTABLISHED_LEVEL_WEEKS)->toBase()->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($weekStart))->values(),
             array_values($runs->all()),
+            $race,
         );
     }
 

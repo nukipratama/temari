@@ -6,6 +6,7 @@ use App\Enums\ExperienceLevel;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceChangeKind;
+use App\Enums\RaceIntent;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -21,6 +22,7 @@ use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanForecast;
 use App\Services\Run\Plan\PlanRenderer;
+use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\TimeTrial;
 use App\Services\Run\Plan\TrainingBaseline;
@@ -306,4 +308,66 @@ it('does not count a day already missed this week as run', function (): void {
     Carbon::setTestNow('2026-09-27 08:00:00');
 
     expect(Numeric::float(array_first(forecastFor($user))))->toBeLessThan(Numeric::float(array_first($followed)));
+});
+
+function forecastLongestKm(User $user, ?RaceGoal $movedRace = null): float
+{
+    app()->forgetScopedInstances();
+
+    return nonNull(app(PlanForecast::class)->following($user, app(SeasonService::class)->ensureCurrent($user, Carbon::today()), Carbon::today(), $movedRace))['longest_run_km'];
+}
+
+function forecastLongestRunKm(User $user, string $raceDate): float
+{
+    return round(Numeric::float(ActivityDetail::query()->forUser($user->id)->whereBetween('start_date_local', [Carbon::parse('2026-08-22'), Carbon::parse($raceDate)])->max('distance')) / 1000, 1);
+}
+
+it('says how far the longest run gets before race day, time trials included', function (float $weekKm, int $sessions, int $raceM, string $raceDate, int $fiveKSec, int $weeks): void {
+    $user = forecastAthlete(array_fill(0, 20, $weekKm), $sessions, $raceM, $raceDate, $fiveKSec);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $longestKm = forecastLongestKm($user);
+
+    forecastFollowed($user, $weeks);
+
+    expect($longestKm)->toEqualWithDelta(forecastLongestRunKm($user, $raceDate), 0.1001);
+})->with([
+    'low-volume 10K' => [10.0, 3, 10_000, '2026-11-15', 1_917, 8],
+    'low-volume 15K with a time trial past its long run' => [10.0, 3, 15_000, '2026-11-15', 1_917, 8],
+    'half' => [30.0, 4, 21_097, '2026-11-15', 1_500, 8],
+]);
+
+it('forecasts a race moved later the way the engine plans it once it is saved', function (int $raceM, int $weeksLater, string $today): void {
+    $user = forecastAthlete(array_fill(0, 20, 10.0), 3, $raceM, '2026-11-15', 1_917);
+    $monday = Carbon::today();
+    app(Periodizer::class)->regenerate($user, $monday);
+    if (Carbon::parse($today)->gt($monday)) {
+        forecastRunDays($user, $monday, Carbon::parse($today)->subDay());
+    }
+    Carbon::setTestNow(Carbon::parse($today)->setTime(8, 0));
+    $race = RaceGoal::query()->where('user_id', $user->id)->sole();
+    $later = $race->race_date->copy()->addWeeks($weeksLater)->toDateString();
+    $forecast = forecastLongestKm($user, (clone $race)->fill(['race_date' => $later]));
+
+    app(RaceGoalService::class)->submit($user, ['race_date' => $later, 'distance_m' => $raceM, 'goal_time_sec' => $race->goal_time_sec], RaceIntent::Update);
+    app()->forgetScopedInstances();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($forecast)->toBe(forecastLongestKm($user));
+})->with([
+    '10K from a Monday' => [10_000, 4, '2026-09-21'],
+    '10K from midweek' => [10_000, 6, '2026-09-24'],
+    '15K' => [15_000, 5, '2026-09-21'],
+    'half' => [21_097, 8, '2026-09-25'],
+]);
+
+it('leaves the saved race as it stands when it forecasts a later one', function (): void {
+    $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-11-15', 1_917);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $before = forecastFor($user);
+    $race = RaceGoal::query()->where('user_id', $user->id)->sole();
+
+    forecastLongestKm($user, (clone $race)->fill(['race_date' => '2026-12-20']));
+
+    expect($race->refresh()->race_date->toDateString())->toBe('2026-11-15')
+        ->and(forecastFor($user))->toBe($before);
 });

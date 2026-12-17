@@ -57,6 +57,7 @@ class PlanController extends Controller
             'season' => fn (): ?array => $plan->season($user, $today),
             'seasonSummary' => fn (): array => $plan->seasonSummary($user, $today),
             'forecast' => Inertia::defer(fn (): array => $plan->forecast($user, $today), 'forecast'),
+            'longestRun' => Inertia::defer(fn (): ?array => $plan->longestRun($user, $today), 'forecast'),
             'seasonAdherencePct' => fn (): ?int => $plan->seasonAdherencePct($user, $today),
             'adaptation' => fn (): ?array => $plan->adaptation($user, $today),
             'nextWeek' => fn (): ?array => $plan->nextWeek($user, $today),

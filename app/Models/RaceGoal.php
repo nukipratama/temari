@@ -35,6 +35,8 @@ use Override;
  * @property int $distance_m
  * @property int $goal_time_sec
  * @property int|null $pacing_position
+ * @property Carbon|null $target_kept_at
+ * @property Carbon|null $date_kept_at
  * @property string|null $name
  * @property Carbon|null $completed_at
  * @property RaceOutcome|null $outcome
@@ -51,6 +53,8 @@ use Override;
     'distance_m',
     'goal_time_sec',
     'pacing_position',
+    'target_kept_at',
+    'date_kept_at',
     'name',
     'completed_at',
     'outcome',
@@ -66,6 +70,8 @@ class RaceGoal extends Model
     public const int MIN_GOAL_TIME_SEC = 300;
 
     public const int MAX_GOAL_TIME_SEC = 259_200;
+
+    private const int RACE_WEEK_DAYS = 7;
 
     #[Override]
     protected static function booted(): void
@@ -115,6 +121,11 @@ class RaceGoal extends Model
         return $this->hasMany(RaceGoalChange::class)->orderBy('id');
     }
 
+    public function inRaceWeek(Carbon $today): bool
+    {
+        return $today->diffInDays($this->race_date) <= self::RACE_WEEK_DAYS;
+    }
+
     /** Open through race day, until the result is recorded or the race is retired. */
     public function takesPacing(): bool
     {
@@ -135,6 +146,8 @@ class RaceGoal extends Model
             'distance_m' => 'integer',
             'goal_time_sec' => 'integer',
             'pacing_position' => 'integer',
+            'target_kept_at' => 'datetime',
+            'date_kept_at' => 'datetime',
             'completed_at' => 'datetime',
             'outcome' => RaceOutcome::class,
             'outcome_activity_id' => 'integer',

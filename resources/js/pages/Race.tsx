@@ -2,14 +2,18 @@ import { Deferred, Head, router } from '@inertiajs/react';
 import { CalendarX, Pencil } from 'lucide-react';
 import { Suspense, useState } from 'react';
 
+import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
+    LaterRace,
     PastRace,
     RaceDetails,
+    RaceLongestRun,
     RacePacing,
     RaceProjection,
 } from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
+import LongestRunCard from '@/components/race/LongestRunCard';
 import RaceDuel from '@/components/race/RaceDuel';
 import RaceHeading from '@/components/race/RaceHeading';
 import RaceOutcomeCard from '@/components/race/RaceOutcomeCard';
@@ -35,6 +39,10 @@ interface RaceProps {
     race?: RaceDetails | null;
     projection?: ProjectionPayload | null;
     pacing?: RacePacing | null;
+    /** Undefined until it loads; null when the longest run gets far enough. */
+    longest_run?: RaceLongestRun | null;
+    /** Undefined until it loads, after the rest; null when there is none to offer. */
+    later_race?: LaterRace | null;
     past_races?: PastRace[];
 }
 
@@ -52,15 +60,36 @@ export default function Race({
     race = null,
     projection = null,
     pacing = null,
+    longest_run: longestRun = null,
+    later_race: laterRace,
     past_races: pastRaces = [],
 }: Readonly<RaceProps>) {
     const [editing, setEditing] = useState(false);
+    const [offer, setOffer] = useState<{ id: number; prefill: RacePrefill }>();
     const [confirmingClear, setConfirmingClear] = useState(false);
     const {
         open: demoBlocked,
         setOpen: setDemoBlocked,
         guard,
     } = useDemoGuard();
+
+    const openWith = (prefill: RacePrefill) => {
+        setOffer((last) => ({ id: (last?.id ?? 0) + 1, prefill }));
+        setEditing(true);
+    };
+    const toggleForm = () => {
+        setOffer(undefined);
+        setEditing((open) => !open);
+    };
+    const keep = (kept: 'target' | 'date', only: string[]) =>
+        guard(() =>
+            router.post(
+                `/race/${race?.id}/kept`,
+                { kept },
+                { preserveScroll: true, only },
+            ),
+        );
+    const asksForLaterRace = laterRace === null && !longestRun?.kept;
 
     return (
         <>
@@ -70,7 +99,7 @@ export default function Race({
 
                 {hasRace ? (
                     <Deferred
-                        data={['race', 'projection', 'pacing']}
+                        data={['race', 'projection', 'pacing', 'longest_run']}
                         fallback={<RaceBodySkeleton />}
                     >
                         {() =>
@@ -84,8 +113,37 @@ export default function Race({
                                     />
                                     <SteppingStoneCard
                                         ambition={race.ambition}
+                                        settled={
+                                            race.target_kept || race.race_week
+                                        }
+                                        onLaterRace={
+                                            asksForLaterRace
+                                                ? () => openWith({})
+                                                : undefined
+                                        }
+                                        onAim={(goal_time_sec) =>
+                                            openWith({ goal_time_sec })
+                                        }
+                                        onKeep={() => keep('target', ['race'])}
                                         className="mt-4"
                                     />
+                                    {longestRun && (
+                                        <LongestRunCard
+                                            longestRun={longestRun}
+                                            laterRace={laterRace}
+                                            race={race}
+                                            onLaterRace={(race_date) =>
+                                                openWith({ race_date })
+                                            }
+                                            onKeep={() =>
+                                                keep('date', [
+                                                    'longest_run',
+                                                    'later_race',
+                                                ])
+                                            }
+                                            className="mt-4"
+                                        />
+                                    )}
                                     {pacing && (
                                         <RacePacingCard
                                             raceId={race.id}
@@ -97,9 +155,7 @@ export default function Race({
                                         <PillButton
                                             aria-expanded={editing}
                                             aria-controls={FORM_ID}
-                                            onClick={() =>
-                                                setEditing((open) => !open)
-                                            }
+                                            onClick={toggleForm}
                                             tone="muted"
                                             size="xs"
                                         >
@@ -155,7 +211,7 @@ export default function Race({
                         <PillButton
                             aria-expanded={editing}
                             aria-controls={FORM_ID}
-                            onClick={() => setEditing((open) => !open)}
+                            onClick={toggleForm}
                             tone="muted"
                             size="xs"
                         >
@@ -180,6 +236,8 @@ export default function Race({
                     {editing && (
                         <Suspense fallback={null}>
                             <RaceGoalForm
+                                key={offer?.id}
+                                prefill={offer?.prefill}
                                 hasRace={hasRace}
                                 race={race}
                                 projection={projection}

@@ -1,5 +1,7 @@
 [
     "has_race",
+    "later_race",
+    "longest_run",
     "pacing",
     "pacing.by_position",
     "pacing.by_position.*",
@@ -43,8 +45,10 @@
     "race.id",
     "race.name",
     "race.race_date",
+    "race.race_week",
     "race.support",
     "race.support.dedicated_preparation",
     "race.support.limitation",
-    "race.support.mode"
+    "race.support.mode",
+    "race.target_kept"
 ]

@@ -6,6 +6,7 @@ use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PlanProjection;
@@ -25,6 +26,7 @@ function planProjection(array $runs = [], PlannedSession ...$rows): PlanProjecti
         collect($rows)->mapWithKeys(fn (PlannedSession $row): array => [$row->date->toDateString() => $row]),
         collect([new WeeklySnapshot(['user_id' => 7, 'week_ending' => '2026-09-20', 'distance_km' => 20.0, 'runs' => 4])]),
         $runs,
+        new RaceGoal()->fill(['distance_m' => 10_000]),
     );
 }
 
@@ -87,4 +89,15 @@ it('reads how a week already begun was run once, and takes a week ahead as kept 
         ->and($projection->executionFrom(Carbon::parse('2026-09-21'), $read)['ragged'])->toBe(2)
         ->and($projection->executionFrom(Carbon::parse('2026-09-28'), $read)['ragged'])->toBe(0)
         ->and($reads)->toBe(1);
+});
+
+it('knows the longest run before a day, leaving that day out', function (): void {
+    $projection = planProjection([['date' => '2026-09-22', 'distance_m' => 8_040.0], ['date' => '2026-09-23', 'distance_m' => 12_000.0]]);
+
+    expect($projection->longestRunKmBefore(Carbon::parse('2026-09-23')))->toBe(8.0)
+        ->and($projection->longestRunKmBefore(Carbon::parse('2026-09-22')))->toBe(0.0);
+});
+
+it('serves the race it was given', function (): void {
+    expect((planProjection()->activeRace)(7)?->distance_m)->toBe(10_000);
 });

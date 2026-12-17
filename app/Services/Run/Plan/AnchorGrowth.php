@@ -49,7 +49,7 @@ final readonly class AnchorGrowth
     /** The same rule reading a projection. */
     public function reading(PlanProjection $projection): self
     {
-        return new self($this->baseline->reading($projection), $this->adapter->reading($projection), $this->activeRace, $projection->sessions, $projection->weeks);
+        return new self($this->baseline->reading($projection), $this->adapter->reading($projection), $projection->activeRace, $projection->sessions, $projection->weeks);
     }
 
     /** The weekly km the season should now be anchored at, or null when it stays where it is. */

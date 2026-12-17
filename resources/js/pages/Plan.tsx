@@ -10,6 +10,7 @@ import type {
     SeasonSummaryWeek,
 } from '@/lib/plan';
 import type {
+    LongestRunShortfall,
     PlanRaceCard as PlanRaceCardPayload,
     PlanRecalibrationState,
     RaceOutcomeCandidate,
@@ -60,6 +61,8 @@ interface PlanProps {
     seasonSummary: SeasonSummaryWeek[];
     /** The weeks ahead as the plan will really ask for them; undefined until it loads. */
     forecast?: ForecastWeek[];
+    /** Undefined until it loads; null when the longest run gets far enough for the race. */
+    longestRun?: LongestRunShortfall | null;
     seasonAdherencePct: number | null;
     adaptation: PlanAdaptation | null;
     /** What this week's hot easy days do to next week; null while nothing is at stake. */
@@ -76,6 +79,7 @@ const PLAN_WRITE_PROPS = [
     'weeks',
     'seasonSummary',
     'forecast',
+    'longestRun',
     'seasonAdherencePct',
     'adaptation',
     'weekSize',
@@ -101,6 +105,7 @@ export default function Plan({
     season,
     seasonSummary,
     forecast,
+    longestRun,
     seasonAdherencePct,
     adaptation,
     nextWeek = null,
@@ -238,6 +243,7 @@ export default function Plan({
                     today={today}
                     supportedTimeSec={raceSupportedTimeSec}
                     candidate={raceOutcomeCandidate}
+                    longestRun={longestRun}
                     className="mb-4"
                 />
 

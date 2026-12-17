@@ -8,6 +8,7 @@
     "forecast",
     "forecast[].km",
     "forecast[].week_start",
+    "longestRun",
     "nextWeek",
     "race",
     "race.name",

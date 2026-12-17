@@ -72,11 +72,18 @@ final readonly class PlanInputsGatherer
         return clone($this, [
             'baseline' => $this->baseline->reading($projection),
             'planAdapter' => $this->planAdapter->reading($projection),
+            'activeRace' => $projection->activeRace,
             'trailingWeeks' => $projection->weeks,
             'recentLongestRun' => $projection->longestRun,
             'plannedSessions' => $projection->sessions,
             'projection' => $projection,
         ]);
+    }
+
+    /** The same gathering under another reading of the active race, for {@see self::forSeason()} alone. */
+    public function withRace(ResolveActiveRaceAction $activeRace): self
+    {
+        return clone($this, ['activeRace' => $activeRace, 'baseline' => $this->baseline->withRace($activeRace)]);
     }
 
     public function forUser(User $user, Carbon $today, bool $growAnchor = false): PlanInputs
@@ -357,8 +364,13 @@ final readonly class PlanInputsGatherer
             : null;
     }
 
+    /** A race whose new date or target is not saved yet counts as revised now. */
     private function raceRevisedAt(RaceGoal $race): ?Carbon
     {
+        if ($race->isDirty(['race_date', 'goal_time_sec'])) {
+            return Carbon::now();
+        }
+
         return RaceGoalChange::query()
             ->where('race_goal_id', $race->id)
             ->whereIn('kind', [RaceChangeKind::Revised, RaceChangeKind::Postponed])
