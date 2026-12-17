@@ -526,10 +526,11 @@ turns Vite's `vite:preloadError` into a full load of the page the athlete was go
 taken from Inertia's `start` event, so the new build loads; a non-GET visit reloads the
 current page. Vite fires once per failed dependency, so the rest of that batch is
 swallowed while the reload runs. A failure on the reloaded page within ten seconds is
-left to surface, so a broken build cannot loop. Only a failure during a page visit is
-recovered: an idle tab-chunk prefetch that fails, offline for instance, keeps its own
-quiet catch rather than forcing a reload, and a sheet, map or chart that fails on an
-open page tells the athlete and offers the reload (see [[frontend-architecture]]).
+left to surface, so a broken build cannot loop. Only a failure while a visit downloads
+its page (`downloadPage`) is recovered: an idle tab-chunk prefetch that fails, offline for
+instance, keeps its own quiet catch rather than forcing a reload, and a sheet, map or
+chart that fails, even while a save or a visit is in flight, tells the athlete and offers
+the reload (see [[frontend-architecture]]).
 
 ## Deliberately absent
 
