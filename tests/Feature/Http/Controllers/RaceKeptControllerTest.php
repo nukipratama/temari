@@ -46,6 +46,7 @@ it('finds neither another athlete\'s race nor a finished one', function (): void
 
     $this->actingAs($race->user)->post("/race/{$race->id}/kept", ['kept' => 'date'])->assertNotFound();
     $this->actingAs(User::factory()->create())->post("/race/{$race->id}/kept", ['kept' => 'date'])->assertNotFound();
+    $this->actingAs(User::factory()->create())->post("/race/{$race->id}/kept")->assertNotFound();
 });
 
 it('refuses the demo athlete', function (): void {
