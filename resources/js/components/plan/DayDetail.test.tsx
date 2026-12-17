@@ -7,12 +7,7 @@ import type { EditablePlanDay } from '@/lib/plan';
 import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { defined } from '@/test/defined';
 
-import DayDetail, {
-    DayHeadline,
-    DROPPED_WHY,
-    HARD_DAY_WHY,
-    hasDayDetail,
-} from './DayDetail';
+import DayDetail, { DayHeadline, DROPPED_WHY, hasDayDetail } from './DayDetail';
 
 /** Move and skip sit behind the day panel's "more actions" overflow. */
 function openMoreActions() {
@@ -48,8 +43,8 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -64,7 +59,7 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -128,6 +123,16 @@ function renderRow(overrides: Partial<Parameters<typeof DayDetail>[0]> = {}) {
     return props;
 }
 
+const HARD_DAY_WHY =
+    'this week already has two hard days, so this one is easy.';
+
+const FAST_FINISH_DROPPED = {
+    label: 'finish',
+    from: '15 min',
+    to: 'easy',
+    why: "60 of this week's 60 hard min are spent or booked. the 15-min fast finish doesn't fit.",
+};
+
 const headline = () => screen.getByTestId('headline');
 
 describe('DayHeadline and DayDetail', () => {
@@ -135,13 +140,7 @@ describe('DayHeadline and DayDetail', () => {
         renderRow({
             day: day({
                 session_type: 'long',
-                prescription_reason:
-                    'no fast finish because the weekly hard-minute budget is spent',
-                prescription_budget: {
-                    cap_minutes: 60,
-                    left_minutes: 0,
-                    needed_minutes: 15,
-                },
+                budget_change: FAST_FINISH_DROPPED,
                 override: {
                     kind: 'budget_drop',
                     state: 'offered',
@@ -172,8 +171,8 @@ describe('DayHeadline and DayDetail', () => {
                         pace_sec_per_km: 400,
                     },
                 ],
-                prescription_reason:
-                    'no fast finish because the week already has two hard days',
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: {
                     kind: 'hard_day_drop',
                     state: 'offered',
@@ -183,11 +182,8 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(
-            screen.getByText(
-                'no fast finish. the week already has its hard days.',
-            ),
-        ).toBeInTheDocument();
+        expect(screen.getByText(HARD_DAY_WHY)).toBeInTheDocument();
+        expect(screen.queryByText('The point')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', {
                 name: 'bring it back · a third hard day this week',
@@ -199,13 +195,7 @@ describe('DayHeadline and DayDetail', () => {
         renderRow({
             day: day({
                 session_type: 'long',
-                prescription_reason:
-                    'no fast finish because the weekly hard-minute budget is spent',
-                prescription_budget: {
-                    cap_minutes: 60,
-                    left_minutes: 0,
-                    needed_minutes: 15,
-                },
+                budget_change: FAST_FINISH_DROPPED,
             }),
         });
 
@@ -733,8 +723,7 @@ describe('DayHeadline and DayDetail', () => {
             day: day({
                 purpose:
                     'comfortably hard. teaches you to hold a pace without tipping over.',
-                prescription_reason:
-                    'progressed after the latest comparable session was hit',
+                prescription_why: 'a step up. you hit the last one.',
             }),
         });
 
@@ -749,39 +738,10 @@ describe('DayHeadline and DayDetail', () => {
         ).toBeInTheDocument();
     });
 
-    it('never shows an engine placeholder as a reason', () => {
-        renderRow({
-            day: day({
-                purpose:
-                    'time on feet. builds the engine the race runs on. chatty effort the whole way.',
-                session_type: 'long',
-                segments: [
-                    {
-                        key: 'main',
-                        minutes: 78,
-                        zone: 'Z2',
-                        pace_label: 'easy',
-                        km: 10.4,
-                        pace_sec_per_km: 450,
-                    },
-                ],
-                prescription_reason: 'easy volume',
-            }),
-        });
-
-        expect(screen.queryByText('easy volume')).not.toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'time on feet. builds the engine the race runs on. chatty effort the whole way.',
-            ),
-        ).toBeInTheDocument();
-    });
-
     it('ends the point with why the fall-off tilted the session', () => {
         renderRow({
             day: day({
-                prescription_reason:
-                    'progressed after the latest comparable session was hit',
+                prescription_why: 'a step up. you hit the last one.',
                 fall_off_tilt: 'endurance',
             }),
         });
@@ -816,8 +776,7 @@ describe('DayHeadline and DayDetail', () => {
                         pace_sec_per_km: 400,
                     },
                 ],
-                prescription_reason:
-                    'easy to preserve recovery between hard days',
+                prescription_why: 'kept easy. too close to another hard day.',
             }),
         });
 
@@ -1710,7 +1669,8 @@ describe('DayDetail override', () => {
     it('shows a day the hard-day count made easy as hard → easy, with its one-line why', () => {
         renderRow({
             day: day({
-                hard_day_dropped: true,
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: {
                     kind: 'hard_day_drop',
                     state: 'locked',
@@ -1729,7 +1689,8 @@ describe('DayDetail override', () => {
             day: day({
                 date: '2026-06-15',
                 status: 'done',
-                hard_day_dropped: true,
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: null,
             }),
         });

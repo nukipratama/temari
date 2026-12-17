@@ -7,6 +7,7 @@ use App\Enums\ExperienceLevel;
 use App\Enums\FallOffTilt;
 use App\Enums\PlanPhase;
 use App\Enums\IngestState;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -139,7 +140,7 @@ it('renders a fall-off-tilted block at the mean the floor solve lays out for it'
     app(Periodizer::class)->regenerate($user, Carbon::today());
     $season = Season::query()->where('user_id', $user->id)->firstOrFail();
     $trialOrEasedWeeks = PlannedSession::query()->where('user_id', $user->id)->get()
-        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context) || str_starts_with((string) $s->prescription_reason, 'easy because'))
+        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context) || str_starts_with((string) $s->prescription_reason?->value, 'easy because'))
         ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->unique()->all();
     $block = collect(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season))
         ->filter(fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK)
@@ -163,9 +164,9 @@ it('renders every block week without a trial or an eased taper day at its predic
         ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->unique()->values()->all();
     $trialWeeks = $weeksHolding(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context));
     $easedTaperWeeks = $weeksHolding(fn (PlannedSession $s): bool => $s->phase === PlanPhase::Taper && in_array($s->prescription_reason, [
-        'easy because the outing cannot safely fit the minimum quality structure',
-        'easy because the week has no safe room for meaningful quality',
-        Periodizer::BUDGET_SPENT_REASON,
+        PrescriptionReason::DayTooShort,
+        PrescriptionReason::NoSafeRoom,
+        PrescriptionReason::BudgetSpent,
     ], true));
     $predicted = collect(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season))
         ->filter(fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK)

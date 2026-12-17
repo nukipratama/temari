@@ -3,7 +3,7 @@ title: Notification inbox
 description: The /inbox notification centre — a growing window over everything Temari sent, each row a deep link back into the page it was about.
 tags: [feature, notifications]
 status: living
-reviewed: 2026-10-09
+reviewed: 2026-12-17
 code_refs:
   - app/Http/Controllers/InboxController.php
   - app/Models/InboxNotification.php
@@ -42,7 +42,7 @@ Where a row goes is the router's call ([[inbox-is-an-always-on-channel]]), never
 | `fitness_improved` | 10:00 daily, when the supported VDOT has risen at least 0.5 above the last noted one, at most once a week ([[supported-race-time-from-recent-efforts]]) | inbox · Telegram · push | the race page |
 | `time_trial` | 09:05 daily, once per finished time trial whose run on the day missed the trial's gate ([[a-time-trial-every-six-weeks]]) | inbox · Telegram · push | the dashboard, where the athlete says whether the run was all-out |
 | `easy_too_hard` | an ingested run from the current week, once per week per state: when one more hot easy day would cost next week a quality session, and when it does; and `plan:lock-next-week` on Sunday evening once it is settled. Each names the run and its minutes over the cap, next week's session and whether it can come back ([[plan-periodizer]], "A week run harder than it was written") | inbox · Telegram · push | the plan |
-| `plan_change` | ingest's background rebuild changing a session still ahead this week: its type, hard minutes or pace band, once per session ([[plan-periodizer]], "A changed session says so") | inbox · Telegram · push | the plan |
+| `plan_change` | ingest's background rebuild changing a session still ahead this week: its type, hard minutes or pace band, once per session ([[plan-periodizer]], "A changed session says so"); and, once a week, a step in the week's volume or a time trial in it ([[a-volume-step-is-told-once-a-week]]) | inbox · Telegram · push | the plan |
 | `test` | the "send test notification" button | inbox · Telegram · push | the dashboard |
 
 **`plan_clamp` is the one inbox-only kind.** A step-down used to exist only while the plan page
@@ -153,6 +153,7 @@ released by quiet hours therefore gets its full TTL. The app clock (WIB) defines
 | streak reminder | Sunday 23:59 | `streak` |
 | post-run, weekly and monthly recaps, race outcome | 3 days | none |
 | plan change | end of the changed session's day | none |
+| plan week | end of the week | none |
 | Strava disconnected | 7 days | none |
 | test | 1 hour | none |
 

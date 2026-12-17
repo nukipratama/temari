@@ -28,8 +28,6 @@ import {
     judgedDayResult,
     paceEaseDelta,
     paceLabel,
-    budgetChange,
-    prescriptionWhy,
     raceLongPaceLabel,
     sessionHint,
     sessionLabel,
@@ -418,8 +416,8 @@ function planDay(overrides: Partial<PlanDay> = {}): PlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -434,7 +432,7 @@ function planDay(overrides: Partial<PlanDay> = {}): PlanDay {
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -759,172 +757,6 @@ describe('sessionShape', () => {
 
     it('says nothing for a single block the headline already covers', () => {
         expect(sessionShape([seg('main', 'Z2', 50, 7.3)])).toBeNull();
-    });
-});
-
-describe('budgetChange', () => {
-    const budget = { cap_minutes: 60, left_minutes: 12, needed_minutes: 20 };
-    const work = [
-        {
-            key: 'main' as const,
-            minutes: 12,
-            zone: 'Z4',
-            pace_label: 'threshold' as const,
-            km: 2.6,
-            pace_sec_per_km: 270,
-        },
-    ];
-
-    it('leaves a day the budget never touched alone', () => {
-        expect(budgetChange(planDay())).toBeNull();
-    });
-
-    it('reads a trimmed session from what it needed to what it got', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    session_type: 'tempo',
-                    segments: work,
-                    prescription_budget: budget,
-                }),
-            ),
-        ).toEqual({
-            label: 'work',
-            from: '20 min',
-            to: '12 min',
-            why: "48 of this week's 60 hard min are spent or booked, which leaves 12 for this one.",
-        });
-    });
-
-    it('reads a session the budget turned easy', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                    prescription_budget: { ...budget, left_minutes: 4 },
-                }),
-            )?.why,
-        ).toBe(
-            "56 of this week's 60 hard min are spent or booked, so this one stays easy.",
-        );
-    });
-
-    it('leaves a trimmed session alone once readiness eased it to easy', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    session_type: 'easy',
-                    prescription_budget: budget,
-                    eased_from: {
-                        session_type: 'tempo',
-                        distance_km: 9,
-                        voice: null,
-                    },
-                }),
-            ),
-        ).toBeNull();
-    });
-
-    it('hides the generic dose reason once the budget row explains the day', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                    prescription_budget: budget,
-                }),
-            ),
-        ).toBeNull();
-    });
-});
-
-describe('prescriptionWhy', () => {
-    const easyBlock = [
-        {
-            key: 'main' as const,
-            minutes: 40,
-            zone: 'Z2',
-            pace_label: 'easy' as const,
-            km: 6,
-            pace_sec_per_km: 400,
-        },
-    ];
-
-    it('hides engine placeholders and unknown strings', () => {
-        expect(
-            prescriptionWhy(planDay({ prescription_reason: 'easy volume' })),
-        ).toBeNull();
-        expect(
-            prescriptionWhy(
-                planDay({
-                    prescription_reason: 'resolved coaching prescription',
-                }),
-            ),
-        ).toBeNull();
-        expect(
-            prescriptionWhy(planDay({ prescription_reason: null })),
-        ).toBeNull();
-    });
-
-    it('drops a dose reason once the day fell back to an easy block', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'tempo',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'progressed after the latest comparable session was hit',
-                }),
-            ),
-        ).toBeNull();
-    });
-
-    it('keeps the kept-easy reason on the easy day it explains', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'easy',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'easy to preserve recovery between hard days',
-                }),
-            ),
-        ).toBe('kept easy. too close to another hard day.');
-    });
-
-    it("says a day was kept easy because the week's hard minutes are spent", () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'easy',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                }),
-            ),
-        ).toBe("kept easy. this week's hard minutes are already spent.");
-    });
-
-    it.each([
-        [
-            'no fast finish because the week already has two hard days',
-            'no fast finish. the week already has its hard days.',
-        ],
-        [
-            'no fast finish to preserve recovery between hard days',
-            'no fast finish. too close to another hard day.',
-        ],
-    ])('says why a long run lost its fast finish: %s', (reason, why) => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'long',
-                    segments: easyBlock,
-                    prescription_reason: reason,
-                }),
-            ),
-        ).toBe(why);
     });
 });
 

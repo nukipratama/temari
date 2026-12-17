@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ExperienceLevel;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
 use App\Models\Activity;
@@ -150,7 +151,7 @@ it('shortens a session the 110% cap leaves no room for, to no less than ten hard
     foreach ($quality as ['row' => $row, 'km' => $km]) {
         expect($km)->toBeLessThanOrEqual(4.1)
             ->and($row->prescribed_hard_minutes)->toBeGreaterThanOrEqual(10)->toBeLessThan(20)
-            ->and($row->prescription_reason)->toBe('bounded by the distance this day holds');
+            ->and($row->prescription_reason)->toBe(PrescriptionReason::DayDistance);
     }
 });
 
@@ -161,7 +162,7 @@ it('runs the day easy, and says why, when not even ten hard minutes fit under th
     $build = sessionFitDays($user)->filter(fn (array $day): bool => $day['row']->phase === PlanPhase::Build);
 
     expect(sessionFitQuality($build))->toBeEmpty()
-        ->and($build->map(fn (array $day): ?string => $day['row']->prescription_reason)->all())->toContain('easy because the outing cannot safely fit the minimum quality structure');
+        ->and($build->map(fn (array $day): ?PrescriptionReason => $day['row']->prescription_reason)->all())->toContain(PrescriptionReason::DayTooShort);
 });
 
 it('holds the weekly hard-minute budget and two hard days with lengthened quality days, and leaves the trial at its distance', function (int $sessions): void {

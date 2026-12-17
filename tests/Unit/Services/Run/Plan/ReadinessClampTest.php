@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Services\Run\Metrics\ReadinessCeiling;
 use App\Services\Run\Plan\IntensityPrescription;
 use App\Services\Run\Plan\ReadinessClamp;
@@ -43,7 +44,7 @@ it('never clamps easy, since it only needs the floor above rest', function (): v
 it('ModerateOk leaves long days alone and reduces a quality day without replacing its type', function (): void {
     expect(applyClamp(SessionType::Long, ReadinessCeiling::ModerateOk))->toBeNull();
 
-    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, 'planned quality');
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, PrescriptionReason::Held);
     $clamp = nonNull(ReadinessClamp::apply(
         SessionType::Tempo,
         PlanPhase::Build,

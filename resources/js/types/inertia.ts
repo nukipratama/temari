@@ -665,13 +665,15 @@ export interface WeekPlanDay {
      *  until then — `distance_km` above is recomputed against current fitness
      *  and drifts away from it as the athlete's baseline moves. */
     prescribed_km: number | null;
-    /** Deterministic explanation of why this hard-work dose was selected. */
-    prescription_reason: string | null;
-    /** What the weekly hard-minute budget had for this day when it trimmed the session or dropped its fast finish. */
-    prescription_budget: {
-        cap_minutes: number;
-        left_minutes: number;
-        needed_minutes: number;
+    /** The plan's one line for why the day has the session shown; null on an
+     *  eased day, or where `budget_change` says it. */
+    prescription_why: string | null;
+    /** What the weekly hard-minute budget took off this day, with its reason. */
+    budget_change: {
+        label: string;
+        from: string;
+        to: string;
+        why: string;
     } | null;
     /** Which way the athlete's own fall-off moved this session, set only
      *  while the session shown is the one the tilt shaped. */
@@ -725,8 +727,8 @@ export interface WeekPlanDay {
         time_trial: boolean;
         baseline?: boolean;
     } | null;
-    /** The two-hard-day count made this day easy, kept after the day passes. */
-    hard_day_dropped: boolean;
+    /** Why the two-hard-day count made this day easy, kept after the day passes. */
+    hard_day_why: string | null;
     /** Why a long day that covered its distance still reads `partial` — it
      *  arrived in pieces rather than in one run. Null on every other day. */
     credit_note: string | null;
