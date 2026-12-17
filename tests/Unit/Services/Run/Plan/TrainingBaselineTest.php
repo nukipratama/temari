@@ -225,7 +225,7 @@ it('stages the long-run climb when a race block starts above recent capacity', f
 
     expect($result['weekly_volume_km'])->toBe(26.0)
         ->and($result['long_run_km'])->toBe(11.2)
-        ->and($result['long_run_cap_km']->longKm)->toBe(20.0)
+        ->and($result['long_run_cap_km']->longKm)->toBe(13.0)
         ->and($result['long_run_progression_cap_km'])->toBe(8.8);
 
     foreach ([1.0, 1.2, 1.4] as $multiplier) {
@@ -369,7 +369,7 @@ it('lets the race target pass what the level asks for, and keeps the other days 
     $result = $trainingBaseline->forUser($user, Carbon::today());
 
     expect($result['long_run_km'])->toBe(11.2)
-        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(20.0, 6.0, 6.0));
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(12.0, 6.0, 6.0));
 });
 
 it('applies no race-distance floor without a season to place the week in', function (): void {
@@ -629,16 +629,15 @@ it('sizes the other days from the floor when the floor asks for the bigger week'
     expect($result['long_run_cap_km']->otherDaysCapKm)->toBe(13.5);
 });
 
-it('has the long run alone carry what the other days leave of the volume floor', function (): void {
+it('never takes the long run past the race target to fill the volume floor', function (): void {
     $user = User::factory()->create();
-    $season = flooredRaceSeason($user, 20.0, 20.0);
+    flooredRaceSeason($user, 26.0, 26.0);
     completedRun($user, 30.0, Carbon::today()->subDays(4));
     TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 2, 'run_days' => null, 'long_run_day' => null]);
     $result = baselineWithEasyPace(null)->forUser($user, Carbon::today());
 
-    expect(blockMeanKm($user, $season))->toBeGreaterThanOrEqual(19.9)->toBeLessThan(20.4)
-        ->and($result['long_run_cap_km']->otherDaysBaselineKm)->toBe(10.0)
-        ->and($result['long_run_km'])->toBeGreaterThan(12.0);
+    expect($result['long_run_cap_km']->otherDaysBaselineKm)->toBe(13.0)
+        ->and($result['long_run_km'])->toBe(13.0);
 });
 
 it('averages the last twelve logged weeks, plainly, for the floor', function (): void {
@@ -732,7 +731,7 @@ it('does not rebuild the race block on a second forUser() call in the same scope
     $trainingBaseline->forUser($user, Carbon::today());
 
     expect(trainingBaselineMemo($trainingBaseline, 'blockMemo'))->toHaveCount(1)
-        ->and($solves)->toHaveCount(2)
+        ->and($solves)->toHaveCount(1)
         ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toBe($solves);
 });
 
