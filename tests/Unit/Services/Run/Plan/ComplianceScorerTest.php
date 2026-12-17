@@ -18,6 +18,8 @@ use App\Models\PlannedSession;
 use App\Models\RecommendationRevision;
 use App\Models\RecommendationView;
 use App\Models\RunnerProfile;
+use App\Models\Season;
+use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Metrics\TrainingPaceCalculator;
@@ -174,6 +176,73 @@ it('records what the day was judged against, so the denominator outlives the bas
 
     expect($row->refresh()->prescribed_km)->toBeGreaterThan(0.0);
 });
+
+it('records what the level alone asked of the day beside it, free of the floors and of the advice shown', function (bool $shown): void {
+    $user = User::factory()->create();
+    $row = scorerDay($user, '2026-08-05');
+    scorerRun($user, '2026-08-01', 6.0);
+    scorerRun($user, '2026-08-05', 40.0);
+    if ($shown) {
+        $revision = app(RecommendationHistory::class)->record($user->id, '2026-08-05', ['session_type' => 'easy', 'segments' => []], ['session_type' => 'easy', 'distance_km' => 3.0, 'segments' => [], 'paces' => null, 'skipped' => false]);
+        RecommendationView::query()->create(['observation_id' => 'seen-first', 'recommendation_revision_id' => $revision->id, 'shown_at' => '2026-08-04 00:00:00']);
+    }
+
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-05'));
+
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::parse('2026-08-05'));
+    $level = PlanRenderer::plannedKmByDate(PlannedSession::query()->where('user_id', $user->id)->get(), $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-05'];
+
+    expect($row->refresh()->unfloored_km)->toBe($level)
+        ->and($row->prescribed_km)->not->toBe($level);
+})->with(['plan as stored' => [false], 'advice shown first' => [true]]);
+
+it('records the level free of the cap that holds a session to 110% of the longest recent run', function (): void {
+    $user = User::factory()->create();
+    $row = scorerDay($user, '2026-08-05', ['session_type' => SessionType::Long]);
+    scorerRun($user, '2026-08-01', 3.0);
+    scorerRun($user, '2026-08-05', 10.0);
+
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-05'));
+
+    expect($row->refresh()->prescribed_km)->toBe(3.3)
+        ->and($row->unfloored_km)->toBeGreaterThan(3.3);
+});
+
+it('sizes a day credited mid-week against its whole week, not only the days up to today', function (): void {
+    $user = User::factory()->create();
+    $monday = scorerDay($user, '2026-08-03');
+    scorerDay($user, '2026-08-05');
+    scorerDay($user, '2026-08-08');
+    scorerRun($user, '2026-08-01', 20.0);
+    scorerRun($user, '2026-08-03', 40.0);
+
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-08-03'), Carbon::parse('2026-08-03'));
+
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::parse('2026-08-03'));
+    $week = PlannedSession::query()->where('user_id', $user->id)->get();
+
+    expect($monday->refresh()->unfloored_km)->toBe(PlanRenderer::plannedKmByDate($week, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-03'])
+        ->and($monday->prescribed_km)->toBe(PlanRenderer::plannedKmByDate($week, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km'])['2026-08-03']);
+});
+
+it('keeps the level a settled day was first graded with when a settings change comes before a regrade', function (?float $storedKm): void {
+    $user = User::factory()->create();
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-03', 'ends_at' => '2026-10-25', 'anchor_weekly_volume_km' => 40.0]);
+    $preference = TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 3, 'run_days' => null]);
+    $row = scorerDay($user, '2026-08-05');
+    scorerRun($user, '2026-08-01', 20.0);
+    scorerRun($user, '2026-08-05', 10.0);
+    $scorer = app(ComplianceScorer::class);
+    $scorer->creditIfEarned($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-05'));
+    $askedKm = $row->refresh()->prescribed_km;
+    $row->update(['unfloored_km' => $storedKm]);
+
+    $preference->update(['sessions_per_week' => 6]);
+    $scorer->regradeAfterDelete($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-07'));
+
+    expect($row->refresh()->prescribed_km)->toBeLessThan((float) $askedKm)
+        ->and($row->unfloored_km)->toBe($storedKm);
+})->with(['graded with a level' => [9.9], 'graded before the level was stored' => [null]]);
 
 it('measures a day against the baseline as it stood that day, not against today\'s', function (): void {
     $user = User::factory()->create();

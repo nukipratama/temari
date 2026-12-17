@@ -196,6 +196,16 @@ final class TrainingBaseline
      */
     public function forUser(User $user, Carbon $asOf): array
     {
+        return $this->forSeason($user, $asOf, $this->seasonFor($user, $asOf));
+    }
+
+    /**
+     * {@see self::forUser()} for a given season row, saved or not, so a level can be sized before it is stored.
+     *
+     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
+     */
+    public function forSeason(User $user, Carbon $asOf, ?Season $season): array
+    {
         $preference = ($this->trainingPreference)($user->id);
         $preferredSessions = $preference?->sessions_per_week;
 
@@ -212,7 +222,6 @@ final class TrainingBaseline
             $sessionsPerWeek = $seed[0] ?? self::MIN_SESSIONS_PER_WEEK;
         }
 
-        $season = $this->seasonFor($user, $asOf);
         $weeklyVolumeKm = $season->anchor_weekly_volume_km ?? $this->weeklyVolumeKm($weeks, $seed);
 
         $race = ($this->activeRace)($user->id);

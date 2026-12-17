@@ -54,7 +54,7 @@ final readonly class ComplianceScorer
      * day that was never credited.
      *
      * @param  Collection<int, PlannedSession>  $rows  the rows to judge
-     * @return array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool, distance_score: int|null, prescribed_km: float|null, intent: array{verdict: IntentVerdict, evidence: array<string, int|float|string>}|null}>  Y-m-d => verdict
+     * @return array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool, distance_score: int|null, prescribed_km: float|null, unfloored_km: float|null, intent: array{verdict: IntentVerdict, evidence: array<string, int|float|string>}|null}>  Y-m-d => verdict
      */
     public function verdictsFor(User $user, Collection $rows, Carbon $today): array
     {
@@ -74,13 +74,15 @@ final readonly class ComplianceScorer
 
         $contextRows = PlannedSession::query()
             ->where('user_id', $user->id)
-            ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+            ->whereBetween('date', [$rangeStart->toDateString(), $rangeEnd->copy()->endOfWeek(Carbon::SUNDAY)->toDateString()])
             ->orderBy('date')
             ->get();
 
         $longRunKmByDate = [];
         $kmByBaseline = [];
+        $unflooredByBaseline = [];
         $plannedKmByDate = [];
+        $unflooredKmByDate = [];
         $effectiveByDate = [];
         $recommendationsByDate = [];
         $declaredAfterRunDates = [];
@@ -89,6 +91,12 @@ final readonly class ComplianceScorer
         $overriddenAt = self::overriddenAtByDate($user, $rows);
         foreach ($rows as $row) {
             $date = $row->date->toDateString();
+            $baselineData = $longRunKmByDate[$date] ??= $this->baseline->forUser($user, $row->date);
+            $longRunKm = (float) $baselineData['long_run_km'];
+            $capKm = (float) $baselineData['long_run_cap_km'];
+            $selfScaled = $baselineData['self_scaled'];
+            $unfloored = $unflooredByBaseline["{$longRunKm}:{$capKm}:{$selfScaled}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled);
+            $unflooredKmByDate[$date] = $unfloored[$date] ?? null;
             $anchor = collect($runsByDate[$date] ?? [])->sortByDesc('distance')->first();
             if ($row->made_up_from_id !== null && ! self::madeUpSessionShownFirst($row, $runsByDate[$date] ?? [], $shownByActivity)) {
                 $declaredAfterRunDates[$date] = true;
@@ -108,11 +116,7 @@ final readonly class ComplianceScorer
 
                 continue;
             }
-            $baselineData = $longRunKmByDate[$date] ??= $this->baseline->forUser($user, $row->date);
-            $longRunKm = (float) $baselineData['long_run_km'];
-            $capKm = (float) $baselineData['long_run_cap_km'];
             $progressionCapKm = (float) $baselineData['long_run_progression_cap_km'];
-            $selfScaled = $baselineData['self_scaled'];
             $easyFloorKm = $baselineData['easy_floor_km'];
             $byDate = $kmByBaseline["{$longRunKm}:{$capKm}:{$progressionCapKm}:{$selfScaled}:{$easyFloorKm}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled, $progressionCapKm, $easyFloorKm);
             if (array_key_exists($date, $byDate)) {
@@ -144,6 +148,7 @@ final readonly class ComplianceScorer
                 ...SessionMatcher::withIntent($verdict, $intent['verdict'] ?? IntentVerdict::Unknown),
                 'distance_score' => $verdict['score'],
                 'prescribed_km' => $plannedKmByDate[$date] ?? null,
+                'unfloored_km' => $unflooredKmByDate[$date] ?? null,
                 'intent' => $intent,
             ];
         }
@@ -504,8 +509,9 @@ final readonly class ComplianceScorer
     /**
      * Records the denominator beside the verdict (prescribed km is otherwise recomputed from the
      * current baseline on every render) and persists the intent verdict and evidence the grade used.
+     * A settled day keeps the `unfloored_km` it was first graded with.
      *
-     * @param  array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool, distance_score?: int|null, prescribed_km?: float|null, intent?: array{verdict: IntentVerdict, evidence: array<string, int|float|string>}|null}  $verdict
+     * @param  array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool, distance_score?: int|null, prescribed_km?: float|null, unfloored_km?: float|null, intent?: array{verdict: IntentVerdict, evidence: array<string, int|float|string>}|null}  $verdict
      */
     public static function applyVerdict(PlannedSession $row, array $verdict): void
     {
@@ -514,6 +520,7 @@ final readonly class ComplianceScorer
             'compliance_score' => $verdict['score'],
             'distance_score' => $verdict['distance_score'] ?? null,
             'prescribed_km' => $verdict['prescribed_km'] ?? null,
+            'unfloored_km' => $row->status === PlannedSessionStatus::Planned ? $verdict['unfloored_km'] ?? null : $row->unfloored_km,
             'ran_anyway' => $verdict['ran_anyway'],
             'intent_verdict' => $verdict['intent']['verdict'] ?? null,
             'intent_evidence' => $verdict['intent']['evidence'] ?? null,

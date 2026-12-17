@@ -101,7 +101,7 @@ final readonly class Periodizer
 
     public function regenerateWithinLock(User $user, ?Carbon $today = null): void
     {
-        $this->persist($user, $this->gatherer->forUser($user, $today ?? Carbon::today()));
+        $this->persist($user, $this->gatherer->forUser($user, $today ?? Carbon::today(), growAnchor: true));
     }
 
     public function regenerateIfChanged(User $user, ?Carbon $today = null): bool
