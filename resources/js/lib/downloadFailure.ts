@@ -10,8 +10,8 @@ const PROBE_TIMEOUT_MS = 3000;
 /**
  * Tells a deploy from a weak connection by asking for the running app entry:
  * its name carries a hash of everything it reaches, so a new build drops it.
- * WebKit never re-requests a shared chunk that failed once, so a retry that
- * fails while the entry is still served can only be fixed by a reload.
+ * A retry that fails while the entry is still served is not the connection, so
+ * only a reload is left to try.
  */
 export async function diagnoseFailedDownload(
     failures: number,
