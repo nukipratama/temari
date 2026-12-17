@@ -222,9 +222,9 @@ it('says why the week is this size in a week when the level moved, with only the
     $this->actingAs($user)->get('/')
         ->assertSuccessful()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('weekSize.line', 'your plan moved up this week, from 20 to 24 km.')
-            ->has('weekSize.facts.0', fn (Assert $fact) => $fact->hasAll(['label', 'value', 'note']))
-            ->missing('weekSize.reason')
+            ->has('weekSize', fn (Assert $weekSize) => $weekSize
+                ->where('line', 'your plan moved up this week, from 20 to 24 km.')
+                ->has('facts.0', fn (Assert $fact) => $fact->hasAll(['label', 'value', 'note'])))
             ->etc());
 });
 
