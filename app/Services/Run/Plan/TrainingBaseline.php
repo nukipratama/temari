@@ -597,7 +597,7 @@ final class TrainingBaseline
      *
      * @param  WeekLayout  $layout
      */
-    private function selfScaledBaselineKm(float $anchorKm, int $sessionsPerWeek, Carbon $asOf, float|LongRunCap $longRunCapKm, float $progressionCapKm, array $layout): float
+    private function selfScaledBaselineKm(float $anchorKm, int $sessionsPerWeek, Carbon $asOf, float $longRunCapKm, float $progressionCapKm, array $layout): float
     {
         $phases = [PlanPhase::Build, PlanPhase::Build, PlanPhase::Build, PlanPhase::Deload];
         $multipliers = PhaseSchedule::volumeMultipliers($phases, true);

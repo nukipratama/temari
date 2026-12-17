@@ -28,7 +28,7 @@ Every other day takes its share of the long run, so dropping the cap alone would
 
 **1. The half-the-week cap on the long run is gone.** The race-distance band and 150 minutes remain its ceiling. The 110% single-run cap stages it there, at most 10% over the longest run of the last 30 days. One run may be more than half the week (owner choice).
 
-**2. In a race block, the other days keep the size they had.** They take their share of a long run still held to half the week: half the anchor week, or half of what the volume floor asks for when that is bigger. [TrainingBaseline::forSeason()](app/Services/Run/Plan/TrainingBaseline.php) solves the two long runs apart, and [LongRunCap](app/Services/Run/Plan/LongRunCap.php) carries both. So the race target never lengthens an Easy, Tempo or Interval day, and none gets shorter.
+**2. In a race block, the other days keep the size they had.** They take their share of a long run still held to half the week: half the anchor week, or half of what the volume floor asks for when that is bigger. [TrainingBaseline::forSeason()](app/Services/Run/Plan/TrainingBaseline.php) solves the two long runs apart, and [LongRunCap](app/Services/Run/Plan/LongRunCap.php) carries both. So the race target never lengthens an Easy, Tempo or Interval day, and none gets shorter. What those days leave of the volume floor goes to the long run, up to its own ceiling.
 
 **3. A season with no race has one long run.** It comes from the athlete's own volume, so it sizes the whole week, without the half-the-week cap.
 
@@ -63,5 +63,7 @@ Compared with the previous sizing over 1,680 race blocks (5K to 80 km, 8 to 60 k
 
 - While the 110% cap binds, a recovery week's long run can stay as long as the weeks around it. #2690 covers that.
 - A runner with very short recent runs close to the race still can't reach its distance. `LongRunBuildUp` gives the distance they can reach, for the message that will say so.
+- With two or three runs a week, carrying the volume floor can take the long run past the race's target: 20 km for a 10K runner at 26 km a week on two runs.
+- Counting the race's pull as level slows the anchor's growth for a runner the thirty-minute floors lift, so their later quality days can end up to 0.4 km shorter than before.
 - A low-volume marathon plan may now ask for a long run well past half the week.
 - A long run that grows every week is always a new longest distance, so those weeks carry no fast finish ([[a-fast-finish-long-run-for-5k-to-half-goals]]).

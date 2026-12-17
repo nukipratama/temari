@@ -629,6 +629,18 @@ it('sizes the other days from the floor when the floor asks for the bigger week'
     expect($result['long_run_cap_km']->otherDaysCapKm)->toBe(13.5);
 });
 
+it('has the long run alone carry what the other days leave of the volume floor', function (): void {
+    $user = User::factory()->create();
+    $season = flooredRaceSeason($user, 20.0, 20.0);
+    completedRun($user, 30.0, Carbon::today()->subDays(4));
+    TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 2, 'run_days' => null, 'long_run_day' => null]);
+    $result = baselineWithEasyPace(null)->forUser($user, Carbon::today());
+
+    expect(blockMeanKm($user, $season))->toBeGreaterThanOrEqual(19.9)->toBeLessThan(20.4)
+        ->and($result['long_run_cap_km']->otherDaysBaselineKm)->toBe(10.0)
+        ->and($result['long_run_km'])->toBeGreaterThan(12.0);
+});
+
 it('averages the last twelve logged weeks, plainly, for the floor', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
