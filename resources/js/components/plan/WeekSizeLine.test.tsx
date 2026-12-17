@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WeekSize } from '@/types/inertia';
 
@@ -23,6 +23,11 @@ vi.mock('./WeekSizeSheet', async (original) => {
             return module.default;
         },
     };
+});
+
+// The first import loads the real sheet and the dialog library, which must not count against a tap's wait.
+beforeAll(async () => {
+    await import('./WeekSizeSheet');
 });
 
 afterEach(() => {
