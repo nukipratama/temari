@@ -93,9 +93,10 @@ final readonly class ComplianceScorer
             $date = $row->date->toDateString();
             $baselineData = $longRunKmByDate[$date] ??= $this->baseline->forUser($user, $row->date);
             $longRunKm = (float) $baselineData['long_run_km'];
-            $capKm = (float) $baselineData['long_run_cap_km'];
+            $cap = $baselineData['long_run_cap_km'];
+            $progressionCapKm = (float) $baselineData['long_run_progression_cap_km'];
             $selfScaled = $baselineData['self_scaled'];
-            $unfloored = $unflooredByBaseline["{$longRunKm}:{$capKm}:{$selfScaled}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled);
+            $unfloored = $unflooredByBaseline["{$longRunKm}:{$cap->key()}:{$progressionCapKm}:{$selfScaled}"] ??= PlanRenderer::unflooredKmByDate($contextRows, $baselineData);
             $unflooredKmByDate[$date] = $unfloored[$date] ?? null;
             $anchor = collect($runsByDate[$date] ?? [])->sortByDesc('distance')->first();
             if ($row->made_up_from_id !== null && ! self::madeUpSessionShownFirst($row, $runsByDate[$date] ?? [], $shownByActivity)) {
@@ -116,9 +117,8 @@ final readonly class ComplianceScorer
 
                 continue;
             }
-            $progressionCapKm = (float) $baselineData['long_run_progression_cap_km'];
             $easyFloorKm = $baselineData['easy_floor_km'];
-            $byDate = $kmByBaseline["{$longRunKm}:{$capKm}:{$progressionCapKm}:{$selfScaled}:{$easyFloorKm}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $capKm, $selfScaled, $progressionCapKm, $easyFloorKm);
+            $byDate = $kmByBaseline["{$longRunKm}:{$cap->key()}:{$progressionCapKm}:{$selfScaled}:{$easyFloorKm}"] ??= PlanRenderer::plannedKmByDate($contextRows, $longRunKm, $cap, $selfScaled, $progressionCapKm, $easyFloorKm);
             if (array_key_exists($date, $byDate)) {
                 $effectiveByDate[$date] = EffectiveSession::of($row, $byDate[$date]);
                 $plannedKmByDate[$date] = $effectiveByDate[$date]->coreKm;

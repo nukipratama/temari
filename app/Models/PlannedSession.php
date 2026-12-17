@@ -45,7 +45,7 @@ use Override;
  *
  * `unfloored_km` is written when the day is first graded and kept by every later regrade but a
  * make-up's: what the season's level alone asked of it then, before the thirty-minute floors, the
- * 110% cap and any ease. {@see \App\Services\Run\Plan\AnchorGrowth} reads it.
+ * 110% cap, a long run the race pulls past that level and any ease. {@see \App\Services\Run\Plan\AnchorGrowth} reads it.
  *
  * `race_distance_m` is set only on a {@see SessionType::Race} row, and is what
  * keeps race day self-describing: `plan:close-finished-races` retires the

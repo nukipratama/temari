@@ -80,7 +80,7 @@ final readonly class WeekSessionTypesBuilder
         int $easyDays,
         ?float $easyFloorKm,
         float $longRunKm,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         float $longRunProgressionCapKm,
         float $multiplier,
         ?array $paces,

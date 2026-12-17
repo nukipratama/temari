@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Ingest\HydrationBacklog;
 use App\Services\Run\Metrics\TrainingLoad;
+use App\Services\Run\Plan\LongRunCap;
 use App\Services\Run\Plan\PlanBriefingContext;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Support\Numeric;
@@ -37,7 +38,7 @@ function briefingAthlete(): User
 
 /**
  * @param  Collection<int, PlannedSession>  $rows
- * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baseline
+ * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baseline
  */
 function aheadOfPlanPct(User $user, Collection $rows, array $baseline): mixed
 {
