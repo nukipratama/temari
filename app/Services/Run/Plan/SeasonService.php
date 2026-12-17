@@ -447,13 +447,13 @@ final readonly class SeasonService
     }
 
     /**
-     * Where a return from a break stands: the step it is on, counted from one, how many there are, how
-     * many weeks each lasts, and the next step that lifts {@see Season::levelKm()}, which a race season's
-     * volume floor can already hold above the first ones. Null outside a return.
+     * Where a return from a break stands: the step it is on, counted from one, how many there are, and
+     * the next step that lifts {@see Season::levelKm()}, which a race season's volume floor can already
+     * hold above the first ones, with the fewest weeks from `$today`'s until it starts. Null outside a return.
      *
-     * @return array{step: int, steps: int, step_weeks: int, next_km: float|null, next_in_steps: int}|null
+     * @return array{step: int, steps: int, next: array{km: float, in_weeks: int}|null}|null
      */
-    public static function returnProgress(Season $season): ?array
+    public static function returnProgress(Season $season, Carbon $today): ?array
     {
         if ($season->return_level_km === null) {
             return null;
@@ -462,13 +462,13 @@ final readonly class SeasonService
         $step = (int) $season->return_step;
         $ahead = array_map(static fn (float $share): float => round($share * $season->return_level_km, 2), [...array_slice($steps, $step + 1), 1.0]);
         $next = array_find_key($ahead, static fn (float $km): bool => $km > $season->levelKm());
+        $stepWeeks = self::returnStepWeeks((int) $season->return_break_weeks);
+        $weeksRun = (int) $season->return_step_started_at?->diffInWeeks($today->copy()->startOfWeek(Carbon::MONDAY));
 
         return [
             'step' => $step + 1,
             'steps' => count($steps),
-            'step_weeks' => self::returnStepWeeks((int) $season->return_break_weeks),
-            'next_km' => $next === null ? null : $ahead[$next],
-            'next_in_steps' => (int) $next + 1,
+            'next' => $next === null ? null : ['km' => $ahead[$next], 'in_weeks' => max(1, $stepWeeks - $weeksRun) + $next * $stepWeeks],
         ];
     }
 

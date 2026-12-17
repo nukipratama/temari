@@ -113,9 +113,9 @@ final class TrainingBaseline
 
     private const float MIN_LONG_RUN_KM = 3.0;
 
-    private const int RECENT_RUN_WINDOW_DAYS = 30;
+    public const int RECENT_RUN_WINDOW_DAYS = 30;
 
-    private const float MAX_RECENT_LONG_RUN_INCREASE = 1.1;
+    public const float MAX_RECENT_LONG_RUN_INCREASE = 1.1;
 
     public const int EASY_FLOOR_MINUTES = 30;
 

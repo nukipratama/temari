@@ -29,11 +29,11 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 
 | Reason | When |
 |---|---|
-| recovery week, taper | the week is cut, and at least one kind of run is above its minimum |
+| recovery week, taper | the cut makes a run shorter than a training week would, and at least one kind of run is above its minimum |
 | minimum | the easy runs sit on thirty minutes, or the long run on its own minimum in a week with no easy day |
 | comeback | a return ramp sets the level |
 | moved up, moved down | the level changed this week |
-| building | a race block asks for more than its level, or its long run is still climbing under the 110% cap |
+| building | a race block asks for more than its level, is climbing back to it after the race moved later, or has a long run still climbing under the 110% cap |
 | steady | none of the above |
 
 **3. The minimum comes before the comeback** (owner choice). When both hold, changing the comeback step would not change the week, so the step goes in the numbers.
@@ -52,7 +52,7 @@ The engine knows why a week is the size it is, and the runner never saw it: not 
 ## Consequences
 
 - A season whose anchor moved before the column existed has no old level, so that week reads as steady or building.
-- The "to grow" wording depends on the week. A runner on the minimum grows by running the plan as written; any other runner has to do a little more than planned ([[the-anchor-grows-after-three-steady-weeks]]).
+- The "to grow" wording depends on the week. Where the minimums lift a training week above its level, running the plan as written grows it; anywhere else the runner has to do a little more than planned ([[the-anchor-grows-after-three-steady-weeks]]).
 
 ## See also
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
+use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
 use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
@@ -23,14 +24,18 @@ use Illuminate\Support\Collection;
  *
  * @phpstan-type Baseline array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
  * @phpstan-type Fact array{label: string, value: string, note: string}
+ * @phpstan-type ReturnProgress array{step: int, steps: int, next: array{km: float, in_weeks: int}|null}
  * @phpstan-type WeekSize array{reason: string, changed: bool, line: string, facts: list<Fact>}
  */
 final readonly class WeekSizeExplainer
 {
+    private const array LIGHTER_PHASES = [PlanPhase::Deload, PlanPhase::Taper];
+
     public function __construct(
         private TrainingBaseline $baseline,
         private ResolvePlannedSessionsAction $plannedSessions,
         private ResolveSeasonAction $season,
+        private ResolveRecentLongestRunAction $recentLongestRun,
     ) {
     }
 
@@ -63,7 +68,15 @@ final readonly class WeekSizeExplainer
         $easyOnFloor = self::sitsOnFloor(SessionType::Easy, $week, $baseline, $multiplier);
         $longOnFloor = self::sitsOnFloor(SessionType::Long, $week, $baseline, $multiplier);
         $longUnderCap = $longOnFloor !== true && self::longRunMeetsCap($week, $baseline, $multiplier);
-        $reason = self::reasonFor($season, $phase, $weekStart, $easyOnFloor, $longOnFloor, self::builds($season, $week, $baseline, $multiplier, $longUnderCap));
+        $uncutMultiplier = $multiplier / PhaseSchedule::longRunCapShare($phase);
+        $uncutWeek = self::uncutWeek($week, $phase, $uncutMultiplier);
+        $isCut = in_array($phase, self::LIGHTER_PHASES, true) && ($longOnFloor === null || array_any(
+            [SessionType::Easy, SessionType::Long],
+            static fn (SessionType $type): bool => self::kmOf($type, $week, $baseline, $multiplier) < self::kmOf($type, $uncutWeek, $baseline, $uncutMultiplier),
+        ));
+        $reason = self::reasonFor($season, $phase, $weekStart, $easyOnFloor, $longOnFloor, $isCut, self::builds($season, $phase, $week, $baseline, $multiplier, $longUnderCap));
+        $progress = SeasonService::returnProgress($season, $today);
+        $longestKm = (($this->recentLongestRun)($user->id, $today, TrainingBaseline::RECENT_RUN_WINDOW_DAYS) ?? 0.0) / 1000;
 
         return [
             'reason' => $reason->value,
@@ -73,28 +86,28 @@ final readonly class WeekSizeExplainer
                 WeekSizeReason::Comeback => $season->return_step_started_at?->isSameDay($weekStart) === true,
                 WeekSizeReason::Floor, WeekSizeReason::Building, WeekSizeReason::Steady => false,
             },
-            'line' => self::line($reason, $season, $baseline, $easyOnFloor === true),
+            'line' => self::line($reason, $season, $baseline, $progress, $easyOnFloor === true),
             'facts' => [
                 self::levelFact($season, $weekStart, $baseline),
-                ...self::limitFacts($phase, $baseline, $week, $multiplier, $easyOnFloor === true, $longOnFloor === true, $longUnderCap),
-                self::growthFact($season, $phase, $easyOnFloor === true || $longOnFloor === true),
+                ...self::limitFacts($phase, $baseline, $week, $multiplier, $easyOnFloor === true, $longOnFloor === true, $longUnderCap, $longestKm),
+                self::growthFact($season, $phase, $progress, self::growsAsWritten($uncutWeek, $baseline)),
             ],
         ];
     }
 
     /**
-     * A recovery or taper week is named for its cut only where one shows: with every run on its floor
-     * the week is no lighter. Elsewhere the easy runs decide, since they are most of the week.
+     * A recovery or taper week is named for its cut only where one shows: not while the 110% cap holds
+     * its runs as long as a training week's, nor with every run on its floor. Elsewhere the easy runs
+     * decide, since they are most of the week.
      */
-    private static function reasonFor(Season $season, PlanPhase $phase, Carbon $weekStart, ?bool $easyOnFloor, ?bool $longOnFloor, bool $builds): WeekSizeReason
+    private static function reasonFor(Season $season, PlanPhase $phase, Carbon $weekStart, ?bool $easyOnFloor, ?bool $longOnFloor, bool $isCut, bool $builds): WeekSizeReason
     {
-        $isCut = in_array($phase, [PlanPhase::Deload, PlanPhase::Taper], true);
         if ($isCut && ($longOnFloor !== true || $easyOnFloor === false)) {
             return $phase === PlanPhase::Taper ? WeekSizeReason::Taper : WeekSizeReason::Recovery;
         }
 
         $movedKm = $season->anchor_moved_from_km !== null && $season->anchor_moved_on?->isSameDay($weekStart) === true
-            ? round($season->levelKm() - $season->anchor_moved_from_km, 1)
+            ? round($season->levelKm(), 1) - round($season->anchor_moved_from_km, 1)
             : 0.0;
 
         return match (true) {
@@ -107,11 +120,13 @@ final readonly class WeekSizeExplainer
         };
     }
 
-    /** @param  Baseline  $baseline */
-    private static function line(WeekSizeReason $reason, Season $season, array $baseline, bool $easyOnFloor): string
+    /**
+     * @param  Baseline  $baseline
+     * @param  ReturnProgress|null  $progress
+     */
+    private static function line(WeekSizeReason $reason, Season $season, array $baseline, ?array $progress, bool $easyOnFloor): string
     {
         $levelKm = self::km(self::levelKm($season, $baseline));
-        $progress = SeasonService::returnProgress($season);
 
         return match ($reason) {
             WeekSizeReason::Recovery => 'a recovery week, lighter on purpose.',
@@ -152,7 +167,7 @@ final readonly class WeekSizeExplainer
      * @param  Collection<int, PlannedSession>  $week
      * @return list<Fact>
      */
-    private static function limitFacts(PlanPhase $phase, array $baseline, Collection $week, float $multiplier, bool $easyOnFloor, bool $longOnFloor, bool $longUnderCap): array
+    private static function limitFacts(PlanPhase $phase, array $baseline, Collection $week, float $multiplier, bool $easyOnFloor, bool $longOnFloor, bool $longUnderCap, float $longestKm): array
     {
         $facts = [];
         if ($easyOnFloor) {
@@ -173,9 +188,11 @@ final readonly class WeekSizeExplainer
             $facts[] = [
                 'label' => 'longest run',
                 'value' => self::km((float) $longKm).' km',
-                'note' => $capShare < 1.0
-                    ? sprintf('a lighter week keeps it to %d%% of what your recent runs allow.', (int) round($capShare * 100))
-                    : 'at most 10% past your longest of the last 30 days.',
+                'note' => match (true) {
+                    $longKm < $baseline['long_run_progression_cap_km'] => sprintf('a lighter week keeps it to %d%% of what your recent runs allow.', (int) round($capShare * 100)),
+                    $longKm <= round($longestKm * TrainingBaseline::MAX_RECENT_LONG_RUN_INCREASE, 1) => 'at most 10% past your longest of the last 30 days.',
+                    default => 'kept short until the last 30 days hold a longer run.',
+                },
             ];
         } elseif ($longKm !== null && $longKm >= round($baseline['long_run_cap_km']->longKm, 1)) {
             $facts[] = ['label' => 'longest run', 'value' => self::km($longKm).' km', 'note' => 'as long as this plan lets it get.'];
@@ -185,31 +202,27 @@ final readonly class WeekSizeExplainer
     }
 
     /**
-     * The level grows past what it asks for before the floors, so a week they lift counts as growth when
-     * run as written and any other week does not.
-     *
+     * @param  ReturnProgress|null  $progress
      * @return Fact
      */
-    private static function growthFact(Season $season, PlanPhase $phase, bool $floorLiftsWeek): array
+    private static function growthFact(Season $season, PlanPhase $phase, ?array $progress, bool $growsAsWritten): array
     {
-        $progress = SeasonService::returnProgress($season);
-
         return ['label' => 'to grow', ...match (true) {
             $phase === PlanPhase::Taper => ['value' => 'after the race', 'note' => 'nothing grows during the taper.'],
-            $progress !== null && $progress['next_km'] === null => ['value' => 'after the comeback', 'note' => 'your plan already holds more than you ran before the break.'],
+            $progress !== null && $progress['next'] === null => ['value' => 'after the comeback', 'note' => 'your plan already holds more than you ran before the break.'],
             $progress !== null => [
-                'value' => self::km($progress['next_km']).' km a week next',
+                'value' => self::km($progress['next']['km']).' km a week next',
                 'note' => sprintf(
                     'after %d %s, if you run at least %d%% of the plan.',
-                    $progress['step_weeks'] * $progress['next_in_steps'],
-                    $progress['step_weeks'] * $progress['next_in_steps'] === 1 ? 'week' : 'weeks',
+                    $progress['next']['in_weeks'],
+                    $progress['next']['in_weeks'] === 1 ? 'week' : 'weeks',
                     (int) round(SeasonService::FOLLOWED_SHARE * 100),
                 ),
             ],
             $season->increases_held => ['value' => 'on hold', 'note' => 'it waits until your recent runs are scored.'],
             default => [
                 'value' => AnchorGrowth::STEADY_WEEKS.' steady weeks',
-                'note' => $floorLiftsWeek
+                'note' => $growsAsWritten
                     ? 'run the weeks as planned and keep the easy runs easy.'
                     : 'run a little more than planned each week and keep the easy runs easy.',
             ],
@@ -217,21 +230,49 @@ final readonly class WeekSizeExplainer
     }
 
     /**
-     * Whether a race block asks this week for more than its level: the ramp lifts it, or the long run
-     * is still climbing to the race's distance under the 110% cap.
+     * The week at its training size, with a recovery or taper week's cut undone.
+     *
+     * @param  Collection<int, PlannedSession>  $week
+     * @return Collection<int, PlannedSession>
+     */
+    private static function uncutWeek(Collection $week, PlanPhase $phase, float $uncutMultiplier): Collection
+    {
+        $uncutPhase = in_array($phase, self::LIGHTER_PHASES, true) ? PlanPhase::Base : $phase;
+
+        return $week->map(static fn (PlannedSession $session): PlannedSession => (clone $session)->fill(['phase' => $uncutPhase, 'volume_multiplier' => $uncutMultiplier]));
+    }
+
+    /**
+     * Whether a training week run exactly as written passes what its level asks for before the floors,
+     * which is how {@see AnchorGrowth} reads it.
+     *
+     * @param  Collection<int, PlannedSession>  $uncutWeek
+     * @param  Baseline  $baseline
+     */
+    private static function growsAsWritten(Collection $uncutWeek, array $baseline): bool
+    {
+        $askedKm = PlanRenderer::plannedKmByDate($uncutWeek, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
+
+        return round(array_sum($askedKm), 1) > round(array_sum(PlanRenderer::unflooredKmByDate($uncutWeek, $baseline)), 1);
+    }
+
+    /**
+     * Whether a race block is climbing this week: the ramp lifts it past its level, a race moved later
+     * has it climbing back to that level, or the long run is still short of the race's distance under
+     * the 110% cap.
      *
      * @param  Collection<int, PlannedSession>  $week
      * @param  Baseline  $baseline
      */
-    private static function builds(Season $season, Collection $week, array $baseline, float $multiplier, bool $longUnderCap): bool
+    private static function builds(Season $season, PlanPhase $phase, Collection $week, array $baseline, float $multiplier, bool $longUnderCap): bool
     {
-        if ($season->race_goal_id === null || $season->increases_held) {
+        if ($season->race_goal_id === null || $season->increases_held || in_array($phase, self::LIGHTER_PHASES, true)) {
             return false;
         }
 
         return $longUnderCap || array_any(
             [SessionType::Easy, SessionType::Long],
-            static fn (SessionType $type): bool => self::kmOf($type, $week, $baseline, $multiplier) > self::kmOf($type, $week, $baseline, 1.0),
+            static fn (SessionType $type): bool => self::kmOf($type, $week, $baseline, $multiplier) !== self::kmOf($type, $week, $baseline, 1.0),
         );
     }
 

@@ -766,12 +766,19 @@ it('keeps the level the week opened at when the anchor moves twice in it', funct
         ->and($season->anchor_moved_from_km)->toBe(30.0);
 });
 
-it('reads where a return stands, skipping the steps a race season\'s volume floor already covers', function (?float $floorKm, ?float $nextKm, int $inSteps): void {
-    $season = Season::factory()->make(['anchor_weekly_volume_km' => 9.9, 'volume_floor_km' => $floorKm, 'return_level_km' => 30.0, 'return_break_weeks' => 10, 'return_step' => 0]);
+it('reads where a return stands, skipping the steps a race season\'s volume floor already covers', function (?float $floorKm, string $stepStartedAt, ?array $next): void {
+    $season = Season::factory()->make(['anchor_weekly_volume_km' => 9.9, 'volume_floor_km' => $floorKm, 'return_level_km' => 30.0, 'return_break_weeks' => 10, 'return_step' => 0, 'return_step_started_at' => $stepStartedAt]);
+    $today = Carbon::parse('2026-09-23');
 
-    expect(SeasonService::returnProgress($season))->toBe(['step' => 1, 'steps' => 4, 'step_weeks' => 3, 'next_km' => $nextKm, 'next_in_steps' => $inSteps])
-        ->and(SeasonService::returnProgress(Season::factory()->make()))->toBeNull();
-})->with(['next step' => [null, 15.0, 1], 'floor over two steps' => [22.0, 25.5, 3], 'floor over the old level' => [31.0, null, 1]]);
+    expect(SeasonService::returnProgress($season, $today))->toBe(['step' => 1, 'steps' => 4, 'next' => $next])
+        ->and(SeasonService::returnProgress(Season::factory()->make(), $today))->toBeNull();
+})->with([
+    'next step' => [null, '2026-09-21', ['km' => 15.0, 'in_weeks' => 3]],
+    'two weeks into the step' => [null, '2026-09-07', ['km' => 15.0, 'in_weeks' => 1]],
+    'a step held past its weeks' => [null, '2026-08-03', ['km' => 15.0, 'in_weeks' => 1]],
+    'floor over two steps' => [22.0, '2026-09-21', ['km' => 25.5, 'in_weeks' => 9]],
+    'floor over the old level' => [31.0, '2026-09-21', null],
+]);
 
 it('climbs a step only once the step has run its weeks and the athlete followed the last one', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
