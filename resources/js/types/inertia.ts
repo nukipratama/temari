@@ -819,6 +819,12 @@ export interface WeekPlan {
     days: WeekPlanDay[];
 }
 
+/** `WeekSizeExplainer::explain()`: why the current week is the size it is, in fixed wording. */
+export interface WeekSize {
+    line: string;
+    facts: { label: string; value: string; note: string }[];
+}
+
 /** One `weekly_snapshots` row, shipped whole (`WeeklySnapshot::toArray()`). */
 export interface WeeklySnapshot {
     id: number;

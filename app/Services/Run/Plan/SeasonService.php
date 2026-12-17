@@ -43,6 +43,9 @@ final readonly class SeasonService
      */
     private const float REANCHOR_COLLAPSE_FRACTION = 0.25;
 
+    /** The share of a prescription an athlete has to run for it to count as followed. */
+    public const float FOLLOWED_SHARE = 1 - self::REANCHOR_COLLAPSE_FRACTION;
+
     private const int FOLLOW_THROUGH_WEEKS = 6;
 
     /** A return from a break runs while the trailing volume sits below this share of the established level. */
@@ -131,12 +134,14 @@ final readonly class SeasonService
         $volumeFloorKm = $race !== null ? $this->baseline->recentWeeklyMeanKm($user, $today) : null;
         $increasesHeld = $race !== null && $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today);
         $endsAt = $race?->race_date->toDateString() ?? $today->copy()->addWeeks(self::SELF_SCALED_WEEKS)->toDateString();
+        $levelMove = $current !== null && $current->levelKm() > 0.0 ? self::movedThisWeek($current, $current->levelKm(), $today) : [];
         $blockGoalsAppendedAt = $race !== null && self::blockHasOpened($race, $today) ? Carbon::now() : null;
 
         // A mode switch on the day the current season started retargets that row in place:
         // `unique(user_id, starts_at)` forbids a second row for the same day.
         if ($current !== null && ! $today->isAfter($current->ends_at) && $current->starts_at->isSameDay($today)) {
             $current->update([
+                ...$levelMove,
                 'race_goal_id' => $race?->id,
                 'anchor_weekly_volume_km' => $anchorKm,
                 'volume_floor_km' => $volumeFloorKm,
@@ -163,6 +168,7 @@ final readonly class SeasonService
         }
 
         $season = Season::query()->create([
+            ...$levelMove,
             'user_id' => $user->id,
             'race_goal_id' => $race?->id,
             'anchor_weekly_volume_km' => $anchorKm,
@@ -265,17 +271,18 @@ final readonly class SeasonService
         return [$today, $race, $current];
     }
 
-    /** Moves the anchor down past a collapse or along a return from a break, and dates the move. */
+    /** Moves the anchor down past a collapse or along a return from a break, and dates the move, or the one a volume floor filled in late makes. */
     private function moveAnchor(Season $season, User $user, Carbon $today): void
     {
         $openingAnchorKm = $season->anchor_weekly_volume_km;
+        $openingLevelKm = $season->levelKm();
         $wasReturning = $season->return_level_km !== null;
 
         $this->reanchorIfCollapsed($season, $user, $today);
 
         $returnEnded = $wasReturning && $season->return_level_km === null;
-        if ($returnEnded || ($openingAnchorKm !== null && $season->anchor_weekly_volume_km !== $openingAnchorKm)) {
-            $season->update(['anchor_moved_on' => $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString()]);
+        if ($returnEnded || ($openingAnchorKm !== null && ($season->anchor_weekly_volume_km !== $openingAnchorKm || $season->levelKm() !== $openingLevelKm))) {
+            $season->update(self::movedThisWeek($season, $openingLevelKm, $today));
         }
     }
 
@@ -392,7 +399,7 @@ final readonly class SeasonService
             ->whereIn('week_ending', $prescribedKmByWeek->keys()->all())
             ->sum('distance_km'));
 
-        return $actualKm >= array_sum($prescribedKmByWeek->all()) * (1 - self::REANCHOR_COLLAPSE_FRACTION);
+        return $actualKm >= array_sum($prescribedKmByWeek->all()) * self::FOLLOWED_SHARE;
     }
 
     /**
@@ -420,10 +427,52 @@ final readonly class SeasonService
         }
 
         $season->update([
+            ...self::movedThisWeek($season, $season->levelKm(), $today),
             'anchor_weekly_volume_km' => $levelKm,
-            'anchor_moved_on' => $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
             'volume_floor_km' => $season->volume_floor_km === null ? null : $levelKm,
         ]);
+    }
+
+    /**
+     * Dates an anchor move to this week. A second move in the same week keeps the level the week opened at.
+     *
+     * @return array{anchor_moved_on: string, anchor_moved_from_km: float|null}
+     */
+    private static function movedThisWeek(Season $season, float $openingLevelKm, Carbon $today): array
+    {
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $movedAlready = $season->anchor_moved_on?->isSameDay($weekStart) === true;
+
+        return [
+            'anchor_moved_on' => $weekStart->toDateString(),
+            'anchor_moved_from_km' => $movedAlready ? $season->anchor_moved_from_km : $openingLevelKm,
+        ];
+    }
+
+    /**
+     * Where a return from a break stands: the step it is on, counted from one, how many there are, and
+     * the next step that lifts {@see Season::levelKm()}, which a race season's volume floor can already
+     * hold above the first ones, with the fewest weeks from `$today`'s until it starts. Null outside a return.
+     *
+     * @return array{step: int, steps: int, next: array{km: float, in_weeks: int}|null}|null
+     */
+    public static function returnProgress(Season $season, Carbon $today): ?array
+    {
+        if ($season->return_level_km === null) {
+            return null;
+        }
+        $steps = self::returnSteps((int) $season->return_break_weeks);
+        $step = (int) $season->return_step;
+        $ahead = array_map(static fn (float $share): float => round($share * $season->return_level_km, 2), [...array_slice($steps, $step + 1), 1.0]);
+        $next = array_find_key($ahead, static fn (float $km): bool => $km > $season->levelKm());
+        $stepWeeks = self::returnStepWeeks((int) $season->return_break_weeks);
+        $weeksRun = (int) $season->return_step_started_at?->diffInWeeks($today->copy()->startOfWeek(Carbon::MONDAY));
+
+        return [
+            'step' => $step + 1,
+            'steps' => count($steps),
+            'next' => $next === null ? null : ['km' => $ahead[$next], 'in_weeks' => max(1, $stepWeeks - $weeksRun) + $next * $stepWeeks],
+        ];
     }
 
     /**

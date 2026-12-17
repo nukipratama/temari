@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
 import type { PlanDay, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
+import type { WeekSize } from '@/types/inertia';
 
 import WeeksList from '@/components/plan/WeeksList';
 import WeekView from '@/components/plan/WeekView';
@@ -20,6 +21,7 @@ export default function SeasonTimeline({
     raceDate = null,
     weekFocus,
     nextWeek = null,
+    weekSize = null,
     focusDay = null,
     selectedDay = null,
     onMove,
@@ -36,6 +38,8 @@ export default function SeasonTimeline({
     weekFocus: { headline: string; detail: string } | null;
     /** What this week's hot easy days do to next week. */
     nextWeek?: NextWeekOutlook | null;
+    /** Why this week is the size it is. */
+    weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
     /** The day selected earlier in this tab session. */
@@ -113,6 +117,7 @@ export default function SeasonTimeline({
                     }
                     focus={shown === current ? weekFocus : null}
                     nextWeek={shown === current ? nextWeek : null}
+                    weekSize={shown === current ? weekSize : null}
                     focusDay={pendingFocusDay}
                     selectedDay={selectedDay}
                     onBack={

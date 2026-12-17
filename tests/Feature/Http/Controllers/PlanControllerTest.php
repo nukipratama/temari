@@ -79,6 +79,7 @@ it('paints a fresh user\'s plan body at once, creating the season and its 5 goal
             ->where('seasonAdherencePct', null)
             ->where('adaptation', null)
             ->where('nextWeek', null)
+            ->where('weekSize', null)
             ->etc());
 
     $season = Season::query()->where('user_id', $user->id)->sole();

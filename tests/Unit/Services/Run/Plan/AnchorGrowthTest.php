@@ -140,7 +140,8 @@ it('lifts the anchor by what the athlete held above the plan, on the third stead
 
     expect($afterTwo)->toBe(25.0)
         ->and($season->anchor_weekly_volume_km)->toEqualWithDelta(28.75, 0.05)
-        ->and($season->anchor_moved_on?->toDateString())->toBe('2026-10-12');
+        ->and($season->anchor_moved_on?->toDateString())->toBe('2026-10-12')
+        ->and($season->anchor_moved_from_km)->toBe(25.0);
 });
 
 it('reads weeks graded run by run as the share of the plan they were run at', function (float $share, float $anchorKm): void {

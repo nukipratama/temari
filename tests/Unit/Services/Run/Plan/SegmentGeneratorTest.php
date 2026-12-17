@@ -563,6 +563,13 @@ it('never lifts a quality day to the easy floor', function (): void {
         ->and(SegmentGenerator::coreKmFor(SessionType::Interval, 1, 4.0, 1.0, INF, easyFloorKm: 3.9))->toBe(1.6);
 });
 
+it('gives only easy and long days a floor, the long one a quarter longer', function (): void {
+    expect(SegmentGenerator::floorKmFor(SessionType::Easy, 3.62))->toBe(3.7)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Long, 3.62))->toBe(4.625)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Tempo, 3.62))->toBe(0.0)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Easy, null))->toBe(0.0);
+});
+
 it('keeps a redistributed long run at its floor above a lower long-run cap', function (): void {
     $segments = SegmentGenerator::generate(SessionType::Long, PlanPhase::Build, null, 0, 6.0, 1.0, 3.475, PACES, 1.2, easyFloorKm: 3.9);
 

@@ -8,6 +8,7 @@ import type {
     PlanRaceCard as PlanRaceCardPayload,
     PlanRecalibrationState,
     RaceOutcomeCandidate,
+    WeekSize,
 } from '@/types/inertia';
 
 import AddRacePrompt from '@/components/plan/AddRacePrompt';
@@ -56,6 +57,7 @@ interface PlanProps {
     adaptation: PlanAdaptation | null;
     /** What this week's hot easy days do to next week; null while nothing is at stake. */
     nextWeek?: NextWeekOutlook | null;
+    weekSize?: WeekSize | null;
     /** Served from App\Support\TrainingDisclaimer, shared with the legal pages. */
     disclaimerLine: string;
     /** Seconds left before Regenerate may run again, or null when it's free to click. */
@@ -68,6 +70,7 @@ const PLAN_WRITE_PROPS = [
     'seasonSummary',
     'seasonAdherencePct',
     'adaptation',
+    'weekSize',
     'flash',
 ];
 
@@ -92,6 +95,7 @@ export default function Plan({
     seasonAdherencePct,
     adaptation,
     nextWeek = null,
+    weekSize = null,
     disclaimerLine,
     regenerateCooldownSeconds = null,
     planRecalibration,
@@ -280,6 +284,7 @@ export default function Plan({
                             raceDate={race?.race_date ?? null}
                             weekFocus={adaptation}
                             nextWeek={nextWeek}
+                            weekSize={weekSize}
                             focusDay={focusDay}
                             selectedDay={selectedDay}
                             onMove={moveSession}

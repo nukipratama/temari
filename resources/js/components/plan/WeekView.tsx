@@ -7,6 +7,7 @@ import type {
     PlanDay,
     SeasonSummaryWeek,
 } from '@/lib/plan';
+import type { WeekSize } from '@/types/inertia';
 
 import DayDetail, {
     DayHeadline,
@@ -18,6 +19,7 @@ import NextWeekCard, {
     type NextWeekOutlook,
 } from '@/components/plan/NextWeekCard';
 import WeekChanges from '@/components/plan/WeekChanges';
+import WeekSizeLine from '@/components/plan/WeekSizeLine';
 import WeekStrip from '@/components/plan/WeekStrip';
 import FlagWrong from '@/components/temari/FlagWrong';
 import Chip from '@/components/ui/Chip';
@@ -90,6 +92,7 @@ export default function WeekView({
     hardBudget = null,
     focus,
     nextWeek = null,
+    weekSize = null,
     focusDay = null,
     selectedDay = null,
     onBack,
@@ -109,6 +112,8 @@ export default function WeekView({
     focus: { headline: string; detail: string } | null;
     /** What this week's hot easy days do to next week; the current week only. */
     nextWeek?: NextWeekOutlook | null;
+    /** Why this week is the size it is; the current week only. */
+    weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
     /** The day selected earlier in this tab session. */
@@ -198,6 +203,7 @@ export default function WeekView({
                 </span>
             </div>
             <div className="mt-3 flex flex-col gap-3">
+                {weekSize && <WeekSizeLine weekSize={weekSize} />}
                 {tally !== '' && (
                     <p className="text-xs text-text-2">
                         {tally}

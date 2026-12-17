@@ -117,6 +117,25 @@ function expectWeekKm(actual: string, planned: string) {
 }
 
 describe('WeekPlanWidget', () => {
+    it('says why the week is this size only in a week when something changed', () => {
+        const line = 'a recovery week, lighter on purpose.';
+        const { rerender } = render(
+            <WeekPlanWidget weekPlan={weekOf([])} snapshot={snapshot} />,
+        );
+        expect(
+            screen.queryByRole('button', { name: line }),
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <WeekPlanWidget
+                weekPlan={weekOf([])}
+                snapshot={snapshot}
+                weekSize={{ line, facts: [] }}
+            />,
+        );
+        expect(screen.getByRole('button', { name: line })).toBeInTheDocument();
+    });
+
     it("reads the week's sessions, actual against planned km, trimp and phase", async () => {
         const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
