@@ -873,7 +873,7 @@ it('floors an easy day at thirty minutes of the VDOT easy pace, rounded up to th
     weeksOf($user, array_fill(0, 6, 20.0));
     pacedRun($user, 5.0, 300, Carbon::today()->subDays(2));
 
-    expect(baselineWithEasyPace(470)->forUser($user, Carbon::today())['easy_floor_km'])->toBe(3.9);
+    expect(SegmentGenerator::easyFloorKm(baselineWithEasyPace(470)->forUser($user, Carbon::today())['easy_floor_km']))->toBe(3.9);
 });
 
 it('floors an easy day at thirty minutes of the recent median moving pace without a VDOT', function (): void {
@@ -883,7 +883,7 @@ it('floors an easy day at thirty minutes of the recent median moving pace withou
     pacedRun($user, 6.0, 380, Carbon::today()->subDays(5));
     pacedRun($user, 7.0, 400, Carbon::today()->subDays(9));
 
-    expect(baselineWithEasyPace(null)->forUser($user, Carbon::today())['easy_floor_km'])->toBe(4.8);
+    expect(SegmentGenerator::easyFloorKm(baselineWithEasyPace(null)->forUser($user, Carbon::today())['easy_floor_km']))->toBe(4.8);
 });
 
 it('sets no easy floor with neither a VDOT nor a recent paced run', function (): void {

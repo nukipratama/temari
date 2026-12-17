@@ -44,15 +44,19 @@ it('uses whole interval repetitions and the phase target', function (): void {
         ->and($prescription->paceBand)->toBe(PaceBand::Interval);
 });
 
-it('clips every quality type to whole work units when the weekly reserve binds', function (): void {
+it('clips a tempo to the minute and reps or race-pace long work to whole units when the weekly reserve binds', function (): void {
     $tempo = IntensityPrescriptionResolver::resolve(SessionType::Tempo, PlanPhase::Build, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: 19);
     $interval = IntensityPrescriptionResolver::resolve(SessionType::Interval, PlanPhase::Build, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: 5);
     $long = IntensityPrescriptionResolver::resolve(SessionType::Long, PlanPhase::Build, 42_195, 12_000, PRESCRIPTION_PACES, hardMinutesAvailable: 10);
 
-    expect($tempo->hardMinutes)->toBe(15)
+    expect($tempo->hardMinutes)->toBe(19)
         ->and($interval->isEasy())->toBeTrue()
         ->and($long->isEasy())->toBeTrue();
 });
+
+it('shortens a tempo down to ten hard minutes, then eases it', function (PlanPhase $phase, int $available, int $expected): void {
+    expect(IntensityPrescriptionResolver::resolve(SessionType::Tempo, $phase, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: $available)->hardMinutes)->toBe($expected);
+})->with([PlanPhase::Base, PlanPhase::Build, PlanPhase::Peak, PlanPhase::Taper])->with(['ten left' => [10, 10], 'nine left' => [9, 0]]);
 
 it('uses the slower supported marathon pace and no race-specific work beyond the marathon', function (): void {
     $marathon = IntensityPrescriptionResolver::resolve(SessionType::Long, PlanPhase::Peak, 42_195, 12_000, PRESCRIPTION_PACES);

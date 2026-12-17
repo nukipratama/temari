@@ -211,7 +211,8 @@ it('offers no bring-back on a day the uncapped plan would run easy anyway, becau
         WeeklySnapshot::factory()->for($user)->create(['week_ending' => Carbon::today()->subWeeks($i)->toDateString(), 'runs' => 4, 'distance_km' => 30.0]);
     }
     TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 4]);
-    seedConfirmedEffort($user, 10_000, 2700, Carbon::today());
+    ActivityDetail::factory()->for(Activity::factory()->for($user))->create(['start_date_local' => Carbon::today()->subDays(2)->setTime(6, 0), 'distance' => 3_000, 'moving_time' => 1_080]);
+    seedConfirmedEffort($user, 10_000, 2700, Carbon::today()->subMonths(2));
     app(Periodizer::class)->regenerate($user, Carbon::today());
     $uncapped = PlannedSession::query()->where('user_id', $user->id)->whereDate('date', '2026-08-13')->firstOrFail();
     PlanAdaptation::query()->where('user_id', $user->id)->update(['hard_cap_minutes' => 1]);

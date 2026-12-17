@@ -348,7 +348,7 @@ final readonly class PlanInputsGatherer
                     $fixed[$date]['hard_minutes'] = null;
                 }
                 if ($row->status === PlannedSessionStatus::Planned && $paces !== null) {
-                    $km = SegmentGenerator::coreKmFor($row->session_type, $easyDaysByWeek->get($row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), 0), $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, $row->prescription_race_context, $baseline['easy_floor_km']);
+                    $km = SegmentGenerator::coreKmFor($row->session_type, $easyDaysByWeek->get($row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), 0), $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, IntensityPrescription::fromSession($row), $baseline['easy_floor_km'], $row->phase);
                     $km = $row->clamped_km === null ? $km : min($km, (float) $row->clamped_km);
                     $prescription = new IntensityPrescription($row->prescribed_hard_minutes ?? 0, $row->prescribed_pace_band, $row->prescribed_pace_sec_per_km ?? ($row->prescribed_pace_band === null ? null : $paces[$row->prescribed_pace_band->value]), null, $row->prescription_race_context);
                     $segments = SegmentGenerator::forPrescription($row->session_type, $row->phase, $km, $paces, $prescription);
@@ -413,8 +413,8 @@ final readonly class PlanInputsGatherer
             ->where('user_id', $user->id)
             ->whereBetween('date', [$seasonStart->toDateString(), $today->copy()->subDay()->toDateString()])
             ->where('session_type', SessionType::Long)
-            ->get(['volume_multiplier', 'fall_off_tilt', 'prescribed_km'])
-            ->map(static fn (PlannedSession $session): float => $session->prescribed_km ?? SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt, easyFloorKm: $baseline['easy_floor_km']))
+            ->get(['phase', 'volume_multiplier', 'fall_off_tilt', 'prescribed_km'])
+            ->map(static fn (PlannedSession $session): float => $session->prescribed_km ?? SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt, easyFloorKm: $baseline['easy_floor_km'], phase: $session->phase))
             ->max();
 
         return max($actualKm, (float) ($prescribedKm ?? 0.0));

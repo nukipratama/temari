@@ -467,7 +467,7 @@ final readonly class SeasonService
             $qualityTotal += WeekPlanBuilder::qualitySlotCount($phase, $sessionsPerWeek, $raceDistanceM, !$race instanceof RaceGoal, $zones[$index]);
         }
 
-        $longestLongRunKm = LongRunBuildUp::longestKm($multipliers, $this->baseline->forSeason($user, $today, $season, staged: false)['long_run_km'], $baselineData['long_run_cap_km'], $baselineData['long_run_progression_cap_km'], $baselineData['easy_floor_km']);
+        $longestLongRunKm = LongRunBuildUp::longestKm($phases, $multipliers, $this->baseline->forSeason($user, $today, $season, staged: false)['long_run_km'], $baselineData['long_run_cap_km'], $baselineData['long_run_progression_cap_km'], $baselineData['easy_floor_km']);
         $sessionsTotal = $sessionsPerWeek * $weekCount;
         $restDaysTotal = (7 - $sessionsPerWeek) * $weekCount;
 

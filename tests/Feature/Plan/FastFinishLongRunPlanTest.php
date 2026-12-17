@@ -251,7 +251,7 @@ it('keeps the week\'s fast finish when the athlete brings back a session the bud
         $weekEnd = $tuesday->copy()->addDays(5)->toDateString();
         $finishDate = array_find_key(fastFinishes($plan), static fn (array $row, string $date): bool => $date <= $weekEnd);
         $qualityDate = array_find_key($plan, static fn (array $row, string $date): bool => $date >= $tuesday->toDateString() && $date <= $weekEnd
-            && in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true) && $row['prescribed_hard_minutes'] > 0);
+            && in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true) && $row['prescribed_hard_minutes'] > ($finishDate === null ? 0 : $plan[$finishDate]['prescribed_hard_minutes']));
     } while (($finishDate === null || $qualityDate === null) && $tuesday->lt(Carbon::parse(FAST_FINISH_RACE_DAY)));
     $finishDate = nonNull($finishDate);
     $qualityDate = (string) nonNull($qualityDate);

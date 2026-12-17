@@ -282,7 +282,7 @@ it('asks for the long run a runner with short recent runs can build to at 10% a 
     $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
     $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_longest_long_run_km')->value('target');
 
-    expect($goal)->toBe(11.0)
+    expect($goal)->toBe(10.8)
         ->and($goal)->toBeGreaterThan(app(TrainingBaseline::class)->forUser($user, Carbon::today())['long_run_progression_cap_km']);
 });
 

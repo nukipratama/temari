@@ -117,7 +117,7 @@ final class TrainingBaseline
 
     private const float MAX_RECENT_LONG_RUN_INCREASE = 1.1;
 
-    private const int EASY_FLOOR_MINUTES = 30;
+    public const int EASY_FLOOR_MINUTES = 30;
 
     private const int RECENT_EASY_PACE_WINDOW_DAYS = 28;
 
@@ -248,15 +248,16 @@ final class TrainingBaseline
     }
 
     /**
-     * Thirty minutes at the athlete's easy pace, rounded up to the next tenth:
-     * the VDOT easy band, otherwise their recent median moving pace. Null with neither.
+     * Thirty minutes at the athlete's easy pace: the VDOT easy band, otherwise
+     * their recent median moving pace. Null with neither. Unrounded, so
+     * {@see SegmentGenerator} can read that pace back from it.
      */
     private function easyFloorKm(User $user, Carbon $asOf): ?float
     {
         $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $asOf));
         $easySecPerKm = $paces['easy'] ?? ($this->recentEasyPace)($user->id, $asOf, self::RECENT_EASY_PACE_WINDOW_DAYS);
 
-        return $easySecPerKm === null || $easySecPerKm <= 0 ? null : ceil(self::EASY_FLOOR_MINUTES * 60 / $easySecPerKm * 10) / 10;
+        return $easySecPerKm === null || $easySecPerKm <= 0 ? null : self::EASY_FLOOR_MINUTES * 60 / $easySecPerKm;
     }
 
     /**
@@ -626,6 +627,8 @@ final class TrainingBaseline
      * step. Where the ceilings cut that figure's weeks, the block is no longer
      * linear in the baseline and the solve bisects for the smallest baseline
      * reaching the target, or the most the ceilings allow when that is less.
+     * With no race the build weeks carry what a recovery week's cut takes off the
+     * 110% cap; a race block leaves it off, so its other days keep their size.
      *
      * @param  list<array{week_start: Carbon, phase: PlanPhase, multiplier: float}>  $weeks
      * @param  WeekLayout  $layout
@@ -640,7 +643,7 @@ final class TrainingBaseline
             $days = WeekPlanBuilder::build($week['week_start'], $week['phase'], $sessionsPerWeek, [], $raceDistanceM, !$race instanceof RaceGoal, preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
             $easyDays = count(array_filter($days, static fn (array $day): bool => $day['session_type'] === SessionType::Easy));
             foreach ($days as $day) {
-                $sessions[] = [$day['session_type'], $easyDays, $week['multiplier'], $day['fall_off_tilt'] ?? null];
+                $sessions[] = [$day['session_type'], $easyDays, $week['multiplier'], $day['fall_off_tilt'] ?? null, $race instanceof RaceGoal ? null : $week['phase']];
                 if ($day['session_type'] === SessionType::Race) {
                     $raceKm += SegmentGenerator::coreKmFor(SessionType::Race, 0, 0.0, 1.0, INF, $raceDistanceM);
 
@@ -658,7 +661,7 @@ final class TrainingBaseline
         $linearKm = ceil(max(0.0, $targetBlockKm - $raceKm) / $kmPerBaselineKm * 10) / 10;
 
         $blockKm = static fn (float $baselineKm, float $longRunCapKm, float $progressionCapKm): float => array_sum(array_map(
-            static fn (array $session): float => SegmentGenerator::coreKmFor($session[0], $session[1], $baselineKm, $session[2], $longRunCapKm, $raceDistanceM, $progressionCapKm, $session[3]),
+            static fn (array $session): float => SegmentGenerator::coreKmFor($session[0], $session[1], $baselineKm, $session[2], $longRunCapKm, $raceDistanceM, $progressionCapKm, $session[3], phase: $session[4]),
             $sessions,
         ));
         $cappedKm = static fn (float $baselineKm): float => $blockKm($baselineKm, $longRunCapKm, $progressionCapKm);

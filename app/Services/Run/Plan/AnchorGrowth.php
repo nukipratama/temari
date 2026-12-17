@@ -87,7 +87,7 @@ final readonly class AnchorGrowth
         $easyDays = count(array_filter($days, static fn (array $day): bool => $day['session_type'] === SessionType::Easy));
 
         return round(array_sum(array_map(
-            static fn (array $day): float => SegmentGenerator::coreKmFor($day['session_type'], $easyDays, $baseline['long_run_km'], $week['multiplier'], $baseline['long_run_cap_km'], $raceDistanceM, $baseline['long_run_progression_cap_km'], $day['fall_off_tilt'] ?? null, easyFloorKm: $baseline['easy_floor_km']),
+            static fn (array $day): float => SegmentGenerator::coreKmFor($day['session_type'], $easyDays, $baseline['long_run_km'], $week['multiplier'], $baseline['long_run_cap_km'], $raceDistanceM, $baseline['long_run_progression_cap_km'], $day['fall_off_tilt'] ?? null, easyFloorKm: $baseline['easy_floor_km'], phase: $day['phase']),
             $days,
         )), 2);
     }

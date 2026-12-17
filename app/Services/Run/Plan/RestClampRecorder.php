@@ -118,6 +118,7 @@ final readonly class RestClampRecorder
             (float) $baselineData['long_run_progression_cap_km'],
             $context->readinessAssessment['reasons'],
             $prescription,
+            $baselineData['easy_floor_km'],
         );
 
         $adjustment = [
