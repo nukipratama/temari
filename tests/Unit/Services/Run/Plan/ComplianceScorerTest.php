@@ -190,7 +190,7 @@ it('records what the level alone asked of the day beside it, free of the floors 
     app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-05'));
 
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::parse('2026-08-05'));
-    $level = PlanRenderer::plannedKmByDate(PlannedSession::query()->where('user_id', $user->id)->get(), min($baseline['long_run_km'], $baseline['long_run_cap_km']->levelBaselineKm), $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-05'];
+    $level = PlanRenderer::plannedKmByDate(PlannedSession::query()->where('user_id', $user->id)->get(), $baseline['long_run_cap_km']->otherDaysBaselineKm ?? $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-05'];
 
     expect($row->refresh()->unfloored_km)->toBe($level)
         ->and($row->prescribed_km)->not->toBe($level);
@@ -221,7 +221,7 @@ it('sizes a day credited mid-week against its whole week, not only the days up t
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::parse('2026-08-03'));
     $week = PlannedSession::query()->where('user_id', $user->id)->get();
 
-    expect($monday->refresh()->unfloored_km)->toBe(PlanRenderer::plannedKmByDate($week, min($baseline['long_run_km'], $baseline['long_run_cap_km']->levelBaselineKm), $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-03'])
+    expect($monday->refresh()->unfloored_km)->toBe(PlanRenderer::plannedKmByDate($week, $baseline['long_run_cap_km']->otherDaysBaselineKm ?? $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-03'])
         ->and($monday->prescribed_km)->toBe(PlanRenderer::plannedKmByDate($week, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km'])['2026-08-03']);
 });
 

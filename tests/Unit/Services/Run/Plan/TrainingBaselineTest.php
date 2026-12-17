@@ -276,7 +276,7 @@ it('ignores runs older than the recent-capacity window', function (): void {
     $result = $trainingBaseline->forUser($user, Carbon::today());
 
     expect($result['long_run_km'])->toBe(12.0)
-        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0, INF, 20.0))
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0))
         ->and($result['long_run_progression_cap_km'])->toBe(5.3);
 });
 
@@ -302,7 +302,7 @@ it('lets existing safeguards bind when a recent outlier is higher', function ():
 
     expect($result['weekly_volume_km'])->toBe(40.0)
         ->and($result['long_run_km'])->toBe(12.0)
-        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0, INF, 20.0))
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0))
         ->and($result['long_run_progression_cap_km'])->toBe(55.0);
 });
 
@@ -369,8 +369,7 @@ it('lets the race target pass what the level asks for, and keeps the other days 
     $result = $trainingBaseline->forUser($user, Carbon::today());
 
     expect($result['long_run_km'])->toBe(11.2)
-        ->and($result['long_run_cap_km']->longKm)->toBe(20.0)
-        ->and($result['long_run_cap_km']->levelBaselineKm)->toBeGreaterThan(4.0)->toBeLessThan(7.0);
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(20.0, 6.0, 6.0));
 });
 
 it('applies no race-distance floor without a season to place the week in', function (): void {
@@ -627,7 +626,7 @@ it('sizes the other days from the floor when the floor asks for the bigger week'
     flooredRaceSeason($user, 20.0, 27.0);
     $result = $trainingBaseline->forUser($user, Carbon::today());
 
-    expect($result['long_run_km'])->toBe($result['long_run_cap_km']->levelBaselineKm);
+    expect($result['long_run_cap_km']->otherDaysCapKm)->toBe(13.5);
 });
 
 it('averages the last twelve logged weeks, plainly, for the floor', function (): void {
@@ -717,10 +716,12 @@ it('does not rebuild the race block on a second forUser() call in the same scope
     flooredRaceSeason($user, 20.0, 27.0);
 
     $trainingBaseline->forUser($user, Carbon::today());
+    $solves = trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo');
     $trainingBaseline->forUser($user, Carbon::today());
 
     expect(trainingBaselineMemo($trainingBaseline, 'blockMemo'))->toHaveCount(1)
-        ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toHaveCount(1);
+        ->and($solves)->toHaveCount(2)
+        ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toBe($solves);
 });
 
 it('recomputes the block and floor when a key input changes', function (): void {
@@ -844,7 +845,7 @@ it('caps the long run for a race beyond the marathon at the general aerobic ceil
 
     expect($trainingBaseline->forUser($marathoner, Carbon::today())['long_run_cap_km']->longKm)->toBe(35.0)
         ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->longKm)->toBe(22.0)
-        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->levelBaselineKm)->toBe(INF);
+        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->otherDaysBaselineKm)->toBe($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_km']);
 });
 
 function pacedRun(User $user, float $distanceKm, int $secPerKm, Carbon $startedAt): void

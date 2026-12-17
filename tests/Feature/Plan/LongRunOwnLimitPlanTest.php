@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanRenderer;
+use App\Services\Run\Plan\SeasonService;
+use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\TimeTrial;
 use App\Services\Run\Plan\TrainingBaseline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,6 +129,19 @@ it('asks the season\'s long-run goal for what the runner can build to, not for t
     'too short a block for the target' => [4.6, 55, 8.5],
     'room to reach it' => [9.0, 83, 12.1],
 ]);
+
+it('lengthens only the long run of a marathon block, never its other days', function (): void {
+    $user = ownLimitAthlete(30.0, 4, 15.0, 360, '2026-12-13');
+    RaceGoal::query()->where('user_id', $user->id)->sole()->update(['distance_m' => 42_195]);
+    $season = app(SeasonService::class)->ensureCurrent($user, Carbon::today());
+    $baseline = app(TrainingBaseline::class)->forSeason($user, Carbon::today(), $season);
+    $kmOf = fn (SessionType $type, float $multiplier): float => SegmentGenerator::coreKmFor($type, 2, $baseline['long_run_km'], $multiplier, $baseline['long_run_cap_km'], 42_195.0, $baseline['long_run_progression_cap_km']);
+    $days = fn (float $multiplier): array => [$kmOf(SessionType::Easy, $multiplier), $kmOf(SessionType::Tempo, $multiplier), $kmOf(SessionType::Interval, $multiplier)];
+
+    expect($days(1.0))->toBe([7.4, 9.1, 5.6])
+        ->and($days(1.075))->toBe([7.9, 9.8, 6.0])
+        ->and($kmOf(SessionType::Long, 1.0))->toBe(16.5);
+});
 
 it('keeps the week of a runner with no race in balance', function (): void {
     $user = ownLimitAthlete(20.0, 2, 14.0, 360, null);

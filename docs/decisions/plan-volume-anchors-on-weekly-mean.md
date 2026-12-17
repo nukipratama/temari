@@ -13,7 +13,7 @@ code_refs:
 
 > **Amended (2026-09-18) by [[a-race-block-never-prescribes-below-habit]].** In a race season the long run is also floored so the block averages the athlete's twelve-week actual mean and reaches the readiness distance at its peak. The half-the-week cap is sized off the bigger of the anchor and that floor.
 
-> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** The half-the-week cap on the long run is gone. The other days of a race block are sized from the athlete's level.
+> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** The half-the-week cap on the long run is gone. It still bounds the long run the other days of a race block are sized from.
 
 # Prescribed volume anchors on a trimmed weekly mean, not the longest run
 

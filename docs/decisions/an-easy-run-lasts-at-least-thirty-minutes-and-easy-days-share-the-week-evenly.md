@@ -15,7 +15,7 @@ code_refs:
   - tests/Feature/Plan/EasyRunFloorPlanTest.php
 ---
 
-> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** In rule 4, `long_run_cap_km` no longer holds half the anchor week, and the easy days' shares come from the athlete's level.
+> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** In rule 4, half the anchor week no longer bounds the long run itself, only the one a race block's other days are sized from.
 
 # An easy run lasts at least thirty minutes, and easy days share the week evenly
 

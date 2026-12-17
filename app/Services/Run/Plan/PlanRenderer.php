@@ -163,7 +163,7 @@ final class PlanRenderer
     {
         $cap = $baseline['long_run_cap_km'];
         $pulled = self::plannedKmByDate($sessions, $baseline['long_run_km'], $cap, $baseline['self_scaled'], $baseline['long_run_progression_cap_km']);
-        $atLevel = self::plannedKmByDate($sessions, min($baseline['long_run_km'], $cap->levelBaselineKm), $cap, $baseline['self_scaled']);
+        $atLevel = self::plannedKmByDate($sessions, $cap->otherDaysBaselineKm ?? $baseline['long_run_km'], $cap, $baseline['self_scaled']);
 
         $kmByDate = [];
         foreach ($atLevel as $date => $km) {

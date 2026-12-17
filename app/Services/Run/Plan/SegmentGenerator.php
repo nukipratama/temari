@@ -90,7 +90,7 @@ final class SegmentGenerator
      * The WHOLE distance this session asks for, warmup included, before any redistribution scale.
      * Pace-independent, so {@see VolumeRedistributor} can sum a week without paces. A `Race` day asks
      * for the race distance, untouched by the volume multiplier. The ceilings bind here, on the
-     * prescription: the long run from its own baseline, every other type from the one the athlete's level asks for.
+     * prescription: the long run from its own baseline, every other type from the one {@see LongRunCap} holds for it.
      *
      * @param  int  $easyDays  the week's Easy-day count, which shares the non-long easy volume evenly
      * @param  float|LongRunCap  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
