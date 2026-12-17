@@ -79,6 +79,8 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A return after a gap is handled once, by the missed-week adaptation and the ramp, never as a separate strain deload | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php) | evidence-supported | [[#Frandsen2025]], [[#Impellizzeri2020]] |
 | No generated running session exceeds 110% of the longest run in the prior 30 days; with none, the cap is the cold-start long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | evidence-supported | [[#Frandsen2025]] |
 | No share of the week caps the long run: the race band, 150 minutes and the 110% cap do, and the other days of a race block are sized from a long run still held to half the week | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php), [LongRunCap.php](app/Services/Run/Plan/LongRunCap.php) | evidence-supported (no share cap), heuristic (how the other days are sized) | [[#Frandsen2025]], [[#Fokkema2020]] |
+| A recovery week's long run reaches at most 65% of the 110% single-run cap and a taper week's at most 80%, never under the long run's own floor | [PhaseSchedule::longRunCapShare()](app/Services/Run/Plan/PhaseSchedule.php), [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | evidence-supported (a taper cuts volume), heuristic (the two shares) | [[#Bosquet2007]], [[#Frandsen2025]] |
+| A Tempo or Interval day is long enough for its warmup, hard work and recoveries, under the 110% single-run cap; a session that can't fit shortens to ten hard minutes or two reps before the day turns Easy | [SegmentGenerator::sessionKm()](app/Services/Run/Plan/SegmentGenerator.php), [Periodizer.php](app/Services/Run/Plan/Periodizer.php) | evidence-supported (the cap), heuristic (the ten-minute minimum) | [[#Frandsen2025]], [[#Tjonna2013]], [[#GunnarssonBangsbo2012]], [[#Gliemann2015]] |
 | An easy day runs at least 30 minutes at the athlete's easy pace, deload and taper included, and only the 110% single-run cap may cut it | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Bosquet2007]], [[#Frandsen2025]] |
 | A week's easy days share its easy volume evenly rather than graded off the long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | [[#HigdonNovice5K]], [[#HansonsMarathonMethod]] |
 | The long run is at least 1.25&times; the easy floor | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | none |
@@ -384,6 +386,15 @@ Mujika I. Intense training: the key to optimal performance before and during the
 
 ### Fokkema2020
 Fokkema T, van Damme AADN, Fornerod MWJ, de Vos RJ, Bierma-Zeinstra SMA, van Middelkoop M. Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries. *Scand J Med Sci Sports* 2020;30(9):1692–1704. https://doi.org/10.1111/sms.13725. In recreational (half-)marathon runners, a longer longest training run went with faster finish times, and neither the longest run nor the weekly volume was associated with injury (997 runners); the study did not look at what pace the long runs held. Grade COH · access FT.
+
+### Tjonna2013
+Tjønna AE, Leinan IM, Bartnes AT, Jenssen BM, Gibala MJ, Winett RA, Wisløff U. Low- and high-volume of intensive endurance training significantly improves maximal oxygen uptake after 10-weeks of training in healthy men. *PLoS ONE* 2013;8(5):e65382. https://doi.org/10.1371/journal.pone.0065382. One 4-minute bout at 90% of maximum heart rate, three times a week, raised VO2max by about 10% in inactive, overweight men, against about 13% for four bouts (p = 0.08; 24 analysed); not trained runners. Grade RCT · access FT.
+
+### GunnarssonBangsbo2012
+Gunnarsson TP, Bangsbo J. The 10-20-30 training concept improves performance and health profile in moderately trained runners. *J Appl Physiol* 2012;113(1):16–24. https://doi.org/10.1152/japplphysiol.00334.2012. Sessions of three or four 5-minute blocks improved 5 km time by 48 s. Grade CT · access ABS.
+
+### Gliemann2015
+Gliemann L, Gunnarsson TP, Hellsten Y, Bangsbo J. 10-20-30 training increases performance and lowers blood pressure and VEGF in runners. *Scand J Med Sci Sports* 2015;25(5):e479–e489. https://doi.org/10.1111/sms.12356. The same format improved 5 km time by 38 s. Grade CT · access ABS.
 
 ### LockeLatham2002
 Locke EA, Latham GP. Building a practically useful theory of goal setting and task motivation: a 35-year odyssey. *Am Psychol* 2002;57(9):705–717. https://doi.org/10.1037/0003-066x.57.9.705. Harder goals raise performance only while the person is committed and able to reach them. Grade REV · access ABS.

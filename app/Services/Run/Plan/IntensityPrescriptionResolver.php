@@ -90,7 +90,7 @@ final class IntensityPrescriptionResolver
         }
 
         if ($hardMinutesAvailable !== null && $minutes > $hardMinutesAvailable) {
-            $minutes = intdiv(max(0, $hardMinutesAvailable), $unit) * $unit;
+            $minutes = $shape === SessionType::Tempo ? max(0, $hardMinutesAvailable) : intdiv(max(0, $hardMinutesAvailable), $unit) * $unit;
             $reason = 'bounded by this week’s easy-time reserve';
         }
         if ($shape === SessionType::Interval) {

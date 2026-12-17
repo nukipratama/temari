@@ -351,6 +351,7 @@ final class PlanPageAssembler
                 $baselineData['long_run_progression_cap_km'],
                 $briefingContext->readinessAssessment['reasons'],
                 IntensityPrescription::fromSession($todaySession),
+                $baselineData['easy_floor_km'],
             )
             : null;
 
@@ -528,8 +529,9 @@ final class PlanPageAssembler
                 $s->race_distance_m === null ? null : (float) $s->race_distance_m,
                 $baselineData['long_run_progression_cap_km'],
                 $s->fall_off_tilt,
-                $s->prescription_race_context,
+                IntensityPrescription::fromSession($s),
                 $baselineData['easy_floor_km'],
+                $s->phase,
             ))->coreKm;
             $staleExcused[$date] = $s->isExcused();
         }

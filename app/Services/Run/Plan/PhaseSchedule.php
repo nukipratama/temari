@@ -283,6 +283,19 @@ final class PhaseSchedule
     }
 
     /**
+     * The share of the 110% single-run cap a week's long run may reach: the cut a recovery week takes,
+     * and the mildest one a taper week does, so neither disappears while that cap sizes the long run.
+     */
+    public static function longRunCapShare(?PlanPhase $phase): float
+    {
+        return match ($phase) {
+            PlanPhase::Deload => 1 - self::DELOAD_REDUCTION,
+            PlanPhase::Taper => 1 - self::TAPER_REDUCTION_CURVE[0],
+            default => 1.0,
+        };
+    }
+
+    /**
      * Turns every fourth week of the Base/Build/Peak run into a recovery week. Taper is untouched,
      * and a recovery week never takes the last week before Taper or the first Peak week: it moves
      * earlier, and a move that would put it within two weeks of the previous one drops it instead.

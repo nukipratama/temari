@@ -88,7 +88,8 @@ final readonly class WeekSessionTypesBuilder
     ): float {
         $raceDistanceM = $session->race_distance_m === null ? $activeRaceDistanceM : (float) $session->race_distance_m;
 
-        $segments = SegmentGenerator::generate(
+        $segments = PlanRenderer::segmentsFor(
+            $session,
             $session->session_type,
             $session->phase,
             $raceDistanceM,
@@ -97,9 +98,10 @@ final readonly class WeekSessionTypesBuilder
             $multiplier,
             $longRunCapKm,
             $paces,
-            longRunProgressionCapKm: $longRunProgressionCapKm,
-            fallOffTilt: $session->fall_off_tilt,
-            easyFloorKm: $easyFloorKm,
+            1.0,
+            null,
+            $longRunProgressionCapKm,
+            $easyFloorKm,
         );
 
         return PlanRenderer::sessionDistanceKm(
@@ -113,6 +115,8 @@ final readonly class WeekSessionTypesBuilder
             longRunProgressionCapKm: $longRunProgressionCapKm,
             fallOffTilt: $session->fall_off_tilt,
             easyFloorKm: $easyFloorKm,
+            prescription: IntensityPrescription::fromSession($session),
+            phase: $session->phase,
         );
     }
 }

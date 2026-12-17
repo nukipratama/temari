@@ -268,3 +268,26 @@ it('names the replaced session in the clamp line', function (SessionType $origin
     'long' => [SessionType::Long, 'easy today, replacing long because you already ran today.'],
     'race' => [SessionType::Race, 'easy today, replacing race because you already ran today.'],
 ]);
+
+it('keeps a lengthened quality day\'s distance at ModerateOk and cuts only its hard minutes', function (): void {
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, null);
+    $clamp = nonNull(ReadinessClamp::apply(SessionType::Tempo, PlanPhase::Build, null, 4.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 8.0, prescription: $prescription, easyFloorKm: 5.0));
+
+    expect($clamp['session_type'])->toBe(SessionType::Tempo)
+        ->and($clamp['core_km'])->toBe(SegmentGenerator::coreKmFor(SessionType::Tempo, 0, 4.0, 1.0, INF, null, 8.0, prescription: $prescription, easyFloorKm: 5.0, phase: PlanPhase::Build))
+        ->and($clamp['core_km'])->toBeGreaterThan(2.6)
+        ->and(data_get($clamp, 'quality_dose.hard_minutes'))->toBe(15);
+});
+
+it('never lets an eased quality day past the 110% cap', function (): void {
+    $clamp = nonNull(ReadinessClamp::apply(SessionType::Tempo, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 9.0, prescription: new IntensityPrescription(20, PaceBand::Threshold, 270, null), easyFloorKm: 5.0));
+
+    expect($clamp['core_km'])->toBe(9.0);
+});
+
+it('never lets a quality day eased at EasyOnly past the 110% cap', function (SessionType $type): void {
+    $clamp = nonNull(ReadinessClamp::apply($type, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::EasyOnly, 5.0, prescription: new IntensityPrescription(20, PaceBand::Threshold, 270, null), easyFloorKm: 5.0));
+
+    expect($clamp['core_km'])->toBe(5.0)
+        ->and(SegmentGenerator::segmentSumKm($clamp['segments']))->toBe(5.0);
+})->with([SessionType::Tempo, SessionType::Interval]);

@@ -66,6 +66,8 @@ final readonly class Periodizer
 
     public const string BUDGET_SPENT_REASON = 'easy because the weekly hard-minute budget is spent';
 
+    private const string SESSION_TOO_LONG_REASON = 'easy because the outing cannot safely fit the minimum quality structure';
+
     public const string NO_FAST_FINISH_REASON = 'no fast finish because the weekly hard-minute budget is spent';
 
     public const string HARD_DAYS_FULL_REASON = 'easy because the weekly hard-day budget is already full';
@@ -335,7 +337,7 @@ final readonly class Periodizer
      * multiplier to use and the next week's ceiling, or a null ceiling once the arc's own value is reached.
      * A Deload under the ceiling keeps it, so the week after a recovery week cannot jump past it.
      *
-     * @param array<string, array{session_type: SessionType, ...}> $weekRows
+     * @param array<string, array{session_type: SessionType, phase: PlanPhase, ...}> $weekRows
      * @return array{0: float, 1: float|null}
      */
     private static function boundResumedWeek(array $weekRows, PlanPhase $phase, float $multiplier, PlanInputs $inputs, float $ceilingKm): array
@@ -363,10 +365,11 @@ final readonly class Periodizer
     }
 
     /**
-     * @param array<string, array{session_type: SessionType, ...}> $rows
+     * @param array<string, array{session_type: SessionType, phase: PlanPhase, ...}> $rows
+     * @param array<string, IntensityPrescription> $prescriptions
      * @return array<string, float>
      */
-    private static function plannedKmByDate(array $rows, float $multiplier, PlanInputs $inputs): array
+    private static function plannedKmByDate(array $rows, float $multiplier, PlanInputs $inputs, array $prescriptions = []): array
     {
         $easyDays = count(array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy));
         $kmByDate = [];
@@ -380,7 +383,9 @@ final readonly class Periodizer
                 $inputs->raceDistanceM,
                 $inputs->longRunProgressionCapKm,
                 $row['fall_off_tilt'] ?? null,
-                easyFloorKm: $inputs->easyFloorKm,
+                $prescriptions[$date] ?? null,
+                $inputs->easyFloorKm,
+                $row['phase'],
             );
         }
 
@@ -680,7 +685,6 @@ final readonly class Periodizer
             $date >= $weekStart->toDateString() && $date <= $weekEnd
             && array_key_exists('hard_minutes', $session) && $session['hard_minutes'] === null
             && self::isHardDay($session));
-        $kmByDate = self::plannedKmByDate($rows, $multiplier, $inputs);
         $goalPaceDate = $goalPace?->replacedDate($rows);
         $resolve = function (string $date, ?int $hardMinutesAvailable = null) use ($rows, $inputs, $goalPace, $goalPaceDate, $buildQualityMinutes, $peakGoalPaceMinutes): IntensityPrescription {
             $row = $rows[$date];
@@ -739,17 +743,41 @@ final readonly class Periodizer
             $replaced = $rows[$trialDate]['session_type'];
             if ($rows[$trialDate]['session_type'] === SessionType::Easy || $rows[$trialDate]['session_type'] === SessionType::Long) {
                 $rows[$trialDate]['session_type'] = $trial->sessionType();
-                $kmByDate = self::plannedKmByDate($rows, $multiplier, $inputs);
             }
             $prescriptions[$trialDate] = $trial->prescription($replaced);
-            $kmByDate[$trialDate] = TimeTrial::dayKm($rows[$trialDate]['session_type'], $trial->context()) ?? $kmByDate[$trialDate];
+        }
+
+        $sized = static fn (array $prescriptions): array => self::plannedKmByDate($rows, $multiplier, $inputs, $prescriptions);
+        $fits = static function (string $date, IntensityPrescription $candidate, float $km) use ($rows, $inputs): bool {
+            $row = $rows[$date];
+
+            return $km >= SegmentGenerator::sessionKm($row['session_type'], $row['phase'], $candidate, $inputs->easyFloorKm)
+                && array_any(
+                    SegmentGenerator::forPrescription($row['session_type'], $row['phase'], $km, $inputs->paces, $candidate),
+                    static fn (SessionSegment $segment): bool => in_array($segment->key, [SegmentKey::Main, SegmentKey::Interval], true) && $segment->paceLabel !== PaceBand::Easy,
+                );
+        };
+        foreach ($rows as $date => $row) {
+            if ($date === $trialDate || ! in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true)) {
+                continue;
+            }
+            $full = $prescriptions[$date];
+            $candidate = $full;
+            while (! $candidate->isEasy() && ! $fits($date, $candidate, $sized([$date => $candidate])[$date])) {
+                $candidate = $resolve($date, $candidate->hardMinutes - 1);
+            }
+            if ($candidate !== $full) {
+                $prescriptions[$date] = $candidate->isEasy()
+                    ? new IntensityPrescription(0, null, null, self::SESSION_TOO_LONG_REASON, $candidate->raceContext)
+                    : new IntensityPrescription($candidate->hardMinutes, $candidate->paceBand, $candidate->paceSecPerKm, 'bounded by the distance this day holds', $candidate->raceContext);
+            }
         }
 
         // Without VDOT there is no trustworthy time denominator. Keep the
         // phase/day caps, but do not invent a weekly percentage ceiling.
         $untrimmed = $prescriptions;
         $broughtBack = isset($rows[(string) $inputs->budgetOverrideDate]) ? [(string) $inputs->budgetOverrideDate => true] : [];
-        $hardCeiling = $unknownDemandingMinutes ? 0 : $this->hardCeiling($rows, $kmByDate, $prescriptions, $inputs, $weekStart, $workloadSessions);
+        $hardCeiling = $unknownDemandingMinutes ? 0 : $this->hardCeiling($rows, $sized($prescriptions), $prescriptions, $inputs, $weekStart, $workloadSessions);
         while ($hardCeiling !== null && self::hardMinutesOf(array_diff_key($prescriptions, $broughtBack)) > $hardCeiling) {
             $adjustable = array_diff_key($prescriptions, [(string) $trialDate => true], $broughtBack);
             $hardMinutes = array_map(static fn (IntensityPrescription $p): int => $p->hardMinutes, $adjustable);
@@ -768,8 +796,9 @@ final readonly class Periodizer
                 $prescriptions[$date] = new IntensityPrescription(0, null, null, self::BUDGET_SPENT_REASON, $prescriptions[$date]->raceContext);
             }
 
-            $hardCeiling = $unknownDemandingMinutes ? 0 : $this->hardCeiling($rows, $kmByDate, $prescriptions, $inputs, $weekStart, $workloadSessions);
+            $hardCeiling = $unknownDemandingMinutes ? 0 : $this->hardCeiling($rows, $sized($prescriptions), $prescriptions, $inputs, $weekStart, $workloadSessions);
         }
+        $kmByDate = $sized($prescriptions);
         $budgets = [];
         $budget = $unknownDemandingMinutes ? null : $this->hardBudget($rows, $kmByDate, $prescriptions, $inputs, $weekStart, $workloadSessions);
         if ($budget !== null && $hardCeiling !== null) {
@@ -781,31 +810,15 @@ final readonly class Periodizer
         }
 
         $fullRows = [];
+        $untrimmedKmByDate = $sized($untrimmed);
         foreach ($rows as $date => &$row) {
             $prescription = $prescriptions[$date];
-            $fits = static fn (IntensityPrescription $candidate): bool => array_any(
-                SegmentGenerator::forPrescription($row['session_type'], $row['phase'], $kmByDate[$date], $inputs->paces, $candidate),
-                static fn (SessionSegment $segment): bool => in_array($segment->key, [SegmentKey::Main, SegmentKey::Interval], true) && $segment->paceLabel !== PaceBand::Easy,
-            );
-            $fitted = static function (IntensityPrescription $candidate) use ($resolve, $fits, $date): IntensityPrescription {
-                while (! $candidate->isEasy() && ! $fits($candidate)) {
-                    $candidate = $resolve($date, $candidate->hardMinutes - 1);
-                }
-
-                return $candidate;
-            };
             if (isset($budgets[$date])) {
-                $full = $date === $goalPaceDate ? $fitted($untrimmed[$date]) : $untrimmed[$date];
-                $fullRows[$date] = [...$row, ...($fits($full) ? $full : new IntensityPrescription(0, null, null, null))->toArray()];
+                $full = $untrimmed[$date];
+                $fullRows[$date] = [...$row, ...($fits($date, $full, $untrimmedKmByDate[$date]) ? $full : new IntensityPrescription(0, null, null, null))->toArray()];
             }
-            if ($date === $goalPaceDate && ! $prescription->isEasy() && ! $fits($prescription)) {
-                $prescription = $fitted($prescription);
-                if (! $prescription->isEasy()) {
-                    $prescription = new IntensityPrescription($prescription->hardMinutes, $prescription->paceBand, $prescription->paceSecPerKm, 'bounded by the distance this day holds', $prescription->raceContext);
-                }
-            }
-            if (! $prescription->isEasy() && ! $fits($prescription)) {
-                $prescription = new IntensityPrescription(0, null, null, 'easy because the outing cannot safely fit the minimum quality structure', $prescription->raceContext);
+            if ($row['session_type'] === SessionType::Long && ! $prescription->isEasy() && ! $fits($date, $prescription, $kmByDate[$date])) {
+                $prescription = new IntensityPrescription(0, null, null, self::SESSION_TOO_LONG_REASON, $prescription->raceContext);
             }
             if ($prescription->isEasy() && $row['session_type']->isQuality() && $unknownDemandingMinutes) {
                 $prescription = new IntensityPrescription(0, null, null, 'easy because demanding work this week has unmeasured hard minutes', $prescription->raceContext);

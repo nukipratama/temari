@@ -136,6 +136,15 @@ it('self-scaled cycles 3 build weeks then 1 deload week, repeating indefinitely'
     ]);
 });
 
+it('lets a recovery or taper week\'s long run reach only its own share of the single-run cap', function (?PlanPhase $phase, float $share): void {
+    expect(PhaseSchedule::longRunCapShare($phase))->toBe($share);
+})->with([
+    'deload' => [PlanPhase::Deload, 0.65],
+    'taper' => [PlanPhase::Taper, 0.8],
+    'build' => [PlanPhase::Build, 1.0],
+    'unknown' => [null, 1.0],
+]);
+
 it('volumeMultipliers keeps Base flat at 1.0', function (): void {
     $multipliers = PhaseSchedule::volumeMultipliers([PlanPhase::Base, PlanPhase::Base, PlanPhase::Base]);
 
