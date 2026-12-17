@@ -36,7 +36,7 @@ it('names a trial still ahead this week, what it is for and what it replaces', f
     $user = User::factory()->create();
     newsTrial($user, $trial, attributes: $attributes);
 
-    expect(app(WeekNews::class)->for($user, Carbon::today()))->toBe(['title' => $title, 'body' => $body, 'volume_step' => false]);
+    expect(app(WeekNews::class)->for($user, Carbon::today()))->toBe(['title' => $title, 'body' => $body]);
 })->with([
     '5K with an aim' => [new TimeTrial(5_000, 1_450), [], 'Thursday is a 5K time trial', "aim around 24:10. checks your fitness so your paces stay honest. it takes the place of this week's quality session."],
     '10K on the long run' => [new TimeTrial(10_000, 3_000), ['prescription_reason' => PrescriptionReason::TrialForLongRun], 'Thursday is a 10K time trial', "aim around 50:00. checks your fitness so your paces stay honest. it takes the place of this week's long run."],
@@ -73,6 +73,5 @@ it('puts a volume step and a trial in one message', function (): void {
     expect(app(WeekNews::class)->for($user, Carbon::today()))->toBe([
         'title' => 'Your plan moved up this week, from 20 to 24 km',
         'body' => "your recent weeks hold it. keep the easy runs easy. Thursday is a 5K time trial, in place of this week's quality session.",
-        'volume_step' => true,
     ]);
 });

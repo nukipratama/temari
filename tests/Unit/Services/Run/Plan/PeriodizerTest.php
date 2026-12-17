@@ -39,6 +39,7 @@ use App\Services\Run\Plan\TrainingBaseline;
 use App\Services\Run\Plan\PlanAdapter;
 use App\Services\Run\Story\PastYouTrendBuilder;
 use Illuminate\Database\Events\QueryExecuted;
+use App\Services\Run\Plan\TimeTrial;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -1278,4 +1279,20 @@ it('announces a step in the week\'s volume that ingest reconciliation makes', fu
     periodizer()->regenerateIfChanged($user, Carbon::today());
 
     Notification::assertSentToTimes($user, PlanWeekNotification::class, 1);
+});
+
+it('does not take a standing week with only pinned days left for one it just wrote', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    seedPeriodizerBaseline($user);
+    periodizer()->regenerate($user, Carbon::today());
+    $trial = new TimeTrial(5_000, 1_450);
+    PlannedSession::query()->where('user_id', $user->id)->where('date', Carbon::today()->endOfWeek()->toDateString())->sole()
+        ->update(['session_type' => $trial->sessionType(), ...$trial->prescription()->toArray()]);
+    PlannedSession::query()->where('user_id', $user->id)->update(['pinned' => true]);
+    app()->forgetScopedInstances();
+
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+
+    Notification::assertNothingSent();
 });

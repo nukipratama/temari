@@ -40,8 +40,10 @@ class PlanWeekNotification extends Notification implements ShouldQueue
      */
     public array $backoff = [30, 120];
 
-    public function __construct(public readonly string $weekStart)
-    {
+    public function __construct(
+        public readonly string $weekStart,
+        public readonly bool $withTrial = true,
+    ) {
     }
 
     public static function dedupeKeyFor(string $weekStart): string
@@ -65,7 +67,7 @@ class PlanWeekNotification extends Notification implements ShouldQueue
     public function shouldSend(User $notifiable, string $channel): bool
     {
         return now()->lessThanOrEqualTo($this->weekEnd())
-            && app(WeekNews::class)->for($notifiable, Carbon::today()) !== null
+            && app(WeekNews::class)->for($notifiable, Carbon::today(), $this->withTrial) !== null
             && $this->routeStillAllows($notifiable, $channel);
     }
 
@@ -101,10 +103,10 @@ class PlanWeekNotification extends Notification implements ShouldQueue
         );
     }
 
-    /** @return array{title: string, body: string, volume_step: bool} */
+    /** @return array{title: string, body: string} */
     private function newsFor(User $notifiable): array
     {
-        return app(WeekNews::class)->for($notifiable, Carbon::today()) ?? throw new LogicException('shouldSend gates every send on the week having news.');
+        return app(WeekNews::class)->for($notifiable, Carbon::today(), $this->withTrial) ?? throw new LogicException('shouldSend gates every send on the week having news.');
     }
 
     private function weekEnd(): Carbon

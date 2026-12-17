@@ -100,7 +100,7 @@ final readonly class Periodizer
             $baseline = $this->planChangeNotice->baseline($user, $today);
             $changed = $this->reconcileOrPersist($user, $today);
             $this->planChangeNotice->announce($user, $baseline, $today);
-            $this->planChangeNotice->announceWeek($user, $today, weekJustWritten: $baseline === []);
+            $this->planChangeNotice->announceWeek($user, $today, weekJustWritten: $baseline === null);
 
             return $changed;
         });

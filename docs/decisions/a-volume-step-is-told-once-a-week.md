@@ -53,6 +53,7 @@ The plan now grows, climbs back from a break and drops with the athlete, and non
 ## Consequences
 
 - A step that lands in a week whose message has already gone out is not told.
+- A step found after the week was written is told without the week's trial, since a trial added then has its own changed-session message.
 - A rebuild the athlete sets off announces nothing itself. If it moved the level, the next ingest that week does.
 - The Monday rebuild runs inside quiet hours, so the message arrives when they end ([[quiet-hours-hold-every-notification]]).
 

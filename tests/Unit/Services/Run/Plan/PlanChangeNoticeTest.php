@@ -224,3 +224,44 @@ it('leaves a trial a midweek rebuild added to the changed session\'s own message
 
     Notification::assertSentToTimes($user, PlanWeekNotification::class, $sent);
 })->with(['the week was just written' => [true, 1], 'the week already stood' => [false, 0]]);
+
+function noticeTrial(User $user, TimeTrial $trial = new TimeTrial(5_000, 1_450), bool $pinned = false): PlannedSession
+{
+    return PlannedSession::query()->updateOrCreate(
+        ['user_id' => $user->id, 'date' => '2026-11-05'],
+        ['phase' => PlanPhase::Build, 'session_type' => $trial->sessionType(), 'pinned' => $pinned, ...$trial->prescription()->toArray()],
+    );
+}
+
+it('does not tell a trial again when only its aim moved with fitness', function (): void {
+    $user = User::factory()->create();
+    noticeWeek($user);
+    noticeTrial($user);
+
+    noticeRebuild($user, fn () => noticeTrial($user, new TimeTrial(5_000, 1_370)));
+
+    Notification::assertNothingSent();
+});
+
+it('announces a trial that takes a session\'s place, or loses its own', function (bool $trialFirst): void {
+    $user = User::factory()->create();
+    noticeWeek($user);
+    $tempo = noticeTempo($user)->refresh();
+    $workout = $tempo->only(PlannedSession::WORKOUT_TRANSFER_FIELDS);
+    if ($trialFirst) {
+        noticeTrial($user, new TimeTrial(10_000, 1_200));
+    }
+
+    noticeRebuild($user, fn () => $trialFirst ? $tempo->refresh()->update($workout) : noticeTrial($user, new TimeTrial(10_000, 1_200)));
+
+    Notification::assertSentToTimes($user, PlanChangedNotification::class, 1);
+})->with(['takes' => [false], 'loses' => [true]]);
+
+it('tells a step in a standing week without the trial the changed session tells', function (): void {
+    $user = athleteOnAStepUp();
+    noticeTrial($user);
+
+    announceWeek($user, weekJustWritten: false);
+
+    Notification::assertSentTo($user, PlanWeekNotification::class, static fn (PlanWeekNotification $n): bool => $n->toInbox($user)->body === 'your recent weeks hold it. keep the easy runs easy.');
+});

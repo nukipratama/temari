@@ -16,19 +16,18 @@ final readonly class WeekNews
     {
     }
 
-    /** @return array{title: string, body: string, volume_step: bool}|null null in a week with neither */
-    public function for(User $user, Carbon $today): ?array
+    /** @return array{title: string, body: string}|null null in a week with neither */
+    public function for(User $user, Carbon $today, bool $withTrial = true): ?array
     {
         $step = $this->weekSize->stepFor($user, $today);
-        $trial = $this->trialAhead($user, $today);
+        $trial = $withTrial ? $this->trialAhead($user, $today) : null;
 
         return match (true) {
             $step !== null => [
                 'title' => ucfirst(rtrim($step['line'], '.')),
                 'body' => $step['why'].($trial === null ? '' : " {$trial['title']}{$trial['in_place_of']}."),
-                'volume_step' => true,
             ],
-            $trial !== null => ['title' => $trial['title'], 'body' => $trial['why'], 'volume_step' => false],
+            $trial !== null => ['title' => $trial['title'], 'body' => $trial['why']],
             default => null,
         };
     }
