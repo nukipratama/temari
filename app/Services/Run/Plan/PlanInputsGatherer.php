@@ -402,7 +402,7 @@ final readonly class PlanInputsGatherer
 
     /**
      * The longer of the longest run of the last 30 days and the longest long
-     * run this season has prescribed before today, sized as the plan sizes it.
+     * run this season has prescribed before today, at the size it was graded at.
      *
      * @param  array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, easy_floor_km: float|null, ...}  $baseline
      */
@@ -413,8 +413,8 @@ final readonly class PlanInputsGatherer
             ->where('user_id', $user->id)
             ->whereBetween('date', [$seasonStart->toDateString(), $today->copy()->subDay()->toDateString()])
             ->where('session_type', SessionType::Long)
-            ->get(['volume_multiplier', 'fall_off_tilt'])
-            ->map(static fn (PlannedSession $session): float => SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt, easyFloorKm: $baseline['easy_floor_km']))
+            ->get(['volume_multiplier', 'fall_off_tilt', 'prescribed_km'])
+            ->map(static fn (PlannedSession $session): float => $session->prescribed_km ?? SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], (float) $session->volume_multiplier, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], $session->fall_off_tilt, easyFloorKm: $baseline['easy_floor_km']))
             ->max();
 
         return max($actualKm, (float) ($prescribedKm ?? 0.0));

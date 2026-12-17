@@ -599,6 +599,14 @@ it('counts the season\'s longest prescribed long run, sized as the plan sizes it
         ->toBeGreaterThan(0.0);
 });
 
+it('counts a graded long run at the size it was graded at, not at the one today\'s higher cap allows', function (): void {
+    $user = gathererAthlete();
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-03', 'ends_at' => '2026-10-25']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-30', 'session_type' => SessionType::Long, 'volume_multiplier' => 1.2, 'prescribed_km' => 3.1]);
+
+    expect(planInputsGatherer()->forUser($user, Carbon::today())->longestRunSoFarKm)->toBe(3.1);
+});
+
 it('restores the dropped quality session only while this week holds the athlete\'s weekly-drop override', function (?PlanOverrideKind $kind, string $weekStart, bool $restored): void {
     $user = gathererAthlete();
     PlanAdaptation::factory()->for($user)->create([
