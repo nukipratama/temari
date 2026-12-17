@@ -184,7 +184,7 @@ it('holds the weekly hard-minute budget and two hard days with lengthened qualit
 })->with([3, 4, 5]);
 
 it('makes a recovery week lighter than the build week before it once the long run is above its floor', function (): void {
-    $weeks = sessionFitFollowedWeeks(sessionFitAthlete(8.2, 3, 5.6), 10);
+    $weeks = sessionFitFollowedWeeks(sessionFitAthlete(8.2, 3, 4.6), 10);
 
     $recoveryWeeks = array_keys(array_filter($weeks, fn (array $week): bool => $week['phase'] === PlanPhase::Deload));
 
