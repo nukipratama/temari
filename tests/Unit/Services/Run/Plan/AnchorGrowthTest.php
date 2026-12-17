@@ -68,7 +68,7 @@ function growthWeek(User $user, float $share = 1.0, float $longestKm = 14.0, int
     $rows = PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()])->orderBy('date')->get();
     $baseline = app(TrainingBaseline::class)->forUser($user, $monday);
     $kmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
-    $unflooredKmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']);
+    $unflooredKmByDate = PlanRenderer::unflooredKmByDate($rows, $baseline);
     foreach ($rows as $row) {
         $row->update(['prescribed_km' => $kmByDate[$row->date->toDateString()], 'unfloored_km' => $unflooredKmByDate[$row->date->toDateString()], 'status' => PlannedSessionStatus::Done]);
         if (TimeTrial::of($row) instanceof TimeTrial) {
@@ -327,7 +327,7 @@ it('lifts a low anchor to the level the thirty-minute floors already ask for, on
     $anchorKm = growthSeason($user)->anchor_weekly_volume_km;
 
     expect($ranKm[0])->toBeGreaterThan(10.0)
-        ->and($anchorKm)->toBeGreaterThan(9.5)
+        ->and($anchorKm)->toBeGreaterThan(8.5)
         ->and($anchorKm)->toBeLessThanOrEqual(max($ranKm));
 });
 

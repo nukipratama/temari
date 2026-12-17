@@ -290,7 +290,7 @@ final readonly class PlanInputsGatherer
     }
 
     /**
-     * @param array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, easy_floor_km: float|null, ...} $baseline
+     * @param array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, easy_floor_km: float|null, ...} $baseline
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @return array{
      *     pinned: array<string, true>,
@@ -404,7 +404,7 @@ final readonly class PlanInputsGatherer
      * The longer of the longest run of the last 30 days and the longest long
      * run this season has prescribed before today, sized as the plan sizes it.
      *
-     * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, easy_floor_km: float|null, ...}  $baseline
+     * @param  array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, easy_floor_km: float|null, ...}  $baseline
      */
     private function longestRunSoFarKm(User $user, Carbon $today, Carbon $seasonStart, array $baseline): float
     {

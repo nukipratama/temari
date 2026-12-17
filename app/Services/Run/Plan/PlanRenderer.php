@@ -121,7 +121,7 @@ final class PlanRenderer
      * @param  Collection<int, PlannedSession>  $sessions
      * @return array<string, float>  Y-m-d => core km
      */
-    public static function plannedKmByDate(Collection $sessions, float $longRunBaselineKm, float $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): array
+    public static function plannedKmByDate(Collection $sessions, float $longRunBaselineKm, float|LongRunCap $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): array
     {
         $sessionsByWeek = $sessions->groupBy(
             fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
@@ -152,10 +152,32 @@ final class PlanRenderer
     }
 
     /**
+     * What the athlete's level asks of each session before the thirty-minute floors and the 110% cap,
+     * with the long run as far past that as the race pulled it.
+     *
+     * @param  Collection<int, PlannedSession>  $sessions
+     * @param  array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, ...}  $baseline  {@see TrainingBaseline::forUser()}
+     * @return array<string, float>  Y-m-d => km
+     */
+    public static function unflooredKmByDate(Collection $sessions, array $baseline): array
+    {
+        $cap = $baseline['long_run_cap_km'];
+        $pulled = self::plannedKmByDate($sessions, $baseline['long_run_km'], $cap, $baseline['self_scaled'], $baseline['long_run_progression_cap_km']);
+        $atLevel = self::plannedKmByDate($sessions, min($baseline['long_run_km'], $cap->levelBaselineKm), $cap, $baseline['self_scaled']);
+
+        $kmByDate = [];
+        foreach ($atLevel as $date => $km) {
+            $kmByDate[$date] = max($km, $pulled[$date]);
+        }
+
+        return $kmByDate;
+    }
+
+    /**
      * One session's core km, for a caller holding a single row; looks up its own week's siblings.
      * The plain, unredistributed figure: the current week's shown km come from {@see CurrentWeekKm}.
      */
-    public static function coreKmForSession(PlannedSession $session, float $longRunBaselineKm, float $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): float
+    public static function coreKmForSession(PlannedSession $session, float $longRunBaselineKm, float|LongRunCap $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): float
     {
         $weekStart = $session->date->copy()->startOfWeek(Carbon::MONDAY);
         $weekSessions = PlannedSession::query()
@@ -180,7 +202,7 @@ final class PlanRenderer
         int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM,
         float $volumeScale = 1.0,
         float $longRunProgressionCapKm = INF,
@@ -220,7 +242,7 @@ final class PlanRenderer
         int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         PlannedSessionStatus $status,
         ?array $activity = null,
@@ -399,7 +421,7 @@ final class PlanRenderer
         int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         ?int $raceGoalTimeSec,
         float $longRunProgressionCapKm,
@@ -786,7 +808,7 @@ final class PlanRenderer
         int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM,
         float $longRunProgressionCapKm,
         ?float $easyFloorKm,
@@ -814,7 +836,7 @@ final class PlanRenderer
         int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         float $volumeScale,
         ?int $raceGoalTimeSec,

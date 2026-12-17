@@ -220,7 +220,7 @@ function seasonServiceWeeks(User $user, float $km): void
 /** The longest long run the season's own arc prescribes, sized the way the plan sizes it. */
 function planLongestLongRunKm(User $user, RaceGoal $race): float
 {
-    $baselineData = app(TrainingBaseline::class)->forUser($user, Carbon::today());
+    $baselineData = app(TrainingBaseline::class)->forSeason($user, Carbon::today(), Season::query()->where('user_id', $user->id)->sole(), staged: false);
     $weeks = PhaseSchedule::forRace(Carbon::today(), $race->race_date, (float) $race->distance_m);
     $multipliers = PhaseSchedule::volumeMultipliers(array_column($weeks, 'phase'), zones: array_column($weeks, 'zone'));
 
@@ -259,16 +259,17 @@ it('opens a race season far from its block with the general goals only, its long
 it('asks for exactly the long run the plan builds to, which reaches a 10K\'s 12 km', function (): void {
     $user = User::factory()->create();
     seasonServiceWeeks($user, 24.4);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => Carbon::today()->subDay(), 'distance' => 10_000.0]);
     RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->addWeeks(11)->toDateString(), 'distance_m' => 10_000]);
 
     $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
     $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_longest_long_run_km')->value('target');
 
-    expect($goal)->toBe(12.2)
+    expect($goal)->toBe(12.0)
         ->and($goal)->toBe(planLongestLongRunKm($user, nonNull($season->raceGoal)));
 });
 
-it('keeps the season long-run goal aimed at the arc beyond the first staged step', function (): void {
+it('asks for the long run a runner with short recent runs can build to at 10% a week, short of the full target', function (): void {
     $user = User::factory()->create();
     seasonServiceWeeks($user, 24.4);
     $activity = Activity::factory()->for($user)->analyzed()->create();
@@ -281,7 +282,7 @@ it('keeps the season long-run goal aimed at the arc beyond the first staged step
     $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
     $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_longest_long_run_km')->value('target');
 
-    expect($goal)->toBe(12.2)
+    expect($goal)->toBe(11.0)
         ->and($goal)->toBeGreaterThan(app(TrainingBaseline::class)->forUser($user, Carbon::today())['long_run_progression_cap_km']);
 });
 

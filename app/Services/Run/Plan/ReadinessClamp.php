@@ -34,7 +34,7 @@ final class ReadinessClamp
         ?float $raceDistanceM,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         ReadinessCeiling $ceiling,
         float $longRunProgressionCapKm = INF,

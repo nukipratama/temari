@@ -29,7 +29,7 @@ final readonly class CurrentWeekVolumeProjector
         Carbon $today,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         float $longRunProgressionCapKm,
         int $easyDays,
         ?float $easyFloorKm,

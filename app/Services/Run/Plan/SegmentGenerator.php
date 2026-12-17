@@ -90,7 +90,7 @@ final class SegmentGenerator
      * The WHOLE distance this session asks for, warmup included, before any redistribution scale.
      * Pace-independent, so {@see VolumeRedistributor} can sum a week without paces. A `Race` day asks
      * for the race distance, untouched by the volume multiplier. The ceilings bind here, on the
-     * prescription every session type derives `$effectiveLong` from.
+     * prescription: the long run from its own baseline, every other type from the one the athlete's level asks for.
      *
      * @param  int  $easyDays  the week's Easy-day count, which shares the non-long easy volume evenly
      * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
@@ -105,7 +105,7 @@ final class SegmentGenerator
         int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM = null,
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
@@ -125,11 +125,12 @@ final class SegmentGenerator
             return round(($raceDistanceM ?? 0.0) / 1000.0, 1);
         }
 
-        $effectiveLong = min($longRunBaselineKm * $volumeMultiplier, $longRunCapKm);
+        $cap = LongRunCap::from($longRunCapKm);
+        $effectiveLong = $cap->shareBasisKm($longRunBaselineKm, $volumeMultiplier);
 
         return round(min($longRunProgressionCapKm, match ($sessionType) {
             SessionType::Long => max(
-                min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $longRunCapKm),
+                min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $cap->longKm),
                 ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO,
             ),
             SessionType::Tempo => $effectiveLong * self::MEDIUM_FRACTION_OF_LONG,
@@ -139,9 +140,9 @@ final class SegmentGenerator
     }
 
     /** The long-run cap, raised to the long run's own floor where that is higher; only the progression cap bounds the floor. */
-    public static function longRunCeilingKm(float $longRunCapKm, ?float $easyFloorKm): float
+    public static function longRunCeilingKm(float|LongRunCap $longRunCapKm, ?float $easyFloorKm): float
     {
-        return max($longRunCapKm, ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO);
+        return max(LongRunCap::from($longRunCapKm)->longKm, ($easyFloorKm ?? 0.0) * self::LONG_RUN_FLOOR_RATIO);
     }
 
     /** The one even share of the long run each of a week's `$easyDays` Easy days gets, so the week sums as the graded split did. */
@@ -198,7 +199,7 @@ final class SegmentGenerator
         int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         float $volumeScale = 1.0,
         ?int $raceGoalTimeSec = null,
@@ -318,7 +319,7 @@ final class SegmentGenerator
      * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
      * @return list<SessionSegment>
      */
-    public static function easyEquivalentOf(SessionType $originalType, float $longRunBaselineKm, float $volumeMultiplier, float $longRunCapKm, ?array $paces): array
+    public static function easyEquivalentOf(SessionType $originalType, float $longRunBaselineKm, float $volumeMultiplier, float|LongRunCap $longRunCapKm, ?array $paces): array
     {
         $km = self::coreKmFor($originalType, easyDays: 0, longRunBaselineKm: $longRunBaselineKm, volumeMultiplier: $volumeMultiplier, longRunCapKm: $longRunCapKm);
 

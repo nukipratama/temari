@@ -68,7 +68,7 @@ final readonly class PlanInputs
         public ?int $raceGoalTimeSec = null,
         public ?array $paces = null,
         public float $longRunBaselineKm = 0.0,
-        public float $longRunCapKm = INF,
+        public float|LongRunCap $longRunCapKm = INF,
         public float $longRunProgressionCapKm = INF,
         public ?float $easyFloorKm = null,
         public array $recentPrescriptions = [],

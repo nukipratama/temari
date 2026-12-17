@@ -128,13 +128,7 @@ final class TrainingBaseline
      */
     private const float RACE_DISTANCE_FLOOR_THRESHOLD_M = RaceSupport::MARATHON_CLASS_ABOVE_M;
 
-    /**
-     * The long run may never be more than half the anchor week, or of the week
-     * a race season's volume floor asks for when that is the bigger one,
-     * whatever the floor asks for. It bounds the long run against that week,
-     * not against the week the long run is prescribed in.
-     */
-    private const float MAX_LONG_RUN_SHARE_OF_ANCHOR = 0.5;
+    private const float OTHER_DAYS_HALF_WEEK = 0.5;
 
     /**
      * The long run a race distance wants the athlete to reach by the block's
@@ -192,7 +186,7 @@ final class TrainingBaseline
     private array $volumeFloorMemo = [];
 
     /**
-     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
+     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
      */
     public function forUser(User $user, Carbon $asOf): array
     {
@@ -200,11 +194,12 @@ final class TrainingBaseline
     }
 
     /**
-     * {@see self::forUser()} for a given season row, saved or not, so a level can be sized before it is stored.
+     * {@see self::forUser()} for a given season row, saved or not, so a level can be sized before it
+     * is stored. `$staged` false lifts the 110% cap, for the long run the season settles at.
      *
-     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
+     * @return array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}
      */
-    public function forSeason(User $user, Carbon $asOf, ?Season $season): array
+    public function forSeason(User $user, Carbon $asOf, ?Season $season, bool $staged = true): array
     {
         $preference = ($this->trainingPreference)($user->id);
         $preferredSessions = $preference?->sessions_per_week;
@@ -225,15 +220,20 @@ final class TrainingBaseline
         $weeklyVolumeKm = $season->anchor_weekly_volume_km ?? $this->weeklyVolumeKm($weeks, $seed);
 
         $race = ($this->activeRace)($user->id);
-        $longRunCapKm = $this->longRunCapKm($race, max($weeklyVolumeKm, $race instanceof RaceGoal ? (float) $season?->volume_floor_km : 0.0), $user, $asOf);
-        $longRunProgressionCapKm = $this->recentLongRunCapKm($user, $asOf, $seed);
+        $longRunCapKm = $this->longRunCapKm($race, $user, $asOf);
+        $weekKm = max($weeklyVolumeKm, $race instanceof RaceGoal ? (float) $season?->volume_floor_km : 0.0);
+        $longRunProgressionCapKm = $staged ? $this->recentLongRunCapKm($user, $asOf, $seed) : INF;
         $layout = $this->weekLayout($user, $asOf);
 
         return [
             'sessions_per_week' => $sessionsPerWeek,
             'weekly_volume_km' => $weeklyVolumeKm,
             'long_run_km' => $this->longRunKm($race, $weeklyVolumeKm, $season, $longRunCapKm, $longRunProgressionCapKm, $sessionsPerWeek, $asOf, $layout),
-            'long_run_cap_km' => $longRunCapKm,
+            'long_run_cap_km' => new LongRunCap(
+                $longRunCapKm,
+                $this->levelBaselineKm($race, $weekKm, $season, $longRunCapKm, $longRunProgressionCapKm, $sessionsPerWeek, $layout),
+                $weekKm * self::OTHER_DAYS_HALF_WEEK,
+            ),
             'long_run_progression_cap_km' => $longRunProgressionCapKm,
             'self_scaled' => !$race instanceof RaceGoal,
             'easy_floor_km' => $this->easyFloorKm($user, $asOf),
@@ -439,18 +439,31 @@ final class TrainingBaseline
     }
 
     /**
-     * The ceiling on any single long run, whichever of the three binds tightest: the race-distance
-     * band, time on feet, and half the anchor week (or of the week a race season's volume floor asks
-     * for when that is bigger). Returned by {@see self::forUser()} because capping the baseline alone
-     * left {@see SegmentGenerator::coreKmFor()}'s volume-multiplied prescription unbounded.
+     * The long run the other days of a race block are sized from, before the race pulls the long run
+     * itself longer: the baseline at which the block averages the anchor (or the volume floor when
+     * that is bigger). INF outside a block, where the two are the same.
+     *
+     * @param  WeekLayout  $layout
      */
-    private function longRunCapKm(?RaceGoal $race, float $weeklyVolumeKm, User $user, Carbon $asOf): float
+    private function levelBaselineKm(?RaceGoal $race, float $weekKm, ?Season $season, float $capKm, float $progressionCapKm, int $sessionsPerWeek, array $layout): float
     {
-        return max(self::MIN_LONG_RUN_KM, min(
-            self::raceBandCapKm($race),
-            $this->timeCapKm($user, $asOf),
-            $weeklyVolumeKm * self::MAX_LONG_RUN_SHARE_OF_ANCHOR,
-        ));
+        $block = $race instanceof RaceGoal && $season instanceof Season ? $this->block($race, $season) : [];
+        if (!$race instanceof RaceGoal || !$season instanceof Season || $block === []) {
+            return INF;
+        }
+        $level = (clone $season)->fill(['volume_floor_km' => $weekKm]);
+
+        return max(self::MIN_LONG_RUN_KM, $this->volumeFloorKm($race, $block, $level, $sessionsPerWeek, $capKm, $progressionCapKm, $layout));
+    }
+
+    /**
+     * The ceiling on any single long run: the race-distance band or time on feet, whichever binds
+     * first. Returned by {@see self::forUser()} because capping the baseline alone left
+     * {@see SegmentGenerator::coreKmFor()}'s volume-multiplied prescription unbounded.
+     */
+    private function longRunCapKm(?RaceGoal $race, User $user, Carbon $asOf): float
+    {
+        return max(self::MIN_LONG_RUN_KM, min(self::raceBandCapKm($race), $this->timeCapKm($user, $asOf)));
     }
 
     /**
@@ -469,7 +482,12 @@ final class TrainingBaseline
             return max(self::MIN_LONG_RUN_KM, round($coldStartVolumeKm * self::longRunShare($coldStartVolumeKm), 1));
         }
 
-        return max(self::MIN_LONG_RUN_KM, round($longestDistanceM / 1000 * self::MAX_RECENT_LONG_RUN_INCREASE, 1));
+        return self::progressionCapKm($longestDistanceM / 1000);
+    }
+
+    public static function progressionCapKm(float $longestKm): float
+    {
+        return max(self::MIN_LONG_RUN_KM, round($longestKm * self::MAX_RECENT_LONG_RUN_INCREASE, 1));
     }
 
     /**

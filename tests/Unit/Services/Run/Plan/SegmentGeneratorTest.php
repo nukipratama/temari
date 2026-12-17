@@ -7,6 +7,7 @@ use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
+use App\Services\Run\Plan\LongRunCap;
 use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\SessionSegment;
 use App\Services\Run\Plan\IntensityPrescription;
@@ -568,4 +569,14 @@ it('keeps a redistributed long run at its floor above a lower long-run cap', fun
         ->and(SegmentGenerator::longRunCeilingKm(3.475, 3.9))->toBe(4.875)
         ->and(SegmentGenerator::longRunCeilingKm(12.0, 3.9))->toBe(12.0)
         ->and(SegmentGenerator::longRunCeilingKm(12.0, null))->toBe(12.0);
+});
+
+it('sizes the long run from its own baseline and every other day from the level\'s', function (): void {
+    $cap = new LongRunCap(20.0, 4.0);
+    $km = fn (SessionType $type): float => SegmentGenerator::coreKmFor($type, 2, 10.0, 1.0, $cap);
+    $atLevel = fn (SessionType $type): float => SegmentGenerator::coreKmFor($type, 2, 4.0, 1.0, 20.0);
+
+    expect($km(SessionType::Long))->toBe(10.0)
+        ->and(array_map($km, [SessionType::Easy, SessionType::Tempo, SessionType::Interval]))->toBe(array_map($atLevel, [SessionType::Easy, SessionType::Tempo, SessionType::Interval]))
+        ->and(SegmentGenerator::longRunCeilingKm($cap, null))->toBe(20.0);
 });

@@ -15,6 +15,8 @@ code_refs:
   - tests/Feature/Plan/EasyRunFloorPlanTest.php
 ---
 
+> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** In rule 4, `long_run_cap_km` no longer holds half the anchor week, and the easy days' shares come from the athlete's level.
+
 # An easy run lasts at least thirty minutes, and easy days share the week evenly
 
 **Status:** Accepted (2026-12-14). Decision #2634, built in #2639. Partly supersedes [[easy-running-absorbs-the-week]] (a trim never takes an easy day below the floor).

@@ -494,7 +494,7 @@ final class PlanPageAssembler
      * today, which it never reaches.
      *
      * @param  Collection<int, PlannedSession>  $sessions
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baselineData
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baselineData
      * @param  array<string, float>  $multiplierByWeek
      * @param  Collection<string, int>  $easyDaysByWeek
      * @return array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool}>

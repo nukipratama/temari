@@ -1,7 +1,7 @@
 {
     "sessions_this_week": 5,
     "phase": "build",
-    "planned_km_this_week": 41.9,
+    "planned_km_this_week": 42.0,
     "planned_km_eased_from": null,
     "credited_this_week": 2,
     "hard_budget": null,
@@ -498,7 +498,7 @@
                 {
                     "key": "main",
                     "minutes": null,
-                    "km": 13.5,
+                    "km": 13.6,
                     "zone": "Z2",
                     "pace_label": "easy",
                     "pace_sec_per_km": null,
@@ -506,8 +506,8 @@
                 }
             ],
             "hr_cap_bpm": null,
-            "distance_km": 13.5,
-            "asked_km": 13.5,
+            "distance_km": 13.6,
+            "asked_km": 13.6,
             "pinned": false,
             "skipped": false,
             "status": "planned",
