@@ -78,7 +78,7 @@ final class ReadinessClamp
 
         $easyOnlyKm = $sessionType === SessionType::Long
             ? SegmentGenerator::coreKmFor(SessionType::Easy, 1, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm)
-            : SegmentGenerator::coreKmFor(SessionType::Interval, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
+            : SegmentGenerator::coreKmFor(SessionType::Interval, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, longRunProgressionCapKm: $longRunProgressionCapKm);
         if ($sessionType === SessionType::Long) {
             $easyOnlyKm = min($easyOnlyKm, SegmentGenerator::coreKmFor(
                 SessionType::Long,
