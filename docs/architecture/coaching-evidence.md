@@ -3,7 +3,7 @@ title: Coaching evidence
 description: The one curated reference list behind the app's coaching rules — each source keyed AuthorYear with grade and access, and a rule table mapping each rule to code and its label (evidence-supported, heuristic or product choice)
 tags: [architecture, run]
 status: living
-reviewed: 2026-12-14
+reviewed: 2026-12-17
 code_refs:
   - app/Services/Run/Metrics/TrainingPaceCalculator.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -15,6 +15,7 @@ code_refs:
   - app/Services/Run/Plan/SegmentGenerator.php
   - app/Services/Run/Plan/TrainingBaseline.php
   - app/Services/Run/Plan/SeasonService.php
+  - app/Services/Run/Plan/AnchorGrowth.php
   - app/Services/Run/Plan/PhaseSchedule.php
   - app/Services/Run/Plan/ComplianceScorer.php
   - app/Services/Run/Plan/PostRaceRecovery.php
@@ -82,6 +83,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A return from a break steps the weekly anchor back to the established level, from a start the break's length picks, climbing only after a followed week | [SeasonService.php](app/Services/Run/Plan/SeasonService.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Daniels2022]] |
 | A race block holding its increases averages its training weeks at the volume floor, each within 10% of it | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Gabbett2016]], [[#Impellizzeri2020]] |
 | A goal-less season's four-week cycle averages its frozen anchor, unless a long-run cap binds | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Doherty2020]], [[#Coyle1984]], [[#MujikaPadilla2000a]] |
+| Three steady weeks, each at 90% or more of the plan with its easy running under the cap, raise the season's anchor to the level held, and the next training week asks for at most 20% more than the middle week | [AnchorGrowth.php](app/Services/Run/Plan/AnchorGrowth.php) | heuristic | [[#Frandsen2025]], [[#Damsted2019]], [[#Nielsen2014]], [[#Buist2008]], [[#Daniels2022]] |
 | Following the prescription never lowers the anchor; only running well short of it re-anchors mid-season or at rollover | [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | heuristic | [[#Coyle1984]], [[#MujikaPadilla2000a]], [[#MujikaPadilla2000b]] |
 | The Build ramp is a heuristic, not a safety rule | [PhaseSchedule.php](app/Services/Run/Plan/PhaseSchedule.php) | heuristic | [[#Buist2008]] |
 | Every race up to 25 km tapers for two weeks, cutting volume to 0.6× and then 0.4× of the build level | [PhaseSchedule::taperWeeksForDistance()](app/Services/Run/Plan/PhaseSchedule.php) | evidence-supported | [[#Bosquet2007]], [[#Wang2023]] |
@@ -201,6 +203,12 @@ Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ. Acute:chronic workload
 ### Buist2008
 Buist I, Bredeweg SW, van Mechelen W, et al. No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial. *Am J Sports Med* 2008;36(1):33–39. https://doi.org/10.1177/0363546507307505. The weekly 10% rule did not protect novices. Grade RCT · access ABS.
 
+### Damsted2019
+Damsted C, Parner ET, Sørensen H, Malisoux L, Hulme A, Nielsen RØ. The association between changes in weekly running distance and running-related injury: preparing for a half marathon. *J Orthop Sports Phys Ther* 2019;49(4):230–238. https://doi.org/10.2519/jospt.2019.8541. Among 261 runners, 20–60% weekly increases injured more than increases under 20% at day 21 (risk difference 22.6%, 95% CI 0.9–44.3), with no difference at days 56 and 98. Grade COH · access ABS.
+
+### Nielsen2014
+Nielsen RØ, Parner ET, Nohr EA, Sørensen H, Lind M, Rasmussen S. Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury. *J Orthop Sports Phys Ther* 2014;44(10):739–747. https://doi.org/10.2519/jospt.2014.5164. Among 874 novices, progressing over 30% in two weeks went with more distance-related injuries than under 10%, not significantly (HR 1.59, 95% CI 0.96–2.66). Grade COH · access ABS.
+
 ### Soligard2016
 Soligard T, Schwellnus M, Alonso JM, et al. How much is too much? (Part 1) IOC consensus statement on load in sport and risk of injury. *Br J Sports Med* 2016;50(17):1030–1041. https://doi.org/10.1136/bjsports-2016-096581. Flags rapid load change without giving thresholds. Grade CON · access ABS.
 
@@ -307,7 +315,7 @@ Pfitzinger P, Douglas S. *Advanced Marathoning.* 3rd ed. Human Kinetics, 2019. B
 Pfitzinger P, Latter P. *Faster Road Racing: 5K to Half Marathon.* Human Kinetics, 2015. Book, no DOI. Race-pace repetitions and half-marathon-pace segments in the final mesocycles of 5K to half marathon schedules. Grade NONE · access NR.
 
 ### Daniels2022
-Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Per a secondary summary, not checked against the book, its return-from-time-off table steps easy running in 3-week blocks at 33, 50, 70, 85 and 100% of the pre-break volume. Grade NONE · access NR.
+Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Per a secondary summary, not checked against the book, its return-from-time-off table steps easy running in 3-week blocks at 33, 50, 70, 85 and 100% of the pre-break volume. Per another secondary summary, a weekly load is held for three to four weeks before it rises. Grade NONE · access NR.
 
 ### Daniels2014
 Daniels J. *Daniels' Running Formula.* 3rd ed. Human Kinetics, 2014. Book, no DOI. Easy (E) running takes a minimum of about 30 minutes for most E runs. Its return-from-time-off guidance runs easy-only at about 50% then 75% of the pre-break volume after 6 to 28 days off, and in thirds at 33, 50 and 75% after up to eight weeks, the return lasting as long as the break. Read through secondary excerpts only; the table and page were not checked against the book. Grade NONE · access NR.

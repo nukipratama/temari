@@ -30,8 +30,9 @@ use Override;
  * `docs/decisions/the-arc-is-anchored-once.md`. `anchor_weekly_volume_km`
  * is the trailing weekly volume as it stood then, frozen so the ramp has
  * something fixed to ramp off, and moved mid-season only by
- * {@see \App\Services\Run\Plan\SeasonService::reanchorIfCollapsed()} — downward,
- * past a sustained collapse. Null on a season created before the anchor
+ * {@see \App\Services\Run\Plan\SeasonService}: down past a sustained
+ * collapse, up a return from a break, or up after three steady weeks.
+ * `anchor_moved_on` is the Monday of the week it last moved. Null on a season created before the anchor
  * existed (and on a factory row); {@see \App\Services\Run\Plan\TrainingBaseline}
  * falls back to the live trailing mean there.
  *
@@ -53,6 +54,7 @@ use Override;
  * @property int $user_id
  * @property int|null $race_goal_id
  * @property float|null $anchor_weekly_volume_km
+ * @property Carbon|null $anchor_moved_on
  * @property float|null $volume_floor_km
  * @property bool $increases_held
  * @property float|null $return_level_km
@@ -69,7 +71,7 @@ use Override;
  * @property-read User $user
  * @property-read RaceGoal|null $raceGoal
  */
-#[Fillable(['user_id', 'race_goal_id', 'anchor_weekly_volume_km', 'volume_floor_km', 'increases_held', 'return_level_km', 'return_break_weeks', 'return_step', 'return_step_started_at', 'under_ready_noted_at', 'block_goals_appended_at', 'process_pct', 'performance_state', 'record_settled_at', 'starts_at', 'ends_at'])]
+#[Fillable(['user_id', 'race_goal_id', 'anchor_weekly_volume_km', 'anchor_moved_on', 'volume_floor_km', 'increases_held', 'return_level_km', 'return_break_weeks', 'return_step', 'return_step_started_at', 'under_ready_noted_at', 'block_goals_appended_at', 'process_pct', 'performance_state', 'record_settled_at', 'starts_at', 'ends_at'])]
 class Season extends Model
 {
     /** @use HasFactory<SeasonFactory> */
@@ -126,6 +128,7 @@ class Season extends Model
             'user_id' => 'integer',
             'race_goal_id' => 'integer',
             'anchor_weekly_volume_km' => 'float',
+            'anchor_moved_on' => 'date:Y-m-d',
             'volume_floor_km' => 'float',
             'increases_held' => 'boolean',
             'return_level_km' => 'float',

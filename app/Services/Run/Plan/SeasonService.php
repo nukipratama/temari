@@ -39,8 +39,7 @@ final readonly class SeasonService
 
     /**
      * How far the athlete's own trailing volume has to fall BELOW the stored anchor before the arc is
-     * re-anchored mid-season. One-directional: re-anchoring upward would compound the ramp on top of
-     * its own output, so only a sustained collapse moves it.
+     * re-anchored down mid-season.
      */
     private const float REANCHOR_COLLAPSE_FRACTION = 0.25;
 
@@ -89,6 +88,7 @@ final readonly class SeasonService
         private SeasonSummaryBuilder $seasonSummaryBuilder,
         private HydrationBacklog $hydrationBacklog,
         private SeasonRecordBuilder $records,
+        private AnchorGrowth $growth,
     ) {
     }
 
@@ -114,7 +114,7 @@ final readonly class SeasonService
         [$today, $race, $current] = $this->currentContext($user, $today);
 
         if ($current !== null && $this->isCurrent($current, $race, $today)) {
-            $this->reanchorIfCollapsed($current, $user, $today);
+            $this->moveAnchor($current, $user, $today);
             if ($race !== null) {
                 $this->syncEndsAtToRaceDate($current, $race);
                 $this->appendBlockGoals($current, $race, $user, $today);
@@ -265,12 +265,25 @@ final readonly class SeasonService
         return [$today, $race, $current];
     }
 
+    /** Moves the anchor down past a collapse or along a return from a break, and dates the move. */
+    private function moveAnchor(Season $season, User $user, Carbon $today): void
+    {
+        $openingAnchorKm = $season->anchor_weekly_volume_km;
+        $wasReturning = $season->return_level_km !== null;
+
+        $this->reanchorIfCollapsed($season, $user, $today);
+
+        $returnEnded = $wasReturning && $season->return_level_km === null;
+        if ($returnEnded || ($openingAnchorKm !== null && $season->anchor_weekly_volume_km !== $openingAnchorKm)) {
+            $season->update(['anchor_moved_on' => $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString()]);
+        }
+    }
+
     /**
-     * The anchor's only mid-season write: a season opened before the arc was anchored is backfilled
-     * to where the athlete stands now; an anchored one moves down when the athlete has fallen
-     * {@see self::REANCHOR_COLLAPSE_FRACTION} below it and below what the plan asked of them, and a
-     * return from a break then lifts it, see {@see self::rampBackFromBreak()}. A race season's volume
-     * floor follows the first two rules.
+     * A season opened before the arc was anchored is backfilled to where the athlete stands now; an
+     * anchored one moves down when the athlete has fallen {@see self::REANCHOR_COLLAPSE_FRACTION}
+     * below it and below what the plan asked of them, and a return from a break then lifts it, see
+     * {@see self::rampBackFromBreak()}. A race season's volume floor follows the first two rules.
      */
     private function reanchorIfCollapsed(Season $season, User $user, Carbon $today): void
     {
@@ -392,6 +405,24 @@ final readonly class SeasonService
         if ($season->increases_held && ! $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today)) {
             $season->update(['increases_held' => false]);
         }
+    }
+
+    /**
+     * Raises the anchor, and a race season's volume floor with it, to the level {@see AnchorGrowth}
+     * finds. Only a regeneration calls this, for the reason {@see self::releaseHeldIncreases()} gives.
+     */
+    public function growAnchor(Season $season, User $user, Carbon $today): void
+    {
+        $levelKm = $this->growth->levelKm($user, $season, $today);
+        if ($levelKm === null) {
+            return;
+        }
+
+        $season->update([
+            'anchor_weekly_volume_km' => $levelKm,
+            'anchor_moved_on' => $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
+            'volume_floor_km' => $season->volume_floor_km === null ? null : $levelKm,
+        ]);
     }
 
     /**

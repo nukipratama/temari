@@ -73,6 +73,7 @@ final readonly class PlanInputsGatherer
         // expiry, both take effect here — see SeasonService's own docblock.
         $season = $this->seasonService->ensureCurrent($user, $today);
         $this->seasonService->releaseHeldIncreases($season, $user, $today);
+        $this->seasonService->growAnchor($season, $user, $today);
 
         $race = ($this->activeRace)($user->id);
         $estimate = $this->vdotEstimator->estimate($user, $today);

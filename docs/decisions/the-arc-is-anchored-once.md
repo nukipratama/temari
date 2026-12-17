@@ -21,6 +21,8 @@ code_refs:
 
 Partly superseded on 2026-12-14 by [[a-return-from-a-break-ramps-back-to-the-established-level]]: a return from a break also moves the anchor mid-season, upward.
 
+Partly superseded on 2026-12-17 by [[the-anchor-grows-after-three-steady-weeks]]: three steady weeks above the level also raise it, measured so the ramp never compounds.
+
 ## Context
 
 [[plan-volume-anchors-on-weekly-mean]] fixed *how big* a week is. This is about *which week the athlete is standing in* — and the answer was always "the first one".
