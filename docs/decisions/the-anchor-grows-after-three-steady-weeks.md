@@ -8,6 +8,7 @@ code_refs:
   - app/Services/Run/Plan/AnchorGrowth.php
   - app/Services/Run/Plan/SeasonService.php
   - app/Services/Run/Plan/PlanInputsGatherer.php
+  - app/Services/Run/Plan/Periodizer.php
   - app/Services/Run/Plan/TrainingBaseline.php
   - app/Models/Season.php
   - database/migrations/2026_12_18_000000_add_anchor_moved_on_to_seasons_table.php
@@ -26,7 +27,7 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 ## Decision
 
-**1. Three steady weeks raise the anchor** ([AnchorGrowth::levelKm()](app/Services/Run/Plan/AnchorGrowth.php)). They are counted from the season's start or the week the anchor last moved (`anchor_moved_on`). A week is steady when the athlete ran at least 90% of its prescribed distance and its easy running did not go over the cap by the adapter's own test (`PlanAdapter::ranTooHard()`). A recovery week is passed over. A short week, a hot week, a taper week or a week with no plan ends the run. *Convention:* three weeks. *Heuristic:* 90%.
+**1. Three steady weeks raise the anchor** ([AnchorGrowth::levelKm()](app/Services/Run/Plan/AnchorGrowth.php)). They are counted from the season's start or the week the anchor last moved (`anchor_moved_on`), whichever is later, over whole weeks only. A week is steady when the athlete ran at least 90% of its prescribed distance and its easy running did not go over the cap by the adapter's own test (`PlanAdapter::ranTooHard()`). A recovery week is passed over. A short week, a hot week, a taper week or a week with no plan ends the run. *Convention:* three weeks. *Heuristic:* 90%.
 
 **2. Each week is compared with what the current level asks for, before the floors.** The week's stored sessions are sized at the current anchor without the thirty-minute floors or the 110% cap. The distance run, as a share of that, is how far the athlete stands above the level, and the anchor rises by the middle of the three shares.
 
@@ -41,7 +42,7 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 **6. Growth waits** while the season holds its increases for unscored load, during a return ramp, and once only recovery and taper weeks are left. When a ramp ends, three new weeks are counted from that Monday.
 
-**7. Only a regeneration grows the anchor** ([SeasonService::growAnchor()](app/Services/Run/Plan/SeasonService.php)), so the stored rows and the baseline change together and a page load stays read-only here.
+**7. Only a regeneration grows the anchor** ([SeasonService::growAnchor()](app/Services/Run/Plan/SeasonService.php)), so the stored rows and the baseline change together. A page load or an ingest reconciliation leaves the anchor to the next regeneration.
 
 ## Why
 

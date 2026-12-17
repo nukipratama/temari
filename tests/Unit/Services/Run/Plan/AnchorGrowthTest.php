@@ -94,6 +94,25 @@ function growthSeason(User $user): Season
     return $season;
 }
 
+/** Turns a planned week into one of `$phase`, a pinned Sunday keeping the phase it was pinned with. */
+function growthRephase(User $user, string $monday, PlanPhase $phase, bool $pinnedSunday = false): void
+{
+    $sunday = Carbon::parse($monday)->addDays(6)->toDateString();
+    PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', [$monday, $sunday])->get()
+        ->each(fn (PlannedSession $row): bool => $row->update($pinnedSunday && $row->date->toDateString() === $sunday ? ['pinned' => true] : ['phase' => $phase]));
+}
+
+/** Regenerates the plan and sizes its first Base, Build or Peak week the way the Plan tab does. */
+function growthNextTrainingWeekKm(User $user): float
+{
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $rows = PlannedSession::query()->where('user_id', $user->id)->where('date', '>=', Carbon::today()->toDateString())
+        ->whereNotIn('phase', [PlanPhase::Deload, PlanPhase::Taper])->orderBy('date')->limit(7)->get();
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
+
+    return round(array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km'])), 2);
+}
+
 it('never compounds the plan on itself: an athlete who runs exactly what is asked keeps the anchor', function (?string $raceDate): void {
     $user = growthAthlete(25.0, raceDate: $raceDate);
     $opening = growthSeason($user);
@@ -233,16 +252,117 @@ it('keeps the first training week after a rise within 20% of the level held, bui
     foreach (range(1, 3) as $week) {
         $held[] = growthWeek($user, $share);
     }
-    $season = growthSeason($user);
 
-    expect($season->anchor_weekly_volume_km)->toBeGreaterThan(nonNull($openingKm))
-        ->and(app(AnchorGrowth::class)->nextTrainingWeekKm($user, $season, Carbon::today()))->toBeLessThanOrEqual(collect($held)->median() * 1.2);
+    expect(growthNextTrainingWeekKm($user))->toBeLessThanOrEqual(collect($held)->median() * 1.2)
+        ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(nonNull($openingKm));
 })->with([
     'goal-less' => [25.0, 1.15, null],
     'goal-less far over' => [25.0, 1.8, null],
     'block' => [25.0, 1.3, '2026-12-13'],
     'low volume block' => [14.0, 1.5, '2026-12-13'],
 ]);
+
+it('lowers the new level until the next training week fits under the 20% limit', function (): void {
+    $user = growthAthlete(25.0, raceDate: '2026-12-13');
+    growthSeason($user);
+    $held = [];
+    foreach (range(1, 3) as $week) {
+        $held[] = growthWeek($user, 1.15) * 0.85;
+    }
+    PlannedSession::query()->where('user_id', $user->id)->where('date', '<', Carbon::today()->toDateString())->get()
+        ->each(fn (PlannedSession $row): bool => $row->update(['volume_multiplier' => $row->volume_multiplier * 0.85, 'prescribed_km' => $row->prescribed_km * 0.85]));
+    WeeklySnapshot::query()->where('user_id', $user->id)->latest('week_ending')->limit(3)->get()
+        ->each(fn (WeeklySnapshot $week): bool => $week->update(['distance_km' => $week->distance_km * 0.85]));
+    $limitKm = collect($held)->median() * 1.2;
+
+    $nextKm = growthNextTrainingWeekKm($user);
+
+    expect($nextKm)->toBeLessThanOrEqual($limitKm)
+        ->and($nextKm)->toBeGreaterThan($limitKm - 0.5)
+        ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(25.0);
+});
+
+it('leaves the anchor to the next regeneration when a late run only reconciles the week', function (): void {
+    $user = growthAthlete(25.0);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        $ranKm = growthWeek($user, 1.15);
+    }
+    $lastWeek = WeeklySnapshot::query()->where('user_id', $user->id)->latest('week_ending')->firstOrFail();
+    $lastWeek->update(['distance_km' => 10.0]);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $lastWeek->update(['distance_km' => $ranKm]);
+    app()->forgetScopedInstances();
+
+    $changed = app(Periodizer::class)->regenerateIfChanged($user, Carbon::today());
+    $reconciledKm = Season::query()->where('user_id', $user->id)->sole()->anchor_weekly_volume_km;
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($changed)->toBeFalse()
+        ->and($reconciledKm)->toBe(25.0)
+        ->and(Season::query()->where('user_id', $user->id)->sole()->anchor_weekly_volume_km)->toBeGreaterThan(28.0);
+});
+
+it('passes over an adapted recovery week even when its Sunday is pinned from before', function (): void {
+    $user = growthAthlete(25.0);
+    growthSeason($user);
+    growthWeek($user, 1.15);
+    growthWeek($user, 1.15);
+    growthWeek($user, 1.15);
+    growthRephase($user, '2026-10-05', PlanPhase::Deload, pinnedSunday: true);
+
+    expect(growthSeason($user)->anchor_weekly_volume_km)->toBe(25.0);
+});
+
+it('passes over two recovery weeks between steady ones', function (): void {
+    $user = growthAthlete(25.0);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        growthWeek($user, 1.15);
+    }
+    growthRephase($user, '2026-10-05', PlanPhase::Deload);
+    growthWeek($user, 1.15);
+    growthWeek($user, 1.15);
+
+    expect(PlannedSession::query()->where('user_id', $user->id)->where('date', '2026-10-12')->value('phase'))->toBe(PlanPhase::Deload)
+        ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(28.0);
+});
+
+it('ends the run of steady weeks at a taper week', function (): void {
+    $user = growthAthlete(25.0);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        growthWeek($user, 1.15);
+    }
+    growthRephase($user, '2026-09-28', PlanPhase::Taper);
+
+    expect(growthSeason($user)->anchor_weekly_volume_km)->toBe(25.0);
+});
+
+it('holds the anchor through the taper after three steady weeks', function (): void {
+    $user = growthAthlete(25.0, raceDate: '2026-12-13');
+    growthSeason($user);
+    foreach (range(1, 10) as $week) {
+        growthWeek($user, $week > 8 ? 1.15 : 1.0);
+    }
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect(PlannedSession::query()->where('user_id', $user->id)->where('date', Carbon::today()->toDateString())->value('phase'))->toBe(PlanPhase::Taper)
+        ->and(growthSeason($user)->anchor_weekly_volume_km)->toBe(25.0);
+});
+
+it('never counts the part week a season opens in, even when the anchor moved in it', function (): void {
+    $user = growthAthlete(25.0);
+    growthSeason($user);
+    foreach (range(1, 3) as $week) {
+        growthWeek($user, 1.15);
+    }
+    $season = Season::query()->where('user_id', $user->id)->sole();
+    $season->forceFill(['starts_at' => '2026-09-24', 'anchor_moved_on' => '2026-09-21']);
+
+    expect(app(AnchorGrowth::class)->levelKm($user, $season, Carbon::today()))->toBeNull();
+});
 
 it('grows again once a return from a break has ended', function (): void {
     $user = growthAthlete(25.0);
@@ -272,20 +392,18 @@ it('still lowers the anchor when the athlete falls well short of the plan', func
         ->and($season->anchor_moved_on)->not->toBeNull();
 });
 
-it('holds the anchor while the season holds its increases, ramps back from a break or tapers', function (array $state): void {
+it('holds the anchor while the season holds its increases or ramps back from a break', function (array $state): void {
     $user = growthAthlete(25.0, raceDate: '2026-12-13');
     growthSeason($user);
     foreach (range(1, 3) as $week) {
         growthWeek($user, 1.15);
     }
     $season = Season::query()->where('user_id', $user->id)->firstOrFail();
-    $today = isset($state['taper']) ? Carbon::parse('2026-12-01') : Carbon::today();
-    $season->forceFill(array_diff_key($state, ['taper' => true]));
+    $season->forceFill($state);
 
-    expect(app(AnchorGrowth::class)->levelKm($user, $season, $today))->toBeNull();
+    expect(app(AnchorGrowth::class)->levelKm($user, $season, Carbon::today()))->toBeNull();
 })->with([
     'increases held' => [['increases_held' => true]],
     'return ramp' => [['return_level_km' => 40.0]],
-    'taper' => [['taper' => true]],
     'no anchor' => [['anchor_weekly_volume_km' => null, 'volume_floor_km' => null]],
 ]);

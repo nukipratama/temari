@@ -409,7 +409,8 @@ final readonly class SeasonService
 
     /**
      * Raises the anchor, and a race season's volume floor with it, to the level {@see AnchorGrowth}
-     * finds. Only a regeneration calls this, for the reason {@see self::releaseHeldIncreases()} gives.
+     * finds. Only a full regeneration calls this: an ingest reconciliation can leave the stored rows
+     * as they are, and they have to change with the baseline every render reads.
      */
     public function growAnchor(Season $season, User $user, Carbon $today): void
     {

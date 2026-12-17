@@ -62,7 +62,7 @@ final readonly class PlanInputsGatherer
     ) {
     }
 
-    public function forUser(User $user, Carbon $today): PlanInputs
+    public function forUser(User $user, Carbon $today, bool $growAnchor = false): PlanInputs
     {
         $today = $today->copy()->startOfDay();
         $currentWeekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
@@ -73,7 +73,9 @@ final readonly class PlanInputsGatherer
         // expiry, both take effect here — see SeasonService's own docblock.
         $season = $this->seasonService->ensureCurrent($user, $today);
         $this->seasonService->releaseHeldIncreases($season, $user, $today);
-        $this->seasonService->growAnchor($season, $user, $today);
+        if ($growAnchor) {
+            $this->seasonService->growAnchor($season, $user, $today);
+        }
 
         $race = ($this->activeRace)($user->id);
         $estimate = $this->vdotEstimator->estimate($user, $today);

@@ -31,10 +31,11 @@ use Override;
  * is the trailing weekly volume as it stood then, frozen so the ramp has
  * something fixed to ramp off, and moved mid-season only by
  * {@see \App\Services\Run\Plan\SeasonService}: down past a sustained
- * collapse, up a return from a break, or up after three steady weeks.
- * `anchor_moved_on` is the Monday of the week it last moved. Null on a season created before the anchor
- * existed (and on a factory row); {@see \App\Services\Run\Plan\TrainingBaseline}
- * falls back to the live trailing mean there.
+ * collapse, up a return from a break, or up after three steady weeks. Null
+ * on a season created before the anchor existed (and on a factory row);
+ * {@see \App\Services\Run\Plan\TrainingBaseline} falls back to the live
+ * trailing mean there. `anchor_moved_on` is the Monday of the week it last
+ * moved, null until it has.
  *
  * `volume_floor_km` is a race season's recent actual weekly mean as it stood
  * at creation: the level its block may not prescribe below on average. Null

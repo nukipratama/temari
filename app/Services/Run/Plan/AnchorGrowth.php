@@ -72,7 +72,7 @@ final readonly class AnchorGrowth
     }
 
     /** What the season's next Base, Build or Peak week asks for, or null once only recovery and taper are left. */
-    public function nextTrainingWeekKm(User $user, Season $season, Carbon $today): ?float
+    private function nextTrainingWeekKm(User $user, Season $season, Carbon $today): ?float
     {
         $race = ($this->activeRace)($user->id);
         $week = $this->nextTrainingWeek($race, $season, $today->copy()->startOfWeek(Carbon::MONDAY));
@@ -120,12 +120,12 @@ final readonly class AnchorGrowth
     private function steadyWeeks(User $user, Season $season, Carbon $today): array
     {
         $currentWeek = $today->copy()->startOfWeek(Carbon::MONDAY);
-        $since = $season->anchor_moved_on ?? $season->starts_at;
+        $since = $season->starts_at->max($season->anchor_moved_on ?? $season->starts_at);
         if ($since->diffInWeeks($currentWeek) < self::STEADY_WEEKS) {
             return [];
         }
 
-        $from = $currentWeek->copy()->subWeeks(self::STEADY_WEEKS + 1)->max($since);
+        $from = $currentWeek->copy()->subWeeks(self::STEADY_WEEKS * 2)->max($since);
         $rowsByWeek = PlannedSession::query()
             ->where('user_id', $user->id)
             ->whereBetween('date', [$from->toDateString(), $currentWeek->copy()->subDay()->toDateString()])
@@ -138,11 +138,12 @@ final readonly class AnchorGrowth
             ->get(['week_ending', 'distance_km'])
             ->mapWithKeys(static fn (WeeklySnapshot $week): array => [$week->week_ending->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => (float) $week->distance_km]);
         $baseline = $this->baseline->forSeason($user, $today, $season);
+        [$phaseByWeek] = PlanRenderer::weekPhasesAndMultipliers($rowsByWeek, $baseline['self_scaled']);
 
         $steady = [];
         for ($week = $currentWeek->copy()->subWeek(); $week->gte($from) && count($steady) < self::STEADY_WEEKS; $week->subWeek()) {
             $rows = $rowsByWeek->get($week->toDateString());
-            $phase = $rows?->last()?->phase;
+            $phase = $phaseByWeek->get($week->toDateString());
             if ($phase === PlanPhase::Deload) {
                 continue;
             }
