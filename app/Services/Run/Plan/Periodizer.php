@@ -446,6 +446,7 @@ final readonly class Periodizer
                     ->where('subject_type', FeedbackSubject::PlanDay)
                     ->whereIn('subject_id', $deletedIds)
                     ->delete();
+                PlannedSession::forgetCachedReads($inputs->userId);
             }
 
             $current = $this->sessionsInHorizon($inputs);

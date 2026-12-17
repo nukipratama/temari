@@ -524,6 +524,21 @@ it('re-anchors after a collapse the prescription did not ask for', function (): 
     expect($season->refresh()->anchor_weekly_volume_km)->toBe(10.0);
 });
 
+it('hands back the level it stored, to the hundredth, when a season opens or re-anchors', function (): void {
+    $user = User::factory()->create();
+    foreach ([10.1, 10.0, 10.0, 10.1, 10.1, 10.15] as $i => $km) {
+        WeeklySnapshot::factory()->for($user)->create(['week_ending' => Carbon::today()->subDay()->subWeeks($i)->toDateString(), 'distance_km' => $km]);
+    }
+
+    $opened = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+    $storedOnOpening = Season::query()->findOrFail($opened->id)->anchor_weekly_volume_km;
+    Season::query()->findOrFail($opened->id)->update(['anchor_weekly_volume_km' => 30.0]);
+    $reanchored = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    expect($opened->anchor_weekly_volume_km)->toBe($storedOnOpening)->toBe(10.08)
+        ->and($reanchored->anchor_weekly_volume_km)->toBe(Season::query()->findOrFail($opened->id)->anchor_weekly_volume_km)->toBe(10.08);
+});
+
 it('carries the anchor into the next season when the athlete followed the prescription', function (): void {
     $user = User::factory()->create();
     Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 30.0, 'starts_at' => '2026-06-29', 'ends_at' => '2026-09-20']);

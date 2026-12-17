@@ -156,7 +156,7 @@ final readonly class SeasonService
         }
 
         $trailingKm = $this->baseline->trailingWeeklyVolumeKm($user, $today);
-        $anchorKm = $trailingKm;
+        $anchorKm = round($trailingKm, 2);
         if ($current?->anchor_weekly_volume_km !== null && $this->followedPrescription($user, $today) === true) {
             $anchorKm = max($anchorKm, $current->anchor_weekly_volume_km);
         }
@@ -330,7 +330,7 @@ final readonly class SeasonService
             && $this->followedPrescription($user, $today) !== true;
 
         if ($anchor === null || $collapsed) {
-            $season->fill(['anchor_weekly_volume_km' => $trailing]);
+            $season->fill(['anchor_weekly_volume_km' => round($trailing, 2)]);
         }
 
         $this->rampBackFromBreak($season, $user, $today, $trailing);
@@ -340,7 +340,7 @@ final readonly class SeasonService
         }
 
         if ($collapsed) {
-            $season->fill(['volume_floor_km' => $trailing]);
+            $season->fill(['volume_floor_km' => round($trailing, 2)]);
         } elseif ($season->volume_floor_km === null) {
             $season->fill(['volume_floor_km' => $this->baseline->recentWeeklyMeanKm($user, $season->starts_at)]);
         }
