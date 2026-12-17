@@ -64,7 +64,11 @@ class DashboardController extends Controller
             'hasRuns' => fn (): bool => ActivityDetail::query()->forUser($user->id)->exists(),
             'pastYouTrend' => fn (): array => $pastYouTrend->payload($user, $today),
             'weekPlan' => fn (): ?array => $weekPlanBuilder->forUser($user, $today),
-            'weekSize' => fn (): ?array => $weekSize->changeFor($user, $today),
+            'weekSize' => function () use ($user, $today, $weekSize): ?array {
+                $change = $weekSize->changeFor($user, $today);
+
+                return $change === null ? null : ['line' => $change['line'], 'facts' => $change['facts']];
+            },
             'intervalsIcu' => function () use ($user, $today): ?string {
                 $connection = $user->intervalsIcuConnection;
 

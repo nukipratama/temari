@@ -213,6 +213,21 @@ it('still returns every dashboard prop on a full page load', function (): void {
             ->missing('load'));
 });
 
+it('says why the week is this size in a week when the level moved, with only the line and its numbers', function (): void {
+    Carbon::setTestNow('2026-08-12');
+    $user = User::factory()->create();
+    Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 20.0, 'anchor_moved_on' => '2026-08-10', 'starts_at' => '2026-07-13']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-12', 'volume_multiplier' => 1.0]);
+
+    $this->actingAs($user)->get('/')
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('weekSize.line', 'your plan moved up this week, from 20 to 24 km.')
+            ->has('weekSize.facts.0', fn (Assert $fact) => $fact->hasAll(['label', 'value', 'note']))
+            ->missing('weekSize.reason')
+            ->etc());
+});
+
 it('does not ship restDayEasePace on a day that is not a planned rest day', function (): void {
     Carbon::setTestNow('2026-08-12'); // a Wednesday
     $user = User::factory()->create();

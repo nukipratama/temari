@@ -145,5 +145,6 @@
     "weekPlan.phase",
     "weekPlan.planned_km_eased_from",
     "weekPlan.planned_km_this_week",
-    "weekPlan.sessions_this_week"
+    "weekPlan.sessions_this_week",
+    "weekSize"
 ]

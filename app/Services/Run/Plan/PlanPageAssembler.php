@@ -33,7 +33,7 @@ use LogicException;
  * `ensureCurrent()` writes.
  *
  * @phpstan-import-type Candidate from RaceOutcomeMatcher
- * @phpstan-import-type WeekSize from WeekSizeExplainer
+ * @phpstan-import-type Fact from WeekSizeExplainer
  */
 final class PlanPageAssembler
 {
@@ -210,10 +210,12 @@ final class PlanPageAssembler
         return $outlook === null || $outlook['drop'] === null ? null : $outlook;
     }
 
-    /** @return WeekSize|null */
+    /** @return array{line: string, facts: list<Fact>}|null */
     public function weekSize(User $user, Carbon $today): ?array
     {
-        return $this->weekSize->explain($user, $this->currentSeason($user, $today), $today);
+        $weekSize = $this->weekSize->explain($user, $this->currentSeason($user, $today), $today);
+
+        return $weekSize === null ? null : ['line' => $weekSize['line'], 'facts' => $weekSize['facts']];
     }
 
     public function regenerateCooldownSeconds(User $user): ?int
