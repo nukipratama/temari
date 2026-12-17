@@ -65,7 +65,7 @@ function explain(failure: DownloadFailure): () => void {
     return showToast(
         failure === 'updated'
             ? 'temari just updated. reload to open that.'
-            : "couldn't open that. a reload should fix it.",
+            : "couldn't open that. try a reload.",
         { label: 'reload', onPress: reloadDocument },
     );
 }

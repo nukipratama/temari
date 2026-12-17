@@ -223,7 +223,7 @@ describe('tapIsland', () => {
 
     it.each([
         ['updated', 'temari just updated. reload to open that.'],
-        ['reload', "couldn't open that. a reload should fix it."],
+        ['reload', "couldn't open that. try a reload."],
     ] as const)(
         'offers the reload and leaves it to the runner when the failure is %s',
         async (failure, message) => {
