@@ -1237,3 +1237,27 @@ it('rebuilds at the build level before the last taper week', function (): void {
         ->and($rows['2026-10-19']['volume_multiplier'])->toBe($peak['2026-10-12']['volume_multiplier'])
         ->and($rows['2026-10-26']['volume_multiplier'])->toBeLessThan($rows['2026-10-19']['volume_multiplier']);
 });
+
+it('plans one week as unsaved rows, the same ones a regeneration would store', function (): void {
+    $inputs = arcInputs();
+
+    $sessions = periodizer()->weekSessions($inputs);
+    $rows = array_slice(periodizer()->rowsFor($inputs), 0, 7);
+
+    expect(array_keys($sessions))->toBe(array_keys($rows))
+        ->and(array_map(fn (PlannedSession $session): SessionType => $session->session_type, $sessions))->toBe(array_map(fn (array $row): SessionType => $row['session_type'], $rows))
+        ->and(array_any($sessions, fn (PlannedSession $session): bool => $session->exists))->toBeFalse();
+});
+
+it('serves no deleted day to a later read when a regeneration only clears rows', function (): void {
+    Carbon::setTestNow('2026-09-27 12:00:00');
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-09-27', 'distance_m' => 10_000]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-27', 'session_type' => SessionType::Race, 'status' => PlannedSessionStatus::Done]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-30', 'session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Planned]);
+
+    periodizer()->regenerate($user, Carbon::today());
+
+    expect(PlannedSession::query()->where('user_id', $user->id)->count())->toBe(1)
+        ->and(app(ResolvePlannedSessionsAction::class)($user->id, '2026-09-27', '2026-10-04'))->toHaveCount(1);
+});

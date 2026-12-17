@@ -63,6 +63,23 @@ export interface SeasonSummaryWeek {
     adherence_pct: number | null;
 }
 
+/** What a week ahead will ask for if every week before it is run as planned. */
+export interface ForecastWeek {
+    week_start: string;
+    km: number;
+}
+
+/** A week ahead's forecast km: null while the forecast is loading, the season's own figure for a week it does not cover. */
+export function forecastKm(
+    week: SeasonSummaryWeek,
+    forecast: ForecastWeek[] | null,
+): number | null {
+    return forecast === null
+        ? null
+        : (forecast.find(({ week_start }) => week_start === week.week_start)
+              ?.km ?? week.planned_km);
+}
+
 /** The first later week whose phase identity differs from the current week's, and how many weeks away it is. */
 export function nextPhaseOf(
     weeks: SeasonSummaryWeek[],

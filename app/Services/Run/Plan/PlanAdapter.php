@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Enums\AdaptationReason;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
@@ -42,7 +43,15 @@ final readonly class PlanAdapter
 
     public function __construct(
         private RiegelProjector $riegelProjector,
+        private ResolvePlannedSessionsAction $plannedSessions,
+        private ?PlanProjection $projection = null,
     ) {
+    }
+
+    /** The same rules reading a projection. */
+    public function reading(PlanProjection $projection): self
+    {
+        return new self($this->riegelProjector, $projection->sessions, $projection);
     }
 
     /**
@@ -53,7 +62,7 @@ final readonly class PlanAdapter
      */
     public function forWeek(User $user, Carbon $weekStart, Carbon $today, ?RaceGoal $race, ?RaceAmbition $ambition = null): array
     {
-        $execution = $this->executionBetween($user, ...self::previousWeekBounds($weekStart));
+        $execution = $this->weekExecution($user, $weekStart->copy()->subWeek());
         $currentStimulus = $this->currentWeekStimulus($user, $weekStart, $today);
         $stimulus = $currentStimulus['sessions'] > 0
             ? $currentStimulus
@@ -143,19 +152,15 @@ final readonly class PlanAdapter
     private function previousWeekAdherencePct(User $user, Carbon $weekStart): int
     {
         [$previousStart, $previousEnd] = self::previousWeekBounds($weekStart);
-        /** @var \Illuminate\Support\Collection<int, int> $scores */
-        $scores = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$previousStart->toDateString(), $previousEnd->toDateString()])
-            ->whereNotIn('status', [PlannedSessionStatus::Planned, PlannedSessionStatus::Skip])
-            ->whereNotNull('distance_score')
-            ->pluck('distance_score');
+        $scores = ($this->plannedSessions)($user->id, $previousStart->toDateString(), $previousEnd->toDateString())
+            ->reject(static fn (PlannedSession $session): bool => $session->distance_score === null || in_array($session->status, [PlannedSessionStatus::Planned, PlannedSessionStatus::Skip], true))
+            ->map(static fn (PlannedSession $session): int => min(100, (int) $session->distance_score));
 
         if ($scores->isEmpty()) {
             return 100;
         }
 
-        return (int) round($scores->map(static fn (int $score): int => min(100, $score))->avg() ?? 100.0);
+        return (int) round($scores->avg() ?? 100.0);
     }
 
     /**
@@ -177,14 +182,14 @@ final readonly class PlanAdapter
         );
 
         $sessions = $rows->count();
-        $misses = $rows->where('intent_verdict', IntentVerdict::Missed->value)->count();
+        $misses = $rows->where('intent_verdict', IntentVerdict::Missed)->count();
         $successful = $sessions - $misses;
 
         return [
             'adherence_pct' => $sessions === 0 ? 100 : (int) round($successful / $sessions * 100),
             'misses' => $misses,
             'sessions' => $sessions,
-            'reduction_misses' => $windowRows->where('intent_verdict', IntentVerdict::Missed->value)->count(),
+            'reduction_misses' => $windowRows->where('intent_verdict', IntentVerdict::Missed)->count(),
         ];
     }
 
@@ -212,13 +217,13 @@ final readonly class PlanAdapter
             $end,
         );
         $sessions = $rows->count();
-        $misses = $rows->where('intent_verdict', IntentVerdict::Missed->value)->count();
+        $misses = $rows->where('intent_verdict', IntentVerdict::Missed)->count();
 
         return [
             'adherence_pct' => $sessions === 0 ? 100 : (int) round(($sessions - $misses) / $sessions * 100),
             'misses' => $misses,
             'sessions' => $sessions,
-            'reduction_misses' => $windowRows->where('intent_verdict', IntentVerdict::Missed->value)->count(),
+            'reduction_misses' => $windowRows->where('intent_verdict', IntentVerdict::Missed)->count(),
         ];
     }
 
@@ -227,14 +232,23 @@ final readonly class PlanAdapter
      */
     private function settledStimulusRows(User $user, Carbon $from, Carbon $to): Collection
     {
-        return PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->whereIn('session_type', [SessionType::Long, SessionType::Tempo, SessionType::Interval])
-            ->whereIn('status', [PlannedSessionStatus::Done, PlannedSessionStatus::Partial, PlannedSessionStatus::Overreached])
-            ->where('intent_evidence->quality_progression', 'eligible')
-            ->whereIn('intent_verdict', [IntentVerdict::Hit->value, IntentVerdict::Missed->value, IntentVerdict::TooHard->value])
-            ->get(['intent_verdict']);
+        return ($this->plannedSessions)($user->id, $from->toDateString(), $to->toDateString())
+            ->filter(static fn (PlannedSession $session): bool => in_array($session->session_type, [SessionType::Long, SessionType::Tempo, SessionType::Interval], true)
+                && $session->status->isCredited()
+                && ($session->intent_evidence['quality_progression'] ?? null) === 'eligible'
+                && in_array($session->intent_verdict, [IntentVerdict::Hit, IntentVerdict::Missed, IntentVerdict::TooHard], true));
+    }
+
+    /**
+     * {@see self::executionBetween()} over the week from `$weekStart`.
+     *
+     * @return array{ragged: int, egregious_easy: int, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>}
+     */
+    public function weekExecution(User $user, Carbon $weekStart): array
+    {
+        $read = fn (): array => $this->executionBetween($user, $weekStart, $weekStart->copy()->addDays(6));
+
+        return $this->projection instanceof PlanProjection ? $this->projection->executionFrom($weekStart, $read) : $read();
     }
 
     /**

@@ -29,6 +29,7 @@ final readonly class PlanInputs
      * @param  bool  $increasesHeld  the race block holds flat at its floor until the load guard's recent runs are scored
      * @param  float|null  $resumeTrailingMeanKm  the mean actual weekly km of the four weeks before any taper already run, set only while a race revision is being planned around
      * @param  int  $taperWeeksRun  how many weeks straight before the current one the plan tapered
+     * @param  Carbon|null  $raceRevisedAt  when the active race was last moved or revised
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @param array<string, array{verdict: IntentVerdict, hard_minutes: int}> $recentPrescriptions
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool}> $fixedSessions
@@ -98,7 +99,27 @@ final readonly class PlanInputs
         public ?array $droppedQuality = null,
         public bool $nextWeekQualityDropped = false,
         public int $taperWeeksRun = 0,
+        public ?Carbon $raceRevisedAt = null,
     ) {
+    }
+
+    /**
+     * The inputs of a later week: these with the fields that move by then replaced, and nothing the
+     * athlete did to this week's plan carried over.
+     *
+     * @param  array<string, mixed>  $moved
+     */
+    public function at(array $moved): self
+    {
+        return clone($this, [
+            'qualityRestored' => false,
+            'restoredDayOpen' => false,
+            'lockedHardCapMinutes' => null,
+            'budgetOverrideDate' => null,
+            'hardDayOverrideDate' => null,
+            'droppedQuality' => null,
+            ...$moved,
+        ]);
     }
 
     public function bringBackDate(): ?string

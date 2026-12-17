@@ -530,6 +530,7 @@ describe('Plan', () => {
             expect(patchOptions().only).toEqual([
                 'weeks',
                 'seasonSummary',
+                'forecast',
                 'seasonAdherencePct',
                 'adaptation',
                 'weekSize',

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
+use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
@@ -39,7 +41,15 @@ final readonly class AnchorGrowth
         private TrainingBaseline $baseline,
         private PlanAdapter $adapter,
         private ResolveActiveRaceAction $activeRace,
+        private ResolvePlannedSessionsAction $plannedSessions,
+        private ResolveTrailingWeeksAction $trailingWeeks,
     ) {
+    }
+
+    /** The same rule reading a projection. */
+    public function reading(PlanProjection $projection): self
+    {
+        return new self($this->baseline->reading($projection), $this->adapter->reading($projection), $this->activeRace, $projection->sessions, $projection->weeks);
     }
 
     /** The weekly km the season should now be anchored at, or null when it stays where it is. */
@@ -126,16 +136,9 @@ final readonly class AnchorGrowth
         }
 
         $from = $currentWeek->copy()->subWeeks(self::STEADY_WEEKS * 2)->max($since);
-        $rowsByWeek = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$from->toDateString(), $currentWeek->copy()->subDay()->toDateString()])
-            ->orderBy('date')
-            ->get()
+        $rowsByWeek = ($this->plannedSessions)($user->id, $from->toDateString(), $currentWeek->copy()->subDay()->toDateString())
             ->groupBy(static fn (PlannedSession $row): string => $row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
-        $ranKmByWeek = WeeklySnapshot::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('week_ending', [$from->toDateString(), $currentWeek->copy()->subDay()->toDateString()])
-            ->get(['week_ending', 'distance_km'])
+        $ranKmByWeek = ($this->trailingWeeks)($user->id, $today->toDateString(), ResolveTrailingWeeksAction::MAX_WEEKS)
             ->mapWithKeys(static fn (WeeklySnapshot $week): array => [$week->week_ending->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => (float) $week->distance_km]);
         [$phaseByWeek] = PlanRenderer::weekPhasesAndMultipliers($rowsByWeek, $season->race_goal_id === null);
 
@@ -167,7 +170,7 @@ final readonly class AnchorGrowth
         if ($askedKm <= 0.0 || $ranKm < $askedKm * self::STEADY_SHARE) {
             return false;
         }
-        $execution = $this->adapter->executionBetween($user, $weekStart, $weekStart->copy()->addDays(6));
+        $execution = $this->adapter->weekExecution($user, $weekStart);
 
         return ! PlanAdapter::ranTooHard($execution['ragged'], $execution['egregious_easy']);
     }

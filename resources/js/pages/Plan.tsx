@@ -3,7 +3,12 @@ import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
-import type { PlanDay, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
+import type {
+    ForecastWeek,
+    PlanDay,
+    PlanWeek,
+    SeasonSummaryWeek,
+} from '@/lib/plan';
 import type {
     PlanRaceCard as PlanRaceCardPayload,
     PlanRecalibrationState,
@@ -53,6 +58,8 @@ interface PlanProps {
     pastWeek?: PlanWeek | null;
     season: SeasonSummary | null;
     seasonSummary: SeasonSummaryWeek[];
+    /** The weeks ahead as the plan will really ask for them; undefined until it loads. */
+    forecast?: ForecastWeek[];
     seasonAdherencePct: number | null;
     adaptation: PlanAdaptation | null;
     /** What this week's hot easy days do to next week; null while nothing is at stake. */
@@ -68,6 +75,7 @@ interface PlanProps {
 const PLAN_WRITE_PROPS = [
     'weeks',
     'seasonSummary',
+    'forecast',
     'seasonAdherencePct',
     'adaptation',
     'weekSize',
@@ -92,6 +100,7 @@ export default function Plan({
     weeks,
     season,
     seasonSummary,
+    forecast,
     seasonAdherencePct,
     adaptation,
     nextWeek = null,
@@ -279,6 +288,7 @@ export default function Plan({
                         />
                         <SeasonTimeline
                             weeks={seasonSummary}
+                            forecast={forecast ?? null}
                             detailByWeekStart={detailByWeekStart}
                             today={today}
                             raceDate={race?.race_date ?? null}

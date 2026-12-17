@@ -236,6 +236,38 @@ describe('WeekView', () => {
         ).toBeInTheDocument();
     });
 
+    it('heads a week ahead with its forecast, and nothing until it lands', () => {
+        const { rerender } = renderWeek({
+            week: summaryWeek({ type: 'lookahead' }),
+        });
+        expect(screen.queryByText(/km target|forecast/)).toBeNull();
+
+        rerender({
+            forecast: [{ week_start: summaryWeek().week_start, km: 33.2 }],
+        });
+
+        expect(screen.getByText(/^forecast 33\.2 km/)).toBeInTheDocument();
+        expect(screen.queryByText(/km target/)).toBeNull();
+    });
+
+    it.each([
+        [6.4, false],
+        [6.5, true],
+    ])(
+        'says why the days do not add up to the forecast once the gap is half a km: %s',
+        (km, shown) => {
+            renderWeek({
+                week: summaryWeek({ type: 'lookahead' }),
+                days: [day({ distance_km: 6 })],
+                forecast: [{ week_start: summaryWeek().week_start, km }],
+            });
+
+            expect(
+                screen.queryByText(/the days below are sized from/) !== null,
+            ).toBe(shown);
+        },
+    );
+
     it('heads an eased week with the eased target and the original beside it', () => {
         renderWeek({
             week: summaryWeek({ planned_km: 24.6, eased_from_km: 26.9 }),
