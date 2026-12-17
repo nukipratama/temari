@@ -123,6 +123,14 @@ it('says short recent runs keep a week small, instead of claiming it holds the l
         ->and($week['facts']['longest run'])->toBe('5.5 km | at most 10% past your longest of the last 30 days.');
 });
 
+it('holds a plan\'s first week to the days it covers before calling the recent runs short', function (float $longestKm, WeekSizeReason $reason): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 40.0], $longestKm);
+    weekSizeWeek($season, PlanPhase::Build);
+    PlannedSession::query()->where('date', '<', '2026-09-24')->delete();
+
+    expect(weekSizeOf($season)['reason'])->toBe($reason->value);
+})->with(['long enough' => [14.0, WeekSizeReason::Steady], 'short' => [5.0, WeekSizeReason::ShortRuns]]);
+
 it('calls a week still holding its level steady, though the 110% cap trims its long run', function (): void {
     $season = weekSizeSeason(['anchor_weekly_volume_km' => 40.0], longestKm: 11.0);
     weekSizeWeek($season, PlanPhase::Build);

@@ -35,8 +35,8 @@ use Override;
  * on a season created before the anchor existed (and on a factory row);
  * {@see \App\Services\Run\Plan\TrainingBaseline} falls back to the live
  * trailing mean there. `anchor_moved_on` is the Monday of the week it last
- * moved, null until it has, and `anchor_moved_from_km` the
- * {@see self::levelKm()} it left that week.
+ * moved or took over from an earlier season, null until either, and
+ * `anchor_moved_from_km` the {@see self::levelKm()} it left that week.
  *
  * `volume_floor_km` is a race season's recent actual weekly mean as it stood
  * at creation: the level its block may not prescribe below on average. Null

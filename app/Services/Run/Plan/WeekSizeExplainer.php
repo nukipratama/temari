@@ -259,8 +259,9 @@ final readonly class WeekSizeExplainer
     }
 
     /**
-     * Whether the 110% cap takes the week under the level it is built on. The race's pull on the long
-     * run is left out, so a long run that is only short of the race does not count.
+     * Whether the 110% cap takes the week under the level it is built on, or under its days' share of
+     * that level when the plan starts midweek. The race's pull on the long run is left out, so a long
+     * run that is only short of the race does not count.
      *
      * @param  Collection<int, PlannedSession>  $week
      * @param  Baseline  $baseline
@@ -272,7 +273,7 @@ final readonly class WeekSizeExplainer
         $weekKm = static fn (float $longRunKm, float $progressionCapKm): float => round(array_sum(PlanRenderer::plannedKmByDate($week, $longRunKm, $cap, $baseline['self_scaled'], $progressionCapKm, $baseline['easy_floor_km'])), 1);
         $capKm = $baseline['long_run_progression_cap_km'];
 
-        return $weekKm($baseline['long_run_km'], $capKm) < round(self::levelKm($season, $baseline), 1)
+        return $weekKm($baseline['long_run_km'], $capKm) < round(self::levelKm($season, $baseline) * $week->count() / Carbon::DAYS_PER_WEEK, 1)
             && $weekKm($levelLongRunKm, $capKm) < $weekKm($levelLongRunKm, INF);
     }
 
