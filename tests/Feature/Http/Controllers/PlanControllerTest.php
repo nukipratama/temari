@@ -581,6 +581,25 @@ it('paints the Plan page and resolves its deferred race group inside their query
     expect($queries)->toBeLessThanOrEqual(1);
 });
 
+it('loads the weeks ahead as a forecast after the page, writing nothing', function (): void {
+    $user = planBudgetFixture();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $this->actingAs($user)->get('/plan')->assertSuccessful()->assertInertia(fn (Assert $page) => $page->missing('forecast'));
+    $headers = inertiaPartialHeaders($this->actingAs($user), '/plan', 'Plan', 'forecast');
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $forecast = arrayOf($this->actingAs($user)->get('/plan', $headers)->assertSuccessful()->json('props.forecast'));
+
+    $nextMonday = Carbon::today()->startOfWeek(Carbon::MONDAY)->addWeek();
+    expect(array_column($forecast, 'week_start'))->toBe(array_map(fn (int $i): string => $nextMonday->copy()->addWeeks($i)->toDateString(), range(0, 9)))
+        ->and(array_filter(array_column($forecast, 'km'), fn (mixed $km): bool => Numeric::float($km) <= 0.0))->toBe([])
+        ->and(array_filter($queries, fn (string $sql): bool => ! str_starts_with($sql, 'select')))->toBe([])
+        ->and(count($queries))->toBeLessThanOrEqual(45);
+});
+
 function planBudgetFixture(): User
 {
     $user = User::factory()->create();

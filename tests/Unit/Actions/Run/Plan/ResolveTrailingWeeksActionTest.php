@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
+use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -134,4 +135,15 @@ it('drops the shared memo when a snapshot is saved or deleted', function (): voi
 
 it('is one shared instance per request', function (): void {
     expect(app(ResolveTrailingWeeksAction::class))->toBe(app(ResolveTrailingWeeksAction::class));
+});
+
+it('serves the weeks it was told to remember, up to the date asked about, without the database', function (): void {
+    $user = User::factory()->create();
+    WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-09-06', 'distance_km' => 99.0]);
+    $resolve = new ResolveTrailingWeeksAction();
+    $resolve->remember($user->id, WeeklySnapshot::factory()->for($user)->count(3)->sequence(['week_ending' => '2026-09-20', 'distance_km' => 12.0], ['week_ending' => '2026-09-13', 'distance_km' => 11.0], ['week_ending' => '2026-09-06', 'distance_km' => 10.0])->make());
+
+    expect($resolve($user->id, '2026-09-14', 6)->pluck('distance_km')->map(fn (mixed $km): float => Numeric::float($km))->all())->toBe([11.0, 10.0])
+        ->and($resolve($user->id, '2026-09-20', 26)->count())->toBe(3)
+        ->and($resolve($user->id, '2026-09-20', 1)->count())->toBe(1);
 });

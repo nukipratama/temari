@@ -69,6 +69,7 @@ final class PlanPageAssembler
         private readonly WeekHardBudget $weekHardBudget,
         private readonly NextWeekOutlook $nextWeekOutlook,
         private readonly WeekSizeExplainer $weekSize,
+        private readonly PlanForecast $planForecast,
     ) {
     }
 
@@ -153,6 +154,18 @@ final class PlanPageAssembler
     public function seasonSummary(User $user, Carbon $today): array
     {
         return $this->seasonSummaryBuilder->build($user, $this->currentSeason($user, $today), $today);
+    }
+
+    /**
+     * What each week ahead will ask for if the athlete follows the plan.
+     *
+     * @return list<array{week_start: string, km: float}>
+     */
+    public function forecast(User $user, Carbon $today): array
+    {
+        $kmByWeek = $this->planForecast->weeks($user, $this->currentSeason($user, $today), $today);
+
+        return array_map(static fn (string $weekStart, float $km): array => ['week_start' => $weekStart, 'km' => $km], array_keys($kmByWeek), array_values($kmByWeek));
     }
 
     public function seasonAdherencePct(User $user, Carbon $today): ?int

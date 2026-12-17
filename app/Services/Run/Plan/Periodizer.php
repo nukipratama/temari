@@ -193,9 +193,10 @@ final readonly class Periodizer
      * Y-m-d. Reads nothing and writes nothing — everything it needs is in
      * {@see PlanInputs}.
      *
+     * @param  int  $horizonWeeks  how many weeks from the current one to plan
      * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
      */
-    public function rowsFor(PlanInputs $inputs): array
+    public function rowsFor(PlanInputs $inputs, int $horizonWeeks = self::HORIZON_WEEKS): array
     {
         $arcStart = $inputs->arcStart();
         $arc = $inputs->raceDate instanceof Carbon && $inputs->raceDistanceM !== null
@@ -204,7 +205,7 @@ final readonly class Periodizer
             // SeasonSummaryBuilder draws is the one the athlete trains.
             : PhaseSchedule::selfScaled($arcStart, max(1, (int) $arcStart->diffInWeeks($inputs->seasonEnd) + 1));
 
-        $weeks = self::sliceFromCurrentWeek($arc, $arcStart, $inputs->currentWeekStart(), $inputs->adaptation['deload'], $inputs->isSelfScaled() || $inputs->increasesHeld, $inputs->recovery, $inputs->taperWeeksRun);
+        $weeks = self::sliceFromCurrentWeek($arc, $arcStart, $inputs->currentWeekStart(), $inputs->adaptation['deload'], $inputs->isSelfScaled() || $inputs->increasesHeld, $inputs->recovery, $inputs->taperWeeksRun, $horizonWeeks);
 
         $rows = [];
         $fixedDates = $inputs->pinnedDates + $inputs->settledDates;
@@ -471,22 +472,7 @@ final readonly class Periodizer
                 $carriedClamp = $carriedClamps->get($date);
                 $key = ['user_id' => $inputs->userId, 'date' => $date];
                 $values = [
-                    'phase' => $row['phase'],
-                    'session_type' => $row['session_type'],
-                    'volume_multiplier' => $row['volume_multiplier'],
-                    // Stamped on the row so race day still knows its own
-                    // distance once the goal behind it has been retired.
-                    'race_distance_m' => $row['session_type'] === SessionType::Race ? (int) $inputs->raceDistanceM : null,
-                    'prescribed_hard_minutes' => $row['prescribed_hard_minutes'],
-                    'prescribed_pace_band' => $row['prescribed_pace_band'],
-                    'prescribed_pace_sec_per_km' => $row['prescribed_pace_sec_per_km'],
-                    'prescription_reason' => $row['prescription_reason'],
-                    'prescription_race_context' => $row['prescription_race_context'],
-                    'prescription_budget' => $row['prescription_budget'] ?? null,
-                    'hard_day_restorable' => $row['hard_day_restorable'] ?? false,
-                    'fall_off_tilt' => $row['fall_off_tilt'],
-                    'pinned' => false,
-                    'status' => PlannedSessionStatus::Planned,
+                    ...self::sessionValues($inputs, $row),
                     'clamped_km' => $carriedClamp?->clamped_km,
                     'eased_pace_sec_per_km' => $carriedClamp?->eased_pace_sec_per_km,
                     'readiness_assessment' => $carriedClamp?->readiness_assessment,
@@ -533,6 +519,49 @@ final readonly class Periodizer
 
             $this->seasonService->recountPlannedGoals($user);
         });
+    }
+
+    /**
+     * The columns of a freshly planned day.
+     *
+     * @param  array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}  $row
+     * @return array<string, mixed>
+     */
+    private static function sessionValues(PlanInputs $inputs, array $row): array
+    {
+        return [
+            'phase' => $row['phase'],
+            'session_type' => $row['session_type'],
+            'volume_multiplier' => $row['volume_multiplier'],
+            // Stamped on the row so race day still knows its own
+            // distance once the goal behind it has been retired.
+            'race_distance_m' => $row['session_type'] === SessionType::Race ? (int) $inputs->raceDistanceM : null,
+            'prescribed_hard_minutes' => $row['prescribed_hard_minutes'],
+            'prescribed_pace_band' => $row['prescribed_pace_band'],
+            'prescribed_pace_sec_per_km' => $row['prescribed_pace_sec_per_km'],
+            'prescription_reason' => $row['prescription_reason'],
+            'prescription_race_context' => $row['prescription_race_context'],
+            'prescription_budget' => $row['prescription_budget'] ?? null,
+            'hard_day_restorable' => $row['hard_day_restorable'] ?? false,
+            'fall_off_tilt' => $row['fall_off_tilt'],
+            'pinned' => false,
+            'status' => PlannedSessionStatus::Planned,
+        ];
+    }
+
+    /**
+     * The current week of these inputs as rows that are never saved, keyed by Y-m-d.
+     *
+     * @return array<string, PlannedSession>
+     */
+    public function weekSessions(PlanInputs $inputs): array
+    {
+        $sessions = [];
+        foreach ($this->rowsFor($inputs, 1) as $date => $row) {
+            $sessions[$date] = new PlannedSession(['user_id' => $inputs->userId, 'date' => $date, ...self::sessionValues($inputs, $row)]);
+        }
+
+        return $sessions;
     }
 
     public function refundingUnneededBringBack(PlanInputs $inputs): PlanInputs
@@ -1238,7 +1267,7 @@ final readonly class Periodizer
      * @param  list<array{week_start: Carbon, phase: PlanPhase, zone: string}>  $arc
      * @return list<array{week_start: Carbon, phase: PlanPhase, zone: string, multiplier: float}>
      */
-    private static function sliceFromCurrentWeek(array $arc, Carbon $arcStart, Carbon $currentWeekStart, bool $deload, bool $flat, ?PostRaceRecovery $recovery, int $taperWeeksRun): array
+    private static function sliceFromCurrentWeek(array $arc, Carbon $arcStart, Carbon $currentWeekStart, bool $deload, bool $flat, ?PostRaceRecovery $recovery, int $taperWeeksRun, int $horizonWeeks): array
     {
         if ($arc === []) {
             return [];
@@ -1262,7 +1291,7 @@ final readonly class Periodizer
         $multipliers = PhaseSchedule::volumeMultipliers($phases, $flat, array_column($arc, 'zone'));
 
         $weeks = [];
-        foreach (array_slice($arc, $offset, self::HORIZON_WEEKS, preserve_keys: true) as $index => $week) {
+        foreach (array_slice($arc, $offset, $horizonWeeks, preserve_keys: true) as $index => $week) {
             $weeks[] = [
                 'week_start' => $week['week_start'],
                 'phase' => $phases[$index],

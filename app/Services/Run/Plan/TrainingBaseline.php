@@ -164,7 +164,19 @@ final class TrainingBaseline
         private readonly ResolveRecentEasyPaceAction $recentEasyPace,
         private readonly ResolveSeasonAction $season,
         private readonly RaceAmbitionAssessor $ambition,
+        private readonly ?PlanProjection $projection = null,
     ) {
+    }
+
+    /** The same rules reading the weeks and runs a projection holds, with fitness as it stands today. */
+    public function reading(PlanProjection $projection): self
+    {
+        return new self($this->vdotEstimator, $this->paceCalculator, $this->activeRace, $this->trainingPreference, $projection->weeks, $projection->longestRun, $this->recentEasyPace, $this->season, $this->ambition, $projection);
+    }
+
+    private function fitnessDate(Carbon $asOf): Carbon
+    {
+        return $this->projection instanceof PlanProjection ? $this->projection->knownOn : $asOf;
     }
 
     /**
@@ -254,8 +266,8 @@ final class TrainingBaseline
      */
     private function easyFloorKm(User $user, Carbon $asOf): ?float
     {
-        $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $asOf));
-        $easySecPerKm = $paces['easy'] ?? ($this->recentEasyPace)($user->id, $asOf, self::RECENT_EASY_PACE_WINDOW_DAYS);
+        $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $this->fitnessDate($asOf)));
+        $easySecPerKm = $paces['easy'] ?? ($this->recentEasyPace)($user->id, $this->fitnessDate($asOf), self::RECENT_EASY_PACE_WINDOW_DAYS);
 
         return $easySecPerKm === null || $easySecPerKm <= 0 ? null : self::EASY_FLOOR_MINUTES * 60 / $easySecPerKm;
     }
@@ -271,13 +283,13 @@ final class TrainingBaseline
     {
         $race = ($this->activeRace)($user->id);
         $preference = ($this->trainingPreference)($user->id);
-        $estimate = $this->vdotEstimator->estimate($user, $asOf);
+        $estimate = $this->vdotEstimator->estimate($user, $this->fitnessDate($asOf));
         $weekStart = $asOf->copy()->startOfWeek(Carbon::MONDAY);
         $weeks = ($this->weeklySnapshots)($user->id, $asOf->toDateString(), self::TRAILING_WEEKS + 1)
             ->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($weekStart) && $week->week_ending->gte($weekStart->copy()->subWeeks(self::TRAILING_WEEKS)));
 
         return [
-            'projected_race_seconds' => $race instanceof RaceGoal ? (float) $this->ambition->assess($user, $race, $asOf)->prescribedTimeSec() : null,
+            'projected_race_seconds' => $race instanceof RaceGoal ? (float) $this->ambition->assess($user, $race, $this->fitnessDate($asOf))->prescribedTimeSec() : null,
             'fall_off_tilt' => FallOffTilt::fromFallOff($estimate['k'] ?? null, $estimate['k_fitted'] ?? false),
             'run_days' => $preference?->run_days,
             'long_run_day' => $preference?->long_run_day,
@@ -729,7 +741,7 @@ final class TrainingBaseline
     /** INF when the athlete has no VDOT estimate, so only the band cap applies. */
     private function timeCapKm(User $user, Carbon $asOf): float
     {
-        $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $asOf));
+        $paces = $this->paceCalculator->fromVdotResult($this->vdotEstimator->estimate($user, $this->fitnessDate($asOf)));
 
         if ($paces === null) {
             return INF;

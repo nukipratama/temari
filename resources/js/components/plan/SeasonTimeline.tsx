@@ -1,7 +1,12 @@
 import { useRef, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
-import type { PlanDay, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
+import type {
+    ForecastWeek,
+    PlanDay,
+    PlanWeek,
+    SeasonSummaryWeek,
+} from '@/lib/plan';
 import type { WeekSize } from '@/types/inertia';
 
 import WeeksList from '@/components/plan/WeeksList';
@@ -16,6 +21,7 @@ import LaneStack from '@/components/ui/LaneStack';
  */
 export default function SeasonTimeline({
     weeks,
+    forecast = null,
     detailByWeekStart,
     today,
     raceDate = null,
@@ -30,6 +36,8 @@ export default function SeasonTimeline({
     onLoadWeek,
 }: Readonly<{
     weeks: SeasonSummaryWeek[];
+    /** The weeks ahead as the plan will really ask for them; null while it loads. */
+    forecast?: ForecastWeek[] | null;
     detailByWeekStart: Record<string, PlanWeek>;
     today: string;
     /** The goal race's date, passed down so its week is marked as one. */
@@ -108,6 +116,7 @@ export default function SeasonTimeline({
                 <WeekView
                     key={shown.week_start}
                     week={shown}
+                    forecast={forecast}
                     weekNumber={weeks.indexOf(shown) + 1}
                     days={detailByWeekStart[shown.week_start]?.days ?? []}
                     today={today}
@@ -132,6 +141,7 @@ export default function SeasonTimeline({
             </div>
             <WeeksList
                 weeks={weeks}
+                forecast={forecast}
                 detailByWeekStart={detailByWeekStart}
                 shownWeekStart={shown.week_start}
                 loadingWeekStart={loadingWeekStart}

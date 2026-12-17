@@ -53,3 +53,16 @@ it("leaves out runs from the day it is asked about, so a day's own run never siz
 
     expect(new ResolveRecentLongestRunAction()($user->id, Carbon::today(), 30))->toBe(10_400.0);
 });
+
+it('reads the runs it was told to remember by the same window: the days before, never the day itself', function (): void {
+    $resolve = new ResolveRecentLongestRunAction();
+    $resolve->remember(1, [
+        ['date' => '2026-09-01', 'distance_m' => 14_000.0],
+        ['date' => '2026-09-10', 'distance_m' => 9_000.0],
+        ['date' => '2026-10-02', 'distance_m' => 20_000.0],
+    ]);
+
+    expect($resolve(1, Carbon::parse('2026-10-01'), 30))->toBe(14_000.0)
+        ->and($resolve(1, Carbon::parse('2026-10-02'), 30))->toBe(9_000.0)
+        ->and($resolve(1, Carbon::parse('2026-09-01'), 30))->toBeNull();
+});

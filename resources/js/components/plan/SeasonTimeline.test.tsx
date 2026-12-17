@@ -149,8 +149,9 @@ const selectedTab = () =>
         .getAllByRole('tab')
         .find((tab) => tab.getAttribute('aria-selected') === 'true');
 const rowButton = (label: string) =>
-    within(screen.getByRole('list', { name: 'season weeks' }))
-        .getAllByRole('button')
+    screen
+        .getAllByRole('list', { name: /season weeks|weeks ahead/ })
+        .flatMap((list) => within(list).getAllByRole('button'))
         .find((button) => button.textContent?.includes(label))!;
 
 describe('SeasonTimeline', () => {
@@ -183,7 +184,12 @@ describe('SeasonTimeline', () => {
             within(
                 screen.getByRole('list', { name: 'season weeks' }),
             ).getAllByRole('listitem'),
-        ).toHaveLength(4);
+        ).toHaveLength(3);
+        expect(
+            within(
+                screen.getByRole('list', { name: 'weeks ahead, forecast' }),
+            ).getAllByRole('listitem'),
+        ).toHaveLength(1);
     });
 
     it('draws no rail and no behind/ahead clusters', () => {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
+use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Enums\RaceSupport;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
@@ -92,7 +94,31 @@ final readonly class SeasonService
         private HydrationBacklog $hydrationBacklog,
         private SeasonRecordBuilder $records,
         private AnchorGrowth $growth,
+        private ResolvePlannedSessionsAction $plannedSessions,
+        private ResolveTrailingWeeksAction $trailingWeeks,
     ) {
+    }
+
+    /** The same rules reading a projection, for {@see self::projectLevel()} alone. */
+    public function reading(PlanProjection $projection): self
+    {
+        return clone($this, [
+            'baseline' => $this->baseline->reading($projection),
+            'growth' => $this->growth->reading($projection),
+            'plannedSessions' => $projection->sessions,
+            'trailingWeeks' => $projection->weeks,
+        ]);
+    }
+
+    /**
+     * What a Monday's regeneration does to the season's level, on the model alone. Increases held for
+     * unscored load count as released by then.
+     */
+    public function projectLevel(Season $season, User $user, Carbon $monday): void
+    {
+        $this->moveAnchor($season, $user, $monday);
+        $season->fill(['increases_held' => false]);
+        $season->fill($this->grownLevel($season, $user, $monday));
     }
 
     public function ensureCurrent(User $user, Carbon $today): Season
@@ -118,6 +144,9 @@ final readonly class SeasonService
 
         if ($current !== null && $this->isCurrent($current, $race, $today)) {
             $this->moveAnchor($current, $user, $today);
+            if ($current->isDirty()) {
+                $current->save();
+            }
             if ($race !== null) {
                 $this->syncEndsAtToRaceDate($current, $race);
                 $this->appendBlockGoals($current, $race, $user, $today);
@@ -184,6 +213,7 @@ final readonly class SeasonService
         ]);
         if ($season->return_level_km !== null) {
             $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+            $season->save();
         }
 
         $this->generateGoals($season, $user, $race, $today);
@@ -282,7 +312,7 @@ final readonly class SeasonService
 
         $returnEnded = $wasReturning && $season->return_level_km === null;
         if ($returnEnded || ($openingAnchorKm !== null && ($season->anchor_weekly_volume_km !== $openingAnchorKm || $season->levelKm() !== $openingLevelKm))) {
-            $season->update(self::movedThisWeek($season, $openingLevelKm, $today));
+            $season->fill(self::movedThisWeek($season, $openingLevelKm, $today));
         }
     }
 
@@ -300,7 +330,7 @@ final readonly class SeasonService
             && $this->followedPrescription($user, $today) !== true;
 
         if ($anchor === null || $collapsed) {
-            $season->update(['anchor_weekly_volume_km' => $trailing]);
+            $season->fill(['anchor_weekly_volume_km' => $trailing]);
         }
 
         $this->rampBackFromBreak($season, $user, $today, $trailing);
@@ -310,9 +340,9 @@ final readonly class SeasonService
         }
 
         if ($collapsed) {
-            $season->update(['volume_floor_km' => $trailing]);
+            $season->fill(['volume_floor_km' => $trailing]);
         } elseif ($season->volume_floor_km === null) {
-            $season->update(['volume_floor_km' => $this->baseline->recentWeeklyMeanKm($user, $season->starts_at)]);
+            $season->fill(['volume_floor_km' => $this->baseline->recentWeeklyMeanKm($user, $season->starts_at)]);
         }
     }
 
@@ -330,7 +360,7 @@ final readonly class SeasonService
             if ($breakWeeks < 1) {
                 return;
             }
-            $season->update(['return_level_km' => $levelKm, 'return_break_weeks' => $breakWeeks, 'return_step' => 0, 'return_step_started_at' => $weekStart->toDateString()]);
+            $season->fill(['return_level_km' => $levelKm, 'return_break_weeks' => $breakWeeks, 'return_step' => 0, 'return_step_started_at' => $weekStart->toDateString()]);
         }
 
         $levelKm = (float) $season->return_level_km;
@@ -343,15 +373,15 @@ final readonly class SeasonService
         if (! $recovered && $stepRan && $this->followedPrescription($user, $today, 1) === true) {
             $step++;
             if ($step < count($steps)) {
-                $season->update(['return_step' => $step, 'return_step_started_at' => $weekStart->toDateString()]);
+                $season->fill(['return_step' => $step, 'return_step_started_at' => $weekStart->toDateString()]);
             }
         }
 
         $anchorKm = round(max((float) $season->anchor_weekly_volume_km, $trailingKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
         if ($recovered || $step >= count($steps)) {
-            $season->update(['anchor_weekly_volume_km' => $anchorKm, 'return_level_km' => null, 'return_break_weeks' => null, 'return_step' => null, 'return_step_started_at' => null]);
+            $season->fill(['anchor_weekly_volume_km' => $anchorKm, 'return_level_km' => null, 'return_break_weeks' => null, 'return_step' => null, 'return_step_started_at' => null]);
         } elseif ($season->anchor_weekly_volume_km !== $anchorKm) {
-            $season->update(['anchor_weekly_volume_km' => $anchorKm]);
+            $season->fill(['anchor_weekly_volume_km' => $anchorKm]);
         }
     }
 
@@ -383,20 +413,16 @@ final readonly class SeasonService
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $from = $weekStart->copy()->subWeeks($weeks);
 
-        $prescribedKmByWeek = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$from->toDateString(), $weekStart->copy()->subDay()->toDateString()])
+        $prescribedKmByWeek = ($this->plannedSessions)($user->id, $from->toDateString(), $weekStart->copy()->subDay()->toDateString())
             ->whereNotNull('prescribed_km')
-            ->get(['date', 'prescribed_km'])
             ->groupBy(fn (PlannedSession $session): string => $session->date->copy()->endOfWeek(Carbon::SUNDAY)->toDateString())
             ->map(fn ($sessions): float => Numeric::float($sessions->sum('prescribed_km')));
         if ($prescribedKmByWeek->isEmpty()) {
             return null;
         }
 
-        $actualKm = Numeric::float(WeeklySnapshot::query()
-            ->where('user_id', $user->id)
-            ->whereIn('week_ending', $prescribedKmByWeek->keys()->all())
+        $actualKm = Numeric::float(($this->trailingWeeks)($user->id, $today->toDateString(), ResolveTrailingWeeksAction::MAX_WEEKS)
+            ->filter(static fn (WeeklySnapshot $week): bool => $prescribedKmByWeek->has($week->week_ending->toDateString()))
             ->sum('distance_km'));
 
         return $actualKm >= array_sum($prescribedKmByWeek->all()) * self::FOLLOWED_SHARE;
@@ -421,16 +447,22 @@ final readonly class SeasonService
      */
     public function growAnchor(Season $season, User $user, Carbon $today): void
     {
-        $levelKm = $this->growth->levelKm($user, $season, $today);
-        if ($levelKm === null) {
-            return;
+        $grown = $this->grownLevel($season, $user, $today);
+        if ($grown !== []) {
+            $season->update($grown);
         }
+    }
 
-        $season->update([
+    /** @return array<string, float|string|null> empty while the anchor stays where it is */
+    private function grownLevel(Season $season, User $user, Carbon $today): array
+    {
+        $levelKm = $this->growth->levelKm($user, $season, $today);
+
+        return $levelKm === null ? [] : [
             ...self::movedThisWeek($season, $season->levelKm(), $today),
             'anchor_weekly_volume_km' => $levelKm,
             'volume_floor_km' => $season->volume_floor_km === null ? null : $levelKm,
-        ]);
+        ];
     }
 
     /**

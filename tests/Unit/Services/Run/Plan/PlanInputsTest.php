@@ -506,3 +506,16 @@ it('withholds the budget note, and so the bring-back, from a session whose full 
         ->and($locked['2026-09-10']['prescribed_hard_minutes'])->toBe(0)
         ->and($locked['2026-09-10']['prescription_budget'] ?? null)->toBeNull();
 });
+
+it('carries nothing the athlete did to this week into a later one', function (): void {
+    $inputs = planInputsWith(arcInputs(), ['qualityRestored' => true, 'restoredDayOpen' => true, 'lockedHardCapMinutes' => 40, 'budgetOverrideDate' => ARC_OPENS, 'volumeFloorKm' => 20.0]);
+
+    $later = $inputs->at(['today' => Carbon::parse(ARC_OPENS)->addWeeks(3), 'longRunBaselineKm' => 12.5]);
+
+    expect($later->qualityRestored)->toBeFalse()
+        ->and($later->lockedHardCapMinutes)->toBeNull()
+        ->and($later->bringBackDate())->toBeNull()
+        ->and($later->longRunBaselineKm)->toBe(12.5)
+        ->and($later->volumeFloorKm)->toBe(20.0)
+        ->and($later->currentWeekStart()->toDateString())->toBe(Carbon::parse(ARC_OPENS)->addWeeks(3)->startOfWeek()->toDateString());
+});

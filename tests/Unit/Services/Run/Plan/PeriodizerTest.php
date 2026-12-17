@@ -1237,3 +1237,14 @@ it('rebuilds at the build level before the last taper week', function (): void {
         ->and($rows['2026-10-19']['volume_multiplier'])->toBe($peak['2026-10-12']['volume_multiplier'])
         ->and($rows['2026-10-26']['volume_multiplier'])->toBeLessThan($rows['2026-10-19']['volume_multiplier']);
 });
+
+it('plans one week as unsaved rows, the same ones a regeneration would store', function (): void {
+    $inputs = arcInputs();
+
+    $sessions = periodizer()->weekSessions($inputs);
+    $rows = array_slice(periodizer()->rowsFor($inputs), 0, 7);
+
+    expect(array_keys($sessions))->toBe(array_keys($rows))
+        ->and(array_map(fn (PlannedSession $session): SessionType => $session->session_type, $sessions))->toBe(array_map(fn (array $row): SessionType => $row['session_type'], $rows))
+        ->and(array_any($sessions, fn (PlannedSession $session): bool => $session->exists))->toBeFalse();
+});

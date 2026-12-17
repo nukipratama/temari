@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class ResolvePlannedSessionsAction
 {
-    /** @var array<int, list<array{from: string, to: string, rows: Collection<int, PlannedSession>}>> */
+    /** @var array<int, list<array{from: string, to: string, dates: list<string>, rows: Collection<int, PlannedSession>}>> */
     private array $memo = [];
 
     /** @return Collection<int, PlannedSession> */
@@ -27,10 +27,9 @@ class ResolvePlannedSessionsAction
     {
         foreach ($this->memo[$userId] ?? [] as $window) {
             if ($window['from'] <= $from && $window['to'] >= $to) {
-                return $window['rows']->filter(
-                    fn (PlannedSession $session): bool => $session->date->toDateString() >= $from
-                        && $session->date->toDateString() <= $to,
-                )->values();
+                $wanted = array_filter($window['dates'], static fn (string $date): bool => $date >= $from && $date <= $to);
+
+                return new Collection(array_values(array_intersect_key($window['rows']->all(), $wanted)));
             }
         }
 
@@ -40,9 +39,30 @@ class ResolvePlannedSessionsAction
             ->orderBy('date')
             ->get();
 
-        $this->memo[$userId][] = ['from' => $from, 'to' => $to, 'rows' => $rows];
+        $this->memo[$userId][] = self::window($from, $to, $rows);
 
         return $rows;
+    }
+
+    /**
+     * Serves every later read inside the range from these rows instead of the database.
+     *
+     * @param  Collection<int, PlannedSession>  $rows
+     */
+    public function remember(int $userId, string $from, string $to, Collection $rows): void
+    {
+        $this->memo[$userId] = [self::window($from, $to, $rows)];
+    }
+
+    /**
+     * @param  Collection<int, PlannedSession>  $rows
+     * @return array{from: string, to: string, dates: list<string>, rows: Collection<int, PlannedSession>}
+     */
+    private static function window(string $from, string $to, Collection $rows): array
+    {
+        $rows = $rows->values();
+
+        return ['from' => $from, 'to' => $to, 'dates' => array_map(static fn (PlannedSession $row): string => $row->date->toDateString(), array_values($rows->all())), 'rows' => $rows];
     }
 
     public function forget(int $userId): void
