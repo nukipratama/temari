@@ -5,9 +5,9 @@ import { Suspense, useState } from 'react';
 import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
     LaterRace,
+    LongestRunShortfall,
     PastRace,
     RaceDetails,
-    RaceLongestRun,
     RacePacing,
     RaceProjection,
 } from '@/types/inertia';
@@ -40,7 +40,7 @@ interface RaceProps {
     projection?: ProjectionPayload | null;
     pacing?: RacePacing | null;
     /** Undefined until it loads; null when the longest run gets far enough. */
-    longest_run?: RaceLongestRun | null;
+    longest_run?: LongestRunShortfall | null;
     /** Undefined until it loads, after the rest; null when there is none to offer. */
     later_race?: LaterRace | null;
     past_races?: PastRace[];
@@ -89,7 +89,7 @@ export default function Race({
                 { preserveScroll: true, only },
             ),
         );
-    const asksForLaterRace = laterRace === null && !longestRun?.kept;
+    const asksForLaterRace = laterRace === null && !race?.date_kept;
 
     return (
         <>
@@ -137,7 +137,7 @@ export default function Race({
                                             }
                                             onKeep={() =>
                                                 keep('date', [
-                                                    'longest_run',
+                                                    'race',
                                                     'later_race',
                                                 ])
                                             }

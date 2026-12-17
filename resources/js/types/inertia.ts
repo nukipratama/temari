@@ -138,6 +138,8 @@ export interface RaceDetails extends ActiveRace {
     history: RaceHistoryEntry[];
     /** The athlete chose to keep this target after the app offered another. */
     target_kept: boolean;
+    /** The athlete chose to keep this race day after the app offered another. */
+    date_kept: boolean;
     race_week: boolean;
 }
 
@@ -146,11 +148,6 @@ export interface LongestRunShortfall {
     km: number;
     /** The taper has started, so it can't grow any more. */
     tapering: boolean;
-}
-
-export interface RaceLongestRun extends LongestRunShortfall {
-    /** The athlete chose to keep this race day after the app offered another. */
-    kept: boolean;
 }
 
 /** A race day by which the long run gets to `long_run_km`. */

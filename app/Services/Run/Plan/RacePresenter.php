@@ -29,7 +29,7 @@ final readonly class RacePresenter
     }
 
     /**
-     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, target_kept: bool, race_week: bool, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
+     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, target_kept: bool, date_kept: bool, race_week: bool, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
      */
     public function present(User $user, RaceGoal $race): array
     {
@@ -42,6 +42,7 @@ final readonly class RacePresenter
             'goal_time_sec' => $race->goal_time_sec,
             'name' => $race->name,
             'target_kept' => $race->target_kept_at !== null,
+            'date_kept' => $race->date_kept_at !== null,
             'race_week' => $race->inRaceWeek(Carbon::today()),
             'ambition' => $this->ambition->assess($user, $race)->toArray(),
             'support' => [
@@ -61,15 +62,14 @@ final readonly class RacePresenter
     /**
      * The longest run before race day when it falls short of the race. Null when it gets far enough.
      *
-     * @return array{km: float, tapering: bool, kept: bool}|null
+     * @return array{km: float, tapering: bool}|null
      */
     public function longestRun(User $user, RaceGoal $race): ?array
     {
         $today = Carbon::today();
         $season = $this->seasons->peekCurrent($user, $today);
-        $short = $season instanceof Season ? $this->longRunReach->shortfall($user, $season, $race, $today) : null;
 
-        return $short === null ? null : [...$short, 'kept' => $race->date_kept_at !== null];
+        return $season instanceof Season ? $this->longRunReach->shortfall($user, $season, $race, $today) : null;
     }
 
     /**

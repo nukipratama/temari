@@ -39,6 +39,7 @@
     "race.ambition.supported_time_sec",
     "race.ambition.target_pace_sec_per_km",
     "race.ambition.target_time_sec",
+    "race.date_kept",
     "race.distance_m",
     "race.goal_time_sec",
     "race.history",

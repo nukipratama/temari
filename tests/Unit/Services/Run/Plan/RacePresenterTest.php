@@ -111,12 +111,12 @@ it('reads a pending race as pending and offers the matched run', function (): vo
         ->and(data_get($payload['outcome']['suggestion'], 'activity_id'))->toBe($activity->id);
 });
 
-it('says whether the athlete keeps their target and whether race week is here', function (int $days, bool $raceWeek): void {
-    $race = RaceGoal::factory()->create(['race_date' => Carbon::today()->addDays($days)->toDateString(), 'target_kept_at' => now()]);
+it('says whether the athlete keeps their target or date and whether race week is here', function (int $days, bool $raceWeek): void {
+    $race = RaceGoal::factory()->create(['race_date' => Carbon::today()->addDays($days)->toDateString(), 'target_kept_at' => now(), 'date_kept_at' => $raceWeek ? null : now()]);
 
     $payload = racePresenter()->present($race->user, $race);
 
-    expect($payload['target_kept'])->toBeTrue()->and($payload['race_week'])->toBe($raceWeek);
+    expect($payload['target_kept'])->toBeTrue()->and($payload['date_kept'])->toBe(! $raceWeek)->and($payload['race_week'])->toBe($raceWeek);
 })->with([[8, false], [7, true], [0, true]]);
 
 function racePresenterShortRace(int $weeks): RaceGoal
@@ -138,7 +138,7 @@ it('offers a later race while the longest run falls short and there is still a c
 
     $later = nonNull(racePresenter()->laterRace($race->user, $race));
 
-    expect(nonNull(racePresenter()->longestRun($race->user, $race))['kept'])->toBeFalse()
+    expect(racePresenter()->longestRun($race->user, $race))->not->toBeNull()
         ->and($later['race_date'])->toBeGreaterThan($race->race_date->toDateString())
         ->and($later['long_run_km'])->toBe(10.0);
 });
@@ -149,7 +149,7 @@ it('keeps the figure and drops the offer once the athlete keeps the date, or rac
 
     $longestRun = nonNull(racePresenter()->longestRun($race->user, $race));
 
-    expect($longestRun['km'])->toBeLessThan(9.0)->and($longestRun['kept'])->toBe($kept)->and(racePresenter()->laterRace($race->user, $race))->toBeNull();
+    expect($longestRun['km'])->toBeLessThan(9.0)->and(racePresenter()->laterRace($race->user, $race))->toBeNull();
 })->with([[8, true], [1, false]]);
 
 it('has nothing to say about the longest run without a season', function (): void {

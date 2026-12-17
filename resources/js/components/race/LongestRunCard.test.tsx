@@ -1,19 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LaterRace, RaceLongestRun } from '@/types/inertia';
+import type { LaterRace, LongestRunShortfall } from '@/types/inertia';
 
 import LongestRunCard from './LongestRunCard';
 
-const SHORT: RaceLongestRun = {
-    km: 7.7,
-    tapering: false,
-    kept: false,
-};
+const SHORT: LongestRunShortfall = { km: 7.7, tapering: false };
 const LATER: LaterRace = { race_date: '2027-04-04', long_run_km: 10 };
 
 function show(
-    longestRun: RaceLongestRun,
+    longestRun: LongestRunShortfall,
     laterRace: LaterRace | null | undefined = LATER,
     distanceM = 10_000,
 ) {
@@ -80,7 +76,7 @@ describe('LongestRunCard', () => {
     });
 
     it('keeps the figure and offers nothing without a later race', () => {
-        show({ ...SHORT, kept: true }, null, 21_097);
+        show(SHORT, null, 21_097);
 
         expect(screen.getByText('of 21.1 km')).toBeInTheDocument();
         expect(screen.queryByRole('button')).not.toBeInTheDocument();

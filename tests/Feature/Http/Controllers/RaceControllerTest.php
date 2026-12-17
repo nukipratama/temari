@@ -305,7 +305,7 @@ it('loads how far the longest run gets with the race, and the later race on its 
     $this->actingAs($user)
         ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'race,longest_run'))
         ->assertSuccessful()
-        ->assertJsonPath('props.longest_run.kept', false)
+        ->assertJsonPath('props.longest_run.tapering', false)
         ->assertJsonMissingPath('props.later_race');
     $this->actingAs($user)
         ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'later_race'))

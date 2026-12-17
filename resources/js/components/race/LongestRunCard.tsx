@@ -1,4 +1,4 @@
-import type { LaterRace, RaceLongestRun } from '@/types/inertia';
+import type { LaterRace, LongestRunShortfall } from '@/types/inertia';
 
 import Eyebrow from '@/components/ui/Eyebrow';
 import PillButton from '@/components/ui/PillButton';
@@ -8,7 +8,7 @@ import { formatNaiveMonthDayId } from '@/lib/pace';
 import { raceKmLabel } from '@/lib/raceGoal';
 
 interface LongestRunCardProps {
-    longestRun: RaceLongestRun;
+    longestRun: LongestRunShortfall;
     /** Undefined while it is looked for; null when there is none to offer. */
     laterRace: LaterRace | null | undefined;
     race: { race_date: string; distance_m: number };

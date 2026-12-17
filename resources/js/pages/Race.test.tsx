@@ -11,9 +11,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
     LaterRace,
+    LongestRunShortfall,
     PastRace,
     RaceDetails,
-    RaceLongestRun,
 } from '@/types/inertia';
 
 import { TEN_K_PACING } from '@/components/catalogue/fixtures';
@@ -45,6 +45,7 @@ const RACE: RaceDetails = {
     support: { mode: 'road', dedicated_preparation: true, limitation: null },
     history: [],
     target_kept: false,
+    date_kept: false,
     race_week: false,
 };
 
@@ -62,11 +63,7 @@ const UNSUPPORTED_RACE: RaceDetails = {
     },
 };
 
-const SHORT_LONG_RUN: RaceLongestRun = {
-    km: 7.7,
-    tapering: false,
-    kept: false,
-};
+const SHORT_LONG_RUN: LongestRunShortfall = { km: 7.7, tapering: false };
 
 const LATER_RACE: LaterRace = { race_date: '2027-01-10', long_run_km: 10 };
 
@@ -267,17 +264,19 @@ describe('Race', () => {
     });
 
     it.each([
-        ['while one is looked for', SHORT_LONG_RUN, undefined],
+        ['while one is looked for', false, SHORT_LONG_RUN, undefined],
+        ['once the athlete keeps the date', true, SHORT_LONG_RUN, null],
         [
-            'once the athlete keeps the date',
-            { ...SHORT_LONG_RUN, kept: true },
+            'for a kept date once the longest run gets far enough',
+            true,
+            null,
             null,
         ],
-    ])('offers no later race %s', (_, longestRun, laterRace) => {
+    ])('offers no later race %s', (_, dateKept, longestRun, laterRace) => {
         render(
             <Race
                 has_race
-                race={UNSUPPORTED_RACE}
+                race={{ ...UNSUPPORTED_RACE, date_kept: dateKept }}
                 projection={PROJECTION}
                 longest_run={longestRun}
                 later_race={laterRace}
@@ -314,7 +313,7 @@ describe('Race', () => {
         expect(router.post).toHaveBeenLastCalledWith(
             '/race/1/kept',
             { kept: 'date' },
-            { preserveScroll: true, only: ['longest_run', 'later_race'] },
+            { preserveScroll: true, only: ['race', 'later_race'] },
         );
     });
 
