@@ -59,6 +59,9 @@ Simulated over a 12-week 10K block, every week run as written:
 | 8 km a week, 3 runs, longest recent run 5.6 km | 4.6–5.0 km | 6.2 km, building to 12 km in Peak | easy runs unchanged |
 | 26 km a week, 4 runs, longest recent run 10 km | 10.4–12 km | the same | the same |
 
+Compared with the previous sizing over 1,680 race blocks (5K to 80 km, 8 to 60 km a week, two to five runs), no Easy, Tempo or Interval day changed and no long run got shorter.
+
+- While the 110% cap binds, a recovery week's long run can stay as long as the weeks around it. #2690 covers that.
 - A runner with very short recent runs close to the race still can't reach its distance. `LongRunBuildUp` gives the distance they can reach, for the message that will say so.
 - A low-volume marathon plan may now ask for a long run well past half the week.
 - A long run that grows every week is always a new longest distance, so those weeks carry no fast finish ([[a-fast-finish-long-run-for-5k-to-half-goals]]).
