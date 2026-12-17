@@ -12,7 +12,7 @@ import PillButton from '@/components/ui/PillButton';
 import { revealDelay } from '@/lib/styles';
 
 import BackButton from './BackButton';
-import { EXPERIENCE_OPTIONS, GOAL_OPTIONS } from './options';
+import { EXPERIENCE_OPTIONS } from './options';
 
 const EXPERIENCE_NOTE = 'only sets your first weeks, then your runs take over.';
 
@@ -35,7 +35,7 @@ export default function PreferencesStep({
     draft: OnboardingDraft;
     dispatch: Dispatch<OnboardingAction>;
 }>) {
-    const { subIndex, experienceLevel, sessionsPerWeek, goalType } = draft;
+    const { subIndex, experienceLevel, sessionsPerWeek } = draft;
     const { runDays, longRunDay } = draft;
 
     return (
@@ -99,44 +99,12 @@ export default function PreferencesStep({
                         />
                     </div>
                     <SkipQuestionLink
-                        onClick={() =>
-                            dispatch({ type: 'skipQuestion', subIndex: 2 })
-                        }
+                        onClick={() => dispatch({ type: 'skipSessions' })}
                     />
                 </PreferenceQuestion>
             )}
 
-            {subIndex === 2 && (
-                <PreferenceQuestion heading="what are you chasing right now?">
-                    <ChoiceList>
-                        {GOAL_OPTIONS.map((option, index) => (
-                            <div
-                                key={option.value}
-                                className="reveal"
-                                style={revealDelay(index)}
-                            >
-                                <IconChoiceCard
-                                    icon={option.icon}
-                                    label={option.label}
-                                    description={option.description}
-                                    active={goalType === option.value}
-                                    onClick={() =>
-                                        dispatch({
-                                            type: 'chooseGoalType',
-                                            value: option.value,
-                                        })
-                                    }
-                                />
-                            </div>
-                        ))}
-                    </ChoiceList>
-                    <SkipQuestionLink
-                        onClick={() => dispatch({ type: 'skipGoalQuestion' })}
-                    />
-                </PreferenceQuestion>
-            )}
-
-            {subIndex === 3 && sessionsPerWeek !== null && (
+            {subIndex === 2 && sessionsPerWeek !== null && (
                 <div>
                     <h2 className="font-serif text-quote-lg text-foreground italic">
                         which days do you usually run?

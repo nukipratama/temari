@@ -22,7 +22,6 @@ it('renders every page for an account with no activity at all', function (): voi
 
     $this->actingAs($user)->post('/onboarding', [
         'experience_level' => 'new_to_running',
-        'goal_type' => 'base',
     ])->assertSessionHasNoErrors();
 
     foreach (FRESH_ACCOUNT_PAGES as $path) {
@@ -45,7 +44,6 @@ it('renders every page for an account whose Strava history has not arrived yet',
         'goal_time_sec' => 7_200,
         'name' => 'A half',
         'experience_level' => 'returning',
-        'goal_type' => 'race',
         'sessions_per_week' => 4,
     ])->assertSessionHasNoErrors();
 

@@ -49,7 +49,6 @@ export default function GoalStep({
     const prefsSummary = preferencesSummary(
         draft.experienceLevel,
         draft.sessionsPerWeek,
-        draft.goalType,
     );
     const timeSec = goalTimeSec(draft);
     const goalTimeIssue = goalTimeError(timeSec);

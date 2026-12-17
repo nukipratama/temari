@@ -24,7 +24,6 @@ class TrainingPreferencesController extends Controller
             [
                 'experience_level' => $request->validated('experience_level'),
                 'sessions_per_week' => $request->validated('sessions_per_week'),
-                'goal_type' => $request->validated('goal_type'),
                 'run_days' => $request->validated('run_days'),
                 'long_run_day' => $request->validated('long_run_day'),
             ],

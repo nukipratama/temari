@@ -4,8 +4,8 @@ import { Icon, IconComponent } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 
 /**
- * A single tappable option row for a preference question (experience level,
- * goal type) — icon chip, bold label, supporting description. The
+ * A single tappable option row for a preference question (experience
+ * level) — icon chip, bold label, supporting description. The
  * description is wired via `aria-label` + `aria-describedby` rather than
  * left to the default subtree-text computation, so the accessible name
  * stays just the label instead of the label and description concatenated.

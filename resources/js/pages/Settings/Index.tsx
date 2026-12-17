@@ -83,7 +83,6 @@ const HR_ZONES_DEFAULT: HrZonesPayload = {
 const TRAINING_PREFERENCES_DEFAULT: TrainingPreferencesPayload = {
     experience_level: null,
     sessions_per_week: null,
-    goal_type: null,
     run_days: null,
     long_run_day: null,
 };
