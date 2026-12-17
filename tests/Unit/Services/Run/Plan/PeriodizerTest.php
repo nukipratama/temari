@@ -9,6 +9,7 @@ use App\Enums\PaceBand;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SessionType;
 use App\Models\Feedback;
@@ -24,6 +25,7 @@ use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Notifications\PlanChangedNotification;
+use App\Notifications\PlanWeekNotification;
 use App\Services\Run\Metrics\RiegelProjector;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\CurrentWeekPlanBuilder;
@@ -211,7 +213,7 @@ it('generates a self-scaled cycle with its season and decision, then regenerates
 
 /**
  * @param  array<string, mixed>  $overrides
- * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+ * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
  */
 function periodizerRows(string $today, ?string $raceDay, array $overrides = []): array
 {
@@ -653,7 +655,7 @@ it('marks a tempo the weekly hard-day count dropped as one the athlete can bring
     $brought = periodizerRows('2026-09-03', '2026-09-28', [...$overrides, 'hardDayOverrideDate' => '2026-09-03']);
     $dose = static fn (array $rows): array => array_map(static fn (array $row): array => [$row['session_type'], $row['prescribed_hard_minutes']], array_diff_key($rows, ['2026-09-03' => true]));
 
-    expect($dropped['2026-09-03']['prescription_reason'])->toBe(Periodizer::HARD_DAYS_FULL_REASON)
+    expect($dropped['2026-09-03']['prescription_reason'])->toBe(PrescriptionReason::HardDaysFull)
         ->and($dropped['2026-09-03']['hard_day_restorable'] ?? null)->toBeTrue()
         ->and($brought['2026-09-03']['session_type'])->toBeIn([SessionType::Tempo, SessionType::Interval])
         ->and($brought['2026-09-03']['prescribed_hard_minutes'])->toBeGreaterThan(0)
@@ -1260,4 +1262,20 @@ it('serves no deleted day to a later read when a regeneration only clears rows',
 
     expect(PlannedSession::query()->where('user_id', $user->id)->count())->toBe(1)
         ->and(app(ResolvePlannedSessionsAction::class)($user->id, '2026-09-27', '2026-10-04'))->toHaveCount(1);
+});
+
+it('announces a step in the week\'s volume that ingest reconciliation makes', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    seedPeriodizerBaseline($user);
+    periodizer()->regenerate($user, Carbon::today());
+    $season = Season::query()->where('user_id', $user->id)->sole();
+    $season->update(['starts_at' => $season->starts_at->subWeeks(4), 'anchor_moved_from_km' => $season->levelKm() + 10.0, 'anchor_moved_on' => Carbon::today()->startOfWeek()->toDateString()]);
+    app()->forgetScopedInstances();
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['distance' => 20_000, 'moving_time' => 8_000, 'elapsed_time' => 8_000, 'start_date_local' => Carbon::today()->subDays(3)]);
+
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+
+    Notification::assertSentToTimes($user, PlanWeekNotification::class, 1);
 });

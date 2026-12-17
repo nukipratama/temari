@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\NotificationKind;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\InboxNotification;
 use App\Models\NotificationPreference;
@@ -15,8 +16,8 @@ use App\Models\User;
 use App\Notifications\Channels\IdempotentWebPushChannel;
 use App\Notifications\Channels\InAppChannel;
 use App\Notifications\PlanChangedNotification;
-use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanChangeNotice;
+use App\Services\Run\Plan\TimeTrial;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -63,7 +64,7 @@ it('sends nothing once the master switch is off, or to the demo athlete', functi
         ->and(new PlanChangedNotification(CHANGED_DAY, CHANGED_WAS)->via(User::factory()->demo()->create()))->toBe([]);
 });
 
-it('says what changed and why, in sentence case', function (array $now, string $title, string $body): void {
+it('says what changed, and why in the app\'s own line', function (array $now, string $title, string $body): void {
     $user = User::factory()->create();
     changedSession($user, $now);
 
@@ -76,45 +77,55 @@ it('says what changed and why, in sentence case', function (array $now, string $
         ->and($message->dedupeKey)->toBe('plan_change:'.CHANGED_DAY);
 })->with([
     'budget trim with a bring-back cost' => [
-        ['prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => Periodizer::BUDGET_SPENT_REASON, 'prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 4, 'needed_minutes' => 25]],
+        ['prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => PrescriptionReason::BudgetSpent, 'prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 4, 'needed_minutes' => 25]],
         "Thursday's tempo is now an easy run",
-        "This week's hard-minute budget is spent. Bring it back from the plan for 21 hard min over this week's cap.",
+        "56 of this week's 60 hard min are spent or booked, so this one stays easy. bring it back from the plan for 21 hard min over this week's cap.",
     ],
     'fewer hard minutes' => [
-        ['prescribed_hard_minutes' => 12, 'prescription_reason' => 'bounded by the distance this day holds'],
+        ['prescribed_hard_minutes' => 12, 'prescription_reason' => PrescriptionReason::DayDistance],
         "Thursday's tempo is now 12 hard minutes",
-        'Bounded by the distance this day holds.',
+        'a shorter set. your recent runs are too short for the full one.',
     ],
     'a new session type' => [
         ['session_type' => SessionType::Interval, 'prescribed_pace_band' => PaceBand::Interval],
         "Thursday's tempo is now an interval session",
-        'Open the plan to see the week as it stands.',
+        'open the plan to see the week as it stands.',
+    ],
+    'a time trial in its place' => [
+        ['session_type' => SessionType::Interval, ...new TimeTrial(5_000, 1_450)->prescription(SessionType::Easy)->toArray()],
+        "Thursday's tempo is now a 5K time trial",
+        'aim around 24:10. checks your fitness so your paces stay honest. it takes the place of an easy run.',
+    ],
+    'a time trial of the same type' => [
+        new TimeTrial(10_000, 3_000)->prescription()->toArray(),
+        'Thursday is a 10K time trial',
+        "aim around 50:00. checks your fitness so your paces stay honest. it takes the place of this week's quality session.",
     ],
     'a new pace band' => [
         ['prescribed_pace_band' => PaceBand::Marathon],
         "Thursday's tempo is now at marathon pace",
-        'Open the plan to see the week as it stands.',
+        'open the plan to see the week as it stands.',
     ],
 ]);
 
 it('says a long run lost its fast finish', function (): void {
     $user = User::factory()->create();
-    changedSession($user, ['session_type' => SessionType::Long, 'prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => Periodizer::NO_FAST_FINISH_REASON]);
+    changedSession($user, ['session_type' => SessionType::Long, 'prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => PrescriptionReason::NoFastFinishBudget]);
 
     $message = new PlanChangedNotification(CHANGED_DAY, ['session_type' => 'long', 'hard_minutes' => 15, 'pace_band' => 'marathon'])->toInbox($user);
 
     expect($message->title)->toBe("Thursday's long run no longer has a fast finish")
-        ->and($message->body)->toBe("This week's hard-minute budget is spent.");
+        ->and($message->body)->toBe("no fast finish. this week's hard minutes are already spent.");
 });
 
 it('keeps calling a long run a long run when it loses its hard minutes for another reason', function (): void {
     $user = User::factory()->create();
-    changedSession($user, ['session_type' => SessionType::Long, 'prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => 'easy because the weekly hard-day budget is already full']);
+    changedSession($user, ['session_type' => SessionType::Long, 'prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => PrescriptionReason::HardDaysFull]);
 
     $message = new PlanChangedNotification(CHANGED_DAY, ['session_type' => 'long', 'hard_minutes' => 30, 'pace_band' => 'marathon'])->toInbox($user);
 
     expect($message->title)->toBe("Thursday's long run is now at easy pace")
-        ->and($message->body)->toBe('Easy because the weekly hard-day budget is already full.');
+        ->and($message->body)->toBe('this week already has two hard days, so this one is easy.');
 });
 
 it('skips a change that reverted before sending, and frees the session for a later change', function (): void {
@@ -144,13 +155,13 @@ it('names the rule that keeps a dropped session from coming back, and says nothi
         RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => 21097]);
     }
     PlanAdaptation::factory()->for($user)->create(['week_start' => '2026-11-02', ...$week]);
-    changedSession($user, ['prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => Periodizer::BUDGET_SPENT_REASON, 'prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 4, 'needed_minutes' => 25], ...$day]);
+    changedSession($user, ['prescribed_hard_minutes' => 0, 'prescribed_pace_band' => null, 'prescription_reason' => PrescriptionReason::BudgetSpent, 'prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 4, 'needed_minutes' => 25], ...$day]);
 
-    expect(new PlanChangedNotification(CHANGED_DAY, CHANGED_WAS)->toInbox($user)->body)->toBe(trim("This week's hard-minute budget is spent. {$line}"));
+    expect(new PlanChangedNotification(CHANGED_DAY, CHANGED_WAS)->toInbox($user)->body)->toBe(trim("56 of this week's 60 hard min are spent or booked, so this one stays easy. {$line}"));
 })->with([
-    'override already taken this week' => [['override_kind' => 'weekly_drop', 'override_date' => '2026-11-04'], [], null, "You can't bring it back: you get one bring-back a week. This week's is used."],
+    'override already taken this week' => [['override_kind' => 'weekly_drop', 'override_date' => '2026-11-04'], [], null, "you can't bring it back: you get one bring-back a week. this week's is used."],
     'day skipped' => [[], ['skipped' => true], null, ''],
-    'race inside the pre-race window' => [[], [], '2026-11-15', "You can't bring it back: it's 1 week before race week, and the weeks closest to a race stay as the plan set them."],
+    'race inside the pre-race window' => [[], [], '2026-11-15', "you can't bring it back: it's 1 week before race week, and the weeks closest to a race stay as the plan set them."],
 ]);
 
 it('says nothing about a day that has passed by the time it is released', function (): void {

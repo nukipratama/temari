@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PlanOverrideKind;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -218,7 +219,7 @@ it('offers no bring-back on a day the uncapped plan would run easy anyway, becau
     PlanAdaptation::query()->where('user_id', $user->id)->update(['hard_cap_minutes' => 1]);
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
-    expect($uncapped->prescription_reason)->toBe('easy because the outing cannot safely fit the minimum quality structure')
+    expect($uncapped->prescription_reason)->toBe(PrescriptionReason::DayTooShort)
         ->and(PlannedSession::query()->where('user_id', $user->id)->whereNotNull('prescription_budget')->exists())->toBeFalse();
 });
 

@@ -10,16 +10,22 @@ use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
 use App\Models\User;
 use App\Notifications\PlanChangedNotification;
+use App\Notifications\PlanWeekNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Tells the athlete when a background rebuild changes a session they can still run this week:
- * its type, hard minutes or pace band. Each session date is told at most once.
+ * Tells the athlete when a background rebuild changes a session they can still run this week: its
+ * type, hard minutes or pace band, at most once for each session date. And, at most once a week,
+ * when the week's volume steps up or down or holds a time trial ({@see WeekNews}).
  */
 final readonly class PlanChangeNotice
 {
     public const int SETTLE_MINUTES = 10;
+
+    public function __construct(private WeekNews $weekNews)
+    {
+    }
 
     /**
      * The open week's decisions before a rebuild, empty when nothing should be announced: the demo
@@ -46,11 +52,28 @@ final readonly class PlanChangeNotice
 
         foreach (self::decisions($user->id, $today) as $date => $decision) {
             $was = $baseline[$date] ?? null;
-            if ($was === null || $was === $decision || ! self::claim($user, $date)) {
+            if ($was === null || $was === $decision || ! self::claim($user, PlanChangedNotification::dedupeKeyFor($date), Carbon::parse($date)->addWeek())) {
                 continue;
             }
 
             $user->notify(new PlanChangedNotification($date, $was)->delay(now()->addMinutes(self::SETTLE_MINUTES))->afterCommit());
+        }
+    }
+
+    /**
+     * The week's claim is never given back, so a second step in the same week sends nothing. A rebuild
+     * of a week already written leaves a trial it adds to {@see self::announce()}.
+     */
+    public function announceWeek(User $user, Carbon $today, bool $weekJustWritten = true): void
+    {
+        $news = $user->is_demo ? null : $this->weekNews->for($user, $today);
+        if ($news === null || (! $news['volume_step'] && ! $weekJustWritten)) {
+            return;
+        }
+
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        if (self::claim($user, PlanWeekNotification::dedupeKeyFor($weekStart->toDateString()), $weekStart->copy()->addWeeks(2))) {
+            $user->notify(new PlanWeekNotification($weekStart->toDateString())->delay(now()->addMinutes(self::SETTLE_MINUTES))->afterCommit());
         }
     }
 
@@ -64,10 +87,10 @@ final readonly class PlanChangeNotice
         ];
     }
 
-    public static function release(User $user, string $date): void
+    public static function release(User $user, string $dedupeKey): void
     {
-        if (! self::told($user, $date)) {
-            Cache::forget(self::claimKey($user, $date));
+        if (! self::told($user, $dedupeKey)) {
+            Cache::forget(self::claimKey($user, $dedupeKey));
         }
     }
 
@@ -84,22 +107,22 @@ final readonly class PlanChangeNotice
             ->all();
     }
 
-    private static function claim(User $user, string $date): bool
+    private static function claim(User $user, string $dedupeKey, Carbon $until): bool
     {
-        return ! self::told($user, $date)
-            && Cache::add(self::claimKey($user, $date), true, Carbon::parse($date)->addWeek());
+        return ! self::told($user, $dedupeKey)
+            && Cache::add(self::claimKey($user, $dedupeKey), true, $until);
     }
 
-    private static function told(User $user, string $date): bool
+    private static function told(User $user, string $dedupeKey): bool
     {
         return InboxNotification::query()
             ->where('user_id', $user->id)
-            ->where('dedupe_key', PlanChangedNotification::dedupeKeyFor($date))
+            ->where('dedupe_key', $dedupeKey)
             ->exists();
     }
 
-    private static function claimKey(User $user, string $date): string
+    private static function claimKey(User $user, string $dedupeKey): string
     {
-        return PlanChangedNotification::dedupeKeyFor($date).":{$user->id}";
+        return "{$dedupeKey}:{$user->id}";
     }
 }

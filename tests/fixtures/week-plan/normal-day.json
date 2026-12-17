@@ -32,8 +32,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -76,7 +76,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 2,
@@ -112,8 +112,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -144,7 +144,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 3,
@@ -336,8 +336,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -361,7 +361,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 4,
@@ -378,8 +378,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -403,7 +403,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 5,
@@ -430,8 +430,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -455,7 +455,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 6,
@@ -482,8 +482,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -507,7 +507,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 7,
@@ -524,8 +524,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -549,7 +549,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         }
     ]
 }

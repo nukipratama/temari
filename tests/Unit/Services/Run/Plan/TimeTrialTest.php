@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
@@ -94,9 +95,9 @@ it('prescribes a trial with no aim as hard work with no pace, as an interval day
         ->and($prescription->isEasy())->toBeFalse()
         ->and($prescription->raceContext)->toBe(['kind' => 'time_trial', 'distance_m' => 5_000, 'retry' => 0])
         ->and($trial->sessionType())->toBe(SessionType::Interval)
-        ->and($prescription->reason)->toBe('a time trial in place of this week’s quality session')
-        ->and($trial->prescription(SessionType::Easy)->reason)->toBe('a time trial in place of an easy run')
-        ->and($trial->prescription(SessionType::Long)->reason)->toBe('a time trial in place of the long run')
+        ->and($prescription->reason)->toBe(PrescriptionReason::TrialForQuality)
+        ->and($trial->prescription(SessionType::Easy)->reason)->toBe(PrescriptionReason::TrialForEasyRun)
+        ->and($trial->prescription(SessionType::Long)->reason)->toBe(PrescriptionReason::TrialForLongRun)
         ->and(new TimeTrial(10_000, null)->sessionType())->toBe(SessionType::Tempo);
 });
 

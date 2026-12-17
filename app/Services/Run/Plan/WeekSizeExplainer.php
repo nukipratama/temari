@@ -48,6 +48,39 @@ final readonly class WeekSizeExplainer
         return $weekSize !== null && $weekSize['changed'] ? $weekSize : null;
     }
 
+    /**
+     * The week's step in volume, when its own line names one: a level that moved or a comeback step. A
+     * drop counts in a recovery week too, since the level stays down after it. A season's first week
+     * opens at its level rather than stepping to it, and a volume floor filled in late corrects the
+     * level, so neither is a step.
+     *
+     * @return array{line: string, why: string}|null
+     */
+    public function stepFor(User $user, Carbon $today): ?array
+    {
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $season = $this->season->currentAsOf($user->id, $today);
+        if (! $season instanceof Season || $season->starts_at->greaterThanOrEqualTo($weekStart) || self::movedKm($season, $weekStart) === 0.0) {
+            return null;
+        }
+
+        $weekSize = $this->changeFor($user, $today);
+        if ($weekSize === null) {
+            return null;
+        }
+
+        $fromKm = (float) $season->anchor_moved_from_km;
+        $loweredWhy = "you've run less than planned lately, so it builds again from where you are.";
+
+        return match (WeekSizeReason::from($weekSize['reason'])) {
+            WeekSizeReason::Raised => (float) $season->anchor_weekly_volume_km > $fromKm ? ['line' => $weekSize['line'], 'why' => 'your recent weeks hold it. keep the easy runs easy.'] : null,
+            WeekSizeReason::Lowered => ['line' => $weekSize['line'], 'why' => $loweredWhy],
+            WeekSizeReason::Comeback => ['line' => $weekSize['line'], 'why' => self::comebackStepWhy($season, $fromKm, $today)],
+            WeekSizeReason::Recovery => self::movedKm($season, $weekStart) < 0.0 ? ['line' => self::movedLine($season, $season->levelKm()), 'why' => "{$loweredWhy} this one is a recovery week too."] : null,
+            WeekSizeReason::Taper, WeekSizeReason::Floor, WeekSizeReason::ShortRuns, WeekSizeReason::Building, WeekSizeReason::Steady => null,
+        };
+    }
+
     /** @return WeekSize|null null when the week holds no session */
     public function explain(User $user, Season $season, Carbon $today): ?array
     {
@@ -106,9 +139,7 @@ final readonly class WeekSizeExplainer
             return $phase === PlanPhase::Taper ? WeekSizeReason::Taper : WeekSizeReason::Recovery;
         }
 
-        $movedKm = $season->anchor_moved_from_km !== null && $season->anchor_moved_on?->isSameDay($weekStart) === true
-            ? round($season->levelKm(), 1) - round($season->anchor_moved_from_km, 1)
-            : 0.0;
+        $movedKm = self::movedKm($season, $weekStart);
 
         return match (true) {
             $easyOnFloor ?? $longOnFloor === true => WeekSizeReason::Floor,
@@ -127,8 +158,6 @@ final readonly class WeekSizeExplainer
      */
     private static function line(WeekSizeReason $reason, Season $season, array $baseline, ?array $progress, bool $easyOnFloor): string
     {
-        $levelKm = self::km(self::levelKm($season, $baseline));
-
         return match ($reason) {
             WeekSizeReason::Recovery => 'a recovery week, lighter on purpose.',
             WeekSizeReason::Taper => 'the taper: less running now, fresher legs on race day.',
@@ -137,11 +166,38 @@ final readonly class WeekSizeExplainer
                 : 'your long run sits at its minimum, and that sets the size.',
             WeekSizeReason::ShortRuns => 'your recent runs are short, so this week stays small.',
             WeekSizeReason::Comeback => sprintf('coming back from a break: step %d of %d.', $progress['step'] ?? 1, $progress['steps'] ?? 1),
-            WeekSizeReason::Raised => sprintf('your plan moved up this week, from %s to %s km.', self::km((float) $season->anchor_moved_from_km), $levelKm),
-            WeekSizeReason::Lowered => sprintf('your plan moved down this week, from %s to %s km.', self::km((float) $season->anchor_moved_from_km), $levelKm),
+            WeekSizeReason::Raised, WeekSizeReason::Lowered => self::movedLine($season, self::levelKm($season, $baseline)),
             WeekSizeReason::Building => 'building toward race day, a little more at a time.',
             WeekSizeReason::Steady => "a steady week, your level hasn't moved.",
         };
+    }
+
+    private static function movedLine(Season $season, float $levelKm): string
+    {
+        $fromKm = (float) $season->anchor_moved_from_km;
+
+        return sprintf('your plan moved %s this week, from %s to %s km.', $levelKm > $fromKm ? 'up' : 'down', self::km($fromKm), self::km($levelKm));
+    }
+
+    private static function comebackStepWhy(Season $season, float $fromKm, Carbon $today): string
+    {
+        $next = SeasonService::returnProgress($season, $today)['next'] ?? null;
+        $moved = sprintf('your plan moves from %s to %s km a week.', self::km($fromKm), self::km($season->levelKm()));
+
+        return $next === null ? $moved : sprintf('%s next is %s km, %s', $moved, self::km($next['km']), self::nextStepTerms($next['in_weeks']));
+    }
+
+    private static function nextStepTerms(int $inWeeks): string
+    {
+        return sprintf('after %d %s, if you run at least %d%% of the plan.', $inWeeks, $inWeeks === 1 ? 'week' : 'weeks', (int) round(SeasonService::FOLLOWED_SHARE * 100));
+    }
+
+    /** How far the level moved this week, in the one decimal the copy shows. */
+    private static function movedKm(Season $season, Carbon $weekStart): float
+    {
+        return $season->anchor_moved_from_km !== null && $season->anchor_moved_on?->isSameDay($weekStart) === true
+            ? round($season->levelKm(), 1) - round($season->anchor_moved_from_km, 1)
+            : 0.0;
     }
 
     /**
@@ -214,12 +270,7 @@ final readonly class WeekSizeExplainer
             $progress !== null && $progress['next'] === null => ['value' => 'after the comeback', 'note' => 'your plan already holds more than you ran before the break.'],
             $progress !== null => [
                 'value' => self::km($progress['next']['km']).' km a week next',
-                'note' => sprintf(
-                    'after %d %s, if you run at least %d%% of the plan.',
-                    $progress['next']['in_weeks'],
-                    $progress['next']['in_weeks'] === 1 ? 'week' : 'weeks',
-                    (int) round(SeasonService::FOLLOWED_SHARE * 100),
-                ),
+                'note' => self::nextStepTerms($progress['next']['in_weeks']),
             ],
             $season->increases_held => ['value' => 'on hold', 'note' => 'it waits until your recent runs are scored.'],
             default => [

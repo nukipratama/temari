@@ -56,8 +56,8 @@ function day(overrides: Partial<WeekPlanDay> = {}): WeekPlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -72,7 +72,7 @@ function day(overrides: Partial<WeekPlanDay> = {}): WeekPlanDay {
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -1036,8 +1036,7 @@ describe('TodaySession', () => {
                     purpose:
                         'comfortably hard. teaches you to hold a pace without tipping over.',
                     session_type: 'tempo',
-                    prescription_reason:
-                        'stepped down after the latest comparable session was too hard',
+                    prescription_why: 'a notch down. the last one ran too hot.',
                     segments: [
                         {
                             key: 'warmup',

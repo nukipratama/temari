@@ -24,13 +24,12 @@ const DAYS = [
         id: 3,
         date: '2026-11-21',
         session_type: 'long',
-        prescription_budget: {
-            cap_minutes: 60,
-            left_minutes: 0,
-            needed_minutes: 12,
+        budget_change: {
+            label: 'work',
+            from: '12 hard min',
+            to: 'easy',
+            why: "60 of this week's 60 hard min are spent or booked, so this one stays easy.",
         },
-        prescription_reason:
-            'easy because the weekly hard-minute budget is spent',
         override: {
             kind: 'budget_drop',
             state: 'offered',

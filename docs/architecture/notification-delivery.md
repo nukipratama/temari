@@ -3,7 +3,7 @@ title: Notification delivery
 description: How a notification reaches the inbox, Telegram and web push — the router, the three channels, per-(analysis, channel) claims and their recovery, the quiet-hours hold, stale skips at delivery, the morning push slot, and the demo rule
 tags: [architecture, notifications]
 status: living
-reviewed: 2026-10-09
+reviewed: 2026-12-17
 code_refs:
   - app/Services/Notifications/ChannelRouter.php
   - app/Services/Notifications/NotificationDeliveryClaim.php
@@ -57,6 +57,7 @@ The notification classes live in `app/Notifications/`. What differs between them
 | [TimeTrialNotification](app/Notifications/TimeTrialNotification.php) | `plan:settle-time-trials`, 09:05 | inbox + outbound | yes | — | — |
 | [EasyTooHardNotification](app/Notifications/EasyTooHardNotification.php) | `TooHardWarning::warn()` from `DispatchPostRunAnalysis`, for a run in the current week; `TooHardWarning::lock()` from `plan:lock-next-week`, Sunday 19:00 | inbox + outbound | yes | — | end of the week it warns about |
 | [PlanChangedNotification](app/Notifications/PlanChangedNotification.php) | `PlanChangeNotice::announce()` after ingest's `Periodizer::regenerateIfChanged()` | inbox + outbound | yes | — | end of the changed session's day |
+| [PlanWeekNotification](app/Notifications/PlanWeekNotification.php) | `PlanChangeNotice::announceWeek()` after `plan:regenerate` and ingest's `Periodizer::regenerateIfChanged()` | inbox + outbound | yes | — | end of the week |
 | [FitnessImprovedNotification](app/Notifications/FitnessImprovedNotification.php) | `fitness:notify-improvement`, 10:00 | inbox + outbound | yes | — | — |
 | [StravaDisconnectedNotification](app/Notifications/StravaDisconnectedNotification.php) | [`StravaConnection::markRevoked()`](app/Models/StravaConnection.php), except on account deletion | inbox + outbound | no | — | — |
 | [IntervalsIcuDisconnectedNotification](app/Notifications/IntervalsIcuDisconnectedNotification.php) | [`IntervalsIcuSync`](app/Services/IntervalsIcu/IntervalsIcuSync.php), once when a sync first meets a 401/403 | inbox + outbound | no | — | — |

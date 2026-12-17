@@ -7,6 +7,7 @@ use App\Actions\AI\RenarrateAfterMakeUp;
 use App\Enums\PlanRegenerationReason;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Http\Controllers\PlanController;
 use App\Http\Requests\UpdatePlannedSessionRequest;
@@ -385,7 +386,7 @@ it('rolls back both rows when a session swap fails after its first write', funct
         'prescribed_hard_minutes' => 20,
         'prescribed_pace_band' => 'threshold',
         'prescribed_pace_sec_per_km' => 330,
-        'prescription_reason' => 'conservative start',
+        'prescription_reason' => PrescriptionReason::ConservativeStart,
     ]);
     $rest = PlannedSession::factory()->for($user)->rest()->create([
         'date' => Carbon::today()->addDays(2)->toDateString(),
