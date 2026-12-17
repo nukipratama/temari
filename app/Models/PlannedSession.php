@@ -43,6 +43,10 @@ use Override;
  * A make-up move stamps the day it empties with `made_up_on`, the date its
  * session moved to, and points that day back at it through `made_up_from_id`.
  *
+ * `unfloored_km` is written with `prescribed_km` when the day is graded: what the season's level
+ * alone asked of it then, before the thirty-minute floors, the 110% cap and any ease. {@see
+ * \App\Services\Run\Plan\AnchorGrowth} reads it.
+ *
  * `race_distance_m` is set only on a {@see SessionType::Race} row, and is what
  * keeps race day self-describing: `plan:close-finished-races` retires the
  * {@see RaceGoal} at 00:02, before `plan:score-compliance` grades the day, so a
@@ -55,6 +59,7 @@ use Override;
  * @property PlanPhase $phase
  * @property SessionType $session_type
  * @property float|null $prescribed_km
+ * @property float|null $unfloored_km
  * @property float|null $clamped_km
  * @property int|null $eased_pace_sec_per_km
  * @property array<string, mixed>|null $readiness_assessment
@@ -108,6 +113,7 @@ use Override;
     'intent_verdict',
     'intent_evidence',
     'prescribed_km',
+    'unfloored_km',
     'clamped_km',
     'eased_pace_sec_per_km',
     'readiness_assessment',
@@ -207,6 +213,7 @@ class PlannedSession extends Model
             'intent_verdict' => IntentVerdict::class,
             'intent_evidence' => 'array',
             'prescribed_km' => 'float',
+            'unfloored_km' => 'float',
             'clamped_km' => 'float',
             'eased_pace_sec_per_km' => 'integer',
             'readiness_assessment' => 'array',

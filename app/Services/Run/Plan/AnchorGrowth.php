@@ -18,8 +18,8 @@ use Illuminate\Support\Collection;
 
 /**
  * The level a season's anchor grows to once the athlete has held more than it
- * for three steady weeks. Each week is read against what the plan asks from
- * the current level before the thirty-minute floors, so running a Build ramp
+ * for three steady weeks. Each week is read against what the plan asked from
+ * that level before the thirty-minute floors, so running a Build ramp
  * exactly as written is never mistaken for outgrowing it. See
  * `docs/decisions/the-anchor-grows-after-three-steady-weeks.md`.
  */
@@ -137,8 +137,7 @@ final readonly class AnchorGrowth
             ->whereBetween('week_ending', [$from->toDateString(), $currentWeek->copy()->subDay()->toDateString()])
             ->get(['week_ending', 'distance_km'])
             ->mapWithKeys(static fn (WeeklySnapshot $week): array => [$week->week_ending->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => (float) $week->distance_km]);
-        $baseline = $this->baseline->forSeason($user, $today, $season);
-        [$phaseByWeek] = PlanRenderer::weekPhasesAndMultipliers($rowsByWeek, $baseline['self_scaled']);
+        [$phaseByWeek] = PlanRenderer::weekPhasesAndMultipliers($rowsByWeek, $season->race_goal_id === null);
 
         $steady = [];
         for ($week = $currentWeek->copy()->subWeek(); $week->gte($from) && count($steady) < self::STEADY_WEEKS; $week->subWeek()) {
@@ -151,32 +150,14 @@ final readonly class AnchorGrowth
             if ($rows === null || $ranKm === null || $phase === PlanPhase::Taper || ! $this->ranAsAsked($user, $week, $rows, $ranKm)) {
                 break;
             }
-            $levelKm = self::weekKmAtLevel($rows, $baseline);
-            if ($levelKm <= 0.0) {
+            $levelKm = Numeric::float($rows->sum('unfloored_km'));
+            if ($levelKm <= 0.0 || $rows->contains(static fn (PlannedSession $row): bool => $row->session_type !== SessionType::Rest && $row->unfloored_km === null)) {
                 break;
             }
             $steady[] = ['ran_km' => $ranKm, 'share_of_level' => $ranKm / $levelKm];
         }
 
         return $steady;
-    }
-
-    /**
-     * The week's km at the current level before the floors. A week written under other settings or
-     * another race is held to what it asked for then, less the share the floors add, read off the
-     * days still holding their original ask: an eased or unscored day says nothing about the settings.
-     *
-     * @param  Collection<int, PlannedSession>  $rows
-     * @param  array{long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null, ...}  $baseline
-     */
-    private static function weekKmAtLevel(Collection $rows, array $baseline): float
-    {
-        $unflooredKm = array_sum(PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']));
-        $flooredKmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
-        $asWritten = $rows->filter(static fn (PlannedSession $row): bool => $row->prescribed_km > 0.0 && $row->clamped_km === null);
-        $flooredKm = Numeric::float($asWritten->sum(static fn (PlannedSession $row): float => $flooredKmByDate[$row->date->toDateString()]));
-
-        return $flooredKm <= 0.0 ? $unflooredKm : max($unflooredKm, Numeric::float($asWritten->sum('prescribed_km')) * $unflooredKm / $flooredKm);
     }
 
     /** @param  Collection<int, PlannedSession>  $rows */

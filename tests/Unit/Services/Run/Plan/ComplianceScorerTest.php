@@ -175,6 +175,25 @@ it('records what the day was judged against, so the denominator outlives the bas
     expect($row->refresh()->prescribed_km)->toBeGreaterThan(0.0);
 });
 
+it('records what the level alone asked of the day beside it, free of the floors and of the advice shown', function (bool $shown): void {
+    $user = User::factory()->create();
+    $row = scorerDay($user, '2026-08-05');
+    scorerRun($user, '2026-08-01', 6.0);
+    scorerRun($user, '2026-08-05', 40.0);
+    if ($shown) {
+        $revision = app(RecommendationHistory::class)->record($user->id, '2026-08-05', ['session_type' => 'easy', 'segments' => []], ['session_type' => 'easy', 'distance_km' => 3.0, 'segments' => [], 'paces' => null, 'skipped' => false]);
+        RecommendationView::query()->create(['observation_id' => 'seen-first', 'recommendation_revision_id' => $revision->id, 'shown_at' => '2026-08-04 00:00:00']);
+    }
+
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-08-05'), Carbon::parse('2026-08-05'));
+
+    $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::parse('2026-08-05'));
+    $level = PlanRenderer::plannedKmByDate(PlannedSession::query()->where('user_id', $user->id)->get(), $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'])['2026-08-05'];
+
+    expect($row->refresh()->unfloored_km)->toBe($level)
+        ->and($row->prescribed_km)->not->toBe($level);
+})->with(['plan as stored' => [false], 'advice shown first' => [true]]);
+
 it('measures a day against the baseline as it stood that day, not against today\'s', function (): void {
     $user = User::factory()->create();
     $row = scorerDay($user, '2026-08-05');

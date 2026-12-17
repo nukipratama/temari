@@ -67,8 +67,9 @@ function growthWeek(User $user, float $share = 1.0, float $longestKm = 14.0, int
     $rows = PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()])->orderBy('date')->get();
     $baseline = app(TrainingBaseline::class)->forUser($user, $monday);
     $kmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
+    $unflooredKmByDate = PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled']);
     foreach ($rows as $row) {
-        $row->update(['prescribed_km' => $kmByDate[$row->date->toDateString()], 'status' => PlannedSessionStatus::Done]);
+        $row->update(['prescribed_km' => $kmByDate[$row->date->toDateString()], 'unfloored_km' => $unflooredKmByDate[$row->date->toDateString()], 'status' => PlannedSessionStatus::Done]);
         if (TimeTrial::of($row) instanceof TimeTrial) {
             growthRun($user, $row->date, $kmByDate[$row->date->toDateString()], $secPerKm - 60);
         }
@@ -185,6 +186,24 @@ it('counts three new weeks before the next rise', function (): void {
         ->and(growthSeason($user)->anchor_weekly_volume_km)->toBeGreaterThan(nonNull($first) * 1.1);
 });
 
+it('gives the same anchor with and without a change of weekly sessions when the floors bind', function (float $weeklyKm, int $sessions, int $newSessions): void {
+    $anchorAfter = function (bool $change) use ($weeklyKm, $sessions, $newSessions): ?float {
+        Carbon::setTestNow('2026-09-21 08:00:00');
+        $user = growthAthlete($weeklyKm, sessions: $sessions);
+        growthSeason($user);
+        foreach (range(1, 3) as $week) {
+            growthWeek($user);
+        }
+        if ($change) {
+            TrainingPreference::query()->where('user_id', $user->id)->sole()->update(['sessions_per_week' => $newSessions]);
+        }
+
+        return growthSeason($user)->anchor_weekly_volume_km;
+    };
+
+    expect($anchorAfter(true))->toBe($anchorAfter(false));
+})->with([[26.0, 4, 6], [22.0, 4, 5], [30.0, 4, 6]]);
+
 it('keeps the anchor of an athlete who ran the plan as written when a setting or the race changes afterwards', function (int $sessions, ?string $raceDate, int $distanceM, array $raceEdit): void {
     $user = growthAthlete(30.0, sessions: $sessions, raceDate: $raceDate);
     RaceGoal::query()->where('user_id', $user->id)->first()?->update(['distance_m' => $distanceM]);
@@ -222,7 +241,7 @@ it('keeps that anchor when each week also held an eased or unscored day that was
 })->with([
     'eased' => [['clamped_km' => 3.0, 'prescribed_km' => 3.0]],
     'rest advised' => [['prescribed_km' => 0.0]],
-    'unscored' => [['prescribed_km' => null]],
+    'unscored' => [['prescribed_km' => null, 'unfloored_km' => null]],
 ]);
 
 it('ignores one big week', function (): void {
@@ -310,7 +329,7 @@ it('lowers the new level until the next training week fits under the 20% limit',
         $held[] = growthWeek($user, 1.15) * 0.85;
     }
     PlannedSession::query()->where('user_id', $user->id)->where('date', '<', Carbon::today()->toDateString())->get()
-        ->each(fn (PlannedSession $row): bool => $row->update(['volume_multiplier' => $row->volume_multiplier * 0.85, 'prescribed_km' => $row->prescribed_km * 0.85]));
+        ->each(fn (PlannedSession $row): bool => $row->update(['volume_multiplier' => $row->volume_multiplier * 0.85, 'prescribed_km' => $row->prescribed_km * 0.85, 'unfloored_km' => $row->unfloored_km * 0.85]));
     WeeklySnapshot::query()->where('user_id', $user->id)->latest('week_ending')->limit(3)->get()
         ->each(fn (WeeklySnapshot $week): bool => $week->update(['distance_km' => $week->distance_km * 0.85]));
     $limitKm = collect($held)->median() * 1.2;

@@ -7,11 +7,14 @@ reviewed: 2026-12-17
 code_refs:
   - app/Services/Run/Plan/AnchorGrowth.php
   - app/Services/Run/Plan/SeasonService.php
+  - app/Services/Run/Plan/ComplianceScorer.php
   - app/Services/Run/Plan/PlanInputsGatherer.php
   - app/Services/Run/Plan/Periodizer.php
   - app/Services/Run/Plan/TrainingBaseline.php
   - app/Models/Season.php
+  - app/Models/PlannedSession.php
   - database/migrations/2026_12_18_000000_add_anchor_moved_on_to_seasons_table.php
+  - database/migrations/2026_12_18_000001_add_unfloored_km_to_planned_sessions_table.php
   - tests/Unit/Services/Run/Plan/AnchorGrowthTest.php
 ---
 
@@ -29,11 +32,11 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 **1. Three steady weeks raise the anchor** ([AnchorGrowth::levelKm()](app/Services/Run/Plan/AnchorGrowth.php)). They are counted from the season's start or the week the anchor last moved (`anchor_moved_on`), whichever is later, over whole weeks only. A week is steady when the athlete ran at least 90% of its prescribed distance and its easy running did not go over the cap by the adapter's own test (`PlanAdapter::ranTooHard()`). A recovery week is passed over. A short week, a hot week, a taper week or a week with no plan ends the run. *Convention:* three weeks. *Heuristic:* 90%.
 
-**2. Each week is compared with what the current level asks for, before the floors.** The week's stored sessions are sized at the current anchor without the thirty-minute floors or the 110% cap. The distance run, as a share of that, is how far the athlete stands above the level, and the anchor rises by the middle of the three shares.
+**2. Each week is compared with what its level asked for, before the floors.** When a day is graded, `planned_sessions.unfloored_km` records what the season's level alone asked of it, without the thirty-minute floors, the 110% cap or a readiness ease ([ComplianceScorer::verdictsFor()](app/Services/Run/Plan/ComplianceScorer.php)). The distance run, as a share of the week's total, is how far the athlete stands above the level, and the anchor rises by the middle of the three shares.
 
 - An athlete who runs a Build ramp exactly as written scores 1.0 every week, so nothing compounds.
 - An athlete whose week the floors lift above a low anchor scores above 1.0 by following it, so the anchor catches up with the week they already hold.
-- A week written before a change of race or weekly sessions is held to what it asked for at the time, so the change itself never counts as growth.
+- A later change of race, weekly sessions or pace never re-reads a graded week, so the change itself never counts as growth.
 
 **3. The middle week decides, not the mean,** so one big week changes nothing.
 
@@ -53,6 +56,8 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 ## Rejected
 
+- **Sizing past weeks from today's baseline:** changing the weekly sessions or the race made weeks run as written look outgrown, by up to about 5 km on a 30 km anchor, and correcting for it still missed weeks the floors bind.
+- **Restarting the count on a settings change:** misses a weekly session count that drifts on its own, read from recent runs when the athlete has set none.
 - **Anchoring to the plain average of the three weeks:** compounds the Build ramp, and lifts a goal-less season whose build weeks sit above its own average by design ([[a-goalless-arc-does-not-ramp]]).
 - **Two weeks:** a short burst of motivation would raise the plan.
 - **Four weeks, after each recovery week:** too slow for an athlete coming back.
@@ -60,6 +65,7 @@ The anchor was frozen at the season's start. Outside a return from a break it on
 
 ## Consequences
 
+- A day graded before `unfloored_km` existed has none, and its week ends the run. Growth therefore starts three steady weeks after the deploy at the earliest.
 - A run with no heart-rate data gives no sign of running hot, so a week of them counts as kept easy, as it does for the adapter.
 - A time trial's distance is fixed, so its week shows a smaller share. The middle of three weeks absorbs one.
 - The season's goal targets keep the figures they opened with.
