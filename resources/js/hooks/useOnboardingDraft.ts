@@ -3,7 +3,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { useReducer } from 'react';
 
 import type { OnboardingStep } from '@/components/onboarding/StepProgress';
-import type { ExperienceLevel, GoalType } from '@/types/generated';
+import type { ExperienceLevel } from '@/types/generated';
 
 export type GoalPayload = Record<string, FormDataConvertible>;
 
@@ -12,7 +12,6 @@ export interface OnboardingDraft {
     subIndex: number;
     experienceLevel: ExperienceLevel | null;
     sessionsPerWeek: number | null;
-    goalType: GoalType | null;
     runDays: number[];
     longRunDay: number | null;
     raceDate: string;
@@ -27,12 +26,11 @@ export type OnboardingAction =
     | { type: 'goTo'; step: OnboardingStep }
     | { type: 'goBackFromPreferences' }
     | { type: 'skipQuestion'; subIndex: number }
-    | { type: 'skipGoalQuestion' }
+    | { type: 'skipSessions' }
     | { type: 'skipPreferences' }
     | { type: 'skipDays' }
     | { type: 'chooseExperience'; value: ExperienceLevel }
     | { type: 'chooseSessions'; value: number }
-    | { type: 'chooseGoalType'; value: GoalType }
     | { type: 'toggleRunDay'; offset: number }
     | { type: 'setLongRunDay'; offset: number }
     | { type: 'setRaceDate'; value: string }
@@ -47,7 +45,6 @@ export const initialOnboardingDraft: OnboardingDraft = {
     subIndex: 0,
     experienceLevel: null,
     sessionsPerWeek: null,
-    goalType: null,
     runDays: [],
     longRunDay: null,
     raceDate: '',
@@ -60,13 +57,6 @@ export const initialOnboardingDraft: OnboardingDraft = {
 
 export function goalTimeSec(draft: OnboardingDraft): number {
     return draft.hours * 3_600 + draft.minutes * 60;
-}
-
-/** Days only has anything to configure once a sessions target exists. */
-function pastGoalQuestion(draft: OnboardingDraft): OnboardingDraft {
-    return draft.sessionsPerWeek !== null
-        ? { ...draft, subIndex: 3 }
-        : { ...draft, step: 'goal' };
 }
 
 export function onboardingReducer(
@@ -82,14 +72,16 @@ export function onboardingReducer(
                 : { ...draft, step: 'connected' };
         case 'skipQuestion':
             return { ...draft, subIndex: action.subIndex };
-        case 'skipGoalQuestion':
-            return pastGoalQuestion(draft);
+        // Days only has anything to configure once a sessions target exists.
+        case 'skipSessions':
+            return draft.sessionsPerWeek !== null
+                ? { ...draft, subIndex: 2 }
+                : { ...draft, step: 'goal' };
         case 'skipPreferences':
             return {
                 ...draft,
                 experienceLevel: null,
                 sessionsPerWeek: null,
-                goalType: null,
                 runDays: [],
                 longRunDay: null,
                 step: 'goal',
@@ -106,8 +98,6 @@ export function onboardingReducer(
                 longRunDay: null,
                 subIndex: 2,
             };
-        case 'chooseGoalType':
-            return pastGoalQuestion({ ...draft, goalType: action.value });
         case 'toggleRunDay':
             return {
                 ...draft,
@@ -151,7 +141,6 @@ export function onboardingPayload(draft: OnboardingDraft): GoalPayload {
         payload.experience_level = draft.experienceLevel;
     if (draft.sessionsPerWeek !== null)
         payload.sessions_per_week = draft.sessionsPerWeek;
-    if (draft.goalType !== null) payload.goal_type = draft.goalType;
     if (draft.runDays.length > 0) payload.run_days = draft.runDays;
     if (draft.longRunDay !== null) payload.long_run_day = draft.longRunDay;
 

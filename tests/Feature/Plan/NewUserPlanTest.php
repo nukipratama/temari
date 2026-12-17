@@ -43,7 +43,6 @@ it('has a plan for the week it is in as soon as onboarding is finished', functio
     $this->actingAs($user)->post('/onboarding', [
         'experience_level' => 'experienced',
         'sessions_per_week' => 4,
-        'goal_type' => 'consistent',
     ])->assertSessionHasNoErrors()->assertRedirect(route('dashboard'));
 
     $thisWeek = PlannedSession::query()
@@ -66,7 +65,6 @@ it('shows a real week plan on Home straight after onboarding', function (): void
     $this->actingAs($user)->post('/onboarding', [
         'experience_level' => 'experienced',
         'sessions_per_week' => 4,
-        'goal_type' => 'consistent',
     ]);
 
     $this->actingAs($user)->get('/')
@@ -84,7 +82,6 @@ it('builds the first week on the run days the athlete just chose', function (): 
     $this->actingAs($user)->post('/onboarding', [
         'experience_level' => 'experienced',
         'sessions_per_week' => 3,
-        'goal_type' => 'consistent',
         'run_days' => [1, 3, 5],
         'long_run_day' => 5,
     ])->assertSessionHasNoErrors()->assertRedirect(route('dashboard'));

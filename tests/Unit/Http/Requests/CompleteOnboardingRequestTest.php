@@ -71,7 +71,6 @@ it('rejects a goal or preferences step the rules refuse', function (array $overr
     'a goal time above 72 hours' => [['goal_time_sec' => 300_000]],
     'a name longer than 120 characters' => [['name' => str_repeat('a', 121)]],
     'an invalid experience_level' => [['experience_level' => 'pro']],
-    'an invalid goal_type' => [['goal_type' => 'glory']],
     'a run_days count that does not match sessions_per_week' => [['sessions_per_week' => 4, 'run_days' => [1, 3, 5]]],
     'a long_run_day that is not one of the chosen run_days' => [['run_days' => [1, 3, 5], 'long_run_day' => 2]],
 ]);
@@ -80,7 +79,6 @@ it('passes a fully filled-in training preferences step', function (): void {
     $payload = onboardingRequestPayload([
         'experience_level' => 'new_to_running',
         'sessions_per_week' => 3,
-        'goal_type' => 'consistent',
         'run_days' => [1, 3, 5],
         'long_run_day' => 5,
     ]);
