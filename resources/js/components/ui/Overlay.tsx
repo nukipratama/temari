@@ -5,6 +5,7 @@ import {
     type ReactNode,
     type RefObject,
     use,
+    useDeferredValue,
     useSyncExternalStore,
 } from 'react';
 
@@ -39,6 +40,8 @@ export default function Overlay({
     } & Omit<ComponentProps<typeof Dialog.Popup>, 'children'>
 >) {
     useOverlayHistory(open, () => onOpenChange(false));
+    // Base UI animates a change of `open`, not a mount, so an overlay that arrives already open opens one commit later.
+    const mounted = useDeferredValue(true, false);
     const containerRef = use(OverlayContainerContext);
     // The provider's ref attaches after an overlay that opens with it has mounted, so read it again once committed.
     const container = useSyncExternalStore(subscribeNever, () =>
@@ -46,7 +49,10 @@ export default function Overlay({
     );
 
     return (
-        <Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
+        <Dialog.Root
+            open={open && mounted}
+            onOpenChange={(next) => onOpenChange(next)}
+        >
             <Dialog.Portal container={container}>
                 <Dialog.Backdrop {...backdropProps} />
                 <Dialog.Popup aria-modal {...popupProps}>

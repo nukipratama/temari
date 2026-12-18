@@ -52,8 +52,8 @@ function day(overrides: Partial<WeekPlanDay>): WeekPlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -68,7 +68,7 @@ function day(overrides: Partial<WeekPlanDay>): WeekPlanDay {
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -117,6 +117,25 @@ function expectWeekKm(actual: string, planned: string) {
 }
 
 describe('WeekPlanWidget', () => {
+    it('says why the week is this size only in a week when something changed', () => {
+        const line = 'a recovery week, lighter on purpose.';
+        const { rerender } = render(
+            <WeekPlanWidget weekPlan={weekOf([])} snapshot={snapshot} />,
+        );
+        expect(
+            screen.queryByRole('button', { name: line }),
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <WeekPlanWidget
+                weekPlan={weekOf([])}
+                snapshot={snapshot}
+                weekSize={{ line, facts: [] }}
+            />,
+        );
+        expect(screen.getByRole('button', { name: line })).toBeInTheDocument();
+    });
+
     it("reads the week's sessions, actual against planned km, trimp and phase", async () => {
         const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
@@ -243,8 +262,8 @@ describe('WeekPlanWidget', () => {
                       status: 'done',
                       ran_anyway: true,
                       prescribed_km: null,
-                      prescription_reason: null,
-                      prescription_budget: null,
+                      prescription_why: null,
+                      budget_change: null,
                       fall_off_tilt: null,
                       goal_pace: null,
                       stepping_stone: false,

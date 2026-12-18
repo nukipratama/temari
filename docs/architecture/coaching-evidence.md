@@ -3,7 +3,7 @@ title: Coaching evidence
 description: The one curated reference list behind the app's coaching rules — each source keyed AuthorYear with grade and access, and a rule table mapping each rule to code and its label (evidence-supported, heuristic or product choice)
 tags: [architecture, run]
 status: living
-reviewed: 2026-12-14
+reviewed: 2026-12-18
 code_refs:
   - app/Services/Run/Metrics/TrainingPaceCalculator.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -15,6 +15,8 @@ code_refs:
   - app/Services/Run/Plan/SegmentGenerator.php
   - app/Services/Run/Plan/TrainingBaseline.php
   - app/Services/Run/Plan/SeasonService.php
+  - app/Services/Run/Plan/AnchorGrowth.php
+  - app/Services/Run/Plan/LongRunCap.php
   - app/Services/Run/Plan/PhaseSchedule.php
   - app/Services/Run/Plan/ComplianceScorer.php
   - app/Services/Run/Plan/PostRaceRecovery.php
@@ -76,12 +78,17 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | Monotony and strain describe a week; neither deloads it nor caps readiness | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php), [Readiness.php](app/Services/Run/Metrics/Readiness.php) | evidence-supported | [[#Foster1998]], [[#JonesCM2017]] |
 | A return after a gap is handled once, by the missed-week adaptation and the ramp, never as a separate strain deload | [PlanAdapter.php](app/Services/Run/Plan/PlanAdapter.php) | evidence-supported | [[#Frandsen2025]], [[#Impellizzeri2020]] |
 | No generated running session exceeds 110% of the longest run in the prior 30 days; with none, the cap is the cold-start long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | evidence-supported | [[#Frandsen2025]] |
+| No share of the week caps the long run: the race band, 150 minutes and the 110% cap do, and the other days of a race block are sized from a long run still held to half the week | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php), [LongRunCap.php](app/Services/Run/Plan/LongRunCap.php) | evidence-supported (no share cap), heuristic (how the other days are sized) | [[#Frandsen2025]], [[#Fokkema2020]] |
+| The Race page says the longest run falls short when it stays under 90% of the race, or of the longest run the plan ever asks for | [LongRunReach.php](app/Services/Run/Plan/LongRunReach.php) | product choice (the 90%), evidence-supported (half-marathon runners' longest run averaged about 91% of the race) | [[#Fokkema2020]] |
+| A recovery week's long run reaches at most 65% of the 110% single-run cap and a taper week's at most 80%, never under the long run's own floor | [PhaseSchedule::longRunCapShare()](app/Services/Run/Plan/PhaseSchedule.php), [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | evidence-supported (a taper cuts volume), heuristic (the two shares) | [[#Bosquet2007]], [[#Frandsen2025]] |
+| A Tempo or Interval day is long enough for its warmup, hard work and recoveries, under the 110% single-run cap; a session that can't fit shortens to ten hard minutes or two reps before the day turns Easy | [SegmentGenerator::sessionKm()](app/Services/Run/Plan/SegmentGenerator.php), [Periodizer.php](app/Services/Run/Plan/Periodizer.php) | evidence-supported (the cap), heuristic (the ten-minute minimum) | [[#Frandsen2025]], [[#Tjonna2013]], [[#GunnarssonBangsbo2012]], [[#Gliemann2015]] |
 | An easy day runs at least 30 minutes at the athlete's easy pace, deload and taper included, and only the 110% single-run cap may cut it | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Bosquet2007]], [[#Frandsen2025]] |
 | A week's easy days share its easy volume evenly rather than graded off the long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | [[#HigdonNovice5K]], [[#HansonsMarathonMethod]] |
 | The long run is at least 1.25&times; the easy floor | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | none |
 | A return from a break steps the weekly anchor back to the established level, from a start the break's length picks, climbing only after a followed week | [SeasonService.php](app/Services/Run/Plan/SeasonService.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Daniels2022]] |
 | A race block holding its increases averages its training weeks at the volume floor, each within 10% of it | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Gabbett2016]], [[#Impellizzeri2020]] |
 | A goal-less season's four-week cycle averages its frozen anchor, unless a long-run cap binds | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Doherty2020]], [[#Coyle1984]], [[#MujikaPadilla2000a]] |
+| Three steady weeks, each at 90% or more of the plan with its easy running under the cap, raise the season's anchor to the level held, and the next training week asks for at most 20% more than the middle week | [AnchorGrowth.php](app/Services/Run/Plan/AnchorGrowth.php) | heuristic | [[#Frandsen2025]], [[#Damsted2019]], [[#Nielsen2014]], [[#Buist2008]], [[#Daniels2022]] |
 | Following the prescription never lowers the anchor; only running well short of it re-anchors mid-season or at rollover | [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | heuristic | [[#Coyle1984]], [[#MujikaPadilla2000a]], [[#MujikaPadilla2000b]] |
 | The Build ramp is a heuristic, not a safety rule | [PhaseSchedule.php](app/Services/Run/Plan/PhaseSchedule.php) | heuristic | [[#Buist2008]] |
 | Every race up to 25 km tapers for two weeks, cutting volume to 0.6× and then 0.4× of the build level | [PhaseSchedule::taperWeeksForDistance()](app/Services/Run/Plan/PhaseSchedule.php) | evidence-supported | [[#Bosquet2007]], [[#Wang2023]] |
@@ -124,7 +131,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | The stepping stone is the supported time × 0.97, rounded to whole seconds: the on-track edge, not a research number | [RaceAmbitionAssessor.php](app/Services/Run/Plan/RaceAmbitionAssessor.php) | product definition | — |
 | An unsupported 5K to half goal's goal-pace work runs at the stepping-stone pace with the full on-track dose, and an unsupported marathon's race Tempo and race long run there with the existing minutes, because the stepping-stone pace equals the on-track edge | [GoalPaceWork.php](app/Services/Run/Plan/GoalPaceWork.php) | heuristic | [[#PfitzingerDouglas2019]], [[#PfitzingerLatter2015]], [[#Daniels2022]] |
 | From mid-Build through Peak, at least two weeks apart, a 5K-to-half goal's long run ends with its last fifth at race-specific pace (a 5K goal's at its supported 10K pace outside goal-pace weeks); it is a hard day that yields to Tempo and Interval days, never falls in a recovery or taper week and never on a long run longer than any run so far | [FastFinishLongRun.php](app/Services/Run/Plan/FastFinishLongRun.php), [Periodizer.php](app/Services/Run/Plan/Periodizer.php) | heuristic (no trial compares long-run content) | [[#PfitzingerLatter2015]], [[#PfitzingerDouglas2019]], [[#Haugen2022]], [[#Fokkema2020]], [[#Frandsen2025]] |
-| A time trial is 5K, or 10K for a half marathon or longer goal, and always 5K with no supported time or no quality slot; it falls 4 weeks before race week, then every 6 weeks earlier, never in the last 2 weeks before race week (a moved trial or a retry may fall 3 weeks out, [[a-moved-time-trial-may-land-three-weeks-out]]), and a season with no race starts in its third week, then every 6 weeks; a season with no supported time or no quality slot opens with a baseline trial in its second week, the cadence following it with no trial in the 4 weeks after it ([[a-season-with-no-supported-time-gets-a-baseline-trial]]); a trial due in a scheduled Deload week falls due the week before it | [TimeTrial.php](app/Services/Run/Plan/TimeTrial.php), [TimeTrialSchedule.php](app/Services/Run/Plan/TimeTrialSchedule.php) | heuristic | [[#Kiely2018]], [[#Machado2015]], [[#Laursen2007]], [[#HurstBoard2017]] |
+| A time trial is 5K, or 10K for a half marathon or longer goal once the 110% single-run cap reaches 10 km ([[a-10k-trial-waits-until-the-single-run-cap-holds-it]]), and always 5K with no supported time or no quality slot; it falls 4 weeks before race week, then every 6 weeks earlier, never in the last 2 weeks before race week (a moved trial or a retry may fall 3 weeks out, [[a-moved-time-trial-may-land-three-weeks-out]]), and a season with no race starts in its third week, then every 6 weeks; a season with no supported time or no quality slot opens with a baseline trial in its second week, the cadence following it with no trial in the 4 weeks after it ([[a-season-with-no-supported-time-gets-a-baseline-trial]]); a trial due in a scheduled Deload week falls due the week before it | [TimeTrial.php](app/Services/Run/Plan/TimeTrial.php), [TimeTrialSchedule.php](app/Services/Run/Plan/TimeTrialSchedule.php) | heuristic (the schedule), evidence-supported (the 10K waiting for the cap) | [[#Kiely2018]], [[#Machado2015]], [[#Laursen2007]], [[#HurstBoard2017]], [[#Frandsen2025]], [[#HigdonNoviceHalf]], [[#VickersVertosick2016]] |
 | Confirmed evidence or a hard effort within ±10% of the trial distance, dated from 4 weeks before a trial's due week, skips that trial | [TimeTrialSchedule.php](app/Services/Run/Plan/TimeTrialSchedule.php) | heuristic | — |
 | A time trial replaces the week's first quality session and never adds a hard day; a week with no quality slot puts it on its first easy run at least two days from every long run and hard day, or else in place of the long run; either way it adds the week's one hard day ([[a-season-with-no-supported-time-gets-a-baseline-trial]]); a skipped trial is offered once more the following week, and a skipped retry or a trial answered "no" is not | [Periodizer.php](app/Services/Run/Plan/Periodizer.php), [TimeTrialSchedule.php](app/Services/Run/Plan/TimeTrialSchedule.php) | product choice | — |
 | A run on the trial day becomes confirmed evidence when it is within ±10% of the trial distance and no slower than the supported time plus 5%, or averages heart-rate zone 4 or above; a trial with no supported time has only the heart-rate test, then the ask ([[a-season-with-no-supported-time-gets-a-baseline-trial]]); heart rate only gates effort and never becomes a time | [TimeTrial.php](app/Services/Run/Plan/TimeTrial.php) | heuristic | [[#MolinaGarcia2022]], [[#EsteveLanao2008]] |
@@ -200,6 +207,12 @@ Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ. Acute:chronic workload
 
 ### Buist2008
 Buist I, Bredeweg SW, van Mechelen W, et al. No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial. *Am J Sports Med* 2008;36(1):33–39. https://doi.org/10.1177/0363546507307505. The weekly 10% rule did not protect novices. Grade RCT · access ABS.
+
+### Damsted2019
+Damsted C, Parner ET, Sørensen H, Malisoux L, Hulme A, Nielsen RØ. The association between changes in weekly running distance and running-related injury: preparing for a half marathon. *J Orthop Sports Phys Ther* 2019;49(4):230–238. https://doi.org/10.2519/jospt.2019.8541. Among 261 runners, 20–60% weekly increases injured more than increases under 20% at day 21 (risk difference 22.6%, 95% CI 0.9–44.3), with no difference at days 56 and 98. Grade COH · access ABS.
+
+### Nielsen2014
+Nielsen RØ, Parner ET, Nohr EA, Sørensen H, Lind M, Rasmussen S. Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury. *J Orthop Sports Phys Ther* 2014;44(10):739–747. https://doi.org/10.2519/jospt.2014.5164. Among 874 novices, progressing over 30% in two weeks went with more distance-related injuries than under 10%, not significantly (HR 1.59, 95% CI 0.96–2.66). Grade COH · access ABS.
 
 ### Soligard2016
 Soligard T, Schwellnus M, Alonso JM, et al. How much is too much? (Part 1) IOC consensus statement on load in sport and risk of injury. *Br J Sports Med* 2016;50(17):1030–1041. https://doi.org/10.1136/bjsports-2016-096581. Flags rapid load change without giving thresholds. Grade CON · access ABS.
@@ -307,10 +320,13 @@ Pfitzinger P, Douglas S. *Advanced Marathoning.* 3rd ed. Human Kinetics, 2019. B
 Pfitzinger P, Latter P. *Faster Road Racing: 5K to Half Marathon.* Human Kinetics, 2015. Book, no DOI. Race-pace repetitions and half-marathon-pace segments in the final mesocycles of 5K to half marathon schedules. Grade NONE · access NR.
 
 ### Daniels2022
-Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Per a secondary summary, not checked against the book, its return-from-time-off table steps easy running in 3-week blocks at 33, 50, 70, 85 and 100% of the pre-break volume. Grade NONE · access NR.
+Daniels J. *Daniels' Running Formula.* 4th ed. Human Kinetics, 2022. Book, no DOI. Race-specific quality in the last phase of a season, built on the VDOT training paces. Per a secondary summary, not checked against the book, its return-from-time-off table steps easy running in 3-week blocks at 33, 50, 70, 85 and 100% of the pre-break volume. Per another secondary summary, a weekly load is held for three to four weeks before it rises. Grade NONE · access NR.
 
 ### Daniels2014
 Daniels J. *Daniels' Running Formula.* 3rd ed. Human Kinetics, 2014. Book, no DOI. Easy (E) running takes a minimum of about 30 minutes for most E runs. Its return-from-time-off guidance runs easy-only at about 50% then 75% of the pre-break volume after 6 to 28 days off, and in thirds at 33, 50 and 75% after up to eight weeks, the return lasting as long as the break. Read through secondary excerpts only; the table and page were not checked against the book. Grade NONE · access NR.
+
+### HigdonNoviceHalf
+Higdon H. *Novice 1 Half Marathon* training programme. Published training plan, no DOI. https://www.halhigdon.com/training-programs/half-marathon-training/novice-1-half-marathon/. A 5K race in week 6 after a 6-mile long run and a 10K race in week 9 after an 8-mile long run. Grade NONE · access FT.
 
 ### HigdonNovice5K
 Higdon H. *Novice 5K* training programme. Published training plan, no DOI. A low-volume plan whose non-long days are near-equal easy runs, with no graded fractions of the long run. Grade NONE · access FT.
@@ -373,7 +389,16 @@ Arcelli E, Canova R. Marathon training book, 1999; the title is not verified her
 Mujika I. Intense training: the key to optimal performance before and during the taper. *Scand J Med Sci Sports* 2010;20(Suppl 2):24–31. https://doi.org/10.1111/j.1600-0838.2010.01189.x. Training intensity is what maintains adaptations through a taper while volume is cut. Grade REV · access NR.
 
 ### Fokkema2020
-Fokkema T, van Damme AADN, Fornerod MWJ, de Vos RJ, Bierma-Zeinstra SMA, van Middelkoop M. Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries. *Scand J Med Sci Sports* 2020;30(9):1692–1704. https://doi.org/10.1111/sms.13725. In recreational (half-)marathon runners, a longer longest training run went with faster finish times; the study did not look at what pace the long runs held. Grade COH · access NR.
+Fokkema T, van Damme AADN, Fornerod MWJ, de Vos RJ, Bierma-Zeinstra SMA, van Middelkoop M. Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries. *Scand J Med Sci Sports* 2020;30(9):1692–1704. https://doi.org/10.1111/sms.13725. In recreational (half-)marathon runners, a longer longest training run went with faster finish times, and neither the longest run nor the weekly volume was associated with injury (997 runners); the study did not look at what pace the long runs held. Grade COH · access FT.
+
+### Tjonna2013
+Tjønna AE, Leinan IM, Bartnes AT, Jenssen BM, Gibala MJ, Winett RA, Wisløff U. Low- and high-volume of intensive endurance training significantly improves maximal oxygen uptake after 10-weeks of training in healthy men. *PLoS ONE* 2013;8(5):e65382. https://doi.org/10.1371/journal.pone.0065382. One 4-minute bout at 90% of maximum heart rate, three times a week, raised VO2max by about 10% in inactive, overweight men, against about 13% for four bouts (p = 0.08; 24 analysed); not trained runners. Grade RCT · access FT.
+
+### GunnarssonBangsbo2012
+Gunnarsson TP, Bangsbo J. The 10-20-30 training concept improves performance and health profile in moderately trained runners. *J Appl Physiol* 2012;113(1):16–24. https://doi.org/10.1152/japplphysiol.00334.2012. Sessions of three or four 5-minute blocks improved 5 km time by 48 s. Grade CT · access ABS.
+
+### Gliemann2015
+Gliemann L, Gunnarsson TP, Hellsten Y, Bangsbo J. 10-20-30 training increases performance and lowers blood pressure and VEGF in runners. *Scand J Med Sci Sports* 2015;25(5):e479–e489. https://doi.org/10.1111/sms.12356. The same format improved 5 km time by 38 s. Grade CT · access ABS.
 
 ### LockeLatham2002
 Locke EA, Latham GP. Building a practically useful theory of goal setting and task motivation: a 35-year odyssey. *Am Psychol* 2002;57(9):705–717. https://doi.org/10.1037/0003-066x.57.9.705. Harder goals raise performance only while the person is committed and able to reach them. Grade REV · access ABS.

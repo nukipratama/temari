@@ -280,6 +280,20 @@ it('charts the reps the run page reads off the laps, with the laps around them a
     ]);
 });
 
+it('charts a rep split by an extra lap press as one rep and leaves a stub lap out', function (): void {
+    $facts = factsFor(['distance' => 6_700.0, 'stream_summary' => lapSummary([[2000, 710], [800, 197], [400, 150], [500, 123], [300, 74], [400, 150], [800, 193], [1500, 550], [14, 5]])]);
+
+    expect($facts->splits['segments'] ?? null)->toBe([
+        ['kind' => 'warmup', 'metres' => 2000, 'seconds' => 710],
+        ['kind' => 'rep', 'metres' => 800, 'seconds' => 197],
+        ['kind' => 'recovery', 'metres' => 400, 'seconds' => 150],
+        ['kind' => 'rep', 'metres' => 800, 'seconds' => 197],
+        ['kind' => 'recovery', 'metres' => 400, 'seconds' => 150],
+        ['kind' => 'rep', 'metres' => 800, 'seconds' => 193],
+        ['kind' => 'cooldown', 'metres' => 1500, 'seconds' => 550],
+    ]);
+});
+
 /**
  * @param  array<string, int|string>  $evidence
  */

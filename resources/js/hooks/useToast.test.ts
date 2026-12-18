@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { showToast, TOAST_DISMISS_MS, useToast } from './useToast';
+import {
+    ACTION_TOAST_DISMISS_MS,
+    showToast,
+    TOAST_DISMISS_MS,
+    useToast,
+} from './useToast';
 
 describe('useToast', () => {
     beforeEach(() => {
@@ -59,6 +64,38 @@ describe('useToast', () => {
         act(() => {
             vi.advanceTimersByTime(TOAST_DISMISS_MS - 1000);
         });
+        expect(result.current).toBeNull();
+    });
+
+    it('keeps a toast with an action on screen for longer', () => {
+        const { result } = renderHook(() => useToast());
+        const action = { label: 'reload', onPress: vi.fn() };
+
+        act(() => showToast('temari just updated.', action));
+        act(() => {
+            vi.advanceTimersByTime(ACTION_TOAST_DISMISS_MS - 1);
+        });
+        expect(result.current?.action).toBe(action);
+
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(result.current).toBeNull();
+    });
+
+    it('takes a toast down early, but never the one that replaced it', () => {
+        const { result } = renderHook(() => useToast());
+        let dismissFirst = (): void => undefined;
+        let dismissSecond = (): void => undefined;
+        act(() => {
+            dismissFirst = showToast('skipped');
+            dismissSecond = showToast('restored');
+        });
+
+        act(() => dismissFirst());
+        expect(result.current?.message).toBe('restored');
+
+        act(() => dismissSecond());
         expect(result.current).toBeNull();
     });
 

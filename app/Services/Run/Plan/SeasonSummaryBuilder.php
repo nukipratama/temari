@@ -162,6 +162,7 @@ final readonly class SeasonSummaryBuilder
                     $baselineData['long_run_progression_cap_km'],
                     $row['fall_off_tilt'] ?? null,
                     easyFloorKm: $baselineData['easy_floor_km'],
+                    phase: $week['phase'],
                 );
                 if ($row['session_type'] !== SessionType::Rest) {
                     $sessions++;

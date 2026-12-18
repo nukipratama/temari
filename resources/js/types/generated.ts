@@ -28,9 +28,6 @@ export const PLANNED_SESSION_STATUS_VALUES = ['planned', 'done', 'partial', 'mis
 export type ExperienceLevel = 'new_to_running' | 'returning' | 'experienced';
 export const EXPERIENCE_LEVEL_VALUES = ['new_to_running', 'returning', 'experienced'] as const;
 
-export type GoalType = 'consistent' | 'race' | 'base' | 'return';
-export const GOAL_TYPE_VALUES = ['consistent', 'race', 'base', 'return'] as const;
-
 export type FeedbackSubject = 'plan_day' | 'narration';
 export const FEEDBACK_SUBJECT_VALUES = ['plan_day', 'narration'] as const;
 

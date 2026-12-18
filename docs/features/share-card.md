@@ -78,7 +78,8 @@ The Splits style and its sticker chart what the run was made of, read by
 - **Reps** when the laps show them by the run page's own interval check
   ([IntervalDetector](../../app/Services/Run/Metrics/IntervalDetector.php), the read
   [SessionIntent](../../app/Services/Run/Metrics/SessionIntent.php) makes), with the laps before,
-  between and after them as warm-up, recoveries and cool-down.
+  between and after them as warm-up, recoveries and cool-down; a rep split by an extra lap press is one
+  rep ([[a-rep-is-a-lap-near-the-fastest-pace]]).
 - Otherwise **the blocks the day's judge found in this run's stream**:
   [SessionIntentJudge](../../app/Services/Run/Plan/SessionIntentJudge.php) stores where each one ran
   (`stream_spans`, seconds and metres from the start, with `stream_activity_id`) beside its verdict,

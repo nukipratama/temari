@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Enums\PlannedSessionStatus;
 use App\Models\PlannedSession;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -17,7 +18,8 @@ use Illuminate\Support\Carbon;
  */
 final readonly class MakeUpService
 {
-    private const array CLAMP_RESET = [
+    private const array GRADE_RESET = [
+        'status' => PlannedSessionStatus::Planned,
         'clamped_km' => null,
         'eased_pace_sec_per_km' => null,
         'readiness_assessment' => null,
@@ -31,8 +33,8 @@ final readonly class MakeUpService
 
     public function apply(User $user, PlannedSession $vacated, PlannedSession $target, Carbon $today): void
     {
-        $vacated->update([...self::CLAMP_RESET, 'made_up_on' => $target->date]);
-        $target->update([...self::CLAMP_RESET, 'skipped' => false, 'made_up_from_id' => $vacated->id]);
+        $vacated->update([...self::GRADE_RESET, 'made_up_on' => $target->date]);
+        $target->update([...self::GRADE_RESET, 'skipped' => false, 'made_up_from_id' => $vacated->id]);
 
         $rows = PlannedSession::query()->whereKey([$vacated->id, $target->id])->orderBy('date')->get();
         $verdicts = $this->scorer->verdictsFor($user, $rows, $today);

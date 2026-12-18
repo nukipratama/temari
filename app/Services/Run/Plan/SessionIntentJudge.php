@@ -12,9 +12,11 @@ use App\Models\ActivityDetail;
 use App\Services\Run\Ingest\StreamAnalysis;
 use App\Services\Run\Metrics\HeartRateZones;
 use App\Services\Run\Metrics\IntervalDetector;
+use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\WorkBlocks;
+use App\Support\Numeric;
 
 /**
  * Whether a graded day's runs did what its session was written for, measured
@@ -328,15 +330,20 @@ final class SessionIntentJudge
         $targetOf = static fn (int $index): int => $repPaces[min($index, count($repPaces) - 1)];
         $laps = $summary->laps() ?? [];
         $lapPaces = IntervalDetector::lapPaces($laps);
-        $work = IntervalDetector::detect($lapPaces);
+        $work = array_map(static function (array $rep) use ($laps): array {
+            $slice = array_intersect_key($laps, array_flip($rep));
+            $seconds = array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['elapsed_sec'] ?? 0), $slice));
+            $metres = array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['distance_m'] ?? 0), $slice));
+
+            return ['seconds' => $seconds, 'pace' => PaceCalculator::secPerKm($metres, $seconds) ?? 0.0];
+        }, IntervalDetector::reps($lapPaces));
         if ($work !== []) {
-            $evidence['rep_pace_sec'] = (int) round(array_sum(array_map(static fn (int $position): float => $lapPaces[$position], $work)) / count($work));
-            $counted = array_filter($work, static fn (int $position, int $index): bool => $lapPaces[$position] <= $targetOf($index) + self::PACE_TOLERANCE_SEC
-                && is_numeric($laps[$position]['elapsed_sec'] ?? null)
-                && (float) $laps[$position]['elapsed_sec'] >= $repMinutes * 60 * self::MIN_COVERAGE, ARRAY_FILTER_USE_BOTH);
+            $evidence['rep_pace_sec'] = (int) round(array_sum(array_column($work, 'pace')) / count($work));
+            $counted = array_filter($work, static fn (array $rep, int $index): bool => $rep['pace'] <= $targetOf($index) + self::PACE_TOLERANCE_SEC
+                && $rep['seconds'] >= $repMinutes * 60 * self::MIN_COVERAGE, ARRAY_FILTER_USE_BOTH);
             $evidence['reps_at_pace'] = count($counted);
             if (count($counted) >= $needed) {
-                $meanPace = array_sum(array_map(static fn (int $position): float => $lapPaces[$position], $counted)) / count($counted);
+                $meanPace = array_sum(array_column($counted, 'pace')) / count($counted);
                 $meanTarget = array_sum(array_map($targetOf, array_keys($counted))) / count($counted);
                 $stimulus = self::stimulus('interval', count($counted) * $repMinutes, 'laps');
                 if ($meanPace < $meanTarget * (1 - self::EXCESSIVE_FRACTION)) {

@@ -202,3 +202,14 @@ it('rounds the stepping stone to whole seconds at the edge of on track', functio
     'rounds up' => [3150, 3056],
     'rounds down' => [3001, 2911],
 ]);
+
+it('is on track once the stepping-stone time is taken as the target', function (int $evidenceSec): void {
+    $user = User::factory()->create();
+    tenKEvidence($user, $evidenceSec);
+    $race = tenKRace($user, 2400);
+    $steppingStoneSec = nonNull(raceAmbitionAssessor()->assess($user, $race)->steppingStoneTimeSec);
+
+    $race->update(['goal_time_sec' => $steppingStoneSec]);
+
+    expect(raceAmbitionAssessor()->assess($user, $race)->state)->toBe(RaceAmbitionState::OnTrack);
+})->with(range(4_200, 4_212));

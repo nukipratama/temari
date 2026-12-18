@@ -29,13 +29,15 @@ final readonly class PlanInputs
      * @param  bool  $increasesHeld  the race block holds flat at its floor until the load guard's recent runs are scored
      * @param  float|null  $resumeTrailingMeanKm  the mean actual weekly km of the four weeks before any taper already run, set only while a race revision is being planned around
      * @param  int  $taperWeeksRun  how many weeks straight before the current one the plan tapered
+     * @param  Carbon|null  $raceRevisedAt  when the active race was last moved or revised
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @param array<string, array{verdict: IntentVerdict, hard_minutes: int}> $recentPrescriptions
      * @param array<string, array{session_type: SessionType, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, hard_minutes?: float|null, duration_minutes?: float, demanding?: bool}> $fixedSessions
      * @param list<array{date: string, duration_minutes: int|null, hard_minutes: float|null, demanding: bool}> $actualSessions
      * @param  int|null  $timeTrialAimSec  the supported time at the season’s trial distance
-     * @param  list<array{date: string, retry: bool, skipped: bool, baseline?: bool}>  $timeTrials  the trials already run, excused or fixed
+     * @param  list<array{date: string, retry: bool, skipped: bool, baseline?: bool, distance_m?: int}>  $timeTrials  the trials already run, excused or fixed
      * @param  list<string>  $timeTrialEvidenceDates  Y-m-d of confirmed evidence or hard efforts at the trial distance
+     * @param  array<int, array{aim_sec: int|null, evidence_dates: list<string>}>  $timeTrialReadings  the supported time and recent evidence at each trial distance, by metres
      * @param  int|null  $lastBuildQualityHardMinutes  the hard minutes of the latest Build-phase quality session already behind the athlete
      * @param  int|null  $lastPeakGoalPaceHardMinutes  the hard minutes of the latest Peak-phase goal-pace session already behind the athlete
      * @param  int|null  $raceSupportedTimeSec  the time the athlete's fitness supports at the race distance
@@ -68,7 +70,7 @@ final readonly class PlanInputs
         public ?int $raceGoalTimeSec = null,
         public ?array $paces = null,
         public float $longRunBaselineKm = 0.0,
-        public float $longRunCapKm = INF,
+        public float|LongRunCap $longRunCapKm = INF,
         public float $longRunProgressionCapKm = INF,
         public ?float $easyFloorKm = null,
         public array $recentPrescriptions = [],
@@ -83,6 +85,7 @@ final readonly class PlanInputs
         public ?int $timeTrialAimSec = null,
         public array $timeTrials = [],
         public array $timeTrialEvidenceDates = [],
+        public array $timeTrialReadings = [],
         public ?int $lastBuildQualityHardMinutes = null,
         public ?int $lastPeakGoalPaceHardMinutes = null,
         public ?int $raceSupportedTimeSec = null,
@@ -98,7 +101,27 @@ final readonly class PlanInputs
         public ?array $droppedQuality = null,
         public bool $nextWeekQualityDropped = false,
         public int $taperWeeksRun = 0,
+        public ?Carbon $raceRevisedAt = null,
     ) {
+    }
+
+    /**
+     * The inputs of a later week: these with the fields that move by then replaced, and nothing the
+     * athlete did to this week's plan carried over.
+     *
+     * @param  array<string, mixed>  $moved
+     */
+    public function at(array $moved): self
+    {
+        return clone($this, [
+            'qualityRestored' => false,
+            'restoredDayOpen' => false,
+            'lockedHardCapMinutes' => null,
+            'budgetOverrideDate' => null,
+            'hardDayOverrideDate' => null,
+            'droppedQuality' => null,
+            ...$moved,
+        ]);
     }
 
     public function bringBackDate(): ?string
@@ -114,6 +137,11 @@ final readonly class PlanInputs
     public function runsPerWeek(): int
     {
         return $this->runDays === null ? $this->sessionsPerWeek : count($this->runDays);
+    }
+
+    public function timeTrialDistanceM(): int
+    {
+        return TimeTrial::distanceFor($this->timeTrialAimSec === null || ! $this->hasQualitySlot() ? null : $this->raceDistanceM, $this->longRunProgressionCapKm);
     }
 
     public function hasQualitySlot(): bool

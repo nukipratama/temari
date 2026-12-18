@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Enums\AdaptationReason;
+use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Enums\FallOffTilt;
 use App\Enums\PaceBand;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SessionType;
 use App\Models\Feedback;
@@ -24,6 +26,7 @@ use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Notifications\PlanChangedNotification;
+use App\Notifications\PlanWeekNotification;
 use App\Services\Run\Metrics\RiegelProjector;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\CurrentWeekPlanBuilder;
@@ -37,11 +40,13 @@ use App\Services\Run\Plan\TrainingBaseline;
 use App\Services\Run\Plan\PlanAdapter;
 use App\Services\Run\Story\PastYouTrendBuilder;
 use Illuminate\Database\Events\QueryExecuted;
+use App\Services\Run\Plan\TimeTrial;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -211,7 +216,7 @@ it('generates a self-scaled cycle with its season and decision, then regenerates
 
 /**
  * @param  array<string, mixed>  $overrides
- * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+ * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
  */
 function periodizerRows(string $today, ?string $raceDay, array $overrides = []): array
 {
@@ -653,7 +658,7 @@ it('marks a tempo the weekly hard-day count dropped as one the athlete can bring
     $brought = periodizerRows('2026-09-03', '2026-09-28', [...$overrides, 'hardDayOverrideDate' => '2026-09-03']);
     $dose = static fn (array $rows): array => array_map(static fn (array $row): array => [$row['session_type'], $row['prescribed_hard_minutes']], array_diff_key($rows, ['2026-09-03' => true]));
 
-    expect($dropped['2026-09-03']['prescription_reason'])->toBe(Periodizer::HARD_DAYS_FULL_REASON)
+    expect($dropped['2026-09-03']['prescription_reason'])->toBe(PrescriptionReason::HardDaysFull)
         ->and($dropped['2026-09-03']['hard_day_restorable'] ?? null)->toBeTrue()
         ->and($brought['2026-09-03']['session_type'])->toBeIn([SessionType::Tempo, SessionType::Interval])
         ->and($brought['2026-09-03']['prescribed_hard_minutes'])->toBeGreaterThan(0)
@@ -1236,4 +1241,75 @@ it('rebuilds at the build level before the last taper week', function (): void {
     expect($peak['2026-10-12']['phase'])->toBe(PlanPhase::Peak)
         ->and($rows['2026-10-19']['volume_multiplier'])->toBe($peak['2026-10-12']['volume_multiplier'])
         ->and($rows['2026-10-26']['volume_multiplier'])->toBeLessThan($rows['2026-10-19']['volume_multiplier']);
+});
+
+it('plans one week as unsaved rows, the same ones a regeneration would store', function (): void {
+    $inputs = arcInputs();
+
+    $sessions = periodizer()->weekSessions($inputs);
+    $rows = array_slice(periodizer()->rowsFor($inputs), 0, 7);
+
+    expect(array_keys($sessions))->toBe(array_keys($rows))
+        ->and(array_map(fn (PlannedSession $session): SessionType => $session->session_type, $sessions))->toBe(array_map(fn (array $row): SessionType => $row['session_type'], $rows))
+        ->and(array_any($sessions, fn (PlannedSession $session): bool => $session->exists))->toBeFalse();
+});
+
+it('serves no deleted day to a later read when a regeneration only clears rows', function (): void {
+    Carbon::setTestNow('2026-09-27 12:00:00');
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-09-27', 'distance_m' => 10_000]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-27', 'session_type' => SessionType::Race, 'status' => PlannedSessionStatus::Done]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-30', 'session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Planned]);
+
+    periodizer()->regenerate($user, Carbon::today());
+
+    expect(PlannedSession::query()->where('user_id', $user->id)->count())->toBe(1)
+        ->and(app(ResolvePlannedSessionsAction::class)($user->id, '2026-09-27', '2026-10-04'))->toHaveCount(1);
+});
+
+it('announces a step in the week\'s volume that ingest reconciliation makes', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    seedPeriodizerBaseline($user);
+    periodizer()->regenerate($user, Carbon::today());
+    $season = Season::query()->where('user_id', $user->id)->sole();
+    $season->update(['starts_at' => $season->starts_at->subWeeks(4), 'anchor_moved_from_km' => $season->levelKm() + 10.0, 'anchor_moved_on' => Carbon::today()->startOfWeek()->toDateString()]);
+    app()->forgetScopedInstances();
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['distance' => 20_000, 'moving_time' => 8_000, 'elapsed_time' => 8_000, 'start_date_local' => Carbon::today()->subDays(3)]);
+
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+
+    Notification::assertSentToTimes($user, PlanWeekNotification::class, 1);
+});
+
+it('does not take a standing week with only pinned days left for one it just wrote', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    seedPeriodizerBaseline($user);
+    periodizer()->regenerate($user, Carbon::today());
+    $trial = new TimeTrial(5_000, 1_450);
+    PlannedSession::query()->where('user_id', $user->id)->where('date', Carbon::today()->endOfWeek()->toDateString())->sole()
+        ->update(['session_type' => $trial->sessionType(), ...$trial->prescription()->toArray()]);
+    PlannedSession::query()->where('user_id', $user->id)->update(['pinned' => true]);
+    app()->forgetScopedInstances();
+
+    periodizer()->regenerateIfChanged($user, Carbon::today());
+
+    Notification::assertNothingSent();
+});
+
+it("queues the peak-week goal's sizing after it writes a plan, until the goal's target is frozen", function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-12-13', 1_917);
+    Queue::fake([FreezePeakWeekGoalJob::class]);
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $queued = pushedJobs(FreezePeakWeekGoalJob::class)->count();
+    SeasonGoal::factory()->for(Season::query()->where('user_id', $user->id)->sole())->create(['metric' => 'season_peak_weekly_km', 'target' => 18.0, 'target_frozen_at' => Carbon::now()]);
+    app()->forgetScopedInstances();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($queued)->toBe(1)
+        ->and(pushedJobs(FreezePeakWeekGoalJob::class)->map(fn (FreezePeakWeekGoalJob $job): array => [$job->userId, $job->plannedOn])->all())->toBe([[$user->id, '2026-09-21']]);
 });

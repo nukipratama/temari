@@ -94,3 +94,13 @@ it('re-reads after forget', function (): void {
 it('is one shared instance per request', function (): void {
     expect(app(ResolvePlannedSessionsAction::class))->toBe(app(ResolvePlannedSessionsAction::class));
 });
+
+it('serves the rows it was told to remember, narrowed to the range asked for, without the database', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-05']);
+    $resolve = new ResolvePlannedSessionsAction();
+    $resolve->remember($user->id, '2026-09-01', '2026-09-30', PlannedSession::factory()->for($user)->count(2)->sequence(['date' => '2026-09-06'], ['date' => '2026-09-12'])->make());
+
+    expect($resolve($user->id, '2026-09-01', '2026-09-10')->map(fn (PlannedSession $row): string => $row->date->toDateString())->all())->toBe(['2026-09-06'])
+        ->and($resolve($user->id, '2026-09-01', '2026-09-30'))->toHaveCount(2);
+});

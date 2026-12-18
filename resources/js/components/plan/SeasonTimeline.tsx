@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
-import type { PlanDay, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
+import type {
+    ForecastWeek,
+    PlanDay,
+    PlanWeek,
+    SeasonSummaryWeek,
+} from '@/lib/plan';
+import type { WeekSize } from '@/types/inertia';
 
 import WeeksList from '@/components/plan/WeeksList';
 import WeekView from '@/components/plan/WeekView';
@@ -15,11 +21,13 @@ import LaneStack from '@/components/ui/LaneStack';
  */
 export default function SeasonTimeline({
     weeks,
+    forecast = null,
     detailByWeekStart,
     today,
     raceDate = null,
     weekFocus,
     nextWeek = null,
+    weekSize = null,
     focusDay = null,
     selectedDay = null,
     onMove,
@@ -28,6 +36,8 @@ export default function SeasonTimeline({
     onLoadWeek,
 }: Readonly<{
     weeks: SeasonSummaryWeek[];
+    /** The weeks ahead as the plan will really ask for them; null while it loads. */
+    forecast?: ForecastWeek[] | null;
     detailByWeekStart: Record<string, PlanWeek>;
     today: string;
     /** The goal race's date, passed down so its week is marked as one. */
@@ -36,6 +46,8 @@ export default function SeasonTimeline({
     weekFocus: { headline: string; detail: string } | null;
     /** What this week's hot easy days do to next week. */
     nextWeek?: NextWeekOutlook | null;
+    /** Why this week is the size it is. */
+    weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
     /** The day selected earlier in this tab session. */
@@ -104,6 +116,7 @@ export default function SeasonTimeline({
                 <WeekView
                     key={shown.week_start}
                     week={shown}
+                    forecast={forecast}
                     weekNumber={weeks.indexOf(shown) + 1}
                     days={detailByWeekStart[shown.week_start]?.days ?? []}
                     today={today}
@@ -113,6 +126,7 @@ export default function SeasonTimeline({
                     }
                     focus={shown === current ? weekFocus : null}
                     nextWeek={shown === current ? nextWeek : null}
+                    weekSize={shown === current ? weekSize : null}
                     focusDay={pendingFocusDay}
                     selectedDay={selectedDay}
                     onBack={
@@ -127,6 +141,7 @@ export default function SeasonTimeline({
             </div>
             <WeeksList
                 weeks={weeks}
+                forecast={forecast}
                 detailByWeekStart={detailByWeekStart}
                 shownWeekStart={shown.week_start}
                 loadingWeekStart={loadingWeekStart}

@@ -136,6 +136,9 @@ final readonly class RaceGoalService
         if (! $race->isDirty()) {
             return $race;
         }
+        if ($dateChanged || $targetChanged) {
+            $race->fill(['target_kept_at' => null, 'date_kept_at' => null]);
+        }
         $race->save();
 
         if ($dateChanged || $targetChanged) {

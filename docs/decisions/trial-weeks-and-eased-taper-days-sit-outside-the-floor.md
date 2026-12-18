@@ -13,6 +13,8 @@ code_refs:
   - tests/Feature/Plan/VolumeFloorGuardTest.php
 ---
 
+> **Partly superseded (2026-12-17) by [[a-recovery-week-takes-its-cut-from-the-long-run]] and [[a-quality-day-is-long-enough-for-its-session]].** A recovery or taper week whose long run the 110% cap holds may also render under the solve's figure, and a week with a lengthened quality day over it.
+
 # Trial weeks and eased taper days sit outside the volume floor
 
 **Status:** Accepted (2026-10-10). Extends [[the-volume-floor-solves-the-weeks-the-plan-lays-out]], which already keeps time trials out of the solve. Issue #2049.

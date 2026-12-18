@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Enums\FallOffTilt;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
+use App\Services\Run\Plan\LongRunCap;
 use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\SessionSegment;
 use App\Services\Run\Plan\IntensityPrescription;
@@ -18,7 +20,7 @@ const PACES = ['easy' => 360, 'marathon' => 300, 'threshold' => 270, 'interval' 
 const RACE_DISTANCES = ['no race' => null, '10K' => 10_000.0, 'marathon' => 42_195.0];
 
 it('keeps a bounded hard dose and turns the rest of the outing into explicit Easy distance', function (): void {
-    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, 'conservative start');
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, PrescriptionReason::ConservativeStart);
     $segments = SegmentGenerator::forPrescription(SessionType::Tempo, PlanPhase::Build, 10.4, PACES, $prescription);
 
     $hardMinutes = array_sum(array_map(
@@ -32,7 +34,7 @@ it('keeps a bounded hard dose and turns the rest of the outing into explicit Eas
 });
 
 it('builds race-specific Long work as Easy opening, bounded work, and Easy finish', function (): void {
-    $prescription = new IntensityPrescription(40, PaceBand::Marathon, 300, 'race-specific peak');
+    $prescription = new IntensityPrescription(40, PaceBand::Marathon, 300, PrescriptionReason::Held);
     $segments = SegmentGenerator::forPrescription(SessionType::Long, PlanPhase::Peak, 24.0, PACES, $prescription);
 
     expect(array_map(fn ($segment): SegmentKey => $segment->key, $segments))->toBe([
@@ -44,7 +46,7 @@ it('builds race-specific Long work as Easy opening, bounded work, and Easy finis
 });
 
 it('keeps the hard-day shape when VDOT is unavailable without inventing pace or distance', function (): void {
-    $prescription = new IntensityPrescription(20, PaceBand::Threshold, null, 'phase cap without VDOT');
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, null, PrescriptionReason::Held);
     $segments = SegmentGenerator::forPrescription(SessionType::Tempo, PlanPhase::Build, 10.0, null, $prescription);
 
     expect(array_map(fn ($segment): SegmentKey => $segment->key, $segments))->toContain(SegmentKey::Main, SegmentKey::Easy)
@@ -466,15 +468,16 @@ it('writes goal-pace work in the kind\'s own shape rather than the day\'s type',
 
 it('sizes a time trial day as the trial alone and writes it as one block at the aim, like race day', function (SessionType $type): void {
     $context = ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0];
-    $km = SegmentGenerator::coreKmFor($type, 1, 18.0, 1.0, 32.0, raceContext: $context);
-    $segments = SegmentGenerator::forPrescription($type, PlanPhase::Build, $km, PACES, new IntensityPrescription(25, PaceBand::Interval, 300, null, $context));
+    $trial = new IntensityPrescription(25, PaceBand::Interval, 300, null, $context);
+    $km = SegmentGenerator::coreKmFor($type, 1, 18.0, 1.0, 32.0, prescription: $trial);
+    $segments = SegmentGenerator::forPrescription($type, PlanPhase::Build, $km, PACES, $trial);
 
     expect($km)->toBe(5.0)
         ->and(SegmentGenerator::coreKmFor($type, 1, 18.0, 1.0, 32.0))->not->toBe(5.0)
         ->and(array_map(static fn ($segment): array => [$segment->key->value, $segment->km, $segment->paceSecPerKm], $segments))
         ->toBe([['main', 5.0, 300]])
         ->and($segments[0]->minutes)->toBe(25.0)
-        ->and(SegmentGenerator::forPrescription($type, PlanPhase::Build, 9.0, PACES, new IntensityPrescription(25, PaceBand::Interval, 300, null, $context)))->toHaveCount(1);
+        ->and(SegmentGenerator::forPrescription($type, PlanPhase::Build, 9.0, PACES, $trial))->toHaveCount(1);
 })->with([SessionType::Tempo, SessionType::Interval]);
 
 it('writes a time trial with no aim as one block of the trial distance, with no pace or minutes', function (): void {
@@ -545,7 +548,7 @@ it('keeps the long run at least a quarter longer than the easy floor', function 
     expect(SegmentGenerator::coreKmFor(SessionType::Long, 0, 3.0, 0.65, INF, easyFloorKm: 3.9))->toBe(4.9);
 });
 
-it('lets the half-the-anchor cap bound the share but never cut below the floors', function (): void {
+it('lets the long-run cap bound the share but never cut below the floors', function (): void {
     expect(SegmentGenerator::coreKmFor(SessionType::Easy, 1, 6.0, 1.0, 3.475, easyFloorKm: 3.9))->toBe(3.9)
         ->and(SegmentGenerator::coreKmFor(SessionType::Long, 0, 6.0, 1.0, 3.475, easyFloorKm: 3.9))->toBe(4.9)
         ->and(SegmentGenerator::coreKmFor(SessionType::Long, 0, 20.0, 1.0, 12.0, easyFloorKm: 3.9))->toBe(12.0);
@@ -561,6 +564,13 @@ it('never lifts a quality day to the easy floor', function (): void {
         ->and(SegmentGenerator::coreKmFor(SessionType::Interval, 1, 4.0, 1.0, INF, easyFloorKm: 3.9))->toBe(1.6);
 });
 
+it('gives only easy and long days a floor, the long one a quarter longer', function (): void {
+    expect(SegmentGenerator::floorKmFor(SessionType::Easy, 3.62))->toBe(3.7)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Long, 3.62))->toBe(4.625)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Tempo, 3.62))->toBe(0.0)
+        ->and(SegmentGenerator::floorKmFor(SessionType::Easy, null))->toBe(0.0);
+});
+
 it('keeps a redistributed long run at its floor above a lower long-run cap', function (): void {
     $segments = SegmentGenerator::generate(SessionType::Long, PlanPhase::Build, null, 0, 6.0, 1.0, 3.475, PACES, 1.2, easyFloorKm: 3.9);
 
@@ -569,3 +579,76 @@ it('keeps a redistributed long run at its floor above a lower long-run cap', fun
         ->and(SegmentGenerator::longRunCeilingKm(12.0, 3.9))->toBe(12.0)
         ->and(SegmentGenerator::longRunCeilingKm(12.0, null))->toBe(12.0);
 });
+
+it('sizes the long run from its own baseline and every other day from the level\'s', function (): void {
+    $cap = new LongRunCap(20.0, 4.0);
+    $km = fn (SessionType $type): float => SegmentGenerator::coreKmFor($type, 2, 10.0, 1.0, $cap);
+    $atLevel = fn (SessionType $type): float => SegmentGenerator::coreKmFor($type, 2, 4.0, 1.0, 20.0);
+
+    expect($km(SessionType::Long))->toBe(10.0)
+        ->and(array_map($km, [SessionType::Easy, SessionType::Tempo, SessionType::Interval]))->toBe(array_map($atLevel, [SessionType::Easy, SessionType::Tempo, SessionType::Interval]))
+        ->and(SegmentGenerator::longRunCeilingKm($cap, null))->toBe(20.0);
+});
+
+it('takes a recovery or taper week\'s cut off the 110% cap, never below the long run\'s floor', function (PlanPhase $phase, ?float $easyFloorKm, float $expected): void {
+    expect(SegmentGenerator::coreKmFor(SessionType::Long, 0, 20.0, 0.9, INF, longRunProgressionCapKm: 10.0, easyFloorKm: $easyFloorKm, phase: $phase))->toBe($expected);
+})->with([
+    'build runs the cap' => [PlanPhase::Build, null, 10.0],
+    'recovery' => [PlanPhase::Deload, null, 6.5],
+    'taper' => [PlanPhase::Taper, null, 8.0],
+    'recovery at the floor' => [PlanPhase::Deload, 5.6, 7.0],
+    'the floor still under the cap' => [PlanPhase::Deload, 9.0, 10.0],
+]);
+
+it('leaves a recovery week\'s long run alone once its own cut is the smaller one', function (): void {
+    expect(SegmentGenerator::coreKmFor(SessionType::Long, 0, 10.0, 0.65, INF, longRunProgressionCapKm: 11.0, phase: PlanPhase::Deload))->toBe(6.5);
+});
+
+it('cuts only the long run of a recovery week', function (SessionType $type): void {
+    $km = fn (?PlanPhase $phase): float => SegmentGenerator::coreKmFor($type, 2, 20.0, 0.9, INF, longRunProgressionCapKm: 10.0, easyFloorKm: 5.0, phase: $phase);
+
+    expect($km(PlanPhase::Deload))->toBe($km(null));
+})->with([SessionType::Easy, SessionType::Tempo, SessionType::Interval]);
+
+it('lengthens a quality day to the shortest outing that holds its whole session', function (SessionType $type, PlanPhase $phase, int $minutes, PaceBand $band): void {
+    $prescription = new IntensityPrescription($minutes, $band, PACES[$band->value], null);
+    $km = SegmentGenerator::coreKmFor($type, 1, 4.0, 1.0, INF, prescription: $prescription, easyFloorKm: 5.0, phase: $phase);
+    $hardMinutes = fn (float $km): float => array_sum(array_map(
+        static fn (SessionSegment $segment): float => $segment->paceLabel === PaceBand::Easy ? 0.0 : $segment->minutes ?? 0.0,
+        SegmentGenerator::forPrescription($type, $phase, $km, PACES, $prescription),
+    ));
+
+    expect($km)->toBeGreaterThan(SegmentGenerator::coreKmFor($type, 1, 4.0, 1.0, INF))
+        ->and($hardMinutes($km))->toEqualWithDelta($minutes, 0.2)
+        ->and(SegmentGenerator::segmentSumKm(SegmentGenerator::forPrescription($type, $phase, $km, PACES, $prescription)))->toBe($km)
+        ->and($hardMinutes(round($km - 0.2, 1)))->toBe(0.0);
+})->with([
+    'base tempo' => [SessionType::Tempo, PlanPhase::Base, 20, PaceBand::Threshold],
+    'peak tempo' => [SessionType::Tempo, PlanPhase::Peak, 20, PaceBand::Threshold],
+    'build reps' => [SessionType::Interval, PlanPhase::Build, 6, PaceBand::Interval],
+    'taper reps' => [SessionType::Interval, PlanPhase::Taper, 4, PaceBand::Interval],
+]);
+
+it('keeps a quality day its usual size when that already holds the session, and under the 110% cap when it never can', function (): void {
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, PACES['threshold'], null);
+    $km = fn (float $longRunKm, float $capKm): float => SegmentGenerator::coreKmFor(SessionType::Tempo, 1, $longRunKm, 1.0, INF, longRunProgressionCapKm: $capKm, prescription: $prescription, easyFloorKm: 5.0, phase: PlanPhase::Build);
+
+    expect($km(20.0, INF))->toBe(13.0)
+        ->and($km(4.0, 4.4))->toBe(4.4);
+});
+
+it('sizes a session with no pace of its own at the easy one', function (): void {
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, null, null);
+
+    expect(SegmentGenerator::sessionKm(SessionType::Tempo, PlanPhase::Peak, $prescription, 5.0))->toBe(5.1);
+});
+
+it('asks for no session length where there is no quality session to hold', function (SessionType $type, ?IntensityPrescription $prescription, ?float $easyFloorKm): void {
+    expect(SegmentGenerator::sessionKm($type, PlanPhase::Build, $prescription, $easyFloorKm))->toBe(0.0);
+})->with([
+    'no prescription' => [SessionType::Tempo, null, 5.0],
+    'eased to easy' => [SessionType::Tempo, new IntensityPrescription(0, null, null, null), 5.0],
+    'no known easy pace' => [SessionType::Tempo, new IntensityPrescription(20, PaceBand::Threshold, 270, null), null],
+    'a race-pace long run' => [SessionType::Long, new IntensityPrescription(20, PaceBand::Marathon, 300, null), 5.0],
+    'a time trial' => [SessionType::Interval, new IntensityPrescription(25, PaceBand::Interval, 300, null, ['kind' => 'time_trial', 'distance_m' => 5_000]), 5.0],
+]);

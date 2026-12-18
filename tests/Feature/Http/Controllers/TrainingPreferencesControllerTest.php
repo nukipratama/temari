@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\ExperienceLevel;
-use App\Enums\GoalType;
 use App\Models\TrainingPreference;
 use App\Models\PlannedSession;
 use Illuminate\Support\Carbon;
@@ -21,7 +20,6 @@ function validPreferencesPayload(array $overrides = []): array
     return [
         'experience_level' => 'returning',
         'sessions_per_week' => 4,
-        'goal_type' => 'race',
         'run_days' => [1, 3, 5, 6],
         'long_run_day' => 6,
         ...$overrides,
@@ -40,10 +38,20 @@ it('creates a training_preferences row', function (): void {
 
     expect($preference->experience_level)->toBe(ExperienceLevel::Returning)
         ->and($preference->sessions_per_week)->toBe(4)
-        ->and($preference->goal_type)->toBe(GoalType::Race)
         ->and($preference->run_days)->toBe([1, 3, 5, 6])
         ->and($preference->long_run_day)->toBe(6);
 });
+
+it('ignores the removed goal type from a settings page opened before the deploy', function (?string $goalType): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->patch('/settings/training-preferences', validPreferencesPayload(['goal_type' => $goalType]))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success');
+
+    expect(TrainingPreference::query()->where('user_id', $user->id)->value('sessions_per_week'))->toBe(4);
+})->with(['an old option' => 'race', 'an unknown value' => 'glory', 'null' => null]);
 
 it('updates the existing row in place rather than creating a second one', function (): void {
     $user = User::factory()->create();
@@ -83,7 +91,6 @@ it('reshapes the plan onto the run days just saved', function (): void {
     $this->actingAs($user)->patch('/settings/training-preferences', [
         'experience_level' => 'experienced',
         'sessions_per_week' => 3,
-        'goal_type' => 'consistent',
         'run_days' => [1, 3, 5],
         'long_run_day' => 5,
     ])->assertSessionHasNoErrors();

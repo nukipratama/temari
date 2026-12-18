@@ -123,6 +123,7 @@ const CATALOGUED_FILES = new Set([
     'components/plan/DeltaPair.tsx',
     'components/plan/PlanRaceCard.tsx',
     'components/plan/SeasonHeaderCard.tsx',
+    'components/plan/WeekSizeLine.tsx',
     'components/profile/TimeInZoneBar.tsx',
 ]);
 

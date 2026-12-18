@@ -8,7 +8,9 @@ use App\Enums\RaceOutcome;
 use App\Enums\RaceSupport;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
+use App\Models\Season;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 
 /**
  * The stable race payload the Race page and later surfaces read.
@@ -21,11 +23,13 @@ final readonly class RacePresenter
     public function __construct(
         private RaceAmbitionAssessor $ambition,
         private RaceOutcomeMatcher $matcher,
+        private LongRunReach $longRunReach,
+        private SeasonService $seasons,
     ) {
     }
 
     /**
-     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
+     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, target_kept: bool, date_kept: bool, race_week: bool, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
      */
     public function present(User $user, RaceGoal $race): array
     {
@@ -37,6 +41,9 @@ final readonly class RacePresenter
             'distance_m' => $race->distance_m,
             'goal_time_sec' => $race->goal_time_sec,
             'name' => $race->name,
+            'target_kept' => $race->target_kept_at !== null,
+            'date_kept' => $race->date_kept_at !== null,
+            'race_week' => $race->inRaceWeek(Carbon::today()),
             'ambition' => $this->ambition->assess($user, $race)->toArray(),
             'support' => [
                 'mode' => $support->value,
@@ -50,6 +57,36 @@ final readonly class RacePresenter
                 'recorded_at' => $change->created_at->toIso8601String(),
             ])->all()),
         ];
+    }
+
+    /**
+     * The longest run before race day when it falls short of the race. Null when it gets far enough.
+     *
+     * @return array{km: float, tapering: bool}|null
+     */
+    public function longestRun(User $user, RaceGoal $race): ?array
+    {
+        $today = Carbon::today();
+        $season = $this->seasons->peekCurrent($user, $today);
+
+        return $season instanceof Season ? $this->longRunReach->shortfall($user, $season, $race, $today) : null;
+    }
+
+    /**
+     * The later race day to offer for that shortfall, while there is still a choice to make. Plans
+     * toward several dates, so it is read apart from the rest of the page.
+     *
+     * @return array{race_date: string, long_run_km: float}|null
+     */
+    public function laterRace(User $user, RaceGoal $race): ?array
+    {
+        $today = Carbon::today();
+        if ($race->date_kept_at !== null || $race->inRaceWeek($today) || $this->longestRun($user, $race) === null) {
+            return null;
+        }
+        $season = $this->seasons->peekCurrent($user, $today);
+
+        return $season instanceof Season ? $this->longRunReach->laterRace($user, $season, $race, $today) : null;
     }
 
     /**

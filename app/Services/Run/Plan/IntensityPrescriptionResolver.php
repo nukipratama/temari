@@ -7,6 +7,7 @@ namespace App\Services\Run\Plan;
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceSupport;
 use App\Enums\SessionType;
 
@@ -68,37 +69,37 @@ final class IntensityPrescriptionResolver
         $minimum = $shape === SessionType::Interval ? 2 * $unit : 10;
         if ($peakHardMinutes !== null) {
             $minutes = max($minimum, (int) round($peakHardMinutes / 2 / $unit) * $unit);
-            $reason = 'half the last peak session, at its pace and rep length';
+            $reason = PrescriptionReason::HalfOfPeak;
         } else {
             $coldStart = $shape === SessionType::Interval ? $minimum : ($raceContext === null ? 20 : 15);
             $minutes = $previousHardMinutes === null
                 ? min($target, $coldStart)
                 : self::progressed($previousHardMinutes, $previousVerdict, $shape, $unit);
-            $reason = $previousHardMinutes === null ? 'conservative start with sparse comparable evidence' : match ($previousVerdict) {
-                IntentVerdict::Hit => 'progressed after the latest comparable session was hit',
-                IntentVerdict::TooHard => 'stepped down after the latest comparable session was too hard',
-                default => 'held after the latest comparable session',
+            $reason = $previousHardMinutes === null ? PrescriptionReason::ConservativeStart : match ($previousVerdict) {
+                IntentVerdict::Hit => PrescriptionReason::Progressed,
+                IntentVerdict::TooHard => PrescriptionReason::SteppedDown,
+                default => PrescriptionReason::Held,
             };
             if ($carriedHardMinutes !== null) {
                 $carried = min($target, $shape === SessionType::Interval ? (int) ceil($carriedHardMinutes / $unit) * $unit : $carriedHardMinutes);
                 if ($carried > $minutes) {
                     $minutes = $carried;
-                    $reason = 'carried over from the last build quality session';
+                    $reason = PrescriptionReason::CarriedOver;
                 }
             }
             $minutes = min($target, $minutes);
         }
 
         if ($hardMinutesAvailable !== null && $minutes > $hardMinutesAvailable) {
-            $minutes = intdiv(max(0, $hardMinutesAvailable), $unit) * $unit;
-            $reason = 'bounded by this week’s easy-time reserve';
+            $minutes = $shape === SessionType::Tempo ? max(0, $hardMinutesAvailable) : intdiv(max(0, $hardMinutesAvailable), $unit) * $unit;
+            $reason = PrescriptionReason::EasyTimeReserve;
         }
         if ($shape === SessionType::Interval) {
             $minutes = intdiv($minutes, $unit) * $unit;
         }
 
         if ($minutes < $minimum) {
-            return new IntensityPrescription(0, null, null, 'easy because the week has no safe room for meaningful quality', $raceContext);
+            return new IntensityPrescription(0, null, null, PrescriptionReason::NoSafeRoom, $raceContext);
         }
 
         $pace = $goalPace->goalPaceSecPerKm ?? self::pace($band, $raceContext, $paces);

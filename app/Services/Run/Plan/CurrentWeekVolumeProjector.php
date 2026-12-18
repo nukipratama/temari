@@ -29,7 +29,7 @@ final readonly class CurrentWeekVolumeProjector
         Carbon $today,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         float $longRunProgressionCapKm,
         int $easyDays,
         ?float $easyFloorKm,
@@ -50,8 +50,9 @@ final readonly class CurrentWeekVolumeProjector
             $longRunCapKm,
             longRunProgressionCapKm: $longRunProgressionCapKm,
             fallOffTilt: $session->fall_off_tilt,
-            raceContext: $session->prescription_race_context,
+            prescription: IntensityPrescription::fromSession($session),
             easyFloorKm: $easyFloorKm,
+            phase: $session->phase,
         ))->coreKm;
 
         $weekTargetKm = $sessions->sum($kmFor);

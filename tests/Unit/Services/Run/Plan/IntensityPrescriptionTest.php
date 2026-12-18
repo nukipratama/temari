@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Models\PlannedSession;
 use App\Services\Run\Plan\IntensityPrescription;
 use App\Enums\SessionType;
@@ -11,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 it('serializes the persisted prescription contract and restores it from a row', function (): void {
-    $prescription = new IntensityPrescription(25, PaceBand::Threshold, 270, 'progressed after a hit');
+    $prescription = new IntensityPrescription(25, PaceBand::Threshold, 270, PrescriptionReason::Progressed);
     $row = PlannedSession::factory()->make($prescription->toArray());
 
     expect($prescription->isEasy())->toBeFalse()

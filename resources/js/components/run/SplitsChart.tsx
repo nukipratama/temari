@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type {
     HardSecondsKm,
@@ -311,13 +311,11 @@ export default function SplitsChart({
             </div>
 
             {hardMinutes && (
-                <Suspense fallback={null}>
-                    <HardMinuteHeatLine
-                        hardMinutes={hardMinutes}
-                        feelsLikeC={feelsLikeC}
-                        dewPointC={dewPointC}
-                    />
-                </Suspense>
+                <HardMinuteHeatLine
+                    hardMinutes={hardMinutes}
+                    feelsLikeC={feelsLikeC}
+                    dewPointC={dewPointC}
+                />
             )}
 
             {fastestRow?.pace != null && fastest != null && (

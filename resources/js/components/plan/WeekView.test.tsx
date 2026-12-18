@@ -58,8 +58,8 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -74,7 +74,7 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -235,6 +235,38 @@ describe('WeekView', () => {
             screen.getByText('30.4 km target · 5 sessions · 50%'),
         ).toBeInTheDocument();
     });
+
+    it('heads a week ahead with its forecast, and nothing until it lands', () => {
+        const { rerender } = renderWeek({
+            week: summaryWeek({ type: 'lookahead' }),
+        });
+        expect(screen.queryByText(/km target|forecast/)).toBeNull();
+
+        rerender({
+            forecast: [{ week_start: summaryWeek().week_start, km: 33.2 }],
+        });
+
+        expect(screen.getByText(/^forecast 33\.2 km/)).toBeInTheDocument();
+        expect(screen.queryByText(/km target/)).toBeNull();
+    });
+
+    it.each([
+        [6.4, false],
+        [6.5, true],
+    ])(
+        'says why the days do not add up to the forecast once the gap is half a km: %s',
+        (km, shown) => {
+            renderWeek({
+                week: summaryWeek({ type: 'lookahead' }),
+                days: [day({ distance_km: 6 })],
+                forecast: [{ week_start: summaryWeek().week_start, km }],
+            });
+
+            expect(
+                screen.queryByText(/the days below are sized from/) !== null,
+            ).toBe(shown);
+        },
+    );
 
     it('heads an eased week with the eased target and the original beside it', () => {
         renderWeek({

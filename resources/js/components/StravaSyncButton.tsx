@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type { StravaSyncState } from '@/types/inertia';
 
@@ -8,10 +8,10 @@ import StravaAction from '@/components/StravaAction';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { cn } from '@/lib/cn';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { pillButtonVariants } from '@/lib/variants';
 
-const SyncDemoBlockedModal = lazyIsland(
+const SyncDemoBlockedModal = tapIsland(
     () => import('@/components/SyncDemoBlockedModal'),
 );
 
@@ -88,12 +88,12 @@ export default function StravaSyncButton({
                     {pending ? 'syncing…' : 'sync now'}
                 </button>
                 {isDemo && (
-                    <Suspense fallback={null}>
-                        <SyncDemoBlockedModal
-                            open={demoBlocked}
-                            onClose={() => setDemoBlocked(false)}
-                        />
-                    </Suspense>
+                    <SyncDemoBlockedModal
+                        asked={demoBlocked}
+                        onDownloadFailed={() => setDemoBlocked(false)}
+                        open={demoBlocked}
+                        onClose={() => setDemoBlocked(false)}
+                    />
                 )}
             </StravaAction>
         );

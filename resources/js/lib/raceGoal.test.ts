@@ -14,6 +14,7 @@ import {
     MIN_GOAL_TIME_SEC,
     ON_GOAL_TOLERANCE_SEC,
     raceDistanceLabel,
+    raceKmLabel,
     supportedBasisLine,
     supportedEyebrow,
 } from './raceGoal';
@@ -292,5 +293,14 @@ describe('supportedBasisLine', () => {
             supportedBasisLine({ ...ambition, supported_time_sec: null }),
         ).toBeNull();
         expect(supportedBasisLine({ ...ambition, basis: null })).toBeNull();
+    });
+});
+
+describe('raceKmLabel', () => {
+    it.each([
+        [10_000, '10 km'],
+        [21_097, '21.1 km'],
+    ])('writes %i m as a length', (meters, label) => {
+        expect(raceKmLabel(meters)).toBe(label);
     });
 });

@@ -7,6 +7,7 @@ use App\Enums\IngestState;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -879,13 +880,13 @@ it('locks the dropped session near the race, naming the window, and names what t
 it('marks a day the hard-day count made easy, and keeps the mark once the day has passed', function (): void {
     Carbon::setTestNow('2026-09-18 08:00:00');
     $user = User::factory()->create();
-    PlannedSession::factory()->for($user)->create(['date' => '2026-09-16', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Tempo, 'prescribed_hard_minutes' => 0, 'prescription_reason' => Periodizer::HARD_DAYS_FULL_REASON]);
-    PlannedSession::factory()->for($user)->create(['date' => '2026-09-17', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Easy, 'prescription_reason' => Periodizer::HARD_DAY_SPACING_REASON]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-16', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Tempo, 'prescribed_hard_minutes' => 0, 'prescription_reason' => PrescriptionReason::HardDaysFull]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-17', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Easy, 'prescription_reason' => PrescriptionReason::HardDaySpacing]);
 
     $days = weekPlanHome($user)['days'];
 
-    expect(data_get(weekPlanDay($days, '2026-09-16'), 'hard_day_dropped'))->toBeTrue()
-        ->and(data_get(weekPlanDay($days, '2026-09-17'), 'hard_day_dropped'))->toBeFalse();
+    expect(data_get(weekPlanDay($days, '2026-09-16'), 'hard_day_why'))->toBe(PrescriptionReason::HardDaysFull->line())
+        ->and(data_get(weekPlanDay($days, '2026-09-17'), 'hard_day_why'))->toBeNull();
     Carbon::setTestNow();
 });
 

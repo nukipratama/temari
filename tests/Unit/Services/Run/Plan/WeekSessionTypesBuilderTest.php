@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
@@ -91,6 +92,23 @@ it('sizes a day exactly as the week plan Home renders does', function (): void {
     }
 
     expect($ladderKmByWeekday)->toBe(array_intersect_key($homeKmByWeekday, $ladderKmByWeekday));
+
+    Carbon::setTestNow();
+});
+
+it('sizes a lengthened quality day as Home does', function (): void {
+    Carbon::setTestNow('2026-08-12');
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    seedMixedWeek($user, $today->copy()->startOfWeek(Carbon::MONDAY));
+    seedConfirmedEffort($user, 5_000, 1_917, $today->copy()->subWeek());
+    PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Tempo)->sole()
+        ->update(['prescribed_hard_minutes' => 20, 'prescribed_pace_band' => PaceBand::Threshold, 'prescribed_pace_sec_per_km' => 390]);
+
+    $ladder = collect(app(WeekSessionTypesBuilder::class)->forUser($user, $today, pacesFor($user, $today), null))->firstWhere('session_type', 'tempo');
+    $home = collect(nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, $today))['days'])->firstWhere('session_type', 'tempo');
+
+    expect($ladder['distance_km'] ?? null)->toBe($home['distance_km'] ?? 0.0);
 
     Carbon::setTestNow();
 });

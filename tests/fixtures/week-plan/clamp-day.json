@@ -1,7 +1,7 @@
 {
     "sessions_this_week": 5,
     "phase": "build",
-    "planned_km_this_week": 41.9,
+    "planned_km_this_week": 42.0,
     "planned_km_eased_from": null,
     "credited_this_week": 2,
     "hard_budget": null,
@@ -32,8 +32,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -76,7 +76,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 2,
@@ -112,8 +112,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -144,7 +144,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 3,
@@ -364,8 +364,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -393,7 +393,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 4,
@@ -410,8 +410,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -435,7 +435,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 5,
@@ -462,8 +462,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -487,7 +487,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 6,
@@ -498,7 +498,7 @@
                 {
                     "key": "main",
                     "minutes": null,
-                    "km": 13.5,
+                    "km": 13.6,
                     "zone": "Z2",
                     "pace_label": "easy",
                     "pace_sec_per_km": null,
@@ -506,16 +506,16 @@
                 }
             ],
             "hr_cap_bpm": null,
-            "distance_km": 13.5,
-            "asked_km": 13.5,
+            "distance_km": 13.6,
+            "asked_km": 13.6,
             "pinned": false,
             "skipped": false,
             "status": "planned",
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -539,7 +539,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 7,
@@ -556,8 +556,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -581,7 +581,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         }
     ]
 }

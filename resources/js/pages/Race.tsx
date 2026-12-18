@@ -1,8 +1,11 @@
 import { Deferred, Head, router } from '@inertiajs/react';
 import { CalendarX, Pencil } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
+import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
+    LaterRace,
+    LongestRunShortfall,
     PastRace,
     RaceDetails,
     RacePacing,
@@ -10,6 +13,7 @@ import type {
 } from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
+import LongestRunCard from '@/components/race/LongestRunCard';
 import RaceDuel from '@/components/race/RaceDuel';
 import RaceHeading from '@/components/race/RaceHeading';
 import RaceOutcomeCard from '@/components/race/RaceOutcomeCard';
@@ -22,7 +26,7 @@ import PageContainer from '@/components/ui/PageContainer';
 import PillButton from '@/components/ui/PillButton';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { appLayout } from '@/layouts/appLayout';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
 
 interface ProjectionPayload extends RaceProjection {
@@ -35,10 +39,14 @@ interface RaceProps {
     race?: RaceDetails | null;
     projection?: ProjectionPayload | null;
     pacing?: RacePacing | null;
+    /** Undefined until it loads; null when the longest run gets far enough. */
+    longest_run?: LongestRunShortfall | null;
+    /** Undefined until it loads, after the rest; null when there is none to offer. */
+    later_race?: LaterRace | null;
     past_races?: PastRace[];
 }
 
-const RaceGoalForm = lazyIsland(() => import('@/components/race/RaceGoalForm'));
+const RaceGoalForm = tapIsland(() => import('@/components/race/RaceGoalForm'));
 
 const FORM_ID = 'race-goal-form';
 
@@ -52,15 +60,36 @@ export default function Race({
     race = null,
     projection = null,
     pacing = null,
+    longest_run: longestRun = null,
+    later_race: laterRace,
     past_races: pastRaces = [],
 }: Readonly<RaceProps>) {
     const [editing, setEditing] = useState(false);
+    const [offer, setOffer] = useState<{ id: number; prefill: RacePrefill }>();
     const [confirmingClear, setConfirmingClear] = useState(false);
     const {
         open: demoBlocked,
         setOpen: setDemoBlocked,
         guard,
     } = useDemoGuard();
+
+    const openWith = (prefill: RacePrefill) => {
+        setOffer((last) => ({ id: (last?.id ?? 0) + 1, prefill }));
+        setEditing(true);
+    };
+    const toggleForm = () => {
+        setOffer(undefined);
+        setEditing((open) => !open);
+    };
+    const keep = (kept: 'target' | 'date', only: string[]) =>
+        guard(() =>
+            router.post(
+                `/race/${race?.id}/kept`,
+                { kept },
+                { preserveScroll: true, only },
+            ),
+        );
+    const asksForLaterRace = laterRace === null && !race?.date_kept;
 
     return (
         <>
@@ -70,7 +99,7 @@ export default function Race({
 
                 {hasRace ? (
                     <Deferred
-                        data={['race', 'projection', 'pacing']}
+                        data={['race', 'projection', 'pacing', 'longest_run']}
                         fallback={<RaceBodySkeleton />}
                     >
                         {() =>
@@ -84,8 +113,37 @@ export default function Race({
                                     />
                                     <SteppingStoneCard
                                         ambition={race.ambition}
+                                        settled={
+                                            race.target_kept || race.race_week
+                                        }
+                                        onLaterRace={
+                                            asksForLaterRace
+                                                ? () => openWith({})
+                                                : undefined
+                                        }
+                                        onAim={(goal_time_sec) =>
+                                            openWith({ goal_time_sec })
+                                        }
+                                        onKeep={() => keep('target', ['race'])}
                                         className="mt-4"
                                     />
+                                    {longestRun && (
+                                        <LongestRunCard
+                                            longestRun={longestRun}
+                                            laterRace={laterRace}
+                                            race={race}
+                                            onLaterRace={(race_date) =>
+                                                openWith({ race_date })
+                                            }
+                                            onKeep={() =>
+                                                keep('date', [
+                                                    'race',
+                                                    'later_race',
+                                                ])
+                                            }
+                                            className="mt-4"
+                                        />
+                                    )}
                                     {pacing && (
                                         <RacePacingCard
                                             raceId={race.id}
@@ -97,9 +155,7 @@ export default function Race({
                                         <PillButton
                                             aria-expanded={editing}
                                             aria-controls={FORM_ID}
-                                            onClick={() =>
-                                                setEditing((open) => !open)
-                                            }
+                                            onClick={toggleForm}
                                             tone="muted"
                                             size="xs"
                                         >
@@ -155,7 +211,7 @@ export default function Race({
                         <PillButton
                             aria-expanded={editing}
                             aria-controls={FORM_ID}
-                            onClick={() => setEditing((open) => !open)}
+                            onClick={toggleForm}
                             tone="muted"
                             size="xs"
                         >
@@ -178,15 +234,17 @@ export default function Race({
 
                 <div id={FORM_ID}>
                     {editing && (
-                        <Suspense fallback={null}>
-                            <RaceGoalForm
-                                hasRace={hasRace}
-                                race={race}
-                                projection={projection}
-                                onSaved={() => setEditing(false)}
-                                className="mt-3"
-                            />
-                        </Suspense>
+                        <RaceGoalForm
+                            key={offer?.id}
+                            asked
+                            onDownloadFailed={() => setEditing(false)}
+                            prefill={offer?.prefill}
+                            hasRace={hasRace}
+                            race={race}
+                            projection={projection}
+                            onSaved={() => setEditing(false)}
+                            className="mt-3"
+                        />
                     )}
                 </div>
             </PageContainer>

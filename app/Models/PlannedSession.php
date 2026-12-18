@@ -10,11 +10,13 @@ use App\Enums\IntentVerdict;
 use App\Enums\PlanPhase;
 use App\Enums\PaceBand;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Enums\TimeTrialOutcome;
 use App\Services\Run\Story\PastYouTrendBuilder;
 use Database\Factories\PlannedSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -43,6 +45,10 @@ use Override;
  * A make-up move stamps the day it empties with `made_up_on`, the date its
  * session moved to, and points that day back at it through `made_up_from_id`.
  *
+ * `unfloored_km` is written when the day is first graded and kept by every later regrade but a
+ * make-up's: what the season's level alone asked of it then, before the thirty-minute floors, the
+ * 110% cap, a long run the race pulls past that level and any ease. {@see \App\Services\Run\Plan\AnchorGrowth} reads it.
+ *
  * `race_distance_m` is set only on a {@see SessionType::Race} row, and is what
  * keeps race day self-describing: `plan:close-finished-races` retires the
  * {@see RaceGoal} at 00:02, before `plan:score-compliance` grades the day, so a
@@ -55,6 +61,7 @@ use Override;
  * @property PlanPhase $phase
  * @property SessionType $session_type
  * @property float|null $prescribed_km
+ * @property float|null $unfloored_km
  * @property float|null $clamped_km
  * @property int|null $eased_pace_sec_per_km
  * @property array<string, mixed>|null $readiness_assessment
@@ -63,7 +70,7 @@ use Override;
  * @property int|null $prescribed_hard_minutes
  * @property PaceBand|null $prescribed_pace_band
  * @property int|null $prescribed_pace_sec_per_km
- * @property string|null $prescription_reason
+ * @property PrescriptionReason|null $prescription_reason
  * @property array<string, int|float|string>|null $prescription_race_context
  * @property array{cap_minutes: int, left_minutes: int, needed_minutes: int}|null $prescription_budget
  * @property bool $hard_day_restorable
@@ -108,6 +115,7 @@ use Override;
     'intent_verdict',
     'intent_evidence',
     'prescribed_km',
+    'unfloored_km',
     'clamped_km',
     'eased_pace_sec_per_km',
     'readiness_assessment',
@@ -167,6 +175,19 @@ class PlannedSession extends Model
     }
 
     /**
+     * Reads as null for a reason an older plan stored and the engine no longer gives.
+     *
+     * @return Attribute<PrescriptionReason|null, PrescriptionReason|null>
+     */
+    protected function prescriptionReason(): Attribute
+    {
+        return Attribute::make(
+            get: static fn (mixed $stored): ?PrescriptionReason => is_string($stored) ? PrescriptionReason::tryFrom($stored) : null,
+            set: static fn (?PrescriptionReason $reason): ?string => $reason?->value,
+        );
+    }
+
+    /**
      * Whether this day is exempt from being graded: the athlete excused it
      * ahead of time. It resolves to {@see PlannedSessionStatus::Skip} —
      * uncredited, but never counted against the week's adherence, since it is
@@ -190,7 +211,6 @@ class PlannedSession extends Model
             'prescribed_hard_minutes' => 'integer',
             'prescribed_pace_band' => PaceBand::class,
             'prescribed_pace_sec_per_km' => 'integer',
-            'prescription_reason' => 'string',
             'prescription_race_context' => 'array',
             'prescription_budget' => 'array',
             'hard_day_restorable' => 'boolean',
@@ -207,6 +227,7 @@ class PlannedSession extends Model
             'intent_verdict' => IntentVerdict::class,
             'intent_evidence' => 'array',
             'prescribed_km' => 'float',
+            'unfloored_km' => 'float',
             'clamped_km' => 'float',
             'eased_pace_sec_per_km' => 'integer',
             'readiness_assessment' => 'array',

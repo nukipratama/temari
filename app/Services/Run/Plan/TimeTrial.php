@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
@@ -42,12 +43,6 @@ final readonly class TimeTrial
 
     public const int UNAIMED_HARD_MINUTES = 30;
 
-    private const string REASON = 'a time trial in place of this week’s quality session';
-
-    private const string EASY_RUN_REASON = 'a time trial in place of an easy run';
-
-    private const string LONG_RUN_REASON = 'a time trial in place of the long run';
-
     public function __construct(
         public int $distanceM,
         public ?int $aimTimeSec,
@@ -56,10 +51,11 @@ final readonly class TimeTrial
     ) {
     }
 
-    /** 10K for a half marathon or longer goal, 5K for anything shorter and for a season with no race. */
-    public static function distanceFor(?float $raceDistanceM): int
+    /** 10K for a half marathon or longer goal once the single-run cap holds it, 5K for anything shorter, a season with no race, or a cap under 10 km. */
+    public static function distanceFor(?float $raceDistanceM, float $singleRunCapKm): int
     {
         return $raceDistanceM !== null && in_array(GoalPaceWork::kindFor($raceDistanceM), [GoalPaceWork::KIND_HALF, GoalPaceWork::KIND_MARATHON], true)
+            && self::LONG_DISTANCE_M / 1000 <= $singleRunCapKm
             ? self::LONG_DISTANCE_M
             : self::SHORT_DISTANCE_M;
     }
@@ -101,9 +97,9 @@ final readonly class TimeTrial
             $this->distanceM <= self::SHORT_DISTANCE_M ? PaceBand::Interval : PaceBand::Threshold,
             $this->aimTimeSec === null ? null : (int) round($this->aimTimeSec / ($this->distanceM / 1000)),
             match ($replaces) {
-                SessionType::Easy => self::EASY_RUN_REASON,
-                SessionType::Long => self::LONG_RUN_REASON,
-                default => self::REASON,
+                SessionType::Easy => PrescriptionReason::TrialForEasyRun,
+                SessionType::Long => PrescriptionReason::TrialForLongRun,
+                default => PrescriptionReason::TrialForQuality,
             },
             $this->context(),
         );
@@ -113,6 +109,14 @@ final readonly class TimeTrial
     public static function isBaseline(?array $context): bool
     {
         return self::isTrial($context) && ! isset($context['aim_time_sec']);
+    }
+
+    /** The trial by its distance, e.g. "5K time trial". */
+    public function label(): string
+    {
+        $distance = intdiv($this->distanceM, 1_000).'K';
+
+        return $this->aimTimeSec === null ? "baseline {$distance}" : "{$distance} time trial";
     }
 
     public static function noun(bool $baseline): string

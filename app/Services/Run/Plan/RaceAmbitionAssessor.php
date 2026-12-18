@@ -41,7 +41,7 @@ final readonly class RaceAmbitionAssessor
         $basisM = $estimate['distance_m'] ?? null;
         $state = match (true) {
             $evidenceM === null || $evidenceM < $race->distance_m / 2 => RaceAmbitionState::LowEvidence,
-            $gap <= self::ON_TRACK_WITHIN => RaceAmbitionState::OnTrack,
+            $race->goal_time_sec >= self::steppingStoneTimeSec($supportedSec) => RaceAmbitionState::OnTrack,
             $gap <= self::AMBITIOUS_WITHIN => RaceAmbitionState::Ambitious,
             default => RaceAmbitionState::Unsupported,
         };

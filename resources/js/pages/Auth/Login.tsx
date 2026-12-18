@@ -9,7 +9,7 @@ import {
     ScanSearch,
     Trophy,
 } from 'lucide-react';
-import { Suspense, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import BrandMark from '@/components/BrandMark';
 import { Card } from '@/components/ui/card';
@@ -315,23 +315,20 @@ function WhyRow({ icon, label, desc }: Readonly<WhyItem>) {
 function CardTeaser() {
     return (
         <Card className="mb-6 flex items-center gap-3.5">
-            <Suspense
+            <RunCardMini
                 fallback={
                     <div
                         aria-hidden
                         className="skeleton h-[5.25rem] w-[4.875rem] flex-none rounded-sm"
                     />
                 }
-            >
-                <RunCardMini
-                    compact
-                    name="10K Sunrise"
-                    rarity="legendary"
-                    mood="blazing"
-                    polyline="~s{d@ofekSoRaMcPdMg@b^zFtV?bN{FtVf@b^bPdMnRaMlIqTdHqFfQcAfQcP?g[gQcPgQcAeHqFmIqT"
-                    className="shadow-e1"
-                />
-            </Suspense>
+                compact
+                name="10K Sunrise"
+                rarity="legendary"
+                mood="blazing"
+                polyline="~s{d@ofekSoRaMcPdMg@b^zFtV?bN{FtVf@b^bPdMnRaMlIqTdHqFfQcAfQcP?g[gQcPgQcAeHqFmIqT"
+                className="shadow-e1"
+            />
             <p className="text-xs leading-relaxed text-text-2">
                 <b className="text-foreground">a card for every run</b>, route,
                 pace and mood, collectible and occasionally rare. this is a real

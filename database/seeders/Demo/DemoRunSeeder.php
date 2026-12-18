@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Database\Seeders\Demo;
 
 use App\Enums\ExperienceLevel;
-use App\Enums\GoalType;
 use App\Enums\IngestState;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\PrCategory;
@@ -771,7 +770,6 @@ class DemoRunSeeder
             [
                 'experience_level' => ExperienceLevel::Experienced,
                 'sessions_per_week' => 5,
-                'goal_type' => GoalType::Race,
                 'run_days' => [1, 2, 3, 5, 6],
                 'long_run_day' => 6,
             ],

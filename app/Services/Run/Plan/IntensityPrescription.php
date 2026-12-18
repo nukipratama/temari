@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
 
@@ -15,12 +16,12 @@ final readonly class IntensityPrescription
         public int $hardMinutes,
         public ?PaceBand $paceBand,
         public ?int $paceSecPerKm,
-        public ?string $reason,
+        public ?PrescriptionReason $reason,
         public ?array $raceContext = null,
     ) {
     }
 
-    /** @return array{prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null} */
+    /** @return array{prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null} */
     public function toArray(): array
     {
         return [

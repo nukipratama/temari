@@ -9,6 +9,7 @@ use App\Enums\IntentVerdict;
 use App\Enums\PlanPhase;
 use App\Enums\PaceBand;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -1665,3 +1666,56 @@ it('dayPayload marks goal-pace work at an unsupported goal\'s stepping-stone pac
         ->and(PlanRenderer::goalPaceForNarration($session('on_track'), SessionType::Interval))->toBe(['goal_pace' => '10k'])
         ->and(PlanRenderer::goalPaceForNarration($session('unsupported'), SessionType::Easy))->toBe([]);
 });
+
+/**
+ * @param  array<string, mixed>  $attributes
+ * @param  array{session_type: SessionType, segments: list<SessionSegment>, core_km: float, note: string}|null  $clamp
+ * @return array<string, mixed>
+ */
+function explainedDay(array $attributes, ?array $clamp = null): array
+{
+    $session = PlannedSession::factory()->make(['date' => '2026-08-10', 'phase' => PlanPhase::Build, 'session_type' => SessionType::Easy, ...$attributes]);
+
+    return PlanRenderer::dayPayload($session, Carbon::parse('2026-08-10'), $clamp, [], null, 1, 20.0, 1.0, INF, RENDERER_PACES, PlannedSessionStatus::Planned);
+}
+
+const RENDERER_TEMPO = ['session_type' => SessionType::Tempo, 'prescribed_hard_minutes' => 12, 'prescribed_pace_band' => PaceBand::Threshold, 'prescribed_pace_sec_per_km' => 270];
+
+it('gives the reason\'s line while the session shown still bears it out', function (array $attributes, ?string $why): void {
+    expect(explainedDay($attributes)['prescription_why'])->toBe($why);
+})->with([
+    'work cut to fit' => [[...RENDERER_TEMPO, 'prescription_reason' => PrescriptionReason::DayDistance], 'a shorter set. your recent runs are too short for the full one.'],
+    'kept easy' => [['prescription_reason' => PrescriptionReason::UnmeasuredHardRun], "kept easy. a hard run this week couldn't be measured, so the plan leaves room for it."],
+    'a work reason on an easy day' => [['prescription_reason' => PrescriptionReason::Progressed], null],
+    'a kept-easy reason beside work' => [[...RENDERER_TEMPO, 'prescription_reason' => PrescriptionReason::HardDaySpacing], null],
+    'the budget row says it' => [['prescription_reason' => PrescriptionReason::BudgetSpent, 'prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 4, 'needed_minutes' => 20]], null],
+    'no reason' => [[], null],
+]);
+
+it('gives no reason for the dose on a day eased to something else', function (): void {
+    $segments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, 20.0, 1.0, INF, RENDERER_PACES);
+    $clamp = ['session_type' => SessionType::Easy, 'segments' => $segments, 'core_km' => 8.0, 'note' => 'Clamped for low readiness.'];
+
+    $payload = explainedDay([...RENDERER_TEMPO, 'prescription_reason' => PrescriptionReason::DayDistance], $clamp);
+
+    expect($payload['eased_from'])->not->toBeNull()
+        ->and($payload['prescription_why'])->toBeNull();
+});
+
+it('names the two-hard-day count on the day it made easy, and on no other', function (PrescriptionReason $reason, ?string $why): void {
+    expect(explainedDay(['prescription_reason' => $reason])['hard_day_why'])->toBe($why);
+})->with([
+    'session' => [PrescriptionReason::HardDaysFull, 'this week already has two hard days, so this one is easy.'],
+    'fast finish' => [PrescriptionReason::NoFastFinishHardDays, 'this week already has two hard days, so this one is easy.'],
+    'spacing' => [PrescriptionReason::HardDaySpacing, null],
+]);
+
+it('reads what the hard-minute budget took off a day', function (array $attributes, ?array $change): void {
+    expect(explainedDay(['prescription_budget' => ['cap_minutes' => 60, 'left_minutes' => 12, 'needed_minutes' => 20], ...$attributes])['budget_change'])->toBe($change);
+})->with([
+    'untouched' => [['prescription_budget' => null], null],
+    'trimmed' => [[...RENDERER_TEMPO, 'prescription_reason' => PrescriptionReason::EasyTimeReserve], ['label' => 'work', 'from' => '20 min', 'to' => '12 min', 'why' => "48 of this week's 60 hard min are spent or booked, which leaves 12 for this one."]],
+    'turned easy' => [['prescription_reason' => PrescriptionReason::BudgetSpent], ['label' => 'work', 'from' => '20 hard min', 'to' => 'easy', 'why' => "48 of this week's 60 hard min are spent or booked, so this one stays easy."]],
+    'fast finish dropped' => [['session_type' => SessionType::Long, 'prescription_reason' => PrescriptionReason::NoFastFinishBudget], ['label' => 'finish', 'from' => '20 min', 'to' => 'easy', 'why' => "48 of this week's 60 hard min are spent or booked. the 20-min fast finish doesn't fit."]],
+    'trimmed, then shown with no work' => [['prescription_reason' => PrescriptionReason::EasyTimeReserve], null],
+]);

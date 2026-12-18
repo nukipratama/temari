@@ -24,6 +24,7 @@ use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PlanInputsGatherer;
+use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Services\Run\Plan\RaceAmbitionAssessor;
@@ -109,6 +110,7 @@ it('looks trial evidence up at 5K for a half marathon goal while there is no sup
 
 it('aims a half marathon athlete with no quality slot at the supported 5K, and one with a slot at the supported 10K', function (int $sessions, int $distanceM): void {
     $user = gathererAthlete();
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-08-30 07:00:00', 'distance' => 12_000.0]);
     TrainingPreference::query()->create(['user_id' => $user->id, 'sessions_per_week' => $sessions]);
     RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 21_098, 'goal_time_sec' => 7_200]);
     seedConfirmedEffort($user, 5_000, 1_500, Carbon::today()->subWeeks(2));
@@ -120,6 +122,50 @@ it('aims a half marathon athlete with no quality slot at the supported 5K, and o
     'two runs, no quality slot' => [2, 5_000],
     'four runs' => [4, 10_000],
 ]);
+
+function halfAthleteWithLongestRun(float $longestKm): User
+{
+    $user = gathererAthlete();
+    TrainingPreference::query()->create(['user_id' => $user->id, 'sessions_per_week' => 4]);
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 21_098, 'goal_time_sec' => 7_200]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-08-30 07:00:00', 'distance' => $longestKm * 1000]);
+    seedConfirmedEffort($user, 5_000, 1_500, Carbon::parse('2026-08-24'));
+    seedConfirmedEffort($user, 10_000, 3_150, Carbon::parse('2026-08-27'));
+
+    return $user;
+}
+
+function supportedTimeAt(User $user, int $distanceM): int
+{
+    return (int) round((float) app(VdotEstimator::class)->raceTimeForVdot(nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()))['vdot'], $distanceM));
+}
+
+it('aims a half marathon athlete\'s trial at 5K, and looks its evidence up there, until the single-run cap holds a 10K', function (float $longestKm, int $distanceM, string $evidenceOn): void {
+    $user = halfAthleteWithLongestRun($longestKm);
+
+    $inputs = planInputsGatherer()->forUser($user, Carbon::today());
+
+    expect($inputs->timeTrialAimSec)->toBe(supportedTimeAt($user, $distanceM))
+        ->and($inputs->timeTrialEvidenceDates)->toBe([$evidenceOn]);
+})->with([
+    'longest run 9 km, cap 9.9 km' => [9.0, 5_000, '2026-08-24'],
+    'longest run 9.1 km, cap 10 km' => [9.1, 10_000, '2026-08-27'],
+]);
+
+it('re-aims a later week\'s trial at the 10K, with its evidence, once that week\'s single-run cap holds it', function (): void {
+    $user = halfAthleteWithLongestRun(8.0);
+    $season = app(SeasonService::class)->ensureCurrent($user, Carbon::today());
+    $known = planInputsGatherer()->forSeason($user, Carbon::today(), $season);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-09-10 07:00:00', 'distance' => 9_500.0]);
+    app()->forgetScopedInstances();
+
+    $later = planInputsGatherer()->atWeek($user, Carbon::parse('2026-09-14'), $season, $known);
+
+    expect($known->timeTrialAimSec)->toBe(supportedTimeAt($user, 5_000))
+        ->and($known->timeTrialEvidenceDates)->toBe(['2026-08-24'])
+        ->and($later->timeTrialAimSec)->toBe(supportedTimeAt($user, 10_000))
+        ->and($later->timeTrialEvidenceDates)->toBe(['2026-08-27']);
+});
 
 it('opens a season for an athlete who does not have one yet', function (): void {
     $user = gathererAthlete();
@@ -472,10 +518,10 @@ it('carries the trial aim, the season\'s fixed trials read as run or skipped, an
 
     expect($inputs->timeTrialAimSec)->toBe((int) round(nonNull(app(VdotEstimator::class)->raceTimeForVdot($estimate['vdot'], 5_000))))
         ->and($inputs->timeTrials)->toBe([
-            ['date' => '2026-08-18', 'retry' => false, 'baseline' => false, 'skipped' => true],
-            ['date' => '2026-08-25', 'retry' => true, 'baseline' => false, 'skipped' => false],
-            ['date' => '2026-09-01', 'retry' => false, 'baseline' => false, 'skipped' => true],
-            ['date' => '2026-09-10', 'retry' => false, 'baseline' => false, 'skipped' => false],
+            ['date' => '2026-08-18', 'retry' => false, 'baseline' => false, 'distance_m' => 5_000, 'skipped' => true],
+            ['date' => '2026-08-25', 'retry' => true, 'baseline' => false, 'distance_m' => 5_000, 'skipped' => false],
+            ['date' => '2026-09-01', 'retry' => false, 'baseline' => false, 'distance_m' => 5_000, 'skipped' => true],
+            ['date' => '2026-09-10', 'retry' => false, 'baseline' => false, 'distance_m' => 5_000, 'skipped' => false],
         ])
         ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-08-20', '2026-08-28']);
 });
@@ -597,6 +643,14 @@ it('counts the season\'s longest prescribed long run, sized as the plan sizes it
     expect(planInputsGatherer()->forUser($user, Carbon::today())->longestRunSoFarKm)
         ->toBe(SegmentGenerator::coreKmFor(SessionType::Long, 0, $baseline['long_run_km'], 1.2, $baseline['long_run_cap_km'], null, $baseline['long_run_progression_cap_km'], easyFloorKm: $baseline['easy_floor_km']))
         ->toBeGreaterThan(0.0);
+});
+
+it('counts a graded long run at the size it was graded at, not at the one today\'s higher cap allows', function (): void {
+    $user = gathererAthlete();
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-03', 'ends_at' => '2026-10-25']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-30', 'session_type' => SessionType::Long, 'volume_multiplier' => 1.2, 'prescribed_km' => 3.1]);
+
+    expect(planInputsGatherer()->forUser($user, Carbon::today())->longestRunSoFarKm)->toBe(3.1);
 });
 
 it('restores the dropped quality session only while this week holds the athlete\'s weekly-drop override', function (?PlanOverrideKind $kind, string $weekStart, bool $restored): void {

@@ -32,7 +32,7 @@ final class LapsTool extends ActivityTool
     {
         return "Laps as pressed/recorded by the watch, one row per lap and a lap isn't necessarily "
             .'1 km, plus the fastest and slowest lap. If the laps alternate fast-slow, rep_count '
-            .'(number of fast laps) and recovery_formatted (the length of each gap between them, as '
+            .'(number of fast reps, a rep split over several laps counting once) and recovery_formatted (the length of each gap between them, as '
             .'mm:ss -- the only form to quote) show up too, alongside recovery_sec (raw seconds, for '
             ."judging size, never for quoting); if they don't, the laps have no pattern. If it's not an interval "
             .'session but some laps are much shorter than the session\'s normal lap, pause_count and '
@@ -162,11 +162,11 @@ final class LapsTool extends ActivityTool
 
     /**
      * @param  array<int, float>  $paces
-     * @return list<int>
+     * @return list<list<int>>
      */
     private static function reps(array $paces): array
     {
-        return IntervalDetector::detect($paces);
+        return IntervalDetector::reps($paces);
     }
 
     /**
@@ -207,7 +207,7 @@ final class LapsTool extends ActivityTool
      * pressed in the gap.
      *
      * @param  list<array<string, mixed>>  $laps
-     * @param  list<int>  $reps
+     * @param  list<list<int>>  $reps
      * @return list<int>
      */
     private static function recoveries(array $laps, array $reps): array
@@ -216,7 +216,7 @@ final class LapsTool extends ActivityTool
         $counter = count($reps);
         for ($i = 1; $i < $counter; $i++) {
             $seconds = 0;
-            for ($position = $reps[$i - 1] + 1; $position < $reps[$i]; $position++) {
+            for ($position = end($reps[$i - 1]) + 1; $position < $reps[$i][0]; $position++) {
                 $elapsed = $laps[$position]['elapsed_sec'] ?? null;
                 $seconds += is_numeric($elapsed) ? (int) $elapsed : 0;
             }
