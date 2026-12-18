@@ -1504,6 +1504,7 @@ it('PostRunSpeechNarrator re-asks a caption with one sentence that breaks a rule
     'a noun phrase and an aside' => ['An easy hour, the second half quicker.', '"An easy hour, the second half quicker." is a fragment with no verb of its own'],
     'a verb only inside a relative clause' => ['A short run where the pace faded but the heart rate kept climbing.', '"A short run where the pace faded but the heart rate kept climbing." is a fragment with no verb of its own'],
     'an adjective ending in -ed' => ['A relaxed 5 km.', '"A relaxed 5 km." is a fragment with no verb of its own'],
+    'a verb form used as a noun' => ['A hit of pace at the very end.', '"A hit of pace at the very end." is a fragment with no verb of its own'],
 ]);
 
 it('PostRunSpeechNarrator re-asks a caption outside 3-4 sentences or over 80 words', function (string $caption, string $complaint): void {
@@ -1550,6 +1551,8 @@ it('PostRunSpeechNarrator keeps a caption of full sentences', function (string $
     'a verb after a relative clause' => ['The pace held where the road turned uphill.'.POST_RUN_CAPTION_TAIL],
     'a contraction' => ["The 5 km didn't ask for much. It's the kind of run that sets up a week. Nothing else stood out on the way round."],
     'six numbers' => ['The run went 5 km, then 5 km, 5 km, 5 km, 5 km and 5 km more.'.POST_RUN_CAPTION_TAIL],
+    'an irregular past verb' => ['This run set a new 5K best, and the reps hit the same pace every time.'.POST_RUN_CAPTION_TAIL],
+    'another irregular past verb' => ['The last km lost a few seconds on the hill.'.POST_RUN_CAPTION_TAIL],
 ]);
 
 /**

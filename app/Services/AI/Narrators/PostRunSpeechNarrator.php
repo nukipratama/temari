@@ -73,6 +73,8 @@ class PostRunSpeechNarrator
         'came', 'went', 'ran', 'held', 'kept', 'sat', 'stood', 'rose', 'fell', 'took', 'got', 'made',
         'gave', 'felt', 'began', 'led', 'built', 'brought', 'grew', 'slid', 'drew', 'became', 'meant',
         'paid', 'spent', 'crept', 'swept', 'broke', 'saw', 'told', 'said', 'stuck', 'rode',
+        'set', 'beat', 'hit', 'cut', 'lost', 'left', 'won', 'found', 'put', 'let', 'caught', 'fought', 'sank',
+        'sped', 'spun', 'flew', 'struck', 'sent', 'shook', 'knew', 'thought', 'wore', 'drove', 'blew', 'hung',
         'comes', 'goes', 'holds', 'sits', 'shows', 'tells', 'reads', 'stays', 'runs', 'says', 'keeps',
         'gives', 'makes', 'takes', 'means', 'looks', 'carries', 'belongs', 'lands', 'ends', 'starts',
     ];
@@ -565,12 +567,15 @@ class PostRunSpeechNarrator
         $words = preg_split('/[^\p{L}\'\x{2019}]+/u', $mainClause, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         foreach ($words as $i => $word) {
+            if (in_array($words[$i - 1] ?? '', self::DETERMINERS, true)) {
+                continue;
+            }
+
             if (in_array($word, self::FINITE_VERBS, true) || preg_match('/n[\'\x{2019}]t$/u', $word) === 1) {
                 return true;
             }
 
-            if (mb_strlen($word) > 4 && str_ends_with($word, 'ed') && ! in_array($word, self::NOT_VERBS, true)
-                && ! in_array($words[$i - 1] ?? '', self::DETERMINERS, true)) {
+            if (mb_strlen($word) > 4 && str_ends_with($word, 'ed') && ! in_array($word, self::NOT_VERBS, true)) {
                 return true;
             }
         }
