@@ -98,7 +98,7 @@ final class TimeTrialSchedule
 
         $aimTimeSec = $this->inputs->timeTrialAimSec;
         $week = $weekStart->toDateString();
-        $distanceM = TimeTrial::distanceFor($aimTimeSec === null || ! $this->inputs->hasQualitySlot() ? null : $this->inputs->raceDistanceM);
+        $distanceM = $this->inputs->timeTrialDistanceM();
         $due = array_last(array_filter($this->dueWeeks, static fn (string $dueWeek): bool => $dueWeek <= $week));
         if ($due !== null && ! $this->cycleHasTrial($due) && ! $this->hasEvidenceSince($due)) {
             $baseline = $this->opensWithBaseline && $due === $this->dueWeeks[0];

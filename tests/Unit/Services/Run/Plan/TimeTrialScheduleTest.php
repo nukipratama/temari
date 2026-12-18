@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
  * @param  list<array{date: string, retry: bool, skipped: bool}>  $trials
  * @param  list<string>  $evidence
  */
-function trialScheduleInputs(bool $race = true, array $trials = [], array $evidence = [], ?int $aim = 1_500, int $sessions = 4, bool $twoRunQuality = false, float $raceDistanceM = 10_000.0, string $raceDay = '2026-12-19'): PlanInputs
+function trialScheduleInputs(bool $race = true, array $trials = [], array $evidence = [], ?int $aim = 1_500, int $sessions = 4, bool $twoRunQuality = false, float $raceDistanceM = 10_000.0, string $raceDay = '2026-12-19', float $singleRunCapKm = INF): PlanInputs
 {
     return new PlanInputs(
         userId: 1,
@@ -32,6 +32,7 @@ function trialScheduleInputs(bool $race = true, array $trials = [], array $evide
         pinnedDates: [],
         settledDates: [],
         projectedRaceSeconds: null,
+        longRunProgressionCapKm: $singleRunCapKm,
         twoRunQualityEligible: $twoRunQuality,
         timeTrialAimSec: $aim,
         timeTrials: $trials,
@@ -233,6 +234,15 @@ it('runs a 5K for a half marathon goal when the week has no quality slot, aim or
 })->with([
     'two runs, no quality slot' => [2, 5_000],
     'four runs' => [4, 10_000],
+]);
+
+it('runs a 5K for a half marathon goal until the single-run cap holds a 10K', function (float $singleRunCapKm, int $distanceM): void {
+    $trial = new TimeTrialSchedule(trialScheduleInputs(raceDistanceM: 21_097.5, singleRunCapKm: $singleRunCapKm))->forWeek(Carbon::parse('2026-10-05'), PlanPhase::Build);
+
+    expect($trial?->distanceM)->toBe($distanceM);
+})->with([
+    'cap under 10 km' => [9.9, 5_000],
+    'cap at 10 km' => [10.0, 10_000],
 ]);
 
 it('offers a 5K with no aim without a supported time, whatever the race', function (): void {

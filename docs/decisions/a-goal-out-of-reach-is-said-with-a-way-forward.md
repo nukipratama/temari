@@ -17,6 +17,8 @@ code_refs:
   - tests/Unit/Services/Run/Plan/LongRunReachTest.php
 ---
 
+> **Partly superseded (2026-12-18) by [[a-10k-trial-waits-until-the-single-run-cap-holds-it]].** A low-volume runner's trial is now a 5K until a 10K fits under the single-run cap, so the 8 km gap measured here is much smaller.
+
 # A goal out of reach is said, with a way forward
 
 **Status:** Accepted (2026-12-18). Decisions #2682 and #2685, built in #2694. Partly supersedes rule 3 of [[a-stepping-stone-for-an-unsupported-goal]] (the card's wording), and takes the reachable distance from the forecast where [[only-the-long-run-reaches-for-the-race-distance]] named `LongRunBuildUp`.

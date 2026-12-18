@@ -8,6 +8,7 @@ use App\Enums\RaceChangeKind;
 use App\Enums\RaceIntent;
 use App\Enums\SessionType;
 use App\Models\ActivityDetail;
+use App\Models\PerformanceEvidence;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
@@ -17,6 +18,7 @@ use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanForecast;
 use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\SeasonService;
+use App\Services\Run\Plan\TimeTrial;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Support\Numeric;
 use Illuminate\Database\Events\QueryExecuted;
@@ -58,6 +60,28 @@ it('matches what the engine later asks of an athlete who follows the plan, week 
     'half' => [array_fill(0, 20, 32.0), 4, 21_097, '2027-01-03', 1_500, 15],
     'marathon' => [array_fill(0, 20, 45.0), 5, 42_195, '2027-01-17', 1_400, 17],
 ]);
+
+it('runs a low-volume half runner\'s trial at 5K until the single-run cap of its week holds a 10K, as forecast through the 10K', function (): void {
+    $user = forecastAthlete(array_fill(0, 20, 15.0), 3, 21_097, '2026-12-13', 1_850);
+    PerformanceEvidence::query()->where('user_id', $user->id)->update(['performed_on' => '2026-07-27']);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $forecast = forecastFor($user);
+
+    $asked = forecastFollowed($user, 12);
+
+    $trials = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get()
+        ->filter(static fn (PlannedSession $session): bool => TimeTrial::isTrial($session->prescription_race_context))
+        ->map(static function (PlannedSession $trial) use ($user): array {
+            $monday = $trial->date->copy()->startOfWeek(Carbon::MONDAY);
+            $longestM = Numeric::float(ActivityDetail::query()->forUser($user->id)->where('start_date_local', '>=', $monday->copy()->subDays(TrainingBaseline::RECENT_RUN_WINDOW_DAYS))->where('start_date_local', '<', $monday)->max('distance'));
+
+            return [(int) ($trial->prescription_race_context['distance_m'] ?? 0), TrainingBaseline::progressionCapKm($longestM / 1000) >= 10.0];
+        })->values()->all();
+
+    expect($trials)->toBe([[5_000, false], [10_000, true]]);
+    // The weeks after the 10K drift by up to 0.3 km whether or not the trial waits for the cap.
+    expectForecastHeld(array_slice($asked, 1, 7), array_slice($forecast, 0, 7));
+});
 
 it('matches through a season with no race, up to its last week', function (): void {
     $user = forecastAthlete(array_fill(0, 20, 10.0), 3, null, null, 1_917);
