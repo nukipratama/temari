@@ -1311,5 +1311,5 @@ it("queues the peak-week goal's sizing after it writes a plan, until the goal's 
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
     expect($queued)->toBe(1)
-        ->and(pushedJobs(FreezePeakWeekGoalJob::class)->pluck('userId')->all())->toBe([$user->id]);
+        ->and(pushedJobs(FreezePeakWeekGoalJob::class)->map(fn (FreezePeakWeekGoalJob $job): array => [$job->userId, $job->plannedOn])->all())->toBe([[$user->id, '2026-09-21']]);
 });

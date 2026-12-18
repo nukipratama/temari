@@ -510,7 +510,7 @@ final readonly class Periodizer
 
             $this->seasonService->recountPlannedGoals($user);
             if ($this->seasonService->awaitingPeakWeekTarget($user, $inputs->today) instanceof Season) {
-                FreezePeakWeekGoalJob::dispatch($user->id)->afterCommit();
+                FreezePeakWeekGoalJob::dispatch($user->id, $inputs->today->toDateString())->afterCommit();
             }
         });
     }

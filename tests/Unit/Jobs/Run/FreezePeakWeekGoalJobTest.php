@@ -76,7 +76,7 @@ it('keeps the target it was created with when the forecast changes later', funct
         forecastCloseWeek($user, $monday);
     }
     app(Periodizer::class)->regenerate($user, Carbon::today());
-    FreezePeakWeekGoalJob::dispatchSync($user->id);
+    FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
 
     expect(biggestWeekKm(forecastFor($user)))->toBeGreaterThan(biggestWeekKm($openingForecast) + 1.0)
         ->and(peakWeekGoal($user)->target)->toBe($opened->target)
@@ -93,7 +93,7 @@ it('resets a goal on its season-start figure exactly once, then holds it through
     app(Periodizer::class)->regenerate($user, Carbon::today());
     $reset = peakWeekGoal($user);
     forecastFollowed($user, 3);
-    FreezePeakWeekGoalJob::dispatchSync($user->id);
+    FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
 
     expect($reset->target)->toBe(round(biggestWeekKm($forecast), 1))
         ->and($reset->target)->toBeGreaterThan($seasonStartKm)
@@ -114,11 +114,11 @@ it('leaves a goal already reached on its season-start figure, so it never reopen
 });
 
 it('does nothing for an athlete who is gone', function (): void {
-    FreezePeakWeekGoalJob::dispatchSync(999_999);
+    FreezePeakWeekGoalJob::dispatchSync(999_999, '2026-09-21');
 
     expect(SeasonGoal::query()->count())->toBe(0);
 });
 
 it('is unique per athlete', function (): void {
-    expect(new FreezePeakWeekGoalJob(7)->uniqueId())->toBe('7');
+    expect(new FreezePeakWeekGoalJob(7, '2026-09-21')->uniqueId())->toBe('7');
 });
