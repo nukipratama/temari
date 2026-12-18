@@ -2,9 +2,12 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import AccountActions from './AccountActions';
+
+preloadIslands(nudgeDialog);
 
 beforeEach(() => {
     setMockPage({

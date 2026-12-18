@@ -3,10 +3,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { defined } from '@/test/defined';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 
 import TrainingPreferencesCard, {
     type TrainingPreferencesPayload,
 } from './TrainingPreferencesCard';
+
+preloadIslands(nudgeDialog);
 
 const EMPTY_PAYLOAD: TrainingPreferencesPayload = {
     experience_level: null,

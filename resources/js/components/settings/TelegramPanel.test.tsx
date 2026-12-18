@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { showToast } from '@/hooks/useToast';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 vi.mock('@/hooks/useToast', () => ({
@@ -11,6 +12,8 @@ vi.mock('@/hooks/useToast', () => ({
 }));
 
 import TelegramPanel from './TelegramPanel';
+
+preloadIslands(nudgeDialog);
 
 const connectedTelegram = {
     connected: true,

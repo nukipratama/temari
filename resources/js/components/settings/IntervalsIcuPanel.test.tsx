@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { showToast } from '@/hooks/useToast';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 vi.mock('@/hooks/useToast', () => ({ showToast: vi.fn() }));
@@ -11,6 +12,11 @@ import IntervalsIcuPanel, {
     INTERVALS_ICU_DEMO_BLOCKED,
     type IntervalsIcuPayload,
 } from './IntervalsIcuPanel';
+
+preloadIslands(
+    nudgeDialog,
+    () => import('@/components/settings/IntervalsIcuConnectForm'),
+);
 
 const notConnected: IntervalsIcuPayload = {
     connected: false,

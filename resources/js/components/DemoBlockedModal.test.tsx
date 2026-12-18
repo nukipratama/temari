@@ -2,7 +2,11 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
+
 import DemoBlockedModal from './DemoBlockedModal';
+
+preloadIslands(nudgeDialog);
 
 describe('DemoBlockedModal', () => {
     it('renders nothing when closed', () => {

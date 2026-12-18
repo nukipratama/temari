@@ -2,9 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import * as webPush from '@/lib/webPush';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { setMockPage } from '@/test/setup';
 
 import PushNotificationToggle from './PushNotificationToggle';
+
+preloadIslands(nudgeDialog);
 
 vi.mock('@/lib/webPush');
 

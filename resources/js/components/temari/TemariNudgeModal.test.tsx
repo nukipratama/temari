@@ -2,7 +2,11 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { Check } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
+
 import TemariNudgeModal from './TemariNudgeModal';
+
+preloadIslands(nudgeDialog);
 
 const props = {
     onClose: vi.fn(),
