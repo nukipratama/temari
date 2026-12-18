@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\File;
 it('sends nosniff on every statically served path', function (string $matcherName): void {
     $caddyfile = (string) File::get(base_path('docker/Caddyfile'));
 
-    expect(preg_match('/handle @'.preg_quote($matcherName, '/').' \{([^}]*)\}/', $caddyfile, $block))->toBe(1);
+    expect(preg_match('/handle @'.preg_quote($matcherName, '/').' \{\n(.*?)\n\t\}/s', $caddyfile, $block))->toBe(1);
 
     $body = $block[1] ?? throw new InvalidArgumentException("@{$matcherName} has no handle block.");
 
