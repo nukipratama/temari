@@ -193,7 +193,7 @@ final readonly class PlanInputsGatherer
             ...$this->fromHistory($user, $monday, $season, $this->baseline->forSeason($user, $monday, $season), $layout, $race, $known->paces, $known->raceRevisedAt),
         ]);
         $distanceM = $week->timeTrialDistanceM();
-        $reading = $known->timeTrialReadings[$distanceM] ?? ['aim_sec' => $known->timeTrialAimSec, 'evidence_dates' => $known->timeTrialEvidenceDates];
+        $reading = $known->timeTrialReadings[$distanceM];
         $trialsRun = array_filter($trials, static fn (array $trial): bool => ! $trial['skipped'] && ($trial['distance_m'] ?? $distanceM) === $distanceM);
 
         return $week->at([
