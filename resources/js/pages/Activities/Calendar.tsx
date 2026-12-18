@@ -1,6 +1,6 @@
 import { Deferred, Head, Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, Suspense, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import type { AnalysisPayload, WeeklySnapshotWithRecap } from '@/types/inertia';
 
@@ -17,7 +17,7 @@ import RecapCard from '@/components/history/RecapCard';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { consistencyOf } from '@/pages/Activities/calendarBars';
 
 import { useCalendar, type CalendarCell } from './useCalendar';
@@ -29,10 +29,10 @@ import { snapshotsByWeekEnding } from './weekBuckets';
  * it off Calendar's static import closure, loading it only once a multi-run
  * day is actually opened. EffortLegend rides the same chunk.
  */
-const DayRunsSheet = lazyIsland(
+const DayRunsSheet = tapIsland(
     () => import('@/components/history/DayRunsSheet'),
 );
-const EffortLegend = lazyIsland(
+const EffortLegend = tapIsland(
     () => import('@/components/history/EffortLegend'),
 );
 
@@ -90,9 +90,7 @@ export default function Calendar({
         todayMonth,
     });
     const [openDay, setOpenDay] = useState<CalendarCell | null>(null);
-    const [askedDayRuns, setAskedDayRuns] = useState(false);
     const [keyOpen, setKeyOpen] = useState(false);
-    const [askedKey, setAskedKey] = useState(false);
 
     const snapshotsByWeek = useMemo(
         () => snapshotsByWeekEnding(weeklySnapshots),
@@ -164,37 +162,27 @@ export default function Calendar({
                                 <CalendarGrid
                                     weeks={weeks}
                                     snapshotsByWeek={snapshotsByWeek}
-                                    onOpenKey={() => {
-                                        setAskedKey(true);
-                                        setKeyOpen(true);
-                                    }}
-                                    onOpenDay={(cell) => {
-                                        setAskedDayRuns(true);
-                                        setOpenDay(cell);
-                                    }}
+                                    onOpenKey={() => setKeyOpen(true)}
+                                    onOpenDay={setOpenDay}
                                 />
                             )}
                         </MonthDeferred>
                     </div>
                 </div>
 
-                {askedKey && (
-                    <Suspense fallback={null}>
-                        <EffortLegend
-                            open={keyOpen}
-                            onOpenChange={setKeyOpen}
-                        />
-                    </Suspense>
-                )}
+                <EffortLegend
+                    asked={keyOpen}
+                    onDownloadFailed={() => setKeyOpen(false)}
+                    open={keyOpen}
+                    onOpenChange={setKeyOpen}
+                />
 
-                {askedDayRuns && (
-                    <Suspense fallback={null}>
-                        <DayRunsSheet
-                            cell={openDay}
-                            onClose={() => setOpenDay(null)}
-                        />
-                    </Suspense>
-                )}
+                <DayRunsSheet
+                    asked={openDay !== null}
+                    onDownloadFailed={() => setOpenDay(null)}
+                    cell={openDay}
+                    onClose={() => setOpenDay(null)}
+                />
             </PageContainer>
         </>
     );

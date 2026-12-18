@@ -126,7 +126,7 @@ At the foot of the panel,
 sunken slab: the **route map** first, the run's conditions (temperature /
 humidity / wind / location) read underneath it. The map is the only heavyweight
 child: [RouteMap](../../resources/js/components/run/RouteMap.tsx) is
-`lazy()`-loaded and decodes `detail.summary_polyline`, so a treadmill run with
+loaded through `lazyIsland` and decodes `detail.summary_polyline`, so a treadmill run with
 no polyline simply omits it and the slab collapses to the conditions row (and
 renders nothing at all when the run has neither). The map starts behind a
 tap-to-activate overlay button — Leaflet's drag handler otherwise captures a

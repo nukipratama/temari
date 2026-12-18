@@ -1,13 +1,39 @@
 import type { ReactNode } from 'react';
 
-import { useToast } from '@/hooks/useToast';
+import PillButton from '@/components/ui/PillButton';
+import { type ToastAction, useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/cn';
 
-export function ToastMessage({ children }: Readonly<{ children: ReactNode }>) {
+const SURFACE =
+    'rounded-4xl border border-border bg-popover text-sm font-semibold text-popover-foreground shadow-e2 reveal';
+
+export function ToastMessage({
+    action,
+    children,
+}: Readonly<{ action?: ToastAction; children: ReactNode }>) {
+    if (action === undefined) {
+        return (
+            <p className={cn(SURFACE, 'px-4 py-2.5 text-center')}>{children}</p>
+        );
+    }
+
     return (
-        <p className="rounded-full border border-border bg-popover px-4 py-2.5 text-sm font-semibold text-popover-foreground shadow-e2 reveal">
-            {children}
-        </p>
+        <div
+            className={cn(
+                SURFACE,
+                'pointer-events-auto flex items-center gap-3 py-1.5 pr-1.5 pl-4',
+            )}
+        >
+            <p>{children}</p>
+            <PillButton
+                tone="sky"
+                size="sm"
+                className="min-h-11 flex-none"
+                onClick={action.onPress}
+            >
+                {action.label}
+            </PillButton>
+        </div>
     );
 }
 
@@ -31,7 +57,9 @@ export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
             )}
         >
             {toast !== null && (
-                <ToastMessage key={toast.id}>{toast.message}</ToastMessage>
+                <ToastMessage key={toast.id} action={toast.action}>
+                    {toast.message}
+                </ToastMessage>
             )}
         </div>
     );

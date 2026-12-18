@@ -1,11 +1,19 @@
 import { useSyncExternalStore } from 'react';
 
+export interface ToastAction {
+    label: string;
+    onPress: () => void;
+}
+
 export interface Toast {
     id: number;
     message: string;
+    action?: ToastAction;
 }
 
 export const TOAST_DISMISS_MS = 4000;
+/** Longer, so there is time to read the message and reach the button. */
+export const ACTION_TOAST_DISMISS_MS = 10_000;
 
 let current: Toast | null = null;
 let nextId = 0;
@@ -17,12 +25,25 @@ function publish(toast: Toast | null): void {
     listeners.forEach((listener) => listener());
 }
 
-/** Shows `message` in the shell's toast, replacing any toast still on screen. */
-export function showToast(message: string): void {
+/**
+ * Shows `message` in the shell's toast, replacing any toast still on screen.
+ * Returns a function that takes this toast down early.
+ */
+export function showToast(message: string, action?: ToastAction): () => void {
     clearTimeout(dismissTimer);
     nextId += 1;
-    publish({ id: nextId, message });
-    dismissTimer = setTimeout(() => publish(null), TOAST_DISMISS_MS);
+    const id = nextId;
+    publish({ id, message, action });
+    dismissTimer = setTimeout(
+        () => publish(null),
+        action ? ACTION_TOAST_DISMISS_MS : TOAST_DISMISS_MS,
+    );
+
+    return () => {
+        if (current?.id !== id) return;
+        clearTimeout(dismissTimer);
+        publish(null);
+    };
 }
 
 function subscribe(onChange: () => void): () => void {

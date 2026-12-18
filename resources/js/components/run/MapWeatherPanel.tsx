@@ -1,8 +1,8 @@
 import { Navigation, Wind } from 'lucide-react';
-import { Suspense } from 'react';
 
 import type { ActivityDetail } from '@/types/inertia';
 
+import DownloadNotice from '@/components/ui/DownloadNotice';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { lazyIsland } from '@/lib/lazyIsland';
@@ -43,16 +43,20 @@ export default function MapWeatherPanel({
             data-map-weather
         >
             {hasPolyline && (
-                <Suspense
+                <RouteMap
+                    missing={(state) => (
+                        <DownloadNotice
+                            what="the map"
+                            {...state}
+                            className="h-[17.5rem]"
+                        />
+                    )}
                     fallback={
                         <div className="skeleton h-[17.5rem]" aria-hidden />
                     }
-                >
-                    <RouteMap
-                        polyline={detail.summary_polyline ?? ''}
-                        distanceKm={formatKm(detail.distance)}
-                    />
-                </Suspense>
+                    polyline={detail.summary_polyline ?? ''}
+                    distanceKm={formatKm(detail.distance)}
+                />
             )}
             {hasConditions && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
@@ -94,7 +98,7 @@ export default function MapWeatherPanel({
                         </div>
                     )}
                     {temp != null && (
-                        <Suspense
+                        <WeatherRail
                             fallback={
                                 (feels != null || dew != null) && (
                                     <div
@@ -103,15 +107,12 @@ export default function MapWeatherPanel({
                                     />
                                 )
                             }
-                        >
-                            <WeatherRail
-                                avg={Math.round(temp)}
-                                feels={feels}
-                                dew={dew}
-                                peak={detail.weather_temp_max_c ?? null}
-                                className="w-full sm:order-last"
-                            />
-                        </Suspense>
+                            avg={Math.round(temp)}
+                            feels={feels}
+                            dew={dew}
+                            peak={detail.weather_temp_max_c ?? null}
+                            className="w-full sm:order-last"
+                        />
                     )}
                     {location != null && (
                         <div

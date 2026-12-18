@@ -1,14 +1,14 @@
 import { Flag } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type { FeedbackSubject } from '@/types/generated';
 
 import { Icon } from '@/components/ui/Icon';
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { cn } from '@/lib/cn';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 
-const FlagSheet = lazyIsland(() => import('./FlagSheet'));
+const FlagSheet = tapIsland(() => import('./FlagSheet'));
 
 const ICON_BUTTON_CLASS =
     'inline-flex size-11 flex-none items-center justify-center rounded-full';
@@ -43,7 +43,6 @@ export default function FlagWrong({
 }>) {
     const isDemo = useSharedProps().auth.user?.is_demo === true;
     const [open, setOpen] = useState(false);
-    const [asked, setAsked] = useState(false);
     const [sent, setSent] = useState(false);
 
     // The demo is a shared sandbox: the server refuses the write, so offering
@@ -61,10 +60,7 @@ export default function FlagWrong({
                     type="button"
                     aria-label={label}
                     title={label}
-                    onClick={() => {
-                        setAsked(true);
-                        setOpen(true);
-                    }}
+                    onClick={() => setOpen(true)}
                     className={cn(
                         box,
                         'focus-ring pressable text-text-3 transition-colors hover:text-foreground',
@@ -73,17 +69,15 @@ export default function FlagWrong({
                     <Icon icon={Flag} className="size-5" aria-hidden />
                 </button>
             )}
-            {asked && (
-                <Suspense fallback={null}>
-                    <FlagSheet
-                        subjectType={subjectType}
-                        subjectId={subjectId}
-                        open={open}
-                        onOpenChange={setOpen}
-                        onSent={() => setSent(true)}
-                    />
-                </Suspense>
-            )}
+            <FlagSheet
+                asked={open}
+                onDownloadFailed={() => setOpen(false)}
+                subjectType={subjectType}
+                subjectId={subjectId}
+                open={open}
+                onOpenChange={setOpen}
+                onSent={() => setSent(true)}
+            />
         </>
     );
 }

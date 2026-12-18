@@ -1,6 +1,5 @@
 import { Deferred, Head } from '@inertiajs/react';
 import { Footprints, Gauge, Route, Timer, Trophy } from 'lucide-react';
-import { Suspense } from 'react';
 
 import type { HeroStat } from '@/components/profile/ProfileHero';
 import type { ProgressionSeries } from '@/components/profile/ProgressionCard';
@@ -18,6 +17,7 @@ import PaceTargetsCard, {
 import ProfileHero from '@/components/profile/ProfileHero';
 import RaceCard from '@/components/profile/RaceCard';
 import SeasonCard from '@/components/profile/SeasonCard';
+import DownloadNotice from '@/components/ui/DownloadNotice';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
 import LaneStack from '@/components/ui/LaneStack';
@@ -210,11 +210,17 @@ export default function Profile({
                         {() =>
                             progressionByCategory &&
                             Object.keys(progressionByCategory).length > 0 ? (
-                                <Suspense fallback={<SkeletonChart />}>
-                                    <ProgressionCard
-                                        byCategory={progressionByCategory}
-                                    />
-                                </Suspense>
+                                <ProgressionCard
+                                    missing={(state) => (
+                                        <DownloadNotice
+                                            what="your journey chart"
+                                            {...state}
+                                            className="h-[180px]"
+                                        />
+                                    )}
+                                    fallback={<SkeletonChart />}
+                                    byCategory={progressionByCategory}
+                                />
                             ) : null
                         }
                     </Deferred>
