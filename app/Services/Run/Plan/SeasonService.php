@@ -90,7 +90,6 @@ final readonly class SeasonService
         private TrainingBaseline $baseline,
         private ResolveActiveRaceAction $activeRace,
         private ResolveSeasonAction $season,
-        private SeasonSummaryBuilder $seasonSummaryBuilder,
         private HydrationBacklog $hydrationBacklog,
         private SeasonRecordBuilder $records,
         private AnchorGrowth $growth,
@@ -149,7 +148,7 @@ final readonly class SeasonService
             }
             if ($race !== null) {
                 $this->syncEndsAtToRaceDate($current, $race);
-                $this->appendBlockGoals($current, $race, $user, $today);
+                $this->appendBlockGoals($current, $race, $today);
             }
 
             return $current;
@@ -584,7 +583,6 @@ final readonly class SeasonService
             $goals[] = self::consistencyGoal($season);
         } elseif (self::blockHasOpened($race, $today)) {
             $goals[] = self::raceMarginGoal();
-            $goals[] = $this->peakWeeklyKmGoal($season, $race, $user);
         }
 
         foreach ($goals as $goal) {
@@ -627,30 +625,20 @@ final readonly class SeasonService
     }
 
     /**
-     * The race-specific goals for a season opened before its block, added the
+     * The race-margin goal for a season opened before its block, added the
      * first time it is read on or after block open and stamped so later reads skip the database.
+     * The peak-week goal waits for the forecast, {@see self::freezePeakWeekGoal()}.
      */
-    private function appendBlockGoals(Season $season, RaceGoal $race, User $user, Carbon $today): void
+    private function appendBlockGoals(Season $season, RaceGoal $race, Carbon $today): void
     {
         if ($season->block_goals_appended_at !== null || ! self::blockHasOpened($race, $today)) {
             return;
         }
 
-        $existing = SeasonGoal::query()->where('season_id', $season->id)->pluck('metric')->all();
-
-        if (! in_array(self::RACE_MARGIN_METRIC, $existing, true)) {
-            SeasonGoal::query()->firstOrCreate(
-                ['season_id' => $season->id, 'metric' => self::RACE_MARGIN_METRIC],
-                self::raceMarginGoal(),
-            );
-        }
-
-        if (! in_array(self::PEAK_WEEKLY_KM_METRIC, $existing, true)) {
-            SeasonGoal::query()->firstOrCreate(
-                ['season_id' => $season->id, 'metric' => self::PEAK_WEEKLY_KM_METRIC],
-                $this->peakWeeklyKmGoal($season, $race, $user),
-            );
-        }
+        SeasonGoal::query()->firstOrCreate(
+            ['season_id' => $season->id, 'metric' => self::RACE_MARGIN_METRIC],
+            self::raceMarginGoal(),
+        );
 
         $season->update(['block_goals_appended_at' => Carbon::now()]);
     }
@@ -672,23 +660,67 @@ final readonly class SeasonService
     }
 
     /**
-     * @return array{title: string, metric: string, metric_key: null, target: float, unit: string}
+     * The current race season whose peak-week goal still waits for its target from the forecast:
+     * its block has opened and the goal is missing with a week still ahead to size it from, or it
+     * opened on the season-start figure and has not been frozen.
      */
-    private function peakWeeklyKmGoal(Season $season, RaceGoal $race, User $user): array
+    public function awaitingPeakWeekTarget(User $user, Carbon $today): ?Season
     {
-        $season->setRelation('raceGoal', $race);
-        $peakKm = 0.0;
-        foreach ($this->seasonSummaryBuilder->plannedWeeks($user, $season) as $week) {
-            if ($week['zone'] === PhaseSchedule::ZONE_BLOCK) {
-                $peakKm = max($peakKm, $week['planned_km']);
-            }
+        [$today, $race, $season] = $this->currentContext($user, $today);
+        if ($season === null || $race === null || ! $this->isCurrent($season, $race, $today) || ! self::blockHasOpened($race, $today)) {
+            return null;
         }
 
+        $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', self::PEAK_WEEKLY_KM_METRIC)->first();
+        if ($goal === null) {
+            return $today->copy()->startOfWeek(Carbon::MONDAY)->addWeek()->lte($season->ends_at) ? $season : null;
+        }
+
+        return $goal->target_frozen_at === null ? $season : null;
+    }
+
+    /**
+     * Sizes the season's peak-week goal once, from the biggest week of the forecast, and freezes it:
+     * the target never follows the forecast after this. A goal that opened on the season-start
+     * figure and is already reached keeps that figure.
+     *
+     * @param  array<string, float>  $kmByWeek  {@see PlanForecast::following()}
+     */
+    public function freezePeakWeekGoal(Season $season, array $kmByWeek): void
+    {
+        DB::transaction(function () use ($season, $kmByWeek): void {
+            $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', self::PEAK_WEEKLY_KM_METRIC)->lockForUpdate()->first();
+            if ($goal?->target_frozen_at !== null) {
+                return;
+            }
+
+            $targetKm = $kmByWeek === [] ? null : max(1.0, round(max($kmByWeek), 1));
+            if ($goal === null) {
+                if ($targetKm !== null) {
+                    SeasonGoal::query()->create([...self::peakWeeklyKmGoal($targetKm), 'season_id' => $season->id, 'target_frozen_at' => Carbon::now()]);
+                }
+
+                return;
+            }
+
+            $reached = SeasonGamificationContext::peakWeeklyKm($season->user_id, $season) >= $goal->target;
+            $goal->update([
+                ...($reached || $targetKm === null ? [] : ['target' => $targetKm]),
+                'target_frozen_at' => Carbon::now(),
+            ]);
+        });
+    }
+
+    /**
+     * @return array{title: string, metric: string, metric_key: null, target: float, unit: string}
+     */
+    private static function peakWeeklyKmGoal(float $targetKm): array
+    {
         return [
             'title' => 'Run your peak training week',
             'metric' => self::PEAK_WEEKLY_KM_METRIC,
             'metric_key' => null,
-            'target' => max(1.0, round($peakKm, 1)),
+            'target' => $targetKm,
             'unit' => 'km',
         ];
     }

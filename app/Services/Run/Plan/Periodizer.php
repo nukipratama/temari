@@ -14,9 +14,11 @@ use App\Enums\PlannedSessionStatus;
 use App\Enums\PrescriptionReason;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
+use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Models\Feedback;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
+use App\Models\Season;
 use App\Models\User;
 use Closure;
 use DateTimeImmutable;
@@ -507,6 +509,9 @@ final readonly class Periodizer
             );
 
             $this->seasonService->recountPlannedGoals($user);
+            if ($this->seasonService->awaitingPeakWeekTarget($user, $inputs->today) instanceof Season) {
+                FreezePeakWeekGoalJob::dispatch($user->id)->afterCommit();
+            }
         });
     }
 

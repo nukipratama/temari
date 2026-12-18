@@ -4,29 +4,19 @@ declare(strict_types=1);
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveSeasonAction;
-use App\Enums\ExperienceLevel;
-use App\Enums\IntentVerdict;
-use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceChangeKind;
 use App\Enums\RaceIntent;
 use App\Enums\SessionType;
-use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
 use App\Models\Season;
-use App\Models\TrainingPreference;
 use App\Models\User;
-use App\Models\WeeklySnapshot;
-use App\Services\Run\Plan\ComplianceScorer;
-use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanForecast;
-use App\Services\Run\Plan\PlanRenderer;
 use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\SeasonService;
-use App\Services\Run\Plan\TimeTrial;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Support\Numeric;
 use Illuminate\Database\Events\QueryExecuted;
@@ -40,116 +30,6 @@ beforeEach(fn () => Carbon::setTestNow('2026-09-21 08:00:00'));
 afterEach(fn () => Carbon::setTestNow());
 
 const FORECAST_RETURNING_WEEKS = [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 7.0, 8.0, 8.5, 9.0, 8.0];
-
-function forecastRun(User $user, Carbon $day, float $km, int $seconds): void
-{
-    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
-        'distance' => $km * 1000,
-        'moving_time' => $seconds,
-        'elapsed_time' => $seconds,
-        'start_date_local' => $day->copy()->setTime(7, 0),
-        'stream_summary' => ['easy_cap_bpm' => 150, 'over_easy_cap_sec' => 0],
-    ]);
-}
-
-function forecastSnapshot(User $user, Carbon $sunday, float $km, int $runs): void
-{
-    WeeklySnapshot::factory()->for($user)->create(['week_ending' => $sunday->toDateString(), 'distance_km' => $km, 'runs' => $km > 0.0 ? $runs : 0, 'form_status' => 'optimal']);
-}
-
-/** @param  list<float>  $weeksKm  each past week's distance, oldest first */
-function forecastAthlete(array $weeksKm, int $sessions, ?int $raceM, ?string $raceDate, int $fiveKSec = 1_500): User
-{
-    $user = User::factory()->create();
-    foreach (array_reverse($weeksKm) as $i => $km) {
-        $sunday = Carbon::today()->subDay()->subWeeks($i);
-        forecastSnapshot($user, $sunday, $km, $sessions);
-        if ($km > 0.0) {
-            forecastRun($user, $sunday, round($km * 0.4, 1), (int) ($km * 0.4 * 420));
-        }
-    }
-    seedConfirmedEffort($user, 5_000, $fiveKSec, Carbon::today()->subWeek());
-    TrainingPreference::query()->create(['user_id' => $user->id, 'experience_level' => ExperienceLevel::Experienced, 'sessions_per_week' => $sessions]);
-    if ($raceM !== null) {
-        RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => $raceM, 'goal_time_sec' => (int) round($fiveKSec * ($raceM / 5_000) ** 1.06)]);
-    }
-
-    return $user;
-}
-
-/** @return array<string, float> Y-m-d => what the plan asks of each day of the week, sized as of `$asOf` */
-function forecastAskedKm(User $user, Carbon $monday, Carbon $asOf): array
-{
-    app()->forgetScopedInstances();
-    $rows = PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()])->orderBy('date')->get();
-    $baseline = app(TrainingBaseline::class)->forUser($user, $asOf);
-
-    return PlanRenderer::plannedKmByDate($rows, $baseline['long_run_km'], $baseline['long_run_cap_km'], $baseline['self_scaled'], $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
-}
-
-/** Runs the days of a week in a date range at `$share` of what each asks for, grading each as its run lands. */
-function forecastRunDays(User $user, Carbon $from, Carbon $to, float $share = 1.0): void
-{
-    $monday = $from->copy()->startOfWeek(Carbon::MONDAY);
-    for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
-        Carbon::setTestNow($day->copy()->setTime(8, 0));
-        $row = PlannedSession::query()->where('user_id', $user->id)->where('date', $day->toDateString())->firstOrFail();
-        $km = round(EffectiveSession::of($row, forecastAskedKm($user, $monday, $day)[$day->toDateString()])->coreKm * $share, 2);
-        if ($km > 0.0 && ! $row->isExcused()) {
-            forecastRun($user, $day, $km, TimeTrial::of($row)->aimTimeSec ?? (int) ($km * 420));
-        }
-        app(ComplianceScorer::class)->creditIfEarned($user, $day, $day);
-        if (($row->prescribed_hard_minutes ?? 0) > 0) {
-            $row->refresh()->update(['intent_verdict' => IntentVerdict::Hit, 'intent_evidence' => ['quality_progression' => 'eligible']]);
-        }
-    }
-}
-
-function forecastCloseWeek(User $user, Carbon $monday): void
-{
-    $ranKm = (float) ActivityDetail::query()->forUser($user->id)->whereBetween('start_date_local', [$monday->copy()->startOfDay(), $monday->copy()->addDays(6)->endOfDay()])->sum('distance') / 1000;
-    forecastSnapshot($user, $monday->copy()->addDays(6), $ranKm, 3);
-    Carbon::setTestNow($monday->copy()->addWeek()->setTime(8, 0));
-    app()->forgetScopedInstances();
-    $unsettled = PlannedSession::query()->where('user_id', $user->id)->where('status', PlannedSessionStatus::Planned)->where('date', '<', Carbon::today()->toDateString())->orderBy('date')->get();
-    $verdicts = app(ComplianceScorer::class)->verdictsFor($user, $unsettled, Carbon::today());
-    foreach ($unsettled as $row) {
-        ComplianceScorer::applyVerdict($row, $verdicts[$row->date->toDateString()]);
-    }
-    app()->forgetScopedInstances();
-}
-
-/**
- * The forecast as the Plan page reads it, after settling the season.
- *
- * @return array<string, float>
- */
-function forecastFor(User $user): array
-{
-    app()->forgetScopedInstances();
-
-    return app(PlanForecast::class)->following($user, app(SeasonService::class)->ensureCurrent($user, Carbon::today()), Carbon::today())['km_by_week'] ?? [];
-}
-
-/**
- * Plans each remaining week on its Monday, runs it as written and returns what each Monday asked for.
- *
- * @return array<string, float>
- */
-function forecastFollowed(User $user, int $weeks): array
-{
-    $asked = [];
-    for ($i = 0; $i < $weeks; $i++) {
-        $monday = Carbon::today();
-        app()->forgetScopedInstances();
-        app(Periodizer::class)->regenerate($user, $monday);
-        $asked[$monday->toDateString()] = round(array_sum(forecastAskedKm($user, $monday, $monday)), 1);
-        forecastRunDays($user, $monday, $monday->copy()->addDays(6));
-        forecastCloseWeek($user, $monday);
-    }
-
-    return $asked;
-}
 
 /**
  * @param  array<string, float>  $asked

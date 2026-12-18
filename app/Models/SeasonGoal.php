@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Override;
 
 /**
@@ -23,10 +24,11 @@ use Override;
  * @property string $metric
  * @property string|null $metric_key
  * @property float $target
+ * @property Carbon|null $target_frozen_at set once from the forecast, {@see \App\Services\Run\Plan\SeasonService::freezePeakWeekGoal()}
  * @property string $unit
  * @property-read Season $season
  */
-#[Fillable(['season_id', 'title', 'metric', 'metric_key', 'target', 'unit'])]
+#[Fillable(['season_id', 'title', 'metric', 'metric_key', 'target', 'target_frozen_at', 'unit'])]
 class SeasonGoal extends Model
 {
     /** @use HasFactory<SeasonGoalFactory> */
@@ -47,6 +49,7 @@ class SeasonGoal extends Model
         return [
             'season_id' => 'integer',
             'target' => 'float',
+            'target_frozen_at' => 'datetime',
         ];
     }
 }

@@ -106,7 +106,7 @@ final readonly class SeasonGamificationContext
         );
     }
 
-    private static function peakWeeklyKm(int $userId, Season $season): float
+    public static function peakWeeklyKm(int $userId, Season $season): float
     {
         $peak = WeeklySnapshot::query()
             ->where('user_id', $userId)

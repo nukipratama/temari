@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Support\Numeric;
 use App\Services\Run\Plan\SeasonService;
-use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Services\Run\Plan\PhaseSchedule;
 use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\TrainingBaseline;
@@ -153,7 +152,6 @@ it('retargets the season in place, rather than opening a duplicate row, when the
             'season_longest_long_run_km',
             'season_rest_honored',
             'season_race_goal_met',
-            'season_peak_weekly_km',
         ]);
 });
 
@@ -339,7 +337,7 @@ it('brings the floor down to the new anchor when the athlete\'s volume collapses
     expect(seasonServiceUnderTest()->ensureCurrent($user, Carbon::today())->volume_floor_km)->toBe(10.0);
 });
 
-it('appends the block goals once the block opens, and only once, even for a second caller still holding the pre-append season', function (): void {
+it('appends the race-margin goal once the block opens, and only once, even for a second caller still holding the pre-append season, leaving the peak-week goal to the forecast', function (): void {
     $user = User::factory()->create();
     seasonServiceWeeks($user, 30.0);
     RaceGoal::factory()->for($user)->create(['race_date' => '2027-03-08', 'distance_m' => 10_000]);
@@ -357,7 +355,7 @@ it('appends the block goals once the block opens, and only once, even for a seco
     $callerA->ensureCurrent($user, Carbon::today());
 
     $appended = SeasonGoal::query()->where('season_id', $season->id)->pluck('metric');
-    expect($appended)->toHaveCount(6)
+    expect($appended)->toHaveCount(5)
         ->and($appended->duplicates())->toBeEmpty();
 
     $goalQueries = 0;
@@ -369,15 +367,8 @@ it('appends the block goals once the block opens, and only once, even for a seco
         ->and($season->refresh()->block_goals_appended_at)->not->toBeNull();
 
     $metrics = SeasonGoal::query()->where('season_id', $season->id)->pluck('metric');
-    $peakWeekKm = collect(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season->refresh()))
-        ->where('zone', 'block')
-        ->max('planned_km');
-
-    expect($metrics)->toHaveCount(6)
-        ->and($metrics->duplicates())->toBeEmpty()
-        ->and($metrics)->toContain('season_race_goal_met', 'season_peak_weekly_km')
-        ->and(SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_peak_weekly_km')->value('target'))
-        ->toBe(round(Numeric::float($peakWeekKm), 1));
+    expect($metrics)->toContain('season_race_goal_met')
+        ->and($metrics)->not->toContain('season_peak_weekly_km');
 });
 
 it('serves the under-ready line once, counting the block rows through race week', function (int $daysOut, int $distanceM, string $line): void {
@@ -978,3 +969,67 @@ it('carries a ramp across a self-scaled rollover without re-arming it or falling
         ->and($next->refresh()->return_step)->toBe(1)
         ->and($next->anchor_weekly_volume_km)->toBe(22.5);
 });
+
+it('waits for a peak-week target only in a race season whose block has opened, with a week ahead to size a new goal from', function (?string $raceDate, ?string $frozenAt, bool $hasGoal, bool $awaits): void {
+    $user = User::factory()->create();
+    if ($raceDate !== null) {
+        RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => 10_000]);
+    }
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+    if ($hasGoal) {
+        SeasonGoal::factory()->for($season)->create(['metric' => 'season_peak_weekly_km', 'target' => 20.0, 'target_frozen_at' => $frozenAt]);
+    }
+
+    expect(seasonServiceUnderTest()->awaitingPeakWeekTarget($user, Carbon::today())?->id)->toBe($awaits ? $season->id : null);
+})->with([
+    'block open, no goal yet' => ['2026-10-18', null, false, true],
+    'block open, goal on the season-start figure' => ['2026-10-18', null, true, true],
+    'block open, goal frozen' => ['2026-10-18', '2026-08-03 08:00:00', true, false],
+    'race this week, no week ahead for a new goal' => ['2026-08-15', null, false, false],
+    'race this week, goal on the season-start figure' => ['2026-08-15', null, true, true],
+    'block not open yet' => ['2027-03-08', null, false, false],
+    'no race' => [null, null, false, false],
+]);
+
+it('creates the peak-week goal from the biggest week ahead and freezes it, never moving a frozen target', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-10-18', 'distance_m' => 10_000]);
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, ['2026-08-17' => 18.04, '2026-08-24' => 19.76, '2026-08-31' => 12.0]);
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, ['2026-08-17' => 30.0]);
+
+    $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_peak_weekly_km')->sole();
+    expect($goal->target)->toBe(19.8)
+        ->and($goal->title)->toBe('Run your peak training week')
+        ->and($goal->unit)->toBe('km')
+        ->and($goal->target_frozen_at?->toDateTimeString())->toBe('2026-08-10 08:00:00');
+});
+
+it('creates no peak-week goal when no week is left ahead', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-08-15', 'distance_m' => 10_000]);
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, []);
+
+    expect(SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_peak_weekly_km')->exists())->toBeFalse();
+});
+
+it('resets a goal still on its season-start figure once, but keeps the figure of one already reached', function (float $bestWeekKm, array $kmByWeek, float $target): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-10-18', 'distance_m' => 10_000]);
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+    $goal = SeasonGoal::factory()->for($season)->create(['metric' => 'season_peak_weekly_km', 'target' => 12.2, 'target_frozen_at' => null]);
+    WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-08-16', 'distance_km' => $bestWeekKm]);
+
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, $kmByWeek);
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, ['2026-08-17' => 40.0]);
+
+    expect($goal->refresh()->target)->toBe($target)
+        ->and($goal->target_frozen_at)->not->toBeNull();
+})->with([
+    'not reached: the forecast' => [11.0, ['2026-08-17' => 18.6], 18.6],
+    'reached: kept' => [12.2, ['2026-08-17' => 18.6], 12.2],
+    'not reached, no week ahead: kept' => [11.0, [], 12.2],
+]);

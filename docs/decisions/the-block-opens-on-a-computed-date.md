@@ -18,6 +18,8 @@ code_refs:
   - resources/js/components/plan/SeasonHeaderCard.tsx
 ---
 
+> **Partly superseded (2026-12-18) by [[the-peak-week-goal-is-sized-by-the-forecast]].** `season_peak_weekly_km` is no longer appended at block open or sized from the season's start; a queued job sizes it from the forecast once.
+
 > **Partly superseded (2026-09-18) by [[a-race-block-never-prescribes-below-habit]].** `season_longest_long_run_km` is now the longest long run the season's own arc prescribes. The readiness distances moved into `TrainingBaseline` as a floor the plan climbs to. The block and its zones stand as written.
 
 > **Partly superseded (2026-10-02) by [[a-goalless-season-counts-consistent-weeks]].** A goal-less season's fifth goal is no longer CTL growth but a consistency goal. The rest of this decision stands.
