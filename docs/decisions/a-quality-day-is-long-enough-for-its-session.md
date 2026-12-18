@@ -13,6 +13,8 @@ code_refs:
   - tests/Feature/Plan/RecoveryWeekAndQualityDayPlanTest.php
 ---
 
+> **Partly superseded (2026-12-18) by [[the-peak-week-goal-is-sized-by-the-forecast]].** The peak-week goal's target now counts a lengthened quality day, through the forecast.
+
 > **Partly superseded (2026-12-17) by [[the-weeks-ahead-are-a-forecast-of-following-the-plan]].** Plan's future weeks now count a lengthened quality day. The season goals' targets still don't.
 
 # A quality day is long enough for its session

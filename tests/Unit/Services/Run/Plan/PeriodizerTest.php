@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Enums\AdaptationReason;
+use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Enums\FallOffTilt;
 use App\Enums\PaceBand;
 use App\Enums\PlanOverrideKind;
@@ -45,6 +46,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -1295,4 +1297,19 @@ it('does not take a standing week with only pinned days left for one it just wro
     periodizer()->regenerateIfChanged($user, Carbon::today());
 
     Notification::assertNothingSent();
+});
+
+it("queues the peak-week goal's sizing after it writes a plan, until the goal's target is frozen", function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-12-13', 1_917);
+    Queue::fake([FreezePeakWeekGoalJob::class]);
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $queued = pushedJobs(FreezePeakWeekGoalJob::class)->count();
+    SeasonGoal::factory()->for(Season::query()->where('user_id', $user->id)->sole())->create(['metric' => 'season_peak_weekly_km', 'target' => 18.0, 'target_frozen_at' => Carbon::now()]);
+    app()->forgetScopedInstances();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($queued)->toBe(1)
+        ->and(pushedJobs(FreezePeakWeekGoalJob::class)->map(fn (FreezePeakWeekGoalJob $job): array => [$job->userId, $job->plannedOn])->all())->toBe([[$user->id, '2026-09-21']]);
 });

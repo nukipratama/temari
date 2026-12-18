@@ -14,6 +14,8 @@ code_refs:
   - tests/Unit/Services/Run/Plan/PlanForecastTest.php
 ---
 
+> **Partly superseded (2026-12-18) by [[the-peak-week-goal-is-sized-by-the-forecast]].** The peak-week season goal now takes its target from this forecast, once; the other season goals and the Profile season card keep their own figures.
+
 # The weeks ahead are a forecast of following the plan
 
 **Status:** Accepted (2026-12-17). Decision #2685, built in #2692.
