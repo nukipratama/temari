@@ -51,10 +51,11 @@ final readonly class TimeTrial
     ) {
     }
 
-    /** 10K for a half marathon or longer goal, 5K for anything shorter and for a season with no race. */
-    public static function distanceFor(?float $raceDistanceM): int
+    /** 10K for a half marathon or longer goal once the single-run cap holds it, 5K for anything shorter, a season with no race, or a cap under 10 km. */
+    public static function distanceFor(?float $raceDistanceM, float $singleRunCapKm): int
     {
         return $raceDistanceM !== null && in_array(GoalPaceWork::kindFor($raceDistanceM), [GoalPaceWork::KIND_HALF, GoalPaceWork::KIND_MARATHON], true)
+            && self::LONG_DISTANCE_M / 1000 <= $singleRunCapKm
             ? self::LONG_DISTANCE_M
             : self::SHORT_DISTANCE_M;
     }
