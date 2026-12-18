@@ -3,30 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { printFacts } from '@/lib/card/facts';
 import { HORIZON, INK_ON_SKY, SKY_DEEP } from '@/lib/card/palette';
 import { layoutColumns, renderSplits } from '@/lib/card/styles/splits';
-import {
-    ALL_FACTS,
-    CARD_ASPECTS,
-    CARD_WIDTH,
-    cardHeight,
-    DEFAULT_FACTS,
-    type CardAspect,
-    type CardFactsPayload,
-} from '@/lib/card/types';
+import { ALL_FACTS, CARD_WIDTH, type CardFactsPayload } from '@/lib/card/types';
 import { SPLIT_RUNS, splitFacts } from '@/test/splitRuns';
 
 const RUNS = Object.keys(SPLIT_RUNS) as Array<keyof typeof SPLIT_RUNS>;
-const LINE = 'Six clean 800s, and the last one was the quickest.';
+const INTERVALS = { type: 'intervals' as const, blocks: null };
 
 function render(
     run: keyof typeof SPLIT_RUNS,
-    aspect: CardAspect = 'story',
     overrides: Partial<CardFactsPayload> = {},
-    options = ALL_FACTS,
 ): string {
     return renderSplits(
-        printFacts(splitFacts(run, overrides), options),
-        aspect,
-    );
+        printFacts(
+            splitFacts(run, {
+                workout: SPLIT_RUNS[run].mode === 'reps' ? INTERVALS : null,
+                ...overrides,
+            }),
+            ALL_FACTS,
+        ),
+    ).svg;
 }
 
 function texts(
@@ -54,19 +49,24 @@ function rects(
 }
 
 describe('splits card', () => {
-    it('draws every picked run at both aspects on the sky ground, with no empty caption', () => {
+    it('draws every picked run full bleed on the sky ground, as tall as its chart and list, with no empty caption', () => {
         for (const run of RUNS) {
-            for (const aspect of CARD_ASPECTS) {
-                const svg = render(run, aspect);
+            const svg = render(run);
+            const height = Number(/ height="(\d+)"/.exec(svg)?.[1]);
 
-                expect(svg, `${run}/${aspect}`).toContain(
-                    `width="${CARD_WIDTH}" height="${cardHeight(aspect)}"`,
-                );
-                expect(rects(svg)[0]?.fill, `${run}/${aspect}`).toBe(SKY_DEEP);
-                expect(svg, `${run}/${aspect}`).not.toContain('></text>');
-                expect(svg, `${run}/${aspect}`).toContain('>temari<');
-            }
+            expect(svg, run).toContain(
+                `width="${CARD_WIDTH}" height="${height}" viewBox="0 0 ${CARD_WIDTH} ${height}"`,
+            );
+            expect(rects(svg)[0], run).toMatchObject({
+                fill: SKY_DEEP,
+                height,
+            });
+            expect(svg, run).not.toContain('></text>');
+            expect(svg, run).toContain('>temari<');
         }
+        const height = (svg: string) =>
+            Number(/ height="(\d+)"/.exec(svg)?.[1]);
+        expect(height(render('four'))).toBeGreaterThan(height(render('eight')));
     });
 
     it('sets each km pace on its bar, the fastest in lime and the partial km turned up beside its short bar', () => {
@@ -126,7 +126,7 @@ describe('splits card', () => {
         const labels = texts(svg);
         const bars = rects(svg).slice(1);
 
-        expect(labels[0]?.value).toBe('WORKOUT · 6 × 800 M');
+        expect(labels[0]?.value).toBe('INTERVALS · 6 × 800 m');
         expect(labels.map((label) => label.value)).toEqual(
             expect.arrayContaining([
                 '2.0 km · 5:55/km',
@@ -172,19 +172,16 @@ describe('splits card', () => {
         );
     });
 
-    it('sets the one-liner when its chip is on, and leaves room for nothing when it is off', () => {
-        const on = render('eight', 'story', { flavor: LINE });
-        const off = render('eight', 'story', { flavor: LINE }, DEFAULT_FACTS);
+    it('prints no caption, even when the run has one', () => {
+        const svg = render('eight', { flavor: 'Six clean 800s.' });
 
-        expect(on).toContain('font-family="Fraunces"');
-        expect(on).toMatch(/>Six clean 800s,/);
-        expect(off).not.toMatch(/>Six clean/);
-        expect(render('eight', 'feed', { flavor: LINE })).toMatch(/>Six clean/);
+        expect(svg).not.toContain('Fraunces" font-size="42');
+        expect(svg).not.toMatch(/>Six clean/);
     });
 
     it('keeps the time in the stat row on a race, never a second distance under the distance hero', () => {
         const labels = texts(
-            render('long', 'story', { form: 'race', kind: 'RACE' }),
+            render('long', { form: 'race', kind: 'RACE' }),
         ).map((label) => label.value);
 
         expect(labels).toContain('TIME');
@@ -192,7 +189,7 @@ describe('splits card', () => {
     });
 
     it('makes a PR finish time the hero, tagged new best by the heading, the distance in the stat row', () => {
-        const svg = render('easy', 'story', {
+        const svg = render('easy', {
             form: 'pr',
             kind: 'PERSONAL RECORD',
             time: '39:29',
@@ -215,7 +212,7 @@ describe('splits card', () => {
     });
 
     it('heads a race with its name and lays its average pace across the bars as a dashed line', () => {
-        const svg = render('long', 'story', {
+        const svg = render('long', {
             form: 'race',
             kind: 'RACE',
             race_name: 'JAKARTA HALF MARATHON',
@@ -234,22 +231,28 @@ describe('splits card', () => {
     });
 
     it('heads a timed session by its minutes and a mixed-time one by its kind alone', () => {
-        expect(texts(render('timed'))[0]?.value).toBe('WORKOUT · 4 × 4 MIN');
-        expect(texts(render('timePyramid'))[0]?.value).toBe('WORKOUT');
+        expect(texts(render('timed'))[0]?.value).toBe('INTERVALS · 4 × 4 min');
+        expect(texts(render('timePyramid'))[0]?.value).toBe('INTERVALS');
         expect(texts(render('timed')).map((label) => label.value)).toContain(
             '4 min · 3:52/km',
         );
     });
 
-    it('keeps a race in reps mode headed as a workout', () => {
+    it('heads a race by its name even when its laps show reps', () => {
         expect(
             texts(
-                render('eight', 'story', {
+                render('eight', {
                     form: 'race',
                     race_name: 'TRACK MEET',
                 }),
             )[0]?.value,
-        ).toBe('WORKOUT · 6 × 800 M');
+        ).toBe('TRACK MEET');
+    });
+
+    it('heads a run that was no workout by its kind, whatever its splits', () => {
+        expect(texts(render('eight', { workout: null }))[0]?.value).toBe(
+            'EASY RUN',
+        );
     });
 
     it('draws only the frame and the run facts when there are no splits', () => {
@@ -261,8 +264,7 @@ describe('splits card', () => {
                 }),
                 ALL_FACTS,
             ),
-            'story',
-        );
+        ).svg;
 
         expect(rects(svg)).toHaveLength(1);
         expect(svg).toContain('>temari<');

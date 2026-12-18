@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Print } from '@/lib/card/print';
 import type {
-    CardAspect,
     CardFactsPayload,
     CardOptions,
     CardStyle,
@@ -49,9 +48,9 @@ function evictOldest(
 }
 
 /**
- * Draws every print of the current kind for the current aspect or ink and fact
+ * Draws every print of the current kind for the current ink and fact
  * toggles, current style first so the hero lands before its neighbours, and
- * memoises every result by `{kind, style, aspect or ink, facts}` — switching
+ * memoises every result by `{kind, style, ink, facts}` — switching
  * back to a tuple already drawn is a map lookup, not a redraw. The memo is
  * bounded to {@link MAX_MEMO} prints; the oldest beyond it are revoked, never
  * the tuple on screen or a style's last print.
@@ -61,7 +60,6 @@ export function useCardPrints(
     options: CardOptions,
     kind: PrintKind,
     style: PrintStyle,
-    aspect: CardAspect,
     ink: StickerInk,
 ): { states: States; retry: () => void } {
     const [results, setResults] = useState<Partial<Record<PrintStyle, Result>>>(
@@ -89,7 +87,7 @@ export function useCardPrints(
         if (facts === null) return;
 
         let live = true;
-        const targets = printTargets(facts, kind, aspect, ink);
+        const targets = printTargets(facts, kind, ink);
         currentRef.current = new Set(
             targets.map((target) => printKey(target, options)),
         );
@@ -150,14 +148,12 @@ export function useCardPrints(
         return () => {
             live = false;
         };
-    }, [facts, options, kind, aspect, ink, style, attempt]);
+    }, [facts, options, kind, ink, style, attempt]);
 
     const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
     const states: States = {};
-    for (const target of facts === null
-        ? []
-        : printTargets(facts, kind, aspect, ink)) {
+    for (const target of facts === null ? [] : printTargets(facts, kind, ink)) {
         const each = target.style;
         const key = printKey(target, options);
         const result = results[each];

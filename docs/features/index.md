@@ -31,7 +31,7 @@ _Pages_
 
 _Collection_
 - [[cards-collection]] — the Card's reveal + full view (rarities, badges, special moves); browsing/filtering by rarity is inline on [[run-history]]
-- [[share-card]] — the run's share image: one browser renderer, three print styles, five run forms, two aspects
+- [[share-card]] — the run's share image: one browser renderer, four card styles and six stickers, five run forms, one layout cut to the card
 - [[records]] — PRs, progression chart
 
 _Systems_

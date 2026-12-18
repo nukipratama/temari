@@ -1,7 +1,7 @@
 import type { PrintFacts } from '@/lib/card/facts';
 import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 
-import { STICKER_INK_HEX } from '@/lib/card/palette';
+import { SANS, STICKER_INK_HEX } from '@/lib/card/palette';
 import {
     isQuiet,
     printedRows,
@@ -24,7 +24,6 @@ import {
     num,
     path,
     text,
-    VOICE,
     wrap,
     type Font,
 } from '@/lib/card/svg';
@@ -142,18 +141,46 @@ function traceMark(f: PrintFacts, ink: string): string {
 }
 
 const LINE_MEASURE = 900;
-const LINE_ROWS = 6;
+const LINE_ROWS = 8;
+const LINE_FONT: Font = { family: SANS, weight: 600 };
+const LINE_LEADING = 1.3;
 const CAP_HEIGHT = 0.7;
 const MARK_GAP = 0.3;
 const MARK_DRAWN = 0.86;
 const MARK_INSET = 0.07;
+
+/** One row set across `width`, its words spread to both edges. */
+function justified(
+    row: string,
+    x: number,
+    y: number,
+    width: number,
+    size: number,
+    ink: string,
+): string {
+    const words = row.split(' ');
+    const widths = words.map((word) => measure(word, size, LINE_FONT));
+    const gap =
+        (width - widths.reduce((sum, each) => sum + each, 0)) /
+        (words.length - 1);
+    let cx = x;
+
+    return words
+        .map((word, i) => {
+            const svg = text(word, cx, y, size, ink, LINE_FONT);
+            cx += (widths[i] ?? 0) + gap;
+
+            return svg;
+        })
+        .join('');
+}
 
 function line(f: PrintFacts, ink: string): string {
     if (f.flavor === null) return '';
     const caption = f.flavor;
     const indent = (size: number) => size * (CAP_HEIGHT + MARK_GAP);
     const rowsAt = (size: number) =>
-        wrap(caption, size, LINE_MEASURE - indent(size), VOICE);
+        wrap(caption, size, LINE_MEASURE - indent(size), LINE_FONT);
 
     let size = 64;
     while (size > 12 && rowsAt(size).length > LINE_ROWS) {
@@ -164,6 +191,9 @@ function line(f: PrintFacts, ink: string): string {
     const baseline = 100 + size * 0.8;
     const capHeight = size * CAP_HEIGHT;
     const markSize = capHeight / MARK_DRAWN;
+    const x = left + indent(size);
+    const width = LINE_MEASURE - indent(size);
+    const rows = rowsAt(size);
 
     return (
         mark(
@@ -172,17 +202,14 @@ function line(f: PrintFacts, ink: string): string {
             markSize,
             ink,
         ) +
-        rowsAt(size)
-            .map((row, i) =>
-                text(
-                    row,
-                    left + indent(size),
-                    baseline + i * size * 1.18,
-                    size,
-                    ink,
-                    VOICE,
-                ),
-            )
+        rows
+            .map((row, i) => {
+                const y = baseline + i * size * LINE_LEADING;
+
+                return i === rows.length - 1 || !row.includes(' ')
+                    ? text(row, x, y, size, ink, LINE_FONT)
+                    : justified(row, x, y, width, size, ink);
+            })
             .join('')
     );
 }

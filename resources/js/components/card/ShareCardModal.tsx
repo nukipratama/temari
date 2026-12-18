@@ -6,7 +6,6 @@ import {
     Download,
     Heart,
     Mountain,
-    Quote,
     Share,
     X,
 } from 'lucide-react';
@@ -25,14 +24,12 @@ import { hasFact } from '@/lib/card/facts';
 import { STICKER_INK_HEX } from '@/lib/card/palette';
 import { printsFact, printTargets, type Print } from '@/lib/card/print';
 import {
-    CARD_ASPECTS,
+    ALL_FACTS,
     PRINT_KINDS,
     STICKER_INKS,
-    type CardAspect,
     type CardFactsPayload,
     type CardOptions,
     type CardStyle,
-    DEFAULT_FACTS,
     type PrintKind,
     type PrintTarget,
     type StickerInk,
@@ -48,7 +45,7 @@ export interface ShareCardTarget {
     facts: CardFactsPayload | null;
     /** Run detail page URL, the fallback when native file sharing isn't available. */
     shareUrl: string;
-    /** Temari's card line. It rides along as the share sheet's text; the one-liner chip prints it on the card. */
+    /** Temari's share caption. It rides along as the share sheet's text; the one-liner sticker prints it. */
     quote: string | null;
 }
 
@@ -79,13 +76,6 @@ function checker(base: string, square: string): React.CSSProperties {
     };
 }
 
-/** The story-app scrim and its label, both fixed dark: see the overlay below. */
-const SAFE_BAND = {
-    background: 'rgba(11,16,23,0.46)',
-    borderColor: 'rgba(241,245,248,0.55)',
-};
-const SAFE_LABEL = { color: 'rgba(241,245,248,0.82)' };
-
 const FACT_CHIPS: Array<{
     key: keyof CardOptions;
     label: string;
@@ -95,13 +85,12 @@ const FACT_CHIPS: Array<{
     { key: 'elevation', label: 'elevation', icon: Mountain },
     { key: 'weather', label: 'weather', icon: Cloud },
     { key: 'badges', label: 'badges', icon: Award },
-    { key: 'flavor', label: 'one-liner', icon: Quote },
 ];
 
 /**
  * The share popup: a bottom sheet at phone width, a centred dialog on a
  * desktop. A card/sticker switch in the header, one large preview with a
- * thumbnail picker under it, the shape or ink and the optional-fact chips,
+ * thumbnail picker under it, the sticker ink and the optional-fact chips,
  * and an action bar pinned at the foot with copy image as its lead.
  *
  * Everything is drawn in the browser, so a switch is a local redraw and only a
@@ -119,9 +108,8 @@ export default function ShareCardModal({
     const [kind, setKind] = useState<PrintKind>('card');
     const [cardStyle, setCardStyle] = useState<CardStyle>('broadsheet');
     const [stickerStyle, setStickerStyle] = useState<StickerStyle>('stats');
-    const [aspect, setAspect] = useState<CardAspect>('story');
     const [ink, setInk] = useState<StickerInk>('white');
-    const [facts, setFacts] = useState<CardOptions>(DEFAULT_FACTS);
+    const [facts, setFacts] = useState<CardOptions>(ALL_FACTS);
     const [status, setStatus] = useState<{
         tone: 'ok' | 'err';
         text: string;
@@ -130,8 +118,7 @@ export default function ShareCardModal({
     const sticker = kind === 'sticker';
     const payload = card?.facts ?? null;
     const splitsOff = payload?.splits_unavailable ?? null;
-    const targets =
-        payload === null ? [] : printTargets(payload, kind, aspect, ink);
+    const targets = payload === null ? [] : printTargets(payload, kind, ink);
     const styles = targets.map((each) => each.style);
     const shownSticker = styles.includes(stickerStyle) ? stickerStyle : 'stats';
     const style = sticker ? shownSticker : cardStyle;
@@ -143,14 +130,7 @@ export default function ShareCardModal({
                   ({ key }) => hasFact(payload, key) && printsFact(target, key),
               );
 
-    const { states, retry } = useCardPrints(
-        payload,
-        facts,
-        kind,
-        style,
-        aspect,
-        ink,
-    );
+    const { states, retry } = useCardPrints(payload, facts, kind, style, ink);
 
     // Auto-clear the status line so it reads as a transient toast.
     useEffect(() => {
@@ -281,18 +261,8 @@ export default function ShareCardModal({
             className={cn(
                 'panel-reveal fixed inset-x-0 bottom-0 z-[51] flex max-h-[96dvh] flex-col overflow-y-auto rounded-t-2xl bg-card pt-2 text-card-foreground shadow-e4',
                 'min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:left-1/2 min-[900px]:top-1/2 min-[900px]:w-[480px] min-[900px]:max-h-[94dvh] min-[900px]:-translate-x-1/2 min-[900px]:-translate-y-1/2 min-[900px]:rounded-2xl min-[900px]:pt-0',
-                aspect === 'story'
-                    ? '[--print-h:372px] min-[900px]:[--print-h:486px]'
-                    : '[--print-h:268px] min-[900px]:[--print-h:360px]',
+                '[--print-h:372px] min-[900px]:[--print-h:486px]',
             )}
-            style={
-                {
-                    '--print-w':
-                        aspect === 'story'
-                            ? 'calc(var(--print-h) * 1080 / 1920)'
-                            : 'var(--print-h)',
-                } as React.CSSProperties
-            }
         >
             <div className="flex items-center gap-2.5 px-[18px] pb-2 pt-2.5 min-[900px]:px-[22px] min-[900px]:pt-4">
                 <div className="min-w-0 flex-1">
@@ -354,17 +324,10 @@ export default function ShareCardModal({
                     <PrintSlot
                         label={STYLE_LABELS[style]}
                         state={current}
-                        story={aspect === 'story'}
                         onRetry={retry}
                     />
                 )}
             </div>
-
-            {!sticker && aspect === 'story' && (
-                <p className="mx-[18px] mt-2.5 text-center text-label-micro text-text-3 min-[900px]:mx-[22px]">
-                    shaded bands = what story apps cover
-                </p>
-            )}
 
             <div
                 role="group"
@@ -395,8 +358,8 @@ export default function ShareCardModal({
                 </p>
             )}
 
-            <div className="mx-[18px] mt-3.5 min-[900px]:mx-[22px]">
-                {sticker ? (
+            {sticker && (
+                <div className="mx-[18px] mt-3.5 min-[900px]:mx-[22px]">
                     <ToggleGroup
                         value={ink}
                         onValueChange={setInk}
@@ -418,31 +381,8 @@ export default function ShareCardModal({
                             </ToggleGroupItem>
                         ))}
                     </ToggleGroup>
-                ) : (
-                    <ToggleGroup
-                        value={aspect}
-                        onValueChange={setAspect}
-                        size="md"
-                        aria-label="shape"
-                        className="flex-nowrap *:flex-1"
-                    >
-                        {CARD_ASPECTS.map((option) => (
-                            <ToggleGroupItem key={option} value={option}>
-                                <span
-                                    aria-hidden
-                                    className={cn(
-                                        'rounded-[2px] border-[1.5px] border-current opacity-85',
-                                        option === 'story'
-                                            ? 'h-[17px] w-[11px]'
-                                            : 'size-[15px]',
-                                    )}
-                                />
-                                {option}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                )}
-            </div>
+                </div>
+            )}
 
             {chips.length > 0 && (
                 <div className="mx-[18px] mt-3.5 flex flex-wrap justify-center gap-[7px] min-[900px]:mx-[22px]">
@@ -665,72 +605,38 @@ function PrintFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
 function PrintSlot({
     label,
     state,
-    story,
     onRetry,
 }: Readonly<{
     label: string;
     state: PrintState;
-    story: boolean;
     onRetry: () => void;
 }>) {
     const showing: Print | null = state.print ?? state.previous;
 
+    if (state.failed) return <PrintFailed onRetry={onRetry} />;
+    if (showing === null) {
+        return (
+            <div
+                className="skeleton aspect-[1080/1500] h-full rounded-md"
+                aria-hidden
+            />
+        );
+    }
+
     return (
-        <div className="relative h-[var(--print-h)] w-[var(--print-w)] flex-none overflow-hidden rounded-md shadow-e3">
-            {state.failed ? (
-                <PrintFailed onRetry={onRetry} />
-            ) : showing === null ? (
-                <div className="skeleton size-full" aria-hidden />
-            ) : (
-                <>
-                    <img
-                        src={showing.url}
-                        alt={`${label} print`}
-                        className={cn(
-                            'block size-full object-cover transition-opacity',
-                            state.print === null ? 'opacity-[0.34]' : '',
-                        )}
-                    />
-                    {/* A story app's own chrome, previewed over the story print.
-                        Drawn here and never by the renderer, so it cannot reach
-                        the exported file. A fixed dark scrim rather than a
-                        ground token: it stands for another app's UI, and it
-                        must read the same on either ground. */}
-                    {story && (
-                        <div
-                            aria-hidden
-                            className="pointer-events-none absolute inset-0"
-                        >
-                            <div
-                                className="absolute inset-x-0 top-0 flex h-[13.02%] items-start border-b border-dashed"
-                                style={SAFE_BAND}
-                            >
-                                <span
-                                    className="w-full px-[0.4375rem] py-[0.3125rem] font-mono text-[0.4375rem] uppercase tracking-[0.14em]"
-                                    style={SAFE_LABEL}
-                                >
-                                    story app ui
-                                </span>
-                            </div>
-                            <div
-                                className="absolute inset-x-0 bottom-0 flex h-[14.06%] items-end border-t border-dashed"
-                                style={SAFE_BAND}
-                            >
-                                <span
-                                    className="w-full px-[0.4375rem] py-[0.3125rem] text-right font-mono text-[0.4375rem] uppercase tracking-[0.14em]"
-                                    style={SAFE_LABEL}
-                                >
-                                    story app ui
-                                </span>
-                            </div>
-                        </div>
-                    )}
-                    {state.print === null && (
-                        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted">
-                            <span className="block h-full w-[62%] rounded-full bg-icon-accent" />
-                        </div>
-                    )}
-                </>
+        <div className="relative flex h-full max-w-full items-center">
+            <img
+                src={showing.url}
+                alt={`${label} print`}
+                className={cn(
+                    'block max-h-full max-w-full rounded-md shadow-e3 transition-opacity',
+                    state.print === null ? 'opacity-[0.34]' : '',
+                )}
+            />
+            {state.print === null && (
+                <div className="absolute inset-x-0 bottom-0 h-[3px] bg-muted">
+                    <span className="block h-full w-[62%] rounded-full bg-icon-accent" />
+                </div>
             )}
         </div>
     );

@@ -10,10 +10,10 @@ import {
 } from '@/lib/card/palette';
 import {
     badgesLine,
-    captionGap,
+    CARD_FOOT,
+    CARD_TOP,
     drawRoute,
     FIGURE,
-    frame,
     headingOf,
     heroCells,
     heroOf,
@@ -23,12 +23,10 @@ import {
     routeReach,
     statRow,
     TAG_CLEAR,
-    type Frame,
 } from '@/lib/card/styles/parts';
 import {
-    doc,
+    cardDoc,
     fitSize,
-    fittedCaption,
     group,
     lockup,
     measure,
@@ -36,9 +34,9 @@ import {
     rect,
     text,
     truncate,
-    voiceLine,
+    type CardDrawing,
 } from '@/lib/card/svg';
-import { CARD_WIDTH, type CardAspect } from '@/lib/card/types';
+import { CARD_WIDTH } from '@/lib/card/types';
 
 const MARGIN = 80;
 const EDGE = 14;
@@ -54,17 +52,16 @@ const EDGE = 14;
  * route in the rarity colour between rarity edge bars from epic, and a rarity
  * wash over the foot at legendary.
  */
-export function renderBroadsheet(
-    facts: PrintFacts,
-    aspect: CardAspect,
-): string {
-    const f = frame(aspect);
+export function renderBroadsheet(facts: PrintFacts): CardDrawing {
     const width = CARD_WIDTH;
-    const fold = f.story ? f.top + 760 : 640;
+    const fold = CARD_TOP + 760;
+    const figure = hero(facts, fold);
+    const lockupY = figure.bottom + 96;
+    const height = Math.round(lockupY + 24 + CARD_FOOT);
 
-    let out = rect(0, 0, width, f.height, { fill: CREAM });
+    let out = rect(0, 0, width, height, { fill: CREAM });
     if (facts.level >= 5) {
-        out += rect(0, fold, width, f.height - fold, {
+        out += rect(0, fold, width, height - fold, {
             fill: facts.rarityHex,
             opacity: 0.1,
         });
@@ -75,18 +72,18 @@ export function renderBroadsheet(
         out += rect(width - EDGE, 0, EDGE, fold, { fill: facts.rarityHex });
     }
 
-    out += heading(facts, f);
-    out += fieldBody(facts, f, fold);
-    out += hero(facts, f, fold);
-    out += foot(facts, f);
+    out += heading(facts);
+    out += fieldBody(facts, fold);
+    out += figure.svg;
+    out += foot(facts, lockupY);
 
-    return doc(width, f.height, out);
+    return cardDoc({ x: 0, y: 0, width, height }, out);
 }
 
-function heading(facts: PrintFacts, f: Frame): string {
-    const y = headingBaseline(f);
-    const size = f.story ? 32 : 28;
-    const dateSize = f.story ? 28 : 24;
+function heading(facts: PrintFacts): string {
+    const y = HEADING_BASELINE;
+    const size = 32;
+    const dateSize = 28;
     const font = { weight: 700, tracking: 4 };
     const dateFont = { tracking: 2 };
     const room =
@@ -108,49 +105,21 @@ function heading(facts: PrintFacts, f: Frame): string {
             ...dateFont,
             anchor: 'end',
         }) +
-        rarityTag(facts, CARD_WIDTH - MARGIN, tagBaseline(f), dateSize)
+        rarityTag(facts, CARD_WIDTH - MARGIN, TAG_BASELINE, dateSize)
     );
 }
 
-/** The voice line, when it is on, then the route in whatever room the field has left. */
-function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
-    let svg = '';
-    let top = f.top + (f.story ? 90 : 70);
-    const bottom = f.story ? f.top + 500 : f.top + 350;
-    const tagged = facts.level >= 2;
-    const routeWidth = f.story ? 13 : 11;
+/** The route in whatever room the field has left under the heading. */
+function fieldBody(facts: PrintFacts, fold: number): string {
+    let top = CARD_TOP + 90;
+    const bottom = CARD_TOP + 500;
+    const routeWidth = 13;
 
-    if (facts.flavor !== null) {
-        const gap = captionGap(f);
-        top = Math.max(
-            top,
-            (tagged ? tagBaseline(f) : headingBaseline(f)) + gap,
-        );
-        const set = (value: string) =>
-            voiceLine(
-                value,
-                MARGIN,
-                top,
-                CARD_WIDTH - 2 * MARGIN,
-                SKY_DEEP,
-                f.story ? 46 : 34,
-                false,
-            );
-        const room = bottom - 80 - gap - routeReach(routeWidth) - top;
-        const voice = set(
-            fittedCaption(facts.flavor, (value) => set(value).height <= room),
-        );
-        svg += voice.svg;
-        top += voice.height + gap + routeReach(routeWidth);
-    }
-    if (tagged) {
-        top = Math.max(
-            top,
-            tagBaseline(f) + TAG_CLEAR + routeReach(routeWidth),
-        );
+    if (facts.level >= 2) {
+        top = Math.max(top, TAG_BASELINE + TAG_CLEAR + routeReach(routeWidth));
     }
 
-    const inset = f.story ? MARGIN + 60 : MARGIN + 160;
+    const inset = MARGIN + 60;
     const route = routeIn(
         facts,
         inset,
@@ -160,25 +129,18 @@ function fieldBody(facts: PrintFacts, f: Frame, fold: number): string {
     );
 
     const record =
-        facts.form === 'pr'
-            ? stamp(CARD_WIDTH - 260, top + 50, f.story ? 1 : 0.8)
-            : '';
+        facts.form === 'pr' ? stamp(CARD_WIDTH - 260, top + 50, 1) : '';
     if (route === null) {
-        return svg + noRoute(f, top, Math.min(bottom, fold - 120)) + record;
+        return noRoute(top, Math.min(bottom, fold - 120)) + record;
     }
 
     const ink = facts.level >= 4 ? facts.rarityHex : SKY_DEEP;
 
-    return svg + drawRoute(route, ink, routeWidth) + record;
+    return drawRoute(route, ink, routeWidth) + record;
 }
 
-function tagBaseline(f: Frame): number {
-    return f.top + 88;
-}
-
-function headingBaseline(f: Frame): number {
-    return tagBaseline(f) - 48;
-}
+const TAG_BASELINE = CARD_TOP + 88;
+const HEADING_BASELINE = TAG_BASELINE - 48;
 
 function stamp(cx: number, cy: number, scale: number): string {
     return group(
@@ -199,7 +161,7 @@ function stamp(cx: number, cy: number, scale: number): string {
 }
 
 /** No trace: the route's room becomes a dashed frame marked "no GPS". */
-function noRoute(f: Frame, top: number, bottom: number): string {
+function noRoute(top: number, bottom: number): string {
     const height = bottom - top - 20;
 
     return (
@@ -213,64 +175,59 @@ function noRoute(f: Frame, top: number, bottom: number): string {
             'NO GPS',
             CARD_WIDTH / 2,
             top + 10 + height / 2 + 14,
-            f.story ? 40 : 32,
+            40,
             SKY_DEEP,
             { weight: 700, tracking: 10, anchor: 'middle' },
         )
     );
 }
 
-function hero(facts: PrintFacts, f: Frame, fold: number): string {
+/** The figure across the fold, the stat row under it and the badges; returns where they end. */
+function hero(
+    facts: PrintFacts,
+    fold: number,
+): { svg: string; bottom: number } {
     const timed = facts.form === 'race' || facts.form === 'pr';
     const { value, km } = heroOf(facts, timed);
-    const size = fitSize(value, f.story ? 500 : 380, CARD_WIDTH - 100, FIGURE);
+    const size = fitSize(value, 500, CARD_WIDTH - 100, FIGURE);
     const base = fold + size * 0.3;
-    const below = base + (f.story ? 70 : 50);
+    const below = base + 70;
+    const statsY = below + 110;
 
     let svg = text(value, CARD_WIDTH / 2, base, size, SKY_DEEP, {
         ...FIGURE,
         anchor: 'middle',
     });
     if (km) {
-        svg += text(
-            'KILOMETRES',
-            CARD_WIDTH - MARGIN,
-            below,
-            f.story ? 30 : 24,
-            INK_3,
-            { weight: 700, tracking: 8, anchor: 'end' },
-        );
+        svg += text('KILOMETRES', CARD_WIDTH - MARGIN, below, 30, INK_3, {
+            weight: 700,
+            tracking: 8,
+            anchor: 'end',
+        });
     }
     svg += statRow(
         heroCells(facts, timed),
         MARGIN,
-        below + (f.story ? 110 : 70),
+        statsY,
         CARD_WIDTH - 2 * MARGIN,
-        { label: f.story ? 24 : 20, value: f.story ? 62 : 50 },
+        { label: 24, value: 62 },
         { label: INK_3, value: INK },
     );
-    if (f.story) {
-        svg += badgesLine(
-            facts,
-            MARGIN,
-            below + 290,
-            24,
-            CARD_WIDTH - 2 * MARGIN,
-            HORIZON_INK,
-        );
-    }
+    const badges = badgesLine(
+        facts,
+        MARGIN,
+        statsY + 180,
+        24,
+        CARD_WIDTH - 2 * MARGIN,
+        HORIZON_INK,
+    );
 
-    return svg;
+    return { svg: svg + badges, bottom: badges === '' ? statsY : statsY + 180 };
 }
 
-function foot(facts: PrintFacts, f: Frame): string {
-    const mark = lockup(
-        MARGIN,
-        f.bottom - (f.story ? 24 : 20),
-        f.story ? 56 : 46,
-        INK,
-    );
-    const size = f.story ? 22 : 20;
+function foot(facts: PrintFacts, y: number): string {
+    const mark = lockup(MARGIN, y, 56, INK);
+    const size = 22;
 
     return (
         mark.svg +
@@ -282,7 +239,7 @@ function foot(facts: PrintFacts, f: Frame): string {
                 CARD_WIDTH - 2 * MARGIN - mark.width - 40,
             ),
             CARD_WIDTH - MARGIN,
-            f.bottom - (f.story ? 14 : 10),
+            y + 10,
             size,
             INK_3,
             { anchor: 'end', tracking: 2 },

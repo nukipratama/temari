@@ -1,7 +1,8 @@
 import type { Cell } from '@/lib/card/types';
 
 import { MARK_ARCS, MARK_STROKE_WIDTH } from '@/components/TemariMark';
-import { DISPLAY, HORIZON, MONO } from '@/lib/card/palette';
+import { HORIZON, MONO } from '@/lib/card/palette';
+import { CARD_WIDTH } from '@/lib/card/types';
 
 /**
  * The drawing primitives the three card styles share, plus the geometry they
@@ -19,8 +20,6 @@ export interface Font {
     italic?: boolean;
     /** Per-character letter spacing, added after every glyph as SVG does. */
     tracking?: number;
-    /** A `font-variation-settings` value, such as `'WONK' 0`. */
-    variation?: string;
 }
 
 /**
@@ -180,6 +179,29 @@ export function doc(
     );
 }
 
+/** A card's drawing: its svg and the height it exports at, 1080 wide. */
+export interface CardDrawing {
+    svg: string;
+    height: number;
+}
+
+/** The card cut to `box` in its own units, exported 1080 wide and as tall as that box. */
+export function cardDoc(
+    box: { x: number; y: number; width: number; height: number },
+    body: string,
+    defs = '',
+): CardDrawing {
+    const height = Math.round((CARD_WIDTH * box.height) / box.width);
+    const defsBlock = defs === '' ? '' : `<defs>${defs}</defs>`;
+
+    return {
+        svg:
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${height}" ` +
+            `viewBox="${num(box.x)} ${num(box.y)} ${num(box.width)} ${num(box.height)}">${defsBlock}${body}</svg>`,
+        height,
+    };
+}
+
 export interface TextOptions extends Font {
     anchor?: 'start' | 'middle' | 'end';
     opacity?: number;
@@ -218,10 +240,6 @@ export function text(
             'fill-opacity':
                 options.opacity === undefined ? null : num(options.opacity),
             transform: options.transform,
-            style:
-                options.variation === undefined
-                    ? null
-                    : `font-variation-settings:${options.variation}`,
         },
         escape(value),
     );
@@ -306,87 +324,6 @@ export function wrap(
     if (current !== '') rows.push(current);
 
     return rows;
-}
-
-export const VOICE: Font = {
-    family: DISPLAY,
-    weight: 600,
-    italic: true,
-    variation: "'WONK' 0",
-};
-
-/**
- * As many leading whole sentences of a caption as `fits` accepts, or its first
- * sentence cut at a word with an ellipsis when not even that sentence fits.
- */
-export function fittedCaption(
-    value: string,
-    fits: (text: string) => boolean,
-): string {
-    const sentences = value.trim().split(/(?<=[.!?]["'\u201D\u2019)]?)\s+/);
-    for (let n = sentences.length; n > 0; n--) {
-        const shown = sentences.slice(0, n).join(' ');
-        if (fits(shown)) return shown;
-    }
-
-    const words = (sentences[0] ?? '').split(/\s+/);
-    for (let n = words.length - 1; n > 1; n--) {
-        const shown = `${words
-            .slice(0, n)
-            .join(' ')
-            .replace(/[,;:.!?]+$/, '')}\u2026`;
-        if (fits(shown)) return shown;
-    }
-
-    return `${(words[0] ?? '').replace(/[,;:.!?]+$/, '')}\u2026`;
-}
-
-/** How far above its top the voice line's mark sits, as a share of the nominal size. */
-export const VOICE_MARK_LIFT = 0.08;
-
-/**
- * The flavor sentence as a Fraunces voice line, beside a small mark unless
- * `seal` is off, wrapped to `width` and stepped down until it sets in
- * `maxRows` rows. Its top sits at y; returns the svg and the height it took.
- */
-export function voiceLine(
-    value: string,
-    x: number,
-    y: number,
-    width: number,
-    ink: string,
-    nominal: number,
-    seal = true,
-    maxRows = 3,
-): { svg: string; height: number } {
-    const indent = seal ? nominal * 1.4 : 0;
-    let size = nominal;
-    let rows = wrap(value, size, width - indent, VOICE);
-    while (rows.length > maxRows && size - 1 >= nominal * 0.85) {
-        size -= 1;
-        rows = wrap(value, size, width - indent, VOICE);
-    }
-    const leading = size * 1.18;
-
-    return {
-        svg:
-            (seal
-                ? mark(x, y - nominal * VOICE_MARK_LIFT, nominal * 0.96, ink)
-                : '') +
-            rows
-                .map((row, i) =>
-                    text(
-                        row,
-                        x + indent,
-                        y + size * 0.8 + i * leading,
-                        size,
-                        ink,
-                        VOICE,
-                    ),
-                )
-                .join(''),
-        height: rows.length * leading,
-    };
 }
 
 export interface ShapeOptions {
@@ -497,11 +434,15 @@ export function path(d: string, options: ShapeOptions = {}): string {
 
 export function group(
     inner: string,
-    options: { transform?: string; clip?: string } = {},
+    options: { transform?: string; clip?: string; mask?: string } = {},
 ): string {
     return tag(
         'g',
-        { transform: options.transform, 'clip-path': options.clip },
+        {
+            transform: options.transform,
+            'clip-path': options.clip,
+            mask: options.mask,
+        },
         inner,
     );
 }

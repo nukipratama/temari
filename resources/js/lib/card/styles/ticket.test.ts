@@ -5,30 +5,27 @@ import type { RunForm } from '@/lib/card/types';
 import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
 import { CITRUS, HORIZON, INK, readableInk, SKY } from '@/lib/card/palette';
-import { routeReach, TAG_CLEAR } from '@/lib/card/styles/parts';
 import { barcode, renderTicket } from '@/lib/card/styles/ticket';
-import {
-    ALL_FACTS,
-    CARD_ASPECTS,
-    DEFAULT_FACTS,
-    SAFE_BOTTOM,
-    SAFE_TOP,
-    type CardAspect,
-    type CardFactsPayload,
-} from '@/lib/card/types';
+import { ALL_FACTS, type CardFactsPayload } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
-import { routeTop, tagBaseline, TALL_ROUTE } from '@/test/cardGeometry';
+import { splitFacts } from '@/test/splitRuns';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
-const FLAVOR = 'Held the line.';
+const INTERVALS = { type: 'intervals' as const, blocks: null };
+
+function drawing(
+    overrides: Partial<CardFactsPayload> = {},
+    options = ALL_FACTS,
+) {
+    return renderTicket(printFacts(makeCardFacts(overrides), options));
+}
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
-    aspect: CardAspect = 'story',
     options = ALL_FACTS,
 ): string {
-    return renderTicket(printFacts(makeCardFacts(overrides), options), aspect);
+    return drawing(overrides, options).svg;
 }
 
 function count(haystack: string, needle: string): number {
@@ -36,40 +33,60 @@ function count(haystack: string, needle: string): number {
 }
 
 describe('ticket', () => {
-    it.each(
-        FORMS.flatMap((form) => CARD_ASPECTS.map((aspect) => [form, aspect])),
-    )('draws the %s form at the %s size with the lockup', (form, aspect) => {
-        const svg = render(
-            form === 'nogps'
-                ? { form, polyline: null }
-                : { form: form as RunForm },
-            aspect as CardAspect,
-        );
-        const height = aspect === 'story' ? 1920 : 1080;
+    it.each(FORMS)(
+        'draws the %s form cut to the pass, with the lockup',
+        (form) => {
+            const { svg, height } = drawing(
+                form === 'nogps' ? { form, polyline: null } : { form },
+            );
 
-        expect(svg).toContain(`width="1080" height="${height}"`);
-        expect(svg).toContain(MARK_ARCS.outer);
-        expect(svg).toContain('>temari<');
-        expect(svg).toMatch(/>(RUN|RECORD) PASS</);
-    });
+            expect(svg).toMatch(
+                new RegExp(
+                    `width="1080" height="${height}" viewBox="80 0 920 [\\d.]+"`,
+                ),
+            );
+            expect(svg).toContain(MARK_ARCS.outer);
+            expect(svg).toContain('>temari<');
+            expect(svg).toMatch(/>(RUN|RECORD) PASS</);
+        },
+    );
 
-    it('sits the pass inside the story safe zone, under an ink band', () => {
+    it('exports the pass alone, its notches cut through to nothing, under an ink band', () => {
         const svg = render();
 
-        expect(svg).toContain(
-            `y="${SAFE_TOP}" width="920" height="${SAFE_BOTTOM - SAFE_TOP}"`,
-        );
+        expect(svg).toContain('<mask id="pass">');
+        expect(svg.match(/<circle[^>]*r="26" fill="#000"/g)).toHaveLength(2);
+        expect(svg).toContain('mask="url(#pass)"');
         expect(svg).toContain(`fill="${SKY}"`);
         expect(svg).toContain('>PACE, KM BY KM<');
     });
 
-    it('sets the hero in mono with no display face unless the flavor line is on', () => {
-        expect(render()).not.toContain('Fraunces');
-        expect(render({ flavor: FLAVOR })).toContain('Fraunces');
-        expect(render({ flavor: FLAVOR }, 'feed')).toContain(FLAVOR);
-        expect(
-            render({ flavor: FLAVOR }, 'story', DEFAULT_FACTS),
-        ).not.toContain(FLAVOR);
+    it('sets the hero in mono, with no display face and no caption', () => {
+        const svg = render({ flavor: 'Held the line.' });
+
+        expect(svg).not.toContain('Fraunces');
+        expect(svg).not.toContain('Held the line.');
+    });
+
+    it('names a workout pass by its full label, with the short type in the class cell', () => {
+        const svg = renderTicket(
+            printFacts(splitFacts('eight', { workout: INTERVALS }), ALL_FACTS),
+        ).svg;
+
+        expect(svg).toContain('>INTERVALS · 6 × 800 m<');
+        expect(svg).toContain('>INTERVALS<');
+        expect(svg).not.toContain('>RUN PASS<');
+    });
+
+    it('keeps a race an event pass, whatever its laps showed', () => {
+        const svg = render({
+            form: 'race',
+            race_distance: '10K',
+            workout: INTERVALS,
+        });
+
+        expect(svg).toContain('>RUN PASS<');
+        expect(svg).toContain('>EVENT<');
     });
 
     it('prints the event and the finish time on a race', () => {
@@ -104,7 +121,6 @@ describe('ticket', () => {
 
     it('cancels the route window when the run has no trace', () => {
         expect(render({ polyline: null })).toContain('>NO ROUTE · NO GPS<');
-        expect(render({ polyline: null }, 'feed')).toContain('NO ROUTE');
         expect(render()).not.toContain('NO ROUTE');
     });
 
@@ -112,7 +128,7 @@ describe('ticket', () => {
         const bar = (height: number) => `width="920" height="${height}" fill=`;
         const band = (hex: string) => `h-920z" fill="${hex}"`;
         const border = (hex: string) =>
-            `rx="42" fill="none" stroke="${hex}" stroke-width="6"`;
+            `rx="37" fill="none" stroke="${hex}" stroke-width="6"`;
 
         expect(render({ rarity: 'common' })).not.toContain(bar(8));
         expect(render({ rarity: 'uncommon' })).toContain(bar(8));
@@ -130,29 +146,6 @@ describe('ticket', () => {
         );
     });
 
-    it.each([
-        ['rare', false],
-        ['legendary', false],
-        ['rare', true],
-        ['legendary', true],
-    ] as const)(
-        'keeps the feed route clear of the %s rarity word (one-liner on: %s)',
-        (rarity, flavor) => {
-            const svg = render(
-                {
-                    rarity,
-                    polyline: TALL_ROUTE,
-                    flavor: flavor ? FLAVOR : null,
-                },
-                'feed',
-            );
-
-            expect(routeTop(svg, 7) - routeReach(7)).toBeGreaterThanOrEqual(
-                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
-            );
-        },
-    );
-
     it('sets the band text in whichever ink reads on its fill', () => {
         expect(render({ form: 'pr' })).toContain(
             `fill="${readableInk(CITRUS)}">RECORD PASS<`,
@@ -162,10 +155,9 @@ describe('ticket', () => {
 
     it('prints the weather on the stub only when the chip is on', () => {
         expect(render()).toContain('29°C');
-        expect(render({}, 'feed')).toContain('29°C');
-        expect(
-            render({}, 'feed', { ...ALL_FACTS, weather: false }),
-        ).not.toContain('29°C');
+        expect(render({}, { ...ALL_FACTS, weather: false })).not.toContain(
+            '29°C',
+        );
     });
 });
 

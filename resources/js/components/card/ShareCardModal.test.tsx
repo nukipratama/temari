@@ -128,78 +128,53 @@ describe('ShareCardModal', () => {
         expect(screen.getByText('weather')).toBeInTheDocument();
     });
 
-    it('offers the one-liner chip off by default, and only when the flavor sentence exists', async () => {
+    it('offers no one-liner chip: no card prints the caption', async () => {
         await openModal({
             ...card,
             facts: makeCardFacts({ flavor: 'Held the line.' }),
         });
 
-        const chip = screen.getByText('one-liner').closest('button');
-        expect(chip).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.queryByText('one-liner')).not.toBeInTheDocument();
         expect(renderPrint).toHaveBeenCalledWith(
             expect.anything(),
-            expect.objectContaining({ flavor: false }),
+            { hr: true, elevation: true, weather: true, badges: true },
             expect.anything(),
-        );
-
-        fireEvent.click(screen.getByText('one-liner'));
-
-        await waitFor(() =>
-            expect(renderPrint).toHaveBeenCalledWith(
-                expect.anything(),
-                expect.objectContaining({ flavor: true }),
-                expect.anything(),
-            ),
         );
     });
 
-    it('hides a chip for a fact the chosen style and aspect leave off the print', async () => {
+    it('hides a chip for a fact the chosen style leaves off the print', async () => {
         await openModal();
+        expect(screen.getByText('badges')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByText('feed'));
+        fireEvent.click(screen.getByRole('button', { name: 'splits' }));
         expect(screen.queryByText('badges')).not.toBeInTheDocument();
         expect(screen.getByText('HR')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'topo plate' }));
-        expect(screen.queryByText('HR')).not.toBeInTheDocument();
-        expect(screen.queryByText('elevation')).not.toBeInTheDocument();
-        expect(screen.queryByText('badges')).not.toBeInTheDocument();
-        expect(screen.getByText('weather')).toBeInTheDocument();
-
-        fireEvent.click(screen.getByText('story'));
         expect(screen.getByText('badges')).toBeInTheDocument();
-        expect(screen.getByText('HR')).toBeInTheDocument();
         expect(screen.getByText('elevation')).toBeInTheDocument();
     });
 
-    it('offers the safe-zone note on a story and drops it on a feed', async () => {
+    it('offers one layout per card: no shape switch and no story-app note', async () => {
         await openModal();
 
         expect(
-            screen.getByText('shaded bands = what story apps cover'),
-        ).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: /feed/ }));
-
-        await waitFor(() =>
-            expect(
-                screen.queryByText('shaded bands = what story apps cover'),
-            ).not.toBeInTheDocument(),
+            screen.queryByRole('group', { name: 'shape' }),
+        ).not.toBeInTheDocument();
+        expect(screen.queryByText(/story app/)).not.toBeInTheDocument();
+        expect(renderPrint).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            { kind: 'card', style: 'broadsheet' },
         );
     });
 
-    it('gives the close, kind and shape controls shared hit targets and press feedback', async () => {
+    it('gives the close and kind controls shared hit targets and press feedback', async () => {
         await openModal();
 
         expect(screen.getByRole('button', { name: 'close' })).toHaveClass(
             'min-h-11',
             'min-w-11',
-            'pressable',
-        );
-        expect(screen.getByRole('button', { name: 'story' })).toHaveClass(
-            'pressable',
-        );
-        expect(screen.getByRole('button', { name: 'feed' })).toHaveClass(
             'pressable',
         );
         for (const kind of ['card', 'sticker']) {
@@ -544,14 +519,11 @@ describe('ShareCardModal', () => {
         expect(defined(bar.parentElement)).toHaveClass('sticky', 'bottom-0');
     });
 
-    it('switches to stickers: five thumbnails, the ink toggle, no shape', async () => {
+    it('switches to stickers: five thumbnails and the ink toggle', async () => {
         await openModal();
         expect(
             screen.queryByRole('group', { name: 'ink' }),
         ).not.toBeInTheDocument();
-        expect(
-            screen.getByRole('group', { name: 'shape' }),
-        ).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
 
@@ -575,12 +547,6 @@ describe('ShareCardModal', () => {
             'splits',
         ]);
         expect(screen.getByRole('group', { name: 'ink' })).toBeInTheDocument();
-        expect(
-            screen.queryByRole('group', { name: 'shape' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByText('shaded bands = what story apps cover'),
-        ).not.toBeInTheDocument();
     });
 
     it('draws the stickers again in the other ink, behind a matching checkerboard', async () => {
@@ -602,27 +568,17 @@ describe('ShareCardModal', () => {
     });
 
     it('shows no fact chips for a sticker, since no sticker follows them', async () => {
-        await openModal({
-            ...card,
-            facts: makeCardFacts({ flavor: 'Held the line.' }),
-        });
-        expect(screen.getByText('one-liner')).toBeInTheDocument();
+        await openModal();
         expect(screen.getByText('HR')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'sticker' }));
 
-        for (const chip of [
-            'HR',
-            'elevation',
-            'weather',
-            'badges',
-            'one-liner',
-        ]) {
+        for (const chip of ['HR', 'elevation', 'weather', 'badges']) {
             expect(screen.queryByText(chip)).not.toBeInTheDocument();
         }
 
         fireEvent.click(screen.getByRole('button', { name: 'card' }));
-        expect(screen.getByText('one-liner')).toBeInTheDocument();
+        expect(screen.getByText('HR')).toBeInTheDocument();
     });
 
     it('remembers the card and sticker picks apart', async () => {

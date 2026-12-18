@@ -377,3 +377,49 @@ it('ships no basis for a run charted by its km', function (): void {
 
     expect($facts->splits)->not->toHaveKey('by');
 });
+
+it('names a run intervals when its laps show reps, with no plan for the day', function (): void {
+    $facts = factsFor(['distance' => 6_700.0, 'stream_summary' => lapSummary(LAP_SESSION)]);
+
+    expect($facts->workout)->toBe(['type' => 'intervals', 'blocks' => null])
+        ->and($facts->toArray()['workout'])->toBe(['type' => 'intervals', 'blocks' => null]);
+});
+
+it('names no workout for a run with neither reps nor a quality plan', function (): void {
+    expect(factsFor()->workout)->toBeNull()
+        ->and(factsFor()->toArray())->toHaveKey('workout', null);
+});
+
+it('names a tempo by the blocks the judge measured, split evenly', function (array $evidence, ?array $blocks): void {
+    $user = User::factory()->create();
+    judgedDay($user, $evidence);
+
+    expect(factsFor(userId: $user->id)->workout)->toBe(['type' => 'tempo', 'blocks' => $blocks]);
+})->with([
+    'one block' => [['block_minutes' => 20, 'blocks_prescribed' => 1, 'block_pace_sec' => 290], ['count' => 1, 'minutes' => 20]],
+    'two blocks' => [['block_minutes' => 20, 'blocks_prescribed' => 2, 'block_pace_sec' => 290], ['count' => 2, 'minutes' => 10]],
+    'never measured' => [['block_minutes' => 20, 'window' => '20min'], null],
+]);
+
+it('names an interval day intervals even when its laps show no reps', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-13', 'session_type' => 'interval']);
+
+    expect(factsFor(userId: $user->id)->workout)->toBe(['type' => 'intervals', 'blocks' => null]);
+});
+
+it('reads the day as the session it settled into, so an eased workout names none', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['effective_type' => 'easy']);
+
+    expect(factsFor(userId: $user->id)->workout)->toBeNull();
+});
+
+it('names only the day\'s longest run after the plan, not a shorter jog beside it', function (): void {
+    $user = User::factory()->create();
+    judgedDay($user, ['block_minutes' => 20, 'block_pace_sec' => 290]);
+    $longer = Activity::factory()->for($user)->create(['analyzed_at' => now()]);
+    ActivityDetail::factory()->for($longer)->create(['start_date_local' => Carbon::parse('2026-09-13 17:00:00'), 'distance' => 9_000.0]);
+
+    expect(factsFor(userId: $user->id)->workout)->toBeNull();
+});

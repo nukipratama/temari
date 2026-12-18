@@ -11,36 +11,23 @@ import {
     STICKER_MARGIN,
     stickerCrop,
 } from '@/lib/card/print';
-import { captionGap, frame } from '@/lib/card/styles/parts';
 import { resetMeasureContext } from '@/lib/card/svg';
 import {
     ALL_FACTS,
-    CARD_ASPECTS,
     CARD_STYLES,
     CARD_WIDTH,
-    cardHeight,
-    STICKER_LONG_SIDE,
     STICKER_STYLES,
-    type CardAspect,
     type CardStyle,
     type CardFactsPayload,
     type PrintTarget,
     type RunForm,
 } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
-import {
-    captionClearance,
-    captionFaults,
-    printedCaption,
-} from '@/test/cardLayout';
+import { offCard } from '@/test/cardLayout';
 import { stubBrowserTextMetrics } from '@/test/cardMetrics';
 import { splitFacts } from '@/test/splitRuns';
 
-const card = (style: CardStyle, aspect: CardAspect): PrintTarget => ({
-    kind: 'card',
-    style,
-    aspect,
-});
+const card = (style: CardStyle): PrintTarget => ({ kind: 'card', style });
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
@@ -49,7 +36,6 @@ const NO_FACTS = {
     elevation: false,
     weather: false,
     badges: false,
-    flavor: false,
 };
 
 const forForm = (form: RunForm) =>
@@ -61,21 +47,20 @@ const forForm = (form: RunForm) =>
     });
 
 describe('card svg', () => {
-    it('draws every style, form and aspect at the export size', () => {
+    it('draws every style and form 1080 wide, as tall as the card', () => {
         for (const style of CARD_STYLES) {
             for (const form of FORMS) {
-                for (const aspect of CARD_ASPECTS) {
-                    const svg = buildCardSvg(
-                        forForm(form),
-                        ALL_FACTS,
-                        style,
-                        aspect,
-                    );
+                const { svg, height } = buildCardSvg(
+                    forForm(form),
+                    ALL_FACTS,
+                    style,
+                );
 
-                    expect(svg, `${style}/${form}/${aspect}`).toContain(
-                        `width="${CARD_WIDTH}" height="${cardHeight(aspect)}" viewBox="0 0 ${CARD_WIDTH} ${cardHeight(aspect)}"`,
-                    );
-                }
+                expect(svg, `${style}/${form}`).toContain(
+                    `width="${CARD_WIDTH}" height="${height}" viewBox="`,
+                );
+                expect(height, `${style}/${form}`).toBeGreaterThan(1200);
+                expect(height, `${style}/${form}`).toBeLessThan(1920);
             }
         }
     });
@@ -84,57 +69,120 @@ describe('card svg', () => {
         for (const options of [ALL_FACTS, NO_FACTS]) {
             for (const style of CARD_STYLES) {
                 for (const form of FORMS) {
-                    for (const aspect of CARD_ASPECTS) {
-                        const svg = buildCardSvg(
-                            forForm(form),
-                            options,
-                            style,
-                            aspect,
-                        );
+                    const { svg } = buildCardSvg(forForm(form), options, style);
 
-                        // An empty text node is what a labelled void looks like
-                        // once the SVG is written out.
-                        expect(svg, `${style}/${form}/${aspect}`).not.toContain(
-                            '></text>',
-                        );
-                    }
+                    // An empty text node is what a labelled void looks like
+                    // once the SVG is written out.
+                    expect(svg, `${style}/${form}`).not.toContain('></text>');
                 }
             }
         }
     });
 
-    it('knows which facts a style leaves off at an aspect, so their chips can hide', () => {
-        expect(printsFact(card('broadsheet', 'feed'), 'badges')).toBe(false);
-        expect(printsFact(card('broadsheet', 'story'), 'badges')).toBe(true);
-        expect(printsFact(card('topo', 'feed'), 'hr')).toBe(false);
-        expect(printsFact(card('topo', 'feed'), 'elevation')).toBe(false);
-        expect(printsFact(card('topo', 'feed'), 'badges')).toBe(false);
-        expect(printsFact(card('topo', 'story'), 'hr')).toBe(true);
-        expect(printsFact(card('ticket', 'feed'), 'badges')).toBe(true);
-        expect(printsFact(card('splits', 'story'), 'badges')).toBe(false);
-        expect(printsFact(card('splits', 'feed'), 'badges')).toBe(false);
-        expect(printsFact(card('splits', 'feed'), 'flavor')).toBe(true);
+    it('prints no caption on any card, even when the run has one', () => {
+        const flavor = 'Seven reps, every one inside 1:41.';
+        for (const style of CARD_STYLES) {
+            expect(
+                buildCardSvg(makeCardFacts({ flavor }), ALL_FACTS, style).svg,
+                style,
+            ).not.toContain('every one inside');
+        }
     });
 
-    it('keys a print by its style, aspect and facts, and nothing else', () => {
-        expect(printKey(card('ticket', 'story'), ALL_FACTS)).toBe(
-            'card:ticket:story:1:1:1:1:1',
+    it('knows which facts a style leaves off, so their chips can hide', () => {
+        expect(printsFact(card('broadsheet'), 'badges')).toBe(true);
+        expect(printsFact(card('topo'), 'hr')).toBe(true);
+        expect(printsFact(card('topo'), 'elevation')).toBe(true);
+        expect(printsFact(card('topo'), 'badges')).toBe(true);
+        expect(printsFact(card('ticket'), 'badges')).toBe(true);
+        expect(printsFact(card('splits'), 'badges')).toBe(false);
+        expect(printsFact(card('splits'), 'hr')).toBe(true);
+    });
+
+    it('keys a print by its style and facts, and nothing else', () => {
+        expect(printKey(card('ticket'), ALL_FACTS)).toBe('card:ticket:1:1:1:1');
+        expect(printKey(card('ticket'), { ...ALL_FACTS, hr: false })).not.toBe(
+            printKey(card('ticket'), ALL_FACTS),
         );
-        expect(
-            printKey(card('ticket', 'story'), { ...ALL_FACTS, flavor: false }),
-        ).not.toBe(printKey(card('ticket', 'story'), ALL_FACTS));
-        expect(
-            printKey(card('ticket', 'story'), { ...ALL_FACTS, hr: false }),
-        ).not.toBe(printKey(card('ticket', 'story'), ALL_FACTS));
-        expect(printKey(card('ticket', 'feed'), ALL_FACTS)).not.toBe(
-            printKey(card('ticket', 'story'), ALL_FACTS),
+        expect(printKey(card('splits'), { ...ALL_FACTS, badges: false })).toBe(
+            printKey(card('splits'), ALL_FACTS),
         );
-        expect(
-            printKey(card('broadsheet', 'feed'), {
-                ...ALL_FACTS,
-                badges: false,
+    });
+});
+
+describe('every card at its natural height', () => {
+    beforeEach(() => {
+        stubBrowserTextMetrics();
+        resetMeasureContext();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        resetMeasureContext();
+    });
+
+    const interval = { type: 'intervals' as const, blocks: null };
+    const runs: Array<[string, CardFactsPayload]> = [
+        ...FORMS.map((form): [string, CardFactsPayload] => [
+            form,
+            forForm(form),
+        ]),
+        ...(['easy', 'long', 'eight', 'pyramid', 'timed', 'many'] as const).map(
+            (run): [string, CardFactsPayload] => [
+                run,
+                splitFacts(
+                    run,
+                    run === 'easy' || run === 'long'
+                        ? {}
+                        : { workout: interval },
+                ),
+            ],
+        ),
+        [
+            'legendary intervals',
+            splitFacts('eight', {
+                rarity: 'legendary',
+                badges: ['Heat Tamer', 'Early Bird', 'Negative Split'],
+                workout: interval,
             }),
-        ).toBe(printKey(card('broadsheet', 'feed'), ALL_FACTS));
+        ],
+    ];
+
+    it('is checked by a guard that does catch a drawing past the edge', () => {
+        expect(
+            offCard(
+                '<svg viewBox="0 0 100 100"><rect x="90" y="0" width="20" height="10"/></svg>',
+            ),
+        ).toHaveLength(1);
+        expect(
+            offCard(
+                '<svg viewBox="10 0 100 100"><rect x="10" y="0" width="100" height="100"/></svg>',
+            ),
+        ).toEqual([]);
+    });
+
+    it('draws nothing past the edge of the export, with every chip on or off', () => {
+        for (const [name, payload] of runs) {
+            for (const options of [ALL_FACTS, NO_FACTS]) {
+                for (const style of CARD_STYLES) {
+                    expect(
+                        offCard(buildCardSvg(payload, options, style).svg),
+                        `${style}/${name}`,
+                    ).toEqual([]);
+                }
+            }
+        }
+    });
+
+    it('grows the card with what it prints rather than squeezing it', () => {
+        for (const style of ['broadsheet', 'topo'] as const) {
+            expect(
+                buildCardSvg(makeCardFacts(), ALL_FACTS, style).height,
+                style,
+            ).toBeGreaterThan(
+                buildCardSvg(makeCardFacts(), NO_FACTS, style).height,
+            );
+        }
     });
 });
 
@@ -153,19 +201,14 @@ describe('stickers', () => {
         }
     });
 
-    it('lists every print of a kind at the current aspect or ink', () => {
-        expect(printTargets(makeCardFacts(), 'card', 'feed', 'black')).toEqual(
-            CARD_STYLES.map((style) => ({
-                kind: 'card',
-                style,
-                aspect: 'feed',
-            })),
+    it('lists every print of a kind in the current ink', () => {
+        expect(printTargets(makeCardFacts(), 'card', 'black')).toEqual(
+            CARD_STYLES.map((style) => ({ kind: 'card', style })),
         );
         expect(
             printTargets(
                 makeCardFacts({ flavor: 'Held the line.' }),
                 'sticker',
-                'feed',
                 'black',
             ),
         ).toEqual(
@@ -177,14 +220,11 @@ describe('stickers', () => {
         );
     });
 
-    it('offers the one-liner sticker only when the run has a flavor line', () => {
+    it('offers the one-liner sticker only when the run has a caption', () => {
         const styles = (flavor: string | null) =>
-            printTargets(
-                makeCardFacts({ flavor }),
-                'sticker',
-                'story',
-                'white',
-            ).map((target) => target.style);
+            printTargets(makeCardFacts({ flavor }), 'sticker', 'white').map(
+                (target) => target.style,
+            );
 
         expect(styles(null)).toEqual([
             'stats',
@@ -209,18 +249,12 @@ describe('stickers', () => {
                 printTargets(
                     makeCardFacts({ polyline }),
                     'sticker',
-                    'story',
                     'white',
                 ).map((target) => target.style),
             ).toEqual(['stats', 'figure', 'splitbars']);
         }
         expect(
-            printTargets(
-                makeCardFacts({ polyline: null }),
-                'card',
-                'story',
-                'white',
-            ),
+            printTargets(makeCardFacts({ polyline: null }), 'card', 'white'),
         ).toHaveLength(CARD_STYLES.length);
     });
 
@@ -230,9 +264,7 @@ describe('stickers', () => {
             splits_unavailable: 'under 3 km',
         });
         const styles = (kind: 'card' | 'sticker') =>
-            printTargets(off, kind, 'story', 'white').map(
-                (target) => target.style,
-            );
+            printTargets(off, kind, 'white').map((target) => target.style);
 
         expect(styles('card')).toEqual(['broadsheet', 'ticket', 'topo']);
         expect(styles('sticker')).not.toContain('splitbars');
@@ -240,7 +272,6 @@ describe('stickers', () => {
             printTargets(
                 makeCardFacts({ splits: { mode: 'splits', segments: [] } }),
                 'card',
-                'story',
                 'white',
             ).map((target) => target.style),
         ).not.toContain('splits');
@@ -248,7 +279,7 @@ describe('stickers', () => {
 
     it('keys a sticker by its kind, style and ink, and not by facts it never prints', () => {
         expect(printKey(sticker, ALL_FACTS)).toBe(
-            'sticker:stats:white:0:0:0:0:0',
+            'sticker:stats:white:0:0:0:0',
         );
         expect(printKey(sticker, { ...ALL_FACTS, hr: false })).toBe(
             printKey(sticker, ALL_FACTS),
@@ -302,37 +333,26 @@ describe('the sticker crop', () => {
         expect(contentBox(rgba(6, 6, []), 6, 6)).toBeNull();
     });
 
-    it('scales a wide sticker to the long side inside a clear margin', () => {
+    it('scales a wide sticker to 90% of a 1080 file inside a clear margin', () => {
         const crop = stickerCrop({ x: 300, y: 200, width: 1600, height: 1000 });
 
-        expect(crop.width).toBe(STICKER_LONG_SIDE);
+        expect(STICKER_MARGIN).toBe(54);
+        expect(crop.width).toBe(CARD_WIDTH);
         expect(crop.inner).toEqual({
             x: STICKER_MARGIN,
             y: STICKER_MARGIN,
-            width: 1032,
-            height: 645,
+            width: 972,
+            height: 608,
         });
-        expect(crop.height).toBe(645 + STICKER_MARGIN * 2);
+        expect(crop.height).toBe(608 + STICKER_MARGIN * 2);
     });
 
-    it('scales a block one-liner to the long side with the same margin', () => {
-        const crop = stickerCrop({ x: 200, y: 200, width: 1120, height: 614 });
-
-        expect(crop.width).toBe(STICKER_LONG_SIDE);
-        expect(crop.inner).toEqual({
-            x: STICKER_MARGIN,
-            y: STICKER_MARGIN,
-            width: 1032,
-            height: 566,
-        });
-        expect(crop.height).toBe(566 + STICKER_MARGIN * 2);
-    });
-
-    it('scales a tall sticker the same way, so its height is the long side', () => {
+    it('scales a tall sticker to the same width, so it grows taller rather than narrower', () => {
         const crop = stickerCrop({ x: 0, y: 0, width: 800, height: 1800 });
 
-        expect(crop.height).toBe(STICKER_LONG_SIDE);
-        expect(crop.width).toBe(459 + STICKER_MARGIN * 2);
+        expect(crop.width).toBe(CARD_WIDTH);
+        expect(crop.inner.width).toBe(972);
+        expect(crop.height).toBe(2187 + STICKER_MARGIN * 2);
     });
 
     it('keeps every corner of the file outside the drawn content', () => {
@@ -414,17 +434,19 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet', 'story'),
+            card('broadsheet'),
         );
 
         expect(fontsResolved).toBe(true);
         expect(print.width).toBe(CARD_WIDTH);
-        expect(print.height).toBe(1920);
+        expect(print.height).toBe(
+            buildCardSvg(makeCardFacts(), ALL_FACTS, 'broadsheet').height,
+        );
         expect(print.blob.type).toBe('image/png');
     });
 
     it('carries the faces inside the file, since an <img> SVG has no page fonts', async () => {
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
 
         expect(drawn).toContain('@font-face');
         expect(drawn).toContain("font-family:'JetBrains Mono'");
@@ -442,32 +464,30 @@ describe('rasterising', () => {
             };
         });
 
-        await renderPrint(
-            makeCardFacts(),
-            ALL_FACTS,
-            card('broadsheet', 'story'),
-        );
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('broadsheet'));
 
         const fraunces = fetched.filter((url) => url.includes('fraunces'));
         expect(fraunces).toHaveLength(1);
         expect(fraunces[0]).toContain('fraunces-latin-full-italic.woff2');
     });
 
-    it('hands back a png at the aspect size for every style, form and aspect', async () => {
+    it('hands back a png 1080 wide and as tall as the card for every style and form', async () => {
         for (const style of CARD_STYLES) {
             for (const form of FORMS) {
-                for (const aspect of CARD_ASPECTS) {
-                    const print = await renderPrint(
-                        forForm(form),
-                        ALL_FACTS,
-                        card(style, aspect),
-                    );
+                const print = await renderPrint(
+                    forForm(form),
+                    ALL_FACTS,
+                    card(style),
+                );
 
-                    expect(
-                        [print.width, print.height, print.blob.type],
-                        `${style}/${form}/${aspect}`,
-                    ).toEqual([CARD_WIDTH, cardHeight(aspect), 'image/png']);
-                }
+                expect(
+                    [print.width, print.height, print.blob.type],
+                    `${style}/${form}`,
+                ).toEqual([
+                    CARD_WIDTH,
+                    buildCardSvg(forForm(form), ALL_FACTS, style).height,
+                    'image/png',
+                ]);
             }
         }
     });
@@ -481,7 +501,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet', 'feed'),
+            card('broadsheet'),
         );
 
         expect(print.blob.type).toBe('image/png');
@@ -498,10 +518,10 @@ describe('rasterising', () => {
             });
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
         expect(drawn).not.toContain('@font-face');
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
         await vi.waitFor(() => expect(drawn).toContain('@font-face'));
         expect(fetchFaces.mock.calls.length).toBeGreaterThan(3);
     });
@@ -517,7 +537,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet', 'feed'),
+            card('broadsheet'),
         );
 
         expect(print.blob.type).toBe('image/png');
@@ -532,8 +552,8 @@ describe('rasterising', () => {
         }));
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'feed'));
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('topo', 'story'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('topo'));
 
         expect(fetchFaces).toHaveBeenCalledTimes(3);
     });
@@ -547,7 +567,7 @@ describe('rasterising', () => {
         });
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('topo', 'story')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('topo')),
         ).rejects.toThrow('svg failed to load');
     });
 
@@ -557,7 +577,7 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'story')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket')),
         ).rejects.toThrow('canvas produced no png');
     });
 
@@ -567,11 +587,11 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket', 'story')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket')),
         ).rejects.toThrow('no 2d context');
     });
 
-    it('crops a sticker to its content and scales it to the long side', async () => {
+    it('crops a sticker to its content and scales it to 90% of the file width', async () => {
         const side = 2400;
         const data = new Uint8ClampedArray(side * side * 4);
         for (const [x, y] of [
@@ -637,7 +657,7 @@ describe('rasterising', () => {
         ).rejects.toThrow('sticker drew nothing');
     });
 
-    it('prints the one-liner sticker whether or not the card chip is on', async () => {
+    it('prints the run caption on the one-liner sticker', async () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
             drawImage: vi.fn(),
             getImageData: () => {
@@ -650,217 +670,12 @@ describe('rasterising', () => {
 
         await renderPrint(
             makeCardFacts({ flavor: 'Held the line.' }),
-            { ...ALL_FACTS, flavor: false },
+            ALL_FACTS,
             { kind: 'sticker', style: 'line', ink: 'white' },
         );
 
         await vi.waitFor(() =>
             expect(drawn).toMatch(/>Held<.*>the<.*>line\.</),
         );
-    });
-});
-
-const LONG_CAPTION =
-    'Twelve 400s at 3:45 with a 90-second jog between, after a 2 km warm-up. Steady through the first eight, a little quicker over the last four, and the final rep came in quickest of the session. Heart rate settled back under 140 during every recovery, and the cool-down stayed easy.';
-const LONG_FIRST_CAPTION =
-    'Six 800s at 4:05 with a 2-minute jog between every rep, after a 2 km warm-up on the flat loop, with the first three reps held steady and the last three each a little quicker than the one before. Heart rate stayed under 170. The cool-down was easy.';
-const SHORT_CAPTION = 'Twelve 400s at 3:45, the last one quickest.';
-const CAPTIONS = [LONG_CAPTION, LONG_FIRST_CAPTION, SHORT_CAPTION];
-
-const CAPTIONED_RUNS: Array<[string, CardFactsPayload]> = [
-    ...FORMS.flatMap((form) =>
-        (['common', 'uncommon', 'legendary'] as const).map(
-            (rarity): [string, CardFactsPayload] => [
-                `${form} ${rarity}`,
-                { ...forForm(form), rarity },
-            ],
-        ),
-    ),
-    ...(['four', 'eight', 'long'] as const).flatMap((run) =>
-        (['common', 'legendary'] as const).map(
-            (rarity): [string, CardFactsPayload] => [
-                `${run} splits ${rarity}`,
-                splitFacts(run, { rarity }),
-            ],
-        ),
-    ),
-];
-
-const CUT_SPOTS: Array<[CardStyle, CardAspect]> = [
-    ['broadsheet', 'story'],
-    ['broadsheet', 'feed'],
-    ['ticket', 'story'],
-];
-
-const cutsCaption = (style: CardStyle, aspect: CardAspect): boolean =>
-    CUT_SPOTS.some(([s, a]) => s === style && a === aspect);
-
-function prints(
-    payload: CardFactsPayload,
-    caption: string | null,
-    style: CardStyle,
-    aspect: CardAspect,
-): string {
-    return buildCardSvg(
-        { ...payload, flavor: caption },
-        ALL_FACTS,
-        style,
-        aspect,
-    );
-}
-
-function leadsWithSentences(printed: string, caption: string): boolean {
-    return (
-        printed === caption ||
-        (/[.!?]$/.test(printed) && caption.startsWith(`${printed} `))
-    );
-}
-
-function cutsFirstSentence(printed: string, caption: string): boolean {
-    return (
-        printed.endsWith('\u2026') &&
-        caption.startsWith(printed.slice(0, -1).trimEnd())
-    );
-}
-
-describe('a caption on the card', () => {
-    beforeEach(() => stubBrowserTextMetrics());
-    afterEach(() => {
-        vi.restoreAllMocks();
-        resetMeasureContext();
-    });
-
-    it('is tested at its 50-word ceiling, with a long first sentence, and at a short 8 words', () => {
-        expect(LONG_CAPTION.split(' ')).toHaveLength(50);
-        expect(LONG_FIRST_CAPTION.split(' ').length).toBeLessThanOrEqual(50);
-        expect(LONG_FIRST_CAPTION.split(/(?<=[.!?])\s+/)).toHaveLength(3);
-        expect(SHORT_CAPTION.split(' ')).toHaveLength(8);
-    });
-
-    it.each(
-        CARD_STYLES.flatMap((style) =>
-            CARD_ASPECTS.map((aspect): [CardStyle, CardAspect] => [
-                style,
-                aspect,
-            ]),
-        ),
-    )(
-        'sets on the %s %s card, clear of its neighbours, and pushes nothing off it, out of the safe area or onto anything else',
-        (style, aspect) => {
-            const gap = captionGap(frame(aspect));
-            const faults = CAPTIONED_RUNS.flatMap(([name, payload]) =>
-                CAPTIONS.flatMap((caption) => {
-                    const bare = prints(payload, null, style, aspect);
-                    const captioned = prints(payload, caption, style, aspect);
-                    const found = captionFaults(
-                        bare,
-                        captioned,
-                        aspect === 'story',
-                    );
-                    const printed = printedCaption(bare, captioned);
-                    const allowed = cutsCaption(style, aspect)
-                        ? leadsWithSentences(printed, caption) ||
-                          cutsFirstSentence(printed, caption)
-                        : printed === caption;
-                    if (!allowed) found.push(`printed "${printed}"`);
-                    if (found.length === 0) {
-                        const { above, below } = captionClearance(
-                            bare,
-                            captioned,
-                        );
-                        if (above.gap < gap) {
-                            found.push(
-                                `${above.gap.toFixed(1)} above the caption, from ${above.label}`,
-                            );
-                        }
-                        if (below.gap < gap) {
-                            found.push(
-                                `${below.gap.toFixed(1)} below the caption, to ${below.label}`,
-                            );
-                        }
-                    }
-
-                    return found.map(
-                        (fault) => `${name}, ${caption.slice(0, 12)}: ${fault}`,
-                    );
-                }),
-            );
-
-            expect(faults.join('\n')).toBe('');
-        },
-    );
-
-    it.each(CUT_SPOTS)(
-        'prints the 50-word caption on the %s %s card as its leading whole sentences, at least the first',
-        (style, aspect) => {
-            for (const [name, payload] of CAPTIONED_RUNS) {
-                const printed = printedCaption(
-                    prints(payload, null, style, aspect),
-                    prints(payload, LONG_CAPTION, style, aspect),
-                );
-
-                expect(
-                    leadsWithSentences(printed, LONG_CAPTION),
-                    `${name}: ${printed}`,
-                ).toBe(true);
-            }
-        },
-    );
-
-    it('cuts a first sentence too long for the room at a word, with an ellipsis', () => {
-        const payload = { ...forForm('easy'), rarity: 'uncommon' as const };
-        const printed = printedCaption(
-            prints(payload, null, 'broadsheet', 'feed'),
-            prints(payload, LONG_FIRST_CAPTION, 'broadsheet', 'feed'),
-        );
-
-        expect(cutsFirstSentence(printed, LONG_FIRST_CAPTION)).toBe(true);
-        expect(printed).not.toMatch(/[,;:.!?]\u2026$/);
-        expect(printed.length).toBeLessThan(
-            (LONG_FIRST_CAPTION.split(/(?<=[.!?])\s+/)[0] ?? '').length,
-        );
-    });
-
-    it('sets the caption rows with the wonky alternates off and no other Fraunces text', () => {
-        const caption =
-            'you turned a stepping-stone tempo into a harder workout.';
-        const style = `style="font-variation-settings:'WONK' 0"`;
-
-        let unvaried = 0;
-        for (const cardStyle of CARD_STYLES) {
-            for (const aspect of CARD_ASPECTS) {
-                const svg = buildCardSvg(
-                    makeCardFacts({ flavor: caption }),
-                    ALL_FACTS,
-                    cardStyle,
-                    aspect,
-                );
-                const fraunces = [
-                    ...svg.matchAll(
-                        /<text [^>]*font-family="Fraunces"[^>]*>([^<]*)</g,
-                    ),
-                ];
-                const rows = fraunces.filter((match) =>
-                    caption.includes(match[1] ?? '\0'),
-                );
-                const others = fraunces.filter(
-                    (match) => !rows.includes(match),
-                );
-
-                expect(rows.length, `${cardStyle}/${aspect}`).toBeGreaterThan(
-                    0,
-                );
-                unvaried += others.length;
-                for (const match of rows) {
-                    expect(match[0], `${cardStyle}/${aspect}`).toContain(style);
-                }
-                for (const match of others) {
-                    expect(match[0], `${cardStyle}/${aspect}`).not.toContain(
-                        'font-variation-settings',
-                    );
-                }
-            }
-        }
-        expect(unvaried).toBeGreaterThan(0);
     });
 });

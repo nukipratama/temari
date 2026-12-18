@@ -42,6 +42,7 @@
     "card.facts.splits_unavailable",
     "card.facts.time",
     "card.facts.weather",
+    "card.facts.workout",
     "card.id",
     "card.public_share_url",
     "card.rarity",
