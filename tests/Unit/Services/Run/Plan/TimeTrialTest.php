@@ -18,16 +18,19 @@ function contextIsTrial(?array $context): bool
     return TimeTrial::isTrial($context);
 }
 
-it('runs a 10K for a half marathon or longer goal and a 5K otherwise', function (?float $raceDistanceM, int $trialM): void {
-    expect(TimeTrial::distanceFor($raceDistanceM))->toBe($trialM);
+it('runs a 10K for a half marathon or longer goal once the single-run cap holds it, and a 5K otherwise', function (?float $raceDistanceM, float $singleRunCapKm, int $trialM): void {
+    expect(TimeTrial::distanceFor($raceDistanceM, $singleRunCapKm))->toBe($trialM);
 })->with([
-    'no race' => [null, 5_000],
-    '5K' => [5_000.0, 5_000],
-    '10K' => [10_000.0, 5_000],
-    '15K' => [15_000.0, 10_000],
-    'half' => [21_097.5, 10_000],
-    'marathon' => [42_195.0, 10_000],
-    'ultra' => [50_000.0, 10_000],
+    'no race' => [null, INF, 5_000],
+    '5K' => [5_000.0, INF, 5_000],
+    '10K' => [10_000.0, INF, 5_000],
+    '15K' => [15_000.0, INF, 10_000],
+    'half' => [21_097.5, INF, 10_000],
+    'marathon' => [42_195.0, INF, 10_000],
+    'ultra' => [50_000.0, INF, 10_000],
+    'half, cap just under 10 km' => [21_097.5, 9.9, 5_000],
+    'half, cap at 10 km' => [21_097.5, 10.0, 10_000],
+    'marathon, cap of a 4 km longest run' => [42_195.0, 4.4, 5_000],
 ]);
 
 it('prescribes the trial at the aim, as hard work carrying its own context', function (): void {

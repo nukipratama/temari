@@ -116,7 +116,8 @@ final readonly class PlanInputsGatherer
         $layout = $this->baseline->weekLayout($user, $today);
         $baseline = $this->baseline->forSeason($user, $today, $season);
         $qualitySlot = PlanInputs::holdsQualitySlot($layout['run_days'] === null ? $baseline['sessions_per_week'] : count($layout['run_days']), $layout['two_run_quality_eligible']);
-        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal && $estimate !== null && $qualitySlot ? (float) $race->distance_m : null);
+        $trialDistanceM = TimeTrial::distanceFor($race instanceof RaceGoal && $estimate !== null && $qualitySlot ? (float) $race->distance_m : null, $baseline['long_run_progression_cap_km']);
+        $trialReadings = $this->timeTrialReadings($user, $estimate, $currentWeekStart);
         $paces = $this->paceCalculator->fromVdotResult($estimate);
         $raceRevisedAt = $race instanceof RaceGoal ? $this->raceRevisedAt($race) : null;
         $actualSessions = self::budgetActuals($this->trainingStress->forUser($user, $today, 14)['sessions']);
@@ -150,9 +151,10 @@ final readonly class PlanInputsGatherer
             raceAmbitionState: $ambition?->state,
             raceAmbitionGapPct: $ambition?->gapPct,
             raceSteppingStoneTimeSec: $ambition?->steppingStoneTimeSec,
-            timeTrialAimSec: $this->supportedTimeSec($estimate, $trialDistanceM),
+            timeTrialAimSec: $trialReadings[$trialDistanceM]['aim_sec'],
             timeTrials: $this->timeTrials($user, $season->starts_at->copy()->startOfWeek(Carbon::MONDAY), $today),
-            timeTrialEvidenceDates: $this->timeTrialEvidenceDates($user, $trialDistanceM, $currentWeekStart),
+            timeTrialEvidenceDates: $trialReadings[$trialDistanceM]['evidence_dates'],
+            timeTrialReadings: $trialReadings,
             raceSupportedTimeSec: $ambition?->supportedTimeSec,
             supportedTenKTimeSec: $this->supportedTimeSec($estimate, 10_000),
             qualityRestored: $restoredDay instanceof Carbon,
@@ -184,12 +186,19 @@ final readonly class PlanInputsGatherer
             ...$this->timeTrials($user, $known->today, $monday),
         ];
 
-        return $known->at([
+        $week = $known->at([
             'today' => $monday->copy(),
             'adaptation' => $this->planAdapter->forWeek($user, $monday, $monday, null),
             'timeTrials' => $trials,
-            'timeTrialEvidenceDates' => array_values(array_unique([...$known->timeTrialEvidenceDates, ...array_column(array_filter($trials, static fn (array $trial): bool => ! $trial['skipped']), 'date')])),
             ...$this->fromHistory($user, $monday, $season, $this->baseline->forSeason($user, $monday, $season), $layout, $race, $known->paces, $known->raceRevisedAt),
+        ]);
+        $distanceM = $week->timeTrialDistanceM();
+        $reading = $known->timeTrialReadings[$distanceM] ?? ['aim_sec' => $known->timeTrialAimSec, 'evidence_dates' => $known->timeTrialEvidenceDates];
+        $trialsRun = array_filter($trials, static fn (array $trial): bool => ! $trial['skipped'] && ($trial['distance_m'] ?? $distanceM) === $distanceM);
+
+        return $week->at([
+            'timeTrialAimSec' => $reading['aim_sec'],
+            'timeTrialEvidenceDates' => array_values(array_unique([...$reading['evidence_dates'], ...array_column($trialsRun, 'date')])),
         ]);
     }
 
@@ -292,7 +301,7 @@ final readonly class PlanInputsGatherer
         return $seconds === null ? null : (int) round($seconds);
     }
 
-    /** @return list<array{date: string, retry: bool, skipped: bool}> */
+    /** @return list<array{date: string, retry: bool, skipped: bool, distance_m: int}> */
     private function timeTrials(User $user, Carbon $from, Carbon $today): array
     {
         $trials = ($this->plannedSessions)($user->id, $from->toDateString(), self::horizonEnd($today)->toDateString())
@@ -309,6 +318,7 @@ final readonly class PlanInputsGatherer
             'date' => $trial->date->toDateString(),
             'retry' => (bool) ($trial->prescription_race_context['retry'] ?? 0),
             'baseline' => (bool) ($trial->prescription_race_context['baseline'] ?? 0),
+            'distance_m' => (int) ($trial->prescription_race_context['distance_m'] ?? TimeTrial::SHORT_DISTANCE_M),
             'skipped' => $trial->skipped || ($trial->date->lt($today) && TimeTrial::countsAsSkipped($trial, isset($ranOn[$trial->date->toDateString()]))),
         ])->all());
     }
@@ -329,24 +339,35 @@ final readonly class PlanInputsGatherer
         return $today->copy()->startOfWeek(Carbon::MONDAY)->addWeeks(Periodizer::HORIZON_WEEKS - 1)->addDays(6);
     }
 
-    /** @return list<string> */
-    private function timeTrialEvidenceDates(User $user, int $distanceM, Carbon $currentWeekStart): array
+    /**
+     * @param  array{vdot: float, ...}|null  $estimate
+     * @return array<int, array{aim_sec: int|null, evidence_dates: list<string>}>
+     */
+    private function timeTrialReadings(User $user, ?array $estimate, Carbon $currentWeekStart): array
     {
         $from = $currentWeekStart->copy()->subWeeks(TimeTrialSchedule::CADENCE_WEEKS + TimeTrialSchedule::RECENT_EVIDENCE_WEEKS);
-        $near = static fn (float $meters): bool => abs($meters - $distanceM) / $distanceM <= TimeTrial::DISTANCE_TOLERANCE;
-
         $confirmed = PerformanceEvidence::query()
             ->where('user_id', $user->id)
             ->where('performed_on', '>=', $from->toDateString())
             ->get(['distance_m', 'performed_on'])
             ->toBase()
-            ->filter(static fn (PerformanceEvidence $evidence): bool => $near((float) $evidence->distance_m))
-            ->map(static fn (PerformanceEvidence $evidence): string => $evidence->performed_on->toDateString());
+            ->map(static fn (PerformanceEvidence $evidence): array => ['distance_m' => (float) $evidence->distance_m, 'date' => $evidence->performed_on->toDateString()]);
         $efforts = collect(($this->hardEfforts)($user->id)['efforts'])
-            ->filter(static fn (array $effort): bool => $effort['date']->gte($from) && $near($effort['distance_m']))
-            ->map(static fn (array $effort): string => $effort['date']->toDateString());
+            ->filter(static fn (array $effort): bool => $effort['date']->gte($from))
+            ->map(static fn (array $effort): array => ['distance_m' => (float) $effort['distance_m'], 'date' => $effort['date']->toDateString()]);
+        $done = $confirmed->merge($efforts);
 
-        return array_values($confirmed->merge($efforts)->unique()->sort()->all());
+        $readings = [];
+        foreach ([TimeTrial::SHORT_DISTANCE_M, TimeTrial::LONG_DISTANCE_M] as $distanceM) {
+            $readings[$distanceM] = [
+                'aim_sec' => $this->supportedTimeSec($estimate, $distanceM),
+                'evidence_dates' => array_values($done
+                    ->filter(static fn (array $effort): bool => abs($effort['distance_m'] - $distanceM) / $distanceM <= TimeTrial::DISTANCE_TOLERANCE)
+                    ->map(static fn (array $effort): string => $effort['date'])->unique()->sort()->all()),
+            ];
+        }
+
+        return $readings;
     }
 
     /**
