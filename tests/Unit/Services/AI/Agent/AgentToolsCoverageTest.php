@@ -419,6 +419,25 @@ it('reads an interval session as a structure, counting the reps and the jogs bet
         ->and($reading['slowest_lap'])->toBe(1);
 });
 
+it('counts a run with walking recoveries and a stub lap on stop as seven reps, and leaves the stub out', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+    $shape = [
+        [604, 256], [400, 122], [144, 120], [400, 120], [168, 120], [400, 118], [156, 120], [400, 119],
+        [168, 120], [400, 122], [156, 120], [400, 128], [168, 120], [400, 129], [14, 5],
+    ];
+    $d->update(['stream_summary' => ['laps' => array_map(
+        fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1]],
+        $shape,
+        array_keys($shape),
+    )]]);
+
+    $reading = new LapsTool($a, $d->refresh())->handle([]);
+
+    expect($reading['lap_count'])->toBe(14)
+        ->and($reading['rep_count'])->toBe(7)
+        ->and($reading['recovery_sec'])->toBe([120, 120, 120, 120, 120, 120]);
+});
+
 // get_km_splits already tells a plain auto-split run whole, so a second reading
 // of the same kilometres is only an invitation to narrate them twice.
 it('has nothing to add when the laps are just the kilometres', function (): void {
@@ -471,7 +490,7 @@ it('leaves the rep structure out when manual laps carry no fast-slow pattern', f
         ->and($reading['paused_laps'])->toBeNull();
 });
 
-it('reads short stop-and-go laps as pauses, distinct from a rep structure', function (): void {
+it('reads short slow stop-and-go laps between long fast laps as a rep structure, with merged back-to-back laps', function (): void {
     ['activity' => $a, 'detail' => $d] = agentToolFixture();
     $d->update(['stream_summary' => ['laps' => [
         ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 390],
@@ -489,10 +508,30 @@ it('reads short stop-and-go laps as pauses, distinct from a rep structure', func
 
     $reading = new LapsTool($a, $d->refresh())->handle([]);
 
+    expect($reading['rep_count'])->toBe(4)
+        ->and($reading['recovery_sec'])->toBe([48, 50, 45])
+        ->and($reading['pause_count'])->toBeNull()
+        ->and($reading['paused_laps'])->toBeNull();
+});
+
+it('flags short laps as pauses when the laps hold no fast-slow spread', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+    $d->update(['stream_summary' => ['laps' => [
+        ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 390],
+        ['lap' => 2, 'distance_m' => 1000, 'elapsed_sec' => 395],
+        ['lap' => 3, 'distance_m' => 60, 'elapsed_sec' => 24],
+        ['lap' => 4, 'distance_m' => 1000, 'elapsed_sec' => 388],
+        ['lap' => 5, 'distance_m' => 75, 'elapsed_sec' => 30],
+        ['lap' => 6, 'distance_m' => 1000, 'elapsed_sec' => 385],
+        ['lap' => 7, 'distance_m' => 80, 'elapsed_sec' => 32],
+        ['lap' => 8, 'distance_m' => 1000, 'elapsed_sec' => 393],
+    ]]]);
+
+    $reading = new LapsTool($a, $d->refresh())->handle([]);
+
     expect($reading['rep_count'])->toBeNull()
-        ->and($reading['recovery_sec'])->toBeNull()
         ->and($reading['pause_count'])->toBe(3)
-        ->and($reading['paused_laps'])->toBe([3, 6, 9]);
+        ->and($reading['paused_laps'])->toBe([3, 5, 7]);
 });
 
 it('drops the row table on a run with too many laps but keeps the findings', function (): void {

@@ -344,6 +344,6 @@ page-level wrapper, `streakPayload()` on what is now `SeasonPayloadBuilder`, had
 
 ## Extracted: interval detection
 
-[IntervalDetector::detect()](app/Services/Run/Metrics/IntervalDetector.php) is [LapsTool](app/Services/AI/Agent/Tools/LapsTool.php)'s original `reps()` heuristic (pace-spread threshold, midpoint split, non-adjacency rejection), pulled out as a pure function so the periodizer and other session-structure code can reuse it without going through the LLM tool layer. No behavior change from the original inline logic.
+[IntervalDetector::detect()](app/Services/Run/Metrics/IntervalDetector.php) is [LapsTool](app/Services/AI/Agent/Tools/LapsTool.php)'s original `reps()` heuristic (pace-spread gate, then a rep is a lap within 20% of the fastest, back-to-back rep laps merged into one, fewer than two reps rejected), a pure function so the periodizer and other session-structure code can reuse it without going through the LLM tool layer; `IntervalDetector::reps()` returns each rep's laps. Laps under 50 m or 15 s are dropped where laps are read. See [[a-rep-is-a-lap-near-the-fastest-pace]].
 
 See also [[race-projection]] (the `RaceGoal` this periodizer reads), [[training-load-metrics]] (the CTL/ATL/monotony inputs `Readiness` clamps against), and [[gamification]] (season goals, the rest-day reward, and badge milestones).
