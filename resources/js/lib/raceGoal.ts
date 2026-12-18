@@ -196,6 +196,11 @@ export function raceDistanceLabel(meters: number): string {
     return named?.[1] ?? `${(meters / 1000).toFixed(1)} km`;
 }
 
+/** "10 km" or "21.1 km": a race's distance as a length, where {@link raceDistanceLabel} gives its name. */
+export function raceKmLabel(meters: number): string {
+    return `${Number((meters / 1000).toFixed(1))} km`;
+}
+
 /** The line under the supported time naming the effort it rests on. */
 export function supportedBasisLine(ambition: RaceAmbition): string | null {
     if (ambition.supported_time_sec === null || ambition.basis === null) {

@@ -16,6 +16,8 @@ code_refs:
 
 > **Partly superseded (2026-12-17) by [[a-recovery-week-takes-its-cut-from-the-long-run]].** A recovery week's long run now drops while the 110% cap binds, so the first consequence below no longer holds.
 
+> **Fact update (2026-12-18) by [[a-goal-out-of-reach-is-said-with-a-way-forward]].** The message about a race distance out of reach reads the forecast, not `LongRunBuildUp`.
+
 # Only the long run reaches for the race distance
 
 **Status:** Accepted (2026-12-17). Decision #2682, built in #2689. Partly supersedes the half-the-week cap in [[plan-volume-anchors-on-weekly-mean]], [[a-race-block-never-prescribes-below-habit]], [[recent-single-run-cap-stages-long-run-progression]] and rule 4 of [[an-easy-run-lasts-at-least-thirty-minutes-and-easy-days-share-the-week-evenly]].

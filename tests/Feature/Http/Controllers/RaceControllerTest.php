@@ -7,6 +7,7 @@ use App\Models\RaceGoal;
 use App\Models\PlannedSession;
 use Illuminate\Support\Carbon;
 use App\Models\User;
+use App\Services\Run\Plan\Periodizer;
 use App\Support\SharedPropCacheKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -291,3 +292,33 @@ it('answers the 11th race save or clear within a minute with 429, counting nothi
 
     $this->actingAs($user)->{$method}('/race', [])->assertTooManyRequests();
 })->with(['save' => ['postJson'], 'clear' => ['deleteJson']]);
+
+it('loads how far the longest run gets with the race, and the later race on its own', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => now()->addWeeks(6)->toDateString()]);
+    app(Periodizer::class)->regenerate($user);
+
+    $this->actingAs($user)->get('/race')->assertSuccessful()->assertInertia(fn (Assert $page) => $page
+        ->missing('longest_run')
+        ->missing('later_race')
+        ->etc());
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'race,longest_run'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.longest_run.tapering', false)
+        ->assertJsonMissingPath('props.later_race');
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'later_race'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.later_race.long_run_km', 10);
+});
+
+it('has no longest run or later race to tell without a race', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'longest_run,later_race'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.longest_run', null)
+        ->assertJsonPath('props.later_race', null);
+});

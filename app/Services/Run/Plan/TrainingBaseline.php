@@ -171,7 +171,13 @@ final class TrainingBaseline
     /** The same rules reading the weeks and runs a projection holds, with fitness as it stands today. */
     public function reading(PlanProjection $projection): self
     {
-        return new self($this->vdotEstimator, $this->paceCalculator, $this->activeRace, $this->trainingPreference, $projection->weeks, $projection->longestRun, $this->recentEasyPace, $this->season, $this->ambition, $projection);
+        return new self($this->vdotEstimator, $this->paceCalculator, $projection->activeRace, $this->trainingPreference, $projection->weeks, $projection->longestRun, $this->recentEasyPace, $this->season, $this->ambition, $projection);
+    }
+
+    /** The same rules under another reading of the active race. */
+    public function withRace(ResolveActiveRaceAction $activeRace): self
+    {
+        return new self($this->vdotEstimator, $this->paceCalculator, $activeRace, $this->trainingPreference, $this->weeklySnapshots, $this->recentLongestRun, $this->recentEasyPace, $this->season, $this->ambition, $this->projection);
     }
 
     private function fitnessDate(Carbon $asOf): Carbon
@@ -463,7 +469,7 @@ final class TrainingBaseline
      * first. Returned by {@see self::forUser()} because capping the baseline alone left
      * {@see SegmentGenerator::coreKmFor()}'s volume-multiplied prescription unbounded.
      */
-    private function longRunCapKm(?RaceGoal $race, User $user, Carbon $asOf): float
+    public function longRunCapKm(?RaceGoal $race, User $user, Carbon $asOf): float
     {
         return max(self::MIN_LONG_RUN_KM, min(self::raceBandCapKm($race), $this->timeCapKm($user, $asOf)));
     }

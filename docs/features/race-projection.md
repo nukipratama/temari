@@ -3,7 +3,7 @@ title: Race — goal race and Riegel projection
 description: The first user-authored object in the app — a race the user is training for and a fitted-Riegel finish-time projection
 tags: [feature, run]
 status: living
-reviewed: 2026-10-05
+reviewed: 2026-12-18
 code_refs:
   - app/Models/RaceGoal.php
   - app/Http/Controllers/RaceController.php
@@ -13,6 +13,8 @@ code_refs:
   - app/Services/Run/Plan/RaceAmbitionAssessor.php
   - app/Services/Run/Plan/RaceAmbition.php
   - app/Http/Controllers/RaceOutcomeController.php
+  - app/Http/Controllers/RaceKeptController.php
+  - app/Services/Run/Plan/LongRunReach.php
   - resources/js/components/race/RaceOutcomeCard.tsx
   - resources/js/components/plan/PlanRaceCard.tsx
   - app/Services/Run/Metrics/RiegelProjector.php
@@ -20,6 +22,7 @@ code_refs:
   - app/Services/Inertia/GamificationProps.php
   - resources/js/components/race/RaceDuel.tsx
   - resources/js/components/race/SteppingStoneCard.tsx
+  - resources/js/components/race/LongestRunCard.tsx
   - resources/js/components/race/RacePacingCard.tsx
   - resources/js/components/pacing/PacingSetter.tsx
   - resources/js/lib/raceGoal.ts
@@ -32,7 +35,7 @@ code_refs:
 
 # Race — goal race and Riegel projection
 
-The first genuinely user-authored object in the app: a race the user is training for, entered on [Race.tsx](resources/js/pages/Race.tsx) at `/race` and served by [RaceController](app/Http/Controllers/RaceController.php). The page paints its heading, the plan link and (through the eager `has_race` flag) the no-race state at once; `race`, `projection`, `pacing` and `past_races` are `Inertia::defer()` closures that arrive in one follow-up request, behind [RaceSkeleton](resources/js/components/race/RaceSkeleton.tsx), so the ambition assessment, the Riegel projection and the outcome matcher stay off the first response.
+The first genuinely user-authored object in the app: a race the user is training for, entered on [Race.tsx](resources/js/pages/Race.tsx) at `/race` and served by [RaceController](app/Http/Controllers/RaceController.php). The page paints its heading, the plan link and (through the eager `has_race` flag) the no-race state at once; `race`, `projection`, `pacing`, `longest_run` and `past_races` are `Inertia::defer()` closures that arrive in one follow-up request, and the slower `later_race` in its own, behind [RaceSkeleton](resources/js/components/race/RaceSkeleton.tsx), so the ambition assessment, the Riegel projection and the outcome matcher stay off the first response.
 
 ## Naming: "Race", not "Goal"
 
@@ -74,7 +77,9 @@ This is deliberately **not** reconciled with [VdotEstimator](app/Services/Run/Me
 
 The page leads with one duel card, [RaceDuel](resources/js/components/race/RaceDuel.tsx), under a compact "your race." header, with a "plan" back link ([BackLink](resources/js/components/ui/BackLink.tsx)) above it. It sets "your target" against `race.ambition.supported_time_sec`, the VDOT race equivalent the plan trains at. The right eyebrow reads "on track for" only when the band is on track and the supported time is not behind the target ([supportedEyebrow()](resources/js/lib/raceGoal.ts)), and "supported" otherwise. The gap pill states the difference in words, and one sentence from [ambitionNote()](resources/js/lib/raceGoal.ts) names the band (on track, ambitious, unsupported, low evidence) or, with an unknown state, the honest limit. Times wrap at 320px rather than clip. A Temari watermark is posed from the gap. With no supported time the card shows the target alone. Why this shape: [[the-race-page-sets-the-target-beside-supported-time]]. Under the supported time a line names the effort it rests on, "based on your 5K on aug 26" ([supportedBasisLine()](resources/js/lib/raceGoal.ts)). How the supported time is computed: [[supported-race-time-from-recent-efforts]].
 
-**A stepping stone for an unsupported or ambitious goal.** Only when the band is unsupported or ambitious, a small card under the duel, [SteppingStoneCard](resources/js/components/race/SteppingStoneCard.tsx), shows the stepping-stone time and its pace per km: the supported time × 0.97, rounded to whole seconds, the edge of on track ([RaceAmbitionAssessor::steppingStoneTimeSec()](app/Services/Run/Plan/RaceAmbitionAssessor.php)). One line says it is 3% faster than the supported time and where the race-pace work (for an unsupported goal, the stepping-stone sessions) runs. It is recomputed with the supported time, carried as `stepping_stone_time_sec` and `stepping_stone_pace_sec_per_km` on `race.ambition` (null for every other band), and never rewrites the stated goal. Why: [[a-stepping-stone-for-an-unsupported-goal]], [[race-specific-sessions-name-the-pace-they-run-at]].
+**A stepping stone for an unsupported or ambitious goal.** Only when the band is unsupported or ambitious, a small card under the duel, [SteppingStoneCard](resources/js/components/race/SteppingStoneCard.tsx), shows the stepping-stone time and its pace per km: the supported time × 0.97, rounded to whole seconds, the edge of on track ([RaceAmbitionAssessor::steppingStoneTimeSec()](app/Services/Run/Plan/RaceAmbitionAssessor.php)). An ambitious goal's line says it is 3% faster than the supported time and where the race-pace work runs. An unsupported goal's says that training uses paces in reach and race day still runs the target, with buttons to take this time as the target, pick a later race, or keep the target. It is recomputed with the supported time, carried as `stepping_stone_time_sec` and `stepping_stone_pace_sec_per_km` on `race.ambition` (null for every other band), and never rewrites the stated goal. Why: [[a-stepping-stone-for-an-unsupported-goal]], [[race-specific-sessions-name-the-pace-they-run-at]].
+
+**The longest run before race day.** When it stays under 90% of the race, [LongestRunCard](resources/js/components/race/LongestRunCard.tsx) says how far it gets and offers a race day that lets it get all the way. [LongRunReach](app/Services/Run/Plan/LongRunReach.php) reads the distance from `PlanForecast::following()` and looks for the day by planning toward later ones. From the taper on it says it is too late to add more, and race week carries no offers. The buttons of both cards open the race form filled in, so a change always goes through `POST /race`. "Keep" posts to `/race/{race}/kept` ([RaceKeptController](app/Http/Controllers/RaceKeptController.php)), which stores `target_kept_at` or `date_kept_at` until the date or target changes. Why: [[a-goal-out-of-reach-is-said-with-a-way-forward]].
 
 **Pacing under the goal.** [RacePacingCard](resources/js/components/race/RacePacingCard.tsx) follows the stepping stone with setter A, [PacingSetter](resources/js/components/pacing/PacingSetter.tsx): a slider from "start slower" through "even" to "start faster" in 0.5% steps, labelled with the spread ("−0.5%"), over the halves ("30:35 / 30:25") and one bar per km, the last one the partial km, with its target pace. The deferred `pacing` prop ([RacePresenter::pacing()](app/Services/Run/Plan/RacePresenter.php)) carries the race's position (the default where none is set), `editable` ([RaceGoal::takesPacing()](app/Models/RaceGoal.php): through race day until the result is recorded) and every position's splits ([PlanRenderer::splitsByPosition()](app/Services/Run/Plan/PlanRenderer.php)), so dragging previews each position without a request and without a TypeScript copy of the engine. Moving the slider off the saved position shows save and cancel: save sends `PATCH /race/{race}/pacing`, reloading only `pacing` and the flash, cancel returns to the saved position, the slider and both buttons lock while a save is in flight, and leaving the page drops an unsaved change; a refusal (the race is over, the demo account) shows under the slider and the slider returns to the saved position. Once the race is over the card shows the splits to read ([PacingSplits](resources/js/components/pacing/PacingSplits.tsx)). The map stays out of `RacePresenter::present()`, which Trends and the race-outlook agent tool also read. Why the slider reaches ±3% and starts at −0.5%: [[race-pacing-ramps-within-three-percent-of-even]]. The narrators read the saved position too: on a race day or a time-trial day shown as written, `get_planned_sessions` ([PlanContextTool](app/Services/AI/Agent/Tools/PlanContextTool.php)) carries `pacing_plan` ([PlanRenderer::pacingForNarration()](app/Services/Run/Plan/PlanRenderer.php): the strategy by name, its spread as a magnitude, the first, last and every km pace), so the briefing names the strategy with its first and last km and the post-run speech reads the run's km splits against the planned paces.
 

@@ -136,6 +136,24 @@ export interface RaceDetails extends ActiveRace {
     ambition: RaceAmbition;
     support: RaceSupport;
     history: RaceHistoryEntry[];
+    /** The athlete chose to keep this target after the app offered another. */
+    target_kept: boolean;
+    /** The athlete chose to keep this race day after the app offered another. */
+    date_kept: boolean;
+    race_week: boolean;
+}
+
+/** The longest run before race day, served only when it falls short of the race. */
+export interface LongestRunShortfall {
+    km: number;
+    /** The taper has started, so it can't grow any more. */
+    tapering: boolean;
+}
+
+/** A race day by which the long run gets to `long_run_km`. */
+export interface LaterRace {
+    race_date: string;
+    long_run_km: number;
 }
 
 export type RaceOutcomeState =

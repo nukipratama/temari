@@ -30,6 +30,7 @@ use App\Http\Controllers\RecommendationViewController;
 use App\Http\Controllers\PerceivedEffortController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RaceController;
+use App\Http\Controllers\RaceKeptController;
 use App\Http\Controllers\RaceOutcomeController;
 use App\Http\Controllers\RacePacingController;
 use App\Http\Controllers\RootController;
@@ -142,6 +143,10 @@ Route::middleware(['auth', 'onboarded'])->group(function (): void {
         ->middleware(['throttle:20,1,race-outcome', 'block-demo-writes'])
         ->whereNumber('race')
         ->name('race.outcome.store');
+    Route::post('/race/{race}/kept', [RaceKeptController::class, 'store'])
+        ->middleware(['throttle:20,1,race-kept', 'block-demo-writes'])
+        ->whereNumber('race')
+        ->name('race.kept.store');
     Route::patch('/race/{race}/pacing', [RacePacingController::class, 'update'])
         ->middleware(['throttle:20,1,plan-edit', 'block-demo-writes'])
         ->whereNumber('race')

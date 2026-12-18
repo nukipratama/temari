@@ -531,6 +531,7 @@ describe('Plan', () => {
                 'weeks',
                 'seasonSummary',
                 'forecast',
+                'longestRun',
                 'seasonAdherencePct',
                 'adaptation',
                 'weekSize',

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -23,6 +25,8 @@ use Illuminate\Support\Collection;
  */
 final class PlanProjection
 {
+    public readonly ResolveActiveRaceAction $activeRace;
+
     public readonly ResolvePlannedSessionsAction $sessions;
 
     public readonly ResolveTrailingWeeksAction $weeks;
@@ -44,7 +48,10 @@ final class PlanProjection
         private Collection $rows,
         private Collection $snapshots,
         private array $runs,
+        ?RaceGoal $race,
     ) {
+        $this->activeRace = new ResolveActiveRaceAction();
+        $this->activeRace->remember($user->id, $race);
         $this->sessions = new ResolvePlannedSessionsAction();
         $this->weeks = new ResolveTrailingWeeksAction();
         $this->longestRun = new ResolveRecentLongestRunAction();
@@ -73,6 +80,13 @@ final class PlanProjection
     public function ranKmOn(string $date): float
     {
         return array_sum(array_column(array_filter($this->runs, static fn (array $run): bool => $run['date'] === $date), 'distance_m')) / 1000;
+    }
+
+    public function longestRunKmBefore(Carbon $day): float
+    {
+        $distances = array_column(array_filter($this->runs, static fn (array $run): bool => $run['date'] < $day->toDateString()), 'distance_m');
+
+        return $distances === [] ? 0.0 : round(max($distances) / 1000, 1);
     }
 
     /** @return array<string, true> */

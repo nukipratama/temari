@@ -601,6 +601,21 @@ it('loads the weeks ahead as a forecast after the page, writing nothing', functi
         ->and(count($queries))->toBeLessThanOrEqual(45);
 });
 
+it('says how far the longest run gets before a race it falls short of, until the athlete keeps the date', function (int $distanceM, int $weeks, ?string $keptAt, bool $told): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->addWeeks($weeks)->toDateString(), 'distance_m' => $distanceM, 'date_kept_at' => $keptAt]);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    $longestRun = $this->actingAs($user)->get('/plan', inertiaPartialHeaders($this->actingAs($user), '/plan', 'Plan', 'longestRun'))->assertSuccessful()->json('props.longestRun');
+
+    expect($longestRun !== null)->toBe($told);
+})->with([
+    'short' => [21_097, 6, null, true],
+    'kept' => [21_097, 6, '2026-01-01 00:00:00', false],
+    'race week' => [21_097, 1, null, false],
+    'past 25 km' => [42_195, 6, null, false],
+]);
+
 function planBudgetFixture(): User
 {
     $user = User::factory()->create();
