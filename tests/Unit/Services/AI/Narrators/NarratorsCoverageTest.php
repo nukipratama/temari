@@ -248,7 +248,9 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->toContain('One paragraph of 3-4 full sentences and at most 80 words, in English')
         ->toContain('Every sentence has its own subject and verb')
         ->toContain('are fragments, not sentences')
-        ->toContain("covers the session's shape and, on a session of reps, their pace; then the distance, the time and the average pace, and the heart rate")
+        ->toContain("covers the session's shape and, on a session of reps, their pace; then the distance, the time and the average pace.")
+        ->toContain('It never mentions the heart rate, in numbers or in words')
+        ->toContain("quotes the reps' pace from the rep laps")
         ->toContain('Its first sentence names the shape')
         ->toContain('When get_laps gives a rep_count, the caption names that count')
         ->toContain('Lead with what went well')
@@ -266,6 +268,8 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->and($prompt)->not->toContain('so the caption never opens')
         ->and($prompt)->not->toContain('Up to 3 sentences and at most 50 words')
         ->and($prompt)->not->toContain('ceiling of 2 numbers')
+        ->and($prompt)->not->toContain('Average HR 156')
+        ->and($prompt)->not->toContain('The heart rate climbed through the set')
         ->and($prompt)->not->toContain('Output four fields')
         ->and($prompt)->not->toContain('first person')
         ->and($prompt)->not->toContain('stayed in Z2')
@@ -1500,6 +1504,9 @@ it('PostRunSpeechNarrator re-asks a caption with one sentence that breaks a rule
     'a zone name' => ['The run was a quiet 5 km, all of it in zone 4.', 'it uses the metric name "zone 4"'],
     'VO2max' => ['The run was a quiet 5 km that barely touched VO2max.', 'it uses the metric name "VO2max"'],
     'TSS' => ['The run was a quiet 5 km with a TSS under fifty.', 'it uses the metric name "TSS"'],
+    'the heart rate' => ['The heart rate stayed low through a quiet 5 km.', 'it mentions the heart rate ("heart")'],
+    'HR' => ['The run was a quiet 5 km with a low HR.', 'it mentions the heart rate ("HR")'],
+    'bpm' => ['The run was a quiet 5 km at 140 bpm.', 'it mentions the heart rate ("bpm")'],
     'a verbless sentence' => ['Hot air and a little late pop at the end.', '"Hot air and a little late pop at the end." is a fragment with no verb of its own'],
     'a noun phrase and an aside' => ['An easy hour, the second half quicker.', '"An easy hour, the second half quicker." is a fragment with no verb of its own'],
     'a verb only inside a relative clause' => ['A short run where the pace faded but the heart rate kept climbing.', '"A short run where the pace faded but the heart rate kept climbing." is a fragment with no verb of its own'],
@@ -1583,7 +1590,7 @@ it('PostRunSpeechNarrator keeps a rep-session caption that names the reps and qu
     ['activity' => $a, 'detail' => $d] = repRunFixture();
     $caption = 'Seven 400s ran between 4:55 and 5:23 a km, with a two-minute walk after each. '
         .'The first five held within ten seconds of each other, and the last two slowed to 5:20 and 5:23. '
-        .'The heart rate climbed through the set and peaked on the final rep.';
+        .'With the warm-up and the walks the run came to 5 km.';
     [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
@@ -1603,13 +1610,29 @@ it('PostRunSpeechNarrator re-asks a rep-session caption that misses the rep coun
     $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], $complaint));
 })->with([
     'no rep count' => ['The reps ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'Rewrite the caption: it never names the 7 reps get_laps counted'],
-    'no rep pace' => ['Seven 400s went by with a two-minute walk after each.'.POST_RUN_CAPTION_TAIL, "Rewrite the caption: it quotes no rep pace from get_laps' lap rows"],
+    'no rep pace' => ['Seven 400s went by with a two-minute walk after each.'.POST_RUN_CAPTION_TAIL, "Rewrite the caption: it quotes no rep pace from get_laps' rep laps"],
+    'only the warm-up pace' => ['Seven 400s ran after a warm-up at 7:04 a km.'.POST_RUN_CAPTION_TAIL, "Rewrite the caption: it quotes no rep pace from get_laps' rep laps"],
     'the caption that missed the workout' => [
         'A short run where the pace faded but the heart rate kept climbing. Hot air and a little late pop at the end.',
         'Rewrite the caption: it has 2 sentences; also "A short run where the pace faded but the heart rate kept climbing." is a fragment with no verb of its own; '
-            ."also it never names the 7 reps get_laps counted; also it quotes no rep pace from get_laps' lap rows",
+            .'also it mentions the heart rate ("heart"); also it never names the 7 reps get_laps counted; '
+            ."also it quotes no rep pace from get_laps' rep laps",
     ],
 ]);
+
+it('PostRunSpeechNarrator keeps the rewrite when the re-asked caption is rejected again', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: 'The run was a quiet 5 km, the kind you need.'.POST_RUN_CAPTION_TAIL)),
+        fakeLlmResponse(speechAnswer(caption: 'The run was a quiet 5 km at a low HR.'.POST_RUN_CAPTION_TAIL)),
+    ]);
+    $log = Log::spy();
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('The run was a quiet 5 km at a low HR.'.POST_RUN_CAPTION_TAIL);
+    $client->assertSent(Responses::class, 2);
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'post_run_speech' && str_contains((string) $context['complaint'], 'it mentions the heart rate ("HR")')))->once();
+});
 
 it('PostRunSpeechNarrator leaves the claims figures to the anchor gate, not the fact check', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();

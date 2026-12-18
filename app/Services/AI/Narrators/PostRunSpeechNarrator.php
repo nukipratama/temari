@@ -33,6 +33,8 @@ use App\Services\AI\Narrators\Concerns\ReadsPreviousActivityNarrative;
 use App\Services\AI\StructuredChatCaller;
 use App\Services\Run\Metrics\DecimalFormatter;
 use App\Services\Run\Metrics\DecouplingBands;
+use App\Services\Run\Metrics\IntervalDetector;
+use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\RelativeEffort;
 use App\Services\Run\Metrics\StreamSummary;
@@ -63,6 +65,8 @@ class PostRunSpeechNarrator
     private const int CAPTION_MAX_NUMBERS = 6;
 
     private const string CAPTION_JARGON = '/\b(?:TRIMP|decoupling|VDOT|ACWR|CTL|ATL|TSB|\w*TSS|VO2\s?max|Z[1-5]|zone\s(?:[1-5]|one|two|three|four|five))\b/i';
+
+    private const string CAPTION_HEART_RATE = '/\b(?i:heart|bpm|pulse|beats per minute)\b|\bHR\b/';
 
     private const string RELATIVE_CLAUSE = '/\b(?:where|which|who|whose|whom)\b[^,;]*/i';
 
@@ -218,24 +222,24 @@ class PostRunSpeechNarrator
         subject and verb: "Hot air and a little late pop at the end." and "An
         easy hour, the second half quicker." are fragments, not sentences.
         It covers the session's shape and, on a session of reps, their pace;
-        then the distance, the time and the average pace, and the heart rate.
-        Its first sentence names the shape ("seven 400s with a walk after
-        each", "an easy hour", "a half marathon") and what went well. When
-        get_laps gives a rep_count, the caption names that count and quotes
-        the reps' pace from the lap rows, and says whether the last reps held
-        it. When get_personal_records lists a record this run set, the first
-        sentence leads with it. Lead with what went well: a fade, a slow rep
-        or a heart rate that climbed comes after it, stated as a fact ("the
-        last two reps slowed to 4:52"), never as a verdict ("the pace fell
-        apart", "it got away"). At most 6 numbers: the shape and the rep pace
-        always get theirs, and the rest go to whichever of the distance, time,
-        average pace or heart rate tells this run's story, never all of them
-        by habit. A stats line ("9.0 km in 56:15 (6:15/km). Average HR 156
-        bpm.") is a watch screen, not a caption: every number sits in a
-        sentence that says what it meant. No metric jargon (VO2max, TSS,
-        TRIMP, decoupling, load scores, zone names like "zone 4" or Z2): say
-        what it meant instead ("it cost more than a usual long day", "the
-        heart rate stayed easy").
+        then the distance, the time and the average pace. It never mentions
+        the heart rate, in numbers or in words (no "heart rate", "HR" or
+        "bpm"): the card shows it on its own. Its first sentence names the
+        shape ("seven 400s with a walk after each", "an easy hour", "a half
+        marathon") and what went well. When get_laps gives a rep_count, the
+        caption names that count and quotes the reps' pace from the rep laps,
+        and says whether the last reps held it. When get_personal_records
+        lists a record this run set, the first sentence leads with it. Lead
+        with what went well: a fade or a slow rep comes after it, stated as a
+        fact ("the last two reps slowed to 4:52"), never as a verdict ("the
+        pace fell apart", "it got away"). At most 6 numbers: the shape and the
+        rep pace always get theirs, and the rest go to whichever of the
+        distance, time or average pace tells this run's story, never all of
+        them by habit. A stats line ("9.0 km in 56:15 (6:15/km).") is a watch
+        screen, not a caption: every number sits in a sentence that says what
+        it meant. No metric jargon (VO2max, TSS, TRIMP, decoupling, load
+        scores, zone names like "zone 4" or Z2): say what it meant instead
+        ("it cost more than a usual long day", "the effort stayed easy").
         It states only what the run's data shows: no feeling or sensation the
         data doesn't show, and no badge, rarity or special-move names. Its
         numbers come from the tools, like every other number here. The caption
@@ -404,15 +408,14 @@ class PostRunSpeechNarrator
         - "Seven 400s ran between 4:40 and 4:52 a km, with a two-minute walk
           after each. The first five held within a few seconds of each
           other, and the last two slowed to 4:52. With the warm-up and the
-          walks it came to 6.1 km in 41:20. The heart rate climbed through the
-          set and peaked on the final rep."
+          walks it came to 6.1 km in 41:20."
         - "An easy hour on flat roads, and the second half came in a little
-          quicker than the first. It added up to 10.2 km at 5:53 a km. The
-          heart rate stayed easy the whole way, a few beats under a usual easy
-          day."
+          quicker than the first. It added up to 10.2 km at 5:53 a km. Nothing
+          in the splits asked for more, and the last km was the quickest of
+          the lot."
         - "The first run in eleven days stayed easy from the first step. The
           5.0 km took 31:40 at 6:20 a km, slower than a usual easy run. The
-          heart rate sat low throughout and never drifted up."
+          pace barely moved from one km to the next."
 
         Good claim texts, the shape and not sentences to reuse:
         - "Km 5 came in at 5:18, your quickest of the run and 14 seconds under
@@ -496,6 +499,7 @@ class PostRunSpeechNarrator
                     return $complaints === [] ? null : implode("\n", $complaints);
                 },
                 deadlineSeconds: $deadlineSeconds,
+                keepOnSecondRejection: true,
             ),
             propertySchema: self::PROPERTY_SCHEMA,
         );
@@ -540,15 +544,19 @@ class PostRunSpeechNarrator
             $reasons[] = "it uses the metric name \"{$jargon[0]}\"";
         }
 
+        if (preg_match(self::CAPTION_HEART_RATE, $caption, $heartRate) === 1) {
+            $reasons[] = "it mentions the heart rate (\"{$heartRate[0]}\")";
+        }
+
         $reps = $laps['rep_count'] ?? null;
         if (is_int($reps) && ! self::namesCount($caption, $reps)) {
             $reasons[] = "it never names the {$reps} reps get_laps counted";
         }
 
-        $lapPaces = array_column(is_array($laps['laps'] ?? null) ? $laps['laps'] : [], 'pace');
+        $repPaces = self::repPaces(is_array($laps['laps'] ?? null) ? $laps['laps'] : []);
         preg_match_all('/\b\d{1,2}:\d{2}\b/', $caption, $quoted);
-        if (is_int($reps) && $lapPaces !== [] && array_intersect($quoted[0], $lapPaces) === []) {
-            $reasons[] = "it quotes no rep pace from get_laps' lap rows";
+        if (is_int($reps) && $repPaces !== [] && array_intersect($quoted[0], $repPaces) === []) {
+            $reasons[] = "it quotes no rep pace from get_laps' rep laps";
         }
 
         if ($reasons === []) {
@@ -558,7 +566,45 @@ class PostRunSpeechNarrator
         return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
             .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
             .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
-            .self::CAPTION_MAX_NUMBERS.' numbers and no metric names, in sentence case, and change nothing else.';
+            .self::CAPTION_MAX_NUMBERS.' numbers, no metric names and no heart rate, in sentence case, and change nothing else.';
+    }
+
+    /**
+     * @param  array<mixed>  $rows  get_laps' lap rows
+     * @return list<string>
+     */
+    private static function repPaces(array $rows): array
+    {
+        $seconds = [];
+        $labels = [];
+        foreach ($rows as $position => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $pace = PaceCalculator::secPerKm(
+                is_numeric($row['distance_m'] ?? null) ? (float) $row['distance_m'] : null,
+                is_numeric($row['elapsed_sec'] ?? null) ? (float) $row['elapsed_sec'] : null,
+            );
+            if ($pace !== null) {
+                $seconds[(int) $position] = $pace;
+            }
+
+            if (is_string($row['pace'] ?? null)) {
+                $labels[(int) $position] = $row['pace'];
+            }
+        }
+
+        $paces = [];
+        foreach (IntervalDetector::reps($seconds) as $rep) {
+            foreach ($rep as $position) {
+                if (isset($labels[$position])) {
+                    $paces[] = $labels[$position];
+                }
+            }
+        }
+
+        return $paces;
     }
 
     private static function hasMainVerb(string $sentence): bool
