@@ -16,7 +16,7 @@ code_refs:
 
 # The peak-week goal is sized by the forecast, once
 
-**Status:** Accepted (2026-12-18). Decision in #2702. Partly supersedes the goal sizing in [[the-block-opens-on-a-computed-date]] and the season-goal consequence of [[the-weeks-ahead-are-a-forecast-of-following-the-plan]].
+**Status:** Accepted (2026-12-18). Decision in #2702. Partly supersedes the goal sizing in [[the-block-opens-on-a-computed-date]], the season-goal consequence of [[the-weeks-ahead-are-a-forecast-of-following-the-plan]] and the goal note in [[a-quality-day-is-long-enough-for-its-session]].
 
 ## Context
 
