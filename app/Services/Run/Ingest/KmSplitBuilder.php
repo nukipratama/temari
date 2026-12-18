@@ -30,7 +30,6 @@ final class KmSplitBuilder
 
     private const float METRES_PER_KM = 1000;
 
-    /** Laps shorter than either bound are a watch artefact (a stub saved on stop), not a real lap. */
     private const float MIN_LAP_DISTANCE_M = 50;
 
     private const float MIN_LAP_SECONDS = 15;
