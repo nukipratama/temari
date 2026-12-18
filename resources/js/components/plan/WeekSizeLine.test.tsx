@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WeekSize } from '@/types/inertia';
-
-import { showToast } from '@/hooks/useToast';
 
 import WeekSizeLine from './WeekSizeLine';
 
@@ -30,10 +28,6 @@ beforeAll(async () => {
     await import('./WeekSizeSheet');
 });
 
-afterEach(() => {
-    vi.mocked(showToast).mockClear();
-});
-
 const weekSize: WeekSize = {
     line: "a steady week, your level hasn't moved.",
     facts: [
@@ -50,10 +44,23 @@ const weekSize: WeekSize = {
     ],
 };
 
+// A sheet that downloaded once stays downloaded, so a failure needs a module graph no earlier test has opened it in.
+async function neverDownloadedLine() {
+    vi.resetModules();
+    const [{ default: Line }, toast] = await Promise.all([
+        import('./WeekSizeLine'),
+        import('@/hooks/useToast'),
+        import('./WeekSizeSheet'),
+    ]);
+
+    return { Line, showToast: toast.showToast };
+}
+
 describe('WeekSizeLine', () => {
     it('keeps the line usable when the sheet fails to download, until a tap opens it', async () => {
+        const { Line, showToast } = await neverDownloadedLine();
         download.failures = 2;
-        render(<WeekSizeLine weekSize={weekSize} />);
+        render(<Line weekSize={weekSize} />);
         const line = screen.getByRole('button', { name: weekSize.line });
 
         for (const tap of [1, 2]) {
