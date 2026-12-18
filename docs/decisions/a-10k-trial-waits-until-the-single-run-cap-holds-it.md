@@ -25,7 +25,7 @@ A simulation of 600 synthetic race blocks, run through [PlanForecast](app/Servic
 ## Decision
 
 1. **Distance.** A half marathon or longer goal runs a 10K trial only when the 110% single-run cap of the week being planned (`long_run_progression_cap_km`) is at least 10 km; until then it runs a 5K ([TimeTrial::distanceFor()](app/Services/Run/Plan/TimeTrial.php), read through `PlanInputs::timeTrialDistanceM()`). Shorter goals, a season with no race, no supported time and no quality slot keep the 5K, as before.
-2. **Aim and evidence follow the distance.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) reads the supported time and recent evidence at both distances (`timeTrialReadings`) and hands the trial the pair for its distance, so a recent 5K effort covers a 5K trial and a 5K trial never covers a 10K one. Each forecast week picks its own pair from its own cap (`PlanInputsGatherer::atWeek()`).
+2. **Aim and evidence follow the distance.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) reads the supported time and recent evidence at both distances (`timeTrialReadings`) and hands the trial the pair for its distance, so recent evidence at one distance never skips a trial at the other. A trial already placed in a cycle still holds that cycle, whatever its distance. Each forecast week picks its own pair from its own cap (`PlanInputsGatherer::atWeek()`).
 3. **The trial is still exempt.** A 5K trial is never shortened by the cap. It can pass the cap for a runner whose longest run is under about 4.5 km, by at most 1.43× in the simulation.
 
 ## Why
