@@ -52,15 +52,39 @@ class PostRunSpeechNarrator
 
     private const int MAX_CLAIMS = 3;
 
-    private const int CAPTION_MAX_WORDS = 50;
+    private const int CAPTION_MAX_WORDS = 80;
 
-    private const int CAPTION_MAX_SENTENCES = 3;
+    private const int CAPTION_MIN_SENTENCES = 3;
+
+    private const int CAPTION_MAX_SENTENCES = 4;
 
     private const string ATHLETE_PRONOUN = '/\b(?:I|me|my|mine|myself|you|your|yours|yourself|they|their|theirs|themselves)\b/i';
 
-    private const int CAPTION_MAX_NUMBERS = 2;
+    private const int CAPTION_MAX_NUMBERS = 6;
 
-    private const string CAPTION_JARGON = '/\b(?:TRIMP|decoupling|VDOT|ACWR|Z[1-5])\b/i';
+    private const string CAPTION_JARGON = '/\b(?:TRIMP|decoupling|VDOT|ACWR|CTL|ATL|TSB|\w*TSS|VO2\s?max|Z[1-5]|zone\s(?:[1-5]|one|two|three|four|five))\b/i';
+
+    private const string RELATIVE_CLAUSE = '/\b(?:where|which|who|whose|whom)\b[^,;]*/i';
+
+    private const array FINITE_VERBS = [
+        'am', 'is', 'are', 'was', 'were', 'has', 'have', 'had', 'do', 'does', 'did',
+        'can', 'could', 'will', 'would', 'should', 'may', 'might', 'must',
+        "it's", "that's", "there's", 'it’s', 'that’s', 'there’s',
+        'came', 'went', 'ran', 'held', 'kept', 'sat', 'stood', 'rose', 'fell', 'took', 'got', 'made',
+        'gave', 'felt', 'began', 'led', 'built', 'brought', 'grew', 'slid', 'drew', 'became', 'meant',
+        'paid', 'spent', 'crept', 'swept', 'broke', 'saw', 'told', 'said', 'stuck', 'rode',
+        'comes', 'goes', 'holds', 'sits', 'shows', 'tells', 'reads', 'stays', 'runs', 'says', 'keeps',
+        'gives', 'makes', 'takes', 'means', 'looks', 'carries', 'belongs', 'lands', 'ends', 'starts',
+    ];
+
+    private const array NOT_VERBS = ['speed', 'hundred', 'indeed'];
+
+    private const array DETERMINERS = ['a', 'an', 'the'];
+
+    private const array NUMBER_WORDS = [
+        1 => 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+        'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
+    ];
 
     /**
      * `value`/`delta` are nullable rather than omittable: Azure's strict
@@ -95,7 +119,7 @@ class PostRunSpeechNarrator
         Output five fields, in this order: reading (the one angle you commit
         to), title (one short sentence, the headline, the takeaway of the run),
         body (2 paragraphs, 150-220 words in total, explaining it), caption
-        (the line the athlete shares the run with) and claims (0-3 anchored
+        (the paragraph the athlete shares the run with) and claims (0-3 anchored
         pieces of evidence for the reading). Title and
         body read as one idea at two sizes: the title is the takeaway, the body
         is why, and each claim points at the one reading on the page that
@@ -155,7 +179,7 @@ class PostRunSpeechNarrator
         ceiling, not a target. A comparison is two of them. A number you're
         not using to tell the reading shouldn't be mentioned at all. The
         claims carry their own figures in value and delta, and those don't
-        count against it. The caption has its own ceiling of 2 numbers,
+        count against it. The caption has its own ceiling of 6 numbers,
         counted apart from the title and body.
 
         WHERE THE LENGTH COMES FROM. 150-220 words is room for material, not
@@ -184,28 +208,37 @@ class PostRunSpeechNarrator
         the plain read is clear on its own ("the last two km paid for the
         first three" is a complete title).
 
-        Caption: the line the run is shared with, in your own voice as temari,
-        describing the run. It never names the athlete with a pronoun: no "I",
-        "my" or "me", no "you" or "your", and no "they" or "their". Up to 3
-        sentences and at most 50 words, in English. The card it prints on
-        already shows the distance, time and pace, so the caption never opens
-        with them: its first sentence names what kind of run it was ("six
-        800s", "an easy hour", "a half marathon") together with the one thing
-        that stood out, your reading in plain words for someone who wasn't
-        there, the same angle as the title. A card short of room prints only
-        that first sentence, so it has to stand on its own. When
-        get_personal_records lists a record this run set, the first sentence
-        leads with it. A stats line ("9.0 km in 56:15 (6:15/km). Average HR
-        156 bpm.") is a watch screen, not a caption: at most 2 numbers, never
-        a list, and no metric jargon (TRIMP, decoupling, load scores, zone
-        codes like Z2): say what it meant instead ("it cost more than a usual
-        long day", "the heart rate stayed easy").
+        Caption: the paragraph the run is shared with, in your own voice as
+        temari, describing the whole run for someone who wasn't there. It
+        never names the athlete with a pronoun: no "I", "my" or "me", no "you"
+        or "your", and no "they" or "their". One paragraph of 3-4 full
+        sentences and at most 80 words, in English. Every sentence has its own
+        subject and verb: "Hot air and a little late pop at the end." and "An
+        easy hour, the second half quicker." are fragments, not sentences.
+        It covers the session's shape and, on a session of reps, their pace;
+        then the distance, the time and the average pace, and the heart rate.
+        Its first sentence names the shape ("seven 400s with a walk after
+        each", "an easy hour", "a half marathon") and what went well. When
+        get_laps gives a rep_count, the caption names that count and quotes
+        the reps' pace from the lap rows, and says whether the last reps held
+        it. When get_personal_records lists a record this run set, the first
+        sentence leads with it. Lead with what went well: a fade, a slow rep
+        or a heart rate that climbed comes after it, stated as a fact ("the
+        last two reps slowed to 4:52"), never as a verdict ("the pace fell
+        apart", "it got away"). At most 6 numbers: the shape and the rep pace
+        always get theirs, and the rest go to whichever of the distance, time,
+        average pace or heart rate tells this run's story, never all of them
+        by habit. A stats line ("9.0 km in 56:15 (6:15/km). Average HR 156
+        bpm.") is a watch screen, not a caption: every number sits in a
+        sentence that says what it meant. No metric jargon (VO2max, TSS,
+        TRIMP, decoupling, load scores, zone names like "zone 4" or Z2): say
+        what it meant instead ("it cost more than a usual long day", "the
+        heart rate stayed easy").
         It states only what the run's data shows: no feeling or sensation the
         data doesn't show, and no badge, rarity or special-move names. Its
         numbers come from the tools, like every other number here. The caption
         is always in normal sentence case, every sentence starting with a
-        capital, even when it is one sentence: this overrides the lowercase
-        rule for a one-sentence output.
+        capital.
 
         CLAIMS: a list of 0-3 objects, each backing the reading with one
         concrete reading the page draws. A flat, unremarkable run can have one
@@ -366,11 +399,18 @@ class PostRunSpeechNarrator
         - "a 6 on a tempo that usually feels like a 7."
 
         Good captions, the shape and not sentences to reuse:
-        - "Six 800s at 4:05, steady through the set, and the last one came in
-          quickest."
-        - "An easy hour, the second half quicker than the first."
-        - "An easy return, the first run in eleven days. Heart rate stayed
-          low the whole way."
+        - "Seven 400s ran between 4:40 and 4:52 a km, with a two-minute walk
+          after each. The first five held within a few seconds of each
+          other, and the last two slowed to 4:52. With the warm-up and the
+          walks it came to 6.1 km in 41:20. The heart rate climbed through the
+          set and peaked on the final rep."
+        - "An easy hour on flat roads, and the second half came in a little
+          quicker than the first. It added up to 10.2 km at 5:53 a km. The
+          heart rate stayed easy the whole way, a few beats under a usual easy
+          day."
+        - "The first run in eleven days stayed easy from the first step. The
+          5.0 km took 31:40 at 6:20 a km, slower than a usual easy run. The
+          heart rate sat low throughout and never drifted up."
 
         Good claim texts, the shape and not sentences to reuse:
         - "Km 5 came in at 5:18, your quickest of the run and 14 seconds under
@@ -448,7 +488,7 @@ class PostRunSpeechNarrator
                     $complaints = array_filter([
                         SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
                             ?? OutcomeLabels::complaint($speech, 'the title, body or caption'),
-                        self::captionComplaint($answer['caption']),
+                        self::captionComplaint($answer['caption'], is_array($facts['get_laps'] ?? null) ? $facts['get_laps'] : []),
                     ]);
 
                     return $complaints === [] ? null : implode("\n", $complaints);
@@ -465,7 +505,8 @@ class PostRunSpeechNarrator
         return new NarrationContent($decoded['title'], $decoded['body'], $claims, $decoded['caption'])->toStored();
     }
 
-    private static function captionComplaint(string $caption): ?string
+    /** @param  array<string, mixed>  $laps  get_laps' result */
+    private static function captionComplaint(string $caption, array $laps): ?string
     {
         $reasons = [];
 
@@ -474,9 +515,14 @@ class PostRunSpeechNarrator
             $reasons[] = "it runs to {$words} words";
         }
 
-        $sentences = count(preg_split('/(?<=[.!?]|[.!?]["\'\x{201D}\x{2019})])\s+/u', trim($caption), -1, PREG_SPLIT_NO_EMPTY) ?: []);
-        if ($sentences > self::CAPTION_MAX_SENTENCES) {
-            $reasons[] = "it has {$sentences} sentences";
+        $sentences = preg_split('/(?<=[.!?]|[.!?]["\'\x{201D}\x{2019})])\s+/u', trim($caption), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($sentences) < self::CAPTION_MIN_SENTENCES || count($sentences) > self::CAPTION_MAX_SENTENCES) {
+            $reasons[] = 'it has '.count($sentences).' sentences';
+        }
+
+        $fragment = array_find($sentences, fn (string $sentence): bool => ! self::hasMainVerb($sentence));
+        if ($fragment !== null) {
+            $reasons[] = "\"{$fragment}\" is a fragment with no verb of its own";
         }
 
         if (preg_match(self::ATHLETE_PRONOUN, $caption, $pronoun) === 1) {
@@ -492,13 +538,52 @@ class PostRunSpeechNarrator
             $reasons[] = "it uses the metric name \"{$jargon[0]}\"";
         }
 
+        $reps = $laps['rep_count'] ?? null;
+        if (is_int($reps) && ! self::namesCount($caption, $reps)) {
+            $reasons[] = "it never names the {$reps} reps get_laps counted";
+        }
+
+        $lapPaces = array_column(is_array($laps['laps'] ?? null) ? $laps['laps'] : [], 'pace');
+        preg_match_all('/\b\d{1,2}:\d{2}\b/', $caption, $quoted);
+        if (is_int($reps) && $lapPaces !== [] && array_intersect($quoted[0], $lapPaces) === []) {
+            $reasons[] = "it quotes no rep pace from get_laps' lap rows";
+        }
+
         if ($reasons === []) {
             return null;
         }
 
         return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
-            .'opening on what kind of run it was and what stood out, with at most '.self::CAPTION_MAX_NUMBERS.' numbers and no metric names, '
-            .'in sentence case, in up to '.self::CAPTION_MAX_SENTENCES.' sentences and at most '.self::CAPTION_MAX_WORDS.' words, and change nothing else.';
+            .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
+            .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
+            .self::CAPTION_MAX_NUMBERS.' numbers and no metric names, in sentence case, and change nothing else.';
+    }
+
+    private static function hasMainVerb(string $sentence): bool
+    {
+        $mainClause = (string) preg_replace(self::RELATIVE_CLAUSE, '', mb_strtolower($sentence));
+        $words = preg_split('/[^\p{L}\'\x{2019}]+/u', $mainClause, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach ($words as $i => $word) {
+            if (in_array($word, self::FINITE_VERBS, true) || preg_match('/n[\'\x{2019}]t$/u', $word) === 1) {
+                return true;
+            }
+
+            if (mb_strlen($word) > 4 && str_ends_with($word, 'ed') && ! in_array($word, self::NOT_VERBS, true)
+                && ! in_array($words[$i - 1] ?? '', self::DETERMINERS, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function namesCount(string $caption, int $count): bool
+    {
+        $word = self::NUMBER_WORDS[$count] ?? null;
+
+        return preg_match('/(?<![\d:.,])'.$count.'(?![\d:.,])/', $caption) === 1
+            || ($word !== null && preg_match('/\b'.$word.'\b/i', $caption) === 1);
     }
 
     /**
