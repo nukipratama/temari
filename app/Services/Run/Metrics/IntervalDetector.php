@@ -21,32 +21,48 @@ final class IntervalDetector
     public const float REP_PACE_GAP_SEC = 45.0;
 
     /**
-     * Positions of the work laps, when the laps repeat a fast/slow structure at
-     * all: at least two quick laps, none of them back to back, and a spread wide enough that the
-     * split into quick and easy means something.
+     * A lap is a rep when its pace is within this share of the fastest lap's pace.
+     */
+    public const float REP_WITHIN_FASTEST = 1.2;
+
+    /**
+     * Positions of every rep lap, flattened; empty unless {@see self::reps()} finds a structure.
      *
      * @param  array<int, float>  $paces  pace in sec/km, keyed by lap position
      * @return list<int>
      */
     public static function detect(array $paces): array
     {
+        return array_merge(...self::reps($paces));
+    }
+
+    /**
+     * The reps, each the lap positions it spans: laps within a fifth of the fastest pace, with
+     * back-to-back laps merged into one rep. Empty when the laps are too few, too even, or show
+     * fewer than two reps.
+     *
+     * @param  array<int, float>  $paces  pace in sec/km, keyed by lap position
+     * @return list<list<int>>
+     */
+    public static function reps(array $paces): array
+    {
         if (count($paces) < 3 || max($paces) - min($paces) < self::REP_PACE_GAP_SEC) {
             return [];
         }
 
-        $threshold = (min($paces) + max($paces)) / 2;
-        $work = array_keys(array_filter($paces, fn (float $pace): bool => $pace <= $threshold));
-        if (count($work) < 2) {
-            return [];
-        }
+        $limit = min($paces) * self::REP_WITHIN_FASTEST;
+        $reps = [];
+        foreach (array_keys(array_filter($paces, static fn (float $pace): bool => $pace <= $limit)) as $position) {
+            $last = array_key_last($reps);
+            if ($last !== null && end($reps[$last]) === $position - 1) {
+                $reps[$last][] = $position;
 
-        foreach ($work as $position) {
-            if (in_array($position + 1, $work, true)) {
-                return [];
+                continue;
             }
+            $reps[] = [$position];
         }
 
-        return $work;
+        return count($reps) < 2 ? [] : $reps;
     }
 
     /**

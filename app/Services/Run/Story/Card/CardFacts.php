@@ -324,26 +324,23 @@ final readonly class CardFacts
     private static function lapReps(?ActivityDetail $detail): ?array
     {
         $laps = array_values(StreamSummary::fromArray($detail->stream_summary ?? [])->laps() ?? []);
-        $work = IntervalDetector::detect(IntervalDetector::lapPaces($laps));
-        if ($work === []) {
+        $reps = IntervalDetector::reps(IntervalDetector::lapPaces($laps));
+        if ($reps === []) {
             return null;
         }
 
-        $first = min($work);
+        $sum = static fn (array $slice): array => [
+            array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['distance_m'] ?? 0), $slice)),
+            array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['elapsed_sec'] ?? 0), $slice)),
+        ];
         $stretches = [];
-        $pending = [0.0, 0.0];
-        foreach ($laps as $position => $lap) {
-            $lapStretch = [Numeric::float($lap['distance_m'] ?? 0), Numeric::float($lap['elapsed_sec'] ?? 0)];
-            if (in_array($position, $work, true)) {
-                $stretches[] = [$position === $first ? 'warmup' : 'recovery', ...$pending];
-                $stretches[] = ['rep', ...$lapStretch];
-                $pending = [0.0, 0.0];
-
-                continue;
-            }
-            $pending = [$pending[0] + $lapStretch[0], $pending[1] + $lapStretch[1]];
+        $cursor = 0;
+        foreach ($reps as $index => $rep) {
+            $stretches[] = [$index === 0 ? 'warmup' : 'recovery', ...$sum(array_slice($laps, $cursor, $rep[0] - $cursor))];
+            $stretches[] = ['rep', ...$sum(array_slice($laps, $rep[0], count($rep)))];
+            $cursor = array_last($rep) + 1;
         }
-        $stretches[] = ['cooldown', ...$pending];
+        $stretches[] = ['cooldown', ...$sum(array_slice($laps, $cursor))];
 
         return self::segments($stretches);
     }
