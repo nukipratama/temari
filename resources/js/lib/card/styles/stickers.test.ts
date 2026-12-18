@@ -134,7 +134,7 @@ describe('stickers', () => {
     describe('one-liner', () => {
         const EIGHT = 'a tempo that turned into a harder workout.';
         const EIGHTY =
-            'Seven 400 m reps on a warm morning, every one inside 1:41, and the last came back quicker than the first. The recoveries stayed honest at 90 seconds, which is where most sessions fall apart and the numbers start to lie. Heart rate climbed to 174 by the fifth rep and held there without drifting any higher. That is a session run with control rather than hope, and it leaves enough in the legs for the long run on Sunday.';
+            'Seven 400 m reps on a warm morning, every one inside 1:41, and the last came back quicker than the first. The recoveries stayed honest at 90 seconds, which is where most sessions fall apart and the numbers start to lie. The fifth rep was the only wobble, two seconds slow, and the sixth fixed it fast. That is a session run with control rather than hope, and it leaves enough in the legs for the long run on Sunday.';
         const FONT = { family: SANS, weight: 600 };
 
         beforeEach(() => stubBrowserTextMetrics());

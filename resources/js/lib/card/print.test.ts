@@ -161,18 +161,19 @@ describe('every card at its natural height', () => {
         ).toEqual([]);
     });
 
-    it('draws nothing past the edge of the export, with every chip on or off', () => {
-        for (const [name, payload] of runs) {
-            for (const options of [ALL_FACTS, NO_FACTS]) {
-                for (const style of CARD_STYLES) {
+    it.each(CARD_STYLES)(
+        'draws nothing past the edge of the %s export, with every chip on or off',
+        (style) => {
+            for (const [name, payload] of runs) {
+                for (const options of [ALL_FACTS, NO_FACTS]) {
                     expect(
                         offCard(buildCardSvg(payload, options, style).svg),
-                        `${style}/${name}`,
+                        name,
                     ).toEqual([]);
                 }
             }
-        }
-    });
+        },
+    );
 
     it('grows the card with what it prints rather than squeezing it', () => {
         for (const style of ['broadsheet', 'topo'] as const) {
