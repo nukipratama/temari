@@ -17,11 +17,7 @@ use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Carbon;
 
-/**
- * Sizes the season's peak-week goal from the forecast, off the request that wrote the plan:
- * the forecast plans every week ahead and is too slow for a page load. The season is settled
- * first on the day that plan was written for, as a Plan page load settles it before showing the forecast.
- */
+/** Settles the season on the day the plan was written for, then sizes its peak-week goal from the forecast. */
 #[Tries(3)]
 #[Backoff([30, 120])]
 #[Timeout(120)]
@@ -51,8 +47,12 @@ final class FreezePeakWeekGoalJob implements ShouldBeUniqueUntilProcessing, Shou
         $today = Carbon::parse($this->plannedOn);
         $seasons->ensureCurrent($user, $today);
         $season = $seasons->awaitingPeakWeekTarget($user, $today);
-        $following = $season instanceof Season ? $forecast->following($user, $season, $today) : null;
-        if ($season instanceof Season && $following !== null) {
+        if (! $season instanceof Season) {
+            return;
+        }
+
+        $following = $forecast->following($user, $season, $today);
+        if ($following !== null) {
             $seasons->freezePeakWeekGoal($season, $following['km_by_week']);
         }
     }
