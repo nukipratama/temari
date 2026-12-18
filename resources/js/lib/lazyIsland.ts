@@ -1,78 +1,168 @@
-import type { ComponentProps, ComponentType } from 'react';
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
 
-import { createElement, lazy, useState } from 'react';
+import { createElement, useEffect, useEffectEvent, useState } from 'react';
 
+import { showToast } from '@/hooks/useToast';
+import {
+    diagnoseFailedDownload,
+    type DownloadFailure,
+} from '@/lib/downloadFailure';
 import { reloadDocument } from '@/lib/reloadDocument';
 
-const RELOADED_KEY = 'temari-chunk-reload';
+// React's own `lazy` is typed this way; narrowing it stops props inferring.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyComponent = ComponentType<any>;
 
-/**
- * Reloads once when a lazy chunk 404s after a deploy: an island inside an
- * already-rendered page never makes the visit Inertia's asset-version check
- * needs, so the rejected import would otherwise crash the whole screen.
- *
- * The session flag makes the reload happen at most once, so a genuinely broken
- * chunk shows the crash fallback instead of looping. It is never cleared.
- *
- * Returns whether a reload was started.
- */
-export function recoverFromChunkFailure(): boolean {
-    try {
-        if (window.sessionStorage.getItem(RELOADED_KEY) !== null) return false;
-        window.sessionStorage.setItem(RELOADED_KEY, '1');
-    } catch {
-        return false;
+type Load<T> = () => Promise<{ default: T }>;
+
+type Download<T> = { piece: T } | { failure: DownloadFailure };
+
+/** One module's download, shared by everything that renders it. A failure is never remembered, so the next call asks again. */
+function createDownload<T extends AnyComponent>(load: Load<T>) {
+    let loaded: { piece: T } | null = null;
+    let inFlight: Promise<Download<T>> | null = null;
+    let failures = 0;
+
+    const attempt = async (): Promise<Download<T>> => {
+        try {
+            const module = await load();
+            failures = 0;
+            loaded = { piece: module.default };
+
+            return loaded;
+        } catch {
+            failures += 1;
+
+            return { failure: await diagnoseFailedDownload(failures) };
+        } finally {
+            inFlight = null;
+        }
+    };
+
+    return {
+        loaded: () => loaded,
+        start: (): Promise<Download<T>> =>
+            loaded ? Promise.resolve(loaded) : (inFlight ??= attempt()),
+        preload: (): void => {
+            load().then(
+                (module) => {
+                    loaded = { piece: module.default };
+                },
+                () => {},
+            );
+        },
+    };
+}
+
+/** Returns a function that takes the message down. */
+function explain(failure: DownloadFailure): () => void {
+    if (failure === 'retry') {
+        return showToast(
+            "couldn't open that. check your connection, then tap it again.",
+        );
     }
 
-    reloadDocument();
+    return showToast(
+        failure === 'updated'
+            ? 'temari just updated. reload to open that.'
+            : "couldn't open that. try a reload.",
+        { label: 'reload', onPress: reloadDocument },
+    );
+}
 
-    return true;
+interface IslandProps {
+    /** Holds the space the piece will take while it downloads. */
+    fallback?: ReactNode;
+    /** Stands in for the piece when it can't download; leave it out only where the page reads complete without it. */
+    missing?: (state: {
+        failure: DownloadFailure;
+        onRetry: () => void;
+    }) => ReactNode;
+}
+
+/** A piece that is part of the page: a chart, a map, a control. */
+export function lazyIsland<T extends AnyComponent>(load: Load<T>) {
+    const download = createDownload(load);
+
+    function Island({
+        fallback = null,
+        missing = () => null,
+        ...props
+    }: ComponentProps<T> & IslandProps) {
+        const [result, setResult] = useState<Download<T> | null>(
+            download.loaded,
+        );
+
+        useEffect(() => {
+            if (result !== null) return;
+            let current = true;
+            void download.start().then((next) => {
+                if (current) setResult(next);
+            });
+
+            return () => {
+                current = false;
+            };
+        }, [result]);
+
+        if (result === null) return fallback;
+        if ('failure' in result) {
+            return missing({
+                failure: result.failure,
+                onRetry: () => setResult(null),
+            });
+        }
+
+        return createElement(result.piece, props as ComponentProps<T>);
+    }
+
+    Island.preload = download.preload;
+
+    return Island;
 }
 
 /**
- * `lazy()` for a piece of an already-rendered page. Use it for every lazy
- * boundary that is not an Inertia page, and give it a fallback that reserves
- * the space the real thing will take.
- *
- * An island mounted once the module has loaded renders it directly instead of
- * through `lazy()`, so a warm chunk never suspends and React 19 never holds a
- * fallback for it. `preload()` loads the module ahead of the first render.
+ * A piece a tap opens: a sheet, a dialog, a form. It downloads the first time
+ * it is `asked` for. When that fails the runner is told, and
+ * `onDownloadFailed` puts the control back so another tap asks again.
  */
-// React's own `lazy` is typed this way; narrowing it stops props inferring.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyIsland<T extends ComponentType<any>>(
-    load: () => Promise<{ default: T }>,
-) {
-    let loaded: T | null = null;
+export function tapIsland<T extends AnyComponent>(load: Load<T>) {
+    const download = createDownload(load);
+    let clearMessage = (): void => undefined;
 
-    const remember = (module: { default: T }) => {
-        loaded = module.default;
+    return function TapIsland({
+        asked,
+        onDownloadFailed,
+        ...props
+    }: ComponentProps<T> & { asked: boolean; onDownloadFailed: () => void }) {
+        const [ready, setReady] = useState<{ piece: T } | null>(null);
+        const wanted = asked && ready === null;
 
-        return module;
+        const settle = useEffectEvent((result: Download<T>) => {
+            if ('piece' in result) {
+                clearMessage();
+                setReady(result);
+
+                return;
+            }
+            clearMessage = explain(result.failure);
+            onDownloadFailed();
+        });
+
+        useEffect(() => {
+            if (!wanted) return;
+            let current = true;
+            void download.start().then((result) => {
+                if (current) settle(result);
+            });
+
+            return () => {
+                current = false;
+            };
+        }, [wanted]);
+
+        return ready === null
+            ? null
+            : createElement(ready.piece, props as ComponentProps<T>);
     };
-
-    const Lazy = lazy(() =>
-        load()
-            .then(remember)
-            .catch((error: unknown) => {
-                if (recoverFromChunkFailure()) {
-                    // The document is being replaced; never settle.
-                    return new Promise<{ default: T }>(() => {});
-                }
-
-                throw error;
-            }),
-    );
-
-    function Island(props: ComponentProps<T>) {
-        const [Component] = useState(() => loaded ?? Lazy);
-
-        return createElement(Component, props);
-    }
-
-    Island.preload = (): void => {
-        load().then(remember, () => {});
-    };
-
-    return Island;
 }

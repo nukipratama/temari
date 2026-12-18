@@ -1,6 +1,6 @@
 import { Deferred, Head, router } from '@inertiajs/react';
 import { CalendarX, Pencil } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
@@ -26,7 +26,7 @@ import PageContainer from '@/components/ui/PageContainer';
 import PillButton from '@/components/ui/PillButton';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { appLayout } from '@/layouts/appLayout';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
 
 interface ProjectionPayload extends RaceProjection {
@@ -46,7 +46,7 @@ interface RaceProps {
     past_races?: PastRace[];
 }
 
-const RaceGoalForm = lazyIsland(() => import('@/components/race/RaceGoalForm'));
+const RaceGoalForm = tapIsland(() => import('@/components/race/RaceGoalForm'));
 
 const FORM_ID = 'race-goal-form';
 
@@ -234,17 +234,17 @@ export default function Race({
 
                 <div id={FORM_ID}>
                     {editing && (
-                        <Suspense fallback={null}>
-                            <RaceGoalForm
-                                key={offer?.id}
-                                prefill={offer?.prefill}
-                                hasRace={hasRace}
-                                race={race}
-                                projection={projection}
-                                onSaved={() => setEditing(false)}
-                                className="mt-3"
-                            />
-                        </Suspense>
+                        <RaceGoalForm
+                            key={offer?.id}
+                            asked
+                            onDownloadFailed={() => setEditing(false)}
+                            prefill={offer?.prefill}
+                            hasRace={hasRace}
+                            race={race}
+                            projection={projection}
+                            onSaved={() => setEditing(false)}
+                            className="mt-3"
+                        />
                     )}
                 </div>
             </PageContainer>

@@ -1,8 +1,9 @@
-import { type Dispatch, type FormEvent, Suspense } from 'react';
+import { type Dispatch, type FormEvent } from 'react';
 
 import TemariMascot from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import DateField from '@/components/ui/DateField';
+import DownloadNotice from '@/components/ui/DownloadNotice';
 import DurationFields from '@/components/ui/DurationFields';
 import FieldError from '@/components/ui/FieldError';
 import PageHero from '@/components/ui/PageHero';
@@ -186,16 +187,23 @@ export default function GoalStep({
                         >
                             distance
                         </span>
-                        <Suspense fallback={<div className="mt-1.5 min-h-8" />}>
-                            <DistancePresets
-                                km={distanceKm}
-                                onChange={(value) =>
-                                    dispatch({ type: 'setDistanceKm', value })
-                                }
-                                labelledBy="onboarding_distance_label"
-                                className="mt-1.5"
-                            />
-                        </Suspense>
+                        <DistancePresets
+                            missing={(state) => (
+                                <DownloadNotice
+                                    what="the distances"
+                                    {...state}
+                                    inline
+                                    className="mt-1.5"
+                                />
+                            )}
+                            fallback={<div className="mt-1.5 min-h-8" />}
+                            km={distanceKm}
+                            onChange={(value) =>
+                                dispatch({ type: 'setDistanceKm', value })
+                            }
+                            labelledBy="onboarding_distance_label"
+                            className="mt-1.5"
+                        />
                         <FieldError message={errors.distance_m} />
                     </div>
 

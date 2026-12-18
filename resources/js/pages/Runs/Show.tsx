@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type {
     Activity,
@@ -30,13 +30,13 @@ import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
 import { drawnRunAnchors } from '@/lib/anchors';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { formatAbsoluteId } from '@/lib/pace';
 import { zonePctFromDetail } from '@/lib/runcard';
 
 import { useRunShow, type RunCardDetail } from './useRunShow';
 
-const ShareCardModal = lazyIsland(
+const ShareCardModal = tapIsland(
     () => import('@/components/card/ShareCardModal'),
 );
 
@@ -75,7 +75,6 @@ export default function RunsShow({
     pacingReview,
 }: Readonly<ShowProps>) {
     const [shareOpen, setShareOpen] = useState(false);
-    const [shareAsked, setShareAsked] = useState(false);
     const [editingEffort, setEditingEffort] = useState(false);
     const effortScore = detail.perceived_effort ?? null;
     const effortSaved = effortScore !== null && !editingEffort;
@@ -136,12 +135,7 @@ export default function RunsShow({
                         hr={hr}
                         trimp={trimp}
                         onShare={
-                            shareData
-                                ? () => {
-                                      setShareAsked(true);
-                                      setShareOpen(true);
-                                  }
-                                : undefined
+                            shareData ? () => setShareOpen(true) : undefined
                         }
                         prBib={prBib}
                         effort={
@@ -227,14 +221,14 @@ export default function RunsShow({
                         ` · #${activity.strava_external_id}`}
                 </Eyebrow>
             </PageContainer>
-            {shareAsked && shareData !== null && (
-                <Suspense fallback={null}>
-                    <ShareCardModal
-                        open={shareOpen}
-                        card={shareData}
-                        onClose={() => setShareOpen(false)}
-                    />
-                </Suspense>
+            {shareData !== null && (
+                <ShareCardModal
+                    asked={shareOpen}
+                    onDownloadFailed={() => setShareOpen(false)}
+                    open={shareOpen}
+                    card={shareData}
+                    onClose={() => setShareOpen(false)}
+                />
             )}
         </>
     );
