@@ -31,3 +31,4 @@ A structured 7 × 400 m session with 2-minute walks, one lap per rep and recover
 
 - Recoveries run as a jog close to rep pace (within 20% of the fastest) read as reps too and merge into one block, so such a session reads as no structure. Walks and easy jogs are far enough off.
 - [[session-intent-reads-the-plan]]'s judge now scores a merged rep on its total time and pace.
+- A run with a manual lap press at every stop (long fast laps between short slow ones) reads as reps, not pauses. The owner accepted this on 2026-12-18 and added no minimum-recovery rule: it needs a press at each stop, which auto-pause and auto-lap don't produce.
