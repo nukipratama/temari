@@ -58,7 +58,12 @@
 	# free-standing matchers were silently dropped.
 	@vite path /build/*
 	handle @vite {
-		header Cache-Control "public, max-age=31536000, immutable"
+		# A missing file's 404 keeps no-store, so a reload after a deploy or rollback refetches it instead of replaying a cached 404.
+		header Cache-Control "no-store"
+		header {
+			Cache-Control "public, max-age=31536000, immutable"
+			match status 2xx 304
+		}
 		header X-Content-Type-Options "nosniff"
 		file_server
 	}
