@@ -10,7 +10,13 @@ import { routeReach, TAG_CLEAR } from '@/lib/card/styles/parts';
 import { ALL_FACTS, type CardFactsPayload } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
-import { routeTop, tagBaseline, TALL_ROUTE } from '@/test/cardGeometry';
+import {
+    lockupTop,
+    routeTop,
+    tagBaseline,
+    TALL_ROUTE,
+    valueBaseline,
+} from '@/test/cardGeometry';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
@@ -148,8 +154,18 @@ describe('broadsheet', () => {
     });
 
     it('ends the card under its last line, shorter without badges', () => {
-        expect(drawing({ badges: [] }).height).toBe(
-            drawing({ badges: ['Heat Tamer'] }).height - 180,
+        expect(drawing({ badges: [] }).height).toBeLessThan(
+            drawing({ badges: ['Heat Tamer'] }).height,
+        );
+    });
+
+    it('keeps the lockup as clear of the stat row without badges as of the badges with them', () => {
+        const bare = render({ badges: [] });
+        const badged = render({ badges: ['Heat Tamer'] });
+
+        expect(lockupTop(bare) - valueBaseline(bare, 'PACE')).toBeCloseTo(
+            lockupTop(badged) - tagBaseline(badged, 'HEAT TAMER'),
+            0,
         );
     });
 

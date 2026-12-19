@@ -346,7 +346,10 @@ function figures(
         HORIZON_INK,
     );
 
-    return { svg: svg + badges, bottom: top + (badges === '' ? 200 : 320) };
+    return {
+        svg: svg + badges,
+        bottom: top + (badges === '' ? 200 + 40 * 1.15 : 320),
+    };
 }
 
 function foot(facts: PrintFacts, plate: Plate, y: number): string {

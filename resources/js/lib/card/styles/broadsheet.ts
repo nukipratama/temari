@@ -222,7 +222,10 @@ function hero(
         HORIZON_INK,
     );
 
-    return { svg: svg + badges, bottom: badges === '' ? statsY : statsY + 180 };
+    return {
+        svg: svg + badges,
+        bottom: badges === '' ? statsY + 62 * 1.15 : statsY + 180,
+    };
 }
 
 function foot(facts: PrintFacts, y: number): string {

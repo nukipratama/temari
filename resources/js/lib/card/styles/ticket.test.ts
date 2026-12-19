@@ -146,6 +146,14 @@ describe('ticket', () => {
         );
     });
 
+    it('draws the legendary border over a record pass band, not under it', () => {
+        const svg = render({ form: 'pr', rarity: 'legendary' });
+
+        expect(svg.indexOf(`stroke="${RARITY_HEX.legendary}"`)).toBeGreaterThan(
+            svg.indexOf(`h-920z" fill="${CITRUS}"`),
+        );
+    });
+
     it('sets the band text in whichever ink reads on its fill', () => {
         expect(render({ form: 'pr' })).toContain(
             `fill="${readableInk(CITRUS)}">RECORD PASS<`,

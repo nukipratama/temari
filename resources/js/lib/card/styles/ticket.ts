@@ -81,6 +81,7 @@ export function renderTicket(facts: PrintFacts): CardDrawing {
         fill: CREAM,
         radius: 40,
     });
+    out += band(facts, pass);
     if (facts.level >= 5) {
         out += rect(pass.x + 3, pass.top + 3, pass.width - 6, height - 6, {
             stroke: facts.rarityHex,
@@ -88,7 +89,6 @@ export function renderTicket(facts: PrintFacts): CardDrawing {
             radius: 37,
         });
     }
-    out += band(facts, pass);
     out += content.svg;
     out += foot(facts, pass, tear);
 

@@ -24,3 +24,24 @@ export function tagBaseline(svg: string, word: string): number {
         )?.[1],
     );
 }
+
+/** The top of the lockup's drawn mark, the print's last mark: its outer arc's stroke starts 7 units into its 100-unit box. */
+export function lockupTop(svg: string): number {
+    const [, y = '0', scale = '0'] =
+        [
+            ...svg.matchAll(
+                /<g transform="translate\([\d.]+ ([\d.]+)\) scale\(([\d.]+)\)"><g fill="none"/g,
+            ),
+        ].at(-1) ?? [];
+
+    return Number(y) + 7 * Number(scale);
+}
+
+/** The baseline of the value a stat row sets under `label`. */
+export function valueBaseline(svg: string, label: string): number {
+    return Number(
+        new RegExp(`>${label}</text><text x="[\\d.]+" y="([\\d.]+)"`).exec(
+            svg,
+        )?.[1],
+    );
+}

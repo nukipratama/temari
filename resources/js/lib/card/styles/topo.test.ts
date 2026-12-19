@@ -9,6 +9,7 @@ import { renderTopoPlate } from '@/lib/card/styles/topo';
 import { ALL_FACTS, type CardFactsPayload } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
+import { lockupTop, tagBaseline, valueBaseline } from '@/test/cardGeometry';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
@@ -135,6 +136,16 @@ describe('topo plate', () => {
     it('ends the plate under its last line, shorter without badges', () => {
         expect(drawing({ badges: [] }).height).toBeLessThan(
             drawing({ badges: ['Heat Tamer'] }).height,
+        );
+    });
+
+    it('keeps the lockup as clear of the stat row without badges as of the badges with them', () => {
+        const bare = render({ badges: [] });
+        const badged = render({ badges: ['Heat Tamer'] });
+
+        expect(lockupTop(bare) - valueBaseline(bare, 'START')).toBeCloseTo(
+            lockupTop(badged) - tagBaseline(badged, 'HEAT TAMER'),
+            0,
         );
     });
 });
