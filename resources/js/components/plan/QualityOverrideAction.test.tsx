@@ -3,8 +3,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { showToast } from '@/hooks/useToast';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 
 import QualityOverrideAction from './QualityOverrideAction';
+
+preloadIslands(nudgeDialog);
 
 vi.mock('@/hooks/useToast', () => ({ showToast: vi.fn() }));
 

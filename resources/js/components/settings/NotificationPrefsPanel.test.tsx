@@ -3,9 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type NotificationPrefs } from '@/pages/Settings/useNotificationPrefs';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import NotificationPrefsPanel from './NotificationPrefsPanel';
+
+preloadIslands(nudgeDialog);
 
 const telegram = {
     connected: false,

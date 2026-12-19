@@ -19,9 +19,12 @@ import type {
 import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { RaceBodySkeleton } from '@/components/race/RaceSkeleton';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Race from './Race';
+
+preloadIslands(nudgeDialog, () => import('@/components/race/RaceGoalForm'));
 
 const RACE: RaceDetails = {
     id: 1,

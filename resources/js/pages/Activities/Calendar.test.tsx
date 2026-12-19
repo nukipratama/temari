@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { labelText } from '@/test/labelText';
+import { preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Calendar, {
@@ -12,6 +13,11 @@ import Calendar, {
     type CalendarCell,
     type MonthlyRecap,
 } from './Calendar';
+
+preloadIslands(
+    () => import('@/components/history/DayRunsSheet'),
+    () => import('@/components/history/EffortLegend'),
+);
 
 function makeRecap(overrides: Partial<MonthlyRecap> = {}): MonthlyRecap {
     return {

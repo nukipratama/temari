@@ -15,7 +15,10 @@ it('hides the PHP version and compiles assertions out in the production php.ini'
 it('gives CLI opcache a file cache directory the runtime stage creates for www-data', function (): void {
     $ini = (string) File::get(base_path('docker/php.ini'));
     $dockerfile = (string) File::get(base_path('Dockerfile'));
-    $runtimeStage = substr($dockerfile, (int) strrpos($dockerfile, 'FROM dunglas/frankenphp@'));
+    $stages = explode("\nFROM ", $dockerfile);
+    $runtimeStage = end($stages);
+
+    expect(count($stages))->toBeGreaterThan(1);
 
     expect($ini)->toMatch('/^opcache\.enable_cli\s*=\s*1$/m')
         ->and($ini)->toMatch('/^opcache\.file_cache\s*=\s*\/tmp\/opcache$/m')

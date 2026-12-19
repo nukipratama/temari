@@ -1,14 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 
 import SyncDemoBlockedModal, {
     SYNC_DEMO_BLOCKED,
 } from './SyncDemoBlockedModal';
 
-// The first import loads the dialog and its library, which must not count against an open's wait.
-beforeAll(async () => {
-    await import('@/components/temari/TemariNudgeDialog');
-});
+preloadIslands(nudgeDialog);
 
 describe('SyncDemoBlockedModal', () => {
     it('renders nothing when closed', () => {
