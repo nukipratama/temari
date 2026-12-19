@@ -49,7 +49,7 @@ with_slot_lock() {
   with_lock "${common_dir}/${LOCKS_NAME}/lock-slot-${slot}.lock" "$@"
 }
 
-# Serialises starting the shared services with stopping them once no slot is reserved.
+# Serialises concurrent starts of the shared services.
 with_shared_services_lock() {
   local common_dir="$1"
   shift
