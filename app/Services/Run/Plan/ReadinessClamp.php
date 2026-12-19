@@ -108,9 +108,7 @@ final class ReadinessClamp
                 'core_km' => $easyOnlyKm,
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::easyOnlyNote($sessionType),
             ],
-            // Only reachable for Tempo/Interval (their requiredRank alone
-            // exceeds ModerateOk) — keeps the day's own size under the 110%
-            // cap, just re-paced to Easy, since a Long day never needs more than ModerateOk.
+            // Only reachable for Tempo/Interval: the day's own size under the 110% cap, re-paced to Easy.
             ReadinessCeiling::ModerateOk => [
                 'session_type' => SessionType::Easy,
                 'segments' => SegmentGenerator::easyBlock($moderateOkKm, $paces),

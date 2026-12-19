@@ -18,7 +18,7 @@ return new class () extends Migration {
             ->where('metric', SeasonService::PEAK_WEEKLY_KM_METRIC)
             ->whereNotNull('target_frozen_at')
             ->whereHas('season', static fn (Builder $season): Builder => $season->where('ends_at', '>=', Carbon::today()->toDateString()))
-            ->each(static function (SeasonGoal $goal): void {
+            ->eachById(static function (SeasonGoal $goal): void {
                 if (SeasonGamificationContext::peakWeeklyKm($goal->season->user_id, $goal->season) < $goal->target) {
                     $goal->update(['target_frozen_at' => null]);
                 }

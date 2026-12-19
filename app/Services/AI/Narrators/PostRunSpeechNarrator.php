@@ -226,9 +226,9 @@ class PostRunSpeechNarrator
         the story. It never mentions the heart rate, in numbers or in words
         (no "heart rate", "HR" or "bpm"): the card shows it on its own. Its
         first sentence names the shape ("seven 400s with a walk after each",
-        "an easy hour", "a half marathon") and what went well. When get_laps gives a rep_count, the
-        caption names that count and quotes the reps' pace from the rep laps,
-        and says whether the last reps held it. When get_personal_records
+        "an easy hour", "a half marathon") and what went well. When get_laps
+        gives a rep_count, the caption names that count and quotes the reps'
+        pace from the rep laps, and says whether the last reps held it. When get_personal_records
         lists a record this run set, the first sentence leads with it. Lead
         with what went well: a fade or a slow rep comes after it, stated as a
         fact ("the last two reps slowed to 4:52"), never as a verdict ("the
