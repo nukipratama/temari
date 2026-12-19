@@ -60,9 +60,8 @@ try_permit() {
   return 1
 }
 
-other_holders() {
-  for permit in $(seq 1 "$GATE_PERMITS"); do
-    case " $HELD_PERMITS " in *" $permit "*) continue ;; esac
+holders_of() {
+  for permit in "$@"; do
     echo "      $(cat "$GATE_QUEUE_DIR/permit-$permit.holder" 2>/dev/null)"
   done
 }
@@ -74,9 +73,14 @@ acquire_gate_permits() {
   queued_at=$(date +%s)
   announced=""
   while :; do
+    busy=""
+    # A full gate takes permits in order, so two full gates never each hold one.
     for permit in $(seq 1 "$GATE_PERMITS"); do
       case " $HELD_PERMITS " in *" $permit "*) continue ;; esac
-      [ "$(held_count)" -ge "$wanted" ] || try_permit "$permit" || true
+      [ "$(held_count)" -lt "$wanted" ] || break
+      try_permit "$permit" && continue
+      busy="$busy $permit"
+      [ "$MODE" = fast ] || break
     done
     waited=$(($(date +%s) - queued_at))
     if [ "$(held_count)" -ge "$wanted" ]; then
@@ -85,14 +89,14 @@ acquire_gate_permits() {
     fi
     if [ "$waited" -ge "$GATE_QUEUE_WAIT" ]; then
       echo "    gate permits held by:"
-      other_holders
+      holders_of $busy
       echo "GATE: BUSY after ${waited}s"
       echo "GATE: BUSY after ${waited}s" >&2
       exit 1
     fi
     if [ -z "$announced" ]; then
       echo "    waiting for a gate permit, held by:"
-      other_holders
+      holders_of $busy
       announced=1
     fi
     sleep 2
