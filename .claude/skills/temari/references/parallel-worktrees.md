@@ -5,9 +5,8 @@ pins each worktree's Compose project to `temari-slot<N>`, so every worktree gets
 `app` container, network and volumes, and none of them can resolve to the main checkout's `temari`
 project (`create` also refuses a name that would). `mysql`/`redis`/`mysql_test`/`redis_test` are never
 published to the host at all (only reached via `sail artisan tinker` or `docker exec`, e.g.
-`docker exec -it temari-shared-mysql mysql -usail -p <schema>`; `sail mysql` only on a fresh clone's
-`local-db` stack),
-so the only real collision on the main checkout is **fixed host ports**
+`docker exec -it temari-shared-mysql mysql -usail -p <schema>`; `sail mysql` works only on a fresh
+clone's `local-db` stack), so the only real collision on the main checkout is **fixed host ports**
 (`.env.example`'s `APP_PORT`/`VITE_PORT`), which two worktrees would both try to bind off an
 unmodified `.env`. No changes needed to `.githooks/pre-commit` — its `docker compose ps` check
 already resolves per-cwd correctly.
