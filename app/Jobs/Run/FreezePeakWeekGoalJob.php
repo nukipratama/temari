@@ -28,7 +28,6 @@ final class FreezePeakWeekGoalJob implements ShouldBeUniqueUntilProcessing, Shou
 
     public function __construct(
         public readonly int $userId,
-        public readonly string $plannedOn,
     ) {
     }
 
