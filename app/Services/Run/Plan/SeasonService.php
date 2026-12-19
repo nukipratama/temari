@@ -211,8 +211,8 @@ final readonly class SeasonService
             'return_step' => $current?->return_step,
             'return_step_started_at' => $current?->return_step_started_at?->toDateString(),
         ]);
-        if ($season->return_level_km !== null) {
-            $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+        $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+        if ($season->isDirty()) {
             $season->save();
         }
 

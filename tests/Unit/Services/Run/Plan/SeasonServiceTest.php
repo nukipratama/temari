@@ -756,6 +756,32 @@ it('starts a return when one strong week follows a long low stretch', function (
         ->and($season->anchor_weekly_volume_km)->toBeGreaterThan(6.95);
 });
 
+it('opens a season after a break with its return already under way', function (?string $previousEndedAt): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    if ($previousEndedAt !== null) {
+        Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 30.0, 'starts_at' => '2026-06-01', 'ends_at' => $previousEndedAt]);
+    }
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+
+    $opened = $service->ensureCurrent($user, Carbon::today())->refresh();
+    $columns = ['anchor_weekly_volume_km', 'return_level_km', 'return_break_weeks', 'return_step', 'return_step_started_at', 'anchor_moved_on', 'anchor_moved_from_km'];
+    $asOpened = $opened->only($columns);
+    $again = $service->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($opened->starts_at->toDateString())->toBe('2026-09-21')
+        ->and($opened->return_level_km)->toBe(30.0)
+        ->and($opened->return_break_weeks)->toBe(4)
+        ->and($opened->return_step)->toBe(0)
+        ->and($opened->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($again->id)->toBe($opened->id)
+        ->and($again->only($columns))->toEqual($asOpened);
+})->with([
+    'first season' => [null],
+    'after a season that ended without one' => ['2026-09-20'],
+]);
+
 it('keeps the level the week opened at when the anchor moves twice in it', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
