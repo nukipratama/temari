@@ -166,6 +166,7 @@ it('does not lower the next week\'s prescription because a build week was missed
 it('re-anchors the arc only once the athlete\'s own volume has collapsed away from it', function (): void {
     $user = anchoredArcAthlete();
     $periodizer = app(Periodizer::class);
+    Carbon::setTestNow(Carbon::parse(ARC_START)->setTime(8, 0));
     $periodizer->regenerate($user, Carbon::parse(ARC_START));
 
     $anchor = Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km');
