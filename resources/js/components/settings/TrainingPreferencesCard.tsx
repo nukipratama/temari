@@ -1,52 +1,21 @@
 import { router } from '@inertiajs/react';
-import {
-    CircleCheck,
-    RefreshCw,
-    RotateCcw,
-    Sprout,
-    Trophy,
-} from 'lucide-react';
+import { CircleCheck, RefreshCw } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import type { ExperienceLevel } from '@/types/generated';
 
 import { DayCell, DayRow } from '@/components/onboarding/DayPicker';
 import IconChoiceCard from '@/components/onboarding/IconChoiceCard';
+import { EXPERIENCE_OPTIONS } from '@/components/onboarding/options';
 import SessionsDial from '@/components/onboarding/SessionsDial';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
 import Eyebrow from '@/components/ui/Eyebrow';
-import { Icon, IconComponent } from '@/components/ui/Icon';
+import { Icon } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
 import { useExitTransition } from '@/hooks/useExitTransition';
 
 const SAVED_FLASH_MS = 2000;
 const NOTICE_EXIT_MS = 320;
-
-const EXPERIENCE_OPTIONS: ReadonlyArray<{
-    value: ExperienceLevel;
-    label: string;
-    description: string;
-    icon: IconComponent;
-}> = [
-    {
-        value: 'new_to_running',
-        label: 'new to running',
-        description: 'first few months, learning the ropes.',
-        icon: Sprout,
-    },
-    {
-        value: 'returning',
-        label: 'getting back into it',
-        description: 'coming back after time off.',
-        icon: RotateCcw,
-    },
-    {
-        value: 'experienced',
-        label: 'experienced',
-        description: 'know your paces, chasing more.',
-        icon: Trophy,
-    },
-];
 
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 
