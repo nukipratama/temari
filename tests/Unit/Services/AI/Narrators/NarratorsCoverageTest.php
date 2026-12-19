@@ -240,6 +240,8 @@ it('PostRunSpeechNarrator prompt asks for a headline and a 150-220 word story in
 it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice of 3-4 full sentences and 80 words about the whole run, leading with what went well, with its own number ceiling', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
 
+    expect($prompt)->not->toContain('get_laps gives a rep_count');
+
     expect($prompt)
         ->toContain('Output five fields, in this order')
         ->toContain('caption (the paragraph the athlete shares the run with)')
@@ -251,9 +253,9 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->toContain('are fragments, not sentences')
         ->toContain("covers the session's shape and, on a session of reps, their pace; then whichever of the distance, the time and the average pace tells the story.")
         ->toContain('It never mentions the heart rate, in numbers or in words')
-        ->toContain("quotes the reps' pace from the rep laps")
+        ->toContain("quotes a rep pace from its paces")
         ->toContain('Its first sentence names the shape')
-        ->toContain('When get_laps gives a rep_count, the caption names that count')
+        ->toContain('When reps is in your context, the caption names its count')
         ->toContain('Lead with what went well')
         ->toContain('stated as a fact')
         ->toContain('never as a verdict')
@@ -1597,6 +1599,64 @@ it('PostRunSpeechNarrator keeps a rep-session caption that names the reps and qu
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
     $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator hands a rep session its reps in the starting context, so a model that never calls get_laps still has them', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $caption = 'Seven 400s ran between 4:55 and 5:23 a km, with a two-minute walk after each. '
+        .'The first five held within ten seconds of each other, and the last two slowed to 5:20 and 5:23. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    $stored = postRunNarrator($caller)->generate($a, $d, 'easy');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => data_get(json_decode(Arr::string($params['input'][1], 'content'), true), 'reps.count') === 7);
+});
+
+it('PostRunSpeechNarrator puts the rep count, each rep and its pace in the context, as get_laps gives them', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+
+    $context = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy');
+
+    expect($context['reps'])->toBe([
+        'count' => 7,
+        'each' => [
+            ['distance_m' => 400, 'duration' => '2:02', 'paces' => ['5:05']],
+            ['distance_m' => 400, 'duration' => '2:00', 'paces' => ['5:00']],
+            ['distance_m' => 400, 'duration' => '1:58', 'paces' => ['4:55']],
+            ['distance_m' => 400, 'duration' => '1:59', 'paces' => ['4:58']],
+            ['distance_m' => 400, 'duration' => '2:02', 'paces' => ['5:05']],
+            ['distance_m' => 400, 'duration' => '2:08', 'paces' => ['5:20']],
+            ['distance_m' => 400, 'duration' => '2:09', 'paces' => ['5:23']],
+        ],
+    ]);
+});
+
+it('PostRunSpeechNarrator keeps a caption that quotes a rep duration from the context\'s reps', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $caption = 'Seven 400s ran between 4:55 and 5:23 a km, the first in 2:02 and the last in 2:09. '
+        .'The first five held within ten seconds of each other, and the last two slowed. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator hands a run with no reps no reps key and the same context as before', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $d->update(['stream_summary' => ['laps' => [
+        ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 437, 'pace' => '7:17'],
+        ['lap' => 2, 'distance_m' => 1000, 'elapsed_sec' => 439, 'pace' => '7:19'],
+        ['lap' => 3, 'distance_m' => 1000, 'elapsed_sec' => 424, 'pace' => '7:04'],
+    ]]]);
+
+    $context = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy');
+
+    expect($context)->not->toHaveKey('reps')
+        ->and(array_keys($context))->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS]);
 });
 
 it('PostRunSpeechNarrator re-asks a rep-session caption that misses the rep count or the rep pace', function (string $caption, string $complaint): void {
