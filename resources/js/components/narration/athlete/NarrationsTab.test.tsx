@@ -116,7 +116,7 @@ describe('NarrationsTab', () => {
     it('polls the rows only while a flagged row is queued or running', () => {
         const start = vi.fn();
         const stop = vi.fn();
-        vi.mocked(usePoll).mockReturnValue({ start, stop });
+        vi.mocked(usePoll).mockReturnValue({ start, stop, polling: false });
         const flag = {
             reason: null,
             note: null,

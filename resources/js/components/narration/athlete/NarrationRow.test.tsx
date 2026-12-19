@@ -188,7 +188,7 @@ describe('NarrationRow', () => {
         );
 
         act(() => {
-            formMock.post.mock.calls[0][1].onSuccess();
+            formMock.post.mock.lastCall?.[1].onSuccess();
             rerender(
                 <NarrationRow
                     row={row({ flag, status: 'queued' })}

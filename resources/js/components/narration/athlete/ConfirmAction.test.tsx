@@ -26,7 +26,7 @@ function confirm() {
 }
 
 function postOptions() {
-    return formMock.post.mock.calls[0][1];
+    return formMock.post.mock.lastCall?.[1];
 }
 
 describe('ConfirmAction', () => {
