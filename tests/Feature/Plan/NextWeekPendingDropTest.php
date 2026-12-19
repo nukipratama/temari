@@ -164,6 +164,16 @@ it('restores the day and the week once the dropped session is brought back', fun
         ->and(pendingDropWeekKm($days))->toBe(round($fullWeekKm, 1));
 });
 
+it('leaves a pinned day the drop names as it stands', function (): void {
+    $user = pendingDropAthlete(overCapSec: 18 * 60 + 20);
+    PlannedSession::query()->where('user_id', $user->id)->where('date', '2026-12-23')->update(['pinned' => true]);
+    PlannedSession::forgetCachedReads($user->id);
+    $wednesday = pendingDropDay(pendingDropPageWeek($user, '2026-12-21'), '2026-12-23');
+
+    expect($wednesday['session_type'])->toBe('interval')
+        ->and($wednesday['pending_drop'])->toBeNull();
+});
+
 it('leaves next week as planned while nothing is pending', function (int $overCapSec): void {
     $user = pendingDropAthlete($overCapSec);
     $days = pendingDropPageWeek($user, '2026-12-21');

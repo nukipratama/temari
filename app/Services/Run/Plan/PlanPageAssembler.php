@@ -265,7 +265,7 @@ final class PlanPageAssembler
 
     /**
      * Next week's day that this week's set drop names, as Monday will plan it, with what the drop takes
-     * and what keeps it from coming back. Null while no drop is set.
+     * and what keeps it from coming back. Null while no drop is set, or while that day is left as it stands.
      *
      * @param  Collection<int, PlannedSession>  $sessions
      * @return array{day: PlannedSession, drop: array{session_type: string, time_trial: bool, baseline?: bool, why: string, blocker: string|null}}|null
@@ -278,9 +278,10 @@ final class PlanPageAssembler
         }
         $drop = $outlook['drop'];
         $day = $sessions->first(static fn (PlannedSession $s): bool => $s->date->toDateString() === $drop['date'] && QualityOverride::isWorkout($s->session_type));
+        $planned = $day === null ? null : $this->periodizer->withNextWeekDropOn($this->gatherer->forUser($user, $today), $day);
 
-        return $day === null ? null : [
-            'day' => $this->periodizer->withNextWeekDropOn($this->gatherer->forUser($user, $today), $day),
+        return $planned instanceof PlannedSession ? [
+            'day' => $planned,
             'drop' => [
                 'session_type' => $drop['session_type'],
                 'time_trial' => $drop['time_trial'],
@@ -288,7 +289,7 @@ final class PlanPageAssembler
                 'why' => count($outlook['hot_days']) === 1 ? NextWeekOutlook::hotDayLine($outlook['hot_days'][0]) : NextWeekOutlook::hotDaysLine($outlook['hot_days']),
                 'blocker' => $outlook['blocker'],
             ],
-        ];
+        ] : null;
     }
 
     /** @return array{line: string, facts: list<Fact>}|null */
