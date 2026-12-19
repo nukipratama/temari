@@ -63,7 +63,7 @@ describe('EntrySection', () => {
         render(<EntrySection item={ITEM} />);
 
         expect(
-            screen.getByRole('heading', { name: 'variants · tone × size' }),
+            screen.getByRole('heading', { name: 'Variants · tone × size' }),
         ).toBeInTheDocument();
         const [light] = screen.getAllByRole('table');
         expect(
@@ -89,7 +89,7 @@ describe('EntrySection', () => {
         );
 
         expect(
-            screen.getByRole('heading', { name: 'variants · tone' }),
+            screen.getByRole('heading', { name: 'Variants · tone' }),
         ).toBeInTheDocument();
         expect(screen.getAllByText('only warning')).toHaveLength(2);
     });

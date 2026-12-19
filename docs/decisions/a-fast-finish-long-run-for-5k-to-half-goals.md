@@ -15,6 +15,8 @@ code_refs:
   - tests/Feature/Plan/FastFinishLongRunPlanTest.php
 ---
 
+> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** In rule 3, a graded long run counts at the size it was graded at. Sizing it under today's higher 110% cap let a fast finish land on a new longest distance.
+
 # A fast-finish long run for 5K to half goals
 
 **Status:** Accepted (2026-10-12). Decision 4 of #2116, layer 4.

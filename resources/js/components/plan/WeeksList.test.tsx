@@ -92,13 +92,50 @@ describe('WeeksList', () => {
         expect(rows[2]).not.toHaveTextContent('build');
     });
 
-    it('shows what was run for a week behind and what is planned otherwise', () => {
-        const { rows } = renderList();
+    it('shows what was run for a week behind, this week as planned and the forecast for the weeks ahead', () => {
+        const { rows } = renderList({
+            forecast: [{ week_start: '2026-06-22', km: 33.2 }],
+        });
 
         expect(rows[0]).toHaveTextContent('27.6 km');
         expect(rows[1]).toHaveTextContent('—');
         expect(rows[2]).toHaveTextContent('30.4 km');
-        expect(rows[3]).toHaveTextContent('30.4 km');
+        expect(rows[3]).toHaveTextContent('33.2 km');
+        expect(rows[4]).toHaveTextContent('30.4 km');
+    });
+
+    it('holds back the weeks ahead until their forecast lands', () => {
+        const { rows } = renderList();
+
+        expect(rows[2]).toHaveTextContent('km');
+        expect(rows[3]).not.toHaveTextContent('km');
+        expect(rows[4]).not.toHaveTextContent('km');
+        expect(defined(rows[3]).querySelector('.skeleton')?.tagName).toBe(
+            'SPAN',
+        );
+    });
+
+    it('marks only the weeks ahead as a forecast', () => {
+        renderList();
+
+        const ahead = screen.getByRole('list', {
+            name: 'weeks ahead, forecast',
+        });
+        expect(within(ahead).getAllByRole('listitem')).toHaveLength(2);
+        expect(
+            screen.getByRole('heading', { name: 'forecast' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/if you run each week as planned/),
+        ).toBeInTheDocument();
+    });
+
+    it('shows no forecast in the last week of a season', () => {
+        renderList({ weeks: SEASON.slice(0, 3) });
+
+        expect(
+            screen.queryByRole('heading', { name: 'forecast' }),
+        ).not.toBeInTheDocument();
     });
 
     it('gives a scored week behind its season adherence, loaded or not, and no other week one', () => {

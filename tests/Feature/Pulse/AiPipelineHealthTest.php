@@ -11,6 +11,11 @@ use App\Models\AI\TokenUsage;
 use App\Models\User;
 use App\Services\AI\CeilingOverride;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\AnalysisStatus;
+use App\Services\AI\RecapPeriod;
+use App\Support\Numeric;
+use App\Models\WeeklySnapshot;
+use Illuminate\Support\Carbon;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -266,4 +271,49 @@ it('shows the ai queue depth and an unknown oldest job on a non-redis queue', fu
         ->assertSee('ai queue')
         ->assertSee('waiting')
         ->assertSee('oldest job');
+});
+
+/** @param  array<string, mixed>  $attributes */
+function pendingAnalysis(string $subjectType, int $subjectId, AnalysisType $type, array $attributes = []): void
+{
+    Analysis::factory()->create([
+        'subject_type' => $subjectType,
+        'subject_id' => $subjectId,
+        'analysis_type' => $type,
+        'status' => AnalysisStatus::Pending,
+        ...$attributes,
+    ]);
+}
+
+/** @return array<string, int> */
+function nowCounts(): array
+{
+    $boxes = arrayOf(Livewire::test(AiPipelineHealth::class)->viewData('statusBoxes'));
+
+    $counts = [];
+    foreach ($boxes as $box) {
+        $label = arrayOf($box)['label'];
+        expect($label)->toBeString();
+        assert(is_string($label));
+        $counts[$label] = Numeric::int(arrayOf($box)['count']);
+    }
+
+    return $counts;
+}
+
+it('counts only rows the pipeline will act on now as pending, and parks an absent athlete\'s rows and unclosed recaps', function (): void {
+    $active = User::factory()->create();
+    $away = User::factory()->create(['last_seen_at' => Carbon::now()->subDays(30)]);
+    $openWeekEnding = Carbon::today()->endOfWeek(Carbon::SUNDAY)->toDateString();
+
+    pendingAnalysis(Activity::class, Activity::factory()->for($active)->create()->id, AnalysisType::PostRunSpeech);
+    pendingAnalysis(WeeklySnapshot::class, WeeklySnapshot::factory()->for($active)->create(['week_ending' => RecapPeriod::lastClosedWeekEnding()])->id, AnalysisType::WeeklyRecap);
+    pendingAnalysis(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $active->id, AnalysisType::MonthlyRecap, ['discriminator' => RecapPeriod::lastClosedMonth()]);
+
+    pendingAnalysis(Activity::class, Activity::factory()->for($away)->create()->id, AnalysisType::PostRunSpeech);
+    pendingAnalysis(AnalysisType::PROFILE_VOICE_SUBJECT_TYPE, $away->id, AnalysisType::ProfileVoice, ['discriminator' => '2026-W43']);
+    pendingAnalysis(WeeklySnapshot::class, WeeklySnapshot::factory()->for($active)->create(['week_ending' => $openWeekEnding])->id, AnalysisType::WeeklyRecap);
+    pendingAnalysis(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $active->id, AnalysisType::MonthlyRecap, ['discriminator' => Carbon::today()->format('Y-m')]);
+
+    expect(nowCounts())->toMatchArray(['pending' => 3, 'parked' => 4]);
 });

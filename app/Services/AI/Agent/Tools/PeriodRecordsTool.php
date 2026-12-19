@@ -26,7 +26,7 @@ abstract class PeriodRecordsTool extends NoArgumentTool
     public function description(): string
     {
         return "The personal records a run this {$this->period()} set that still stand, each with category (a "
-            .'distance such as 5km or a best effort such as best_20min), the day and date of the run '
+            .'distance such as 5 km or a best effort such as best 20 min), the day and date of the run '
             .'that set it, value_formatted (h:mm:ss or mm:ss, the only form to quote: the time to '
             .'cover a distance, but for a best effort the pace held per km, so quote it as /km) and '
             .'value_sec (raw seconds, for judging size, never for quoting). An empty list means no '

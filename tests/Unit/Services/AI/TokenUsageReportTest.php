@@ -236,14 +236,14 @@ it('sums per-day cost across deployments in the stacked series', function () use
 });
 
 it('orders the stack by kind spend, heaviest band first, and labels it', function () use ($range): void {
-    seedReportUsage('card_flavor', 10, 5, Carbon::parse('2026-05-10'));
+    seedReportUsage('post_run_speech', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('briefing', 1_000_000, 0, Carbon::parse('2026-05-11'));
 
     [$from, $to] = $range();
     $chart = tokenUsageReport()->dailyCostByKind($from, $to);
 
-    expect(array_column($chart['kinds'], 'kind'))->toBe(['briefing', 'card_flavor'])
-        ->and($chart['kinds'][1]['label'])->toBe('CardFlavor');
+    expect(array_column($chart['kinds'], 'kind'))->toBe(['briefing', 'post_run_speech'])
+        ->and($chart['kinds'][1]['label'])->toBe('PostRunSpeech');
 });
 
 it('leaves a kind that cost nothing out of the stack and its legend', function () use ($range): void {
@@ -268,15 +268,16 @@ it('narrows the stacked series to one athlete when the chart filter names one', 
     expect(tokenUsageReport()->dailyCostByKind($from, $to, $alice->id)['days'][0]['cost'])->toBe(2.50);
 });
 
-it('labels available kinds via AnalysisType, falling back to the raw value', function () use ($range): void {
+it('labels available kinds via AnalysisType, falling back to the raw value for a retired or unknown kind', function () use ($range): void {
+    seedReportUsage('post_run_speech', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('card_flavor', 10, 5, Carbon::parse('2026-05-10'));
     seedReportUsage('totally-unknown-kind', 10, 5, Carbon::parse('2026-05-11'));
 
     [$from, $to] = $range();
     $kinds = collect(tokenUsageReport()->build($from, $to, null)['availableKinds'])->keyBy('value');
 
-    // A known kind resolves to the AnalysisType case name; unknown stays raw.
-    expect(nonNull($kinds->get('card_flavor'))['label'])->toBe('CardFlavor')
+    expect(nonNull($kinds->get('post_run_speech'))['label'])->toBe('PostRunSpeech')
+        ->and(nonNull($kinds->get('card_flavor'))['label'])->toBe('card_flavor')
         ->and(nonNull($kinds->get('totally-unknown-kind'))['label'])->toBe('totally-unknown-kind');
 });
 
@@ -515,7 +516,7 @@ it('splits done narration by its producer, counting a null served_by as unknown'
         'llm' => 2,
         'rule_based' => 1,
         'unknown' => 1,
-        'reasons' => ['demo' => 0, 'capped' => 0, 'return' => 0, 'content_filter' => 0, 'rejected_output' => 0, 'unattributed' => 1],
+        'reasons' => ['demo' => 0, 'capped' => 0, 'return' => 0, 'history' => 0, 'short_run' => 0, 'content_filter' => 0, 'rejected_output' => 0, 'unattributed' => 1],
     ]);
 });
 
@@ -526,6 +527,7 @@ it('groups a rule-based fill by its stored reason', function () use ($range): vo
     seedDoneNarration($alice->id, ServedBy::RuleBased, Carbon::parse('2026-05-14'), AnalysisOrigin::ContentFilter);
     seedDoneNarration($alice->id, ServedBy::RuleBased, Carbon::parse('2026-05-15'));
     seedDoneNarration($alice->id, ServedBy::RuleBased, Carbon::parse('2026-05-13'), AnalysisOrigin::RejectedOutput);
+    seedDoneNarration($alice->id, ServedBy::RuleBased, Carbon::parse('2026-05-16'), AnalysisOrigin::History);
 
     [$from, $to] = $range();
     $row = nonNull(collect(tokenUsageReport()->athletes($from, $to))->firstWhere('user_id', $alice->id));
@@ -534,6 +536,8 @@ it('groups a rule-based fill by its stored reason', function () use ($range): vo
         'demo' => 0,
         'capped' => 1,
         'return' => 1,
+        'history' => 1,
+        'short_run' => 0,
         'content_filter' => 1,
         'rejected_output' => 1,
         'unattributed' => 1,
@@ -552,6 +556,8 @@ it('counts every one of a demo athlete\'s rule-based fills as demo, whatever rea
         'demo' => 2,
         'capped' => 0,
         'return' => 0,
+        'history' => 0,
+        'short_run' => 0,
         'content_filter' => 0,
         'rejected_output' => 0,
         'unattributed' => 0,

@@ -1,10 +1,8 @@
-import { Suspense, useState } from 'react';
-
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 
 import type { TemariNudgeModalProps } from './TemariNudgeDialog';
 
-const TemariNudgeDialog = lazyIsland(() => import('./TemariNudgeDialog'));
+const TemariNudgeDialog = tapIsland(() => import('./TemariNudgeDialog'));
 
 /**
  * Temari's soft "front door" modal: a calm nudge (not a celebration) with a
@@ -16,15 +14,11 @@ const TemariNudgeDialog = lazyIsland(() => import('./TemariNudgeDialog'));
 export default function TemariNudgeModal(
     props: Readonly<TemariNudgeModalProps>,
 ) {
-    const [asked, setAsked] = useState(props.open);
-
-    if (props.open && !asked) {
-        setAsked(true);
-    }
-
-    return asked ? (
-        <Suspense fallback={null}>
-            <TemariNudgeDialog {...props} />
-        </Suspense>
-    ) : null;
+    return (
+        <TemariNudgeDialog
+            asked={props.open}
+            onDownloadFailed={props.onClose}
+            {...props}
+        />
+    );
 }

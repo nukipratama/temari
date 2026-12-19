@@ -9,6 +9,10 @@ use App\Models\ActivityDetail;
 use App\Models\PerformanceEvidence;
 use App\Models\RaceGoal;
 use App\Models\User;
+use App\Models\WeeklySnapshot;
+use App\Services\Run\Plan\PacingStrategy;
+use App\Services\Run\Plan\Periodizer;
+use App\Services\Run\Plan\PlannedSplit;
 use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\RacePresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +66,26 @@ it('states the honest limit for a race beyond the marathon', function (): void {
         ->and($payload['ambition']['state'])->toBe('unknown');
 });
 
+it('presents a race\'s pacing at its position, or the default, with every position\'s splits', function (?int $stored, int $position): void {
+    $race = RaceGoal::factory()->make(['race_date' => '2026-10-18', 'distance_m' => 10_000, 'goal_time_sec' => 3_000, 'pacing_position' => $stored]);
+
+    $pacing = racePresenter()->pacing($race);
+
+    expect($pacing['position'])->toBe($position)
+        ->and($pacing['editable'])->toBeTrue()
+        ->and(array_keys($pacing['by_position']))->toBe(range(-6, 6))
+        ->and($pacing['by_position'][-6])->toBe(array_map(fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits(10_000, 3_000, -6)));
+})->with([
+    'set by the athlete' => [2, 2],
+    'left alone' => [null, PacingStrategy::DEFAULT_POSITION],
+]);
+
+it('presents a race\'s pacing as fixed once the race is over', function (): void {
+    $race = RaceGoal::factory()->make(['race_date' => '2026-10-04', 'distance_m' => 5_000, 'goal_time_sec' => 1_500]);
+
+    expect(racePresenter()->pacing($race)['editable'])->toBeFalse();
+});
+
 it('presents a passed race with its outcome and no suggestion once confirmed', function (): void {
     $user = User::factory()->create();
     $race = RaceGoal::factory()->for($user)->completed()->create([
@@ -85,4 +109,52 @@ it('reads a pending race as pending and offers the matched run', function (): vo
 
     expect($payload['outcome']['state'])->toBe('pending')
         ->and(data_get($payload['outcome']['suggestion'], 'activity_id'))->toBe($activity->id);
+});
+
+it('says whether the athlete keeps their target or date and whether race week is here', function (int $days, bool $raceWeek): void {
+    $race = RaceGoal::factory()->create(['race_date' => Carbon::today()->addDays($days)->toDateString(), 'target_kept_at' => now(), 'date_kept_at' => $raceWeek ? null : now()]);
+
+    $payload = racePresenter()->present($race->user, $race);
+
+    expect($payload['target_kept'])->toBeTrue()->and($payload['date_kept'])->toBe(! $raceWeek)->and($payload['race_week'])->toBe($raceWeek);
+})->with([[8, false], [7, true], [0, true]]);
+
+function racePresenterShortRace(int $weeks): RaceGoal
+{
+    $user = User::factory()->create();
+    foreach (range(1, 6) as $i) {
+        WeeklySnapshot::factory()->for($user)->create(['week_ending' => Carbon::today()->subDay()->subWeeks($i - 1)->toDateString(), 'distance_km' => 10.0, 'runs' => 3]);
+        ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['distance' => 4_000, 'moving_time' => 1_700, 'elapsed_time' => 1_700, 'start_date_local' => Carbon::today()->subDay()->subWeeks($i - 1)->setTime(7, 0)]);
+    }
+    seedConfirmedEffort($user, 5_000, 1_917, Carbon::today()->subWeek());
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->addWeeks($weeks)->subDay()->toDateString()]);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    return $race;
+}
+
+it('offers a later race while the longest run falls short and there is still a choice to make', function (): void {
+    $race = racePresenterShortRace(8);
+
+    $later = nonNull(racePresenter()->laterRace($race->user, $race));
+
+    expect(racePresenter()->longestRun($race->user, $race))->not->toBeNull()
+        ->and($later['race_date'])->toBeGreaterThan($race->race_date->toDateString())
+        ->and($later['long_run_km'])->toBe(10.0);
+});
+
+it('keeps the figure and drops the offer once the athlete keeps the date, or race week is here', function (int $weeks, bool $kept): void {
+    $race = racePresenterShortRace($weeks);
+    $race->update(['date_kept_at' => $kept ? now() : null]);
+
+    $longestRun = nonNull(racePresenter()->longestRun($race->user, $race));
+
+    expect($longestRun['km'])->toBeLessThan(9.0)->and(racePresenter()->laterRace($race->user, $race))->toBeNull();
+})->with([[8, true], [1, false]]);
+
+it('has nothing to say about the longest run without a season', function (): void {
+    $race = RaceGoal::factory()->create();
+
+    expect(racePresenter()->longestRun($race->user, $race))->toBeNull()
+        ->and(racePresenter()->laterRace($race->user, $race))->toBeNull();
 });

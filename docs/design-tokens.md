@@ -50,8 +50,8 @@ Three families, one job each:
 | Token | Family | Use |
 |---|---|---|
 | `font-serif` | Fraunces (italic) | Page titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
-| `font-sans` | Plus Jakarta Sans | Prose + UI (the readable **default** family) |
-| `font-mono` | JetBrains Mono | **Telemetry only** — numbers, stats, splits, uppercase metadata labels |
+| `font-sans` | Plus Jakarta Sans | Prose + UI (the readable **default** family) and sentence-case section labels and eyebrows (`.text-eyebrow-*`) |
+| `font-mono` | JetBrains Mono | **Telemetry only** — numbers, stats, splits, and the uppercase data captions beside a figure (`.text-label-*`) |
 
 There used to be a fourth, Oswald, scoped to the collectible Card. It was the single biggest
 reason the collection read as a different product from the rest of the app, so it is retired
@@ -59,17 +59,20 @@ and the card chrome uses the same sans/mono stack, the server-rendered [[share-c
 
 `font-sans` is Tailwind's default family, so prose / UI resolve to Plus Jakarta Sans
 automatically. **Telemetry must carry an explicit `font-mono`** (numbers/stats via `.text-stat`,
-uppercase labels via `.text-label-micro` / `.text-label-small`). Keep `tabular-nums` on any
-numeric / stat display. Rule of thumb: **mono = numbers/labels · sans = prose (narrator prose
-included) · serif italic = display/headlines**.
+data captions via `.text-label-micro` / `.text-label-small`). Keep `tabular-nums` on any
+numeric / stat display. Rule of thumb: **mono = numbers and data captions · sans = prose (narrator
+prose included) and section labels · serif italic = display/headlines**. A digit inside a sans
+label stays mono: [MonoDigits](../resources/js/components/ui/MonoDigits.tsx) wraps the digit runs
+(`Eyebrow` applies it to its own labels).
 
 **Exemption — the card art layer.** The share card is art, not UI chrome: its type is composed
-into the print rather than tokenised. The exemption has one shape — the three print styles in
+into the print rather than tokenised. The exemption has one shape — the print styles in
 [resources/js/lib/card/styles/](../resources/js/lib/card/styles/)
-set every figure and label in mono, and Fraunces italic appears in exactly two places, the
-wordmark and the broadsheet's hero figure. No sans is drawn on a card at all.
+set every label in mono and the big figures in mono or Fraunces italic; the lockup's wordmark is
+mono. No sans is drawn on a card at all; the one sans on any print is the one-liner sticker's
+caption paragraph, in Plus Jakarta Sans 600.
 [RunCardMini.tsx](../resources/js/components/card/RunCardMini.tsx) stays mono the same way,
-and the mono-for-numbers-and-uppercase-metadata rule is absolute everywhere else in the app.
+and the mono-for-numbers-and-data-captions rule is absolute everywhere else in the app.
 
 All three are **self-hosted**: [fonts.css](../resources/css/fonts.css) declares the faces and
 Vite fingerprints the `.woff2` into `/build/assets`, which
@@ -420,9 +423,12 @@ built with `@apply` so they compose with token utilities. Prefer these over re-t
 | `.pad-chip` / `.pad-panel` / `.pad-card` / `.pad-hero` / `.pad-page` | the matching `--pad-*` role | Named padding (see Spacing) |
 | `.focus-ring` | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-none`) | Keyboard focus on cream surfaces (the app default) |
 | `.focus-ring-on-sky` | same, but `ring-offset-sky` | Keyboard focus on dark sky panels |
-| `.text-label-micro` | `font-mono text-[11px] font-bold uppercase tracking-[0.12em]` | Smallest uppercase metadata label (card / stat captions) |
-| `.text-label-small` | `font-mono text-[12px] font-bold uppercase tracking-[0.14em]` | Section labels, chip-sized uppercase metadata |
-| `.text-label-hero` | `font-mono text-[11px] font-bold uppercase tracking-[0.18em]` | Page-hero eyebrow (wide tracking) |
+| `.text-label-micro` | `font-mono text-[11px] font-bold uppercase tracking-[0.12em]` | Smallest uppercase data caption (card / stat captions, chips, nav) |
+| `.text-label-small` | `font-mono text-[12px] font-bold uppercase tracking-[0.14em]` | Chip-sized and form-field data captions |
+| `.text-label-hero` | `font-mono text-[11px] font-bold uppercase tracking-[0.18em]` | Wide-tracked data caption |
+| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em]` | Sentence-case section label, smallest tier (sub-section titles) |
+| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em]` | Sentence-case section label (card and section titles) |
+| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em]` | Sentence-case page-hero eyebrow |
 | `.text-prose` | `font-sans text-quote-md text-text-2` | Narrator / body sentences |
 | `.text-stat` | `font-mono text-stat font-bold tabular-nums text-foreground` | The big tabular KPI / PR number |
 | `.text-stat-sm` | `font-mono text-2xl font-bold tabular-nums text-foreground` | Smaller stat figure (compact tiles) |
@@ -431,8 +437,12 @@ built with `@apply` so they compose with token utilities. Prefer these over re-t
 | `.narration-dense` | `font-sans text-[12px] leading-[1.45] text-foreground` | Narrator prose, compact tier (list rows, calendar cells, recap cards) |
 
 A section label is [Eyebrow](../resources/js/components/ui/Eyebrow.tsx) over the three
-`.text-label-*` tiers, drawn plain with no trailing line; a label inside a
-form or table takes the utility directly. The operator screens keep their own sans
+`.text-eyebrow-*` tiers, drawn plain with no trailing line. The split follows meaning, not the code
+boundary: a **title** names a section or block and is sans sentence case; a **caption** labels one
+figure, control, chip, tab, unit or column and stays mono caps (`<Eyebrow kind="caption">`, or the
+`.text-label-*` utility directly in a form or table). "Hard min this week" is a title; the eyebrow
+above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`; comparison titles write "vs" lowercase and the rest in Title Case ("vs Last Week"). A label whose content is a date or countdown is a
+caption, since the date formatters write lowercase months. The operator screens keep their own sans
 [SectionHeading](../resources/js/components/narration/SectionHeading.tsx), which nothing outside
 `components/narration/` imports.
 
@@ -526,5 +536,6 @@ plain `Record` lookups; do **not** fold those into cva.
 - **Raw Tailwind colors, default shadows, off-scale radii.** Every utility must resolve to a token. Enforced in CI by [scripts/check-raw-palette.mjs](../scripts/check-raw-palette.mjs).
 - **`text-text-3` on body prose.** The `ink-3` tier is for labels/timestamps/metadata only, never wrapping a `<p>` of running text. Sweep `grep text-text-3` before merging.
 - **Missing `tabular-nums` on stat displays.** Any big-number display must carry it so digits don't jitter as they change. The `.text-stat` / `.text-stat-sm` utilities include it; raw `font-mono` alone does not.
-- **`font-mono` omitted from uppercase labels.** Because `font-sans` is Tailwind's default, every `.text-label-micro` / `.text-label-small` utility needs an explicit `font-mono` — without it the label renders in the body font.
+- **`font-mono` omitted from data captions.** The `.text-label-*` utilities carry `font-mono`; a caption built by hand needs it explicitly or it renders in the body font.
+- **A sans label with a bare digit.** Numbers stay mono everywhere: a `.text-eyebrow-*` element outside `Eyebrow` wraps its text in `MonoDigits`.
 - **Reaching for gradient text.** There is no `GradientText` primitive; it was swept once no screen used one. A display-sized number carries its own weight.

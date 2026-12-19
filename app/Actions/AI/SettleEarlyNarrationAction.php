@@ -8,7 +8,6 @@ use App\Actions\Run\Story\RecomputeCardClaimsAction;
 use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
@@ -141,12 +140,6 @@ class SettleEarlyNarrationAction
         foreach ($rows as $row) {
             match ($row->analysis_type) {
                 AnalysisType::PostRunSpeech => $activityIds[] = $row->subject_id,
-                AnalysisType::CardFlavor => $this->analysisService->request(
-                    subjectOrType: RunCard::class,
-                    subjectId: $row->subject_id,
-                    type: AnalysisType::CardFlavor,
-                    invalidate: false,
-                ),
                 AnalysisType::BriefingMascotVoice => $this->analysisService->requestBriefing(
                     $user,
                     (string) $row->discriminator,

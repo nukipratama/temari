@@ -10,7 +10,6 @@ use App\Models\AI\Analysis;
 use App\Models\PerformanceEvidence;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
@@ -43,10 +42,8 @@ it('deletes the run and heals its week, records, narration and dirty marks', fun
     app(WeeklyAggregator::class)->rebuildFor($user);
     $weekEnding = $day->copy()->endOfWeek(CarbonInterface::SUNDAY)->toDateString();
     PersonalRecord::factory()->for($user)->forActivity($doomed)->create(['category' => '5km']);
-    $card = RunCard::factory()->create(['activity_id' => $doomed->id]);
     Analysis::factory()->create(['subject_type' => Activity::class, 'subject_id' => $doomed->id, 'analysis_type' => AnalysisType::PostRunSpeech]);
     Analysis::factory()->create(['subject_type' => Activity::class, 'subject_id' => $survivor->id, 'analysis_type' => AnalysisType::PostRunSpeech]);
-    Analysis::factory()->create(['subject_type' => RunCard::class, 'subject_id' => $card->id, 'analysis_type' => AnalysisType::CardFlavor]);
 
     app(DeleteIngestedRunAction::class)($doomed);
 
@@ -56,7 +53,6 @@ it('deletes the run and heals its week, records, narration and dirty marks', fun
         ->and(PersonalRecord::query()->where('user_id', $user->id)->whereNull('activity_id')->exists())->toBeFalse()
         ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $doomed->id)->exists())->toBeFalse()
         ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $survivor->id)->exists())->toBeTrue()
-        ->and(Analysis::query()->where('subject_type', RunCard::class)->where('subject_id', $card->id)->exists())->toBeFalse()
         ->and($user->trend_snapshots_pending_from?->toDateString())->toBe($day->toDateString())
         ->and($user->plan_reconciliation_pending_from?->toDateString())->toBe($day->toDateString());
 });

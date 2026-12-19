@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
+
 import SyncDemoBlockedModal, {
     SYNC_DEMO_BLOCKED,
 } from './SyncDemoBlockedModal';
+
+preloadIslands(nudgeDialog);
 
 describe('SyncDemoBlockedModal', () => {
     it('renders nothing when closed', () => {

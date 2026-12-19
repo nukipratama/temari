@@ -7,7 +7,6 @@ use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\User;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\Agent\Tools\MonthRecordsTool;
@@ -15,7 +14,6 @@ use App\Services\AI\Agent\Tools\MonthRunsTool;
 use App\Services\AI\Agent\Tools\WeekRecordsTool;
 use App\Services\AI\Agent\Tools\WeekRunsTool;
 use App\Services\AI\Agent\Tools\WeekTotalsTool;
-use App\Services\AI\Agent\Tools\CardIdentityTool;
 use App\Services\AI\Agent\Tools\EffortContextTool;
 use App\Services\AI\Agent\Tools\PerceivedEffortTool;
 use App\Services\AI\Agent\Tools\GetThreadTool;
@@ -67,6 +65,7 @@ use App\Services\AI\Agent\Tools\ProgressionSignalTool;
 use App\Services\AI\Agent\Tools\PersonaMixTool;
 use App\Services\Run\ProgressionSeriesBuilder;
 use App\Support\Numeric;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
@@ -103,7 +102,6 @@ function agentToolFor(string $class): AgentTool
         PersonaMixTool::class, WeekStateTool::class => new $class($user, $today),
         EffortContextTool::class => new EffortContextTool($a, $d, app(RelativeEffort::class)),
         GetThreadTool::class => new GetThreadTool($a, 1),
-        CardIdentityTool::class => new CardIdentityTool(RunCard::factory()->create(['activity_id' => $a->id])),
         WeekTotalsTool::class => new WeekTotalsTool(WeeklySnapshot::factory()->for($user)->create()),
         WeekRunsTool::class => new WeekRunsTool(WeeklySnapshot::factory()->for($user)->create(), app(VerdictNarrator::class)),
         WeekRecordsTool::class => new WeekRecordsTool(WeeklySnapshot::factory()->for($user)->create()),
@@ -136,7 +134,6 @@ it('gives every tool an argument-free schema, so none can be pointed at another 
         ->and($tool->name())->toMatch('/^get_[a-z_]+$/')
         ->and($tool->description())->not->toBe('');
 })->with([
-    CardIdentityTool::class => [CardIdentityTool::class],
     EffortContextTool::class => [EffortContextTool::class],
     GetThreadTool::class => [GetThreadTool::class],
     HrZonesTool::class => [HrZonesTool::class],
@@ -281,7 +278,7 @@ it('reads the splits with the pace spread already banded into words', function (
 
     // Banded, never the raw figure: the model quoted "pace variability 68 detik
     // per km" at users, a number none of them can act on.
-    expect($reading['pace_consistency'])->toBe('cukup rata')
+    expect($reading['pace_consistency'])->toBe('even')
         ->and($reading)->not->toHaveKey('pace_variability_sec')
         ->and($reading['per_km'])->toHaveCount(2)
         ->and($reading['finish_partial'])->toMatchArray(['distance_m' => 700, 'pace' => '5:30'])
@@ -422,6 +419,25 @@ it('reads an interval session as a structure, counting the reps and the jogs bet
         ->and($reading['slowest_lap'])->toBe(1);
 });
 
+it('counts a run with walking recoveries and a stub lap on stop as seven reps, and leaves the stub out', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+    $shape = [
+        [604, 256], [400, 122], [144, 120], [400, 120], [168, 120], [400, 118], [156, 120], [400, 119],
+        [168, 120], [400, 122], [156, 120], [400, 128], [168, 120], [400, 129], [14, 5],
+    ];
+    $d->update(['stream_summary' => ['laps' => array_map(
+        fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1]],
+        $shape,
+        array_keys($shape),
+    )]]);
+
+    $reading = new LapsTool($a, $d->refresh())->handle([]);
+
+    expect($reading['lap_count'])->toBe(14)
+        ->and($reading['rep_count'])->toBe(7)
+        ->and($reading['recovery_sec'])->toBe([120, 120, 120, 120, 120, 120]);
+});
+
 // get_km_splits already tells a plain auto-split run whole, so a second reading
 // of the same kilometres is only an invitation to narrate them twice.
 it('has nothing to add when the laps are just the kilometres', function (): void {
@@ -474,7 +490,7 @@ it('leaves the rep structure out when manual laps carry no fast-slow pattern', f
         ->and($reading['paused_laps'])->toBeNull();
 });
 
-it('reads short stop-and-go laps as pauses, distinct from a rep structure', function (): void {
+it('reads short slow stop-and-go laps between long fast laps as a rep structure, with merged back-to-back laps', function (): void {
     ['activity' => $a, 'detail' => $d] = agentToolFixture();
     $d->update(['stream_summary' => ['laps' => [
         ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 390],
@@ -492,10 +508,30 @@ it('reads short stop-and-go laps as pauses, distinct from a rep structure', func
 
     $reading = new LapsTool($a, $d->refresh())->handle([]);
 
+    expect($reading['rep_count'])->toBe(4)
+        ->and($reading['recovery_sec'])->toBe([48, 50, 45])
+        ->and($reading['pause_count'])->toBeNull()
+        ->and($reading['paused_laps'])->toBeNull();
+});
+
+it('flags short laps as pauses when the laps hold no fast-slow spread', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+    $d->update(['stream_summary' => ['laps' => [
+        ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 390],
+        ['lap' => 2, 'distance_m' => 1000, 'elapsed_sec' => 395],
+        ['lap' => 3, 'distance_m' => 60, 'elapsed_sec' => 24],
+        ['lap' => 4, 'distance_m' => 1000, 'elapsed_sec' => 388],
+        ['lap' => 5, 'distance_m' => 75, 'elapsed_sec' => 30],
+        ['lap' => 6, 'distance_m' => 1000, 'elapsed_sec' => 385],
+        ['lap' => 7, 'distance_m' => 80, 'elapsed_sec' => 32],
+        ['lap' => 8, 'distance_m' => 1000, 'elapsed_sec' => 393],
+    ]]]);
+
+    $reading = new LapsTool($a, $d->refresh())->handle([]);
+
     expect($reading['rep_count'])->toBeNull()
-        ->and($reading['recovery_sec'])->toBeNull()
         ->and($reading['pause_count'])->toBe(3)
-        ->and($reading['paused_laps'])->toBe([3, 6, 9]);
+        ->and($reading['paused_laps'])->toBe([3, 5, 7]);
 });
 
 it('drops the row table on a run with too many laps but keeps the findings', function (): void {
@@ -763,6 +799,7 @@ it('reads the 28-day baseline and the load state from a prior run', function ():
     expect($baseline)->toMatchArray([
         'runs' => 1,
         'avg_pace_sec_per_km' => 360,
+        'avg_pace_formatted' => '6:00',
         'avg_hr' => 150,
         // No bare signed avg_decoupling_pct.
         'avg_decoupling' => ['pct' => 6.0, 'relation' => 'up'],
@@ -837,7 +874,7 @@ it('reads the records this run broke', function (): void {
     ]);
 
     expect(new PersonalRecordsTool($a, $d)->handle([])['personal_records'])
-        ->toBe([['category' => '5km', 'value_sec' => 1500.0, 'value_formatted' => '25:00']]);
+        ->toBe([['category' => '5 km', 'value_sec' => 1500.0, 'value_formatted' => '25:00']]);
 });
 
 it('formats a past-hour PR the same way the profile page shows it', function (): void {
@@ -858,32 +895,6 @@ it('reads an empty record list for a run that broke nothing, so no PR can be inv
     PersonalRecord::factory()->for($a->user)->create(['category' => '5km', 'value_sec' => 1400]);
 
     expect(new PersonalRecordsTool($a, $d)->handle([])['personal_records'])->toBe([]);
-});
-
-// ── CardIdentityTool ──────────────────────────────────────────────────
-
-it('reads the card identity with badge slugs humanised, so no raw code reaches the prompt', function (): void {
-    ['activity' => $a] = agentToolFixture();
-    $card = RunCard::factory()->create([
-        'activity_id' => $a->id,
-        'rarity' => 'rare',
-        'special_move' => 'Pembara Sabar',
-        'badges' => ['long_slow_distance', 'rain_warrior', 'not_a_real_badge'],
-    ]);
-
-    $reading = new CardIdentityTool($card)->handle([]);
-
-    expect($reading['rarity'])->toBe('rare')
-        ->and($reading['rarity_label'])->toBe('Rare')
-        ->and($reading['special_move'])->toBe('Pembara Sabar')
-        ->and($reading['badges'])->toBe(['Long Slow Distance', 'Rain Warrior']);
-});
-
-it('reads an empty badge list when the card carries none', function (): void {
-    ['activity' => $a] = agentToolFixture();
-    $card = RunCard::factory()->create(['activity_id' => $a->id, 'badges' => []]);
-
-    expect(new CardIdentityTool($card)->handle([])['badges'])->toBe([]);
 });
 
 // ── WeekStateTool ─────────────────────────────────────────────────────
@@ -1065,7 +1076,7 @@ it('reads an empty mood mix when the runner has no story lines', function (): vo
 
 // ── PlanContextTool ───────────────────────────────────────────────────
 
-function planContextTool(User $user, Carbon $from, Carbon $through): PlanContextTool
+function planContextTool(User $user, Carbon $from, Carbon $through, ?int $activityId = null): PlanContextTool
 {
     return new PlanContextTool(
         $user,
@@ -1074,6 +1085,7 @@ function planContextTool(User $user, Carbon $from, Carbon $through): PlanContext
         app(TrainingBaseline::class),
         app(VdotEstimator::class),
         app(TrainingPaceCalculator::class),
+        $activityId,
     );
 }
 
@@ -1211,6 +1223,46 @@ it('keeps total distance separate from the distance credited on a multi-run temp
     expect(data_get($reading, 'completed_km'))->toBe(10.0)
         ->and(data_get($reading, 'credited_km'))->toBe(5.0)
         ->and(data_get($reading, 'distance_score'))->toBe($session->distance_score);
+});
+
+it('tells a run narrator its own run\'s share of a two-run day, and the day narrators nothing extra', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Easy,
+        'status' => PlannedSessionStatus::Overreached,
+        'prescribed_km' => 2.3,
+    ]);
+    $runs = [];
+    foreach (['06:44:00' => 2_810, '07:30:00' => 3_830] as $time => $distance) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => $today->toDateString().' '.$time,
+            'distance' => $distance,
+        ]);
+        $runs[] = $activity;
+    }
+
+    $first = data_get(planContextTool($user, $today, $today, $runs[0]->id)->handle([]), 'days.0');
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect(data_get($first, 'completed_km'))->toBe(6.6)
+        ->and(data_get($first, 'this_run_km'))->toBe(2.8)
+        ->and(data_get($first, 'runs_that_day'))->toBe(2)
+        ->and($day)->not->toHaveKey('this_run_km')
+        ->and($day)->not->toHaveKey('runs_that_day');
+});
+
+it('adds no share when the run narrated is the day\'s only run', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create(['date' => $today->toDateString(), 'session_type' => SessionType::Easy]);
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create(['start_date_local' => $today->toDateString().' 06:00:00', 'distance' => 5_000]);
+
+    expect(data_get(planContextTool($user, $today, $today, $activity->id)->handle([]), 'days.0'))
+        ->not->toHaveKey('this_run_km');
 });
 
 /** The span is the binding, so a day outside it is another block's business. */
@@ -1696,6 +1748,102 @@ it('names a time trial, its distance and its aim to the plan tools, and nothing 
         ->and(data_get($days, '0.distance_km'))->toBe(5.0)
         ->and($days)->toHaveKey('1')
         ->and(data_get($days, '1'))->not->toHaveKey('time_trial');
+});
+
+it('hands race day its pacing plan from its race, at the goal pace', function (?int $position, bool $closed, string $strategy, ?float $spread, string $firstKm): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+    RaceGoal::factory()->for($user)->create([
+        'race_date' => $today->toDateString(),
+        'distance_m' => 10_000,
+        'goal_time_sec' => 3_660,
+        'pacing_position' => $position,
+        'completed_at' => $closed ? $today : null,
+    ]);
+
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect(data_get($day, 'target_pace_sec'))->toBe(366)
+        ->and(data_get($day, 'target_pace_formatted'))->toBe('6:06')
+        ->and(data_get($day, 'pacing_plan.strategy'))->toBe($strategy)
+        ->and(data_get($day, 'pacing_plan.spread_pct'))->toBe($spread)
+        ->and(data_get($day, 'pacing_plan.first_km_pace'))->toBe($firstKm)
+        ->and(arrayOf(data_get($day, 'pacing_plan.km_paces')))->toHaveCount(10)
+        ->and($day)->not->toHaveKey('pacing');
+})->with([
+    'no position set, the default' => [null, false, 'negative split', 0.5, '6:08'],
+    'a positive split set' => [3, false, 'positive split', 1.5, '6:01'],
+    'an even split on a closed race' => [0, true, 'even', null, '6:06'],
+]);
+
+it('keeps the band pace and offers no pacing plan on a race day with no race goal', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create([
+        'date' => $today->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+
+    $day = data_get(planContextTool($user, $today, $today)->handle([]), 'days.0');
+
+    expect($day)->not->toHaveKey('pacing_plan')
+        ->and($day)->toHaveKey('target_pace_sec');
+});
+
+it('hands a time trial its pacing plan from the row, and no eased trial or ordinary day one', function (): void {
+    $user = User::factory()->create();
+    $monday = Carbon::parse('2026-09-07');
+    $trial = [
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+    ];
+    PlannedSession::factory()->for($user)->create([...$trial, 'date' => $monday->toDateString(), 'pacing_position' => 3]);
+    PlannedSession::factory()->for($user)->create([...$trial, 'date' => $monday->copy()->addDay()->toDateString(), 'clamped_km' => 1.0]);
+    PlannedSession::factory()->for($user)->create([
+        'date' => $monday->copy()->addDays(2)->toDateString(),
+        'session_type' => SessionType::Tempo,
+        'prescribed_hard_minutes' => 20,
+        'prescribed_pace_band' => PaceBand::Threshold,
+    ]);
+
+    $days = planContextTool($user, $monday, $monday->copy()->addDays(2))->handle([])['days'];
+
+    expect(data_get($days, '0.pacing_plan.strategy'))->toBe('positive split')
+        ->and(data_get($days, '0.pacing_plan.spread_pct'))->toBe(1.5)
+        ->and(arrayOf(data_get($days, '0.pacing_plan.km_paces')))->toHaveCount(5)
+        ->and(data_get($days, '0.target_pace_sec'))->toBe(300)
+        ->and(data_get($days, '1.session_type'))->toBe('easy')
+        ->and(data_get($days, '1'))->not->toHaveKey('pacing_plan')
+        ->and(data_get($days, '2'))->not->toHaveKey('pacing_plan');
+});
+
+it('looks up race goals once, and only when the span holds a race day', function (): void {
+    $user = User::factory()->create();
+    $today = Carbon::today();
+    PlannedSession::factory()->for($user)->create(['date' => $today->toDateString(), 'session_type' => SessionType::Easy]);
+    PlannedSession::factory()->for($user)->create(['date' => $today->copy()->addDay()->toDateString(), 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    RaceGoal::factory()->for($user)->create(['race_date' => $today->copy()->addDay()->toDateString()]);
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals` where `user_id` = ? and `race_date` between') ? 1 : 0;
+    });
+
+    planContextTool($user, $today, $today)->handle([]);
+    $withoutRaceDay = $raceGoalQueries;
+    planContextTool($user, $today, $today->copy()->addDay())->handle([]);
+
+    expect($withoutRaceDay)->toBe(0)
+        ->and($raceGoalQueries)->toBe(1);
 });
 
 it('names stepping-stone work and its pace to the plan tools, never as goal pace', function (): void {

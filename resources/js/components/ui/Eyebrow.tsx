@@ -2,6 +2,7 @@ import type { VariantProps } from 'class-variance-authority';
 
 import { type ElementType, type ReactNode } from 'react';
 
+import MonoDigits from '@/components/ui/MonoDigits';
 import { cn } from '@/lib/cn';
 import { eyebrowVariants } from '@/lib/variants';
 
@@ -16,6 +17,7 @@ interface EyebrowProps extends VariantProps<typeof eyebrowVariants> {
 
 export default function Eyebrow({
     as,
+    kind,
     token,
     tone,
     className,
@@ -24,8 +26,12 @@ export default function Eyebrow({
     const Tag = (as ?? 'div') as ElementType;
 
     return (
-        <Tag className={cn(eyebrowVariants({ token, tone }), className)}>
-            {children}
+        <Tag className={cn(eyebrowVariants({ kind, token, tone }), className)}>
+            {kind === 'caption' ? (
+                children
+            ) : (
+                <MonoDigits>{children}</MonoDigits>
+            )}
         </Tag>
     );
 }

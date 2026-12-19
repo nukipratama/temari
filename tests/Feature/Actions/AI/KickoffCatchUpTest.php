@@ -92,7 +92,7 @@ it('creates nothing on a second run', function (): void {
         ->and(Analysis::query()->count())->toBe(3);
 });
 
-it('records and stages a current-day readiness clamp during catch-up', function (): void {
+it('records a current-day readiness clamp during catch-up and stages no clamp row', function (): void {
     $user = User::factory()->seenToday()->create();
     $lastWeek = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-17', 'runs' => 4]);
     seedDemandingRunYesterday($user);
@@ -104,14 +104,8 @@ it('records and stages a current-day readiness clamp during catch-up', function 
 
     app(KickoffCatchUp::class)();
 
-    $clampVoice = rowFor(AnalysisType::PlanClampVoice, $user->id, '2026-05-18');
     expect($session->refresh()->clamped_km)->not->toBeNull()
-        ->and($clampVoice?->status)->toBe(AnalysisStatus::Pending)
-        ->and(Analysis::query()->where('analysis_type', AnalysisType::PlanClampVoice)->count())->toBe(1);
-
-    app(KickoffCatchUp::class)();
-
-    expect(Analysis::query()->where('analysis_type', AnalysisType::PlanClampVoice)->count())->toBe(1);
+        ->and(Analysis::query()->where('analysis_type', AnalysisType::PlanClampVoice)->count())->toBe(0);
 });
 
 it('leaves an existing row of any status exactly as it found it', function (): void {

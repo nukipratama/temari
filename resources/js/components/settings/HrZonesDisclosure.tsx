@@ -335,6 +335,7 @@ export default function HrZonesDisclosure({
                                 className="flex items-center justify-between gap-2.5 py-1.5"
                             >
                                 <Eyebrow
+                                    kind="caption"
                                     as="span"
                                     token="micro"
                                     tone="ink-2"
@@ -491,7 +492,13 @@ function NumberField({
     const errorId = useId();
     return (
         <label className="block">
-            <Eyebrow as="span" token="micro" tone="ink-3" className="block">
+            <Eyebrow
+                kind="caption"
+                as="span"
+                token="micro"
+                tone="ink-3"
+                className="block"
+            >
                 {label}
             </Eyebrow>
             <input

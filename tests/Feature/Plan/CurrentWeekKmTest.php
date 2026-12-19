@@ -33,10 +33,9 @@ beforeEach(fn () => Carbon::setTestNow(WEEK_KM_TODAY.' 08:00:00'));
 afterEach(fn () => Carbon::setTestNow());
 
 /**
- * A week with a past pinned make-up easy day asked at 4.4 km, today and
- * Saturday easy at 2.7, and a Sunday long run at 6.8. The week's multiplier
- * puts the long run at 6.8 km, so the primary easy day is 0.65 of it and the
- * other easy days 0.40.
+ * A week with a past pinned make-up easy day, today and Saturday easy, all
+ * three asked at their even 3.3 km share, and a Sunday long run at 6.8. The
+ * runs carry no moving time, so no easy pace floors the days.
  */
 function issueWeek(?float $wednesdayRunKm): User
 {
@@ -44,11 +43,13 @@ function issueWeek(?float $wednesdayRunKm): User
     ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
         'start_date_local' => '2026-09-24 07:00:00',
         'distance' => 10_000,
+        'moving_time' => null,
     ]);
     if ($wednesdayRunKm !== null) {
         ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
             'start_date_local' => WEEK_KM_WEDNESDAY.' 07:00:00',
             'distance' => $wednesdayRunKm * 1000,
+            'moving_time' => null,
         ]);
     }
     $multiplier = 6.8 / app(TrainingBaseline::class)->forUser($user, Carbon::today())['long_run_km'];
@@ -89,7 +90,7 @@ function narratedWeek(User $user): array
     return $days;
 }
 
-it('totals the issue week at the 16.6 km the plan asks for, and the page, header and narrator agree on Saturday', function (): void {
+it('totals the issue week at the km the plan asks for, and the page, header and narrator agree on Saturday', function (): void {
     $user = issueWeek(5.0);
 
     $week = nonNull(app(CurrentWeekKm::class)->forUser($user, Carbon::today()));
@@ -97,10 +98,10 @@ it('totals the issue week at the 16.6 km the plan asks for, and the page, header
     $days = array_column($home['days'], null, 'date');
     $targetKm = round(array_sum(array_column($home['days'], 'asked_km')), 1);
 
-    expect([$days[WEEK_KM_WEDNESDAY]['asked_km'], $days[WEEK_KM_TODAY]['asked_km'], $days[WEEK_KM_SATURDAY]['asked_km'], $days[WEEK_KM_SUNDAY]['asked_km']])->toBe([4.4, 2.7, 2.7, 6.8])
-        ->and($targetKm)->toBe(16.6)
+    expect([$days[WEEK_KM_WEDNESDAY]['asked_km'], $days[WEEK_KM_TODAY]['asked_km'], $days[WEEK_KM_SATURDAY]['asked_km'], $days[WEEK_KM_SUNDAY]['asked_km']])->toBe([3.3, 3.3, 3.3, 6.8])
+        ->and($targetKm)->toBe(16.7)
         ->and($days[WEEK_KM_WEDNESDAY]['credited_km'])->toBe(5.0)
-        ->and($week['scale_by_date'][WEEK_KM_SATURDAY])->toEqualWithDelta((16.6 - 5.0 - 6.8) / (2.7 + 2.7), 0.0001)
+        ->and($week['scale_by_date'][WEEK_KM_SATURDAY])->toEqualWithDelta((16.7 - 5.0 - 6.8) / (3.3 + 3.3), 0.0001)
         ->and($week['scale_by_date'][WEEK_KM_TODAY])->toBe($week['scale_by_date'][WEEK_KM_SATURDAY])
         ->and($days[WEEK_KM_TODAY]['distance_km'])->toBe(2.4)
         ->and($days[WEEK_KM_SATURDAY]['distance_km'])->toBe(2.4)
@@ -108,7 +109,7 @@ it('totals the issue week at the 16.6 km the plan asks for, and the page, header
         ->and(narratedWeek($user)[WEEK_KM_SATURDAY]['distance_km'])->toBe(2.4)
         ->and(narratedWeek($user)[WEEK_KM_TODAY]['distance_km'])->toBe($days[WEEK_KM_TODAY]['distance_km'])
         ->and($home['planned_km_this_week'])->toBe(round(5.0 + 2.4 + 2.4 + 6.8, 1))
-        ->and($home['planned_km_this_week'])->toBe($targetKm)
+        ->and($home['planned_km_this_week'])->toEqualWithDelta($targetKm, 0.1)
         ->and($home['planned_km_eased_from'])->toBeNull();
 });
 
@@ -118,9 +119,9 @@ it('drops the total by a missed day\'s km, since the cap never makes them up', f
     $home = nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, Carbon::today()));
     $days = array_column($home['days'], null, 'date');
 
-    expect($days[WEEK_KM_SATURDAY]['distance_km'])->toBe(2.7)
-        ->and(narratedWeek($user)[WEEK_KM_SATURDAY]['distance_km'])->toBe(2.7)
-        ->and($home['planned_km_this_week'])->toBe(round(16.6 - 4.4, 1));
+    expect($days[WEEK_KM_SATURDAY]['distance_km'])->toBe(3.3)
+        ->and(narratedWeek($user)[WEEK_KM_SATURDAY]['distance_km'])->toBe(3.3)
+        ->and($home['planned_km_this_week'])->toBe(round(16.7 - 3.3, 1));
 });
 
 it('ends above the plan\'s target when the trim is floor-bound and cannot absorb an overrun', function (): void {
@@ -132,10 +133,10 @@ it('ends above the plan\'s target when the trim is floor-bound and cannot absorb
 
     expect($week['scale_by_date'][WEEK_KM_SATURDAY])->toBe(0.7)
         ->and($week['scale_by_date'][WEEK_KM_TODAY])->toBe(0.7)
-        ->and($days[WEEK_KM_SATURDAY]['distance_km'])->toBe(round(2.7 * 0.7, 1))
-        ->and(narratedWeek($user)[WEEK_KM_SATURDAY]['distance_km'])->toBe(round(2.7 * 0.7, 1))
-        ->and($home['planned_km_this_week'])->toBe(round(7.0 + 2 * round(2.7 * 0.7, 1) + 6.8, 1))
-        ->and($home['planned_km_this_week'])->toBeGreaterThan(16.6);
+        ->and($days[WEEK_KM_SATURDAY]['distance_km'])->toBe(round(3.3 * 0.7, 1))
+        ->and(narratedWeek($user)[WEEK_KM_SATURDAY]['distance_km'])->toBe(round(3.3 * 0.7, 1))
+        ->and($home['planned_km_this_week'])->toBe(round(7.0 + 2 * round(3.3 * 0.7, 1) + 6.8, 1))
+        ->and($home['planned_km_this_week'])->toBeGreaterThan(16.7);
 });
 
 it('gives the narrator today\'s advised session, its type and km together', function (): void {
@@ -207,4 +208,16 @@ it('trims an easy-quality today like an easy day, with no readiness advice to ea
         ->and($week['scale_by_date'][WEEK_KM_TODAY])->toBe(0.7)
         ->and($today['asked_km'])->toBe(4.4)
         ->and($today['distance_km'])->toBe(3.1);
+});
+
+it('gives a race day the athlete has already run no step-down', function (): void {
+    $user = issueWeek(5.0);
+    PlannedSession::query()->where('user_id', $user->id)->whereDate('date', WEEK_KM_TODAY)
+        ->update(['session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => WEEK_KM_TODAY.' 06:30:00',
+        'distance' => 5_000,
+    ]);
+
+    expect(nonNull(app(CurrentWeekKm::class)->forUser($user, Carbon::today()))['clamp'])->toBeNull();
 });

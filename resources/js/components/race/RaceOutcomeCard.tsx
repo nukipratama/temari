@@ -73,7 +73,7 @@ export default function RaceOutcomeCard({
                 className,
             )}
         >
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 {formatNaiveIdDate(race.race_date)}
             </Eyebrow>
             <h2 className="mt-1 font-serif text-quote-lg text-foreground italic">

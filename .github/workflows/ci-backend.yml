@@ -34,7 +34,7 @@ jobs:
           docker run -d --name mysql --tmpfs /var/lib/mysql:rw -p 127.0.0.1::3306 \
             -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=temari_testing \
             -e MYSQL_USER=sail -e MYSQL_PASSWORD=password \
-            mysql:9.7@sha256:1f2ca53a9e94ff9f1f313099fa7dc7fb2f72e180ca5b2ef83574031e451bbbf1 \
+            mysql:9.7@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb \
             --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --skip-log-bin --performance-schema=OFF \
             > "$RUNNER_TEMP/mysql-start.log" 2>&1 &
 

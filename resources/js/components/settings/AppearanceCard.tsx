@@ -26,7 +26,7 @@ export default function AppearanceCard() {
 
     return (
         <div>
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 Theme
             </Eyebrow>
             <ToggleGroup

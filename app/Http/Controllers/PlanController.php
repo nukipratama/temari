@@ -56,9 +56,12 @@ class PlanController extends Controller
             'pastWeek' => Inertia::optional(fn (): ?array => $plan->pastWeek($user, $today, $request->string('week')->toString())),
             'season' => fn (): ?array => $plan->season($user, $today),
             'seasonSummary' => fn (): array => $plan->seasonSummary($user, $today),
+            'forecast' => Inertia::defer(fn (): array => $plan->forecast($user, $today), 'forecast'),
+            'longestRun' => Inertia::defer(fn (): ?array => $plan->longestRun($user, $today), 'forecast'),
             'seasonAdherencePct' => fn (): ?int => $plan->seasonAdherencePct($user, $today),
             'adaptation' => fn (): ?array => $plan->adaptation($user, $today),
             'nextWeek' => fn (): ?array => $plan->nextWeek($user, $today),
+            'weekSize' => fn (): ?array => $plan->weekSize($user, $today),
             'disclaimerLine' => TrainingDisclaimer::SHORT,
             'regenerateCooldownSeconds' => fn (): ?int => $plan->regenerateCooldownSeconds($user),
         ]);

@@ -61,3 +61,16 @@ it('excludes a rest day (zero km) from the scaled result while scaling the rest'
     expect($result)->not->toHaveKey('2026-08-11')
         ->and($result['2026-08-13'])->toBe(VolumeRedistributor::MIN_SCALE);
 });
+
+it('never trims an easy day below the easy floor', function (): void {
+    $result = VolumeRedistributor::redistribute(['2026-08-11' => 5.0, '2026-08-13' => 10.0], 7.5, 4.5);
+
+    expect($result['2026-08-11'])->toBe(0.9)
+        ->and($result['2026-08-13'])->toBe(VolumeRedistributor::MIN_SCALE)
+        ->and($result['2026-08-11'] * 5.0)->toBe(4.5);
+});
+
+it('leaves a day already at or below the floor untrimmed', function (): void {
+    expect(VolumeRedistributor::redistribute(['2026-08-11' => 3.9], 0.0, 3.9))->toBe(['2026-08-11' => 1.0])
+        ->and(VolumeRedistributor::redistribute(['2026-08-11' => 3.0], 0.0, 3.9))->toBe(['2026-08-11' => 1.0]);
+});

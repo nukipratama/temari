@@ -44,9 +44,9 @@ it('reads the records the week runs set, oldest first, and none set either side 
     $records = new WeekRecordsTool($snapshot)->handle([])['personal_records'];
 
     expect($records)->toEqualCanonicalizing([
-        ['category' => '5km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Tuesday', 'date' => '2026-05-26'],
-        ['category' => 'best_20min', 'value_sec' => 281.0, 'value_formatted' => '4:41', 'day' => 'Tuesday', 'date' => '2026-05-26'],
-        ['category' => '10km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Saturday', 'date' => '2026-05-30'],
+        ['category' => '5 km', 'value_sec' => 1402.0, 'value_formatted' => '23:22', 'day' => 'Tuesday', 'date' => '2026-05-26'],
+        ['category' => 'best 20 min', 'value_sec' => 281.0, 'value_formatted' => '4:41', 'day' => 'Tuesday', 'date' => '2026-05-26'],
+        ['category' => '10 km', 'value_sec' => 2985.4, 'value_formatted' => '49:45', 'day' => 'Saturday', 'date' => '2026-05-30'],
     ])
         ->and(array_column(arrayOf($records), 'date'))->toBe(['2026-05-26', '2026-05-26', '2026-05-30']);
 });
@@ -58,4 +58,18 @@ it('reads a week with no records as an empty list, and never another athlete rec
     $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-31']);
 
     expect(new WeekRecordsTool($snapshot)->handle([]))->toBe(['personal_records' => []]);
+});
+
+it('keeps a record set by a run under five minutes', function (): void {
+    $user = User::factory()->create();
+    $short = Activity::factory()->for($user)->create();
+    ActivityDetail::factory()->for($short)->create([
+        'start_date_local' => Carbon::parse('2026-05-27 07:00:00'), 'distance' => 1200.0, 'moving_time' => 280, 'elapsed_time' => 280,
+    ]);
+    weekRecord($short, PrCategory::Km1, 233.0, '2026-05-27 07:00:00');
+    $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-31']);
+
+    $records = new WeekRecordsTool($snapshot)->handle([])['personal_records'];
+
+    expect(array_column(arrayOf($records), 'category'))->toBe(['1 km']);
 });

@@ -90,3 +90,13 @@ it('re-reads after forget', function (): void {
 it('is one shared instance per request', function (): void {
     expect(app(ResolveActiveRaceAction::class))->toBe(app(ResolveActiveRaceAction::class));
 });
+
+it('serves a remembered race, saved or not, instead of the stored one', function (): void {
+    $race = RaceGoal::factory()->create();
+    $resolver = new ResolveActiveRaceAction();
+    $moved = (clone $race)->fill(['race_date' => '2030-01-06']);
+
+    $resolver->remember($race->user_id, $moved);
+
+    expect($resolver($race->user_id))->toBe($moved);
+});

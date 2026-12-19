@@ -5,7 +5,6 @@ tags: [decision, ai, plan]
 status: accepted
 reviewed: 2026-10-13
 code_refs:
-  - app/Services/AI/ClampVoiceRequester.php
   - app/Http/Controllers/PlanController.php
   - resources/js/components/plan/SeasonHeaderCard.tsx
   - database/migrations/2026_10_13_000000_delete_plan_season_voice_analyses.php

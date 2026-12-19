@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recoverFromStaleChunks } from './chunkRecovery';
+import { downloadPage, recoverFromStaleChunks } from './chunkRecovery';
 
 const reload = vi.fn(() => true);
 let uninstall: () => void;
+let finishPage: () => Promise<void>;
 
 function preloadError(): Event {
     const event = new Event('vite:preloadError', { cancelable: true });
@@ -21,9 +22,21 @@ beforeEach(() => {
     vi.useFakeTimers();
     sessionStorage.clear();
     boot();
+    let arrive = (): void => undefined;
+    const download = downloadPage(
+        () =>
+            new Promise<void>((resolve) => {
+                arrive = resolve;
+            }),
+    );
+    finishPage = () => {
+        arrive();
+        return download;
+    };
 });
 
-afterEach(() => {
+afterEach(async () => {
+    await finishPage();
     uninstall();
     vi.useRealTimers();
     reload.mockClear();
@@ -70,7 +83,7 @@ describe('recoverFromStaleChunks', () => {
     });
 });
 
-describe('recoverFromStaleChunks outside a page visit', () => {
+describe('recoverFromStaleChunks outside a page download', () => {
     it('leaves the error to its importer when no visit is in flight', () => {
         reload.mockReturnValueOnce(false);
 
@@ -80,5 +93,25 @@ describe('recoverFromStaleChunks outside a page visit', () => {
         expect(event.defaultPrevented).toBe(false);
         expect(reload).toHaveBeenCalledTimes(2);
         expect(next.defaultPrevented).toBe(true);
+    });
+
+    it('leaves a sheet or chart that fails during a visit to say so itself', async () => {
+        await finishPage();
+
+        const event = preloadError();
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('stops counting a page whose download failed', async () => {
+        await finishPage();
+        await expect(
+            downloadPage(() => Promise.reject(new Error('offline'))),
+        ).rejects.toThrow('offline');
+
+        preloadError();
+
+        expect(reload).not.toHaveBeenCalled();
     });
 });

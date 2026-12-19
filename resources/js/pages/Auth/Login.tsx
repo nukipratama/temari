@@ -9,7 +9,7 @@ import {
     ScanSearch,
     Trophy,
 } from 'lucide-react';
-import { Suspense, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import BrandMark from '@/components/BrandMark';
 import { Card } from '@/components/ui/card';
@@ -124,7 +124,7 @@ export default function Login({
                     token="micro"
                     className="mb-2.5 text-foreground"
                 >
-                    why the comparison is fair
+                    Why the comparison is fair
                 </Eyebrow>
                 <WhyList
                     items={WHY_FAIR}
@@ -136,7 +136,7 @@ export default function Login({
                     token="micro"
                     className="mb-2.5 text-foreground"
                 >
-                    what you get
+                    What you get
                 </Eyebrow>
                 <CardTeaser />
                 <WhyList
@@ -189,7 +189,7 @@ function Hero() {
                 <BrandMark tone="cream" />
 
                 <Eyebrow token="hero" tone="horizon" className="mt-4.5">
-                    running companion
+                    Running companion
                 </Eyebrow>
                 <h1 className="mt-2 font-serif text-display-sm font-semibold text-cream italic">
                     you vs
@@ -225,8 +225,8 @@ function ConnectPanel({
 }: Readonly<ConnectPanelProps>) {
     return (
         <section className="border-t border-dashed border-border px-4.5 py-6.5 text-foreground min-[900px]:mx-auto min-[900px]:max-w-column min-[1280px]:max-w-column-wide min-[900px]:px-6 min-[900px]:py-9">
-            <div className="text-label-micro text-foreground">
-                start with your history
+            <div className="text-eyebrow-micro text-foreground">
+                Start with your history
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-text-2">
                 sign in through Strava. no separate account, no password.
@@ -315,23 +315,20 @@ function WhyRow({ icon, label, desc }: Readonly<WhyItem>) {
 function CardTeaser() {
     return (
         <Card className="mb-6 flex items-center gap-3.5">
-            <Suspense
+            <RunCardMini
                 fallback={
                     <div
                         aria-hidden
                         className="skeleton h-[5.25rem] w-[4.875rem] flex-none rounded-sm"
                     />
                 }
-            >
-                <RunCardMini
-                    compact
-                    name="10K Sunrise"
-                    rarity="legendary"
-                    mood="blazing"
-                    polyline="~s{d@ofekSoRaMcPdMg@b^zFtV?bN{FtVf@b^bPdMnRaMlIqTdHqFfQcAfQcP?g[gQcPgQcAeHqFmIqT"
-                    className="shadow-e1"
-                />
-            </Suspense>
+                compact
+                name="10K Sunrise"
+                rarity="legendary"
+                mood="blazing"
+                polyline="~s{d@ofekSoRaMcPdMg@b^zFtV?bN{FtVf@b^bPdMnRaMlIqTdHqFfQcAfQcP?g[gQcPgQcAeHqFmIqT"
+                className="shadow-e1"
+            />
             <p className="text-xs leading-relaxed text-text-2">
                 <b className="text-foreground">a card for every run</b>, route,
                 pace and mood, collectible and occasionally rare. this is a real

@@ -13,8 +13,8 @@ export const PR_CATEGORY_VALUES = ['1km', '5km', '10km', '15km', 'half_marathon'
 export type AnalysisStatus = 'pending' | 'queued' | 'processing' | 'done' | 'failed';
 export const ANALYSIS_STATUS_VALUES = ['pending', 'queued', 'processing', 'done', 'failed'] as const;
 
-export type AnalysisType = 'briefing_mascot_voice' | 'post_run_speech' | 'run_insight' | 'weekly_recap' | 'card_flavor' | 'profile_voice' | 'monthly_recap' | 'trend_read' | 'plan_clamp_voice';
-export const ANALYSIS_TYPE_VALUES = ['briefing_mascot_voice', 'post_run_speech', 'run_insight', 'weekly_recap', 'card_flavor', 'profile_voice', 'monthly_recap', 'trend_read', 'plan_clamp_voice'] as const;
+export type AnalysisType = 'briefing_mascot_voice' | 'post_run_speech' | 'run_insight' | 'weekly_recap' | 'profile_voice' | 'monthly_recap' | 'trend_read' | 'plan_clamp_voice';
+export const ANALYSIS_TYPE_VALUES = ['briefing_mascot_voice', 'post_run_speech', 'run_insight', 'weekly_recap', 'profile_voice', 'monthly_recap', 'trend_read', 'plan_clamp_voice'] as const;
 
 export type NotificationKind = 'post_run' | 'weekly_recap' | 'monthly_recap' | 'streak_reminder' | 'plan_clamp' | 'strava_disconnected' | 'intervals_icu_disconnected' | 'race_tomorrow' | 'race_outcome' | 'fitness_improved' | 'time_trial' | 'easy_too_hard' | 'plan_change' | 'test';
 export const NOTIFICATION_KIND_VALUES = ['post_run', 'weekly_recap', 'monthly_recap', 'streak_reminder', 'plan_clamp', 'strava_disconnected', 'intervals_icu_disconnected', 'race_tomorrow', 'race_outcome', 'fitness_improved', 'time_trial', 'easy_too_hard', 'plan_change', 'test'] as const;
@@ -27,9 +27,6 @@ export const PLANNED_SESSION_STATUS_VALUES = ['planned', 'done', 'partial', 'mis
 
 export type ExperienceLevel = 'new_to_running' | 'returning' | 'experienced';
 export const EXPERIENCE_LEVEL_VALUES = ['new_to_running', 'returning', 'experienced'] as const;
-
-export type GoalType = 'consistent' | 'race' | 'base' | 'return';
-export const GOAL_TYPE_VALUES = ['consistent', 'race', 'base', 'return'] as const;
 
 export type FeedbackSubject = 'plan_day' | 'narration';
 export const FEEDBACK_SUBJECT_VALUES = ['plan_day', 'narration'] as const;
@@ -57,3 +54,5 @@ export const MAX_FEEDBACK_NOTE_LENGTH = 280;
 export const DECOUPLING_HIGH_PCT = 12;
 export const MIN_GOAL_TIME_SEC = 300;
 export const MAX_GOAL_TIME_SEC = 259200;
+export const PACING_MAX_POSITION = 6;
+export const PACING_STEP_PERCENT = 0.5;

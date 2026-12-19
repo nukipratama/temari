@@ -63,13 +63,13 @@ class AnalysisService
         Model|string $subjectOrType,
         int $subjectId,
         AnalysisType $type,
+        AnalysisOrigin $reason,
         ?string $discriminator = null,
         bool $refillDone = true,
-        ?AnalysisOrigin $reason = null,
     ): Analysis {
         $subjectType = $subjectOrType instanceof Model ? $subjectOrType::class : $subjectOrType;
 
-        return $this->rowState->serveRuleBased($subjectType, $subjectId, $type, $discriminator, $refillDone, $reason);
+        return $this->rowState->serveRuleBased($subjectType, $subjectId, $type, $reason, $discriminator, $refillDone);
     }
 
     /** @see AnalysisRowState::stagePending() */
@@ -95,10 +95,10 @@ class AnalysisService
      * activities past `ai.backfill_max_age_days`, the same loop shape as
      * {@see self::requestActivityGroupDeferred()}, filling instead of staging.
      */
-    public function requestActivityGroupRuleBased(Activity $activity, ?AnalysisOrigin $reason = null): void
+    public function requestActivityGroupRuleBased(Activity $activity, AnalysisOrigin $reason): void
     {
         foreach (AnalyzeActivityJob::groupedTypes() as $type) {
-            $this->requestRuleBased(AnalyzeActivityJob::subjectType(), $activity->id, $type, refillDone: false, reason: $reason);
+            $this->requestRuleBased(AnalyzeActivityJob::subjectType(), $activity->id, $type, $reason, refillDone: false);
         }
     }
 

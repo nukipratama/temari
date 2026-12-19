@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Models\Activity;
@@ -149,7 +150,7 @@ it('keeps past prescriptions, grades and their narration through an ordinary rec
         'prescribed_hard_minutes' => 17,
         'prescribed_pace_band' => PaceBand::Threshold,
         'prescribed_pace_sec_per_km' => 301,
-        'prescription_reason' => 'shown at the time',
+        'prescription_reason' => PrescriptionReason::Held,
         'status' => PlannedSessionStatus::Done,
         'compliance_score' => 97,
         'intent_verdict' => IntentVerdict::Hit,

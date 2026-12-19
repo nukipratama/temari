@@ -1,7 +1,8 @@
 import { Head } from '@inertiajs/react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import DevtoolsHeader from '@/components/narration/DevtoolsHeader';
+import DownloadNotice from '@/components/ui/DownloadNotice';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { lazyIsland } from '@/lib/lazyIsland';
@@ -16,6 +17,7 @@ type View = 'components' | 'tokens';
 export default function Design() {
     const [view, setView] = useState<View>('components');
     const dark = useIsDarkGround();
+    const loading = <p className="text-meta">loading {view}…</p>;
 
     return (
         <>
@@ -34,15 +36,28 @@ export default function Design() {
                         </ToggleGroupItem>
                         <ToggleGroupItem value="tokens">tokens</ToggleGroupItem>
                     </ToggleGroup>
-                    <Suspense
-                        fallback={<p className="text-meta">loading {view}…</p>}
-                    >
-                        {view === 'components' ? (
-                            <Catalogue />
-                        ) : (
-                            <TokenSheet key={dark ? 'dark' : 'light'} />
-                        )}
-                    </Suspense>
+                    {view === 'components' ? (
+                        <Catalogue
+                            missing={(state) => (
+                                <DownloadNotice
+                                    what="the catalogue"
+                                    {...state}
+                                />
+                            )}
+                            fallback={loading}
+                        />
+                    ) : (
+                        <TokenSheet
+                            missing={(state) => (
+                                <DownloadNotice
+                                    what="the token sheet"
+                                    {...state}
+                                />
+                            )}
+                            key={dark ? 'dark' : 'light'}
+                            fallback={loading}
+                        />
+                    )}
                 </div>
             </div>
         </>

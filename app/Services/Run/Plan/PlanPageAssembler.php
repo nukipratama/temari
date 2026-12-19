@@ -9,6 +9,7 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolveWeekAdaptationAction;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceOutcome;
+use App\Enums\SessionType;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
@@ -32,16 +33,20 @@ use LogicException;
  * `ensureCurrent()` writes.
  *
  * @phpstan-import-type Candidate from RaceOutcomeMatcher
+ * @phpstan-import-type Fact from WeekSizeExplainer
  */
 final class PlanPageAssembler
 {
     private const int LOOKAHEAD_WEEKS = 4;
 
-    private const int RACE_WEEK_DAYS = 7;
-
     private const int RESULT_SHOWN_DAYS = 7;
 
     private ?Season $season = null;
+
+    /** @var array{km_by_week: array<string, float>, longest_run_km: float}|null */
+    private ?array $following = null;
+
+    private bool $followingResolved = false;
 
     private bool $raceCardResolved = false;
 
@@ -66,6 +71,9 @@ final class PlanPageAssembler
         private readonly RaceOutcomeMatcher $outcomeMatcher,
         private readonly WeekHardBudget $weekHardBudget,
         private readonly NextWeekOutlook $nextWeekOutlook,
+        private readonly WeekSizeExplainer $weekSize,
+        private readonly PlanForecast $planForecast,
+        private readonly LongRunReach $longRunReach,
     ) {
     }
 
@@ -152,6 +160,44 @@ final class PlanPageAssembler
         return $this->seasonSummaryBuilder->build($user, $this->currentSeason($user, $today), $today);
     }
 
+    /**
+     * What each week ahead will ask for if the athlete follows the plan.
+     *
+     * @return list<array{week_start: string, km: float}>
+     */
+    public function forecast(User $user, Carbon $today): array
+    {
+        $kmByWeek = $this->following($user, $today)['km_by_week'] ?? [];
+
+        return array_map(static fn (string $weekStart, float $km): array => ['week_start' => $weekStart, 'km' => $km], array_keys($kmByWeek), array_values($kmByWeek));
+    }
+
+    /**
+     * How far the longest run before the race gets, while that falls short of it and the athlete has
+     * not chosen to keep the date.
+     *
+     * @return array{km: float, tapering: bool}|null
+     */
+    public function longestRun(User $user, Carbon $today): ?array
+    {
+        $card = $this->raceCardRace($user, $today);
+
+        return $card === null || $card['state'] !== 'ahead' || $card['race']->date_kept_at !== null
+            ? null
+            : $this->longRunReach->shortfall($user, $this->currentSeason($user, $today), $card['race'], $today, $this->following($user, $today));
+    }
+
+    /** @return array{km_by_week: array<string, float>, longest_run_km: float}|null */
+    private function following(User $user, Carbon $today): ?array
+    {
+        if (! $this->followingResolved) {
+            $this->followingResolved = true;
+            $this->following = $this->planForecast->following($user, $this->currentSeason($user, $today), $today);
+        }
+
+        return $this->following;
+    }
+
     public function seasonAdherencePct(User $user, Carbon $today): ?int
     {
         return $this->seasonSummaryBuilder->adherencePct($user, $this->currentSeason($user, $today));
@@ -198,13 +244,21 @@ final class PlanPageAssembler
      * The session next week loses, or would lose, to this week's hot easy days so far. Null
      * while nothing next week is at stake.
      *
-     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool}, blocker: string|null}|null
+     * @return array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}, blocker: string|null}|null
      */
     public function nextWeek(User $user, Carbon $today): ?array
     {
         $outlook = $this->nextWeekOutlook->for($user, $today);
 
         return $outlook === null || $outlook['drop'] === null ? null : $outlook;
+    }
+
+    /** @return array{line: string, facts: list<Fact>}|null */
+    public function weekSize(User $user, Carbon $today): ?array
+    {
+        $weekSize = $this->weekSize->explain($user, $this->currentSeason($user, $today), $today);
+
+        return $weekSize === null ? null : ['line' => $weekSize['line'], 'facts' => $weekSize['facts']];
     }
 
     public function regenerateCooldownSeconds(User $user): ?int
@@ -325,9 +379,9 @@ final class PlanPageAssembler
         $raceDistanceM = $race instanceof RaceGoal ? (float) $race->distance_m : null;
 
         [$phaseByWeek, $multiplierByWeek] = PlanRenderer::weekPhasesAndMultipliers($sessionsByWeek, $baselineData['self_scaled']);
-        $primaryEasyDateByWeek = $sessionsByWeek->map(fn (Collection $weekSessions): ?string => PlanRenderer::primaryEasyDate($weekSessions));
+        $easyDaysByWeek = $sessionsByWeek->map(fn (Collection $weekSessions): int => PlanRenderer::easyDayCount($weekSessions));
 
-        $fallbackVerdicts = $this->fallbackVerdicts($user, $sessions, $today, $baselineData, $multiplierByWeek, $primaryEasyDateByWeek);
+        $fallbackVerdicts = $this->fallbackVerdicts($user, $sessions, $today, $baselineData, $multiplierByWeek, $easyDaysByWeek);
 
         // Readiness clamp: TODAY's row only — a future day's readiness isn't
         // knowable today, so clamping never reaches past this one row.
@@ -336,7 +390,8 @@ final class PlanPageAssembler
         $overrideWeek = QualityOverride::shownWeek($user, $currentWeekAdaptation);
         $overrideRaceBlocker = QualityOverride::raceBlocker($overrideWeek, $race);
         $overrideTakenOn = QualityOverride::takenOn($overrideWeek, $sessionsByWeek->get($currentWeekKey) ?? collect());
-        $clamp = ($todaySession !== null && ! $loadPending && ! QualityOverride::holdsEase($currentWeekAdaptation, $today, $ceiling))
+        $raceAlreadyRun = $todaySession?->session_type === SessionType::Race && $briefingContext->ranToday;
+        $clamp = ($todaySession !== null && ! $loadPending && ! $raceAlreadyRun && ! QualityOverride::holdsEase($currentWeekAdaptation, $today, $ceiling))
             ? ReadinessClamp::apply(
                 IntensityPrescription::runsAs($todaySession),
                 $todaySession->phase,
@@ -349,6 +404,7 @@ final class PlanPageAssembler
                 $baselineData['long_run_progression_cap_km'],
                 $briefingContext->readinessAssessment['reasons'],
                 IntensityPrescription::fromSession($todaySession),
+                $baselineData['easy_floor_km'],
             )
             : null;
 
@@ -367,7 +423,8 @@ final class PlanPageAssembler
             $multiplierByWeek[$currentWeekKey] ?? 1.0,
             $baselineData['long_run_cap_km'],
             $baselineData['long_run_progression_cap_km'],
-            $primaryEasyDateByWeek->get($currentWeekKey),
+            $easyDaysByWeek->get($currentWeekKey, 0),
+            $baselineData['easy_floor_km'],
             $todaySession,
             $clamp,
         );
@@ -382,7 +439,7 @@ final class PlanPageAssembler
                 // Built from the same grouping as $sessionsByWeek; this only guards the type.
                 throw new LogicException('A grouped week unexpectedly had no phase.');
             }
-            $primaryEasyDate = $primaryEasyDateByWeek->get($weekStartKey);
+            $easyDays = $easyDaysByWeek->get($weekStartKey, 0);
 
             $weeks[] = [
                 'week_start' => $weekStartKey,
@@ -395,7 +452,7 @@ final class PlanPageAssembler
                     $clamp,
                     $volumeScaleByDate,
                     $raceDistanceM,
-                    $s->date->toDateString() === $primaryEasyDate,
+                    $easyDays,
                     $baselineData['long_run_km'],
                     $multiplierByWeek[$weekStartKey] ?? 1.0,
                     $baselineData['long_run_cap_km'],
@@ -403,7 +460,7 @@ final class PlanPageAssembler
                     $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status,
                     $activityByDate[$s->date->toDateString()] ?? null,
                     $clampVoice,
-                    $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $this->ambition->assess($user, $race, $today)->prescribedTimeSec() : null,
+                    $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $race->goal_time_sec : null,
                     $baselineData['long_run_progression_cap_km'],
                     $fallbackVerdicts[$s->date->toDateString()]['ran_anyway'] ?? null,
                     $s->date->isSameDay($today) ? $briefingContext->readinessAssessment : null,
@@ -413,6 +470,8 @@ final class PlanPageAssembler
                     overrideWeek: $overrideWeek,
                     overrideTakenOn: $overrideTakenOn,
                     overrideRaceBlocker: $overrideRaceBlocker,
+                    racePacingPosition: $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $race->pacing_position : null,
+                    easyFloorKm: $baselineData['easy_floor_km'],
                 ), ...$this->editRules($s, $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status, $ruleRowsByDate, $ranDates, $today), 'made_up_on' => $s->made_up_on?->toDateString()])->all(),
             ];
         }
@@ -460,7 +519,7 @@ final class PlanPageAssembler
 
         return $this->raceCardRace = match (true) {
             $past?->outcome === RaceOutcome::Pending => ['state' => 'result_pending', 'race' => $past, 'days_to_race' => null],
-            $active instanceof RaceGoal && $daysToRace > 0 => ['state' => $daysToRace <= self::RACE_WEEK_DAYS ? 'week' : 'ahead', 'race' => $active, 'days_to_race' => $daysToRace],
+            $active instanceof RaceGoal && $daysToRace > 0 => ['state' => $active->inRaceWeek($today) ? 'week' : 'ahead', 'race' => $active, 'days_to_race' => $daysToRace],
             !$active instanceof RaceGoal && $past !== null && $this->resultRecentlyRecorded($past, $today) => ['state' => 'result_recorded', 'race' => $past, 'days_to_race' => null],
             default => null,
         };
@@ -489,9 +548,9 @@ final class PlanPageAssembler
      * today, which it never reaches.
      *
      * @param  Collection<int, PlannedSession>  $sessions
-     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: float, long_run_progression_cap_km: float, self_scaled: bool}  $baselineData
+     * @param  array{sessions_per_week: int, weekly_volume_km: float, long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null}  $baselineData
      * @param  array<string, float>  $multiplierByWeek
-     * @param  Collection<string, string|null>  $primaryEasyDateByWeek
+     * @param  Collection<string, int>  $easyDaysByWeek
      * @return array<string, array{status: PlannedSessionStatus, score: int|null, ran_anyway: bool}>
      */
     private function fallbackVerdicts(
@@ -500,7 +559,7 @@ final class PlanPageAssembler
         Carbon $today,
         array $baselineData,
         array $multiplierByWeek,
-        Collection $primaryEasyDateByWeek,
+        Collection $easyDaysByWeek,
     ): array {
         $staleSessions = $sessions->filter(
             fn (PlannedSession $s): bool => $s->status === PlannedSessionStatus::Planned && $s->date->lte($today),
@@ -516,14 +575,16 @@ final class PlanPageAssembler
             $weekKey = $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
             $stalePlannedKm[$date] = EffectiveSession::of($s, SegmentGenerator::coreKmFor(
                 $s->session_type,
-                $date === $primaryEasyDateByWeek->get($weekKey),
+                $easyDaysByWeek->get($weekKey, 0),
                 $baselineData['long_run_km'],
                 $multiplierByWeek[$weekKey] ?? 1.0,
                 $baselineData['long_run_cap_km'],
                 $s->race_distance_m === null ? null : (float) $s->race_distance_m,
                 $baselineData['long_run_progression_cap_km'],
                 $s->fall_off_tilt,
-                $s->prescription_race_context,
+                IntensityPrescription::fromSession($s),
+                $baselineData['easy_floor_km'],
+                $s->phase,
             ))->coreKm;
             $staleExcused[$date] = $s->isExcused();
         }

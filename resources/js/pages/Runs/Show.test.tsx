@@ -77,16 +77,6 @@ const runCard: NonNullable<Parameters<typeof RunsShow>[0]['card']> = {
     badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
-    flavor_analysis: {
-        id: 2,
-        status: 'done',
-        content: 'Strong breathing all the way to the end.',
-        title: null,
-        type: 'card_flavor',
-        subject_type: String.raw`App\Models\RunCard`,
-        subject_id: 1,
-        discriminator: null,
-    },
     public_share_url: '/activities/255',
 };
 
@@ -170,6 +160,7 @@ function renderShow(
             pastYou={null}
             prBib={null}
             hardMinutes={null}
+            pacingReview={null}
             {...overrides}
         />,
     );
@@ -213,13 +204,13 @@ describe('Runs/Show', () => {
     it('renders the prototype section list in order', () => {
         renderShow();
         expect(screen.getByText('Activity')).toBeInTheDocument();
-        expect(screen.getByText('What Temari says')).toBeInTheDocument();
+        expect(screen.getByText('What temari says')).toBeInTheDocument();
         expect(screen.getByText('Ask about this run')).toBeInTheDocument();
         expect(screen.getByText('The breakdown')).toBeInTheDocument();
         expect(screen.getByText('Vitals')).toBeInTheDocument();
         expect(screen.getByText('Splits per km')).toBeInTheDocument();
 
-        expect(precedes('What Temari says', 'Ask about this run')).toBe(true);
+        expect(precedes('What temari says', 'Ask about this run')).toBe(true);
         expect(precedes('Ask about this run', 'The breakdown')).toBe(true);
         expect(precedes('The breakdown', 'Vitals')).toBe(true);
         expect(precedes('Vitals', 'Splits per km')).toBe(true);
@@ -272,7 +263,7 @@ describe('Runs/Show', () => {
             screen.getByRole('heading', { name: 'Morning Run' }),
         ).toBeInTheDocument();
         expect(screen.queryByText('You vs past you')).not.toBeInTheDocument();
-        expect(screen.queryByText('What Temari says')).not.toBeInTheDocument();
+        expect(screen.queryByText('What temari says')).not.toBeInTheDocument();
         expect(
             screen.queryByText('Ask about this run'),
         ).not.toBeInTheDocument();
@@ -296,7 +287,7 @@ describe('Runs/Show', () => {
             },
         });
         expect(screen.getByText('You vs past you')).toBeInTheDocument();
-        expect(precedes('You vs past you', 'What Temari says')).toBe(true);
+        expect(precedes('You vs past you', 'What temari says')).toBe(true);
     });
 
     it('omits the past-you card entirely when there is no match', () => {
@@ -321,8 +312,8 @@ describe('Runs/Show', () => {
             }),
         ).toBeInTheDocument();
         expect(screen.queryByText(/\/10$/)).not.toBeInTheDocument();
-        expect(precedes('gut check', 'Activity')).toBe(true);
-        expect(precedes('gut check', 'Morning Run')).toBe(true);
+        expect(precedes('Gut check', 'Activity')).toBe(true);
+        expect(precedes('Gut check', 'Morning Run')).toBe(true);
     });
 
     it('collapses a saved score to a chip in the hero that reopens the picker', () => {
@@ -383,6 +374,51 @@ describe('Runs/Show', () => {
         };
         renderShow({ detail: withLaps });
         expect(precedes('Splits per km', 'Laps')).toBe(true);
+    });
+
+    it('puts the pacing review under the splits chart and above the laps', () => {
+        renderShow({
+            detail: {
+                ...detail,
+                stream_summary: {
+                    ...detail.stream_summary,
+                    laps: [
+                        {
+                            lap: 1,
+                            distance_m: 1000,
+                            elapsed_sec: 360,
+                            pace: '6:00',
+                        },
+                    ],
+                },
+            },
+            pacingReview: {
+                position: -1,
+                splits: [
+                    {
+                        km: 1,
+                        distance_m: 1000,
+                        planned_sec: 368,
+                        actual_sec: 361,
+                    },
+                ],
+            },
+        });
+
+        expect(
+            screen.getByRole('listitem', {
+                name: 'km 1: planned 6:08, ran 6:01, −7 s ahead',
+            }),
+        ).toBeInTheDocument();
+        expect(precedes('Splits per km', 'Pacing plan vs run')).toBe(true);
+        expect(precedes('Pacing plan vs run', 'Laps')).toBe(true);
+    });
+
+    it('draws no pacing review for a run with no plan', () => {
+        renderShow();
+        expect(
+            screen.queryByText('Pacing plan vs run'),
+        ).not.toBeInTheDocument();
     });
 
     it('omits the laps section when the run carries no laps', () => {
@@ -479,9 +515,6 @@ describe('Runs/Show', () => {
         renderShow();
         expect(screen.queryByText('Iron Lungs')).not.toBeInTheDocument();
         expect(screen.queryByText(/Epic/)).not.toBeInTheDocument();
-        expect(
-            screen.queryByText(/Strong breathing all the way to the end/),
-        ).not.toBeInTheDocument();
     });
 
     it('closes with a Strava provenance footer carrying the run’s own id', () => {

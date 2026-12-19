@@ -111,12 +111,16 @@ export const inputVariants = cva(
     },
 );
 
-/** Eyebrow's type tier, one of the `.text-label-*` role utilities in app.css. */
+/** Eyebrow's type tier: `title` is a sentence-case sans section label (`.text-eyebrow-*`), `caption` a mono caps data caption (`.text-label-*`). */
 export const eyebrowVariantMap = {
+    kind: {
+        title: '',
+        caption: '',
+    },
     token: {
-        micro: 'text-label-micro',
-        small: 'text-label-small',
-        hero: 'text-label-hero',
+        micro: '',
+        small: '',
+        hero: '',
     },
     tone: {
         'ink-2': 'text-text-2',
@@ -127,7 +131,18 @@ export const eyebrowVariantMap = {
     },
 };
 
-export const eyebrowVariants = cva('', { variants: eyebrowVariantMap });
+export const eyebrowVariants = cva('', {
+    variants: eyebrowVariantMap,
+    compoundVariants: [
+        { kind: 'title', token: 'micro', class: 'text-eyebrow-micro' },
+        { kind: 'title', token: 'small', class: 'text-eyebrow-small' },
+        { kind: 'title', token: 'hero', class: 'text-eyebrow-hero' },
+        { kind: 'caption', token: 'micro', class: 'text-label-micro' },
+        { kind: 'caption', token: 'small', class: 'text-label-small' },
+        { kind: 'caption', token: 'hero', class: 'text-label-hero' },
+    ],
+    defaultVariants: { kind: 'title' },
+});
 
 /**
  * Rarity → border + flag + corner scale, the one source of truth for the card

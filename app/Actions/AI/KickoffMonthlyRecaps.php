@@ -8,6 +8,7 @@ use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BackfillAgeGate;
 use App\Services\Run\Ingest\HydrationBacklog;
@@ -88,12 +89,14 @@ class KickoffMonthlyRecaps
                 subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                 subjectId: (int) $id,
                 type: AnalysisType::MonthlyRecap,
+                reason: AnalysisOrigin::History,
                 discriminator: $month,
             ));
             $preConnect->each(fn (string $month) => $this->service->requestRuleBased(
                 subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                 subjectId: (int) $id,
                 type: AnalysisType::MonthlyRecap,
+                reason: AnalysisOrigin::History,
                 discriminator: $month,
             ));
             $ruleFilled += $tooOld->count() + $preConnect->count();

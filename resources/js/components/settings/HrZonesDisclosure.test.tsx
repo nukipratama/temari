@@ -2,12 +2,15 @@ import { router } from '@inertiajs/react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import HrZonesDisclosure, {
     type HrZonesPayload,
     ZONES_DEMO_BLOCKED,
 } from './HrZonesDisclosure';
+
+preloadIslands(nudgeDialog);
 
 const DEFAULT_BOUNDS = { Z1: 116, Z2: 138, Z3: 154, Z4: 168, Z5: 176 };
 

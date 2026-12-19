@@ -17,16 +17,16 @@ export default {
             render: () => (
                 <LaneStack>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
-                            this week
+                        <Eyebrow token="small" tone="ink-2">
+                            This week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             32.3 km across five runs.
                         </p>
                     </section>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
-                            last week
+                        <Eyebrow token="small" tone="ink-2">
+                            Last week
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             27.9 km across four runs.
@@ -40,8 +40,8 @@ export default {
             render: () => (
                 <LaneStack>
                     <section>
-                        <Eyebrow token="small" tone="ink-3">
-                            time in zone
+                        <Eyebrow token="small" tone="ink-2">
+                            Time in zone
                         </Eyebrow>
                         <p className="mt-2 text-sm text-foreground">
                             mostly zone 2 this month.

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Enums\AdaptationReason;
 use App\Enums\IngestState;
 use App\Enums\PaceBand;
@@ -202,7 +203,7 @@ it('reads last week\'s persisted compliance scores and the live signals to reach
         ]);
     }
 
-    $adapter = new PlanAdapter(app(RiegelProjector::class));
+    $adapter = new PlanAdapter(app(RiegelProjector::class), app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, $weekStart, Carbon::parse('2026-08-10'), null);
 
     expect($decision['reason'])->toBe(AdaptationReason::MissedWeek)
@@ -227,7 +228,7 @@ it('reads adherence on distance alone, so a week of intent misses at full distan
         ]);
     }
 
-    $decision = new PlanAdapter(app(RiegelProjector::class))->forWeek($user, $weekStart, Carbon::parse('2026-08-10'), null);
+    $decision = new PlanAdapter(app(RiegelProjector::class), app(ResolvePlannedSessionsAction::class))->forWeek($user, $weekStart, Carbon::parse('2026-08-10'), null);
 
     expect($decision['adherence_pct'])->toBe(100)
         ->and($decision['reason'])->not->toBe(AdaptationReason::MissedWeek);
@@ -381,7 +382,7 @@ it('averages last week\'s scores, capping an overreached day at 100 rather than 
         'skipped' => true,
     ]);
 
-    $adapter = new PlanAdapter(app(RiegelProjector::class));
+    $adapter = new PlanAdapter(app(RiegelProjector::class), app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, $weekStart, Carbon::parse('2026-08-10'), null);
 
     // (min(100,180) + 0) / 2 = 50, not (180+0)/2 = 90 — the overreached day is
@@ -395,7 +396,7 @@ it('reads perfect adherence when nothing from last week was scoreable yet', func
     Carbon::setTestNow('2026-08-10 08:00:00');
     $user = User::factory()->create();
 
-    $adapter = new PlanAdapter(app(RiegelProjector::class));
+    $adapter = new PlanAdapter(app(RiegelProjector::class), app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'), null);
 
     expect($decision['adherence_pct'])->toBe(100)
@@ -420,7 +421,7 @@ it('adds no work when the race projection is slower than the goal time', functio
         'exponent' => 1.06, 'sample_size' => 3, 'confidence' => 'medium',
     ]);
 
-    $adapter = new PlanAdapter($riegel);
+    $adapter = new PlanAdapter($riegel, app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'), $race);
 
     expect($decision['reason'])->toBe(AdaptationReason::Steady)
@@ -446,7 +447,7 @@ it('does not chase an unsupported race ambition with extra quality', function ()
     ]);
     $unsupported = new RaceAmbition(RaceAmbitionState::Unsupported, 3000, 300, 4200, 420, 28.6, 'confirmed');
 
-    $adapter = new PlanAdapter($riegel);
+    $adapter = new PlanAdapter($riegel, app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'), $race, $unsupported);
 
     expect($decision['reason'])->toBe(AdaptationReason::Steady)
@@ -464,7 +465,7 @@ it('ignores the race projection when the athlete has no usable PR to anchor it',
     $riegel = Mockery::mock(RiegelProjector::class);
     $riegel->shouldReceive('project')->andReturnNull();
 
-    $adapter = new PlanAdapter($riegel);
+    $adapter = new PlanAdapter($riegel, app(ResolvePlannedSessionsAction::class));
 
     expect($adapter->forWeek($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'), $race)['reason'])
         ->toBe(AdaptationReason::Steady);
@@ -504,7 +505,7 @@ function planAdapterCreditedDay(User $user, string $date, SessionType $type): vo
 
 function planAdapterFor(): PlanAdapter
 {
-    return new PlanAdapter(app(RiegelProjector::class));
+    return new PlanAdapter(app(RiegelProjector::class), app(ResolvePlannedSessionsAction::class));
 }
 
 it('reads two easy days run over the heart-rate cap as how the week was run', function (): void {

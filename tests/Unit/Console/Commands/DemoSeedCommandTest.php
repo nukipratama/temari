@@ -24,6 +24,7 @@ use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\RecapPeriod;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\ServedBy;
 use App\Services\Run\FeedFilters;
 use App\Services\Run\Plan\Periodizer;
@@ -257,6 +258,10 @@ it('seeds a complete, login-ready demo dataset', function (): void {
     expect([...array_map($runsInRange, FeedFilters::RANGE_DAYS), FeedFilters::RANGE_ALL => $activityCount])
         ->toBe(['8w' => 31, '12w' => 44, '6m' => 80, '1y' => 81, FeedFilters::RANGE_ALL => 81]);
 
+    $details = ActivityDetail::query()->whereIn('activity_id', $activityIds)->get();
+    expect($details->every(fn (ActivityDetail $detail): bool => $detail->start_date_utc?->toDateTimeString()
+        === nonNull($detail->start_date_local)->copy()->utc()->toDateTimeString()))->toBeTrue();
+
     // Rarity ladder — the seeded dataset spans up to legendary.
     $cardQuery = RunCard::query()->whereHas('activity', fn ($q) => $q->where('user_id', $user->id));
     expect((clone $cardQuery)->where('rarity', Rarity::Legendary)->count())->toBeGreaterThanOrEqual(1)
@@ -366,7 +371,7 @@ it('seeds a complete, login-ready demo dataset', function (): void {
         ->and($snapshot->supported_source_date)->not->toBeNull();
 
     // The 10K that backs that goal is itself flagged as a race, so the
-    // share card's `race` form (bib chassis, chip splits) is reachable on the
+    // share card's `race` form is reachable on the
     // demo account instead of unconditionally falling through to the other
     // four forms.
     $raceDetail = ActivityDetail::query()
@@ -443,7 +448,7 @@ it('applies the edge states after the seed when --with-edge-states is passed', f
         ->assertSuccessful();
 });
 
-it('seeds the pending, processing and failed states the audits cannot otherwise reach', function (): void {
+it('seeds the processing and failed states the audits cannot otherwise reach', function (): void {
     ensureBareDemoSeeded();
     app(DemoRunSeeder::class)->seedEdgeStates();
 
@@ -455,7 +460,7 @@ it('seeds the pending, processing and failed states the audits cannot otherwise 
         ->values()
         ->all();
 
-    expect($statuses)->toBe(['failed', 'pending', 'processing']);
+    expect($statuses)->toBe(['failed', 'processing']);
 
     // A failed row has to carry what the dead-letter UI reads, or the state
     // renders as merely empty rather than as failed.
@@ -647,5 +652,7 @@ it('leaves every analysis done and rule-based-served unless --with-edge-states i
     expect(Analysis::query()->where('served_by', ServedBy::Llm)->count())
         ->toBe(0, 'The demo seed never calls the LLM, so no demo row may claim it did.')
         ->and(Analysis::query()->where('served_by', ServedBy::RuleBased)->count())
-        ->toBeGreaterThan(0);
+        ->toBeGreaterThan(0)
+        ->and(Analysis::query()->where('served_by', ServedBy::RuleBased)->where(fn ($query) => $query->whereNull('rule_based_reason')->orWhere('rule_based_reason', '!=', AnalysisOrigin::Demo))->count())
+        ->toBe(0, 'Every demo fill says the demo is why the filler answered.');
 });

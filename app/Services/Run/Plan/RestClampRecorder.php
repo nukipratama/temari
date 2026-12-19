@@ -112,12 +112,13 @@ final readonly class RestClampRecorder
             $session->race_distance_m === null ? null : (float) $session->race_distance_m,
             (float) $baselineData['long_run_km'],
             $this->volumeMultiplierFor($user, $today, $baselineData['self_scaled']),
-            (float) $baselineData['long_run_cap_km'],
+            $baselineData['long_run_cap_km'],
             $paces,
             $ceiling,
             (float) $baselineData['long_run_progression_cap_km'],
             $context->readinessAssessment['reasons'],
             $prescription,
+            $baselineData['easy_floor_km'],
         );
 
         $adjustment = [

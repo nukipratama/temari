@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Profile from './Profile';
@@ -137,7 +138,7 @@ describe('Profile', () => {
         );
 
         expect(
-            screen.getByText('Time in zone · last 12 weeks'),
+            screen.getByText(labelText('Time in zone · last 12 weeks')),
         ).toBeInTheDocument();
         expect(screen.getByText(/Z2 · easy 60%/)).toBeInTheDocument();
     });

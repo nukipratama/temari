@@ -12,13 +12,13 @@ it('returns null when there is no variability figure', function (): void {
 it('labels each band', function (float $sec, string $expected): void {
     expect(PaceConsistency::label($sec))->toBe($expected);
 })->with([
-    'metronomic' => [3.0, 'sangat rata'],
-    'on the very-even edge' => [8.0, 'sangat rata'],
-    'controlled' => [12.0, 'cukup rata'],
-    'on the even edge' => [15.0, 'cukup rata'],
-    'swinging' => [18.0, 'agak naik-turun'],
-    'on the uneven edge' => [20.0, 'agak naik-turun'],
-    'ragged' => [45.0, 'naik-turun'],
+    'metronomic' => [3.0, 'very even'],
+    'on the very-even edge' => [8.0, 'very even'],
+    'controlled' => [12.0, 'even'],
+    'on the even edge' => [15.0, 'even'],
+    'swinging' => [18.0, 'a little uneven'],
+    'on the uneven edge' => [20.0, 'a little uneven'],
+    'ragged' => [45.0, 'uneven'],
 ]);
 
 it('only flags a swing wider than the uneven band', function (): void {
@@ -32,5 +32,5 @@ it('calls a run whose kilometre splits sit within half a minute even', function 
     $mean = array_sum($splitPaces) / count($splitPaces);
     $variance = array_sum(array_map(fn (float $p): float => ($p - $mean) ** 2, $splitPaces)) / count($splitPaces);
 
-    expect(PaceConsistency::label(round(sqrt($variance), 1)))->toBe('cukup rata');
+    expect(PaceConsistency::label(round(sqrt($variance), 1)))->toBe('even');
 });

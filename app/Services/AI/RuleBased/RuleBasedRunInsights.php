@@ -58,7 +58,7 @@ final class RuleBasedRunInsights
             return;
         }
 
-        $value = '+'.DecimalFormatter::decimal($decoupling).'%';
+        $value = ($decoupling > 0 ? '+' : '').DecimalFormatter::decimal($decoupling).'%';
         $text = match (true) {
             $decoupling > DecouplingBands::HIGH => self::decouplingHighText($detail),
             $decoupling > DecouplingBands::TIGHT => 'decoupling stayed within a normal range, HR tracked pace pretty well.',

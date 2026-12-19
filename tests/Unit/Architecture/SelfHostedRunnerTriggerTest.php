@@ -22,7 +22,7 @@ function outsiderCanTrigger(array $workflow): bool
     $on = $workflow['on'] ?? [];
     $events = match (true) {
         is_string($on) => [$on],
-        is_array($on) && array_is_list($on) => $on,
+        is_array($on) && array_is_list($on) => array_filter($on, is_string(...)),
         is_array($on) => array_keys($on),
         default => [],
     };

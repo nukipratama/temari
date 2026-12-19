@@ -18,6 +18,8 @@ code_refs:
 
 **Status:** Accepted (documented 2026-08-14)
 
+> **Fact update, 2026-12-14.** `card_flavor` has since been retired as well ([[the-card-has-no-narrated-flavor]]), so no unchained per-run kind is left for the argument below; the cutoff still routes ingest and gates the briefing's manual trigger.
+
 > **Fact update, 2026-09-04.** The decision and its reasoning stand unchanged. `pr_context` is
 > named below as one of the two unchained kinds a manual retry could re-bill past the cutoff, and
 > as an age-gate arm resolving through the PR row. That surface has since been cut entirely: it was

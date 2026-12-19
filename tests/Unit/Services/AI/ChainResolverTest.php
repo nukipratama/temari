@@ -178,7 +178,7 @@ it('never treats a run insight row as a chain head or a link to resume', functio
 it('never reports a head regenerate for an unchained type', function (): void {
     $user = User::factory()->create();
 
-    expect(chainResolver()->isHeadRegenerate($user, AnalysisType::CardFlavor, 1, null, chainDoneRow()))->toBeFalse()
+    expect(chainResolver()->isHeadRegenerate($user, AnalysisType::TrendRead, $user->id, 'arc', chainDoneRow()))->toBeFalse()
         ->and(chainResolver()->isHeadRegenerate($user, AnalysisType::BriefingMascotVoice, $user->id, '2026-06-17', chainDoneRow()))->toBeFalse();
 });
 
@@ -264,7 +264,7 @@ it('returns no per-activity link when every run of that type is Done', function 
 it('returns no link for an unchained type', function (): void {
     $user = User::factory()->create();
 
-    expect(chainResolver()->earliestUnfilledLink($user, AnalysisType::CardFlavor))->toBeNull();
+    expect(chainResolver()->earliestUnfilledLink($user, AnalysisType::TrendRead))->toBeNull();
 });
 
 it('still offers a dead-lettered weekly link to a manual resume, unlike the sweep', function (): void {

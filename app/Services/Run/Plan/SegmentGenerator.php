@@ -31,6 +31,9 @@ final class SegmentGenerator
 
     private const float SHORT_FRACTION_OF_LONG = 0.40;
 
+    /** The long run stays at least this many times the easy floor, so it remains the week's longest run. */
+    private const float LONG_RUN_FLOOR_RATIO = 1.25;
+
     /** @var array<string, float> session_type value => warmup minutes */
     private const array WARMUP_MINUTES = [
         'tempo' => 10.0,
@@ -87,30 +90,36 @@ final class SegmentGenerator
      * The WHOLE distance this session asks for, warmup included, before any redistribution scale.
      * Pace-independent, so {@see VolumeRedistributor} can sum a week without paces. A `Race` day asks
      * for the race distance, untouched by the volume multiplier. The ceilings bind here, on the
-     * prescription every session type derives `$effectiveLong` from.
+     * prescription: the long run from its own baseline, every other type from the one {@see LongRunCap} holds for it.
+     * A Tempo or Interval day is never shorter than {@see self::sessionKm()}, under the same 110% cap.
      *
-     * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
+     * @param  int  $easyDays  the week's Easy-day count, which shares the non-long easy volume evenly
+     * @param  float|LongRunCap  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
      * @param  ?float  $raceDistanceM  the active {@see \App\Models\RaceGoal}'s distance, required only on a `Race` day
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`
      * @param  ?FallOffTilt  $fallOffTilt  the row's persisted tilt, which lengthens only the Long day itself
-     * @param  array<string, int|float|string>|null  $raceContext  the row's persisted race context, which sizes a time trial day from the trial
+     * @param  ?IntensityPrescription  $prescription  the row's persisted prescription, whose own length a quality day has to hold and a time trial day is
+     * @param  ?float  $easyFloorKm  {@see TrainingBaseline}'s `easy_floor_km`
+     * @param  ?PlanPhase  $phase  the row's phase; without one a recovery or taper week's long run is not cut below the 110% cap
      */
     public static function coreKmFor(
         SessionType $sessionType,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM = null,
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
-        ?array $raceContext = null,
+        ?IntensityPrescription $prescription = null,
+        ?float $easyFloorKm = null,
+        ?PlanPhase $phase = null,
     ): float {
         if ($sessionType === SessionType::Rest) {
             return 0.0;
         }
 
-        $trialKm = TimeTrial::dayKm($sessionType, $raceContext);
+        $trialKm = TimeTrial::dayKm($sessionType, $prescription?->raceContext);
         if ($trialKm !== null) {
             return $trialKm;
         }
@@ -119,14 +128,71 @@ final class SegmentGenerator
             return round(($raceDistanceM ?? 0.0) / 1000.0, 1);
         }
 
-        $effectiveLong = min($longRunBaselineKm * $volumeMultiplier, $longRunCapKm);
+        $cap = LongRunCap::from($longRunCapKm);
+        $effectiveLong = $cap->shareBasisKm($longRunBaselineKm, $volumeMultiplier);
+        $sessionKm = self::sessionKm($sessionType, $phase, $prescription, $easyFloorKm);
 
         return round(min($longRunProgressionCapKm, match ($sessionType) {
-            SessionType::Long => min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $longRunCapKm),
-            SessionType::Tempo => $effectiveLong * self::MEDIUM_FRACTION_OF_LONG,
-            SessionType::Interval => $effectiveLong * self::SHORT_FRACTION_OF_LONG,
-            SessionType::Easy => $effectiveLong * ($isPrimaryEasy ? self::MEDIUM_FRACTION_OF_LONG : self::SHORT_FRACTION_OF_LONG),
+            SessionType::Long => max(
+                min($longRunBaselineKm * $volumeMultiplier * ($fallOffTilt?->longRunFactor() ?? 1.0), $cap->longKm, $longRunProgressionCapKm * PhaseSchedule::longRunCapShare($phase)),
+                self::floorKmFor(SessionType::Long, $easyFloorKm),
+            ),
+            SessionType::Tempo => max($effectiveLong * self::MEDIUM_FRACTION_OF_LONG, $sessionKm),
+            SessionType::Interval => max($effectiveLong * self::SHORT_FRACTION_OF_LONG, $sessionKm),
+            SessionType::Easy => max($effectiveLong * self::easyShareOfLong($easyDays), self::floorKmFor(SessionType::Easy, $easyFloorKm)),
         }), 1);
+    }
+
+    /** {@see TrainingBaseline}'s `easy_floor_km` as a distance to run: rounded up to the next tenth, and zero without one. */
+    public static function easyFloorKm(?float $easyFloorKm): float
+    {
+        return ceil(round(($easyFloorKm ?? 0.0) * 10, 6)) / 10;
+    }
+
+    /** The shortest an Easy or Long day gets, from {@see TrainingBaseline}'s `easy_floor_km`. Zero for any other day. */
+    public static function floorKmFor(SessionType $sessionType, ?float $easyFloorKm): float
+    {
+        return match ($sessionType) {
+            SessionType::Easy => self::easyFloorKm($easyFloorKm),
+            SessionType::Long => self::easyFloorKm($easyFloorKm) * self::LONG_RUN_FLOOR_RATIO,
+            default => 0.0,
+        };
+    }
+
+    /**
+     * The shortest day that holds a Tempo or Interval session whole: its warmup, hard work and
+     * recoveries. Zero for any other day, a time trial, an eased session, or an athlete with no known
+     * easy pace. Hard work with no pace of its own counts at the easy one.
+     */
+    public static function sessionKm(SessionType $sessionType, ?PlanPhase $phase, ?IntensityPrescription $prescription, ?float $easyFloorKm): float
+    {
+        if (!$prescription instanceof IntensityPrescription || !$phase instanceof PlanPhase || $easyFloorKm === null || $easyFloorKm <= 0.0
+            || ! in_array($sessionType, [SessionType::Tempo, SessionType::Interval], true)
+            || $prescription->isEasy() || TimeTrial::isTrial($prescription->raceContext)) {
+            return 0.0;
+        }
+
+        $easySecPerKm = (int) round(TrainingBaseline::EASY_FLOOR_MINUTES * 60 / $easyFloorKm);
+        $paced = $prescription->paceSecPerKm === null
+            ? new IntensityPrescription($prescription->hardMinutes, $prescription->paceBand, $easySecPerKm, $prescription->reason, $prescription->raceContext)
+            : $prescription;
+        [$segments, $usedKm] = self::sessionWork($sessionType, $phase, [PaceBand::Easy->value => $easySecPerKm], $paced);
+
+        return max(ceil(round($usedKm * 10, 6)) / 10, self::segmentSumKm($segments) ?? 0.0);
+    }
+
+    /** The long-run cap, raised to the long run's own floor where that is higher; only the progression cap bounds the floor. */
+    public static function longRunCeilingKm(float|LongRunCap $longRunCapKm, ?float $easyFloorKm): float
+    {
+        return max(LongRunCap::from($longRunCapKm)->longKm, self::floorKmFor(SessionType::Long, $easyFloorKm));
+    }
+
+    /** The one even share of the long run each of a week's `$easyDays` Easy days gets, so the week sums as the graded split did. */
+    private static function easyShareOfLong(int $easyDays): float
+    {
+        $days = max(1, $easyDays);
+
+        return (self::MEDIUM_FRACTION_OF_LONG + self::SHORT_FRACTION_OF_LONG * ($days - 1)) / $days;
     }
 
     /**
@@ -161,27 +227,29 @@ final class SegmentGenerator
      *
      * @param  ?float  $raceDistanceM  the active {@see \App\Models\RaceGoal}'s distance, or null in self-scaled mode
      * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces  seconds per kilometre; null when the athlete has no VDOT estimate yet
-     * @param  float  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
+     * @param  float|LongRunCap  $longRunCapKm  {@see TrainingBaseline}'s `long_run_cap_km`
      * @param  float  $volumeScale  from {@see VolumeRedistributor} — 1.0 outside a redistributed week
      * @param  ?int  $raceGoalTimeSec  the active race's `goal_time_sec`, which is what a `Race` day is run at
      * @param  float  $longRunProgressionCapKm  {@see TrainingBaseline}'s `long_run_progression_cap_km`
+     * @param  ?float  $easyFloorKm  {@see TrainingBaseline}'s `easy_floor_km`
      * @return list<SessionSegment>
      */
     public static function generate(
         SessionType $sessionType,
         PlanPhase $phase,
         ?float $raceDistanceM,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         float $volumeScale = 1.0,
         ?int $raceGoalTimeSec = null,
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
+        ?float $easyFloorKm = null,
     ): array {
-        $coreKm = self::coreKmFor($sessionType, $isPrimaryEasy, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt);
+        $coreKm = self::coreKmFor($sessionType, $easyDays, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt, easyFloorKm: $easyFloorKm, phase: $phase);
 
         // The race is the distance it is: a redistributed week may scale the
         // training around it, never the event itself. A Long day remains under
@@ -189,7 +257,7 @@ final class SegmentGenerator
         // them.
         $scaledCoreKm = $sessionType === SessionType::Race ? $coreKm : $coreKm * $volumeScale;
         if ($sessionType === SessionType::Long) {
-            $scaledCoreKm = min($scaledCoreKm, $longRunCapKm, $longRunProgressionCapKm);
+            $scaledCoreKm = min($scaledCoreKm, self::longRunCeilingKm($longRunCapKm, $easyFloorKm), $longRunProgressionCapKm);
         }
 
         return self::forCoreKm(
@@ -252,8 +320,7 @@ final class SegmentGenerator
         }
 
         return match (GoalPaceWork::shapeOf($sessionType, $prescription->raceContext)) {
-            SessionType::Tempo => self::prescribedTempoSegments($phase, $coreKm, $paces, $prescription),
-            SessionType::Interval => self::prescribedIntervalSegments($phase, $coreKm, $paces, $prescription),
+            SessionType::Tempo, SessionType::Interval => self::prescribedQualitySegments($sessionType, $phase, $coreKm, $paces, $prescription),
             SessionType::Long => self::prescribedLongSegments($coreKm, $paces, $prescription),
             default => self::easyBlock($coreKm, $paces),
         };
@@ -284,20 +351,6 @@ final class SegmentGenerator
             (int) round($goalTimeSec / $km),
             round($km, 1),
         )];
-    }
-
-    /**
-     * A single Easy-paced block sized at `$originalType`'s own core km, for {@see ReadinessClamp}'s
-     * `ModerateOk` downgrade (Tempo/Interval only; no warmup since it is one continuous effort).
-     *
-     * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
-     * @return list<SessionSegment>
-     */
-    public static function easyEquivalentOf(SessionType $originalType, float $longRunBaselineKm, float $volumeMultiplier, float $longRunCapKm, ?array $paces): array
-    {
-        $km = self::coreKmFor($originalType, isPrimaryEasy: false, longRunBaselineKm: $longRunBaselineKm, volumeMultiplier: $volumeMultiplier, longRunCapKm: $longRunCapKm);
-
-        return self::easyBlock($km, $paces);
     }
 
     /**
@@ -387,7 +440,38 @@ final class SegmentGenerator
     /** @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      *  @return list<SessionSegment>
      */
-    private static function prescribedTempoSegments(PlanPhase $phase, float $km, ?array $paces, IntensityPrescription $prescription): array
+    private static function prescribedQualitySegments(SessionType $sessionType, PlanPhase $phase, float $km, ?array $paces, IntensityPrescription $prescription): array
+    {
+        [$segments, $usedKm] = self::sessionWork($sessionType, $phase, $paces, $prescription);
+        if ($paces === null) {
+            return [...$segments, self::unmeasuredEasy()];
+        }
+
+        return ! is_finite($usedKm) || $usedKm > $km
+            ? self::easyBlock($km, $paces)
+            : self::withEasyRemainder($segments, $km, $paces);
+    }
+
+    /**
+     * A prescribed session's warmup, hard work and recoveries, and the km they take before rounding.
+     *
+     * @param  array<string, int>|null  $paces
+     * @return array{list<SessionSegment>, float}
+     */
+    private static function sessionWork(SessionType $sessionType, PlanPhase $phase, ?array $paces, IntensityPrescription $prescription): array
+    {
+        [$segments, $usedKm] = GoalPaceWork::shapeOf($sessionType, $prescription->raceContext) === SessionType::Interval
+            ? self::intervalWork($phase, $paces, $prescription)
+            : self::tempoWork($phase, $paces, $prescription);
+
+        return [$segments, round($usedKm, 6)];
+    }
+
+    /**
+     * @param  array<string, int>|null  $paces
+     * @return array{list<SessionSegment>, float}
+     */
+    private static function tempoWork(PlanPhase $phase, ?array $paces, IntensityPrescription $prescription): array
     {
         [$blocks, $recoveryMinutes] = self::TEMPO_BLOCK_TABLE[$phase->value] ?? self::TEMPO_BLOCK_TABLE['build'];
         $warmup = self::bookend(SegmentKey::Warmup, self::WARMUP_MINUTES['tempo'], $paces);
@@ -397,10 +481,6 @@ final class SegmentGenerator
         $closesAtGoal = GoalPaceWork::finalPaceOf($prescription->raceContext) !== null;
         $closingMinutes = $closesAtGoal ? array_map(GoalPaceWork::closingMinutes(...), $blockMinutes) : array_fill(0, $blocks, 0.0);
         $hardKm = self::kmForPrescription($prescription, array_sum($closingMinutes));
-        $usedKm = ($warmup->km ?? INF) + $hardKm + ($blocks - 1) * ($recovery->km ?? INF);
-        if ($paces !== null && (! is_finite($usedKm) || $usedKm > $km)) {
-            return self::easyBlock($km, $paces);
-        }
 
         $segments = [$warmup];
         foreach ($blockMinutes as $i => $minutes) {
@@ -413,15 +493,14 @@ final class SegmentGenerator
             }
         }
 
-        return $paces === null
-            ? [...$segments, self::unmeasuredEasy()]
-            : self::withEasyRemainder($segments, $km, $paces);
+        return [$segments, ($warmup->km ?? INF) + $hardKm + ($blocks - 1) * ($recovery->km ?? INF)];
     }
 
-    /** @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
-     *  @return list<SessionSegment>
+    /**
+     * @param  array<string, int>|null  $paces
+     * @return array{list<SessionSegment>, float}
      */
-    private static function prescribedIntervalSegments(PlanPhase $phase, float $km, ?array $paces, IntensityPrescription $prescription): array
+    private static function intervalWork(PlanPhase $phase, ?array $paces, IntensityPrescription $prescription): array
     {
         [$tableRepMinutes, $recoveryMinutes] = self::INTERVAL_REP_TABLE[$phase->value] ?? self::INTERVAL_REP_TABLE['build'];
         $repMinutes = GoalPaceWork::repMinutesOf($prescription->raceContext) ?? $tableRepMinutes;
@@ -435,10 +514,6 @@ final class SegmentGenerator
             default => GoalPaceWork::closingMinutes($repMinutes),
         };
         $hardKm = self::kmForPrescription($prescription, $closingMinutes);
-        $usedKm = ($warmup->km ?? INF) + $hardKm + ($reps - 1) * ($recovery->km ?? INF);
-        if ($paces !== null && (! is_finite($usedKm) || $usedKm > $km)) {
-            return self::easyBlock($km, $paces);
-        }
 
         $segments = [$warmup];
         for ($i = 0; $i < $reps; $i++) {
@@ -452,9 +527,7 @@ final class SegmentGenerator
             }
         }
 
-        return $paces === null
-            ? [...$segments, self::unmeasuredEasy()]
-            : self::withEasyRemainder($segments, $km, $paces);
+        return [$segments, ($warmup->km ?? INF) + $hardKm + ($reps - 1) * ($recovery->km ?? INF)];
     }
 
     /** @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
@@ -501,7 +574,7 @@ final class SegmentGenerator
 
         return [new SessionSegment(
             SegmentKey::Main,
-            round((int) ($prescription->raceContext['aim_time_sec'] ?? 0) / 60, 1),
+            isset($prescription->raceContext['aim_time_sec']) ? round((int) $prescription->raceContext['aim_time_sec'] / 60, 1) : null,
             self::zoneFor($pace),
             $pace,
             $prescription->paceSecPerKm,
@@ -578,7 +651,7 @@ final class SegmentGenerator
      * Distance a fixed-duration segment covers at its own pace — the inverse
      * of {@see self::minutesFor()}.
      *
-     * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
+     * @param  array<string, int>|null  $paces
      */
     private static function kmFor(float $minutes, PaceBand $pace, ?array $paces): ?float
     {
@@ -603,7 +676,7 @@ final class SegmentGenerator
         return $inRacePhase && $isMarathonDistance ? PaceBand::Marathon : PaceBand::Easy;
     }
 
-    /** @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces */
+    /** @param  array<string, int>|null  $paces */
     private static function bookend(SegmentKey $key, float $minutes, ?array $paces): SessionSegment
     {
         $km = self::kmFor($minutes, PaceBand::Easy, $paces);
@@ -625,7 +698,7 @@ final class SegmentGenerator
         return $secPerKm === null ? null : round($km * $secPerKm / 60, 1);
     }
 
-    /** @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces */
+    /** @param  array<string, int>|null  $paces */
     private static function secPerKm(PaceBand $pace, ?array $paces): ?int
     {
         return $paces[$pace->value] ?? null;

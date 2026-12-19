@@ -1,16 +1,13 @@
+import { router } from '@inertiajs/react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EditablePlanDay } from '@/lib/plan';
 
+import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { defined } from '@/test/defined';
 
-import DayDetail, {
-    DayHeadline,
-    DROPPED_WHY,
-    HARD_DAY_WHY,
-    hasDayDetail,
-} from './DayDetail';
+import DayDetail, { DayHeadline, DROPPED_WHY, hasDayDetail } from './DayDetail';
 
 /** Move and skip sit behind the day panel's "more actions" overflow. */
 function openMoreActions() {
@@ -46,8 +43,8 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -55,13 +52,14 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -125,6 +123,16 @@ function renderRow(overrides: Partial<Parameters<typeof DayDetail>[0]> = {}) {
     return props;
 }
 
+const HARD_DAY_WHY =
+    'this week already has two hard days, so this one is easy.';
+
+const FAST_FINISH_DROPPED = {
+    label: 'finish',
+    from: '15 min',
+    to: 'easy',
+    why: "60 of this week's 60 hard min are spent or booked. the 15-min fast finish doesn't fit.",
+};
+
 const headline = () => screen.getByTestId('headline');
 
 describe('DayHeadline and DayDetail', () => {
@@ -132,13 +140,7 @@ describe('DayHeadline and DayDetail', () => {
         renderRow({
             day: day({
                 session_type: 'long',
-                prescription_reason:
-                    'no fast finish because the weekly hard-minute budget is spent',
-                prescription_budget: {
-                    cap_minutes: 60,
-                    left_minutes: 0,
-                    needed_minutes: 15,
-                },
+                budget_change: FAST_FINISH_DROPPED,
                 override: {
                     kind: 'budget_drop',
                     state: 'offered',
@@ -169,8 +171,8 @@ describe('DayHeadline and DayDetail', () => {
                         pace_sec_per_km: 400,
                     },
                 ],
-                prescription_reason:
-                    'no fast finish because the week already has two hard days',
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: {
                     kind: 'hard_day_drop',
                     state: 'offered',
@@ -180,11 +182,8 @@ describe('DayHeadline and DayDetail', () => {
             }),
         });
 
-        expect(
-            screen.getByText(
-                'no fast finish. the week already has its hard days.',
-            ),
-        ).toBeInTheDocument();
+        expect(screen.getByText(HARD_DAY_WHY)).toBeInTheDocument();
+        expect(screen.queryByText('The point')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', {
                 name: 'bring it back · a third hard day this week',
@@ -196,13 +195,7 @@ describe('DayHeadline and DayDetail', () => {
         renderRow({
             day: day({
                 session_type: 'long',
-                prescription_reason:
-                    'no fast finish because the weekly hard-minute budget is spent',
-                prescription_budget: {
-                    cap_minutes: 60,
-                    left_minutes: 0,
-                    needed_minutes: 15,
-                },
+                budget_change: FAST_FINISH_DROPPED,
             }),
         });
 
@@ -324,6 +317,81 @@ describe('DayHeadline and DayDetail', () => {
                 'warm up first like you would before a race, then record the trial as its own run if you can.',
             ),
         ).toBeInTheDocument();
+    });
+
+    it("shows race day's splits to read, with no slider", () => {
+        renderRow({
+            day: day({
+                session_type: 'race',
+                distance_km: 10,
+                pacing: { position: -1, splits: TEN_K_PACING['-1'] ?? [] },
+            }),
+        });
+
+        expect(screen.getByText('Pacing')).toBeInTheDocument();
+        expect(screen.getByText('−0.5%')).toBeInTheDocument();
+        expect(screen.getByText('30:35 / 30:25')).toBeInTheDocument();
+        expect(
+            within(
+                screen.getByRole('list', { name: 'target pace per km' }),
+            ).getAllByRole('listitem'),
+        ).toHaveLength(10);
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    });
+
+    it('sets a time trial still to run with the slider, saving to the trial', () => {
+        vi.mocked(router.patch).mockReset();
+        renderRow({
+            day: day({
+                id: 9,
+                time_trial: { distance_m: 10_000, aim_time_sec: 3_660 },
+                pacing: {
+                    position: -1,
+                    splits: TEN_K_PACING['-1'] ?? [],
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                },
+            }),
+        });
+
+        const slider = screen.getByRole('slider', { name: 'pacing' });
+        fireEvent.change(slider, { target: { value: '2' } });
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/plan/sessions/9/pacing',
+            { position: 2 },
+            expect.objectContaining({ only: ['weeks', 'flash'] }),
+        );
+    });
+
+    it('shows a trial that has passed or been run as splits to read', () => {
+        renderRow({
+            day: day({
+                time_trial: { distance_m: 10_000, aim_time_sec: 3_660 },
+                pacing: {
+                    position: 3,
+                    splits: TEN_K_PACING['3'] ?? [],
+                    editable: false,
+                    by_position: TEN_K_PACING,
+                },
+            }),
+        });
+
+        expect(screen.getByText('+1.5%')).toBeInTheDocument();
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    });
+
+    it('has detail to show for a pacing day and nothing else', () => {
+        const bare = day({ session_type: 'race', segments: [] });
+
+        expect(hasDayDetail(bare)).toBe(false);
+        expect(
+            hasDayDetail({
+                ...bare,
+                pacing: { position: -1, splits: TEN_K_PACING['-1'] ?? [] },
+            }),
+        ).toBe(true);
     });
 
     it('names goal-pace work in its headline, at the goal pace, with the race it rehearses', () => {
@@ -655,12 +723,11 @@ describe('DayHeadline and DayDetail', () => {
             day: day({
                 purpose:
                     'comfortably hard. teaches you to hold a pace without tipping over.',
-                prescription_reason:
-                    'progressed after the latest comparable session was hit',
+                prescription_why: 'a step up. you hit the last one.',
             }),
         });
 
-        expect(screen.getByText('the point')).toBeInTheDocument();
+        expect(screen.getByText('The point')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'comfortably hard. teaches you to hold a pace without tipping over.',
@@ -671,39 +738,10 @@ describe('DayHeadline and DayDetail', () => {
         ).toBeInTheDocument();
     });
 
-    it('never shows an engine placeholder as a reason', () => {
-        renderRow({
-            day: day({
-                purpose:
-                    'time on feet. builds the engine the race runs on. chatty effort the whole way.',
-                session_type: 'long',
-                segments: [
-                    {
-                        key: 'main',
-                        minutes: 78,
-                        zone: 'Z2',
-                        pace_label: 'easy',
-                        km: 10.4,
-                        pace_sec_per_km: 450,
-                    },
-                ],
-                prescription_reason: 'easy volume',
-            }),
-        });
-
-        expect(screen.queryByText('easy volume')).not.toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'time on feet. builds the engine the race runs on. chatty effort the whole way.',
-            ),
-        ).toBeInTheDocument();
-    });
-
     it('ends the point with why the fall-off tilted the session', () => {
         renderRow({
             day: day({
-                prescription_reason:
-                    'progressed after the latest comparable session was hit',
+                prescription_why: 'a step up. you hit the last one.',
                 fall_off_tilt: 'endurance',
             }),
         });
@@ -738,8 +776,7 @@ describe('DayHeadline and DayDetail', () => {
                         pace_sec_per_km: 400,
                     },
                 ],
-                prescription_reason:
-                    'easy to preserve recovery between hard days',
+                prescription_why: 'kept easy. too close to another hard day.',
             }),
         });
 
@@ -1588,6 +1625,21 @@ describe('DayDetail override', () => {
         expect(screen.getByText('time trial')).toHaveClass('line-through');
     });
 
+    it('names a dropped baseline trial as a baseline trial', () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                dropped_from: {
+                    session_type: 'interval',
+                    time_trial: true,
+                    baseline: true,
+                },
+            }),
+        });
+
+        expect(screen.getByText('baseline trial')).toHaveClass('line-through');
+    });
+
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {
         renderRow({
             day: day({
@@ -1617,7 +1669,8 @@ describe('DayDetail override', () => {
     it('shows a day the hard-day count made easy as hard → easy, with its one-line why', () => {
         renderRow({
             day: day({
-                hard_day_dropped: true,
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: {
                     kind: 'hard_day_drop',
                     state: 'locked',
@@ -1636,7 +1689,8 @@ describe('DayDetail override', () => {
             day: day({
                 date: '2026-06-15',
                 status: 'done',
-                hard_day_dropped: true,
+                prescription_why: HARD_DAY_WHY,
+                hard_day_why: HARD_DAY_WHY,
                 override: null,
             }),
         });

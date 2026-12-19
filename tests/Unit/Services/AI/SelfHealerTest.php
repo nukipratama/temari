@@ -10,12 +10,12 @@ use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\StravaConnection;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisRowState;
 use App\Services\AI\AnalysisService;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BackfillAgeGate;
@@ -82,14 +82,14 @@ function captureResumeRequests(array &$captured): AnalysisService
             $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'delaySeconds' => $delaySeconds, 'invalidate' => $invalidate, 'ruleBased' => false];
         });
     $service->shouldReceive('requestRuleBased')
-        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, ?string $discriminator = null) use (&$captured): Analysis {
-            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['invalidate' => null, 'ruleBased' => true];
+        ->andReturnUsing(function (string $subjectOrType, int $subjectId, AnalysisType $type, AnalysisOrigin $reason, ?string $discriminator = null) use (&$captured): Analysis {
+            $captured[] = ['subjectOrType' => $subjectOrType, 'subjectId' => $subjectId, 'type' => $type, 'discriminator' => $discriminator] + ['invalidate' => null, 'ruleBased' => true, 'reason' => $reason];
 
             return new Analysis();
         });
     $service->shouldReceive('requestActivityGroupRuleBased')
-        ->andReturnUsing(function (Activity $activity) use (&$captured): void {
-            $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'invalidate' => null, 'ruleBased' => true];
+        ->andReturnUsing(function (Activity $activity, AnalysisOrigin $reason) use (&$captured): void {
+            $captured[] = ['subjectOrType' => Activity::class, 'subjectId' => $activity->id, 'type' => AnalysisType::PostRunSpeech, 'discriminator' => null, 'invalidate' => null, 'ruleBased' => true, 'reason' => $reason];
         });
 
     return $service;
@@ -185,7 +185,8 @@ it('fills a stalled weekly link older than the backfill depth cap rule-based ins
 
     expect($captured)->toHaveCount(1)
         ->and($captured[0]['subjectId'])->toBe($tooOld->id)
-        ->and($captured[0]['ruleBased'])->toBeTrue();
+        ->and($captured[0]['ruleBased'])->toBeTrue()
+        ->and($captured[0]['reason'])->toBe(AnalysisOrigin::History);
 });
 
 /** A just-connected athlete whose week past the backfill depth cap still holds a summary-only run. */
@@ -481,51 +482,6 @@ it('resumes or fills a stalled run through its speech alone, minting no run insi
     'a run past the depth cap is filled rule-based' => ['2025-01-01 06:00:00', false],
 ]);
 
-it('re-kicks the earliest stalled CardFlavor per user with invalidate:false', function (): void {
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->create();
-    $card = RunCard::factory()->for($activity)->create();
-    Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    $captured = [];
-
-    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(1);
-
-    expect($captured)->toHaveCount(1)
-        ->and($captured[0]['subjectOrType'])->toBe(RunCard::class)
-        ->and($captured[0]['subjectId'])->toBe($card->id)
-        ->and($captured[0]['type'])->toBe(AnalysisType::CardFlavor)
-        ->and($captured[0]['invalidate'])->toBeFalse();
-});
-
-it('batches multiple stalled CardFlavor rows per user, capped at the drain batch', function (): void {
-    $user = User::factory()->create();
-    // 12 stalled cards; the non-cascading drain batch is 10.
-    for ($i = 0; $i < 12; $i++) {
-        $activity = Activity::factory()->for($user)->create();
-        $card = RunCard::factory()->for($activity)->create();
-        Analysis::factory()->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $card->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }
-
-    $captured = [];
-
-    expect(selfHealer(captureResumeRequests($captured))->run())->toBe(10);
-
-    expect($captured)->toHaveCount(10)
-        ->and(collect($captured)->pluck('type')->unique()->all())->toBe([AnalysisType::CardFlavor])
-        ->and(array_column($captured, 'delaySeconds'))->toEqualCanonicalizing(range(0, 45, 5));
-});
-
 it('leaves Done links alone (nothing stalled to resume)', function (): void {
     $user = User::factory()->create();
     $snap = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-03', 'runs' => 3]);
@@ -713,37 +669,10 @@ it('re-kicks the earliest stalled single-row block per user with invalidate:fals
 })->with([
     'BriefingMascotVoice' => [fn (User $user): array => [AnalysisType::BRIEFING_SUBJECT_TYPE, $user->id, AnalysisType::BriefingMascotVoice, '2026-05-18']],
     'ProfileVoice' => [fn (User $user): array => [AnalysisType::PROFILE_VOICE_SUBJECT_TYPE, $user->id, AnalysisType::ProfileVoice, '2026-W21']],
-    'PlanClampVoice' => [fn (User $user): array => [AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE, $user->id, AnalysisType::PlanClampVoice, '2026-06-17']],
 ])->with([
     'Pending' => [AnalysisStatus::Pending, 0],
     'Failed under budget' => [AnalysisStatus::Failed, 1],
 ]);
-
-it('resumes only today\'s plan clamp voice, never an earlier day\'s', function (): void {
-    $user = User::factory()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-06-16',
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
-});
-
-it('skips a demo user for the plan clamp voice so the resume net never auto-bills it', function (): void {
-    $demo = User::factory()->demo()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $demo->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => '2026-06-17',
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
-});
 
 it('spaces successive single-row-type resumes across users within one sweep', function (): void {
     $userA = User::factory()->create();
@@ -787,15 +716,6 @@ it('never resumes a stalled block of an athlete away from the app', function (Cl
     'per-activity group' => [function (User $user): void {
         pendingActivityChainLink($user, '2026-06-15 06:00:00');
     }],
-    'card flavor' => [function (User $user): void {
-        $card = RunCard::factory()->for(Activity::factory()->for($user))->create();
-        Analysis::factory()->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $card->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }],
     'weekly recap' => [function (User $user): void {
         $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-06-14', 'runs' => 3]);
         Analysis::factory()->create([
@@ -821,15 +741,6 @@ it('never resumes a stalled block of an athlete away from the app', function (Cl
             'subject_id' => $user->id,
             'analysis_type' => AnalysisType::ProfileVoice,
             'discriminator' => '2026-W24',
-            'status' => AnalysisStatus::Pending,
-        ]);
-    }],
-    'plan clamp voice' => [function (User $user): void {
-        Analysis::factory()->create([
-            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            'subject_id' => $user->id,
-            'analysis_type' => AnalysisType::PlanClampVoice,
-            'discriminator' => '2026-06-17',
             'status' => AnalysisStatus::Pending,
         ]);
     }],
@@ -954,21 +865,6 @@ it('releases the held per-activity group once the grace window after connecting 
     selfHealer(captureResumeRequests($captured))->run();
 
     expect(array_column($captured, 'subjectId'))->toContain($link->id);
-});
-
-it('holds a stalled card flavor while older history within past-you reach still hydrates', function (): void {
-    $user = athleteMidBackfill('2025-11-26 06:00:00');
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::parse('2026-06-15 06:00:00')]);
-    $card = RunCard::factory()->for($activity)->create();
-    Analysis::factory()->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'status' => AnalysisStatus::Pending,
-    ]);
-
-    expect(selfHealer(nonDispatchingResumeService())->run())->toBe(0);
 });
 
 it('resumes a stalled daily-briefing row even while a run within past-you reach still awaits hydration', function (): void {

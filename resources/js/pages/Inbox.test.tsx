@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { InboxItem } from '@/types/inertia';
 
+import { labelText } from '@/test/labelText';
 import { setMockDeferred, setMockPage } from '@/test/setup';
 
 import Inbox from './Inbox';
@@ -126,7 +127,9 @@ describe('Inbox', () => {
 
         renderInbox([item()]);
 
-        expect(screen.getByText('Inbox · 7 unread')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Inbox · 7 unread')),
+        ).toBeInTheDocument();
     });
 
     it('flattens the eyebrow when nothing is unread', () => {
@@ -245,7 +248,7 @@ describe('Inbox', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('groups rows into Today / This Week / Earlier sections by the shared server date', () => {
+    it('groups rows into Today / This week / Earlier sections by the shared server date', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 7, 20, 1, 30));
         setMockPage({ unreadNotifications: 1, today: '2026-08-19' }, '/inbox');
@@ -269,7 +272,7 @@ describe('Inbox', () => {
         ]);
 
         expect(screen.getByText('Today')).toBeInTheDocument();
-        expect(screen.getByText('This Week')).toBeInTheDocument();
+        expect(screen.getByText('This week')).toBeInTheDocument();
         expect(screen.getByText('Earlier')).toBeInTheDocument();
 
         vi.useRealTimers();

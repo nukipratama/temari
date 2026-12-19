@@ -86,12 +86,35 @@ it('finds each block as its own stretch in the stream, in the order they were ru
         ->and((int) round($blocks[1]['seconds'] / $blocks[1]['km']))->toBe(350);
 });
 
+it('says where each stretch found in the stream began, in seconds and metres', function (): void {
+    $stream = paceStream([[600, 430], [600, 330], [120, 700], [600, 350], [900, 430]]);
+
+    $blocks = nonNull(WorkBlocks::fromStream($stream, [600, 600]));
+
+    expect($blocks[0]['start_sec'])->toBe(600.0)
+        ->and(round($blocks[0]['start_m']))->toBe(round(600 * 1000 / 430))
+        ->and($blocks[1]['start_sec'])->toBe(1320.0)
+        ->and(round($blocks[1]['start_m']))->toBe(round(600 * 1000 / 430 + 600 * 1000 / 330 + 120 * 1000 / 700));
+});
+
 it('measures a block at its exact length, not a shorter window', function (): void {
     $stream = paceStream([[600, 430], [300, 320], [600, 360], [600, 430]]);
 
     $blocks = nonNull(WorkBlocks::fromStream($stream, [900]));
 
     expect((int) round($blocks[0]['seconds'] / $blocks[0]['km']))->toBe(346);
+});
+
+it('credits a stretch only the distance the watch recorded across a pause', function (): void {
+    // 5 min at 5:30/km, a 300 s pause the watch records no samples for, then 10 min easy at 7:10/km.
+    // velocity_smooth still reads 5:30/km on the sample before the pause.
+    $time = [...range(0, 299), ...range(600, 1200)];
+    $velocity = array_map(fn (int $t): float => $t < 600 ? 1000 / 330 : 1000 / 430, $time);
+    $distance = array_map(fn (int $t): float => $t < 600 ? $t * 1000 / 330 : 299 * 1000 / 330 + ($t - 600) * 1000 / 430, $time);
+
+    $blocks = nonNull(WorkBlocks::fromStream(['time' => ['data' => $time], 'velocity_smooth' => ['data' => $velocity], 'distance' => ['data' => $distance]], [600]));
+
+    expect((int) round($blocks[0]['seconds'] / $blocks[0]['km']))->toBe(430);
 });
 
 it('finds nothing when the recording cannot hold every block', function (): void {

@@ -13,10 +13,12 @@ use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Ingest\DetailHydrator;
 use App\Services\Run\Metrics\PrBibResolver;
 use App\Services\Run\Metrics\RunHardMinutes;
 use App\Services\Run\Metrics\RunEffort;
+use App\Services\Run\Plan\PacingReview;
 use App\Services\Run\Story\Card\CardFacts;
 use App\Services\Run\Story\CardPresenter;
 use App\Services\Run\Story\PastYouDuelBuilder;
@@ -138,7 +140,7 @@ class RunController extends Controller
             // promising "it fills itself in" is never shown to a run nothing is
             // coming for (demo data, a revoked connection, an already-detailed row).
             'awaitingDetail' => $awaitingDetail,
-            'card' => fn (): ?array => $this->cardPayload($cards, $activity->runCard, $user),
+            'card' => fn (): ?array => $this->cardPayload($cards, $activity->runCard, $user, $loadAnalyses()->get(AnalysisType::PostRunSpeech->value)?->narration()),
             'storyLine' => fn (): ?StoryLine => StoryLine::query()
                 ->where('activity_id', $activity->id)
                 ->where('kind', StoryLine::KIND_POST_RUN)
@@ -173,6 +175,7 @@ class RunController extends Controller
             },
             'prBib' => fn (): ?array => $prBib->resolve($activity, $detail),
             'hardMinutes' => fn (): ?array => $hardMinutes->for($user, $detail),
+            'pacingReview' => fn (): ?array => PacingReview::for($user, $detail),
         ]);
     }
 
@@ -206,7 +209,7 @@ class RunController extends Controller
     /**
      * @return array<string, mixed>|null
      */
-    private function cardPayload(CardPresenter $cards, ?RunCard $card, User $user): ?array
+    private function cardPayload(CardPresenter $cards, ?RunCard $card, User $user, ?NarrationContent $speech): ?array
     {
         if (!$card instanceof RunCard) {
             return null;
@@ -214,8 +217,7 @@ class RunController extends Controller
 
         return [
             ...$cards->base($card),
-            'flavor_analysis' => $cards->flavorAnalysis($card),
-            'facts' => CardFacts::from($card)->toArray(),
+            'facts' => CardFacts::from($card, $speech?->shareLine())->toArray(),
             'edition' => $cards->edition($card, $user->id),
             'public_share_url' => route('activities.show', ['activity' => $card->activity_id]),
         ];

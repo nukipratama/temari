@@ -11,7 +11,7 @@ import FitnessPanel, {
 } from './panels/FitnessPanel';
 
 const CTL_MEANING =
-    "long-term load builds slowly from six weeks of running. it counts running only, so it tracks how much you've run, not fitness.";
+    'builds over six weeks of running. counts running only, not fitness.';
 const DAYS_AGO = 30;
 const CLIMB_THRESHOLD = 2;
 
@@ -47,7 +47,7 @@ export default function MonthComparison({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                long-term load
+                Long-term load
             </Eyebrow>
             <p className="mt-1 text-xs text-text-3">{CTL_MEANING}</p>
             <div className="mt-3">

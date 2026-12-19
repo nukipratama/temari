@@ -9,13 +9,22 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PastRace, RaceDetails } from '@/types/inertia';
+import type {
+    LaterRace,
+    LongestRunShortfall,
+    PastRace,
+    RaceDetails,
+} from '@/types/inertia';
 
+import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 import { RaceBodySkeleton } from '@/components/race/RaceSkeleton';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Race from './Race';
+
+preloadIslands(nudgeDialog, () => import('@/components/race/RaceGoalForm'));
 
 const RACE: RaceDetails = {
     id: 1,
@@ -38,7 +47,28 @@ const RACE: RaceDetails = {
     },
     support: { mode: 'road', dedicated_preparation: true, limitation: null },
     history: [],
+    target_kept: false,
+    date_kept: false,
+    race_week: false,
 };
+
+const UNSUPPORTED_RACE: RaceDetails = {
+    ...RACE,
+    ambition: {
+        ...RACE.ambition,
+        state: 'unsupported',
+        supported_time_sec: 3_300,
+        supported_pace_sec_per_km: 330,
+        prescribed_time_sec: 3_300,
+        gap_pct: 9.1,
+        stepping_stone_time_sec: 3_201,
+        stepping_stone_pace_sec_per_km: 320,
+    },
+};
+
+const SHORT_LONG_RUN: LongestRunShortfall = { km: 7.7, tapering: false };
+
+const LATER_RACE: LaterRace = { race_date: '2027-01-10', long_run_km: 10 };
 
 const PAST_RACE: PastRace = {
     id: 9,
@@ -136,30 +166,14 @@ describe('Race', () => {
 
     it('sets the stepping stone under the duel for an unsupported goal, and leaves the target as stated', () => {
         const { container } = render(
-            <Race
-                has_race
-                race={{
-                    ...RACE,
-                    ambition: {
-                        ...RACE.ambition,
-                        state: 'unsupported',
-                        supported_time_sec: 3_300,
-                        supported_pace_sec_per_km: 330,
-                        prescribed_time_sec: 3_300,
-                        gap_pct: 9.1,
-                        stepping_stone_time_sec: 3_201,
-                        stepping_stone_pace_sec_per_km: 320,
-                    },
-                }}
-                projection={PROJECTION}
-            />,
+            <Race has_race race={UNSUPPORTED_RACE} projection={PROJECTION} />,
         );
 
         const text = container.textContent ?? '';
         const order = [
             'your target',
             'Jakarta 10K',
-            'the edge of on track',
+            'training uses paces you can hold',
             'edit race',
         ];
         const positions = order.map((h) => text.indexOf(h));
@@ -168,6 +182,194 @@ describe('Race', () => {
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
         expect(screen.getByText('53:21')).toBeInTheDocument();
         expect(screen.getByText('50:00')).toBeInTheDocument();
+    });
+
+    it('opens the race form filled in with the stepping stone, and replans through it', async () => {
+        render(
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                longest_run={null}
+                later_race={null}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'aim for 53:21' }));
+        expect(router.post).not.toHaveBeenCalled();
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'update race' }),
+        );
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'save and replan' }),
+        );
+
+        expect(vi.mocked(router.post).mock.calls.at(-1)?.slice(0, 2)).toEqual([
+            '/race',
+            {
+                race_date: RACE.race_date,
+                distance_m: 10_000,
+                goal_time_sec: 3_201,
+                name: 'Jakarta 10K',
+                intent: 'update',
+            },
+        ]);
+    });
+
+    it('opens the race form on the day the longest run reaches the race', async () => {
+        render(
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                longest_run={SHORT_LONG_RUN}
+                later_race={LATER_RACE}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('button', { name: 'pick a later race' }),
+        ).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'race on jan 10' }));
+        expect(await screen.findByLabelText('Race day')).toHaveValue(
+            '2027-01-10',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'aim for 53:21' }));
+        expect(await screen.findByLabelText('Race day')).toHaveValue(
+            RACE.race_date,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'edit race' }));
+        fireEvent.click(screen.getByRole('button', { name: 'edit race' }));
+        expect(await screen.findByLabelText('Hours')).toHaveValue(0);
+        expect(screen.getByLabelText('Minutes')).toHaveValue(50);
+    });
+
+    it('asks for a race day when no date can be offered', async () => {
+        render(
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                longest_run={null}
+                later_race={null}
+            />,
+        );
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'pick a later race' }),
+        );
+
+        const raceDay = await screen.findByLabelText('Race day');
+        expect(raceDay).toHaveValue(RACE.race_date);
+        expect(raceDay).toHaveFocus();
+    });
+
+    it.each([
+        ['while one is looked for', false, SHORT_LONG_RUN, undefined],
+        ['once the athlete keeps the date', true, SHORT_LONG_RUN, null],
+        [
+            'for a kept date once the longest run gets far enough',
+            true,
+            null,
+            null,
+        ],
+    ])('offers no later race %s', (_, dateKept, longestRun, laterRace) => {
+        render(
+            <Race
+                has_race
+                race={{ ...UNSUPPORTED_RACE, date_kept: dateKept }}
+                projection={PROJECTION}
+                longest_run={longestRun}
+                later_race={laterRace}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('button', { name: 'pick a later race' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'aim for 53:21' }),
+        ).toBeInTheDocument();
+    });
+
+    it('remembers that the athlete keeps the target or the date', () => {
+        render(
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                longest_run={SHORT_LONG_RUN}
+                later_race={LATER_RACE}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'keep 50:00' }));
+        expect(router.post).toHaveBeenLastCalledWith(
+            '/race/1/kept',
+            { kept: 'target' },
+            { preserveScroll: true, only: ['race'] },
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'keep dec 6' }));
+        expect(router.post).toHaveBeenLastCalledWith(
+            '/race/1/kept',
+            { kept: 'date' },
+            { preserveScroll: true, only: ['race', 'later_race'] },
+        );
+    });
+
+    it('shows neither message for a goal on track that the plan gets far enough for', () => {
+        render(
+            <Race
+                has_race
+                race={RACE}
+                projection={PROJECTION}
+                longest_run={null}
+                later_race={null}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('region', {
+                name: /stepping stone|longest run/,
+            }),
+        ).not.toBeInTheDocument();
+    });
+
+    it('sets the pacing under the goal, above the race edits', () => {
+        const { container } = render(
+            <Race
+                has_race
+                race={RACE}
+                projection={PROJECTION}
+                pacing={{
+                    position: -1,
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                }}
+            />,
+        );
+
+        const text = container.textContent ?? '';
+        const positions = ['your target', 'Pacing', 'edit race'].map((h) =>
+            text.indexOf(h),
+        );
+
+        expect(positions.every((p) => p >= 0)).toBe(true);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
+        expect(screen.getByRole('slider', { name: 'pacing' })).toHaveValue(
+            '-1',
+        );
+    });
+
+    it('draws no pacing card before the pacing arrives', () => {
+        render(<Race has_race race={RACE} projection={PROJECTION} />);
+
+        expect(
+            screen.queryByRole('region', { name: 'pacing' }),
+        ).not.toBeInTheDocument();
     });
 
     it('shows no stepping stone for a goal that is not unsupported', () => {
@@ -185,7 +387,7 @@ describe('Race', () => {
             screen.getByText(/set a race and temari compares your target/),
         ).toBeInTheDocument();
         expect(screen.queryByText('your target')).not.toBeInTheDocument();
-        expect(screen.queryByText('set your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Set your race')).not.toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: /clear race/i }),
         ).not.toBeInTheDocument();
@@ -200,20 +402,20 @@ describe('Race', () => {
 
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(toggle).toHaveAttribute('aria-controls', 'race-goal-form');
-        expect(await screen.findByText('set your race')).toBeInTheDocument();
+        expect(await screen.findByText('Set your race')).toBeInTheDocument();
     });
 
     it('keeps the goal form collapsed until "edit race" opens it', async () => {
         render(<Race has_race race={RACE} projection={PROJECTION} />);
 
-        expect(screen.queryByText('edit your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Edit your race')).not.toBeInTheDocument();
         const toggle = screen.getByRole('button', { name: 'edit race' });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
         fireEvent.click(toggle);
 
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(await screen.findByText('edit your race')).toBeInTheDocument();
+        expect(await screen.findByText('Edit your race')).toBeInTheDocument();
     });
 
     it('collapses the form again after a successful save', async () => {
@@ -229,7 +431,7 @@ describe('Race', () => {
                 ?.onSuccess?.({} as never);
         });
 
-        expect(screen.queryByText('edit your race')).not.toBeInTheDocument();
+        expect(screen.queryByText('Edit your race')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'edit race' }),
         ).toHaveAttribute('aria-expanded', 'false');
@@ -421,7 +623,7 @@ describe('Race', () => {
     });
 
     it('paints the heading and the race skeleton while the race is deferred', () => {
-        setMockDeferred(['race', 'projection', 'past_races']);
+        setMockDeferred(['race', 'projection', 'pacing', 'past_races']);
         const { container } = render(<Race has_race />);
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -438,7 +640,7 @@ describe('Race', () => {
     });
 
     it('shows the no-race state at once, without waiting for the deferred props', () => {
-        setMockDeferred(['race', 'projection', 'past_races']);
+        setMockDeferred(['race', 'projection', 'pacing', 'past_races']);
         render(<Race has_race={false} />);
 
         expect(screen.getByText('set a race')).toBeInTheDocument();

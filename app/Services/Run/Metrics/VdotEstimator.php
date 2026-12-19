@@ -414,7 +414,7 @@ class VdotEstimator
 
         $vdot = $bestTime === null ? null : $this->vdotFromTimeAndDistance($bestTime, $distance);
 
-        return $vdot === null || $best === null ? null : ['vdot' => round($vdot, 1), 'run' => $best];
+        return $vdot === null ? null : ['vdot' => round($vdot, 1), 'run' => $best];
     }
 
     /**
@@ -673,7 +673,7 @@ class VdotEstimator
             }
         }
 
-        if ($bestVdot === null || $best === null) {
+        if ($bestVdot === null) {
             return null;
         }
 

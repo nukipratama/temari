@@ -4,7 +4,6 @@ import type { ShareCardTarget } from '@/components/card/ShareCardModal';
 import type { CardFactsPayload } from '@/lib/card/types';
 import type {
     ActivityDetail,
-    AnalysisPayload,
     CardEdition,
     Mood,
     RunCard,
@@ -19,11 +18,10 @@ import {
     cardPropsFromDetail,
 } from '@/lib/runcard';
 
-/** The run's RunCard, enriched with the flavor/edition/share fields this page's
+/** The run's RunCard, enriched with the facts/edition/share fields this page's
  *  card section needs (see RunController::cardPayload). */
 export type RunCardDetail = Omit<RunCard, 'activity' | 'edition'> & {
     edition: CardEdition | null;
-    flavor_analysis: AnalysisPayload;
     facts: CardFactsPayload;
     public_share_url: string;
 };
@@ -70,7 +68,7 @@ export function useRunShow({
                       name: card.special_move,
                       facts: card.facts,
                       shareUrl: card.public_share_url,
-                      quote: card.flavor_analysis.content ?? null,
+                      quote: card.facts.flavor,
                   },
         [card],
     );

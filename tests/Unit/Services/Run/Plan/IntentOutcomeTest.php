@@ -24,6 +24,27 @@ it('words every verdict as a clause with no enum token in it', function (IntentV
     'unknown' => [IntentVerdict::Unknown, [], "this run's data can't tell how the effort went"],
 ]);
 
+it('lists every clause it can say, whichever verdict and evidence produced it', function (): void {
+    expect(IntentOutcome::sentences())
+        ->toContain(IntentOutcome::EASY_HIT)
+        ->toContain('the session did the job it was written for')
+        ->toContain('it held no harder than the marathon effort the day asked for')
+        ->toContain('it ran harder than the marathon effort the day asked for')
+        ->toContain('the reps ran well past the effort they asked for')
+        ->toContain('the hard blocks ran well past the effort they asked for')
+        ->toContain('the easy running around the marathon-pace block went over the heart-rate cap')
+        ->toContain('an unplanned hard effort, harder than the easy effort the day asked for')
+        ->toContain('the hard session went ahead against advice to rest or go easy after reported pain, illness or severe fatigue')
+        ->toContain('intervals completed, though they exceeded the recovery advice shown')
+        ->toContain('long-run block completed well past its target effort, and it exceeded the recovery advice shown')
+        ->toContain("this run's data can't tell how the effort went");
+});
+
+it('lists the block-by-block wording of a multi-block day', function (): void {
+    expect(IntentOutcome::sentences())
+        ->toContain('the first block ran well past the effort it asked for; the second held near target; the third fell short of target pace');
+});
+
 it('quotes the moving pace on an easy day that stayed easy, with the hill-adjusted one named as such', function (): void {
     $detail = IntentOutcome::detail(IntentVerdict::Hit, ['pace_sec' => 449, 'ceiling_pace_sec' => 408, 'basis' => 'pace'], 442);
 

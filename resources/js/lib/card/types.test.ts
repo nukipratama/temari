@@ -2,29 +2,25 @@ import { describe, expect, it } from 'vitest';
 
 import {
     ALL_FACTS,
-    CARD_ASPECTS,
     CARD_STYLES,
     CARD_WIDTH,
-    SAFE_BOTTOM,
-    SAFE_TOP,
-    cardHeight,
+    STICKER_SPAN,
 } from '@/lib/card/types';
 
 describe('card shapes', () => {
-    it('keeps both exports 1080 wide and only changes the height', () => {
+    it('exports every print 1080 wide, a sticker spanning 90% of it', () => {
         expect(CARD_WIDTH).toBe(1080);
-        expect(cardHeight('story')).toBe(1920);
-        expect(cardHeight('feed')).toBe(1080);
+        expect(STICKER_SPAN).toBe(0.9);
     });
 
-    it('holds the story mat inside the bands a story app reserves', () => {
-        expect(SAFE_TOP).toBeGreaterThan(0);
-        expect(SAFE_BOTTOM).toBeLessThan(cardHeight('story'));
-    });
-
-    it('offers three styles, two aspects, and every fact on by default', () => {
-        expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo']);
-        expect(CARD_ASPECTS).toEqual(['story', 'feed']);
+    it('offers four styles, and opens the popup with every fact on', () => {
+        expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo', 'splits']);
         expect(Object.values(ALL_FACTS).every(Boolean)).toBe(true);
+        expect(Object.keys(ALL_FACTS)).toEqual([
+            'hr',
+            'elevation',
+            'weather',
+            'badges',
+        ]);
     });
 });

@@ -21,6 +21,7 @@ import {
     easedFromDelta,
     fallOffTiltWhy,
     fastFinishPaceLabel,
+    forecastKm,
     hardBudgetNote,
     isRaceWeek,
     nextPhaseOf,
@@ -28,13 +29,12 @@ import {
     judgedDayResult,
     paceEaseDelta,
     paceLabel,
-    budgetChange,
-    prescriptionWhy,
     raceLongPaceLabel,
     sessionHint,
     sessionLabel,
     sessionShape,
     targetLabel,
+    TIME_TRIAL_HINT,
     volumeAdjustedFrom,
     weekdayLabel,
     weeksLabel,
@@ -239,6 +239,29 @@ describe('withSessionSkipped', () => {
     });
 });
 
+describe('forecastKm', () => {
+    const ahead = week({ week_start: '2026-06-22', type: 'lookahead' });
+
+    it('is null while the forecast loads', () => {
+        expect(forecastKm(ahead, null)).toBeNull();
+    });
+
+    it("reads the week's own forecast km", () => {
+        expect(
+            forecastKm(ahead, [
+                { week_start: '2026-06-15', km: 28.4 },
+                { week_start: '2026-06-22', km: 33.2 },
+            ]),
+        ).toBe(33.2);
+    });
+
+    it("falls back to the season's figure for a week the forecast does not cover", () => {
+        expect(
+            forecastKm(ahead, [{ week_start: '2026-06-15', km: 28.4 }]),
+        ).toBe(30);
+    });
+});
+
 describe('nextPhaseOf', () => {
     it('names the first later phase and how many weeks away it starts', () => {
         expect(nextPhaseOf(RACE_SEASON)).toEqual({ key: 'peak', inWeeks: 1 });
@@ -417,8 +440,8 @@ function planDay(overrides: Partial<PlanDay> = {}): PlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -426,13 +449,14 @@ function planDay(overrides: Partial<PlanDay> = {}): PlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -760,172 +784,6 @@ describe('sessionShape', () => {
     });
 });
 
-describe('budgetChange', () => {
-    const budget = { cap_minutes: 60, left_minutes: 12, needed_minutes: 20 };
-    const work = [
-        {
-            key: 'main' as const,
-            minutes: 12,
-            zone: 'Z4',
-            pace_label: 'threshold' as const,
-            km: 2.6,
-            pace_sec_per_km: 270,
-        },
-    ];
-
-    it('leaves a day the budget never touched alone', () => {
-        expect(budgetChange(planDay())).toBeNull();
-    });
-
-    it('reads a trimmed session from what it needed to what it got', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    session_type: 'tempo',
-                    segments: work,
-                    prescription_budget: budget,
-                }),
-            ),
-        ).toEqual({
-            label: 'work',
-            from: '20 min',
-            to: '12 min',
-            why: "48 of this week's 60 hard min are spent or booked, which leaves 12 for this one.",
-        });
-    });
-
-    it('reads a session the budget turned easy', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                    prescription_budget: { ...budget, left_minutes: 4 },
-                }),
-            )?.why,
-        ).toBe(
-            "56 of this week's 60 hard min are spent or booked, so this one stays easy.",
-        );
-    });
-
-    it('leaves a trimmed session alone once readiness eased it to easy', () => {
-        expect(
-            budgetChange(
-                planDay({
-                    session_type: 'easy',
-                    prescription_budget: budget,
-                    eased_from: {
-                        session_type: 'tempo',
-                        distance_km: 9,
-                        voice: null,
-                    },
-                }),
-            ),
-        ).toBeNull();
-    });
-
-    it('hides the generic dose reason once the budget row explains the day', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                    prescription_budget: budget,
-                }),
-            ),
-        ).toBeNull();
-    });
-});
-
-describe('prescriptionWhy', () => {
-    const easyBlock = [
-        {
-            key: 'main' as const,
-            minutes: 40,
-            zone: 'Z2',
-            pace_label: 'easy' as const,
-            km: 6,
-            pace_sec_per_km: 400,
-        },
-    ];
-
-    it('hides engine placeholders and unknown strings', () => {
-        expect(
-            prescriptionWhy(planDay({ prescription_reason: 'easy volume' })),
-        ).toBeNull();
-        expect(
-            prescriptionWhy(
-                planDay({
-                    prescription_reason: 'resolved coaching prescription',
-                }),
-            ),
-        ).toBeNull();
-        expect(
-            prescriptionWhy(planDay({ prescription_reason: null })),
-        ).toBeNull();
-    });
-
-    it('drops a dose reason once the day fell back to an easy block', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'tempo',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'progressed after the latest comparable session was hit',
-                }),
-            ),
-        ).toBeNull();
-    });
-
-    it('keeps the kept-easy reason on the easy day it explains', () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'easy',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'easy to preserve recovery between hard days',
-                }),
-            ),
-        ).toBe('kept easy. too close to another hard day.');
-    });
-
-    it("says a day was kept easy because the week's hard minutes are spent", () => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'easy',
-                    segments: easyBlock,
-                    prescription_reason:
-                        'easy because the weekly hard-minute budget is spent',
-                }),
-            ),
-        ).toBe("kept easy. this week's hard minutes are already spent.");
-    });
-
-    it.each([
-        [
-            'no fast finish because the week already has two hard days',
-            'no fast finish. the week already has its hard days.',
-        ],
-        [
-            'no fast finish to preserve recovery between hard days',
-            'no fast finish. too close to another hard day.',
-        ],
-    ])('says why a long run lost its fast finish: %s', (reason, why) => {
-        expect(
-            prescriptionWhy(
-                planDay({
-                    session_type: 'long',
-                    segments: easyBlock,
-                    prescription_reason: reason,
-                }),
-            ),
-        ).toBe(why);
-    });
-});
-
 describe('dayStatusGlyph', () => {
     it('shows no glyph for an upcoming, still-planned day', () => {
         expect(dayStatusGlyph(planDay({ status: 'planned' }))).toBeNull();
@@ -1046,6 +904,18 @@ describe('a time trial', () => {
             'warm up first like you would before a race, then record the trial as its own run if you can.',
         );
         expect(sessionHint(planDay({}))).toBeNull();
+    });
+
+    it('is a baseline trial run all-out with no pace while it has no aim', () => {
+        const baseline = planDay({
+            session_type: 'interval',
+            time_trial: { distance_m: 5_000, aim_time_sec: null },
+        });
+
+        expect(sessionLabel(baseline)).toBe('baseline trial');
+        expect(workLabel(baseline)).toBe('baseline trial');
+        expect(targetLabel(baseline)).toBe('all-out · no pace yet');
+        expect(sessionHint(baseline)).toBe(TIME_TRIAL_HINT);
     });
 });
 

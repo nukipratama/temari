@@ -3,11 +3,18 @@ import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
-import type { PlanDay, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
 import type {
+    ForecastWeek,
+    PlanDay,
+    PlanWeek,
+    SeasonSummaryWeek,
+} from '@/lib/plan';
+import type {
+    LongestRunShortfall,
     PlanRaceCard as PlanRaceCardPayload,
     PlanRecalibrationState,
     RaceOutcomeCandidate,
+    WeekSize,
 } from '@/types/inertia';
 
 import AddRacePrompt from '@/components/plan/AddRacePrompt';
@@ -52,10 +59,15 @@ interface PlanProps {
     pastWeek?: PlanWeek | null;
     season: SeasonSummary | null;
     seasonSummary: SeasonSummaryWeek[];
+    /** The weeks ahead as the plan will really ask for them; undefined until it loads. */
+    forecast?: ForecastWeek[];
+    /** Undefined until it loads; null when the longest run gets far enough for the race. */
+    longestRun?: LongestRunShortfall | null;
     seasonAdherencePct: number | null;
     adaptation: PlanAdaptation | null;
     /** What this week's hot easy days do to next week; null while nothing is at stake. */
     nextWeek?: NextWeekOutlook | null;
+    weekSize?: WeekSize | null;
     /** Served from App\Support\TrainingDisclaimer, shared with the legal pages. */
     disclaimerLine: string;
     /** Seconds left before Regenerate may run again, or null when it's free to click. */
@@ -66,8 +78,11 @@ interface PlanProps {
 const PLAN_WRITE_PROPS = [
     'weeks',
     'seasonSummary',
+    'forecast',
+    'longestRun',
     'seasonAdherencePct',
     'adaptation',
+    'weekSize',
     'flash',
 ];
 
@@ -89,9 +104,12 @@ export default function Plan({
     weeks,
     season,
     seasonSummary,
+    forecast,
+    longestRun,
     seasonAdherencePct,
     adaptation,
     nextWeek = null,
+    weekSize = null,
     disclaimerLine,
     regenerateCooldownSeconds = null,
     planRecalibration,
@@ -225,6 +243,7 @@ export default function Plan({
                     today={today}
                     supportedTimeSec={raceSupportedTimeSec}
                     candidate={raceOutcomeCandidate}
+                    longestRun={longestRun}
                     className="mb-4"
                 />
 
@@ -275,11 +294,13 @@ export default function Plan({
                         />
                         <SeasonTimeline
                             weeks={seasonSummary}
+                            forecast={forecast ?? null}
                             detailByWeekStart={detailByWeekStart}
                             today={today}
                             raceDate={race?.race_date ?? null}
                             weekFocus={adaptation}
                             nextWeek={nextWeek}
+                            weekSize={weekSize}
                             focusDay={focusDay}
                             selectedDay={selectedDay}
                             onMove={moveSession}

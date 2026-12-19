@@ -17,6 +17,8 @@ code_refs:
 
 **Status:** Accepted (2026-10-15)
 
+> **2026-12-19:** a second rejection whose only complaints are caption style now keeps the rewrite and logs it ([[the-post-run-speech-keeps-its-rewrite]]). A fact or grounding complaint still falls back to the rule-based speech, and the checks and the single re-ask below stand.
+
 ## Context
 
 [[run-narrators-share-the-days-verdict]] tells the run narrators, in their prompts, to repeat the day's stored verdict and to quote only numbers their tools returned. A prompt is a request, not a guarantee. The run insight already has a code gate (claims whose anchor doesn't resolve are dropped), and so do the post-run briefing and the profile voice. The post-run speech had none. In prod it compared a tempo's whole-run average with the threshold target and called the run "easier than written", the opposite of the stored verdict. A model's own subtraction ("0.9 km over the target") is another way a speech states a figure nothing measured.

@@ -7,6 +7,7 @@ use App\Models\RaceGoal;
 use App\Models\PlannedSession;
 use Illuminate\Support\Carbon;
 use App\Models\User;
+use App\Services\Run\Plan\Periodizer;
 use App\Support\SharedPropCacheKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -56,6 +57,7 @@ it('paints the shell with the race, projection and past races deferred', functio
             ->where('has_race', true)
             ->missing('race')
             ->missing('projection')
+            ->missing('pacing')
             ->missing('past_races')
             ->etc());
 });
@@ -70,6 +72,7 @@ it('tells the shell there is no race without loading anything deferred', functio
             ->where('has_race', false)
             ->missing('race')
             ->missing('projection')
+            ->missing('pacing')
             ->missing('past_races')
             ->etc());
 });
@@ -100,7 +103,8 @@ it('renders the page with no race and no projection for a fresh user, never surf
             ->missing('ctlTrend')
             ->loadDeferredProps(fn (Assert $deferred) => $deferred
                 ->where('race', null)
-                ->where('projection', null)));
+                ->where('projection', null)
+                ->where('pacing', null)));
 });
 
 it('renders the active race and its projection when one exists', function (): void {
@@ -117,7 +121,11 @@ it('renders the active race and its projection when one exists', function (): vo
                 ->where('race.distance_m', 10_000)
                 ->where('projection.sample_size', 1)
                 ->where('projection.confidence', 'low')
-                ->where('projection.window', 'all')));
+                ->where('projection.window', 'all')
+                ->where('pacing.position', -1)
+                ->where('pacing.editable', true)
+                ->has('pacing.by_position', 13)
+                ->has('pacing.by_position.-6', 10)));
 });
 
 it('creates the first race for a user with none and busts the shared active-race cache prop', function (): void {
@@ -284,3 +292,33 @@ it('answers the 11th race save or clear within a minute with 429, counting nothi
 
     $this->actingAs($user)->{$method}('/race', [])->assertTooManyRequests();
 })->with(['save' => ['postJson'], 'clear' => ['deleteJson']]);
+
+it('loads how far the longest run gets with the race, and the later race on its own', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => now()->addWeeks(6)->toDateString()]);
+    app(Periodizer::class)->regenerate($user);
+
+    $this->actingAs($user)->get('/race')->assertSuccessful()->assertInertia(fn (Assert $page) => $page
+        ->missing('longest_run')
+        ->missing('later_race')
+        ->etc());
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'race,longest_run'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.longest_run.tapering', false)
+        ->assertJsonMissingPath('props.later_race');
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'later_race'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.later_race.long_run_km', 10);
+});
+
+it('has no longest run or later race to tell without a race', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'longest_run,later_race'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.longest_run', null)
+        ->assertJsonPath('props.later_race', null);
+});

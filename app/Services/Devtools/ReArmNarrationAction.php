@@ -71,6 +71,7 @@ class ReArmNarrationAction
                     $row->subject_type,
                     $row->subject_id,
                     $row->analysis_type,
+                    AnalysisOrigin::Demo,
                     $row->discriminator,
                 );
 

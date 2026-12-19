@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { FitnessChartAnnotations } from '@/components/trends/panels/FitnessPanel';
 import type { AnalysisPayload, TrainingLoad } from '@/types/inertia';
 
+import { labelText } from '@/test/labelText';
 import { setMockDeferred, setMockPage } from '@/test/setup';
 
 import Trends from './Trends';
@@ -98,7 +99,7 @@ describe('Trends', () => {
         const { container } = render(<Trends {...BASE_PROPS} />);
 
         const verdict = screen.getByText('holding steady this week.');
-        const weekSection = screen.getByText('vs last week');
+        const weekSection = screen.getByText('vs Last Week');
 
         expect(
             verdict.compareDocumentPosition(weekSection) &
@@ -115,10 +116,10 @@ describe('Trends', () => {
             .map((h) => h.textContent);
 
         expect(headings).toEqual([
-            "Temari's read",
-            'vs last week',
-            'long-term load',
-            'vs race day',
+            "temari's read",
+            'vs Last Week',
+            'Long-term load',
+            'vs Race Day',
         ]);
     });
 
@@ -152,8 +153,8 @@ describe('Trends', () => {
             .map((h) => h.textContent);
 
         expect(headings.slice(-2)).toEqual([
-            'vs race day',
-            'supported over time',
+            'vs Race Day',
+            'Supported over time',
         ]);
     });
 
@@ -171,7 +172,7 @@ describe('Trends', () => {
         render(<Trends {...BASE_PROPS} ctlTrend={yearOfTrend()} />);
 
         expect(
-            screen.getByText(/vs race day · \d+ days out/),
+            screen.getByText(labelText(/^vs Race Day · \d+ days out$/)),
         ).toBeInTheDocument();
     });
 
@@ -210,8 +211,8 @@ describe('Trends', () => {
         const { container } = render(<Trends />);
 
         expect(screen.getByText('am i getting fitter,')).toBeInTheDocument();
-        expect(screen.queryByText('vs last week')).not.toBeInTheDocument();
-        expect(screen.queryByText('long-term load')).not.toBeInTheDocument();
+        expect(screen.queryByText('vs Last Week')).not.toBeInTheDocument();
+        expect(screen.queryByText('Long-term load')).not.toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
             0,
         );

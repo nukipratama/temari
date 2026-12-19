@@ -85,6 +85,34 @@ describe('Overlay', () => {
         expect(screen.getByTestId('host')).toContainElement(dialog);
     });
 
+    it('enters from its starting style when it mounts already open', async () => {
+        const entered: boolean[] = [];
+        const observer = new MutationObserver((records) => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    const popup =
+                        node instanceof Element
+                            ? node.querySelector('[role="dialog"]')
+                            : null;
+                    if (popup) {
+                        entered.push(popup.hasAttribute('data-starting-style'));
+                    }
+                }
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+
+        render(
+            <Overlay open onOpenChange={() => undefined}>
+                <OverlayTitle>on demand</OverlayTitle>
+            </Overlay>,
+        );
+        await screen.findByRole('dialog', { name: 'on demand' });
+        observer.disconnect();
+
+        expect(entered).toEqual([true]);
+    });
+
     it('returns focus to the control that opened it', async () => {
         render(<Stack />);
         const trigger = screen.getByText('open outer');

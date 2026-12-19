@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BriefingResult, WeekPlanDay } from '@/types/inertia';
 
 import { showToast } from '@/hooks/useToast';
-import { makeUser, setMockPage, stubNarrationLayout } from '@/test/setup';
+import { makeUser, setMockPage } from '@/test/setup';
 
 import TodaySession from './TodaySession';
 
@@ -56,8 +56,8 @@ function day(overrides: Partial<WeekPlanDay> = {}): WeekPlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -65,13 +65,14 @@ function day(overrides: Partial<WeekPlanDay> = {}): WeekPlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -257,6 +258,12 @@ describe('TodaySession', () => {
         );
         const story = container.querySelector<HTMLElement>('p.narration');
         expect(headline).toHaveClass('font-serif', 'italic');
+        expect(story?.textContent).toBe(
+            'Thursday is still in the legs, and the week is two runs deep.',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+
         expect(story?.textContent).toBe(body.replaceAll('\n\n', ''));
         expect(story?.querySelectorAll('[data-paragraph-gap]')).toHaveLength(
             body.split('\n\n').length - 1,
@@ -305,12 +312,11 @@ describe('TodaySession', () => {
         ).toHaveTextContent('an easy run');
     });
 
-    it('clamps a long briefing behind a read more toggle, keeping the session citation in both states', () => {
-        stubNarrationLayout(200);
+    it('folds a briefing after its first sentence behind a read more toggle, keeping the session citation in both states', () => {
         render(
             <TodaySession
                 briefing={briefing(
-                    'So I am keeping this to [an easy run](session:today).\n\nDrop to a walk if HR climbs early.',
+                    'So I am keeping this to [an easy run](session:today). Drop to a walk if HR climbs early.',
                     'done',
                     'a hook for today.',
                 )}
@@ -323,6 +329,9 @@ describe('TodaySession', () => {
             screen.getByRole('button', { name: /show .* on this page/i });
         expect(citation()).toHaveTextContent('an easy run');
         expect(
+            screen.queryByText(/Drop to a walk if HR climbs early/),
+        ).toBeNull();
+        expect(
             screen.getByRole('button', { name: 'read more' }),
         ).toHaveAttribute('aria-expanded', 'false');
 
@@ -330,8 +339,74 @@ describe('TodaySession', () => {
 
         expect(citation()).toHaveTextContent('an easy run');
         expect(
+            screen.getByText(/Drop to a walk if HR climbs early/),
+        ).toBeInTheDocument();
+        expect(
             screen.getByRole('button', { name: 'show less' }),
         ).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.click(screen.getByRole('button', { name: 'show less' }));
+
+        expect(
+            screen.queryByText(/Drop to a walk if HR climbs early/),
+        ).toBeNull();
+    });
+
+    it('keeps the read more toggle on the left of the generated stamp, in one row', () => {
+        const result = briefing(
+            'Keep it easy today. Thursday is in the legs.',
+            'done',
+            'a hook for today.',
+        );
+        result.mascotVoice = {
+            ...result.mascotVoice,
+            generated_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        };
+        render(<TodaySession briefing={result} />);
+        const toggle = () =>
+            screen.getByRole('button', { name: /read more|show less/ });
+        const stamp = screen.getByText(/generated 2 hr ago/);
+
+        expect(toggle().parentElement).toBe(stamp.parentElement?.parentElement);
+
+        fireEvent.click(toggle());
+
+        expect(toggle()).toHaveTextContent('show less');
+        expect(toggle().parentElement).toBe(stamp.parentElement?.parentElement);
+    });
+
+    it('shows a one-sentence briefing whole, with no read more', () => {
+        render(
+            <TodaySession
+                briefing={briefing('Keep it easy today.', 'done', 'a hook.')}
+            />,
+        );
+
+        expect(screen.getByText('Keep it easy today.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'read more' })).toBeNull();
+    });
+
+    it('folds an untitled briefing body after its first sentence, below the lead', () => {
+        render(
+            <TodaySession
+                briefing={briefing(
+                    'Easy 6k.\n\nKeep it under 6:00. Drop to a walk if HR climbs.',
+                )}
+            />,
+        );
+
+        expect(screen.getByText('Keep it under 6:00.')).toHaveClass(
+            'narration-dense',
+        );
+        expect(screen.queryByText(/Drop to a walk/)).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+
+        expect(
+            screen.getByText(
+                'Keep it under 6:00. Drop to a walk if HR climbs.',
+            ),
+        ).toBeInTheDocument();
     });
 
     it('keeps an untitled briefing in the compact lead and body rendering', () => {
@@ -961,8 +1036,7 @@ describe('TodaySession', () => {
                     purpose:
                         'comfortably hard. teaches you to hold a pace without tipping over.',
                     session_type: 'tempo',
-                    prescription_reason:
-                        'stepped down after the latest comparable session was too hard',
+                    prescription_why: 'a notch down. the last one ran too hot.',
                     segments: [
                         {
                             key: 'warmup',

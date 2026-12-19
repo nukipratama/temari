@@ -289,7 +289,7 @@ export default function SupportedOverTime({
     return (
         <section className={className}>
             <Eyebrow as="h2" token="small" tone="ink-2">
-                supported over time
+                Supported over time
             </Eyebrow>
             <p className="mt-3 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
                 <span className="text-stat-sm font-bold text-foreground">

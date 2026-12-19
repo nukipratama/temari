@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type {
     Activity,
@@ -7,6 +7,7 @@ import type {
     AnalysisPayload,
     Mood,
     RunHardMinutes,
+    RunPacingReview,
     SpeechAnalysisPayload,
     StoryLine,
 } from '@/types/inertia';
@@ -16,6 +17,7 @@ import TimeInZoneBar from '@/components/profile/TimeInZoneBar';
 import AskAboutRun from '@/components/run/AskAboutRun';
 import { EffortPicker, EffortSaved } from '@/components/run/EffortScore';
 import LapsCarousel from '@/components/run/LapsCarousel';
+import PacingReview from '@/components/run/PacingReview';
 import PastYouCard, { type PastYouMatch } from '@/components/run/PastYouCard';
 import { type PrBib } from '@/components/run/PrBibStamp';
 import RunHero from '@/components/run/RunHero';
@@ -28,13 +30,13 @@ import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
 import { drawnRunAnchors } from '@/lib/anchors';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 import { formatAbsoluteId } from '@/lib/pace';
 import { zonePctFromDetail } from '@/lib/runcard';
 
 import { useRunShow, type RunCardDetail } from './useRunShow';
 
-const ShareCardModal = lazyIsland(
+const ShareCardModal = tapIsland(
     () => import('@/components/card/ShareCardModal'),
 );
 
@@ -54,6 +56,7 @@ interface ShowProps {
     pastYou: PastYouMatch | null;
     prBib: PrBib | null;
     hardMinutes: RunHardMinutes | null;
+    pacingReview: RunPacingReview | null;
 }
 
 export default function RunsShow({
@@ -69,9 +72,9 @@ export default function RunsShow({
     pastYou,
     prBib,
     hardMinutes,
+    pacingReview,
 }: Readonly<ShowProps>) {
     const [shareOpen, setShareOpen] = useState(false);
-    const [shareAsked, setShareAsked] = useState(false);
     const [editingEffort, setEditingEffort] = useState(false);
     const effortScore = detail.perceived_effort ?? null;
     const effortSaved = effortScore !== null && !editingEffort;
@@ -113,7 +116,7 @@ export default function RunsShow({
                     </section>
                 )}
 
-                <Eyebrow token="hero" tone="ink-3">
+                <Eyebrow token="hero" tone="ink-2">
                     Activity
                 </Eyebrow>
 
@@ -132,12 +135,7 @@ export default function RunsShow({
                         hr={hr}
                         trimp={trimp}
                         onShare={
-                            shareData
-                                ? () => {
-                                      setShareAsked(true);
-                                      setShareOpen(true);
-                                  }
-                                : undefined
+                            shareData ? () => setShareOpen(true) : undefined
                         }
                         prBib={prBib}
                         effort={
@@ -170,7 +168,7 @@ export default function RunsShow({
                             />
 
                             <section>
-                                <Eyebrow as="h2" token="small" tone="ink-3">
+                                <Eyebrow as="h2" token="small" tone="ink-2">
                                     The breakdown
                                 </Eyebrow>
                                 <div className="mt-3 flex flex-col gap-4">
@@ -202,12 +200,17 @@ export default function RunsShow({
                                 />
                             )}
 
+                            {pacingReview && (
+                                <PacingReview review={pacingReview} />
+                            )}
+
                             {laps.length > 0 && <LapsCarousel laps={laps} />}
                         </>
                     )}
                 </LaneStack>
 
                 <Eyebrow
+                    kind="caption"
                     as="footer"
                     token="micro"
                     tone="ink-3"
@@ -218,14 +221,14 @@ export default function RunsShow({
                         ` · #${activity.strava_external_id}`}
                 </Eyebrow>
             </PageContainer>
-            {shareAsked && shareData !== null && (
-                <Suspense fallback={null}>
-                    <ShareCardModal
-                        open={shareOpen}
-                        card={shareData}
-                        onClose={() => setShareOpen(false)}
-                    />
-                </Suspense>
+            {shareData !== null && (
+                <ShareCardModal
+                    asked={shareOpen}
+                    onDownloadFailed={() => setShareOpen(false)}
+                    open={shareOpen}
+                    card={shareData}
+                    onClose={() => setShareOpen(false)}
+                />
             )}
         </>
     );

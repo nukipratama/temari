@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SessionType;
 use App\Services\Run\Metrics\TrainingPaceCalculator;
@@ -44,15 +45,19 @@ it('uses whole interval repetitions and the phase target', function (): void {
         ->and($prescription->paceBand)->toBe(PaceBand::Interval);
 });
 
-it('clips every quality type to whole work units when the weekly reserve binds', function (): void {
+it('clips a tempo to the minute and reps or race-pace long work to whole units when the weekly reserve binds', function (): void {
     $tempo = IntensityPrescriptionResolver::resolve(SessionType::Tempo, PlanPhase::Build, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: 19);
     $interval = IntensityPrescriptionResolver::resolve(SessionType::Interval, PlanPhase::Build, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: 5);
     $long = IntensityPrescriptionResolver::resolve(SessionType::Long, PlanPhase::Build, 42_195, 12_000, PRESCRIPTION_PACES, hardMinutesAvailable: 10);
 
-    expect($tempo->hardMinutes)->toBe(15)
+    expect($tempo->hardMinutes)->toBe(19)
         ->and($interval->isEasy())->toBeTrue()
         ->and($long->isEasy())->toBeTrue();
 });
+
+it('shortens a tempo down to ten hard minutes, then eases it', function (PlanPhase $phase, int $available, int $expected): void {
+    expect(IntensityPrescriptionResolver::resolve(SessionType::Tempo, $phase, null, null, PRESCRIPTION_PACES, hardMinutesAvailable: $available)->hardMinutes)->toBe($expected);
+})->with([PlanPhase::Base, PlanPhase::Build, PlanPhase::Peak, PlanPhase::Taper])->with(['ten left' => [10, 10], 'nine left' => [9, 0]]);
 
 it('uses the slower supported marathon pace and no race-specific work beyond the marathon', function (): void {
     $marathon = IntensityPrescriptionResolver::resolve(SessionType::Long, PlanPhase::Peak, 42_195, 12_000, PRESCRIPTION_PACES);
@@ -192,13 +197,13 @@ it('raises a prescription to carried-over minutes in whole reps, capped at the p
     );
 
     expect($carried(18)->hardMinutes)->toBe(20)
-        ->and($carried(18)->reason)->toBe('carried over from the last build quality session')
+        ->and($carried(18)->reason)->toBe(PrescriptionReason::CarriedOver)
         ->and($carried(30)->hardMinutes)->toBe(24)
         ->and($carried(6)->hardMinutes)->toBe(8)
         ->and($carried(12, 16)->hardMinutes)->toBe(20)
-        ->and($carried(12, 16)->reason)->toBe('progressed after the latest comparable session was hit')
+        ->and($carried(12, 16)->reason)->toBe(PrescriptionReason::Progressed)
         ->and($carried(30, 20)->hardMinutes)->toBe(24)
-        ->and($carried(30, 20)->reason)->toBe('progressed after the latest comparable session was hit');
+        ->and($carried(30, 20)->reason)->toBe(PrescriptionReason::Progressed);
 });
 
 it('tapers goal-pace work to about half the last peak session in whole peak-length reps, at least two', function (int $peakMinutes, int $taperMinutes): void {
@@ -206,7 +211,7 @@ it('tapers goal-pace work to about half the last peak session in whole peak-leng
     $taper = IntensityPrescriptionResolver::resolve(SessionType::Interval, PlanPhase::Taper, 10_000, 3000, PRESCRIPTION_PACES, IntentVerdict::Hit, 12, goalPace: $work, peakHardMinutes: $peakMinutes);
 
     expect($taper->hardMinutes)->toBe($taperMinutes)
-        ->and($taper->reason)->toBe('half the last peak session, at its pace and rep length');
+        ->and($taper->reason)->toBe(PrescriptionReason::HalfOfPeak);
 })->with([
     [24, 12],
     [20, 12],

@@ -754,7 +754,8 @@ it('serves a demo-owned row from the filler instead of dispatching', function ()
     );
 
     expect($row->status)->toBe(AnalysisStatus::Done)
-        ->and(nonNull($row->fresh())->served_by)->toBe(ServedBy::RuleBased);
+        ->and(nonNull($row->fresh())->served_by)->toBe(ServedBy::RuleBased)
+        ->and(nonNull($row->fresh())->rule_based_reason)->toBe(AnalysisOrigin::Demo);
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 });
 
@@ -765,7 +766,7 @@ it('serves a demo-owned activity group from the filler instead of dispatching', 
 
     $rows = Analysis::query()->where('subject_id', $activity->id)->get();
     expect($rows)->toHaveCount(1)
-        ->and($rows->every(fn (Analysis $row): bool => $row->served_by === ServedBy::RuleBased))->toBeTrue();
+        ->and($rows->every(fn (Analysis $row): bool => $row->served_by === ServedBy::RuleBased && $row->rule_based_reason === AnalysisOrigin::Demo))->toBeTrue();
     Bus::assertNotDispatched(AnalyzeActivityJob::class);
 });
 

@@ -48,6 +48,17 @@ export default {
             render: () => <PlanRaceCard card={card({})} today={TODAY} />,
         },
         {
+            name: 'race ahead, longest run short of it',
+            render: () => (
+                <PlanRaceCard
+                    card={card({})}
+                    today={TODAY}
+                    supportedTimeSec={3730}
+                    longestRun={{ km: 7.7, tapering: false }}
+                />
+            ),
+        },
+        {
             name: 'race week',
             render: () => (
                 <PlanRaceCard

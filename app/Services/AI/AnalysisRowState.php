@@ -11,7 +11,6 @@ use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\AI\AnalysisVersion;
 use App\Models\Feedback;
-use App\Models\RunCard;
 use App\Notifications\AnalysisReadyNotification;
 use App\Services\AI\RuleBased\RuleBasedNarrationFiller;
 use App\Services\Ops\MaintainerAlerter;
@@ -52,9 +51,9 @@ class AnalysisRowState
         string $subjectType,
         int $subjectId,
         AnalysisType $type,
+        AnalysisOrigin $reason,
         ?string $discriminator = null,
         bool $refillDone = true,
-        ?AnalysisOrigin $reason = null,
     ): Analysis {
         $row = $this->stagePending($subjectType, $subjectId, $type, $discriminator);
 
@@ -220,6 +219,7 @@ class AnalysisRowState
                 // Only a rule-based fill ever carries a reason, and only when its
                 // caller declares one; an LLM serve always clears it.
                 'rule_based_reason' => $servedBy === ServedBy::RuleBased ? $ruleBasedReason : null,
+                'attempts' => 0,
                 'generated_at' => $generatedAt ?? Carbon::now(),
                 'stale_at' => null,
                 // Only per-run activity groups pass a fingerprint; other types
@@ -293,9 +293,6 @@ class AnalysisRowState
         return match ($row->analysis_type) {
             AnalysisType::PostRunSpeech => $this->earlyPassForActivity(
                 Activity::query()->with('detail')->find($row->subject_id),
-            ),
-            AnalysisType::CardFlavor => $this->earlyPassForActivity(
-                RunCard::query()->with('activity.detail')->find($row->subject_id)?->activity,
             ),
             AnalysisType::BriefingMascotVoice => $this->backlog->awaitsOlderHydration($row->subject_id, Carbon::now()),
             AnalysisType::ProfileVoice => $this->backlog->awaitsFullHydration($row->subject_id),

@@ -33,8 +33,8 @@ it('carries the verdict, its evidence and the supporting readings', function ():
         meanPaceDeltaSec: 15.0,
         meanHrDeltaBpm: -4.0,
         fitnessDeltaCtl: 3.2,
-        paceConsistencyNow: 'sangat rata',
-        paceConsistencyThen: 'agak naik-turun',
+        paceConsistencyNow: 'very even',
+        paceConsistencyThen: 'a little uneven',
     );
 
     expect($trend->toArray())->toMatchArray([
@@ -44,8 +44,8 @@ it('carries the verdict, its evidence and the supporting readings', function ():
         'mean_pace_delta_sec' => 15.0,
         'mean_hr_delta_bpm' => -4.0,
         'fitness_delta_ctl' => 3.2,
-        'pace_consistency_now' => 'sangat rata',
-        'pace_consistency_then' => 'agak naik-turun',
+        'pace_consistency_now' => 'very even',
+        'pace_consistency_then' => 'a little uneven',
     ])->and(data_get($trend->toArray(), 'comparisons.0.direction'))->toBe('better');
 });
 

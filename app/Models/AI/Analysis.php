@@ -35,7 +35,7 @@ use Override;
  * @property string|null $content
  * @property string|null $content_fingerprint
  * @property ServedBy|null $served_by  Which producer wrote the current content; null while the row has never been Done.
- * @property AnalysisOrigin|null $rule_based_reason  Why the rule-based filler wrote it; only ever Return today, null for every other rule-based reason and whenever served_by is Llm.
+ * @property AnalysisOrigin|null $rule_based_reason  Why the rule-based filler wrote it; null whenever served_by is Llm.
  * @property string|null $error
  * @property Carbon|null $generated_at
  * @property Carbon|null $stale_at
@@ -73,10 +73,9 @@ class Analysis extends Model
     /**
      * Max real LLM executions before ai:self-heal gives up on a Failed row and
      * dead-letters it for a manual retry. `attempts` bumps once per job run
-     * (markProcessing) and resets to 0 only on a user-initiated invalidation, so
-     * a manual "Reread" re-arms the budget while a system re-narration (an
-     * ingest, the Monday fingerprint sweep) leaves it spent; capped no-op
-     * dispatches never touch it.
+     * (markProcessing) and resets to 0 when the row lands Done (markDone) or on a
+     * user-initiated invalidation, so the budget bounds failures since the last
+     * success; capped no-op dispatches never touch it.
      */
     public const int MAX_SELF_HEAL_ATTEMPTS = 3;
 

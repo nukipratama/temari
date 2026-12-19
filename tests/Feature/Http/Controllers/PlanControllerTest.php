@@ -7,6 +7,7 @@ use App\Actions\AI\RenarrateAfterMakeUp;
 use App\Enums\PlanRegenerationReason;
 use App\Enums\PlanOverrideKind;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Http\Controllers\PlanController;
 use App\Http\Requests\UpdatePlannedSessionRequest;
@@ -79,6 +80,7 @@ it('paints a fresh user\'s plan body at once, creating the season and its 5 goal
             ->where('seasonAdherencePct', null)
             ->where('adaptation', null)
             ->where('nextWeek', null)
+            ->where('weekSize', null)
             ->etc());
 
     $season = Season::query()->where('user_id', $user->id)->sole();
@@ -278,12 +280,13 @@ it('cuts block and delete: the delete route is gone and a block attempt is a no-
         ->and(PlannedSession::query()->find($session->id))->not->toBeNull();
 });
 
-it('moves a session by swapping it with whatever already sits on the target day', function (): void {
+it('moves a session and its pacing by swapping it with whatever already sits on the target day', function (): void {
     $user = User::factory()->create();
     $from = PlannedSession::factory()->for($user)->create([
         'date' => Carbon::today()->addDay()->toDateString(),
         'session_type' => 'tempo',
         'pinned' => false,
+        'pacing_position' => 3,
     ]);
     $to = PlannedSession::factory()->for($user)->create([
         'date' => Carbon::today()->addDays(2)->toDateString(),
@@ -300,6 +303,8 @@ it('moves a session by swapping it with whatever already sits on the target day'
         ->and($from->refresh()->session_type->value)->toBe('rest')
         ->and($to->refresh()->date->toDateString())->toBe(Carbon::today()->addDays(2)->toDateString())
         ->and($to->refresh()->session_type->value)->toBe('tempo')
+        ->and($to->refresh()->pacing_position)->toBe(3)
+        ->and($from->refresh()->pacing_position)->toBeNull()
         ->and($from->refresh()->pinned)->toBeTrue()
         ->and($to->refresh()->pinned)->toBeTrue();
 });
@@ -381,7 +386,7 @@ it('rolls back both rows when a session swap fails after its first write', funct
         'prescribed_hard_minutes' => 20,
         'prescribed_pace_band' => 'threshold',
         'prescribed_pace_sec_per_km' => 330,
-        'prescription_reason' => 'conservative start',
+        'prescription_reason' => PrescriptionReason::ConservativeStart,
     ]);
     $rest = PlannedSession::factory()->for($user)->rest()->create([
         'date' => Carbon::today()->addDays(2)->toDateString(),
@@ -561,7 +566,7 @@ it('paints the Plan page and resolves its deferred race group inside their query
 
     $this->actingAs($user)->get('/plan')->assertSuccessful();
 
-    expect($queries)->toBeLessThanOrEqual(42);
+    expect($queries)->toBeLessThanOrEqual(45);
     expect($readinessQueries)->toBe(['stress' => 1]);
 
     $headers = inertiaPartialHeaders(
@@ -576,6 +581,40 @@ it('paints the Plan page and resolves its deferred race group inside their query
 
     expect($queries)->toBeLessThanOrEqual(1);
 });
+
+it('loads the weeks ahead as a forecast after the page, writing nothing', function (): void {
+    $user = planBudgetFixture();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $this->actingAs($user)->get('/plan')->assertSuccessful()->assertInertia(fn (Assert $page) => $page->missing('forecast'));
+    $headers = inertiaPartialHeaders($this->actingAs($user), '/plan', 'Plan', 'forecast');
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $forecast = arrayOf($this->actingAs($user)->get('/plan', $headers)->assertSuccessful()->json('props.forecast'));
+
+    $nextMonday = Carbon::today()->startOfWeek(Carbon::MONDAY)->addWeek();
+    expect(array_column($forecast, 'week_start'))->toBe(array_map(fn (int $i): string => $nextMonday->copy()->addWeeks($i)->toDateString(), range(0, 9)))
+        ->and(array_filter(array_column($forecast, 'km'), fn (mixed $km): bool => Numeric::float($km) <= 0.0))->toBe([])
+        ->and(array_filter($queries, fn (string $sql): bool => ! str_starts_with($sql, 'select')))->toBe([])
+        ->and(count($queries))->toBeLessThanOrEqual(45);
+});
+
+it('says how far the longest run gets before a race it falls short of, until the athlete keeps the date', function (int $distanceM, int $weeks, ?string $keptAt, bool $told): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->addWeeks($weeks)->toDateString(), 'distance_m' => $distanceM, 'date_kept_at' => $keptAt]);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    $longestRun = $this->actingAs($user)->get('/plan', inertiaPartialHeaders($this->actingAs($user), '/plan', 'Plan', 'longestRun'))->assertSuccessful()->json('props.longestRun');
+
+    expect($longestRun !== null)->toBe($told);
+})->with([
+    'short' => [21_097, 6, null, true],
+    'kept' => [21_097, 6, '2026-01-01 00:00:00', false],
+    'race week' => [21_097, 1, null, false],
+    'past 25 km' => [42_195, 6, null, false],
+]);
 
 function planBudgetFixture(): User
 {

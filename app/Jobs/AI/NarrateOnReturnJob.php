@@ -8,7 +8,6 @@ use Illuminate\Support\Collection;
 use App\Actions\AI\RecentlyActiveUsers;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisOrigin;
@@ -66,7 +65,6 @@ class NarrateOnReturnJob implements ShouldQueue
         $windowStart = RecentlyActiveUsers::windowStart();
 
         $this->catchUpRuns($service, $user, $windowStart);
-        $this->catchUpCardFlavors($service, $user, $windowStart);
         $this->catchUpWeeklyRecaps($service, $readiness, $user);
         $this->catchUpMonthlyRecaps($service, $backlog, $user);
     }
@@ -88,33 +86,6 @@ class NarrateOnReturnJob implements ShouldQueue
         }
     }
 
-    private function catchUpCardFlavors(AnalysisService $service, User $user, Carbon $windowStart): void
-    {
-        $pending = Analysis::query()
-            ->where('ai_analyses.subject_type', RunCard::class)
-            ->where('ai_analyses.analysis_type', AnalysisType::CardFlavor)
-            ->where('ai_analyses.status', AnalysisStatus::Pending)
-            ->join('run_cards', 'run_cards.id', '=', 'ai_analyses.subject_id')
-            ->join('activities', 'activities.id', '=', 'run_cards.activity_id')
-            ->join('activity_details', 'activity_details.activity_id', '=', 'activities.id')
-            ->where('activities.user_id', $user->id)
-            ->get(['ai_analyses.subject_id', 'activity_details.start_date_local']);
-
-        foreach ($pending as $row) {
-            $cardId = (int) $row->subject_id;
-            $startDateLocal = $row->getAttribute('start_date_local');
-            assert($startDateLocal === null || is_string($startDateLocal));
-
-            if (Carbon::parse($startDateLocal)->lt($windowStart)) {
-                $service->requestRuleBased(RunCard::class, $cardId, AnalysisType::CardFlavor, refillDone: false, reason: AnalysisOrigin::Return);
-
-                continue;
-            }
-
-            $service->request(RunCard::class, $cardId, AnalysisType::CardFlavor, invalidate: false);
-        }
-    }
-
     private function catchUpWeeklyRecaps(AnalysisService $service, RecapHydrationReadiness $readiness, User $user): void
     {
         $lastClosed = RecapPeriod::lastClosedWeekEnding();
@@ -130,8 +101,8 @@ class NarrateOnReturnJob implements ShouldQueue
                 WeeklySnapshot::class,
                 (int) $snapshot->id,
                 AnalysisType::WeeklyRecap,
+                AnalysisOrigin::Return,
                 refillDone: false,
-                reason: AnalysisOrigin::Return,
             ));
 
         $readiness->ready($pending()->where('week_ending', $lastClosed)->get())
@@ -159,7 +130,7 @@ class NarrateOnReturnJob implements ShouldQueue
 
         foreach ($months as $month) {
             if ($month < $lastClosed || RecapPeriod::monthClosedBeforeConnect($month, $connectedAt)) {
-                $service->requestRuleBased(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $user->id, AnalysisType::MonthlyRecap, $month, refillDone: false, reason: AnalysisOrigin::Return);
+                $service->requestRuleBased(AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE, $user->id, AnalysisType::MonthlyRecap, AnalysisOrigin::Return, $month, refillDone: false);
 
                 continue;
             }

@@ -16,6 +16,8 @@ code_refs:
 
 **Status:** Accepted (2026-10-15)
 
+> **Refined (noted 2026-12-06):** on a day of several runs the verdict is still the day's, but a run narrator now gets its own run's `this_run_km` and gives the verdict and the day's distance to the day, never to the one run. Without it a 2.81 km run was called a hard 6.6 km effort.
+
 > **One fact below is superseded (noted 2026-11-09):** the run insight is now part of the post-run speech's one call (#2428), so the speech and the post-run briefing are the narrators that share the verdict; the decision itself is unchanged.
 
 ## Context

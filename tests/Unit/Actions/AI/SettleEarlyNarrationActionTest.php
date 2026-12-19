@@ -6,7 +6,6 @@ use App\Actions\AI\SettleEarlyNarrationAction;
 use App\Actions\Run\Story\RecomputeCardClaimsAction;
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Models\Activity;
@@ -41,7 +40,6 @@ function earlyPassUser(): array
     ActivityDetail::factory()->for($newer)->create(['start_date_local' => Carbon::now()->subDay()]);
 
     foreach ([$older, $newer] as $activity) {
-        $card = RunCard::factory()->create(['activity_id' => $activity->id]);
         Analysis::factory()->done()->create([
             'subject_type' => Activity::class,
             'subject_id' => $activity->id,
@@ -53,13 +51,6 @@ function earlyPassUser(): array
             'subject_type' => Activity::class,
             'subject_id' => $activity->id,
             'analysis_type' => AnalysisType::RunInsight,
-            'discriminator' => null,
-            'narrated_early_at' => Carbon::now(),
-        ]);
-        Analysis::factory()->done()->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $card->id,
-            'analysis_type' => AnalysisType::CardFlavor,
             'discriminator' => null,
             'narrated_early_at' => Carbon::now(),
         ]);
@@ -242,7 +233,6 @@ it('rebuilds PRs, replays cards, and regenerates every early-marked row exactly 
         AnalyzeActivityJob::class,
         fn (AnalyzeActivityJob $job): bool => $job->subjectId === $newer->id,
     );
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class, 2);
     Bus::assertDispatched(AnalyzeBriefingMascotVoiceJob::class);
     Bus::assertDispatched(AnalyzeProfileVoiceJob::class);
 

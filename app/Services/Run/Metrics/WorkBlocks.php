@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Metrics;
 
+use App\Services\Run\Ingest\StreamAnalysis;
 use App\Support\Numeric;
 
 /**
@@ -71,31 +72,33 @@ final class WorkBlocks
 
     /**
      * The quickest stretches of the given lengths that don't overlap, longest
-     * length first, returned in the order they were run. Null when the
-     * recording can't hold them all.
+     * length first, returned in the order they were run with where each began,
+     * in seconds and metres into the recording. Null when the recording can't
+     * hold them all.
      *
      * @param  array<string, mixed>  $stream  raw Strava streams dict
      * @param  non-empty-list<int>  $lengths  seconds
-     * @return list<array{seconds: float, km: float}>|null
+     * @return list<array{seconds: float, km: float, start_sec: float, start_m: float}>|null
      */
     public static function fromStream(array $stream, array $lengths): ?array
     {
-        $time = array_map(Numeric::float(...), self::series($stream, 'time'));
         $velocity = array_map(Numeric::float(...), self::series($stream, 'velocity_smooth'));
-        $count = min(count($time), count($velocity));
-        if ($count < 2) {
+        $time = array_slice(array_map(Numeric::float(...), self::series($stream, 'time')), 0, count($velocity));
+        $series = StreamAnalysis::effortSeries($time, StreamAnalysis::intervals($time), $velocity, array_map(Numeric::float(...), self::series($stream, 'distance')));
+        if ($series === null) {
             return null;
         }
 
+        $segmentDist = $series['segmentDist'];
         $cumulative = [0.0];
-        for ($i = 0; $i < $count - 1; $i++) {
-            $cumulative[] = $cumulative[$i] + $velocity[$i] * max(0.0, $time[$i + 1] - $time[$i]);
+        foreach ($segmentDist as $i => $metres) {
+            $cumulative[] = $cumulative[$i] + $metres;
         }
 
         rsort($lengths);
         $taken = [];
         foreach ($lengths as $length) {
-            $stretch = self::quickestFree($time, $velocity, $cumulative, $count, $length, $taken);
+            $stretch = self::quickestFree($time, $segmentDist, $cumulative, count($time), $length, $taken);
             if ($stretch === null) {
                 return null;
             }
@@ -104,17 +107,22 @@ final class WorkBlocks
 
         usort($taken, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
 
-        return array_map(static fn (array $stretch): array => ['seconds' => (float) $stretch['length'], 'km' => $stretch['metres'] / 1000], $taken);
+        return array_map(static fn (array $stretch): array => [
+            'seconds' => (float) $stretch['length'],
+            'km' => $stretch['metres'] / 1000,
+            'start_sec' => $stretch['start'],
+            'start_m' => $stretch['from'],
+        ], $taken);
     }
 
     /**
      * @param  list<float>  $time
-     * @param  list<float>  $velocity
+     * @param  list<float>  $segmentDist  metres covered between sample i and i + 1
      * @param  list<float>  $cumulative  metres covered by each sample
-     * @param  list<array{start: float, length: int, metres: float}>  $taken
-     * @return array{start: float, length: int, metres: float}|null
+     * @param  list<array{start: float, length: int, metres: float, from: float}>  $taken
+     * @return array{start: float, length: int, metres: float, from: float}|null
      */
-    private static function quickestFree(array $time, array $velocity, array $cumulative, int $count, int $length, array $taken): ?array
+    private static function quickestFree(array $time, array $segmentDist, array $cumulative, int $count, int $length, array $taken): ?array
     {
         $candidates = [];
         $end = 0;
@@ -127,8 +135,11 @@ final class WorkBlocks
                 break;
             }
             $overshoot = $span - $length;
-            $metres = $cumulative[$end] - $cumulative[$start] - $overshoot * $velocity[$end - 1];
-            $candidates[] = ['start' => $time[$start], 'length' => $length, 'metres' => $metres];
+            $metres = $cumulative[$end] - $cumulative[$start];
+            if ($overshoot > 0) {
+                $metres -= $segmentDist[$end - 1] * $overshoot / ($time[$end] - $time[$end - 1]);
+            }
+            $candidates[] = ['start' => $time[$start], 'length' => $length, 'metres' => $metres, 'from' => $cumulative[$start]];
         }
 
         usort($candidates, static fn (array $a, array $b): int => $b['metres'] <=> $a['metres']);

@@ -7,6 +7,7 @@ use App\Enums\ExperienceLevel;
 use App\Enums\FallOffTilt;
 use App\Enums\PlanPhase;
 use App\Enums\IngestState;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -91,7 +92,9 @@ it('holds the race block at the athlete\'s own recent mean when load is fine, wi
         ->and(collect(storedLongRunsKm($user))->max())->toBe(11.0)
         ->and(array_sum(array_column($block, 'planned_km')) / count($block))->toBeGreaterThanOrEqual(25.91)
         ->and(storedBlockWeeksKm($user, $season))->toHaveCount(12)
-        ->and(array_sum(storedBlockWeeksKm($user, $season)) / 12)->toBeGreaterThanOrEqual(25.91)
+        ->and(storedTrialWeeks($user))->not->toBeEmpty()
+        ->and(collect(storedBlockWeeksKm($user, $season))->except(storedTrialWeeks($user))->avg())
+        ->toEqualWithDelta(collect($block)->keyBy(fn (array $week): string => $week['week_start']->toDateString())->except(storedTrialWeeks($user))->avg('planned_km'), 0.05)
         ->and(thisWeekKm($user))->toBeGreaterThanOrEqual(25.91)
         ->and(PlanAdaptation::query()->where('user_id', $user->id)->value('volume_floor_km'))->toBeNull();
 });
@@ -131,13 +134,13 @@ function tiltedAthlete(): User
     return $user;
 }
 
-it('renders a fall-off-tilted block at the mean the floor solve lays out for it', function (): void {
+it('lays out a fall-off-tilted block, before quality days are lengthened, at the mean the floor solve asks for', function (): void {
     $user = tiltedAthlete();
 
     app(Periodizer::class)->regenerate($user, Carbon::today());
     $season = Season::query()->where('user_id', $user->id)->firstOrFail();
     $trialOrEasedWeeks = PlannedSession::query()->where('user_id', $user->id)->get()
-        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context) || str_starts_with((string) $s->prescription_reason, 'easy because'))
+        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context) || str_starts_with((string) $s->prescription_reason?->value, 'easy because'))
         ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->unique()->all();
     $block = collect(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season))
         ->filter(fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK)
@@ -161,9 +164,9 @@ it('renders every block week without a trial or an eased taper day at its predic
         ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->unique()->values()->all();
     $trialWeeks = $weeksHolding(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context));
     $easedTaperWeeks = $weeksHolding(fn (PlannedSession $s): bool => $s->phase === PlanPhase::Taper && in_array($s->prescription_reason, [
-        'easy because the outing cannot safely fit the minimum quality structure',
-        'easy because the week has no safe room for meaningful quality',
-        Periodizer::BUDGET_SPENT_REASON,
+        PrescriptionReason::DayTooShort,
+        PrescriptionReason::NoSafeRoom,
+        PrescriptionReason::BudgetSpent,
     ], true));
     $predicted = collect(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season))
         ->filter(fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK)
@@ -191,10 +194,13 @@ it('renders a block on the athlete\'s own run days at the mean the floor solve l
         fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK,
     );
     $stored = storedBlockWeeksKm($user, $season);
+    $withoutTrials = collect($stored)->except(storedTrialWeeks($user));
+    $predicted = collect($block)->keyBy(fn (array $week): string => $week['week_start']->toDateString())->except(storedTrialWeeks($user));
 
     expect($stored)->toHaveCount(count($block))
-        ->and(array_sum($stored) / count($stored))->toEqualWithDelta(array_sum(array_column($block, 'planned_km')) / count($block), 0.05)
-        ->and(array_sum($stored) / count($stored))->toBeGreaterThanOrEqual(25.91);
+        ->and($withoutTrials->count())->toBeLessThan(count($stored))
+        ->and($withoutTrials->avg())->toEqualWithDelta($predicted->avg('planned_km'), 0.05)
+        ->and(array_sum(array_column($block, 'planned_km')) / count($block))->toBeGreaterThanOrEqual(25.91);
 });
 
 it('backs off under the floor after a missed week, and says so on the plan', function (): void {
@@ -248,7 +254,7 @@ function storedLongRunsKm(User $user): array
 {
     $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get();
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
-    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km']);
+    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
 
     return array_values(array_map(
         fn (PlannedSession $s): float => $kmByDate[$s->date->toDateString()],
@@ -256,16 +262,30 @@ function storedLongRunsKm(User $user): array
     ));
 }
 
-/** @return array<string, float> each stored block week's rendered km, keyed by its Monday */
+/**
+ * The Mondays of the weeks holding a stored time trial.
+ *
+ * @return list<string>
+ */
+function storedTrialWeeks(User $user): array
+{
+    return array_values(PlannedSession::query()->where('user_id', $user->id)->get()
+        ->filter(fn (PlannedSession $s): bool => TimeTrial::isTrial($s->prescription_race_context))
+        ->map(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
+        ->unique()->all());
+}
+
+/** @return array<string, float> each stored block week's km, keyed by its Monday, before a quality day is lengthened to hold its session */
 function storedBlockWeeksKm(User $user, Season $season): array
 {
     $blockWeeks = array_map(
         fn (array $week): string => $week['week_start']->toDateString(),
         array_filter(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season), fn (array $week): bool => $week['zone'] === PhaseSchedule::ZONE_BLOCK),
     );
-    $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get();
+    $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get()
+        ->each(fn (PlannedSession $s): PlannedSession => TimeTrial::isTrial($s->prescription_race_context) ? $s : $s->fill(['prescribed_hard_minutes' => null]));
     $baseline = app(TrainingBaseline::class)->forUser($user, Carbon::today());
-    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km']);
+    $kmByDate = PlanRenderer::plannedKmByDate($sessions, $baseline['long_run_km'], $baseline['long_run_cap_km'], false, $baseline['long_run_progression_cap_km'], $baseline['easy_floor_km']);
 
     $kmByWeek = [];
     foreach ($sessions as $session) {

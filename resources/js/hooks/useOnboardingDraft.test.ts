@@ -39,18 +39,15 @@ describe('onboardingReducer', () => {
         });
     });
 
-    it('goes to the days question after a goal type only once sessions are set', () => {
-        expect(run({ type: 'chooseGoalType', value: 'base' })).toMatchObject({
-            step: 'goal',
-            goalType: 'base',
-        });
+    it('skipping sessions goes to the days question only when a target is already set', () => {
+        expect(run({ type: 'skipSessions' }).step).toBe('goal');
         expect(
             run(
                 { type: 'chooseSessions', value: 4 },
-                { type: 'chooseGoalType', value: 'base' },
+                { type: 'goBackFromPreferences' },
+                { type: 'skipSessions' },
             ),
-        ).toMatchObject({ step: 'connected', subIndex: 3 });
-        expect(run({ type: 'skipGoalQuestion' }).step).toBe('goal');
+        ).toMatchObject({ step: 'connected', subIndex: 2 });
     });
 
     it('toggling a run day resets the long run day', () => {

@@ -5,9 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PastRace } from '@/types/inertia';
 
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import RaceOutcomeCard from './RaceOutcomeCard';
+
+preloadIslands(nudgeDialog);
 
 function pastRace(overrides: Partial<PastRace['outcome']> = {}): PastRace {
     return {

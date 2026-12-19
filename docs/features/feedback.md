@@ -44,7 +44,7 @@ A narration flag names an `Analysis` row id, and a re-narration reuses that row 
 
 So the flag is retired where the text it was about is actually lost: [AnalysisRowState::markDone()](../../app/Services/AI/AnalysisRowState.php) stamps `superseded_at` on the row's open flags just as it archives the previous [AnalysisVersion](../../app/Models/AI/AnalysisVersion.php). That is one site for every path that replaces a narration — the per-block "Try again", a plan edit, an ingest, the devtools replay, the rule-based refill — rather than one per dispatcher, and it fires on the replacement rather than on the request for one. A first narration replaces nothing, so it supersedes nothing.
 
-The row is marked, never deleted. A flag is the only thing the athlete has said about a narration, most re-narrations are routine (every ingest re-narrates the run's card flavor), and deleting on one would quietly empty the devtools list of flags nobody had read yet. `plan_day` flags are untouched by this: a prescription is not re-narrated in place — [Periodizer](../../app/Services/Run/Plan/Periodizer.php) deletes unpinned rows and writes new ones, so the new day carries a new id the athlete can flag on its own.
+The row is marked, never deleted. A flag is the only thing the athlete has said about a narration, most re-narrations are routine (today's briefing re-narrates on every run that lands that day), and deleting on one would quietly empty the devtools list of flags nobody had read yet. `plan_day` flags are untouched by this: a prescription is not re-narrated in place — [Periodizer](../../app/Services/Run/Plan/Periodizer.php) deletes unpinned rows and writes new ones, so the new day carries a new id the athlete can flag on its own.
 
 ## The endpoint
 
@@ -61,7 +61,7 @@ Ownership lives in [StoreFeedbackRequest::authorize()](../../app/Http/Requests/S
 
 It posts through `router.post` with `preserveState`, so the confirmation survives the redirect back.
 
-Only the icon and its state are on the first-paint path. The sheet and the form live in [FlagSheet](../../resources/js/components/temari/FlagSheet.tsx), behind a `lazy()` boundary mounted on the first tap, because FlagWrong renders from the shared app chunk and Base UI's dialog would otherwise be loaded by every route — the `base-ui` group in [vite.config.ts](../../vite.config.ts) is `entriesAware` so that split actually reaches the bundle.
+Only the icon and its state are on the first-paint path. The sheet and the form live in [FlagSheet](../../resources/js/components/temari/FlagSheet.tsx), behind a `tapIsland` downloaded on the first tap, because FlagWrong renders from the shared app chunk and Base UI's dialog would otherwise be loaded by every route — the `base-ui` group in [vite.config.ts](../../vite.config.ts) is `entriesAware` so that split actually reaches the bundle.
 
 ## The sheet
 

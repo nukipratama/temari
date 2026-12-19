@@ -3,9 +3,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import RaceGoalForm from './RaceGoalForm';
+
+preloadIslands(nudgeDialog);
 
 const RACE = {
     race_date: '2026-12-06',
@@ -49,7 +52,7 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('set your race')).toBeInTheDocument();
+        expect(screen.getByText('Set your race')).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'set race' }),
         ).toBeInTheDocument();
@@ -65,7 +68,7 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('edit your race')).toBeInTheDocument();
+        expect(screen.getByText('Edit your race')).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'update race' }),
         ).toBeInTheDocument();
@@ -607,8 +610,8 @@ describe('RaceGoalForm', () => {
             />,
         );
 
-        expect(screen.getByText('edit your race')).toBeInTheDocument();
-        expect(screen.queryByText('set your race')).not.toBeInTheDocument();
+        expect(screen.getByText('Edit your race')).toBeInTheDocument();
+        expect(screen.queryByText('Set your race')).not.toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'update race' }),
         ).toBeInTheDocument();

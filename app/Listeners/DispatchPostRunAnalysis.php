@@ -11,7 +11,6 @@ use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
-use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisService;
@@ -59,21 +58,22 @@ class DispatchPostRunAnalysis implements ShouldQueue
     {
         app(NarrationOrigin::class)->set(AnalysisOrigin::Ingest);
 
-        $activity = Activity::query()->with(['detail', 'user', 'runCard'])->find($event->activityId);
+        $activity = Activity::query()->with(['detail', 'user'])->find($event->activityId);
         if ($activity === null || $activity->detail === null) {
             return;
         }
 
         $user = $activity->user;
         $detail = $activity->detail;
-        $verdict = $this->eligibility->forIngestedRun($user, $detail->start_date_local);
-        $ruleBased = match ($verdict) {
-            NarrationVerdict::Demo,
+        $verdict = $this->eligibility->forIngestedRun($user, $detail);
+        $ruleBasedReason = match ($verdict) {
+            NarrationVerdict::Demo => AnalysisOrigin::Demo,
+            NarrationVerdict::TooShort => AnalysisOrigin::ShortRun,
             NarrationVerdict::TooOld,
-            NarrationVerdict::PreConnect => true,
+            NarrationVerdict::PreConnect => AnalysisOrigin::History,
             NarrationVerdict::AwaitingBacklog,
             NarrationVerdict::Eligible,
-            NarrationVerdict::Inactive => false,
+            NarrationVerdict::Inactive => null,
         };
         $athleteAway = $verdict === NarrationVerdict::Inactive;
         // AwaitingBacklog no longer stages: a fresh connect's recent run
@@ -88,7 +88,7 @@ class DispatchPostRunAnalysis implements ShouldQueue
         // $delaySec below, so reserving one for it would only poison the
         // shared per-user slot ahead of the run that does need it — see
         // docs/decisions/chronological-hydration-drain.md.
-        $delaySec = ($isBackfill && ! $ruleBased && ! $stageOnly) ? ($this->staggerBackfill)($activity->user_id) : 0;
+        $delaySec = ($isBackfill && $ruleBasedReason === null && ! $stageOnly) ? ($this->staggerBackfill)($activity->user_id) : 0;
         $isToday = $detail->start_date_local?->toDateString() === $today;
 
         if ($detail->start_date_local !== null) {
@@ -100,9 +100,7 @@ class DispatchPostRunAnalysis implements ShouldQueue
             $this->planReconciliation->forActivity($activity);
         }
 
-        $this->requestCardFlavor($activity, $ruleBased, $stageOnly, $delaySec);
-
-        $this->dispatchActivityGroup($activity, $isBackfill, $ruleBased, $stageOnly, $delaySec);
+        $this->dispatchActivityGroup($activity, $isBackfill, $ruleBasedReason, $stageOnly, $delaySec);
 
         // Daily cadence: refresh the whole daily AI set when today's run
         // lands, so each block narrates with everything done so far today;
@@ -186,44 +184,6 @@ class DispatchPostRunAnalysis implements ShouldQueue
             ->first();
     }
 
-    private function requestCardFlavor(Activity $activity, bool $ruleBased, bool $stageOnly, int $delaySec): void
-    {
-        $card = $activity->runCard;
-        if ($card === null) {
-            return;
-        }
-
-        if ($stageOnly) {
-            $this->analysisService->requestDeferred(RunCard::class, $card->id, AnalysisType::CardFlavor);
-
-            return;
-        }
-
-        if ($ruleBased) {
-            $this->analysisService->requestRuleBased(
-                subjectOrType: RunCard::class,
-                subjectId: $card->id,
-                type: AnalysisType::CardFlavor,
-                refillDone: false,
-            );
-
-            return;
-        }
-
-        $stamped = Analysis::query()
-            ->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)
-            ->where('status', AnalysisStatus::Done)
-            ->value('content_fingerprint');
-
-        $this->analysisService->request(
-            subjectOrType: RunCard::class,
-            subjectId: $card->id,
-            type: AnalysisType::CardFlavor,
-            delaySeconds: $delaySec,
-            invalidate: $stamped !== null && $stamped !== MaterialFingerprint::forActivity($activity),
-        );
-    }
-
     /**
      * Activities started more than `ai.backfill_threshold_hours` ago are
      * treated as backfill. A null start timestamp is steady-state (dispatch
@@ -258,10 +218,10 @@ class DispatchPostRunAnalysis implements ShouldQueue
      * already unresolved, so a live run never narrates ahead of an in-progress
      * backfill; the fast path is reserved for a chain that is already caught up.
      */
-    private function dispatchActivityGroup(Activity $activity, bool $isBackfill, bool $ruleBased, bool $stageOnly, int $delaySec): void
+    private function dispatchActivityGroup(Activity $activity, bool $isBackfill, ?AnalysisOrigin $ruleBasedReason, bool $stageOnly, int $delaySec): void
     {
-        if ($ruleBased) {
-            $this->analysisService->requestActivityGroupRuleBased($activity);
+        if ($ruleBasedReason instanceof AnalysisOrigin) {
+            $this->analysisService->requestActivityGroupRuleBased($activity, $ruleBasedReason);
 
             return;
         }

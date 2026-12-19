@@ -3,8 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defined } from '@/test/defined';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 
 import RegenerateButton from './RegenerateButton';
+
+preloadIslands(nudgeDialog);
 
 beforeEach(() => {
     vi.mocked(router.post).mockClear();

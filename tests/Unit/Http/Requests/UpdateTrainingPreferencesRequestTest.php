@@ -14,7 +14,6 @@ function trainingPreferencesPayload(array $overrides = []): array
     return [
         'experience_level' => 'returning',
         'sessions_per_week' => 4,
-        'goal_type' => 'race',
         'run_days' => [1, 3, 5, 6],
         'long_run_day' => 6,
         ...$overrides,
@@ -46,9 +45,8 @@ it('passes an entirely empty submission — every field is independently nullabl
     expect(validateTrainingPreferences([])->passes())->toBeTrue();
 });
 
-it('rejects an invalid experience_level or goal_type value', function (): void {
-    expect(validateTrainingPreferences(trainingPreferencesPayload(['experience_level' => 'pro']))->passes())->toBeFalse()
-        ->and(validateTrainingPreferences(trainingPreferencesPayload(['goal_type' => 'glory']))->passes())->toBeFalse();
+it('rejects an invalid experience_level value', function (): void {
+    expect(validateTrainingPreferences(trainingPreferencesPayload(['experience_level' => 'pro']))->passes())->toBeFalse();
 });
 
 it('rejects sessions_per_week outside 2-6', function (): void {

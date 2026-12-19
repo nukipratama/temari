@@ -1,9 +1,11 @@
 import type { Cell } from '@/lib/card/types';
 
-import { DISPLAY, MONO } from '@/lib/card/palette';
+import { MARK_ARCS, MARK_STROKE_WIDTH } from '@/components/TemariMark';
+import { HORIZON, MONO } from '@/lib/card/palette';
+import { CARD_WIDTH } from '@/lib/card/types';
 
 /**
- * The drawing primitives the three card styles share, plus the geometry they
+ * The drawing primitives the card styles share, plus the geometry they
  * need (a fitted route path and a contour ring) and real text measurement.
  *
  * Everything emitted is plain SVG a browser rasterises through an `Image` onto
@@ -26,6 +28,9 @@ export interface Font {
  * one step instead of bisecting.
  */
 const MEASURE_SIZE = 1000;
+
+/** Fraunces' optical-size axis tops out here, so a smaller size sets wider and is measured at its own size. */
+const OPTICAL_MAX = 144;
 const advances = new Map<string, number>();
 let measureContext: CanvasRenderingContext2D | null | undefined;
 
@@ -37,15 +42,18 @@ function context(): CanvasRenderingContext2D | null {
     return measureContext;
 }
 
-/** Test seam: forget the measuring context between tests. */
+/** Test seam: forget the measuring context and what it measured between tests. */
 export function resetMeasureContext(): void {
     measureContext = undefined;
+    advances.clear();
 }
 
-/** The width of one string at font-size 1, letter spacing excluded. */
-function advance(value: string, font: Font): number {
+/** The width of one string at font-size 1 when set at `size`, letter spacing excluded. */
+function advance(value: string, font: Font, size: number): number {
+    const at =
+        size < OPTICAL_MAX ? Math.max(Math.round(size), 1) : MEASURE_SIZE;
     const family = font.family ?? MONO;
-    const key = `${family}|${font.weight ?? 400}|${font.italic ? 'i' : 'n'}|${value}`;
+    const key = `${family}|${font.weight ?? 400}|${font.italic ? 'i' : 'n'}|${at}|${value}`;
     const cached = advances.get(key);
     if (cached !== undefined) return cached;
 
@@ -54,8 +62,8 @@ function advance(value: string, font: Font): number {
     // renderer used, so a unit test still gets a plausible, stable number.
     let width = value.length * 0.6;
     if (ctx !== null) {
-        ctx.font = `${font.italic ? 'italic ' : ''}${font.weight ?? 400} ${MEASURE_SIZE}px "${family}"`;
-        width = ctx.measureText(value).width / MEASURE_SIZE;
+        ctx.font = `${font.italic ? 'italic ' : ''}${font.weight ?? 400} ${at}px "${family}"`;
+        width = ctx.measureText(value).width / at;
     }
 
     advances.set(key, width);
@@ -64,7 +72,9 @@ function advance(value: string, font: Font): number {
 
 /** The exact width a string occupies at `size`, letter spacing included. */
 export function measure(value: string, size: number, font: Font = {}): number {
-    return advance(value, font) * size + (font.tracking ?? 0) * value.length;
+    return (
+        advance(value, font, size) * size + (font.tracking ?? 0) * value.length
+    );
 }
 
 /**
@@ -77,10 +87,12 @@ export function fitSize(
     available: number,
     font: Font = {},
 ): number {
-    const unit = advance(value, font);
+    const unit = advance(value, font, nominal);
     if (unit <= 0 || available <= 0) return nominal;
 
-    return Math.min(nominal, available / unit);
+    const size = Math.min(nominal, available / unit);
+
+    return Math.min(size, available / advance(value, font, size));
 }
 
 /** A hard width budget for a variable-length label, with no ellipsis tail. */
@@ -167,6 +179,29 @@ export function doc(
     );
 }
 
+/** A card's drawing: its svg and the height it exports at, 1080 wide. */
+export interface CardDrawing {
+    svg: string;
+    height: number;
+}
+
+/** The card cut to `box` in its own units, exported 1080 wide and as tall as that box. */
+export function cardDoc(
+    box: { x: number; y: number; width: number; height: number },
+    body: string,
+    defs = '',
+): CardDrawing {
+    const height = Math.round((CARD_WIDTH * box.height) / box.width);
+    const defsBlock = defs === '' ? '' : `<defs>${defs}</defs>`;
+
+    return {
+        svg:
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${height}" ` +
+            `viewBox="${num(box.x)} ${num(box.y)} ${num(box.width)} ${num(box.height)}">${defsBlock}${body}</svg>`,
+        height,
+    };
+}
+
 export interface TextOptions extends Font {
     anchor?: 'start' | 'middle' | 'end';
     opacity?: number;
@@ -182,7 +217,7 @@ export function text(
     options: TextOptions = {},
 ): string {
     // A label with nothing to say draws nothing. Guarding here rather than at
-    // each of the three styles' call sites means no block can ship a caption
+    // each style's call sites means no block can ship a caption
     // over an empty value.
     if (value.trim() === '') return '';
 
@@ -210,20 +245,85 @@ export function text(
     );
 }
 
-/** The brand wordmark, the one place Fraunces is set. */
-export function wordmark(
+/** The real `TemariMark`, its 100-unit box placed at x,y and scaled to `size`. */
+export function mark(
     x: number,
     y: number,
     size: number,
-    fill: string,
-    anchor: TextOptions['anchor'] = 'start',
+    inner: string,
 ): string {
-    return text('temari', x, y, size, fill, {
-        family: DISPLAY,
-        weight: 600,
-        italic: true,
-        anchor,
-    });
+    return group(
+        tag(
+            'g',
+            {
+                fill: 'none',
+                'stroke-width': MARK_STROKE_WIDTH,
+                'stroke-linecap': 'round',
+            },
+            tag('path', { stroke: HORIZON, d: MARK_ARCS.outer }) +
+                tag('path', { stroke: inner, d: MARK_ARCS.inner }),
+        ),
+        {
+            transform: `translate(${num(x)} ${num(y)}) scale(${num(size / 100)})`,
+        },
+    );
+}
+
+const WORDMARK: Font = { family: MONO, weight: 700 };
+
+/**
+ * The Login lockup: the mark, then "temari" in JetBrains Mono 700, both
+ * centred on `cy`. Starts at x, or ends there with `anchor: 'end'`.
+ */
+export function lockup(
+    x: number,
+    cy: number,
+    size: number,
+    ink: string,
+    anchor: 'start' | 'end' = 'start',
+): { svg: string; width: number } {
+    const fontSize = size * 0.71;
+    const gap = size * 0.36;
+    const font = { ...WORDMARK, tracking: -0.02 * fontSize };
+    const width = size + gap + measure('temari', fontSize, font);
+    const left = anchor === 'start' ? x : x - width;
+
+    return {
+        svg:
+            mark(left, cy - size / 2, size, ink) +
+            text(
+                'temari',
+                left + size + gap,
+                cy + fontSize * 0.36,
+                fontSize,
+                ink,
+                font,
+            ),
+        width,
+    };
+}
+
+/** Greedy word wrap against measured widths. */
+export function wrap(
+    value: string,
+    size: number,
+    width: number,
+    font: Font = {},
+): string[] {
+    const rows: string[] = [];
+    let current = '';
+    for (const word of value.trim().split(/\s+/)) {
+        const candidate = current === '' ? word : `${current} ${word}`;
+        if (current !== '' && measure(candidate, size, font) > width) {
+            rows.push(current);
+            current = word;
+        } else {
+            current = candidate;
+        }
+    }
+    if (current !== '') rows.push(current);
+
+    return rows;
 }
 
 export interface ShapeOptions {
@@ -334,11 +434,15 @@ export function path(d: string, options: ShapeOptions = {}): string {
 
 export function group(
     inner: string,
-    options: { transform?: string; clip?: string } = {},
+    options: { transform?: string; clip?: string; mask?: string } = {},
 ): string {
     return tag(
         'g',
-        { transform: options.transform, 'clip-path': options.clip },
+        {
+            transform: options.transform,
+            'clip-path': options.clip,
+            mask: options.mask,
+        },
         inner,
     );
 }
@@ -416,41 +520,6 @@ export function closedLoop(
     }
 
     return polylinePath(points, true);
-}
-
-/** Evenly spaced picks along a point list, for km ticks and split dots. */
-export function along(points: Point[], count: number): Point[] {
-    if (points.length === 0 || count < 1) return [];
-
-    const picked: Point[] = [];
-    for (let i = 1; i <= count; i++) {
-        const point =
-            points[Math.round((points.length - 1) * (i / (count + 1)))];
-        if (point !== undefined) picked.push(point);
-    }
-
-    return picked;
-}
-
-/**
- * Whether a projected trace ends where it started, within a loose fraction of
- * the box diagonal — a loop run rather than an out-and-back.
- */
-export function isClosedLoop(
-    points: Point[],
-    width: number,
-    height: number,
-): boolean {
-    const first = points[0];
-    const last = points.at(-1);
-    if (points.length < 2 || first === undefined || last === undefined) {
-        return false;
-    }
-
-    return (
-        Math.hypot(last[0] - first[0], last[1] - first[1]) <=
-        Math.hypot(width, height) * 0.03
-    );
 }
 
 /**

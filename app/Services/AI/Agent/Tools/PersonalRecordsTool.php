@@ -38,7 +38,7 @@ final class PersonalRecordsTool extends ActivityTool
     public static function entry(PersonalRecord $record): array
     {
         return [
-            'category' => $record->category->value,
+            'category' => strtolower($record->category->label()),
             'value_sec' => $record->value_sec,
             'value_formatted' => DurationFormatter::hms((int) round($record->value_sec)),
         ];

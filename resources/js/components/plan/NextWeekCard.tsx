@@ -3,7 +3,12 @@ import { Lock } from 'lucide-react';
 import { DeltaPair } from '@/components/plan/DeltaPair';
 import Chip from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
-import { SESSION_TYPE_LABEL, TIME_TRIAL_LABEL, weekdayLabel } from '@/lib/plan';
+import {
+    SESSION_TYPE_LABEL,
+    TIME_TRIAL_LABEL,
+    UNAIMED_TRIAL_LABEL,
+    weekdayLabel,
+} from '@/lib/plan';
 
 export type NextWeekOutlook = {
     state: 'set' | 'one_more';
@@ -13,7 +18,12 @@ export type NextWeekOutlook = {
         session_type: string;
         over_cap_minutes: number;
     }[];
-    drop: { date: string; session_type: string; time_trial: boolean };
+    drop: {
+        date: string;
+        session_type: string;
+        time_trial: boolean;
+        baseline?: boolean;
+    };
     blocker: string | null;
 };
 
@@ -42,8 +52,8 @@ export default function NextWeekCard({
             aria-label="next week, as of now"
             className="rounded-md bg-muted pad-panel"
         >
-            <p className="text-label-micro text-text-3">
-                next week · as of now
+            <p className="text-eyebrow-micro text-text-2">
+                Next week · as of now
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
                 <span className="text-label-micro text-text-2">
@@ -52,7 +62,9 @@ export default function NextWeekCard({
                 <DeltaPair
                     from={
                         drop.time_trial
-                            ? TIME_TRIAL_LABEL
+                            ? drop.baseline
+                                ? UNAIMED_TRIAL_LABEL
+                                : TIME_TRIAL_LABEL
                             : typeLabel(drop.session_type)
                     }
                     to="easy"

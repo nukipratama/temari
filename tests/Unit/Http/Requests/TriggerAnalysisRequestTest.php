@@ -75,7 +75,7 @@ it('folds the route segments into the validation payload', function (): void {
 });
 
 it('accepts every narrated analysis type against its enum rule', function (): void {
-    foreach (array_filter(AnalysisType::cases(), fn (AnalysisType $case): bool => $case !== AnalysisType::RunInsight) as $case) {
+    foreach (array_filter(AnalysisType::cases(), fn (AnalysisType $case): bool => ! in_array($case, [AnalysisType::RunInsight, AnalysisType::PlanClampVoice], true)) as $case) {
         $validator = Validator::make(
             ['type' => $case->value, 'subjectId' => 1],
             ['type' => new TriggerAnalysisRequest()->rules()['type']],
@@ -83,6 +83,10 @@ it('accepts every narrated analysis type against its enum rule', function (): vo
         expect($validator->passes())->toBeTrue();
     }
 });
+
+it('rejects the retired run insight and the rule-based plan clamp voice as trigger types', function (string $type): void {
+    expect(triggerAnalysisPasses($type, null))->toBeFalse();
+})->with(['run_insight', 'plan_clamp_voice']);
 
 it('rejects an unknown type and a non-positive subjectId', function (): void {
     expect(triggerAnalysisPasses('nonsense', null))->toBeFalse()
@@ -110,7 +114,6 @@ it('accepts the discriminator shape its own dispatch sites write', function (str
     'profile voice ISO week' => ['profile_voice', '2026-W21'],
     'monthly recap month' => ['monthly_recap', '2026-05'],
     'weekly recap keys off the snapshot id' => ['weekly_recap', null],
-    'card flavor keys off the card id' => ['card_flavor', null],
 ]);
 
 /**
@@ -156,12 +159,15 @@ it('rejects any discriminator on the types whose job ignores it', function (stri
 })->with([
     'post_run_speech',
     'weekly_recap',
-    'card_flavor',
 ]);
 
 it('rejects the retired run insight as a type to trigger', function (): void {
     expect(triggerAnalysisPasses('run_insight', null))->toBeFalse()
         ->and(triggerAnalysisPasses('post_run_speech', null))->toBeTrue();
+});
+
+it('rejects the retired card flavor as a type to trigger', function (): void {
+    expect(triggerAnalysisPasses('card_flavor', null))->toBeFalse();
 });
 
 it('requires the discriminator on the types keyed by one', function (string $type): void {

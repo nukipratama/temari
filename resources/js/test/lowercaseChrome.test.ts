@@ -57,18 +57,19 @@ const UPPERCASED_TAGS = new Set([
     'TimeInZoneBar',
 ]);
 
-const MONO_LABELS = new Set([
+const LABEL_STRINGS = new Set([
     'Longest run',
     'Monthly Recap',
     'No date',
-    'This Week',
+    'This week',
     'Time in zone · last 12 weeks',
     'Total km',
     'Total runs',
     'Weekly Recap',
 ]);
 
-const UPPERCASING_CLASSES = /\buppercase\b|\btext-label-|\bsr-only\b/;
+const UPPERCASING_CLASSES =
+    /\buppercase\b|\btext-label-|\btext-eyebrow-|\bsr-only\b/;
 
 const COMPARISON_OPERATORS = [
     ts.SyntaxKind.EqualsEqualsToken,
@@ -174,7 +175,7 @@ function chromeStrings(file: string, source: string): string[] {
         const word = capitalisedWord(text);
         if (
             word !== null &&
-            !MONO_LABELS.has(text) &&
+            !LABEL_STRINGS.has(text) &&
             !rendersUppercase(node)
         ) {
             const line =

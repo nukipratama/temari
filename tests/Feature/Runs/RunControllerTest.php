@@ -8,10 +8,12 @@ use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Metrics\PrBibResolver;
 use App\Services\Run\Story\PastYouMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -51,9 +53,54 @@ it('shows a single run detail with Temari speech + run card', function (): void 
             ->where('detail.name', 'Morning Run')
             ->where('storyLine.speech', 'A solid run, iron lungs on show.')
             ->where('card.special_move', 'Paru-paru Baja')
-            ->has('card.flavor_analysis')
+            ->missing('card.flavor_analysis')
             ->where('card.edition', ['index' => 1, 'total' => 1])
             ->where('card.public_share_url', route('activities.show', ['activity' => $card->activity_id])));
+});
+
+it('prints the run speech headline as the share one-liner, its first sentence without one, and nothing before the speech', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create();
+    RunCard::factory()->for($activity)->create();
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', null));
+
+    $speech = Analysis::factory()->done(new NarrationContent('you did the easy day exactly the way it was written.', 'This was a plain 5 km. It held.')->toStored())->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', 'you did the easy day exactly the way it was written.'));
+
+    $speech->update(['content' => new NarrationContent(null, 'Another 10.5 km on the pile. File it and move on.')->toStored()]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('card.facts.flavor', 'Another 10.5 km on the pile.'));
+});
+
+it('prints the run speech caption as the share one-liner when it has one, and keeps it off the run speech', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create();
+    RunCard::factory()->for($activity)->create();
+    Analysis::factory()->done(new NarrationContent('the last two km paid for the first three.', 'This was a plain 5 km. It held.', [], '5 km this morning. The last two km were the slowest.')->toStored())->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('card.facts.flavor', '5 km this morning. The last two km were the slowest.')
+            ->where('speechAnalysis.title', 'the last two km paid for the first three.')
+            ->where('speechAnalysis.content', 'This was a plain 5 km. It held.')
+            ->missing('speechAnalysis.caption'));
 });
 
 it('sends the run page only the activity and detail fields it renders', function (): void {
@@ -503,4 +550,48 @@ it('ships the hard minutes the run spent', function (): void {
             ->missing('hardMinutes.cap_minutes')
             ->where('hardMinutes.per_km.0.km', 1)
             ->missing('detail.stream_summary.per_km.0.high_hr_sec_by_gap_pace'));
+});
+
+it('ships the pacing review on a race-day run and none on an ordinary day', function (string $raceDate, bool $reviewed): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create([
+        'race_date' => $raceDate,
+        'distance_m' => 5_000,
+        'goal_time_sec' => 1_500,
+        'pacing_position' => 0,
+    ]);
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'start_date_local' => '2026-11-15 08:00:00',
+        'distance' => 5_000,
+        'stream_summary' => ['per_km' => array_map(
+            fn (int $km): array => ['km' => $km, 'pace' => '4:55', 'elapsed_sec' => 295, 'distance_m' => 1000],
+            [1, 2, 3, 4, 5],
+        )],
+    ]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $reviewed
+            ? $page
+                ->where('pacingReview.position', 0)
+                ->where('pacingReview.splits.0', ['km' => 1, 'distance_m' => 1000, 'planned_sec' => 300, 'actual_sec' => 295])
+                ->has('pacingReview.splits', 5)
+            : $page->where('pacingReview', null));
+})->with([
+    'race day' => ['2026-11-15', true],
+    'ordinary day' => ['2026-11-16', false],
+]);
+
+it('keeps another athlete\'s run, and its pacing review, off the page', function (): void {
+    $owner = User::factory()->create();
+    RaceGoal::factory()->for($owner)->create(['race_date' => '2026-11-15', 'distance_m' => 5_000, 'goal_time_sec' => 1_500]);
+    $activity = Activity::factory()->for($owner)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'start_date_local' => '2026-11-15 08:00:00',
+        'distance' => 5_000,
+        'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '4:55', 'elapsed_sec' => 295, 'distance_m' => 1000]]],
+    ]);
+
+    $this->actingAs(User::factory()->create())->get("/activities/{$activity->id}")->assertNotFound();
 });

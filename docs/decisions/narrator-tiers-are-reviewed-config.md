@@ -12,6 +12,10 @@ code_refs:
   - tests/Unit/Services/AI/Narrators/NarratorsCoverageTest.php
 ---
 
+> **Clamp voice superseded (noted 2026-12-07) by [[the-clamp-line-is-rule-based]].** `plan_clamp_voice` has no tier any more; the line is rule-based.
+
+> **Card flavor retired (noted 2026-12-14) by [[the-card-has-no-narrated-flavor]].** `card_flavor` has no tier any more; nothing narrates it.
+
 # Each narrator's tier is reviewed config, with no default and no env override
 
 **Status:** Accepted (decided 2026-12-01)

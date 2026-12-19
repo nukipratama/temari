@@ -13,7 +13,7 @@ use App\Models\ActivityDetail;
 use App\Models\Season;
 use App\Models\StoryLine;
 use App\Models\User;
-use App\Services\AI\AnalysisType;
+use App\Services\Run\Plan\ClampNarrationContext;
 use App\Models\WeeklySnapshot;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -209,7 +209,23 @@ it('still returns every dashboard prop on a full page load', function (): void {
             ->where('hasRuns', true)
             ->has('pastYouTrend')
             ->has('weekPlan')
+            ->where('weekSize', null)
             ->missing('load'));
+});
+
+it('says why the week is this size in a week when the level moved, with only the line and its numbers', function (): void {
+    Carbon::setTestNow('2026-08-12');
+    $user = User::factory()->create();
+    Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 24.0, 'anchor_moved_from_km' => 20.0, 'anchor_moved_on' => '2026-08-10', 'starts_at' => '2026-07-13']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-12', 'volume_multiplier' => 1.0]);
+
+    $this->actingAs($user)->get('/')
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('weekSize', fn (Assert $weekSize) => $weekSize
+                ->where('line', 'your plan moved up this week, from 20 to 24 km.')
+                ->has('facts.0', fn (Assert $fact) => $fact->hasAll(['label', 'value', 'note'])))
+            ->etc());
 });
 
 it('does not ship restDayEasePace on a day that is not a planned rest day', function (): void {
@@ -346,7 +362,7 @@ it('paints Home inside its query budget', function (): void {
 
 // clampVoiceFor is resolved once, not inside the per-day `->map()`, so a day
 // the readiness ceiling stepped down costs one read, not seven.
-it('reads the clamp narration once on a clamped day', function (): void {
+it('reads the clamp line once on a clamped day', function (): void {
     Carbon::setTestNow('2026-09-10 09:00:00');
     $user = User::factory()->create();
 
@@ -365,10 +381,8 @@ it('reads the clamp narration once on a clamped day', function (): void {
 
     $clampReads = 0;
     DB::listen(function (QueryExecuted $query) use (&$clampReads): void {
-        if (str_contains($query->sql, 'select `content`, `content_fingerprint` from `ai_analyses`')
-            && in_array(AnalysisType::PlanClampVoice->value, $query->bindings, true)) {
-            $clampReads++;
-        }
+        $clampReads += str_contains($query->sql, 'from `planned_sessions` where `user_id` = ? and `date` = ? limit 1')
+            && array_any(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), fn (array $frame): bool => ($frame['class'] ?? null) === ClampNarrationContext::class) ? 1 : 0;
     });
 
     $this->actingAs($user)->get('/')

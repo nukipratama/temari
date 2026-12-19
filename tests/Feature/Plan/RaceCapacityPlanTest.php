@@ -13,6 +13,7 @@ use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PlanPageAssembler;
+use App\Services\Run\Plan\PacingStrategy;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\RaceAmbitionAssessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,7 +82,7 @@ it('plans a 50 minute 10K ambition from 70 minute capacity without a crash build
         ->and($goalPaceDays())->toBeGreaterThan(0);
 });
 
-it('prescribes the supported pace on race day and keeps the stated target visible', function (): void {
+it('races an unsupported goal at the goal pace on race day, its splits summing to the goal', function (): void {
     ['user' => $user, 'race' => $race] = capacityAthlete();
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
@@ -92,6 +93,8 @@ it('prescribes the supported pace on race day and keeps the stated target visibl
 
     expect($ambition->state)->toBe(RaceAmbitionState::Unsupported)
         ->and($ambition->targetPaceSecPerKm)->toBe(300)
-        ->and(data_get($raceDay, 'segments.0.pace_sec_per_km'))->toBe($ambition->supportedPaceSecPerKm)
+        ->and(data_get($raceDay, 'segments.0.pace_sec_per_km'))->toBe(300)
+        ->and(data_get($raceDay, 'pacing.position'))->toBe(PacingStrategy::DEFAULT_POSITION)
+        ->and(array_sum(array_column(arrayOf(data_get($raceDay, 'pacing.splits')), 'time_sec')))->toBe(3000)
         ->and($race->refresh()->goal_time_sec)->toBe(3000);
 });

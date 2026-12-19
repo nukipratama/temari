@@ -12,7 +12,7 @@ describe('VersionDiff', () => {
             />,
         );
 
-        expect(screen.getByText('previous vs current')).toBeInTheDocument();
+        expect(screen.getByText('Previous vs current')).toBeInTheDocument();
         expect(screen.getByText('slow').className).toContain('line-through');
         expect(screen.getByText('fast').className).toContain('text-leaf-ink');
     });

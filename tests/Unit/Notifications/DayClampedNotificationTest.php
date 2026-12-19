@@ -4,18 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\NotificationKind;
 use App\Enums\SessionType;
-use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
 use App\Models\TelegramConnection;
 use App\Models\User;
 use App\Notifications\Channels\InAppChannel;
 use App\Notifications\DayClampedNotification;
-use App\Services\AI\AnalysisStatus;
-use App\Services\AI\AnalysisType;
-use App\Services\AI\MaterialFingerprint;
-use App\Services\Run\Metrics\ReadinessCeiling;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
@@ -63,7 +57,7 @@ it('dedupes on the clamped date', function (): void {
         ->toBe('plan_clamp:'.clampDate());
 });
 
-it('prefers the clamp narration once one has landed', function (): void {
+it('carries the rule-based clamp line when the day is clamped', function (): void {
     $user = User::factory()->create();
     PlannedSession::factory()->for($user)->create([
         'date' => clampDate(),
@@ -75,60 +69,11 @@ it('prefers the clamp narration once one has landed', function (): void {
             'inputs' => ['form_status' => null],
         ],
     ]);
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => clampDate(),
-        'status' => AnalysisStatus::Done,
-        'content' => "today's an easy run, the intervals can wait after yesterday's hard session.",
-        'content_fingerprint' => MaterialFingerprint::forClamp(ReadinessCeiling::ModerateOk, SessionType::Easy, false, ['demanding_session_within_24h']),
-    ]);
 
     expect(clampNotification()->toInbox($user)->body)
-        ->toBe("today's an easy run, the intervals can wait after yesterday's hard session.");
+        ->toBe('easy today, replacing interval because you had a demanding session within 24h.');
 });
 
-it('keeps the factual fallback when a completed narration has no matching decision', function (): void {
-    $user = User::factory()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => clampDate(),
-        'status' => AnalysisStatus::Done,
-        'content' => 'old advice from a different assessment.',
-    ]);
-
-    expect(clampNotification()->toInbox($user)->body)->toBe(clampNote());
-});
-
-// The templated note is the permanent floor `the-clamp-explains-itself` keeps
-// it as, so a paused or still-pending narration is never an empty row.
-it('falls back to the templated note while the narration is only pending', function (): void {
-    $user = User::factory()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => clampDate(),
-        'status' => AnalysisStatus::Pending,
-        'content' => null,
-    ]);
-
-    expect(clampNotification()->toInbox($user)->body)->toBe(clampNote());
-});
-
-it('reads the narration for its own date, not another day', function (): void {
-    $user = User::factory()->create();
-    Analysis::factory()->create([
-        'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-        'subject_id' => $user->id,
-        'analysis_type' => AnalysisType::PlanClampVoice,
-        'discriminator' => Carbon::parse(clampDate())->subDay()->toDateString(),
-        'status' => AnalysisStatus::Done,
-        'content' => 'yesterday said something else.',
-    ]);
-
-    expect(clampNotification()->toInbox($user)->body)->toBe(clampNote());
+it('keeps the templated note when the day no longer has a clamp', function (): void {
+    expect(clampNotification()->toInbox(User::factory()->create())->body)->toBe(clampNote());
 });

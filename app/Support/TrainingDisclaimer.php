@@ -12,7 +12,7 @@ namespace App\Support;
  */
 final class TrainingDisclaimer
 {
-    public const string HEADLINE = 'training guidance, not medical advice';
+    public const string HEADLINE = 'Training guidance, not medical advice';
 
     public const string SHORT = 'temari plans from your runs, not a check-up. if something hurts, rest and see a pro.';
 

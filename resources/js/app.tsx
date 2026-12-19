@@ -7,7 +7,7 @@ import { LazyLine } from '@/components/collection/LazyLineChart';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { installOverlayHistory } from '@/hooks/useOverlayHistory';
 import { syncAppBadge, syncAppBadgeOnVisible } from '@/lib/appBadge';
-import { recoverFromStaleChunks } from '@/lib/chunkRecovery';
+import { downloadPage, recoverFromStaleChunks } from '@/lib/chunkRecovery';
 import { installGlobalErrorReporting } from '@/lib/clientErrorReporter';
 import { captureInstallPrompt } from '@/lib/installPrompt';
 import { startContextualBackSession } from '@/lib/navigationMemory';
@@ -110,7 +110,8 @@ void createInertiaApp({
         if (!importer) {
             throw new Error(`Inertia page not found: ${name}`);
         }
-        const module: { default: ComponentType } | undefined = await importer();
+        const module: { default: ComponentType } | undefined =
+            await downloadPage(importer);
         // A stale chunk resolves to nothing once recoverFromStaleChunks has taken over; the page is reloading.
         if (module === undefined) {
             return new Promise<never>(() => undefined);

@@ -10,6 +10,8 @@ import { useState } from 'react';
 
 import type { EditablePlanDay, MoveWarning, PlanDay } from '@/lib/plan';
 
+import PacingSetter from '@/components/pacing/PacingSetter';
+import PacingSplits from '@/components/pacing/PacingSplits';
 import {
     AskedRanResult,
     ChangeRow,
@@ -23,7 +25,6 @@ import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { formatDurationHMS } from '@/lib/pace';
 import {
-    budgetChange,
     dayStatusGlyph,
     deltaDirection,
     easedFromDelta,
@@ -31,7 +32,6 @@ import {
     fastFinishPaceLabel,
     judgedDayResult,
     paceEaseDelta,
-    prescriptionWhy,
     raceLongPaceLabel,
     ranHot,
     sessionHint,
@@ -39,6 +39,7 @@ import {
     SESSION_TYPE_LABEL,
     sessionLabel,
     TIME_TRIAL_LABEL,
+    UNAIMED_TRIAL_LABEL,
     STATUS_LABEL,
     STATUS_MEANING,
     targetLabel,
@@ -75,7 +76,7 @@ function runSummary(run: PlanDay['activities'][number]): string {
 function RunList({ runs }: Readonly<{ runs: PlanDay['activities'] }>) {
     return (
         <div className="mt-3">
-            <p className="text-label-micro text-text-2">
+            <p className="text-eyebrow-micro text-text-2">
                 {runs.length === 1 ? 'Run' : 'Runs'}
             </p>
             <ul className="mt-1 divide-y divide-border">
@@ -126,9 +127,6 @@ function complianceLabel(day: PlanDay): string {
 export const DROPPED_WHY =
     "last week's easy runs went too hard, so this stays easy.";
 
-export const HARD_DAY_WHY =
-    'this week already has two hard days, so this one is easy.';
-
 export function dayChanges(day: PlanDay) {
     const adjustedFrom = volumeAdjustedFrom(day);
     const trimmed = adjustedFrom !== null && adjustedFrom > day.distance_km;
@@ -137,16 +135,19 @@ export function dayChanges(day: PlanDay) {
         droppedDelta: day.dropped_from
             ? {
                   from: day.dropped_from.time_trial
-                      ? TIME_TRIAL_LABEL
+                      ? day.dropped_from.baseline
+                          ? UNAIMED_TRIAL_LABEL
+                          : TIME_TRIAL_LABEL
                       : (SESSION_TYPE_LABEL[day.dropped_from.session_type] ??
                         day.dropped_from.session_type),
                   to: sessionLabel(day),
               }
             : null,
-        budgetDelta: budgetChange(day),
-        hardDayDelta: day.hard_day_dropped
-            ? { from: 'hard', to: 'easy' }
-            : null,
+        budgetDelta: day.budget_change,
+        hardDayDelta:
+            day.hard_day_why === null
+                ? null
+                : { from: 'hard', to: 'easy', why: day.hard_day_why },
         sessionDelta: day.eased_from
             ? easedFromDelta(day.eased_from, day)
             : null,
@@ -171,7 +172,7 @@ function dayPoint(day: PlanDay) {
         purpose: ['long', 'tempo', 'interval'].includes(day.session_type)
             ? day.purpose
             : null,
-        doseWhy: prescriptionWhy(day),
+        doseWhy: day.hard_day_why === null ? day.prescription_why : null,
         tiltWhy: fallOffTiltWhy(day),
         hint: sessionHint(day),
     };
@@ -185,8 +186,14 @@ function dayPoint(day: PlanDay) {
  * only there, never in the headline.
  */
 export function hasDayDetail(day: EditablePlanDay): boolean {
-    const { droppedDelta, budgetDelta, sessionDelta, paceDelta, weekFitDelta } =
-        dayChanges(day);
+    const {
+        droppedDelta,
+        budgetDelta,
+        hardDayDelta,
+        sessionDelta,
+        paceDelta,
+        weekFitDelta,
+    } = dayChanges(day);
     const { purpose, doseWhy, tiltWhy, hint } = dayPoint(day);
     const { move, skip, restore } = day.actions;
 
@@ -194,6 +201,7 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         day.segments.some((s) => (s.minutes ?? 0) > 0) ||
         droppedDelta !== null ||
         budgetDelta !== null ||
+        hardDayDelta !== null ||
         sessionDelta !== null ||
         paceDelta !== null ||
         weekFitDelta !== null ||
@@ -209,6 +217,7 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         Boolean(day.result_note) ||
         day.activities.length > 0 ||
         day.override !== null ||
+        day.pacing !== null ||
         move ||
         skip ||
         restore
@@ -297,7 +306,7 @@ export function DayHeadline({ day }: Readonly<{ day: PlanDay }>) {
  * Everything a day holds beyond its headline: the eased-value change rows,
  * what the session is for, the readiness step-down
  * beside the standing prescription, credit and heat notes, the segment
- * graph, what was actually run and the Move, Skip and restore actions
+ * graph, a race or trial day's pacing, what was actually run and the Move, Skip and restore actions
  * `SessionEditRules` allows.
  */
 export default function DayDetail({
@@ -404,7 +413,7 @@ export default function DayDetail({
                         tag="two hard days"
                     />
                     <p className="mt-1 text-xs text-text-2">
-                        {HARD_DAY_WHY}
+                        {hardDayDelta.why}
                         {whyLink('hard_day')}
                     </p>
                 </>
@@ -490,7 +499,7 @@ export default function DayDetail({
                 <div
                     className={cn(changed || day.override ? 'mt-3' : undefined)}
                 >
-                    <p className="text-label-micro text-text-3">the point</p>
+                    <p className="text-eyebrow-micro text-text-2">The point</p>
                     {purpose && (
                         <p className="mt-1 text-xs leading-relaxed text-foreground">
                             {purpose}
@@ -542,6 +551,26 @@ export default function DayDetail({
                 }
                 closesAtGoalPace={day.closes_at_goal_pace}
             />
+            {day.pacing && (
+                <div className="mt-3">
+                    <p className="text-eyebrow-micro text-text-2">Pacing</p>
+                    {day.pacing.editable && day.pacing.by_position ? (
+                        <PacingSetter
+                            position={day.pacing.position}
+                            byPosition={day.pacing.by_position}
+                            url={`/plan/sessions/${day.id}/pacing`}
+                            only={['weeks', 'flash']}
+                            className="mt-2"
+                        />
+                    ) : (
+                        <PacingSplits
+                            position={day.pacing.position}
+                            splits={day.pacing.splits}
+                            className="mt-2"
+                        />
+                    )}
+                </div>
+            )}
             {day.activities.length > 0 && <RunList runs={day.activities} />}
             {(canMove || canSkip || canUnskip) && (
                 <div className="mt-3">
