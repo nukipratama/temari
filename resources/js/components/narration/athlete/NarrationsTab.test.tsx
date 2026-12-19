@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePoll } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,5 +111,56 @@ describe('NarrationsTab', () => {
         renderTab({ narrations: [] });
 
         expect(screen.getByText('no narrations here')).toBeInTheDocument();
+    });
+
+    it('polls the rows only while a flagged row is queued or running', () => {
+        const start = vi.fn();
+        const stop = vi.fn();
+        vi.mocked(usePoll).mockReturnValue({ start, stop, polling: false });
+        const flag = {
+            reason: null,
+            note: null,
+            at: null,
+            superseded: false,
+        };
+
+        const { rerender } = renderTab({
+            narrations: [{ ...aRow, status: 'queued' }],
+        });
+
+        expect(usePoll).toHaveBeenCalledWith(
+            5000,
+            { only: ['narrations', 'replayBudget'] },
+            { autoStart: false },
+        );
+        expect(start).not.toHaveBeenCalled();
+
+        rerender(
+            <NarrationsTab
+                narrations={[{ ...aRow, flag, status: 'queued' }]}
+                nextCursor={null}
+                filters={{ kind: null, status: null, before: null }}
+                availableKinds={[]}
+                availableStatuses={[]}
+                replayBudget={{ cap: 0.5, spent_today: 0, cap_reached: false }}
+                athleteId={7}
+                currency="USD"
+            />,
+        );
+        expect(start).toHaveBeenCalledTimes(1);
+
+        rerender(
+            <NarrationsTab
+                narrations={[{ ...aRow, flag, status: 'done' }]}
+                nextCursor={null}
+                filters={{ kind: null, status: null, before: null }}
+                availableKinds={[]}
+                availableStatuses={[]}
+                replayBudget={{ cap: 0.5, spent_today: 0, cap_reached: false }}
+                athleteId={7}
+                currency="USD"
+            />,
+        );
+        expect(stop).toHaveBeenCalledTimes(2);
     });
 });

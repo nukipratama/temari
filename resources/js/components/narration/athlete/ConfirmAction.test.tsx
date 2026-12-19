@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { RefreshCw } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
@@ -20,6 +20,15 @@ function renderAction(
     );
 }
 
+function confirm() {
+    fireEvent.click(screen.getByRole('button', { name: /retry all failed/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+}
+
+function postOptions() {
+    return formMock.post.mock.lastCall?.[1];
+}
+
 describe('ConfirmAction', () => {
     it('posts nothing until the confirm step is answered', () => {
         renderAction();
@@ -37,8 +46,83 @@ describe('ConfirmAction', () => {
 
         expect(formMock.post).toHaveBeenCalledWith(
             '/devtools/narration/athletes/7/retry-failed',
-            { preserveScroll: true },
+            expect.objectContaining({ preserveScroll: true }),
         );
+    });
+
+    it('closes the confirm step once the post succeeds', () => {
+        renderAction();
+        confirm();
+
+        act(() => postOptions().onSuccess());
+
+        expect(
+            screen.queryByRole('button', { name: 'confirm' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: /retry all failed/i }),
+        ).toBeInTheDocument();
+    });
+
+    it('keeps the confirm step open and names the status when the server fails', () => {
+        renderAction();
+        confirm();
+
+        let handled: boolean | undefined;
+        act(() => {
+            handled = postOptions().onHttpException({ status: 500 });
+        });
+
+        expect(handled).toBe(false);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'that did not go through: the server answered 500. try again.',
+        );
+        expect(
+            screen.getByRole('button', { name: 'confirm' }),
+        ).toBeInTheDocument();
+    });
+
+    it('shows the first validation message in place', () => {
+        renderAction();
+        confirm();
+
+        act(() =>
+            postOptions().onError({
+                analysis_id: 'the selected analysis id is invalid.',
+            }),
+        );
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'that did not go through: the selected analysis id is invalid.',
+        );
+    });
+
+    it('says the server was unreachable on a network error', () => {
+        renderAction();
+        confirm();
+
+        let handled: boolean | undefined;
+        act(() => {
+            handled = postOptions().onNetworkError(new Error('offline'));
+        });
+
+        expect(handled).toBe(false);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'that did not go through: the server could not be reached. try again.',
+        );
+    });
+
+    it('clears the failure when the confirm step is armed again', () => {
+        renderAction();
+        confirm();
+        act(() => postOptions().onHttpException({ status: 500 }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+        fireEvent.click(
+            screen.getByRole('button', { name: /retry all failed/i }),
+        );
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('disarms on cancel', () => {
