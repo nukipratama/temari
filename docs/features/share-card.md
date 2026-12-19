@@ -71,9 +71,11 @@ beside the place. Only the Splits style prints a race's splits: the race name he
 **The workout label.** A quality session names itself where the run's kind sits: the heading of
 the broadsheet, topo plate and splits card, the ticket's band in place of RUN PASS (its CLASS cell
 keeps the short type), and the big-figure sticker's caption. `CardFacts` ships `workout`: intervals
-when the laps show reps by the run page's own interval check, or when the day's longest run met an
+when the laps show reps by the run page's own interval check, or when the day's judged run met an
 interval plan; tempo when it met a tempo plan, with the blocks the day's judge measured on it
 (`block_minutes` over `blocks_prescribed`, sent only once `block_pace_sec` says they were measured).
+The judged run is the one whose stream the judge measured blocks on (`stream_activity_id`), else
+the day's longest, so the label and the rep chart name the same run.
 The day's plan counts as the session it settled into (`EffectiveSession::settledTypeOf`), so an
 eased workout names none. The browser builds the label (`kindOf()` in
 [facts.ts](../../resources/js/lib/card/facts.ts)): `INTERVALS · 7 × 400 m` from the same session
