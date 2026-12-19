@@ -8,6 +8,7 @@ import type {
 
 import { Card } from '@/components/ui/card';
 import Chip from '@/components/ui/Chip';
+import { cn } from '@/lib/cn';
 import { fmt, formatCost, formatTimestamp } from '@/pages/Narration/helpers';
 
 import ConfirmAction from './ConfirmAction';
@@ -38,6 +39,7 @@ export default function NarrationRow({
         collapsible && !expanded
             ? `${content.slice(0, COLLAPSE_AT)}…`
             : content;
+    const replayInFlight = isReplayInFlight(row);
     const toolCalls = row.tool_calls.map((call, index) => ({
         ...call,
         id: `${index}-${call.tool}`,
@@ -107,7 +109,12 @@ export default function NarrationRow({
 
             {content !== '' && (
                 <>
-                    <p className="narration-dense mt-3 whitespace-pre-line">
+                    <p
+                        className={cn(
+                            'narration-dense mt-3 whitespace-pre-line',
+                            replayInFlight && 'opacity-50',
+                        )}
+                    >
                         {shown}
                     </p>
                     {collapsible && (
@@ -145,7 +152,28 @@ export default function NarrationRow({
                 </div>
             )}
 
-            {row.flag !== null && (
+            {replayInFlight && (
+                <div
+                    role="status"
+                    className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-text-2"
+                >
+                    <RefreshCw
+                        aria-hidden
+                        className="h-3 w-3 shrink-0 animate-spin text-leaf-ink motion-reduce:animate-none"
+                    />
+                    <span>
+                        <span className="font-semibold text-foreground">
+                            {row.status === 'queued'
+                                ? 'replay queued.'
+                                : 'replay running.'}
+                        </span>{' '}
+                        the text above is the old version; the new one replaces
+                        it when it lands.
+                    </span>
+                </div>
+            )}
+
+            {row.flag !== null && !replayInFlight && (
                 <div className="mt-3">
                     <ConfirmAction
                         label="replay"
@@ -163,6 +191,13 @@ export default function NarrationRow({
                 </div>
             )}
         </Card>
+    );
+}
+
+export function isReplayInFlight(row: Row): boolean {
+    return (
+        row.flag !== null &&
+        (row.status === 'queued' || row.status === 'processing')
     );
 }
 
