@@ -473,7 +473,7 @@ class PostRunSpeechNarrator
         $context = $this->context($activity, $detail, $mood);
         $facts = null;
         $factsOnce = function () use ($tools, $context, &$facts): array {
-            return $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
+            return $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null, 'reps' => $context['reps'] ?? null];
         };
 
         $decoded = $this->caller->call(

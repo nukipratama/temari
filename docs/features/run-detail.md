@@ -236,7 +236,8 @@ among the listed lap rows (`PostRunSpeechNarrator::captionComplaint()`). The
 same reps reach the model in the speech's starting context (`reps`: the `count`
 and, for `each` rep, its `distance_m`, `duration` and the `paces` of its laps,
 from `LapsTool::repLaps()`), because a model that never calls `get_laps` cannot
-meet the check; a run with no reps carries no `reps` key. A
+meet the check; a run with no reps carries no `reps` key. The fact check
+accepts a quote of these figures as it does a tool's. A
 rewrite rejected again is kept and logged as `narrator.ai.rejected_output_kept`
 only when every remaining complaint is caption style (length, sentence count,
 a fragment, a pronoun, the number cap, jargon or the heart rate). A fact check,

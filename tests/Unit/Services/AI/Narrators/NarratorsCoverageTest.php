@@ -1634,6 +1634,17 @@ it('PostRunSpeechNarrator puts the rep count, each rep and its pace in the conte
     ]);
 });
 
+it('PostRunSpeechNarrator keeps a caption that quotes a rep duration from the context\'s reps', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $caption = 'Seven 400s ran between 4:55 and 5:23 a km, the first in 2:02 and the last in 2:09. '
+        .'The first five held within ten seconds of each other, and the last two slowed. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
 it('PostRunSpeechNarrator hands a run with no reps no reps key and the same context as before', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $d->update(['stream_summary' => ['laps' => [
