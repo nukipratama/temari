@@ -41,7 +41,7 @@ const DAYS = [
 
 const NEXT_WEEK = [
     {
-        ...planDay({ id: 4, date: '2026-11-25', distance_km: 3.7 }),
+        ...planDay({ id: 4, date: '2026-11-25' }),
         pending_drop: {
             session_type: 'interval',
             time_trial: true,
