@@ -16,6 +16,8 @@ code_refs:
 
 > **Partly superseded (2026-12-18) by [[the-peak-week-goal-is-sized-by-the-forecast]].** The peak-week season goal now takes its target from this forecast, once; the other season goals and the Profile season card keep their own figures.
 
+> **Superseded fact (2026-12-19):** next week's day that a set run-too-hard drop names is now shown as Monday will plan it, so a pending drop no longer leaves next week's day rows above its forecast (see [[plan-periodizer]], "The week warns before it costs").
+
 # The weeks ahead are a forecast of following the plan
 
 **Status:** Accepted (2026-12-17). Decision #2685, built in #2692.

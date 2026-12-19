@@ -127,21 +127,36 @@ function complianceLabel(day: PlanDay): string {
 export const DROPPED_WHY =
     "last week's easy runs went too hard, so this stays easy.";
 
+type DroppedSession = NonNullable<PlanDay['dropped_from']>;
+
+function droppedLabel(dropped: DroppedSession): string {
+    if (dropped.time_trial) {
+        return dropped.baseline ? UNAIMED_TRIAL_LABEL : TIME_TRIAL_LABEL;
+    }
+
+    return SESSION_TYPE_LABEL[dropped.session_type] ?? dropped.session_type;
+}
+
+/** Why next week's day is already easy before Monday plans it so, and when its session can come back. */
+function pendingDropLine(
+    drop: NonNullable<EditablePlanDay['pending_drop']>,
+): string {
+    const session = droppedLabel(drop);
+
+    return `your ${session} was here. ${drop.why}, so this one's an easy run. ${
+        drop.blocker === null
+            ? 'from monday you can bring it back here.'
+            : `it can't come back: it's ${drop.blocker}.`
+    }`;
+}
+
 export function dayChanges(day: PlanDay) {
     const adjustedFrom = volumeAdjustedFrom(day);
     const trimmed = adjustedFrom !== null && adjustedFrom > day.distance_km;
 
     return {
         droppedDelta: day.dropped_from
-            ? {
-                  from: day.dropped_from.time_trial
-                      ? day.dropped_from.baseline
-                          ? UNAIMED_TRIAL_LABEL
-                          : TIME_TRIAL_LABEL
-                      : (SESSION_TYPE_LABEL[day.dropped_from.session_type] ??
-                        day.dropped_from.session_type),
-                  to: sessionLabel(day),
-              }
+            ? { from: droppedLabel(day.dropped_from), to: sessionLabel(day) }
             : null,
         budgetDelta: day.budget_change,
         hardDayDelta:
@@ -199,6 +214,7 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
 
     return (
         day.segments.some((s) => (s.minutes ?? 0) > 0) ||
+        day.pending_drop !== null ||
         droppedDelta !== null ||
         budgetDelta !== null ||
         hardDayDelta !== null ||
@@ -335,6 +351,7 @@ export default function DayDetail({
         weekFitDelta,
     } = dayChanges(day);
     const changed =
+        day.pending_drop !== null ||
         droppedDelta !== null ||
         hardDayDelta !== null ||
         budgetDelta !== null ||
@@ -373,6 +390,11 @@ export default function DayDetail({
 
     return (
         <>
+            {day.pending_drop && (
+                <p className="text-xs leading-relaxed text-text-2">
+                    {pendingDropLine(day.pending_drop)}
+                </p>
+            )}
             {droppedDelta && (
                 <>
                     <ChangeRow

@@ -107,6 +107,7 @@
     "weeks[].days[].pacing.splits[].pace_range.slow_sec_per_km",
     "weeks[].days[].pacing.splits[].pace_sec_per_km",
     "weeks[].days[].pacing.splits[].time_sec",
+    "weeks[].days[].pending_drop",
     "weeks[].days[].phase",
     "weeks[].days[].pinned",
     "weeks[].days[].prescribed_km",

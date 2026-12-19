@@ -918,4 +918,13 @@ export type EditablePlanDay = PlanDay & {
     move_warnings: Record<string, MoveWarning>;
     /** Set on a day a make-up emptied: the day, Y-m-d, its session moved to. */
     made_up_on: string | null;
+    /** Next week's day this week's set drop takes the quality session from on Monday: the day
+     *  above is already as Monday will plan it, and this is what it loses and what keeps it lost. */
+    pending_drop: {
+        session_type: string;
+        time_trial: boolean;
+        baseline?: boolean;
+        why: string;
+        blocker: string | null;
+    } | null;
 };

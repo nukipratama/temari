@@ -85,8 +85,8 @@ export default function NextWeekCard({
                 </p>
             ) : (
                 <p className="mt-2 text-xs text-text-2">
-                    {state === 'set' ? 'you can' : 'you could'} bring it back on
-                    the day.
+                    from monday you {state === 'set' ? 'can' : 'could'} bring it
+                    back on the plan.
                 </p>
             )}
         </section>

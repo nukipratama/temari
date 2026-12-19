@@ -73,6 +73,7 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         move_targets: [],
         move_warnings: {},
         made_up_on: null,
+        pending_drop: null,
         override: null,
         ...overrides,
     };
@@ -1638,6 +1639,47 @@ describe('DayDetail override', () => {
         });
 
         expect(screen.getByText('baseline trial')).toHaveClass('line-through');
+    });
+
+    it("says why next week's day is already easy and when its trial can come back", () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                segments: [],
+                pending_drop: {
+                    session_type: 'interval',
+                    time_trial: true,
+                    why: "friday's long run went 18 min over your heart-rate cap",
+                    blocker: null,
+                },
+            }),
+        });
+
+        expect(
+            screen.getByText(
+                "your time trial was here. friday's long run went 18 min over your heart-rate cap, so this one's an easy run. from monday you can bring it back here.",
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("says next week's dropped session can't come back near the race", () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                pending_drop: {
+                    session_type: 'tempo',
+                    time_trial: false,
+                    why: "tuesday's easy (16 min) and thursday's easy (17 min) went over your heart-rate cap",
+                    blocker: 'race week',
+                },
+            }),
+        });
+
+        expect(
+            screen.getByText(
+                /so this one's an easy run\. it can't come back: it's race week\.$/,
+            ),
+        ).toHaveTextContent(/^your tempo was here\./);
     });
 
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {
