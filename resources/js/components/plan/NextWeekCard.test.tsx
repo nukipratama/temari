@@ -22,7 +22,9 @@ describe('NextWeekCard', () => {
             name: 'next week, as of now',
         });
         expect(card).toHaveTextContent(/thu\s*tempo\s*→\s*easy/i);
-        expect(card).toHaveTextContent('you can bring it back on the day.');
+        expect(card).toHaveTextContent(
+            'from monday you can bring it back on the plan.',
+        );
         expect(card).toHaveTextContent(
             'over your heart-rate cap: tue easy 9 min, sat long run 14 min.',
         );
@@ -36,7 +38,7 @@ describe('NextWeekCard', () => {
         expect(
             screen.getByText("can't bring back: race week"),
         ).toBeInTheDocument();
-        expect(screen.queryByText(/bring it back on the day/)).toBeNull();
+        expect(screen.queryByText(/bring it back on the plan/)).toBeNull();
     });
 
     it('marks a session one more hot day away as at risk', () => {
@@ -52,7 +54,9 @@ describe('NextWeekCard', () => {
 
         expect(screen.getByText('at risk')).toBeInTheDocument();
         expect(
-            screen.getByText('you could bring it back on the day.'),
+            screen.getByText(
+                'from monday you could bring it back on the plan.',
+            ),
         ).toBeInTheDocument();
         expect(
             screen.getByText(/one more easy day over it this week makes it so/),
