@@ -25,12 +25,23 @@ export function tagBaseline(svg: string, word: string): number {
     );
 }
 
-/** The top of the voice line: its first Fraunces row's baseline less the 0.8em it is set below its top. */
-export function voiceTop(svg: string): number {
-    const match =
-        /<text x="[\d.]+" y="([\d.]+)" font-family="Fraunces" font-size="([\d.]+)"/.exec(
-            svg,
-        );
+/** The top of the lockup's drawn mark, the print's last mark: its outer arc's stroke starts 7 units into its 100-unit box. */
+export function lockupTop(svg: string): number {
+    const [, y = '0', scale = '0'] =
+        [
+            ...svg.matchAll(
+                /<g transform="translate\([\d.]+ ([\d.]+)\) scale\(([\d.]+)\)"><g fill="none"/g,
+            ),
+        ].at(-1) ?? [];
 
-    return Number(match?.[1]) - Number(match?.[2]) * 0.8;
+    return Number(y) + 7 * Number(scale);
+}
+
+/** The baseline of the value a stat row sets under `label`. */
+export function valueBaseline(svg: string, label: string): number {
+    return Number(
+        new RegExp(`>${label}</text><text x="[\\d.]+" y="([\\d.]+)"`).exec(
+            svg,
+        )?.[1],
+    );
 }

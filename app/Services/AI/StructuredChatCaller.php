@@ -155,7 +155,11 @@ final readonly class StructuredChatCaller
                     $complaint = ($options->validator)($decoded);
 
                     if ($complaint !== null) {
-                        if (! $options->keepOnSecondRejection) {
+                        $keep = $options->keepOnSecondRejection instanceof Closure
+                            ? ($options->keepOnSecondRejection)($decoded)
+                            : $options->keepOnSecondRejection;
+
+                        if (! $keep) {
                             throw new RejectedOutputException('LLM structured output rejected twice: '.$complaint);
                         }
 

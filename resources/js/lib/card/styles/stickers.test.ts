@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { printFacts } from '@/lib/card/facts';
-import { HORIZON, INK, WHITE } from '@/lib/card/palette';
+import { HORIZON, INK, SANS, WHITE } from '@/lib/card/palette';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
-import { resetMeasureContext } from '@/lib/card/svg';
+import { measure, resetMeasureContext } from '@/lib/card/svg';
 import {
     ALL_FACTS,
     STICKER_INKS,
@@ -133,8 +133,9 @@ describe('stickers', () => {
 
     describe('one-liner', () => {
         const EIGHT = 'a tempo that turned into a harder workout.';
-        const FIFTY =
-            'Ten kilometres at 5:37 a kilometre, and the last three were the quickest of the day. That is a body that wanted more, not one that was spent. Next week the long run gets longer, the easy days stay easy, and temari keeps the score, so nobody ever quietly coasts.';
+        const EIGHTY =
+            'Seven 400 m reps on a warm morning, every one inside 1:41, and the last came back quicker than the first. The recoveries stayed honest at 90 seconds, which is where most sessions fall apart and the numbers start to lie. The fifth rep was the only wobble, two seconds slow, and the sixth fixed it fast. That is a session run with control rather than hope, and it leaves enough in the legs for the long run on Sunday.';
+        const FONT = { family: SANS, weight: 600 };
 
         beforeEach(() => stubBrowserTextMetrics());
         afterEach(() => {
@@ -142,17 +143,34 @@ describe('stickers', () => {
             resetMeasureContext();
         });
 
-        const rowsOf = (svg: string) =>
-            [
+        const rowsOf = (svg: string) => {
+            const words = [
                 ...svg.matchAll(
-                    /<text x="([\d.-]+)" y="([\d.-]+)"[^>]*font-family="Fraunces"[^>]*font-size="([\d.]+)"[^>]*font-style="italic"[^>]*>([^<]*)</g,
+                    /<text x="([\d.-]+)" y="([\d.-]+)" font-family="Plus Jakarta Sans" font-size="([\d.]+)" font-weight="600"[^>]*>([^<]*)</g,
                 ),
             ].map((match) => ({
                 x: Number(match[1]),
                 y: Number(match[2]),
                 size: Number(match[3]),
-                value: match[4],
+                value: match[4] ?? '',
             }));
+            const rows = new Map<number, typeof words>();
+            for (const word of words) {
+                rows.set(word.y, [...(rows.get(word.y) ?? []), word]);
+            }
+
+            return [...rows.values()].map((row) => {
+                const last = row.at(-1)!;
+
+                return {
+                    x: row[0]!.x,
+                    y: row[0]!.y,
+                    size: row[0]!.size,
+                    value: row.map((word) => word.value).join(' '),
+                    right: last.x + measure(last.value, last.size, FONT),
+                };
+            });
+        };
 
         const markOf = (svg: string) => {
             const match =
@@ -170,42 +188,48 @@ describe('stickers', () => {
             };
         };
 
-        it('sets a short caption on two rows at the full voice size', () => {
-            for (const ink of STICKER_INKS) {
-                const svg = renderSticker(facts('easy', EIGHT), 'line', ink);
-                const rows = rowsOf(svg);
+        it('is tested at the caption ceiling of 80 words in four sentences', () => {
+            expect(EIGHTY.split(' ')).toHaveLength(80);
+            expect(EIGHTY.split(/(?<=[.!?])\s+/)).toHaveLength(4);
+        });
 
-                expect(rows.length, ink).toBeLessThanOrEqual(2);
+        it('sets a short caption at the full size in the heavy sans', () => {
+            for (const ink of STICKER_INKS) {
+                const rows = rowsOf(
+                    renderSticker(facts('easy', EIGHT), 'line', ink),
+                );
+
                 expect(rows.map((row) => row.value).join(' ')).toBe(EIGHT);
                 expect(rows[0]?.size).toBe(64);
             }
         });
 
-        it('wraps to a 900-unit block, steps a long caption down and keeps every word', () => {
+        it('steps an 80-word paragraph down to eight rows inside its box, keeping every word', () => {
             const rows = rowsOf(
-                renderSticker(facts('easy', FIFTY), 'line', 'white'),
+                renderSticker(facts('easy', EIGHTY), 'line', 'white'),
             );
-            const size = rows[0]?.size ?? 0;
 
-            expect(rows.map((row) => row.value).join(' ')).toBe(FIFTY);
-            expect(size).toBeLessThan(64);
-            expect(rows.length).toBeLessThanOrEqual(6);
-            for (const row of rows) {
-                expect(row.x - rows[0]!.x, 'rows share one left edge').toBe(0);
-            }
+            expect(rows.map((row) => row.value).join(' ')).toBe(EIGHTY);
+            expect(rows.length).toBeLessThanOrEqual(8);
+            expect(rows[0]!.size).toBeLessThan(64);
+            expect(rows.at(-1)!.y).toBeLessThan(STICKER_BOX);
         });
 
-        it('keeps a mid-length caption at the full voice size while it fits the row cap', () => {
-            const svg = renderSticker(facts(), 'line', 'white');
-            const rows = rowsOf(svg);
+        it('justifies every row to one right edge but the last, which stays ragged', () => {
+            const rows = rowsOf(
+                renderSticker(facts('easy', EIGHTY), 'line', 'white'),
+            );
+            const edge = rows[0]!.right;
 
-            expect(rows.map((row) => row.value).join(' ')).toBe(LINE);
-            expect(rows.length).toBeLessThanOrEqual(6);
-            expect(svg).toContain('font-size="64"');
+            for (const row of rows.slice(0, -1)) {
+                expect(row.x).toBe(rows[0]!.x);
+                expect(row.right).toBeCloseTo(edge, 0);
+            }
+            expect(rows.at(-1)!.right).toBeLessThan(edge);
         });
 
         it('puts a cap-height mark on the first line, left of the first word, with no wrapped line under it', () => {
-            for (const caption of [EIGHT, LINE, FIFTY]) {
+            for (const caption of [EIGHT, LINE, EIGHTY]) {
                 const svg = renderSticker(
                     facts('easy', caption),
                     'line',
@@ -239,30 +263,6 @@ describe('stickers', () => {
             expect(svg).toContain(`stroke="${HORIZON}"`);
             expect(svg).toContain(`stroke="${INK}"`);
         });
-
-        it('turns the wonky alternates off on every row of the sticker text', () => {
-            for (const ink of STICKER_INKS) {
-                const svg = renderSticker(facts(), 'line', ink);
-                const texts = [...svg.matchAll(/<text [^>]*>/g)].map(
-                    (match) => match[0],
-                );
-
-                expect(texts.length, ink).toBeGreaterThan(1);
-                for (const open of texts) {
-                    expect(open).toContain(
-                        `style="font-variation-settings:'WONK' 0"`,
-                    );
-                }
-            }
-        });
-    });
-
-    it('leaves the wonky alternates on for the other stickers', () => {
-        for (const style of STICKER_STYLES.filter((each) => each !== 'line')) {
-            expect(renderSticker(facts(), style, 'white'), style).not.toContain(
-                'font-variation-settings',
-            );
-        }
     });
 
     it('draws nothing for the one-liner when the run has no flavor line', () => {

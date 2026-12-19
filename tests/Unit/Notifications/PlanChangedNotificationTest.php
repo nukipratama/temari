@@ -92,9 +92,9 @@ it('says what changed, and why in the app\'s own line', function (array $now, st
         'open the plan to see the week as it stands.',
     ],
     'a time trial in its place' => [
-        ['session_type' => SessionType::Interval, ...new TimeTrial(5_000, 1_450)->prescription(SessionType::Easy)->toArray()],
+        ['session_type' => SessionType::Interval, ...new TimeTrial(5_000, 1_450)->prescription()->toArray()],
         "Thursday's tempo is now a 5K time trial",
-        'aim around 24:10. checks your fitness so your paces stay honest. it takes the place of an easy run.',
+        "aim around 24:10. checks your fitness so your paces stay honest. it takes the place of this week's quality session.",
     ],
     'a time trial of the same type' => [
         new TimeTrial(10_000, 3_000)->prescription()->toArray(),

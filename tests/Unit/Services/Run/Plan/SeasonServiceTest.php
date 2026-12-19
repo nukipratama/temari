@@ -987,6 +987,8 @@ it('waits for a peak-week target only in a race season whose block has opened, w
     'block open, goal frozen' => ['2026-10-18', '2026-08-03 08:00:00', true, false],
     'race this week, no week ahead for a new goal' => ['2026-08-15', null, false, false],
     'race this week, goal on the season-start figure' => ['2026-08-15', null, true, true],
+    'race next week, no week before it for a new goal' => ['2026-08-22', null, false, false],
+    'race next week, goal on the season-start figure' => ['2026-08-22', null, true, true],
     'block not open yet' => ['2027-03-08', null, false, false],
     'no race' => [null, null, false, false],
 ]);
@@ -1006,14 +1008,27 @@ it('creates the peak-week goal from the biggest week ahead and freezes it, never
         ->and($goal->target_frozen_at?->toDateTimeString())->toBe('2026-08-10 08:00:00');
 });
 
-it('creates no peak-week goal when no week is left ahead', function (): void {
+it('creates no peak-week goal when no week before race week is left ahead', function (string $raceDate, array $kmByWeek): void {
     $user = User::factory()->create();
-    RaceGoal::factory()->for($user)->create(['race_date' => '2026-08-15', 'distance_m' => 10_000]);
+    RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => 10_000]);
     $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
 
-    seasonServiceUnderTest()->freezePeakWeekGoal($season, []);
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, $kmByWeek);
 
     expect(SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_peak_weekly_km')->exists())->toBeFalse();
+})->with([
+    'race this week' => ['2026-08-15', []],
+    'race next week' => ['2026-08-22', ['2026-08-17' => 25.0]],
+]);
+
+it('sizes the peak-week goal from the biggest week before race week, never the race week itself', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-10-18', 'distance_m' => 21_097]);
+    $season = seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
+
+    seasonServiceUnderTest()->freezePeakWeekGoal($season, ['2026-09-28' => 24.0, '2026-10-05' => 22.5, '2026-10-12' => 31.1]);
+
+    expect(SeasonGoal::query()->where('season_id', $season->id)->where('metric', 'season_peak_weekly_km')->sole()->target)->toBe(24.0);
 });
 
 it('resets a goal still on its season-start figure once, but keeps the figure of one already reached', function (float $bestWeekKm, array $kmByWeek, float $target): void {
@@ -1032,4 +1047,5 @@ it('resets a goal still on its season-start figure once, but keeps the figure of
     'not reached: the forecast' => [11.0, ['2026-08-17' => 18.6], 18.6],
     'reached: kept' => [12.2, ['2026-08-17' => 18.6], 12.2],
     'not reached, no week ahead: kept' => [11.0, [], 12.2],
+    'not reached, only race week ahead: kept' => [11.0, ['2026-10-12' => 31.1], 12.2],
 ]);

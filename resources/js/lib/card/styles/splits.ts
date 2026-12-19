@@ -10,24 +10,22 @@ import {
     rowPace,
     rowSize,
     rowText,
-    sessionName,
     type Bar,
     type PrintedRow,
 } from '@/lib/card/splits';
 import {
-    captionGap,
+    CARD_FOOT,
+    CARD_TOP,
     FIGURE,
-    frame,
     headingOf,
     heroCells,
     heroOf,
     MONO_BOLD,
     placeLine,
     statRow,
-    type Frame,
 } from '@/lib/card/styles/parts';
 import {
-    doc,
+    cardDoc,
     fitSize,
     line,
     lockup,
@@ -36,15 +34,10 @@ import {
     rect,
     text,
     truncate,
-    VOICE_MARK_LIFT,
-    voiceLine,
+    type CardDrawing,
     type Font,
 } from '@/lib/card/svg';
-import {
-    CARD_WIDTH,
-    type CardAspect,
-    type SplitsPayload,
-} from '@/lib/card/types';
+import { CARD_WIDTH, type SplitsPayload } from '@/lib/card/types';
 
 /**
  * Splits: the run's km splits or its reps as a skyline on the sky ground.
@@ -93,18 +86,10 @@ export function layoutColumns(
     });
 }
 
-function heading(
-    facts: PrintFacts,
-    splits: SplitsPayload,
-    y: number,
-    story: boolean,
-): string {
-    const size = story ? 30 : 26;
-    const dateSize = story ? 26 : 22;
-    const session = sessionName(splits);
-    const kind = splits.mode === 'reps' ? 'WORKOUT' : headingOf(facts);
-    const label =
-        session === null ? kind : `${kind} · ${session.toUpperCase()}`;
+function heading(facts: PrintFacts, y: number): string {
+    const size = 30;
+    const dateSize = 26;
+    const label = headingOf(facts);
     const tag = facts.form === 'pr' ? newBest(size) : null;
     const room =
         W -
@@ -176,34 +161,28 @@ function evenPace(
     splits: SplitsPayload,
     baseline: number,
     height: number,
-    story: boolean,
 ): string {
     const y = baseline - averageStrength(splits) * height;
 
     return (
         line(M, y, W - M, y, HORIZON, { width: 3, dash: '10 8' }) +
-        text(`AVG ${facts.pace}`, M, y - 12, story ? 22 : 18, HORIZON, {
+        text(`AVG ${facts.pace}`, M, y - 12, 22, HORIZON, {
             weight: 700,
             tracking: 3,
         })
     );
 }
 
-function foot(facts: PrintFacts, f: Frame): string {
-    const mark = lockup(
-        M,
-        f.bottom - (f.story ? 24 : 20),
-        f.story ? 52 : 42,
-        CREAM,
-    );
-    const size = f.story ? 22 : 18;
+function foot(facts: PrintFacts, y: number): string {
+    const mark = lockup(M, y, 52, CREAM);
+    const size = 22;
 
     return (
         mark.svg +
         text(
             placeLine(facts, [facts.serial], size, W - 2 * M - mark.width - 40),
             W - M,
-            f.bottom - (f.story ? 14 : 10),
+            y + 10,
             size,
             INK_ON_SKY,
             { anchor: 'end', tracking: 2 },
@@ -221,7 +200,6 @@ function skyline(
     columns: Column[],
     splits: SplitsPayload,
     baseline: number,
-    story: boolean,
     axisLabels: boolean,
 ): string {
     let svg = '';
@@ -246,7 +224,7 @@ function skyline(
     });
     if (!axisLabels) return svg;
 
-    const size = story ? 20 : 17;
+    const size = 20;
     const y = baseline + size + 12;
     let unit = 0;
     for (const { x, w, bar } of columns) {
@@ -275,7 +253,6 @@ function standingLabels(
     columns: Column[],
     size: number,
     baseline: number,
-    story: boolean,
 ): string {
     let svg = '';
     for (const row of rows) {
@@ -286,7 +263,7 @@ function standingLabels(
         if (row.kind === 'chunk') {
             const x1 = from.x + 3;
             const x2 = to.x + to.w - 3;
-            const y = baseline + (story ? 34 : 28);
+            const y = baseline + 34;
             const pace = rowPace(row);
             svg += line(x1, y, x2, y, ink, { width: 2 });
             svg += line(x1, y - 8, x1, y, ink, { width: 2 });
@@ -388,70 +365,63 @@ function repList(
     return svg;
 }
 
-export function renderSplits(facts: PrintFacts, aspect: CardAspect): string {
-    const f = frame(aspect);
-    const story = f.story;
+const CHART = 600;
+
+export function renderSplits(facts: PrintFacts): CardDrawing {
     const splits = facts.splits ?? { mode: 'splits', segments: [] };
     const rows = printedRows(splits);
     const wrapped = isWrapped(splits);
     const chunked = rows.some((row) => row.kind === 'chunk');
-    let out = rect(0, 0, W, f.height, { fill: SKY_DEEP });
 
-    const headingY = f.top + (story ? 60 : 44);
-    out += heading(facts, splits, headingY, story);
-    let y = f.top + (story ? 100 : 72);
-    if (facts.flavor !== null) {
-        const gap = captionGap(f);
-        const nominal = story ? 42 : 30;
-        const headingBottom =
-            headingY + (facts.form === 'pr' ? (story ? 30 : 26) * 0.4 : 0);
-        y = Math.max(y, headingBottom + gap + nominal * VOICE_MARK_LIFT);
-        const voice = voiceLine(facts.flavor, M, y, W - 2 * M, CREAM, nominal);
-        out += voice.svg;
-        y += voice.height + gap;
-    }
-    const figure = hero(facts, y, story ? 220 : 130);
+    const headingY = CARD_TOP + 60;
+    let out = heading(facts, headingY);
+    let y = CARD_TOP + 100;
+    const figure = hero(facts, y, 220);
     out += figure.svg;
-    y = figure.bottom + (story ? 60 : 40);
+    y = figure.bottom + 60;
     out += statRow(
         heroCells(facts, facts.form === 'pr'),
         M,
         y,
         W - 2 * M,
-        { label: story ? 22 : 18, value: story ? 50 : 38 },
+        { label: 22, value: 50 },
         { label: INK_ON_SKY, value: CREAM },
     );
-    y += story ? 90 : 60;
+    y += 90;
 
-    const rowH = story ? 46 : 36;
+    const rowH = 46;
     const listH = wrapped ? 16 + Math.ceil(rows.length / 2) * rowH + 40 : 0;
-    const underAxis = chunked ? (story ? 90 : 70) : story ? 50 : 40;
-    const baseline = f.bottom - (story ? 110 : 70) - listH - underAxis;
-    const labelSize = story ? 26 : 20;
+    const underAxis = chunked ? 90 : 50;
+    const labelSize = 26;
     const labelRoom = wrapped
         ? 20
         : Math.max(
               0,
               ...rows.map((row) => measure(rowText(row), labelSize, MONO_BOLD)),
           ) + 24;
-    const chartHeight = Math.max(baseline - y - labelRoom, 80);
+    const baseline = y + labelRoom + CHART;
     const columns = layoutColumns(
         bars(splits),
         M,
         baseline,
         W - 2 * M,
-        chartHeight,
-        story ? 8 : 6,
+        CHART,
+        8,
     );
 
-    out += skyline(columns, splits, baseline, story, !chunked);
+    out += skyline(columns, splits, baseline, !chunked);
     if (facts.form === 'race' && splits.mode === 'splits') {
-        out += evenPace(facts, splits, baseline, chartHeight, story);
+        out += evenPace(facts, splits, baseline, CHART);
     }
     out += wrapped
-        ? repList(rows, baseline + underAxis + 30, rowH, story ? 28 : 22)
-        : standingLabels(rows, columns, labelSize, baseline, story);
-    out += foot(facts, f);
+        ? repList(rows, baseline + underAxis + 30, rowH, 28)
+        : standingLabels(rows, columns, labelSize, baseline);
+    const lockupY = baseline + underAxis + listH + 86;
+    out += foot(facts, lockupY);
+    const height = Math.round(lockupY + 24 + CARD_FOOT);
 
-    return doc(W, f.height, out);
+    return cardDoc(
+        { x: 0, y: 0, width: W, height },
+        rect(0, 0, W, height, { fill: SKY_DEEP }) + out,
+    );
 }

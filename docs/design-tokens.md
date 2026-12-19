@@ -66,11 +66,11 @@ label stays mono: [MonoDigits](../resources/js/components/ui/MonoDigits.tsx) wra
 (`Eyebrow` applies it to its own labels).
 
 **Exemption — the card art layer.** The share card is art, not UI chrome: its type is composed
-into the print rather than tokenised. The exemption has one shape — the three print styles in
+into the print rather than tokenised. The exemption has one shape — the print styles in
 [resources/js/lib/card/styles/](../resources/js/lib/card/styles/)
-set every figure and label in mono, and Fraunces italic appears in exactly two places, the
-broadsheet's hero figure and the opt-in one-liner voice line; the lockup's wordmark is mono.
-No sans is drawn on a card at all.
+set every label in mono and the big figures in mono or Fraunces italic; the lockup's wordmark is
+mono. No sans is drawn on a card at all; the one sans on any print is the one-liner sticker's
+caption paragraph, in Plus Jakarta Sans 600.
 [RunCardMini.tsx](../resources/js/components/card/RunCardMini.tsx) stays mono the same way,
 and the mono-for-numbers-and-data-captions rule is absolute everywhere else in the app.
 

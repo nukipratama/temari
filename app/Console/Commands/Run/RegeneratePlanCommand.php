@@ -48,7 +48,7 @@ class RegeneratePlanCommand extends Command
             // command died on the first user holding one.
             try {
                 $periodizer->regenerate($user);
-                $planChangeNotice->announceWeek($user, Carbon::today());
+                $planChangeNotice->announceWeek($user, Carbon::today(), weekJustWritten: Carbon::today()->isMonday());
 
                 if (isset($narratable[$user->id])) {
                     $regenerateCooldown->start($user);

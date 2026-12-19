@@ -1044,6 +1044,35 @@ it('keeps the re-asked answer and logs the complaint when the call opts in and i
     $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', ['kind' => 'weekly_recap', 'complaint' => 'still wrong'])->once();
 });
 
+it('asks a keep closure with the re-asked answer whether to keep it or throw', function (bool $keep): void {
+    $seen = [];
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['headline' => 'first'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['headline' => 'second'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $call = function () use ($client, &$seen, $keep): array {
+        return fakeStructuredCaller($client)->call('post_run_speech', 'sys', [], 'schema', ['headline'], options: new ChatCallOptions(
+            validator: fn (array $answer): string => 'still wrong',
+            keepOnSecondRejection: function (array $answer) use (&$seen, $keep): bool {
+                $seen[] = $answer['headline'];
+
+                return $keep;
+            },
+        ));
+    };
+
+    if ($keep) {
+        expect($call()['headline'])->toBe('second');
+    } else {
+        expect($call)->toThrow(RejectedOutputException::class, 'rejected twice: still wrong');
+    }
+    expect($seen)->toBe(['second']);
+})->with([
+    'kept' => [true],
+    'thrown' => [false],
+]);
+
 it('caps the emoji of a kept re-asked answer and hands the validator the capped one', function (): void {
     $seen = [];
     $client = new ClientFake([

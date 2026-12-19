@@ -134,7 +134,7 @@ function tiltedAthlete(): User
     return $user;
 }
 
-it('renders a fall-off-tilted block at the mean the floor solve lays out for it', function (): void {
+it('lays out a fall-off-tilted block, before quality days are lengthened, at the mean the floor solve asks for', function (): void {
     $user = tiltedAthlete();
 
     app(Periodizer::class)->regenerate($user, Carbon::today());

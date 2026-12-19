@@ -8,7 +8,7 @@ use App\Services\Run\Ingest\KmSplitBuilder;
 
 /**
  * Pure interval-detection heuristic, extracted from
- * {@see \App\Services\AI\Agent\Tools\LapsTool::reps()} so the periodizer and other session-structure
+ * {@see \App\Services\AI\Agent\Tools\LapsTool} so the periodizer and other session-structure
  * code can reuse it without going through the LLM tool layer.
  */
 final class IntervalDetector

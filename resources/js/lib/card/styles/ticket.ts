@@ -10,32 +10,25 @@ import {
     INK_ON_SKY,
     LINE,
     SKY,
-    SKY_DEEP,
     SURFACE_ELEV,
     readableInk,
 } from '@/lib/card/palette';
 import {
     badgesLine,
-    captionGap,
     drawRoute,
-    frame,
     heroCells,
     heroOf,
     MONO_BOLD,
     placeLine,
     rarityTag,
     routeIn,
-    routeReach,
     statRow,
-    TAG_CLEAR,
-    type Frame,
 } from '@/lib/card/styles/parts';
 import {
+    cardDoc,
     circle,
-    doc,
     filledCells,
     fitSize,
-    fittedCaption,
     group,
     line,
     lockup,
@@ -43,28 +36,27 @@ import {
     num,
     rect,
     text,
-    VOICE_MARK_LIFT,
-    voiceLine,
+    truncate,
+    type CardDrawing,
 } from '@/lib/card/svg';
-import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
+import { CARD_WIDTH, type Cell } from '@/lib/card/types';
 
-const FEED_ROUTE = 7;
 const WINDOW = 280;
-const MIN_WINDOW = 130;
+const NOTCH = 26;
 
 interface Pass {
     x: number;
     width: number;
     pad: number;
     top: number;
-    bottom: number;
     band: number;
 }
 
 /**
- * Style B — TICKET, the boarding pass. A high-contrast cream pass on the dark
- * mat: an ink band carrying the lockup, a mono hero, the route in a window, and
- * a tear-off foot whose barcode is the run's pace profile, km by km.
+ * Style B — TICKET, the boarding pass. A high-contrast cream pass, cut out on
+ * its own: an ink band carrying the lockup, a mono hero, the route in a
+ * window, and a tear-off foot whose barcode is the run's pace profile, km by
+ * km.
  *
  * A PR prints on a citrus "record pass" band. Rarity escalates through the
  * print: a rarity bar under the band, thicker at rare, from uncommon; from
@@ -72,40 +64,45 @@ interface Pass {
  * under a PR's citrus band; and a rarity border round the whole pass at
  * legendary.
  */
-export function renderTicket(facts: PrintFacts, aspect: CardAspect): string {
-    const f = frame(aspect);
-    const x = f.story ? 80 : 60;
+export function renderTicket(facts: PrintFacts): CardDrawing {
+    const x = 80;
     const pass: Pass = {
         x,
         width: CARD_WIDTH - 2 * x,
         pad: x + 50,
-        top: f.top,
-        bottom: f.bottom,
-        band: f.story ? 150 : 120,
+        top: 0,
+        band: 150,
     };
+    const content = body(facts, pass);
+    const tear = content.bottom + 140;
+    const height = tear + 260;
 
-    let out = rect(0, 0, CARD_WIDTH, f.height, { fill: SKY_DEEP });
-    out += rect(pass.x, pass.top, pass.width, pass.bottom - pass.top, {
+    let out = rect(pass.x, pass.top, pass.width, height, {
         fill: CREAM,
         radius: 40,
     });
+    out += band(facts, pass);
     if (facts.level >= 5) {
-        out += rect(
-            pass.x - 3,
-            pass.top - 3,
-            pass.width + 6,
-            pass.bottom - pass.top + 6,
-            { stroke: facts.rarityHex, strokeWidth: 6, radius: 42 },
-        );
+        out += rect(pass.x + 3, pass.top + 3, pass.width - 6, height - 6, {
+            stroke: facts.rarityHex,
+            strokeWidth: 6,
+            radius: 37,
+        });
     }
-    out += band(facts, f, pass);
-    out += body(facts, f, pass);
-    out += foot(facts, f, pass);
+    out += content.svg;
+    out += foot(facts, pass, tear);
 
-    return doc(CARD_WIDTH, f.height, out);
+    const box = { x: pass.x, y: pass.top, width: pass.width, height };
+    const cut =
+        `<mask id="pass">${rect(box.x, box.y, box.width, box.height, { fill: '#fff', radius: 40 })}` +
+        circle(pass.x, tear, NOTCH, { fill: '#000' }) +
+        circle(pass.x + pass.width, tear, NOTCH, { fill: '#000' }) +
+        '</mask>';
+
+    return cardDoc(box, group(out, { mask: 'url(#pass)' }), cut);
 }
 
-function band(facts: PrintFacts, f: Frame, pass: Pass): string {
+function band(facts: PrintFacts, pass: Pass): string {
     const { x, width, top } = pass;
     const height = pass.band;
     const right = CARD_WIDTH - pass.pad;
@@ -120,26 +117,30 @@ function band(facts: PrintFacts, f: Frame, pass: Pass): string {
         });
     }
 
+    const mark = lockup(pass.pad, top + height / 2, 60, ink);
+    const nameFont = { weight: 700, tracking: 6 };
+
     return (
         svg +
-        lockup(pass.pad, top + height / 2, f.story ? 60 : 50, ink).svg +
+        mark.svg +
         text(
-            facts.form === 'pr' ? 'RECORD PASS' : 'RUN PASS',
+            truncate(
+                passName(facts),
+                28,
+                right - pass.pad - mark.width - 40,
+                nameFont,
+            ),
             right,
             top + height / 2 - 6,
-            f.story ? 28 : 24,
+            28,
             fill === SKY ? HORIZON : ink,
-            {
-                weight: 700,
-                tracking: 6,
-                anchor: 'end',
-            },
+            { ...nameFont, anchor: 'end' },
         ) +
         text(
             facts.serial,
             right,
             top + height / 2 + 30,
-            f.story ? 22 : 20,
+            22,
             fill === SKY ? INK_ON_SKY : ink,
             {
                 tracking: 3,
@@ -155,16 +156,29 @@ function bandFill(facts: PrintFacts): string {
     return facts.level >= 4 ? facts.rarityHex : SKY;
 }
 
+/** The band's name for the pass: a workout's full label, else a run or record pass. */
+function passName(facts: PrintFacts): string {
+    if (isWorkout(facts)) return facts.kind;
+
+    return facts.form === 'pr' ? 'RECORD PASS' : 'RUN PASS';
+}
+
+function isWorkout(facts: PrintFacts): boolean {
+    return facts.workout !== null && facts.form !== 'race';
+}
+
 function classOf(facts: PrintFacts): Cell {
     if (facts.form === 'race') return ['EVENT', facts.raceDistance ?? 'RACE'];
+    if (isWorkout(facts)) return ['CLASS', facts.kind.split(' · ')[0] ?? ''];
     if (facts.form === 'pr') return ['CLASS', 'PR'];
 
     return ['CLASS', facts.kind.replace(' RUN', '')];
 }
 
-function body(facts: PrintFacts, f: Frame, pass: Pass): string {
+/** The meta row, the hero, the route window and the stat row; returns the stat row's baseline. */
+function body(facts: PrintFacts, pass: Pass): { svg: string; bottom: number } {
     const inner = pass.width - 100;
-    const metaY = pass.top + pass.band + (f.story ? 70 : 55);
+    const metaY = pass.top + pass.band + 70;
     let svg = statRow(
         filledCells([
             ['DATE', facts.dateShort],
@@ -174,85 +188,55 @@ function body(facts: PrintFacts, f: Frame, pass: Pass): string {
         pass.pad,
         metaY,
         inner,
-        { label: f.story ? 22 : 18, value: f.story ? 40 : 32 },
+        { label: 22, value: 40 },
         { label: INK_3, value: INK },
     );
 
-    let heroY = metaY + (f.story ? 120 : 90);
-    if (!f.story && facts.flavor !== null) {
-        const gap = captionGap(f);
-        const top = metaY + 32 * 1.15 + gap + 30 * VOICE_MARK_LIFT;
-        const voice = voiceLine(facts.flavor, pass.pad, top, inner, INK, 30);
-        svg += voice.svg;
-        heroY = Math.max(
-            heroY,
-            top + voice.height + gap + 15 + routeReach(FEED_ROUTE),
-        );
-    }
-    svg += rarityTag(facts, CARD_WIDTH - pass.pad, heroY, f.story ? 22 : 18);
+    const heroY = metaY + 120;
+    svg += rarityTag(facts, CARD_WIDTH - pass.pad, heroY, 22);
 
     const { value, km } = heroOf(facts);
-    const heroSize = fitSize(
-        value,
-        f.story ? 260 : 190,
-        f.story ? inner - 120 : 470,
-        MONO_BOLD,
-    );
+    const heroSize = fitSize(value, 260, inner - 120, MONO_BOLD);
     const heroFont = { ...MONO_BOLD, tracking: -heroSize * 0.04 };
     const baseline = heroY + heroSize * 0.86;
-    svg += text(
-        km ? 'DISTANCE' : 'FINISH',
-        pass.pad,
-        heroY,
-        f.story ? 24 : 20,
-        INK_3,
-        {
-            tracking: 4,
-        },
-    );
+    svg += text(km ? 'DISTANCE' : 'FINISH', pass.pad, heroY, 24, INK_3, {
+        tracking: 4,
+    });
     svg += text(value, pass.pad - 8, baseline, heroSize, INK, heroFont);
     if (km) {
         svg += text(
             'KM',
             pass.pad + measure(value, heroSize, heroFont) + 10,
             baseline,
-            f.story ? 56 : 44,
+            56,
             HORIZON_INK,
             MONO_BOLD,
         );
     }
 
-    const cellsY = heroY + heroSize;
+    const windowTop = heroY + heroSize + 30;
+    const statsY = windowTop + WINDOW + 70;
 
-    return (
-        svg +
-        (f.story
-            ? storyWindow(facts, pass, cellsY + 30)
-            : feedRoute(facts, pass, heroY, cellsY + 40))
-    );
+    return {
+        svg:
+            svg +
+            routeWindow(facts, pass, windowTop) +
+            statRow(
+                heroCells(facts),
+                pass.pad,
+                statsY,
+                inner,
+                { label: 22, value: 52 },
+                { label: INK_3, value: INK },
+            ),
+        bottom: statsY,
+    };
 }
 
-/** The story's route window, the voice line above it when it is on, then the stat row. */
-function storyWindow(facts: PrintFacts, pass: Pass, top: number): string {
+/** The route in its window, or the window cancelled when there is no trace. */
+function routeWindow(facts: PrintFacts, pass: Pass, top: number): string {
     const inner = pass.width - 100;
-    let svg = '';
-    let windowTop = top;
-    if (facts.flavor !== null) {
-        const gap = captionGap(frame('story'));
-        const set = (value: string) =>
-            voiceLine(value, pass.pad, top, inner, INK, 40);
-        const voice = set(
-            fittedCaption(
-                facts.flavor,
-                (value) => set(value).height <= WINDOW - MIN_WINDOW - gap,
-            ),
-        );
-        svg += voice.svg;
-        windowTop += voice.height + gap;
-    }
-    const height = Math.max(top + WINDOW - windowTop, MIN_WINDOW);
-
-    svg += rect(pass.pad, windowTop, inner, height, {
+    const svg = rect(pass.pad, top, inner, WINDOW, {
         fill: SURFACE_ELEV,
         stroke: LINE,
         strokeWidth: 2,
@@ -261,57 +245,16 @@ function storyWindow(facts: PrintFacts, pass: Pass, top: number): string {
     const route = routeIn(
         facts,
         pass.pad + 40,
-        windowTop + 25,
+        top + 25,
         inner - 80,
-        height - 50,
+        WINDOW - 50,
     );
-    svg +=
-        route === null
-            ? cancelled(pass.pad, windowTop, inner, height)
-            : drawRoute(route, INK, 9, { casing: HORIZON });
 
     return (
         svg +
-        statRow(
-            heroCells(facts),
-            pass.pad,
-            windowTop + height + 70,
-            inner,
-            { label: 22, value: 52 },
-            { label: INK_3, value: INK },
-        )
-    );
-}
-
-/** The feed card's route beside the hero, then the stat row under both. */
-function feedRoute(
-    facts: PrintFacts,
-    pass: Pass,
-    heroY: number,
-    cellsY: number,
-): string {
-    const width = 260;
-    const bottom = heroY + 205;
-    const routeTop =
-        facts.level >= 2
-            ? Math.max(heroY - 15, heroY + TAG_CLEAR + routeReach(FEED_ROUTE))
-            : heroY - 15;
-    const height = bottom - routeTop;
-    const left = pass.pad + 520;
-    const route = routeIn(facts, left, routeTop, width, height);
-
-    return (
         (route === null
-            ? cancelled(left, routeTop, width, height)
-            : drawRoute(route, INK, FEED_ROUTE, { casing: HORIZON })) +
-        statRow(
-            heroCells(facts),
-            pass.pad,
-            cellsY,
-            pass.width - 100,
-            { label: 18, value: 44 },
-            { label: INK_3, value: INK },
-        )
+            ? cancelled(pass.pad, top, inner, WINDOW)
+            : drawRoute(route, INK, 9, { casing: HORIZON }))
     );
 }
 
@@ -345,46 +288,32 @@ function cancelled(
     );
 }
 
-function foot(facts: PrintFacts, f: Frame, pass: Pass): string {
-    const tear = pass.bottom - (f.story ? 260 : 200);
+function foot(facts: PrintFacts, pass: Pass, tear: number): string {
     const right = CARD_WIDTH - pass.pad;
-    const caption = f.story ? 20 : 16;
-    const captionY = tear + (f.story ? 205 : 170);
+    const caption = 20;
+    const captionY = tear + 205;
     const captionFont = { tracking: 3 };
     const paceCaption = 'PACE, KM BY KM';
     const placeRoom =
         right - pass.pad - measure(paceCaption, caption, captionFont) - 40;
 
-    const svg =
-        circle(pass.x, tear, 26, { fill: SKY_DEEP }) +
-        circle(pass.x + pass.width, tear, 26, { fill: SKY_DEEP }) +
+    return (
         line(pass.x + 40, tear, pass.x + pass.width - 40, tear, LINE, {
             width: 3,
             dash: '2 14',
             cap: 'round',
-        });
-
-    return (
-        svg +
+        }) +
         barcode(
             facts.paceProfile,
             facts.serial,
             pass.pad,
             tear + 45,
-            f.story ? 520 : 460,
-            f.story ? 120 : 90,
+            520,
+            120,
             INK,
         ) +
         text(paceCaption, pass.pad, captionY, caption, INK_3, captionFont) +
-        badgesLine(
-            facts,
-            right,
-            tear + 80,
-            f.story ? 22 : 18,
-            300,
-            HORIZON_INK,
-            'end',
-        ) +
+        badgesLine(facts, right, tear + 80, 22, 300, HORIZON_INK, 'end') +
         text(
             placeLine(facts, [], caption, placeRoom, captionFont.tracking),
             right,

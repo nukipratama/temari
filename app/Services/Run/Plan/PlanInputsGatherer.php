@@ -301,7 +301,7 @@ final readonly class PlanInputsGatherer
         return $seconds === null ? null : (int) round($seconds);
     }
 
-    /** @return list<array{date: string, retry: bool, skipped: bool, distance_m: int}> */
+    /** @return list<array{date: string, retry: bool, baseline: bool, skipped: bool, distance_m: int}> */
     private function timeTrials(User $user, Carbon $from, Carbon $today): array
     {
         $trials = ($this->plannedSessions)($user->id, $from->toDateString(), self::horizonEnd($today)->toDateString())

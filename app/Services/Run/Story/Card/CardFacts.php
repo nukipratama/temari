@@ -6,6 +6,7 @@ namespace App\Services\Run\Story\Card;
 
 use App\Enums\Badge;
 use App\Enums\Rarity;
+use App\Enums\SessionType;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\RunCard;
@@ -15,6 +16,8 @@ use App\Services\Run\Metrics\IntervalDetector;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\StreamSummary;
+use App\Services\Run\Plan\DayRanLabel;
+use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Story\BadgeEvaluator;
 use App\Support\Numeric;
 
@@ -40,6 +43,7 @@ final readonly class CardFacts
      * @param  list<string>  $badges  emoji-stripped display names
      * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
      * @param  array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
+     * @param  array{type: string, blocks: array{count: int, minutes: int}|null}|null  $workout
      */
     public function __construct(
         public RunForm $form,
@@ -66,6 +70,7 @@ final readonly class CardFacts
         public ?string $flavor = null,
         public ?array $splits = null,
         public ?string $splitsUnavailable = null,
+        public ?array $workout = null,
     ) {
     }
 
@@ -81,6 +86,9 @@ final readonly class CardFacts
         $form = self::resolveForm($isRace, $card->pr_set, $distance, $polyline);
         $secPerKm = PaceCalculator::secPerKm($distance, $elapsed);
         $splitsUnavailable = self::splitsUnavailable($detail, $distance);
+        $userId = $card->activity->user_id;
+        $session = self::daySession($detail, $userId);
+        $lapReps = self::lapReps($detail);
 
         return new self(
             form: $form,
@@ -109,8 +117,9 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             paceProfile: self::paceProfile($detail),
             flavor: self::flavorLine($flavor),
-            splits: $splitsUnavailable === null ? self::splits($detail, $card->activity->user_id) : null,
+            splits: $splitsUnavailable === null ? self::splits($detail, $lapReps, $session) : null,
             splitsUnavailable: $splitsUnavailable,
+            workout: self::workout($detail, $userId, $session, $lapReps !== null),
         );
     }
 
@@ -147,6 +156,7 @@ final readonly class CardFacts
             'flavor' => $this->flavor,
             'splits' => $this->splits,
             'splits_unavailable' => $this->splitsUnavailable,
+            'workout' => $this->workout,
         ];
     }
 
@@ -288,11 +298,12 @@ final readonly class CardFacts
      * The reps the laps show by the run page's own interval check, else the
      * blocks the day's judge found in this run's stream, else every km.
      *
+     * @param  list<array{kind: string, metres: int, seconds: int}>|null  $lapReps
      * @return array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}
      */
-    private static function splits(?ActivityDetail $detail, int $userId): array
+    private static function splits(?ActivityDetail $detail, ?array $lapReps, ?PlannedSession $session): array
     {
-        $segments = self::lapReps($detail) ?? self::streamBlocks($detail, $userId);
+        $segments = $lapReps ?? self::streamBlocks($detail, $session);
 
         return $segments === null
             ? ['mode' => 'splits', 'segments' => self::kmSplits($detail)]
@@ -351,17 +362,12 @@ final readonly class CardFacts
      *
      * @return list<array{kind: string, metres: int, seconds: int}>|null
      */
-    private static function streamBlocks(?ActivityDetail $detail, int $userId): ?array
+    private static function streamBlocks(?ActivityDetail $detail, ?PlannedSession $session): ?array
     {
-        $day = $detail?->start_date_local?->toDateString();
-        if (! $detail instanceof ActivityDetail || $day === null) {
+        if (! $detail instanceof ActivityDetail) {
             return null;
         }
-        $evidence = PlannedSession::query()
-            ->where('user_id', $userId)
-            ->whereDate('date', $day)
-            ->first(['intent_evidence'])
-            ->intent_evidence ?? [];
+        $evidence = $session->intent_evidence ?? [];
         $spans = $evidence['stream_spans'] ?? null;
         if (! is_string($spans) || $spans === '' || ($evidence['stream_activity_id'] ?? null) !== $detail->activity_id) {
             return null;
@@ -378,6 +384,55 @@ final readonly class CardFacts
         $stretches[] = ['cooldown', (float) ($detail->distance ?? 0) - $at[0], (float) ($detail->elapsed_time ?? 0) - $at[1]];
 
         return self::segments($stretches);
+    }
+
+    private static function daySession(?ActivityDetail $detail, int $userId): ?PlannedSession
+    {
+        $day = $detail?->start_date_local?->toDateString();
+
+        return $day === null ? null : PlannedSession::query()->where('user_id', $userId)->whereDate('date', $day)->first();
+    }
+
+    /**
+     * Intervals when the laps show reps or the day's longest run met an interval plan; tempo when it
+     * met a tempo plan, with the blocks the day's judge measured on it.
+     *
+     * @return array{type: string, blocks: array{count: int, minutes: int}|null}|null
+     */
+    private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps): ?array
+    {
+        $planned = $session instanceof PlannedSession && self::isDaysLongest($detail, $userId)
+            ? EffectiveSession::settledTypeOf($session)
+            : null;
+        if ($planned === SessionType::Tempo) {
+            return ['type' => 'tempo', 'blocks' => self::tempoBlocks($session->intent_evidence ?? [])];
+        }
+
+        return $lapReps || $planned === SessionType::Interval ? ['type' => 'intervals', 'blocks' => null] : null;
+    }
+
+    private static function isDaysLongest(?ActivityDetail $detail, int $userId): bool
+    {
+        $day = $detail?->start_date_local;
+        if ($day === null) {
+            return false;
+        }
+        $longest = ActivityDetail::query()->forUser($userId)->startedOn($day)->max('activity_details.distance');
+
+        return (float) ($detail->distance ?? 0) >= Numeric::float($longest ?? 0);
+    }
+
+    /**
+     * @param  array<string, int|float|string>  $evidence
+     * @return array{count: int, minutes: int}|null
+     */
+    private static function tempoBlocks(array $evidence): ?array
+    {
+        if (! is_numeric($evidence['block_pace_sec'] ?? null) || ! is_numeric($evidence['block_minutes'] ?? null)) {
+            return null;
+        }
+
+        return DayRanLabel::blockSplit($evidence);
     }
 
     /**

@@ -9,7 +9,9 @@ use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 #[Signature('narration:eval {--kind=* : briefing_mascot_voice, post_run_speech or profile_voice; default all} {--max-calls= : Hard cap on narrator calls, required, at most 60}')]
@@ -19,6 +21,8 @@ class NarrationEvalCommand extends Command
     public const int MAX_CALLS_CEILING = 60;
 
     private const array CHECKS = ['validators', 'outcome_labels', 'raw_enum', 'markdown', 'numbers', 'direction'];
+
+    private ?string $keptComplaint = null;
 
     public function handle(NarrationEvalFixtures $fixtureSet): int
     {
@@ -47,6 +51,12 @@ class NarrationEvalCommand extends Command
 
             return self::FAILURE;
         }
+
+        Log::listen(function (MessageLogged $log): void {
+            if ($log->message === 'narrator.ai.rejected_output_kept') {
+                $this->keptComplaint = is_string($log->context['complaint'] ?? null) ? $log->context['complaint'] : '';
+            }
+        });
 
         $rows = [];
         $details = [];
@@ -158,8 +168,12 @@ class NarrationEvalCommand extends Command
 
             try {
                 $called = true;
+                $this->keptComplaint = null;
                 $text = ($case['generate'])();
-                $failures = array_filter(NarrationEvalChecks::run($text, $case['evidence'], $case['direction']));
+                $failures = array_filter([
+                    ...NarrationEvalChecks::run($text, $case['evidence'], $case['direction']),
+                    'validators' => $this->keptComplaint === null ? null : 'kept after a second rejection: '.$this->keptComplaint,
+                ]);
             } catch (Throwable $e) {
                 $failures = ['validators' => $e->getMessage()];
             }

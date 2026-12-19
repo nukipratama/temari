@@ -2,9 +2,12 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import TimeTrialPrompt, { TIME_TRIAL_DEMO_BLOCKED } from './TimeTrialPrompt';
+
+preloadIslands(nudgeDialog);
 
 const TRIAL = { id: 42, date: '2026-10-06', distance_m: 5_000 };
 

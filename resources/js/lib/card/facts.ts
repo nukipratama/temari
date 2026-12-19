@@ -5,19 +5,20 @@ import type {
     Cell,
     RunForm,
     SplitsPayload,
+    WorkoutPayload,
 } from '@/lib/card/types';
 import type { Rarity } from '@/types/inertia';
 
 import { RARITY_INK_HEX } from '@/lib/card/palette';
+import { sessionName } from '@/lib/card/splits';
 import { projectPolyline } from '@/lib/route';
 import { RARITY_HEX, RARITY_ORDER, RARITY_SYMBOL } from '@/lib/runcard';
 
 /**
  * The run's facts as one print reads them: the server payload with the
  * athlete's chip toggles applied, plus the few values every style derives from
- * it. One resolution for all three styles, so "form follows the run" and the
- * numbers themselves cannot drift between a broadsheet, a ticket and a survey
- * plate.
+ * it. One resolution for every style, so "form follows the run" and the
+ * numbers themselves cannot drift between styles.
  */
 export interface PrintFacts {
     form: RunForm;
@@ -49,6 +50,7 @@ export interface PrintFacts {
     paceProfile: number[];
     flavor: string | null;
     splits: SplitsPayload | null;
+    workout: WorkoutPayload | null;
 }
 
 const RARITY_LABELS: Record<Rarity, string> = {
@@ -76,8 +78,6 @@ export function hasFact(
             return facts.weather !== null;
         case 'badges':
             return facts.badges.length > 0;
-        case 'flavor':
-            return facts.flavor !== null;
     }
 }
 
@@ -103,7 +103,7 @@ export function printFacts(
         raritySymbol: RARITY_SYMBOL[payload.rarity],
         rarityLabel: RARITY_LABELS[payload.rarity],
         level: rank + 1,
-        kind: payload.kind,
+        kind: kindOf(payload),
         km: payload.km,
         distanceKm: payload.distance_km,
         time: payload.time,
@@ -122,9 +122,38 @@ export function printFacts(
         raceName: payload.race_name,
         raceDistance: payload.race_distance,
         paceProfile: payload.pace_profile,
-        flavor: options.flavor ? payload.flavor : null,
+        flavor: payload.flavor,
         splits: payload.splits,
+        workout: payload.workout,
     };
+}
+
+/**
+ * The run's kind as every style heads it: a race keeps its own, and a quality
+ * session names itself with its shape when the run shows one, e.g.
+ * `INTERVALS · 7 × 400 m` or `TEMPO · 20 min`.
+ */
+function kindOf(payload: CardFactsPayload): string {
+    const workout = payload.workout;
+    if (workout === null || payload.form === 'race') return payload.kind;
+
+    const shape =
+        workout.type === 'intervals'
+            ? payload.splits === null
+                ? null
+                : sessionName(payload.splits)
+            : blocksOf(workout.blocks);
+    const name = workout.type === 'intervals' ? 'INTERVALS' : 'TEMPO';
+
+    return shape === null ? name : `${name} · ${shape}`;
+}
+
+function blocksOf(blocks: WorkoutPayload['blocks']): string | null {
+    if (blocks === null) return null;
+
+    return blocks.count > 1
+        ? `${blocks.count} × ${blocks.minutes} min`
+        : `${blocks.minutes} min`;
 }
 
 /**

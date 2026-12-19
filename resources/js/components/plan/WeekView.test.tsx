@@ -241,6 +241,7 @@ describe('WeekView', () => {
             week: summaryWeek({ type: 'lookahead' }),
         });
         expect(screen.queryByText(/km target|forecast/)).toBeNull();
+        expect(document.querySelector('.skeleton')?.tagName).toBe('SPAN');
 
         rerender({
             forecast: [{ week_start: summaryWeek().week_start, km: 33.2 }],

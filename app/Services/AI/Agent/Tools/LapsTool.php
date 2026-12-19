@@ -53,7 +53,7 @@ final class LapsTool extends ActivityTool
 
         $paces = self::paceSeconds($laps);
         [$fastest, $slowest] = self::extremes($paces);
-        $reps = self::reps($paces);
+        $reps = IntervalDetector::reps($paces);
         $recoveries = self::recoveries($laps, $reps);
         $pauses = $reps === [] ? self::pauses($laps) : [];
 
@@ -161,16 +161,7 @@ final class LapsTool extends ActivityTool
     }
 
     /**
-     * @param  array<int, float>  $paces
-     * @return list<list<int>>
-     */
-    private static function reps(array $paces): array
-    {
-        return IntervalDetector::reps($paces);
-    }
-
-    /**
-     * Only called when reps() found nothing, so recovery laps in a real
+     * Only called when IntervalDetector::reps() found nothing, so recovery laps in a real
      * interval session are never relabelled as stops. Excludes the final lap:
      * every run's last lap is short because the run ended mid-lap.
      *

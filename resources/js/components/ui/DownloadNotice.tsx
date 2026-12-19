@@ -22,6 +22,7 @@ export default function DownloadNotice({
 }>) {
     return (
         <div
+            role="status"
             className={cn(
                 'flex items-center text-sm text-text-2',
                 inline

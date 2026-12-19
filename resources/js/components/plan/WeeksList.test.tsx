@@ -110,6 +110,9 @@ describe('WeeksList', () => {
         expect(rows[2]).toHaveTextContent('km');
         expect(rows[3]).not.toHaveTextContent('km');
         expect(rows[4]).not.toHaveTextContent('km');
+        expect(defined(rows[3]).querySelector('.skeleton')?.tagName).toBe(
+            'SPAN',
+        );
     });
 
     it('marks only the weeks ahead as a forecast', () => {

@@ -5,7 +5,6 @@ import type { ForecastWeek, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
-import Skeleton from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
 import { formatKm, weekRangeLabel } from '@/lib/pace';
 import { forecastKm } from '@/lib/plan';
@@ -23,7 +22,7 @@ function WeekKm({
 
     if (km === null) {
         return week.type === 'lookahead' ? (
-            <Skeleton className="h-3 w-12" />
+            <span aria-hidden className="skeleton block h-3 w-12 rounded-xs" />
         ) : (
             '—'
         );

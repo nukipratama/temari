@@ -43,11 +43,21 @@ final class DayRanLabel
         };
     }
 
+    /**
+     * @param  array<string, int|float|string>  $evidence
+     * @return array{count: int, minutes: int}
+     */
+    public static function blockSplit(array $evidence): array
+    {
+        $count = max(1, (int) ($evidence['blocks_prescribed'] ?? 1));
+
+        return ['count' => $count, 'minutes' => (int) round((float) $evidence['block_minutes'] / $count)];
+    }
+
     /** @param  array<string, int|float|string>  $evidence */
     private static function blocks(int $paceSec, array $evidence): string
     {
-        $count = max(1, (int) ($evidence['blocks_prescribed'] ?? 1));
-        $minutes = (int) round((float) $evidence['block_minutes'] / $count);
+        ['count' => $count, 'minutes' => $minutes] = self::blockSplit($evidence);
 
         return ($count > 1 ? "{$count} × {$minutes} min" : "{$minutes} min").' at '.self::pace($paceSec);
     }

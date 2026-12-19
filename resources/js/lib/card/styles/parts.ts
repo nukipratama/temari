@@ -1,3 +1,5 @@
+import type { Cell } from '@/lib/card/types';
+
 import { statCells, tracePoints, type PrintFacts } from '@/lib/card/facts';
 import { DISPLAY, MONO } from '@/lib/card/palette';
 import {
@@ -11,37 +13,10 @@ import {
     type Font,
     type Point,
 } from '@/lib/card/svg';
-import {
-    SAFE_BOTTOM,
-    SAFE_TOP,
-    cardHeight,
-    type CardAspect,
-    type Cell,
-} from '@/lib/card/types';
 
-/** The pieces the three styles compose from: frame, hero, stat row and route. */
-
-export interface Frame {
-    height: number;
-    top: number;
-    bottom: number;
-    story: boolean;
-}
-
-const FEED_INSET = 64;
-
-export function frame(aspect: CardAspect): Frame {
-    const height = cardHeight(aspect);
-
-    return aspect === 'story'
-        ? { height, top: SAFE_TOP, bottom: SAFE_BOTTOM, story: true }
-        : {
-              height,
-              top: FEED_INSET,
-              bottom: height - FEED_INSET,
-              story: false,
-          };
-}
+/** Where a card's content starts below its top edge, and the room it keeps under its foot. */
+export const CARD_TOP = 80;
+export const CARD_FOOT = 80;
 
 export const FIGURE: Font = { family: DISPLAY, weight: 600, italic: true };
 export const MONO_BOLD: Font = { family: MONO, weight: 700 };
@@ -195,11 +170,6 @@ export function routeIn(
 
 /** Room kept between the rarity word's baseline and anything set under it. */
 export const TAG_CLEAR = 12;
-
-/** Room kept above and below the caption, the gap the cards leave between their own sections. */
-export function captionGap(f: Frame): number {
-    return f.story ? 40 : 32;
-}
 
 /** How far a drawn route reaches past its own points: the end ring's radius plus half its stroke. */
 export function routeReach(width: number): number {

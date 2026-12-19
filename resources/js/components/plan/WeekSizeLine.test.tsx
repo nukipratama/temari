@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { WeekSize } from '@/types/inertia';
+
+import { preloadIslands } from '@/test/preloadIslands';
 
 import WeekSizeLine from './WeekSizeLine';
 
@@ -23,10 +25,7 @@ vi.mock('./WeekSizeSheet', async (original) => {
     };
 });
 
-// The first import loads the real sheet and the dialog library, which must not count against a tap's wait.
-beforeAll(async () => {
-    await import('./WeekSizeSheet');
-});
+preloadIslands(() => import('./WeekSizeSheet'));
 
 const weekSize: WeekSize = {
     line: "a steady week, your level hasn't moved.",
