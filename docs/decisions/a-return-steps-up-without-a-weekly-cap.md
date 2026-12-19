@@ -16,9 +16,9 @@ code_refs:
 
 ## Context
 
-A return from a break moves the anchor in Daniels' steps and ends at the established level P. Nothing limits the week a step produces. The 20% growth limit of [[the-anchor-grows-after-three-steady-weeks]] waits during a return.
+A return from a break moves the anchor in Daniels' steps and ends at the established level P. Only the 110% single-run cap limits the week a step produces. The 20% growth limit of [[the-anchor-grows-after-three-steady-weeks]] waits during a return.
 
-A goal-less prod athlete showed the size of it. They are on an 8-week break from a P of 24.25 km, stepping at 33%, 50% and 75% of P, three weeks each. In [ReturnFromBreakPlanTest](tests/Feature/Plan/ReturnFromBreakPlanTest.php), a fixture with their weekly history follows the plan, and the week the return ends asks 26.4 km after 19.2 km, 37% more. Daniels' steps themselves lift the level by 52% (33% to 50% of P), 50% (50% to 75%) and 33% (75% to 100%).
+A goal-less prod athlete showed the size of it. They are on an 8-week break from a P of 24.25 km, stepping at 33%, 50% and 75% of P, three weeks each. In [ReturnFromBreakPlanTest](tests/Feature/Plan/ReturnFromBreakPlanTest.php), a fixture with their weekly history, which dates the break at 7 weeks and takes the same steps, follows the plan, and the week the return ends asks 26.4 km after 19.2 km, 37% more. Daniels' steps themselves lift the level by 52% (33% to 50% of P), 50% (50% to 75%) and 33% (75% to 100%).
 
 ## Decision
 
@@ -40,5 +40,5 @@ A goal-less prod athlete showed the size of it. They are on an 8-week break from
 
 ## Consequences
 
-- The fixture's end week rises 37%, and its weeks after that hold at P.
-- If a separate week-to-week ceiling is added, it has to state whether it applies inside a return. This decision says it doesn't need to.
+- The fixture's end week rises 37%, and its level holds at P after that.
+- If a separate week-to-week ceiling is added, it has to state whether it applies inside a return. This decision says it doesn't need to apply there.
