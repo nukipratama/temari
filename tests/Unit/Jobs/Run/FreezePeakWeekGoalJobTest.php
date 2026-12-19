@@ -83,7 +83,7 @@ it('keeps the target it was created with when the forecast changes later', funct
         forecastCloseWeek($user, $monday);
     }
     app(Periodizer::class)->regenerate($user, Carbon::today());
-    FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
+    FreezePeakWeekGoalJob::dispatchSync($user->id);
 
     expect(biggestWeekKm(forecastFor($user)))->toBeGreaterThan(biggestWeekKm($openingForecast) + 1.0)
         ->and(peakWeekGoal($user)->target)->toBe($opened->target)
@@ -100,7 +100,7 @@ it('resets a goal on its season-start figure exactly once, then holds it through
     app(Periodizer::class)->regenerate($user, Carbon::today());
     $reset = peakWeekGoal($user);
     forecastFollowed($user, 3);
-    FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
+    FreezePeakWeekGoalJob::dispatchSync($user->id);
 
     expect($reset->target)->toBe(round(biggestWeekBeforeRaceKm($forecast), 1))
         ->and($reset->target)->toBeGreaterThan($seasonStartKm)
@@ -127,17 +127,29 @@ it('settles on the day it runs, so a job a day late reads race week as the next 
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
     Carbon::setTestNow('2026-11-30 00:30:00');
-    app()->call([new FreezePeakWeekGoalJob($user->id, '2026-11-29'), 'handle']);
+    app()->call([new FreezePeakWeekGoalJob($user->id), 'handle']);
 
     expect(SeasonGoal::query()->where('metric', 'season_peak_weekly_km')->exists())->toBeFalse();
 });
 
 it('does nothing for an athlete who is gone', function (): void {
-    FreezePeakWeekGoalJob::dispatchSync(999_999, '2026-09-21');
+    FreezePeakWeekGoalJob::dispatchSync(999_999);
 
     expect(SeasonGoal::query()->count())->toBe(0);
 });
 
 it('is unique per athlete', function (): void {
-    expect(new FreezePeakWeekGoalJob(7, '2026-09-21')->uniqueId())->toBe('7');
+    expect(new FreezePeakWeekGoalJob(7)->uniqueId())->toBe('7');
+});
+
+it('restores a job queued with the planned day it used to carry', function (): void {
+    $queued = (string) preg_replace_callback(
+        '/:(\d+):\{/',
+        fn (array $match): string => ':'.((int) $match[1] + 1).':{s:9:"plannedOn";s:10:"2026-12-19";',
+        serialize(new FreezePeakWeekGoalJob(7)),
+        1,
+    );
+
+    expect($queued)->toContain('plannedOn')
+        ->and(unserialize($queued, ['allowed_classes' => [FreezePeakWeekGoalJob::class]]))->toEqual(new FreezePeakWeekGoalJob(7));
 });
