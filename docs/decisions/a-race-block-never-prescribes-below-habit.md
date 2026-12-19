@@ -45,6 +45,8 @@ Each of these has a defensible cautious reading for an athlete whose biggest wee
 
 ## Decision
 
+> **Extended (2026-12-19) by [[a-return-from-a-break-brings-the-race-floor-down]].** During a return from a break the floor is the trailing mean of the running since the break, not the twelve-week mean.
+
 **1. Volume floor.** A race season freezes the athlete's plain twelve-week actual mean at creation as `seasons.volume_floor_km`. [TrainingBaseline::volumeFloorKm()](app/Services/Run/Plan/TrainingBaseline.php) solves for the long-run baseline at which the block's weeks, laid out by `WeekPlanBuilder` and sized by `SegmentGenerator::coreKmFor()`, average that floor. Every session scales linearly off the baseline except race day, so one division solves it. It is a floor on the block's mean, not on every week: recovery and taper weeks sit under it, and Build and Peak carry the difference. A season opened before this decision is backfilled from the weeks before its start. After a collapse, the floor comes down with the anchor, because the weeks it averaged no longer describe the athlete. The half-the-week long-run cap is sized off the bigger of the anchor and the floor, because the floor is the week the plan now prescribes. The race-distance band and the 150-minute time cap still bind. A goal-less season has no floor.
 
 **2. The last recovery week moves off the last Build week.** A scheduled recovery week that would land on the ramp's last week moves one week earlier, so a Build week always sits between it and Peak. The ramp still counts Build weeks. In a twelve-week 10K block that is still three of them, so the realised ceiling stays at 1.1556. The volume comes from the floor, not from this move.

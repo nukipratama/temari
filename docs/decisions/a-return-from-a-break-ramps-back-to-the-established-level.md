@@ -47,6 +47,8 @@ The ramp ends at 100% of P. Up to eight weeks the rows follow excerpts of the th
 
 **6. The anchor is the largest of the current anchor, the trailing mean and the step's share of P**, so following the plan never lowers it, as [[a-season-averages-its-anchor-and-no-session-outruns-recent-capacity]] already holds. It is written through `SeasonService::reanchorIfCollapsed()`, the existing mid-season anchor path, after the collapse rule runs, and when a new season takes over a ramp. The ramp ends and its state clears when it passes its last step (the anchor is then at least P), or once the trailing mean is back to 75% of P on its own.
 
+> **Superseded in part (2026-12-19) by [[a-return-from-a-break-brings-the-race-floor-down]].** A return now also brings a race season's volume floor down to the running since the break.
+
 **7. What still wins.** The ramp moves the weekly anchor only. The 110% single-run cap ([[coaching-evidence#Frandsen2025]]) still bounds every session, and the load guard still applies, so a ramp step never spikes a single run.
 
 ## Consequences

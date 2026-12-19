@@ -160,7 +160,11 @@ final readonly class SeasonService
         if ($current?->anchor_weekly_volume_km !== null && $this->followedPrescription($user, $today) === true) {
             $anchorKm = max($anchorKm, $current->anchor_weekly_volume_km);
         }
-        $volumeFloorKm = $race !== null ? $this->baseline->recentWeeklyMeanKm($user, $today) : null;
+        $volumeFloorKm = match (true) {
+            $race === null => null,
+            $current?->return_level_km !== null => round($trailingKm, 2),
+            default => $this->baseline->recentWeeklyMeanKm($user, $today),
+        };
         $increasesHeld = $race !== null && $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today);
         $endsAt = $race?->race_date->toDateString() ?? $today->copy()->addWeeks(self::SELF_SCALED_WEEKS)->toDateString();
         $levelMove = $current !== null && $current->levelKm() > 0.0 ? self::movedThisWeek($current, $current->levelKm(), $today) : [];
@@ -363,6 +367,9 @@ final readonly class SeasonService
                 return;
             }
             $season->fill(['return_level_km' => $levelKm, 'return_break_weeks' => $breakWeeks, 'return_step' => 0, 'return_step_started_at' => $weekStart->toDateString()]);
+            if ($season->volume_floor_km !== null) {
+                $season->fill(['volume_floor_km' => round($trailingKm, 2)]);
+            }
         }
 
         $levelKm = (float) $season->return_level_km;
