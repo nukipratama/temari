@@ -250,7 +250,7 @@ export function contentBox(
 export const STICKER_MARGIN = Math.round((CARD_WIDTH * (1 - STICKER_SPAN)) / 2);
 
 /** No sticker file is taller than a story. */
-export const STICKER_MAX_HEIGHT = 1920;
+const STICKER_MAX_HEIGHT = 1920;
 
 /** The output size for a content box scaled to span the sticker's share of a 1080 file, inside a clear margin, unless that would make it taller than a story. */
 export function stickerCrop(content: Box): {

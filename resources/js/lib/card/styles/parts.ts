@@ -14,8 +14,6 @@ import {
     type Point,
 } from '@/lib/card/svg';
 
-/** The pieces the styles compose from: hero, stat row and route. */
-
 /** Where a card's content starts below its top edge, and the room it keeps under its foot. */
 export const CARD_TOP = 80;
 export const CARD_FOOT = 80;

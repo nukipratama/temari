@@ -19,9 +19,9 @@ use Illuminate\Support\Carbon;
  * {@see WeeklySnapshot} exists) the actual volume that week logged. Powers the Plan tab's
  * phase-progress bar and week-by-week timeline; see `docs/features/plan-periodizer.md`.
  *
- * `planned_km` is sized like {@see SeasonService::generateGoals()}'s targets: a deterministic,
- * season-start-anchored schedule ({@see PhaseSchedule}/{@see WeekPlanBuilder}/{@see SegmentGenerator}),
- * not materialized {@see \App\Models\PlannedSession} rows, so future weeks are forecasts. The current
+ * `planned_km` is sized like {@see SeasonService::generateGoals()}'s targets: a deterministic
+ * schedule off the season's current level ({@see PhaseSchedule}/{@see WeekPlanBuilder}/{@see SegmentGenerator}),
+ * not materialized {@see \App\Models\PlannedSession} rows; the Plan page's forecast is {@see PlanForecast}. The current
  * week is the exception: it takes the km, phase and eased-from figure of the days the plan holds
  * ({@see CurrentWeekPlanBuilder}), with the arc's figure as "eased from" for a reactive deload.
  */
@@ -122,7 +122,7 @@ final readonly class SeasonSummaryBuilder
 
     /**
      * Every week of the season's arc with the km it prescribes, sized off the
-     * baseline as it stood at season start.
+     * season's current level with the caps as they stood at its start.
      *
      * @return list<array{week_start: Carbon, phase: PlanPhase, zone: string, planned_km: float, sessions: int}>
      */

@@ -102,13 +102,15 @@ it('sizes a lengthened quality day as Home does', function (): void {
     $today = Carbon::today();
     seedMixedWeek($user, $today->copy()->startOfWeek(Carbon::MONDAY));
     seedConfirmedEffort($user, 5_000, 1_917, $today->copy()->subWeek());
+    $unlengthened = nonNull(collect(app(WeekSessionTypesBuilder::class)->forUser($user, $today, pacesFor($user, $today), null))->firstWhere('session_type', 'tempo'));
     PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Tempo)->sole()
         ->update(['prescribed_hard_minutes' => 20, 'prescribed_pace_band' => PaceBand::Threshold, 'prescribed_pace_sec_per_km' => 390]);
 
-    $ladder = collect(app(WeekSessionTypesBuilder::class)->forUser($user, $today, pacesFor($user, $today), null))->firstWhere('session_type', 'tempo');
-    $home = collect(nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, $today))['days'])->firstWhere('session_type', 'tempo');
+    $ladder = nonNull(collect(app(WeekSessionTypesBuilder::class)->forUser($user, $today, pacesFor($user, $today), null))->firstWhere('session_type', 'tempo'));
+    $home = nonNull(collect(nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, $today))['days'])->firstWhere('session_type', 'tempo'));
 
-    expect($ladder['distance_km'] ?? null)->toBe($home['distance_km'] ?? 0.0);
+    expect($ladder['distance_km'])->toBe($home['distance_km'])
+        ->and($ladder['distance_km'])->toBeGreaterThan($unlengthened['distance_km']);
 
     Carbon::setTestNow();
 });

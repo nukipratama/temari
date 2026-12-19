@@ -15,6 +15,8 @@ code_refs:
 
 # A rep is a lap near the fastest pace
 
+**Status:** Accepted (2026-12-18), #2720. Partly supersedes [[a-quality-day-is-judged-on-every-block]]: back-to-back rep laps merge into one rep instead of rejecting the run.
+
 ## Context
 
 A structured 7 × 400 m session with 2-minute walks, one lap per rep and recovery, was not detected as intervals. The detector called a lap work when it ran at or below the midpoint of the fastest and slowest lap, so the walks (about 12 to 14 min/km) pushed the midpoint to about 9:24/km and the 7:04 warm-up counted as a work lap beside rep 1; a 14 m, 5 s lap the watch saved on stop did the same beside the last rep. Adjacent work laps rejected the whole run, so the caption had no `rep_count`, the card fell back to km bars and the run read as a workout from heart rate alone.

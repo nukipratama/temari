@@ -249,7 +249,7 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->toContain('One paragraph of 3-4 full sentences and at most 80 words, in English')
         ->toContain('Every sentence has its own subject and verb')
         ->toContain('are fragments, not sentences')
-        ->toContain("covers the session's shape and, on a session of reps, their pace; then the distance, the time and the average pace.")
+        ->toContain("covers the session's shape and, on a session of reps, their pace; then whichever of the distance, the time and the average pace tells the story.")
         ->toContain('It never mentions the heart rate, in numbers or in words')
         ->toContain("quotes the reps' pace from the rep laps")
         ->toContain('Its first sentence names the shape')
@@ -275,7 +275,8 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->and($prompt)->not->toContain('first person')
         ->and($prompt)->not->toContain('stayed in Z2')
         ->and($prompt)->not->toContain('- "12 km easy')
-        ->and($prompt)->not->toContain('- "8 km at an easy pace');
+        ->and($prompt)->not->toContain('- "8 km at an easy pace')
+        ->and($prompt)->not->toContain('then the distance, the time and the average pace');
 });
 
 it('PostRunSpeechNarrator prompt drops the four-blocks lens and the bans it carried', function (): void {

@@ -81,12 +81,15 @@ final readonly class RacePresenter
     public function laterRace(User $user, RaceGoal $race): ?array
     {
         $today = Carbon::today();
-        if ($race->date_kept_at !== null || $race->inRaceWeek($today) || $this->longestRun($user, $race) === null) {
+        if ($race->date_kept_at !== null || $race->inRaceWeek($today)) {
             return null;
         }
         $season = $this->seasons->peekCurrent($user, $today);
+        if (! $season instanceof Season || $this->longRunReach->shortfall($user, $season, $race, $today) === null) {
+            return null;
+        }
 
-        return $season instanceof Season ? $this->longRunReach->laterRace($user, $season, $race, $today) : null;
+        return $this->longRunReach->laterRace($user, $season, $race, $today);
     }
 
     /**

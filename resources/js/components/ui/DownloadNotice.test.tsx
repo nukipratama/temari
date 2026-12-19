@@ -18,7 +18,9 @@ describe('DownloadNotice', () => {
             <DownloadNotice what="the map" failure="retry" onRetry={onRetry} />,
         );
 
-        expect(screen.getByText("the map didn't load.")).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent(
+            "the map didn't load.",
+        );
         fireEvent.click(screen.getByRole('button', { name: 'try again' }));
 
         expect(onRetry).toHaveBeenCalledOnce();

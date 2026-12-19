@@ -53,12 +53,7 @@ function isolateDesignCatalogue(): Plugin {
 const JS_PRELOAD_GOES_HERE =
     'if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;';
 
-/**
- * Downloads a dynamic import's files with `fetch` instead of Vite's
- * `modulepreload` links, and imports them only once all have arrived. WebKit
- * keeps a failed link in memory and answers every later import of that file
- * with it, reloads included, so a retry on an iPhone would never be sent.
- */
+/** Downloads dynamic imports with fetch rather than modulepreload links, which WebKit replays once failed. */
 function preloadWithFetch(): Plugin {
     return {
         name: 'preload-with-fetch',

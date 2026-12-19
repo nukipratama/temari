@@ -12,6 +12,7 @@ use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -46,7 +47,13 @@ function biggestWeekKm(array $kmByWeek): float
     return $kmByWeek === [] ? 0.0 : max($kmByWeek);
 }
 
-it("sizes a low-volume runner's new goal from the forecast's peak week, which the plan then asks for", function (array $weeksKm): void {
+/** @param  array<string, float>  $kmByWeek */
+function biggestWeekBeforeRaceKm(array $kmByWeek): float
+{
+    return biggestWeekKm(array_filter($kmByWeek, static fn (string $monday): bool => $monday < '2026-12-07', ARRAY_FILTER_USE_KEY));
+}
+
+it("sizes a low-volume runner's new goal from the forecast's biggest week before race week, which the plan then asks for", function (array $weeksKm): void {
     $user = forecastAthlete(array_values(array_map(Numeric::float(...), $weeksKm)), 3, 10_000, '2026-12-13', 1_917);
 
     app(Periodizer::class)->regenerate($user, Carbon::today());
@@ -54,9 +61,9 @@ it("sizes a low-volume runner's new goal from the forecast's peak week, which th
     $goal = peakWeekGoal($user);
     $asked = forecastFollowed($user, 12);
 
-    expect($goal->target)->toBe(round(biggestWeekKm($forecast), 1))
+    expect($goal->target)->toBe(round(biggestWeekBeforeRaceKm($forecast), 1))
         ->and($goal->target)->toBeGreaterThan(seasonStartPeakKm($user))
-        ->and($goal->target)->toEqualWithDelta(biggestWeekKm(array_slice($asked, 1)), 0.1001)
+        ->and($goal->target)->toEqualWithDelta(biggestWeekBeforeRaceKm(array_slice($asked, 1)), 0.1001)
         ->and($goal->target_frozen_at)->not->toBeNull();
 })->with([
     'on 10 km a week' => [array_fill(0, 20, 10.0)],
@@ -95,7 +102,7 @@ it('resets a goal on its season-start figure exactly once, then holds it through
     forecastFollowed($user, 3);
     FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
 
-    expect($reset->target)->toBe(round(biggestWeekKm($forecast), 1))
+    expect($reset->target)->toBe(round(biggestWeekBeforeRaceKm($forecast), 1))
         ->and($reset->target)->toBeGreaterThan($seasonStartKm)
         ->and(peakWeekGoal($user)->target)->toBe($reset->target);
 });
@@ -111,6 +118,18 @@ it('leaves a goal already reached on its season-start figure, so it never reopen
 
     expect(peakWeekGoal($user)->target)->toBe($seasonStartKm)
         ->and(peakWeekGoal($user)->target_frozen_at)->not->toBeNull();
+});
+
+it('settles on the day it runs, so a job a day late reads race week as the next week', function (): void {
+    Queue::fake([FreezePeakWeekGoalJob::class]);
+    Carbon::setTestNow('2026-11-29 20:00:00');
+    $user = lowVolumeTenKRunner();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    Carbon::setTestNow('2026-11-30 00:30:00');
+    app()->call([new FreezePeakWeekGoalJob($user->id, '2026-11-29'), 'handle']);
+
+    expect(SeasonGoal::query()->where('metric', 'season_peak_weekly_km')->exists())->toBeFalse();
 });
 
 it('does nothing for an athlete who is gone', function (): void {

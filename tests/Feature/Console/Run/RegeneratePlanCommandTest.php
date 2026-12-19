@@ -13,7 +13,9 @@ use Illuminate\Support\Carbon;
 use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\WeeklySnapshot;
+use App\Enums\PlanPhase;
 use App\Notifications\PlanWeekNotification;
+use App\Services\Run\Plan\TimeTrial;
 use App\Services\Run\Plan\PlanRegenerateCooldown;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -142,3 +144,19 @@ it('tells an athlete once when the Monday rebuild moves their level, however oft
     expect(new PlanWeekNotification('2026-09-21')->toInbox($user)->title)->toBe('Your plan moved down this week, from 30 to 20 km');
     Carbon::setTestNow();
 });
+
+it('tells a trial still ahead from the Monday rebuild only, never from a manual run later in the week', function (string $now, int $sent): void {
+    Notification::fake();
+    Carbon::setTestNow($now);
+    $user = User::factory()->create();
+    $trial = new TimeTrial(5_000, 1_450);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-27', 'phase' => PlanPhase::Build, 'session_type' => $trial->sessionType(), 'pinned' => true, ...$trial->prescription()->toArray()]);
+
+    $this->artisan('plan:regenerate')->assertSuccessful();
+
+    Notification::assertSentToTimes($user, PlanWeekNotification::class, $sent);
+    Carbon::setTestNow();
+})->with([
+    'the scheduled Monday run' => ['2026-09-21 00:26:00', 1],
+    'a manual Saturday run' => ['2026-09-26 10:00:00', 0],
+]);
