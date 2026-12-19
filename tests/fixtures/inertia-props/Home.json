@@ -146,5 +146,10 @@
     "weekPlan.planned_km_eased_from",
     "weekPlan.planned_km_this_week",
     "weekPlan.sessions_this_week",
-    "weekSize"
+    "weekSize",
+    "weekSize.facts",
+    "weekSize.facts[].label",
+    "weekSize.facts[].note",
+    "weekSize.facts[].value",
+    "weekSize.line"
 ]
