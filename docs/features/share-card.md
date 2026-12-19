@@ -31,7 +31,7 @@ Everything the file references is inline — including the three font faces, emb
 because an SVG loaded through an `<img>` renders in its own document and cannot see the page's web
 fonts. Nothing external means the canvas is never tainted, so `toBlob` works.
 
-The embedded Fraunces italic is the `full` subset, the one with both the optical-size and `WONK` axes; its default setting draws the same pixels as the `standard` face the page loads. The hero figures and other Fraunces text keep the wonky default.
+The embedded Fraunces italic is the `standard` subset (weight and optical size), the same file the page loads. The `full` subset adds the `SOFT` and `WONK` axes, but no print sets them and every card and sticker export draws the same pixels with either, so prints embed the lighter file. The hero figures and other Fraunces text keep the wonky default.
 
 The draw waits on `document.fonts.ready` first: the styles fit their boxes by measuring, and
 measuring before the faces load silently measures a fallback.

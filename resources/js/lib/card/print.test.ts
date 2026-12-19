@@ -479,7 +479,7 @@ describe('rasterising', () => {
 
         const fraunces = fetched.filter((url) => url.includes('fraunces'));
         expect(fraunces).toHaveLength(1);
-        expect(fraunces[0]).toContain('fraunces-latin-full-italic.woff2');
+        expect(fraunces[0]).toContain('fraunces-latin-standard-italic.woff2');
     });
 
     it('hands back a png 1080 wide and as tall as the card for every style and form', async () => {
