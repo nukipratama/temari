@@ -39,6 +39,25 @@ function evalClient(array $voices): ClientFake
     return $client;
 }
 
+function evalRunHistory(User $demo): void
+{
+    foreach ([20, 18, 16, 14, 12, 10, 5, 3] as $daysAgo) {
+        $activity = Activity::factory()->for($demo)->create();
+        $seconds = match ($daysAgo) {
+            5 => 2400,
+            3 => 3800,
+            default => 2880,
+        };
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => now()->subDays($daysAgo),
+            'distance' => 8000.0,
+            'moving_time' => $seconds,
+            'elapsed_time' => $seconds,
+            'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:00']]],
+        ]);
+    }
+}
+
 it('refuses to start without an explicit --max-calls', function (): void {
     User::factory()->demo()->create();
     $client = evalClient(evalVoices());
@@ -163,22 +182,7 @@ it('prints the spend from the usage metering', function (): void {
 });
 
 it('runs every kind and reports each fixture against the demo history', function (): void {
-    $demo = User::factory()->demo()->create();
-    foreach ([20, 18, 16, 14, 12, 10, 5, 3] as $daysAgo) {
-        $activity = Activity::factory()->for($demo)->create();
-        $seconds = match ($daysAgo) {
-            5 => 2400,
-            3 => 3800,
-            default => 2880,
-        };
-        ActivityDetail::factory()->for($activity)->create([
-            'start_date_local' => now()->subDays($daysAgo),
-            'distance' => 8000.0,
-            'moving_time' => $seconds,
-            'elapsed_time' => $seconds,
-            'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:00']]],
-        ]);
-    }
+    evalRunHistory(User::factory()->demo()->create());
 
     $json = static fn (array $payload): string => json_encode($payload, JSON_THROW_ON_ERROR);
     $claims = $json(['reading' => 'effort_vs_usual', 'title' => 'a quicker one than usual.', 'body' => 'The pace sat ahead of your normal from the start.', 'claims' => [['anchor' => 'split:1', 'text' => 'km 1 was quicker than your usual.', 'value' => '6:00/km', 'delta' => null]]]);
@@ -221,4 +225,21 @@ it('does not spend a call on a fixture that cannot be built', function (): void 
         ->assertFailed();
 
     $client->assertNothingSent();
+});
+
+it('fails the validators column when the narrator keeps a rewrite its validator rejected twice', function (): void {
+    evalRunHistory(User::factory()->demo()->create());
+    $answer = json_encode([
+        'reading' => 'effort_vs_usual',
+        'title' => 'a quicker one than usual.',
+        'body' => 'The pace sat ahead of the usual from the start.',
+        'caption' => 'The run went by at a low HR this morning. The pace stayed easy from start to finish. Nothing else stood out on the way round.',
+        'claims' => [],
+    ], JSON_THROW_ON_ERROR);
+    $client = new ClientFake([fakeLlmResponse($answer), fakeLlmResponse($answer)]);
+    app()->instance(StructuredChatCaller::class, fakeStructuredCaller($client));
+
+    $this->artisan('narration:eval', ['--max-calls' => 1, '--kind' => ['post_run_speech']])
+        ->expectsOutputToContain('validators: kept after a second rejection: Rewrite the caption: it mentions the heart rate ("HR")')
+        ->assertFailed();
 });
