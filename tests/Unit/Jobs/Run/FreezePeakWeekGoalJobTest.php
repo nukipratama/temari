@@ -46,7 +46,13 @@ function biggestWeekKm(array $kmByWeek): float
     return $kmByWeek === [] ? 0.0 : max($kmByWeek);
 }
 
-it("sizes a low-volume runner's new goal from the forecast's peak week, which the plan then asks for", function (array $weeksKm): void {
+/** @param  array<string, float>  $kmByWeek */
+function biggestWeekBeforeRaceKm(array $kmByWeek): float
+{
+    return biggestWeekKm(array_filter($kmByWeek, static fn (string $monday): bool => $monday < '2026-12-07', ARRAY_FILTER_USE_KEY));
+}
+
+it("sizes a low-volume runner's new goal from the forecast's biggest week before race week, which the plan then asks for", function (array $weeksKm): void {
     $user = forecastAthlete(array_values(array_map(Numeric::float(...), $weeksKm)), 3, 10_000, '2026-12-13', 1_917);
 
     app(Periodizer::class)->regenerate($user, Carbon::today());
@@ -54,9 +60,9 @@ it("sizes a low-volume runner's new goal from the forecast's peak week, which th
     $goal = peakWeekGoal($user);
     $asked = forecastFollowed($user, 12);
 
-    expect($goal->target)->toBe(round(biggestWeekKm($forecast), 1))
+    expect($goal->target)->toBe(round(biggestWeekBeforeRaceKm($forecast), 1))
         ->and($goal->target)->toBeGreaterThan(seasonStartPeakKm($user))
-        ->and($goal->target)->toEqualWithDelta(biggestWeekKm(array_slice($asked, 1)), 0.1001)
+        ->and($goal->target)->toEqualWithDelta(biggestWeekBeforeRaceKm(array_slice($asked, 1)), 0.1001)
         ->and($goal->target_frozen_at)->not->toBeNull();
 })->with([
     'on 10 km a week' => [array_fill(0, 20, 10.0)],
@@ -95,7 +101,7 @@ it('resets a goal on its season-start figure exactly once, then holds it through
     forecastFollowed($user, 3);
     FreezePeakWeekGoalJob::dispatchSync($user->id, Carbon::today()->toDateString());
 
-    expect($reset->target)->toBe(round(biggestWeekKm($forecast), 1))
+    expect($reset->target)->toBe(round(biggestWeekBeforeRaceKm($forecast), 1))
         ->and($reset->target)->toBeGreaterThan($seasonStartKm)
         ->and(peakWeekGoal($user)->target)->toBe($reset->target);
 });

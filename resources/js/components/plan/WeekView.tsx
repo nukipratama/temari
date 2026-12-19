@@ -26,7 +26,6 @@ import FlagWrong from '@/components/temari/FlagWrong';
 import Chip from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
-import Skeleton from '@/components/ui/Skeleton';
 import { useDayRecommendationToken } from '@/hooks/useDayRecommendationToken';
 import { useRecommendationView } from '@/hooks/useRecommendationView';
 import { rememberPlanSelectedDay } from '@/lib/navigationMemory';
@@ -90,7 +89,10 @@ function WeekFigure({
         const km = forecastKm(week, forecast);
 
         return km === null ? (
-            <Skeleton className="inline-block h-3 w-24" />
+            <span
+                aria-hidden
+                className="skeleton inline-block h-3 w-24 rounded-xs"
+            />
         ) : (
             `forecast ${formatKm(km * 1000, 1)} km`
         );

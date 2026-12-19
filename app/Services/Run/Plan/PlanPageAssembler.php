@@ -46,6 +46,8 @@ final class PlanPageAssembler
     /** @var array{km_by_week: array<string, float>, longest_run_km: float}|null */
     private ?array $following = null;
 
+    private bool $followingResolved = false;
+
     private bool $raceCardResolved = false;
 
     /** @var array{state: string, race: RaceGoal, days_to_race: int|null}|null */
@@ -188,7 +190,12 @@ final class PlanPageAssembler
     /** @return array{km_by_week: array<string, float>, longest_run_km: float}|null */
     private function following(User $user, Carbon $today): ?array
     {
-        return $this->following ??= $this->planForecast->following($user, $this->currentSeason($user, $today), $today);
+        if (! $this->followingResolved) {
+            $this->followingResolved = true;
+            $this->following = $this->planForecast->following($user, $this->currentSeason($user, $today), $today);
+        }
+
+        return $this->following;
     }
 
     public function seasonAdherencePct(User $user, Carbon $today): ?int

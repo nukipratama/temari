@@ -16,6 +16,7 @@ use App\Services\Run\Metrics\IntervalDetector;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\StreamSummary;
+use App\Services\Run\Plan\DayRanLabel;
 use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Story\BadgeEvaluator;
 use App\Support\Numeric;
@@ -430,9 +431,8 @@ final readonly class CardFacts
         if (! is_numeric($evidence['block_pace_sec'] ?? null) || ! is_numeric($evidence['block_minutes'] ?? null)) {
             return null;
         }
-        $count = max(1, (int) ($evidence['blocks_prescribed'] ?? 1));
 
-        return ['count' => $count, 'minutes' => (int) round((float) $evidence['block_minutes'] / $count)];
+        return DayRanLabel::blockSplit($evidence);
     }
 
     /**

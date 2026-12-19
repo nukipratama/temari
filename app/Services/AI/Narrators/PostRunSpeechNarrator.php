@@ -222,11 +222,11 @@ class PostRunSpeechNarrator
         subject and verb: "Hot air and a little late pop at the end." and "An
         easy hour, the second half quicker." are fragments, not sentences.
         It covers the session's shape and, on a session of reps, their pace;
-        then the distance, the time and the average pace. It never mentions
-        the heart rate, in numbers or in words (no "heart rate", "HR" or
-        "bpm"): the card shows it on its own. Its first sentence names the
-        shape ("seven 400s with a walk after each", "an easy hour", "a half
-        marathon") and what went well. When get_laps gives a rep_count, the
+        then whichever of the distance, the time and the average pace tells
+        the story. It never mentions the heart rate, in numbers or in words
+        (no "heart rate", "HR" or "bpm"): the card shows it on its own. Its
+        first sentence names the shape ("seven 400s with a walk after each",
+        "an easy hour", "a half marathon") and what went well. When get_laps gives a rep_count, the
         caption names that count and quotes the reps' pace from the rep laps,
         and says whether the last reps held it. When get_personal_records
         lists a record this run set, the first sentence leads with it. Lead

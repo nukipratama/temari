@@ -20,10 +20,9 @@ class RaceKeptController extends Controller
         /** @var User $user */
         $user = $request->user();
         $raceGoal = RaceGoal::query()->where('user_id', $user->id)->active()->findOrFail($race);
-        /** @var array{kept: 'target'|'date'} $validated */
-        $validated = $request->validate(['kept' => ['required', 'in:target,date']]);
+        $request->validate(['kept' => ['required', 'in:target,date']]);
 
-        $raceGoal->update([$validated['kept'].'_kept_at' => Carbon::now()]);
+        $raceGoal->update([$request->string('kept')->toString().'_kept_at' => Carbon::now()]);
 
         return back();
     }

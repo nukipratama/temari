@@ -28,7 +28,8 @@ use App\Actions\Run\Plan\ResolveSeasonAction;
 /**
  * Ensures a user always has a current {@see Season}, generates its general {@see SeasonGoal} rows
  * once at creation, recounts the planned-count targets from the plan {@see self::recountPlannedGoals()},
- * and appends a race season's block goals on the first call on or after block open. Read fresh every
+ * appends a race season's race-margin goal on the first call on or after block open, and sizes its
+ * peak-week goal once from the forecast ({@see self::freezePeakWeekGoal()}). Read fresh every
  * call, mirroring {@see Periodizer}'s "a mode switch takes effect at the next call" rule.
  *
  * Called from both {@see PlanPageAssembler} and {@see Periodizer::regenerate()}; the two call sites
@@ -75,7 +76,7 @@ final readonly class SeasonService
 
     private const string RACE_MARGIN_METRIC = 'season_race_goal_met';
 
-    private const string PEAK_WEEKLY_KM_METRIC = 'season_peak_weekly_km';
+    public const string PEAK_WEEKLY_KM_METRIC = 'season_peak_weekly_km';
 
     /** The share of the season's planned sessions of a kind that its goal asks for. */
     private const int PLANNED_GOAL_PERCENT = 80;
@@ -661,8 +662,8 @@ final readonly class SeasonService
 
     /**
      * The current race season whose peak-week goal still waits for its target from the forecast:
-     * its block has opened and the goal is missing with a week still ahead to size it from, or it
-     * opened on the season-start figure and has not been frozen.
+     * its block has opened and the goal is missing with a week before race week still ahead to size
+     * it from, or it opened on the season-start figure and has not been frozen.
      */
     public function awaitingPeakWeekTarget(User $user, Carbon $today): ?Season
     {
@@ -673,16 +674,16 @@ final readonly class SeasonService
 
         $goal = SeasonGoal::query()->where('season_id', $season->id)->where('metric', self::PEAK_WEEKLY_KM_METRIC)->first();
         if ($goal === null) {
-            return $today->copy()->startOfWeek(Carbon::MONDAY)->addWeek()->lte($season->ends_at) ? $season : null;
+            return $today->copy()->startOfWeek(Carbon::MONDAY)->addWeek()->lt(self::raceWeekStart($season)) ? $season : null;
         }
 
         return $goal->target_frozen_at === null ? $season : null;
     }
 
     /**
-     * Sizes the season's peak-week goal once, from the biggest week of the forecast, and freezes it:
-     * the target never follows the forecast after this. A goal that opened on the season-start
-     * figure and is already reached keeps that figure.
+     * Sizes the season's peak-week goal once, from the forecast's biggest week before race week, and
+     * freezes it: the target never follows the forecast after this. A goal that opened on the
+     * season-start figure and is already reached keeps that figure.
      *
      * @param  array<string, float>  $kmByWeek  {@see PlanForecast::following()}
      */
@@ -694,7 +695,9 @@ final readonly class SeasonService
                 return;
             }
 
-            $targetKm = $kmByWeek === [] ? null : max(1.0, round(max($kmByWeek), 1));
+            $raceWeekStart = self::raceWeekStart($season)->toDateString();
+            $beforeRaceWeek = array_filter($kmByWeek, static fn (string $monday): bool => $monday < $raceWeekStart, ARRAY_FILTER_USE_KEY);
+            $targetKm = $beforeRaceWeek === [] ? null : max(1.0, round(max($beforeRaceWeek), 1));
             if ($goal === null) {
                 if ($targetKm !== null) {
                     SeasonGoal::query()->create([...self::peakWeeklyKmGoal($targetKm), 'season_id' => $season->id, 'target_frozen_at' => Carbon::now()]);
@@ -709,6 +712,11 @@ final readonly class SeasonService
                 'target_frozen_at' => Carbon::now(),
             ]);
         });
+    }
+
+    private static function raceWeekStart(Season $season): Carbon
+    {
+        return $season->ends_at->copy()->startOfWeek(Carbon::MONDAY);
     }
 
     /**

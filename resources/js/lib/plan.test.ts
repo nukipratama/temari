@@ -21,6 +21,7 @@ import {
     easedFromDelta,
     fallOffTiltWhy,
     fastFinishPaceLabel,
+    forecastKm,
     hardBudgetNote,
     isRaceWeek,
     nextPhaseOf,
@@ -235,6 +236,29 @@ describe('withSessionSkipped', () => {
         withSessionSkipped(given, 1, true);
 
         expect(given[0]?.days[0]?.skipped).toBe(false);
+    });
+});
+
+describe('forecastKm', () => {
+    const ahead = week({ week_start: '2026-06-22', type: 'lookahead' });
+
+    it('is null while the forecast loads', () => {
+        expect(forecastKm(ahead, null)).toBeNull();
+    });
+
+    it("reads the week's own forecast km", () => {
+        expect(
+            forecastKm(ahead, [
+                { week_start: '2026-06-15', km: 28.4 },
+                { week_start: '2026-06-22', km: 33.2 },
+            ]),
+        ).toBe(33.2);
+    });
+
+    it("falls back to the season's figure for a week the forecast does not cover", () => {
+        expect(
+            forecastKm(ahead, [{ week_start: '2026-06-15', km: 28.4 }]),
+        ).toBe(30);
     });
 });
 

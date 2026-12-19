@@ -91,6 +91,8 @@ final class ReadinessClamp
             ));
         }
 
+        $moderateOkKm = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, longRunProgressionCapKm: $longRunProgressionCapKm);
+
         return match ($ceiling) {
             // Long requires ModerateOk, so an EasyOnly ceiling — stricter than
             // ModerateOk — does send a Long day through this arm too.
@@ -107,12 +109,12 @@ final class ReadinessClamp
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::easyOnlyNote($sessionType),
             ],
             // Only reachable for Tempo/Interval (their requiredRank alone
-            // exceeds ModerateOk) — keeps the day's own size, just re-paced
-            // to Easy, since a Long day never needs more than ModerateOk.
+            // exceeds ModerateOk) — keeps the day's own size under the 110%
+            // cap, just re-paced to Easy, since a Long day never needs more than ModerateOk.
             ReadinessCeiling::ModerateOk => [
                 'session_type' => SessionType::Easy,
-                'segments' => SegmentGenerator::easyEquivalentOf($sessionType, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $paces),
-                'core_km' => SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm),
+                'segments' => SegmentGenerator::easyBlock($moderateOkKm, $paces),
+                'core_km' => $moderateOkKm,
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::moderateOkNote(),
             ],
             ReadinessCeiling::Rest, ReadinessCeiling::QualityOk => null, // unreachable: no assessment caps to Rest, and nothing requires more than QualityOk

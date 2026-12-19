@@ -117,7 +117,7 @@ describe('every card at its natural height', () => {
     });
 
     afterEach(() => {
-        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
         resetMeasureContext();
     });
 
@@ -464,7 +464,7 @@ describe('rasterising', () => {
         expect(drawn).toContain('data:font/woff2;base64,');
     });
 
-    it('embeds the Fraunces italic face that carries the WONK axis', async () => {
+    it('embeds the one Fraunces italic face the hero figures set in', async () => {
         const fetched: string[] = [];
         vi.stubGlobal('fetch', async (url: string) => {
             fetched.push(url);

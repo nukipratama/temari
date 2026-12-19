@@ -354,20 +354,6 @@ final class SegmentGenerator
     }
 
     /**
-     * A single Easy-paced block sized at `$originalType`'s own core km, for {@see ReadinessClamp}'s
-     * `ModerateOk` downgrade (Tempo/Interval only; no warmup since it is one continuous effort).
-     *
-     * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
-     * @return list<SessionSegment>
-     */
-    public static function easyEquivalentOf(SessionType $originalType, float $longRunBaselineKm, float $volumeMultiplier, float|LongRunCap $longRunCapKm, ?array $paces): array
-    {
-        $km = self::coreKmFor($originalType, easyDays: 0, longRunBaselineKm: $longRunBaselineKm, volumeMultiplier: $volumeMultiplier, longRunCapKm: $longRunCapKm);
-
-        return self::easyBlock($km, $paces);
-    }
-
-    /**
      * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
      * @return list<SessionSegment>
      */

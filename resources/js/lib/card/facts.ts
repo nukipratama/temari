@@ -17,9 +17,8 @@ import { RARITY_HEX, RARITY_ORDER, RARITY_SYMBOL } from '@/lib/runcard';
 /**
  * The run's facts as one print reads them: the server payload with the
  * athlete's chip toggles applied, plus the few values every style derives from
- * it. One resolution for all three styles, so "form follows the run" and the
- * numbers themselves cannot drift between a broadsheet, a ticket and a survey
- * plate.
+ * it. One resolution for every style, so "form follows the run" and the
+ * numbers themselves cannot drift between styles.
  */
 export interface PrintFacts {
     form: RunForm;

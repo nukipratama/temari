@@ -292,3 +292,11 @@ it('never lets a quality day eased at EasyOnly past the 110% cap', function (Ses
     expect($clamp['core_km'])->toBe(5.0)
         ->and(SegmentGenerator::segmentSumKm($clamp['segments']))->toBe(5.0);
 })->with([SessionType::Tempo, SessionType::Interval]);
+
+it('never lets a quality day eased at ModerateOk without a stored prescription past the 110% cap', function (SessionType $type): void {
+    $clamp = nonNull(ReadinessClamp::apply($type, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 5.0));
+
+    expect($clamp['session_type'])->toBe(SessionType::Easy)
+        ->and($clamp['core_km'])->toBe(5.0)
+        ->and(SegmentGenerator::segmentSumKm($clamp['segments']))->toBe(5.0);
+})->with([SessionType::Tempo, SessionType::Interval]);

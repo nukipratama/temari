@@ -33,9 +33,10 @@ use App\Actions\Run\Plan\ResolveSeasonAction;
  * run derived as a share of that volume rather than read off the single longest recent run. See
  * docs/decisions/plan-volume-anchors-on-weekly-mean.md.
  *
- * That trailing mean sets the volume once, at the start of a {@see Season}, and is then frozen on
- * the row; every caller reads the anchor of the season covering `$asOf`. See
- * docs/decisions/the-arc-is-anchored-once.md.
+ * That trailing mean sets the volume at the start of a {@see Season}; the row's anchor then moves
+ * only by {@see SeasonService} (a collapse, a return from a break, or growth after three steady
+ * weeks), and every caller reads the anchor of the season covering `$asOf`. See
+ * docs/decisions/the-arc-is-anchored-once.md and docs/decisions/the-anchor-grows-after-three-steady-weeks.md.
  *
  * An explicit {@see TrainingPreference} sits above both: a set `sessions_per_week` always wins over
  * the behavioral average (the caller already validated it against `WeekPlanBuilder`'s supported

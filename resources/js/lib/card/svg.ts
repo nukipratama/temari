@@ -5,7 +5,7 @@ import { HORIZON, MONO } from '@/lib/card/palette';
 import { CARD_WIDTH } from '@/lib/card/types';
 
 /**
- * The drawing primitives the three card styles share, plus the geometry they
+ * The drawing primitives the card styles share, plus the geometry they
  * need (a fitted route path and a contour ring) and real text measurement.
  *
  * Everything emitted is plain SVG a browser rasterises through an `Image` onto
@@ -217,7 +217,7 @@ export function text(
     options: TextOptions = {},
 ): string {
     // A label with nothing to say draws nothing. Guarding here rather than at
-    // each of the three styles' call sites means no block can ship a caption
+    // each style's call sites means no block can ship a caption
     // over an empty value.
     if (value.trim() === '') return '';
 
