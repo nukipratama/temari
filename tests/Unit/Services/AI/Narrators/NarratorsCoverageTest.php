@@ -6,6 +6,7 @@ use App\Services\Run\Plan\IntentOutcome;
 use App\Models\AI\Analysis;
 use App\Services\AI\SelfHealer;
 use App\Services\AI\StructuredChatCaller;
+use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -1633,6 +1634,39 @@ it('PostRunSpeechNarrator keeps the rewrite when the re-asked caption is rejecte
     $client->assertSent(Responses::class, 2);
     $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'post_run_speech' && str_contains((string) $context['complaint'], 'it mentions the heart rate ("HR")')))->once();
 });
+
+it('PostRunSpeechNarrator falls back when a grounding check still fails on the rewrite, style complaints or not', function (string $caption, string $body): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(body: $body, caption: $caption)),
+        fakeLlmResponse(speechAnswer(body: $body, caption: $caption)),
+    ]);
+
+    expect(fn () => postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy'))
+        ->toThrow(RejectedOutputException::class, 'rejected twice');
+    $client->assertSent(Responses::class, 2);
+})->with([
+    'a figure no tool returned' => ['Seven 400s ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'The run came to 0.9 km more than last time.'],
+    'a missing rep count' => ['The reps ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+    'a missing rep pace' => ['Seven 400s went by with a two-minute walk after each.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+    'a missing rep pace beside a style complaint' => ['Seven 400s went by with a low HR.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+]);
+
+it('PostRunSpeechNarrator keeps a rewrite whose only complaints are caption style', function (string $caption): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe($caption);
+})->with([
+    'a fragment' => ['Seven 400s ran between 4:55 and 5:23 a km. Hot air and a little late pop at the end. Nothing else stood out on the way round.'],
+    'two sentences' => ['Seven 400s ran between 4:55 and 5:23 a km. Nothing else stood out on the way round.'],
+    'the heart rate and a pronoun' => ['Seven 400s ran between 4:55 and 5:23 a km, and you kept the HR low.'.POST_RUN_CAPTION_TAIL],
+    'jargon' => ['Seven 400s ran between 4:55 and 5:23 a km, all of it in zone 4.'.POST_RUN_CAPTION_TAIL],
+]);
 
 it('PostRunSpeechNarrator leaves the claims figures to the anchor gate, not the fact check', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();

@@ -24,12 +24,14 @@ use Closure;
  *   receives the decoded payload and returns null to accept, or the corrective
  *   sentence the model is re-asked with.
  * - `keepOnSecondRejection` false = a second rejection throws; true = the
- *   re-asked answer is kept and the rejection logged.
+ *   re-asked answer is kept and the rejection logged; a closure decides from
+ *   the re-asked answer, true to keep it.
  */
 final readonly class ChatCallOptions
 {
     /**
      * @param  (Closure(array<string, mixed>): ?string)|null  $validator
+     * @param  bool|(Closure(array<string, mixed>): bool)  $keepOnSecondRejection
      */
     public function __construct(
         public ?float $temperature = 0.8,
@@ -39,7 +41,7 @@ final readonly class ChatCallOptions
         public ?int $maxSteps = null,
         public ?Closure $validator = null,
         public ?int $deadlineSeconds = null,
-        public bool $keepOnSecondRejection = false,
+        public bool|Closure $keepOnSecondRejection = false,
     ) {
     }
 }

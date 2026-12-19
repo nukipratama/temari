@@ -17,7 +17,7 @@ code_refs:
 
 **Status:** Accepted (2026-10-15)
 
-> **2026-12-19:** a second rejection now keeps the rewrite and logs it instead of serving the rule-based speech ([[the-post-run-speech-keeps-its-rewrite]]); the checks and the single re-ask below stand.
+> **2026-12-19:** a second rejection whose only complaints are caption style now keeps the rewrite and logs it ([[the-post-run-speech-keeps-its-rewrite]]). A fact or grounding complaint still falls back to the rule-based speech, and the checks and the single re-ask below stand.
 
 ## Context
 

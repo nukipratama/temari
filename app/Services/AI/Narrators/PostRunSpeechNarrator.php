@@ -471,6 +471,9 @@ class PostRunSpeechNarrator
         $verdict = self::dayVerdict($activity, $detail);
         $context = $this->context($activity, $detail, $mood);
         $facts = null;
+        $factsOnce = function () use ($tools, $context, &$facts): array {
+            return $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
+        };
 
         $decoded = $this->caller->call(
             kind: 'post_run_speech',
@@ -483,23 +486,27 @@ class PostRunSpeechNarrator
                 userId: $activity->user_id,
                 maxTokens: 3500,
                 toolbox: new AgentToolbox($tools),
-                validator: function (array $answer) use ($tools, $verdict, $context, &$facts): ?string {
-                    $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
+                validator: function (array $answer) use ($verdict, $factsOnce): ?string {
+                    $facts = $factsOnce();
 
-                    assert(is_string($answer['title']) && is_string($answer['body']) && is_string($answer['caption']));
-
-                    $speech = $answer['title']."\n\n".$answer['body']."\n\n".$answer['caption'];
+                    assert(is_string($answer['caption']));
 
                     $complaints = array_filter([
-                        SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
-                            ?? OutcomeLabels::complaint($speech, 'the title, body or caption'),
-                        self::captionComplaint($answer['caption'], is_array($facts['get_laps'] ?? null) ? $facts['get_laps'] : []),
+                        self::groundingComplaint($answer, $facts, $verdict),
+                        self::captionComplaint($answer['caption'], self::laps($facts)),
                     ]);
 
                     return $complaints === [] ? null : implode("\n", $complaints);
                 },
                 deadlineSeconds: $deadlineSeconds,
-                keepOnSecondRejection: true,
+                keepOnSecondRejection: function (array $answer) use ($verdict, $factsOnce): bool {
+                    $facts = $factsOnce();
+
+                    assert(is_string($answer['caption']));
+
+                    return self::groundingComplaint($answer, $facts, $verdict) === null
+                        && self::repReasons($answer['caption'], self::laps($facts)) === [];
+                },
             ),
             propertySchema: self::PROPERTY_SCHEMA,
         );
@@ -511,8 +518,46 @@ class PostRunSpeechNarrator
         return new NarrationContent($decoded['title'], $decoded['body'], $claims, $decoded['caption'])->toStored();
     }
 
+    /**
+     * @param  array<string, mixed>  $answer
+     * @param  array<string, mixed>  $facts
+     */
+    private static function groundingComplaint(array $answer, array $facts, ?PlannedSession $verdict): ?string
+    {
+        assert(is_string($answer['title']) && is_string($answer['body']) && is_string($answer['caption']));
+
+        $speech = $answer['title']."\n\n".$answer['body']."\n\n".$answer['caption'];
+
+        return SpeechFactCheck::complaint($speech, $facts, $verdict?->intent_verdict)
+            ?? OutcomeLabels::complaint($speech, 'the title, body or caption');
+    }
+
+    /**
+     * @param  array<string, mixed>  $facts
+     * @return array<string, mixed>
+     */
+    private static function laps(array $facts): array
+    {
+        return is_array($facts['get_laps'] ?? null) ? $facts['get_laps'] : [];
+    }
+
     /** @param  array<string, mixed>  $laps  get_laps' result */
     private static function captionComplaint(string $caption, array $laps): ?string
+    {
+        $reasons = [...self::styleReasons($caption), ...self::repReasons($caption, $laps)];
+
+        if ($reasons === []) {
+            return null;
+        }
+
+        return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
+            .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
+            .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
+            .self::CAPTION_MAX_NUMBERS.' numbers, no metric names and no heart rate, in sentence case, and change nothing else.';
+    }
+
+    /** @return list<string> */
+    private static function styleReasons(string $caption): array
     {
         $reasons = [];
 
@@ -548,6 +593,17 @@ class PostRunSpeechNarrator
             $reasons[] = "it mentions the heart rate (\"{$heartRate[0]}\")";
         }
 
+        return $reasons;
+    }
+
+    /**
+     * @param  array<string, mixed>  $laps  get_laps' result
+     * @return list<string>
+     */
+    private static function repReasons(string $caption, array $laps): array
+    {
+        $reasons = [];
+
         $reps = $laps['rep_count'] ?? null;
         if (is_int($reps) && ! self::namesCount($caption, $reps)) {
             $reasons[] = "it never names the {$reps} reps get_laps counted";
@@ -559,14 +615,7 @@ class PostRunSpeechNarrator
             $reasons[] = "it quotes no rep pace from get_laps' rep laps";
         }
 
-        if ($reasons === []) {
-            return null;
-        }
-
-        return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
-            .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
-            .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
-            .self::CAPTION_MAX_NUMBERS.' numbers, no metric names and no heart rate, in sentence case, and change nothing else.';
+        return $reasons;
     }
 
     /**

@@ -234,6 +234,9 @@ counts reps, it also covers a caption that never names the rep count, or one
 that quotes no pace from the rep laps, as `IntervalDetector::reps()` finds them
 among the listed lap rows (`PostRunSpeechNarrator::captionComplaint()`). A
 rewrite rejected again is kept and logged as `narrator.ai.rejected_output_kept`
+only when every remaining complaint is caption style (length, sentence count,
+a fragment, a pronoun, the number cap, jargon or the heart rate). A fact check,
+outcome label or rep check that still fails serves the rule-based speech
 ([[the-post-run-speech-keeps-its-rewrite]]). The rule-based fallback
 ([RuleBasedRunInsights](../../app/Services/AI/RuleBased/RuleBasedRunInsights.php))
 puts the same claims shape, read from deterministic thresholds, beside the
