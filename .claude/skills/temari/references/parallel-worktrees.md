@@ -180,7 +180,10 @@ always runs as `www-data` — no manual fix needed.
 
 **Throughput, rule of thumb.** `docker stats` during a real `pest --parallel` run showed `app`
 dominates resource use regardless of the shared-services consolidation (peak ~300% CPU; `mysql_test`
-was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory has a floor: one `tsc` peaks at about 0.7 GB RSS, and the Docker VM needs at least 8 GB when several slots gate at once. That is
+was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory
+has a floor: one `tsc` peaks at about 0.7 GB RSS, and one lean gate measured about +1.1 GB over an
+idle baseline of about 1.8 GB, so the 5.8 GiB Docker VM fits the two gates the queue allows (an
+unbounded Vitest run in the old gate took 4.2 GB alone). That is
 why full-suite runs are CI's: the gate runs only cheap checks and at most two gates run at once across
 all checkouts (the gate queue in [docs/architecture/toolchain-gate-and-ci.md](../../../../docs/architecture/toolchain-gate-and-ci.md)), and a full local `pest --parallel` (including `check:full` —
 rector, coverage and the Vite build) is a rare opt-in, **one** worktree at a time. Sharing
