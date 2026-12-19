@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type {
     NarrationRow as Row,
     ReplayBudget,
 } from '@/pages/Narration/types';
+
+import { formMock } from '@/test/setup';
 
 import NarrationRow from './NarrationRow';
 
@@ -38,6 +40,13 @@ function row(overrides: Partial<Row> = {}): Row {
         ...overrides,
     };
 }
+
+const flag: Row['flag'] = {
+    reason: 'tone_off',
+    note: null,
+    at: null,
+    superseded: false,
+};
 
 const budget: ReplayBudget = {
     cap: 0.5,
@@ -165,6 +174,48 @@ describe('NarrationRow', () => {
         expect(
             screen.getByText(/replay budget spent for today/),
         ).toBeInTheDocument();
+    });
+
+    it('closes the confirm and shows the queued replay in the row once it posts', () => {
+        const { rerender } = renderRow({ flag });
+
+        fireEvent.click(screen.getByRole('button', { name: /replay/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+
+        expect(formMock.post).toHaveBeenCalledWith(
+            '/devtools/narration/athletes/7/replay',
+            expect.objectContaining({ preserveScroll: true }),
+        );
+
+        act(() => {
+            formMock.post.mock.calls[0][1].onSuccess();
+            rerender(
+                <NarrationRow
+                    row={row({ flag, status: 'queued' })}
+                    currency="USD"
+                    athleteId={7}
+                    replayBudget={budget}
+                />,
+            );
+        });
+
+        expect(
+            screen.queryByRole('button', { name: 'confirm' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /replay/i }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'replay queued. the text above is the old version; the new one replaces it when it lands.',
+        );
+    });
+
+    it('says the replay is running once a worker picks it up', () => {
+        renderRow({ flag, status: 'processing' });
+
+        expect(screen.getByRole('status')).toHaveTextContent(
+            /^replay running\./,
+        );
     });
 
     it('shows the error a failed block carries', () => {
