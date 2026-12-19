@@ -438,6 +438,38 @@ it('counts a run with walking recoveries and a stub lap on stop as seven reps, a
         ->and($reading['recovery_sec'])->toBe([120, 120, 120, 120, 120, 120]);
 });
 
+it('hands back the lap rows of each rep, a rep split over two laps as one', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+    $d->update(['stream_summary' => ['laps' => [
+        ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 440],
+        ['lap' => 2, 'distance_m' => 300, 'elapsed_sec' => 80, 'pace' => '4:27'],
+        ['lap' => 3, 'distance_m' => 300, 'elapsed_sec' => 80, 'pace' => '4:27'],
+        ['lap' => 4, 'distance_m' => 200, 'elapsed_sec' => 120],
+        ['lap' => 5, 'distance_m' => 600, 'elapsed_sec' => 160, 'pace' => '4:27'],
+        ['lap' => 6, 'distance_m' => 200, 'elapsed_sec' => 120],
+        ['lap' => 7, 'distance_m' => 1000, 'elapsed_sec' => 440],
+    ]]]);
+    $tool = new LapsTool($a, $d->refresh());
+
+    expect(array_map(fn (array $rep): array => array_column($rep, 'lap'), $tool->repLaps()))->toBe([[2, 3], [5]])
+        ->and($tool->handle([])['rep_count'])->toBe(2);
+});
+
+it('hands back no reps for laps without a fast-slow pattern or that are just the kilometres', function (): void {
+    ['activity' => $a, 'detail' => $d] = agentToolFixture();
+
+    expect(new LapsTool($a, $d->refresh())->repLaps())->toBe([]);
+
+    $d->update(['stream_summary' => ['laps' => [
+        ['lap' => 1, 'distance_m' => 1000, 'elapsed_sec' => 437],
+        ['lap' => 2, 'distance_m' => 1000, 'elapsed_sec' => 300],
+        ['lap' => 3, 'distance_m' => 1000, 'elapsed_sec' => 437],
+        ['lap' => 4, 'distance_m' => 647, 'elapsed_sec' => 190],
+    ]]]);
+
+    expect(new LapsTool($a, $d->refresh())->repLaps())->toBe([]);
+});
+
 // get_km_splits already tells a plain auto-split run whole, so a second reading
 // of the same kilometres is only an invitation to narrate them twice.
 it('has nothing to add when the laps are just the kilometres', function (): void {

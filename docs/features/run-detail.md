@@ -232,7 +232,11 @@ decoupling, VDOT, ACWR, CTL, TSS, VO2max, a zone like Z2 or "zone 4"), or one
 that mentions the heart rate ("heart", "HR", "bpm"). On a run where `get_laps`
 counts reps, it also covers a caption that never names the rep count, or one
 that quotes no pace from the rep laps, as `IntervalDetector::reps()` finds them
-among the listed lap rows (`PostRunSpeechNarrator::captionComplaint()`). A
+among the listed lap rows (`PostRunSpeechNarrator::captionComplaint()`). The
+same reps reach the model in the speech's starting context (`reps`: the `count`
+and, for `each` rep, its `distance_m`, `duration` and the `paces` of its laps,
+from `LapsTool::repLaps()`), because a model that never calls `get_laps` cannot
+meet the check; a run with no reps carries no `reps` key. A
 rewrite rejected again is kept and logged as `narrator.ai.rejected_output_kept`
 only when every remaining complaint is caption style (length, sentence count,
 a fragment, a pronoun, the number cap, jargon or the heart rate). A fact check,

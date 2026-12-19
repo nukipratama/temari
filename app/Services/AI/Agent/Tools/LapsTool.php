@@ -76,6 +76,25 @@ final class LapsTool extends ActivityTool
     }
 
     /**
+     * The lap rows of each rep, as handle() counts them: none for laps that are just the kilometres.
+     *
+     * @return list<list<array<string, mixed>>>
+     */
+    public function repLaps(): array
+    {
+        /** @var list<array<string, mixed>> $laps */
+        $laps = array_values($this->summary()->laps() ?? []);
+        if ($laps === [] || self::isJustTheKilometres($laps)) {
+            return [];
+        }
+
+        return array_map(
+            fn (array $rep): array => array_map(fn (int $position): array => $laps[$position], $rep),
+            IntervalDetector::reps(self::paceSeconds($laps)),
+        );
+    }
+
+    /**
      * The reading a run has no laps story for. Every key null, so the encoder
      * hands the model `{}` rather than a shape it has to work out is empty.
      *
