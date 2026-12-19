@@ -27,6 +27,78 @@ FAILED_IDS=""
 
 trap 'trap - INT TERM; kill 0' INT TERM
 
+# Every checkout's app container mounts the same composer-cache volume, so locks
+# here queue gates across all worktrees: a fast gate takes one permit, a full
+# gate takes them all.
+GATE_PERMITS=2
+GATE_QUEUE_WAIT=300
+GATE_QUEUE_DIR=/var/cache/composer/temari-gate-queue
+VITEST_CHANGED_MAX_FILES=40
+HELD_PERMITS=""
+
+held_count() {
+  # shellcheck disable=SC2086
+  set -- $HELD_PERMITS
+  echo $#
+}
+
+gate_holder() {
+  checkout=main
+  [ ! -f .claude-worktree-slot ] || checkout="slot $(cat .claude-worktree-slot)"
+  echo "$checkout, branch $(git branch --show-current 2>/dev/null), since $(date +%H:%M:%S)"
+}
+
+try_permit() {
+  fd=$((7 + $1))
+  eval "exec $fd>>\"\$GATE_QUEUE_DIR/permit-$1.lock\""
+  if flock -n "$fd"; then
+    gate_holder > "$GATE_QUEUE_DIR/permit-$1.holder"
+    HELD_PERMITS="$HELD_PERMITS $1"
+    return 0
+  fi
+  eval "exec $fd>&-"
+  return 1
+}
+
+other_holders() {
+  for permit in $(seq 1 "$GATE_PERMITS"); do
+    case " $HELD_PERMITS " in *" $permit "*) continue ;; esac
+    echo "      $(cat "$GATE_QUEUE_DIR/permit-$permit.holder" 2>/dev/null)"
+  done
+}
+
+acquire_gate_permits() {
+  mkdir -p "$GATE_QUEUE_DIR"
+  wanted=1
+  [ "$MODE" = fast ] || wanted=$GATE_PERMITS
+  queued_at=$(date +%s)
+  announced=""
+  while :; do
+    for permit in $(seq 1 "$GATE_PERMITS"); do
+      case " $HELD_PERMITS " in *" $permit "*) continue ;; esac
+      [ "$(held_count)" -ge "$wanted" ] || try_permit "$permit" || true
+    done
+    waited=$(($(date +%s) - queued_at))
+    if [ "$(held_count)" -ge "$wanted" ]; then
+      [ -z "$announced" ] || echo "    got a gate permit after ${waited}s"
+      return 0
+    fi
+    if [ "$waited" -ge "$GATE_QUEUE_WAIT" ]; then
+      echo "    gate permits held by:"
+      other_holders
+      echo "GATE: BUSY after ${waited}s"
+      echo "GATE: BUSY after ${waited}s" >&2
+      exit 1
+    fi
+    if [ -z "$announced" ]; then
+      echo "    waiting for a gate permit, held by:"
+      other_holders
+      announced=1
+    fi
+    sleep 2
+  done
+}
+
 # Each step runs in the background into its own log; report waits for all of
 # them and prints one line per step, and finish prints only the failing steps'
 # tails, so the gate's own output is short enough to read unpiped.
@@ -77,16 +149,21 @@ finish() {
   exit 1
 }
 
-# vitest can exit non-zero when --changed selects nothing; that is a pass here.
+# A change to a widely imported module selects most of the suite, which is CI's
+# job; the gate runs Vitest only for a narrow selection.
 vitest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
-  status=0
-  output=$(npx vitest run "--changed=$base" 2>&1) || status=$?
-  echo "$output"
-  if [ "$status" -ne 0 ] && echo "$output" | grep -q 'No test files found'; then
+  files=$(npx vitest list "--changed=$base" --filesOnly 2>&1) || { echo "$files"; return 1; }
+  count=$(printf '%s\n' "$files" | grep -c '\.test\.tsx\?$' || true)
+  if [ "$count" -eq 0 ]; then
+    echo "    no changed Vitest files"
     return 0
   fi
-  return "$status"
+  if [ "$count" -gt "$VITEST_CHANGED_MAX_FILES" ]; then
+    echo "    ${count} Vitest files selected, over ${VITEST_CHANGED_MAX_FILES}; too broad for the gate, CI runs them"
+    return 0
+  fi
+  npx vitest run "--changed=$base" --maxWorkers=3
 }
 
 # rector.php's own paths are app/ and tests/, so a changed file outside them is
@@ -130,6 +207,8 @@ build_and_check_chunks() {
   npm run build && npm run check:chunks
 }
 
+acquire_gate_permits
+
 step "config:clear" php artisan config:clear --ansi
 report
 [ -z "$GATE_FAILED" ] || finish
@@ -138,7 +217,7 @@ step "typescript:enums --check" php artisan typescript:enums --check
 step "doc citations" php scripts/check-doc-citations.php
 step "see references" php scripts/check-see-references.php
 step "palette" npm run check:palette
-step "pest structure" env TEST_TOKEN=1 vendor/bin/pest --group=structure
+step "pest structure" vendor/bin/pest --group=structure --parallel --processes=3
 step "vitest structure" npx vitest run resources/js/test/structure.test.ts
 step "typecheck" npm run typecheck -- --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo
 

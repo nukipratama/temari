@@ -73,7 +73,7 @@ if [ -n "$STAGED_PHP" ]; then
 fi
 
 if [ -n "$STAGED_TS" ]; then
-  if ! run_checks "npx prettier --write $(echo $STAGED_TS | tr '\n' ' ') && npm run lint" "$STAGED_TS"; then
+  if ! run_checks "npx prettier --write $(echo $STAGED_TS | tr '\n' ' ') && npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/" "$STAGED_TS"; then
     echo "pre-commit: prettier/eslint failed above. Fix it, then re-commit." >&2
     exit 1
   fi

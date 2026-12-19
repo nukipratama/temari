@@ -32,7 +32,11 @@ so it stays in `check:full`; the gate keeps
 its scoped dry run as the check. Each language branch is one `sail exec`, because the container
 round-trip (~1.1 s) was the largest line item. PHPStan and ESLint stay full-tree: a scoped PHPStan run
 cannot reuse the whole-project result cache (1.5 s warm across the tree against 5.0 s for one file),
-and scoping ESLint once let two lint errors reach `main`, while the full-tree run costs 3.4 s.
+and scoping ESLint once let two lint errors reach `main`. ESLint's rules are type-aware, so an
+uncached full-tree run costs about 27 s; the hook passes `--cache --cache-strategy content`
+(cache in `node_modules/.cache/eslint/`), which brings a repeat run to about 3 s. The cache can miss
+a type change in one file that breaks a rule in another, unchanged file; CI's uncached `lint` catches
+that before merge.
 
 ## `composer gate`: the fast pre-push gate
 
@@ -43,11 +47,22 @@ and scoping ESLint once let two lint errors reach `main`, while the full-tree ru
   and `{@see}` guards, the design-token palette guard, the structural Pest + Vitest suites, `tsc`,
   Rector `--dry-run` scoped to files changed since the merge-base, Vitest `--changed`, then only the
   Pest tests paired with changed files ([scripts/changed-tests.sh](../../scripts/changed-tests.sh):
-  `{Name}Test.php` for each changed class, plus changed tests). Seconds, not minutes, so any number of
-  worktrees can gate at once; the full suite is CI's. After `config:clear`, every step runs in
-  parallel, so the wall time is the slowest step's (the structural Pest suite) rather than their sum.
-  The structural Pest suite runs as `TEST_TOKEN=1`, on its own Redis databases, because every test's
-  setup flushes its token's databases and would wipe keys mid-test in the changed-file Pest run.
+  `{Name}Test.php` for each changed class, plus changed tests). It runs only cheap checks; anything
+  shaped like a whole suite is CI's. Vitest `--changed` runs with 3 workers and only when it selects
+  at most 40 test files: a change to a widely imported module selects most of the suite, so the step
+  passes with a note that CI runs them. After `config:clear`, every step runs in parallel, so the wall
+  time is the slowest step's rather than their sum. The structural Pest suite runs `--parallel
+  --processes=3`, so its workers take `TEST_TOKEN` 1-3 and their own Redis databases, because every
+  test's setup flushes its token's databases and would wipe keys mid-test in the changed-file Pest
+  run, which runs serially as token 0. That run stays serial because paratest accepts one path, not
+  the paired file list.
+- **queue**: every checkout's gate shares the Docker VM, and one gate with an unbounded Vitest run
+  measured 4.2 GB and about 520% CPU, enough to time out tests in any other gate running alongside. So
+  each gate first takes a permit: two `flock` files in the composer-cache volume
+  (`temari_composer_cache`, mounted by every checkout's `app`). A fast gate takes one permit and full
+  mode takes both. A queued gate prints who holds the permits, and gives up after 5 minutes with
+  `GATE: BUSY` and the holders, so a Bash call never times out mid-queue. Pre-commit and ad-hoc Pest
+  or Vitest runs do not queue.
   A failing `config:clear` stops the gate; any other failing step doesn't stop the rest. Each step's output goes to `storage/logs/gate.log`, and every
   failed step prints its last 40 lines before the final `GATE:` line, which names all of them.
 - **full** (`composer check:full`, `sh scripts/gate.sh --full`): everything fast mode runs, plus
@@ -57,7 +72,7 @@ and scoping ESLint once let two lint errors reach `main`, while the full-tree ru
   build, and the bundle-chunk budget check. This reproduces what CI runs, opt-in and slow — for when
   the fast gate isn't enough confidence before a push. Its whole-tree Rector, Vitest and Pest runs
   replace the changed-file steps. The lighter checks run in parallel, then the whole Pest and Vitest
-  suites run one after the other, because together they starve the CPU and Vitest's 5 s test timeouts trip.
+  suites run one after the other, because together they starve the CPU and Vitest's test timeouts trip.
 
 Every changed-file step (Rector, Vitest `--changed`, Pest, and the full gate's migration-safety check)
 diffs against one base from [scripts/vitest-changed-base.sh](../../scripts/vitest-changed-base.sh),
