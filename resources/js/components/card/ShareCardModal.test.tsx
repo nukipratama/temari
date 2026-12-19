@@ -21,7 +21,9 @@ import ShareCardModal, { type ShareCardTarget } from './ShareCardModal';
     constructor(public data: Record<string, Blob | Promise<Blob>>) {}
 };
 
-const renderPrint = vi.hoisted(() => vi.fn());
+const renderPrint = vi.hoisted(() =>
+    vi.fn<(typeof import('@/lib/card/print'))['renderPrint']>(),
+);
 vi.mock('@/lib/card/print', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/card/print')>()),
     renderPrint,
@@ -343,7 +345,9 @@ describe('ShareCardModal', () => {
     });
 
     it('shares the print itself as a file when the sheet takes one', async () => {
-        const share = vi.fn().mockResolvedValue(undefined);
+        const share = vi
+            .fn<(data: ShareData) => Promise<void>>()
+            .mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'share', {
             value: share,
             configurable: true,
@@ -363,7 +367,9 @@ describe('ShareCardModal', () => {
     });
 
     it('falls back to the run link when the sheet will not take a file', async () => {
-        const share = vi.fn().mockResolvedValue(undefined);
+        const share = vi
+            .fn<(data: ShareData) => Promise<void>>()
+            .mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'share', {
             value: share,
             configurable: true,
@@ -469,7 +475,7 @@ describe('ShareCardModal', () => {
         expect(anchor.download).toBe('counter-kick-broadsheet.png');
     });
 
-    it('closes on the close button', async () => {
+    it('closes on the close button', () => {
         const onClose = vi.fn();
         render(<ShareCardModal open card={card} onClose={onClose} />);
 
@@ -670,7 +676,7 @@ describe('ShareCardModal', () => {
         ).toEqual(['stats', 'figure', 'splitbars']);
     });
 
-    it('falls back to the stats column when the next run has no route for the picked sticker', async () => {
+    it('falls back to the stats column when the next run has no route for the picked sticker', () => {
         const { rerender } = render(
             <ShareCardModal open card={card} onClose={vi.fn()} />,
         );

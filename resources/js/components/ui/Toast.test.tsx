@@ -28,7 +28,9 @@ describe('Toaster', () => {
     it('announces a toast in the live region and drops it after the dismiss delay', () => {
         render(<Toaster aboveNav />);
 
-        act(() => showToast('moved to Thu'));
+        act(() => {
+            showToast('moved to Thu');
+        });
         expect(screen.getByRole('status')).toHaveTextContent('moved to Thu');
 
         act(() => {

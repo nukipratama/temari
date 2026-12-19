@@ -31,7 +31,7 @@ function patchOptions(): {
     onError: (errors: Record<string, string>) => void;
     onFinish: () => void;
 } {
-    return defined(vi.mocked(router.patch).mock.calls[0])[2] as never;
+    return defined(vi.mocked(router).patch.mock.calls[0])[2] as never;
 }
 
 describe('PacingSetter', () => {

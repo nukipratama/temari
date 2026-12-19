@@ -259,7 +259,11 @@ describe('tapIsland', () => {
         fireEvent.click(screen.getByText('open'));
 
         unmount();
-        await act(async () => fail(offline()));
+        await act(() => {
+            fail(offline());
+
+            return Promise.resolve();
+        });
 
         expect(toast.current).toBe(before);
     });
