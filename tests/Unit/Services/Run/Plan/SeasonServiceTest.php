@@ -782,6 +782,26 @@ it('opens a season after a break with its return already under way', function (?
     'after a season that ended without one' => ['2026-09-20'],
 ]);
 
+it('keeps the return a season opened with when a race retargets it the same day', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $opened = $service->ensureCurrent($user, Carbon::today());
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 10_000]);
+
+    $retargeted = $service->ensureCurrent($user, Carbon::today())->refresh();
+    $columns = ['anchor_weekly_volume_km', 'return_level_km', 'return_break_weeks', 'return_step', 'return_step_started_at', 'anchor_moved_on', 'anchor_moved_from_km'];
+    $asRetargeted = $retargeted->only($columns);
+    $again = $service->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($retargeted->id)->toBe($opened->id)
+        ->and($retargeted->race_goal_id)->toBe($race->id)
+        ->and($retargeted->return_level_km)->toBe(30.0)
+        ->and($retargeted->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($again->only($columns))->toEqual($asRetargeted);
+});
+
 it('keeps the level the week opened at when the anchor moves twice in it', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
