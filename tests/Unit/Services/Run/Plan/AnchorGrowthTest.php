@@ -454,7 +454,8 @@ it('never counts the part week a season opens in, even when the anchor moved in 
 it('grows again once a return from a break has ended', function (): void {
     $user = growthAthlete(25.0);
     $season = growthSeason($user);
-    $season->update(['return_level_km' => 30.0, 'return_break_weeks' => 4, 'return_step' => 1, 'return_step_started_at' => '2026-09-14']);
+    $season->update(['return_level_km' => 30.0, 'return_break_weeks' => 4, 'return_step' => 1, 'return_step_started_at' => '2026-09-07']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-19', 'session_type' => SessionType::Long, 'prescribed_km' => 25.0]);
     $ended = growthSeason($user);
     $endedOn = $ended->anchor_moved_on?->toDateString();
     $endedKm = $ended->anchor_weekly_volume_km;

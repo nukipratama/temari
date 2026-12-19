@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { RefreshCw } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import { defined } from '@/test/defined';
 import { formMock } from '@/test/setup';
 
 import ConfirmAction from './ConfirmAction';
@@ -25,8 +26,15 @@ function confirm() {
     fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
 }
 
-function postOptions() {
-    return formMock.post.mock.lastCall?.[1];
+interface PostOptions {
+    onSuccess: () => void;
+    onError: (errors: Record<string, string>) => void;
+    onHttpException: (response: { status: number }) => boolean;
+    onNetworkError: (error: Error) => boolean;
+}
+
+function postOptions(): PostOptions {
+    return defined(formMock.post.mock.lastCall)[1] as PostOptions;
 }
 
 describe('ConfirmAction', () => {
@@ -115,7 +123,9 @@ describe('ConfirmAction', () => {
     it('clears the failure when the confirm step is armed again', () => {
         renderAction();
         confirm();
-        act(() => postOptions().onHttpException({ status: 500 }));
+        act(() => {
+            postOptions().onHttpException({ status: 500 });
+        });
 
         fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
         fireEvent.click(

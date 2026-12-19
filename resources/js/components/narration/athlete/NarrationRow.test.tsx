@@ -6,6 +6,7 @@ import type {
     ReplayBudget,
 } from '@/pages/Narration/types';
 
+import { defined } from '@/test/defined';
 import { formMock } from '@/test/setup';
 
 import NarrationRow from './NarrationRow';
@@ -188,7 +189,11 @@ describe('NarrationRow', () => {
         );
 
         act(() => {
-            formMock.post.mock.lastCall?.[1].onSuccess();
+            (
+                defined(formMock.post.mock.lastCall)[1] as {
+                    onSuccess: () => void;
+                }
+            ).onSuccess();
             rerender(
                 <NarrationRow
                     row={row({ flag, status: 'queued' })}

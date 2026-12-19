@@ -980,23 +980,82 @@ it('does not re-arm a finished ramp while the trailing volume catches up to the 
         ->and($season->return_level_km)->toBeNull();
 });
 
-it('ends the ramp once the athlete\'s own trailing volume is back to three quarters of the level', function (): void {
+it('climbs a return by its steps alone while the athlete runs the plan\'s bigger weeks, past three quarters of the level', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
     $season = rampSeason($user);
-    rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
+    rampHistory($user, [...array_fill(0, 10, 2.0), ...array_fill(0, 8, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    $anchorByWeek = [];
+    foreach (range(1, 6) as $week) {
+        rampWeek($user, 23.0, 23.0);
+        $service->ensureCurrent($user, Carbon::today());
+        $anchorByWeek[$week] = $season->refresh()->anchor_weekly_volume_km;
+    }
+
+    expect($anchorByWeek)->toBe([1 => 9.9, 2 => 9.9, 3 => 15.0, 4 => 15.0, 5 => 15.0, 6 => 21.0])
+        ->and(app(TrainingBaseline::class)->trailingWeeklyVolumeKm($user, Carbon::today()))->toBeGreaterThan(22.5)
+        ->and($season->return_level_km)->toBe(30.0)
+        ->and($season->return_step)->toBe(2);
+});
+
+it('opens the next season mid-return at the return\'s own anchor, not the trailing mean of the plan\'s weeks', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    Season::factory()->for($user)->create(['anchor_weekly_volume_km' => 30.0, 'starts_at' => '2026-07-06', 'ends_at' => '2026-10-25']);
+    rampHistory($user, [...array_fill(0, 10, 2.0), ...array_fill(0, 8, 30.0)]);
     $service = seasonServiceUnderTest();
     $service->ensureCurrent($user, Carbon::today());
     foreach (range(1, 5) as $week) {
-        rampWeek($user, 28.0, 40.0);
+        rampWeek($user, 20.0, 20.0);
+        $service->ensureCurrent($user, Carbon::today());
     }
 
+    $next = $service->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($next->starts_at->toDateString())->toBe('2026-10-26')
+        ->and(app(TrainingBaseline::class)->trailingWeeklyVolumeKm($user, Carbon::today()))->toBe(20.0)
+        ->and($next->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($next->return_step)->toBe(1);
+});
+
+it('opens a race season mid-return with its floor no higher than the return\'s anchor', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    rampSeason($user);
+    rampHistory($user, [...array_fill(0, 10, 2.0), ...array_fill(0, 8, 30.0)]);
+    $service = seasonServiceUnderTest();
     $service->ensureCurrent($user, Carbon::today());
+    foreach (range(1, 5) as $week) {
+        rampWeek($user, 20.0, 20.0);
+        $service->ensureCurrent($user, Carbon::today());
+    }
+    RaceGoal::factory()->for($user)->create(['race_date' => '2027-01-31', 'distance_m' => 10_000]);
+
+    $raceSeason = $service->ensureCurrent($user, Carbon::today())->refresh();
+    $again = $service->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($raceSeason->starts_at->toDateString())->toBe('2026-10-26')
+        ->and($raceSeason->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($raceSeason->volume_floor_km)->toBe(15.0)
+        ->and($raceSeason->levelKm())->toBe(15.0)
+        ->and($again->id)->toBe($raceSeason->id)
+        ->and($again->volume_floor_km)->toBe(15.0)
+        ->and($again->levelKm())->toBe(15.0);
+});
+
+it('starts no return for a steady runner whose history holds one or two outlier weeks', function (array $outlierWeeks): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    $season = rampSeason($user, 25.0);
+    rampHistory($user, array_map(static fn (int $i): float => in_array($i, $outlierWeeks, true) ? 100.0 : 25.0, range(0, 19)));
+
+    seasonServiceUnderTest()->ensureCurrent($user, Carbon::today());
 
     expect($season->refresh()->return_level_km)->toBeNull()
-        ->and($season->return_step)->toBeNull()
-        ->and($season->anchor_weekly_volume_km)->toBe(28.0);
-});
+        ->and($season->anchor_weekly_volume_km)->toBe(25.0);
+})->with(['one' => [[8]], 'two' => [[8, 9]]]);
 
 it('arms a ramp without lowering the anchor of an athlete who followed the plan under three quarters of the level', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');

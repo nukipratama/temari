@@ -10,6 +10,8 @@ code_refs:
   - tests/Unit/Services/Run/Plan/SeasonServiceTest.php
 ---
 
+> **Partly superseded (2026-12-19) by [[a-return-from-a-break-follows-its-steps-from-a-held-level]].** A race season opened during a return now takes the lower of the trailing mean and the return's anchor as its floor, because the anchor no longer includes the trailing mean once a return is under way. So a runner who outran the steps no longer lifts the level through the trailing mean. A floor set when a return starts is still the trailing mean.
+
 # A return from a break brings the race floor down
 
 **Status:** Accepted (2026-12-19). Decision #2754. Partly supersedes rule 7 of [[a-return-from-a-break-ramps-back-to-the-established-level]] and rule 1 of [[a-race-block-never-prescribes-below-habit]].

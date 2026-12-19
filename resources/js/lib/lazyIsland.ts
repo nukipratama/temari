@@ -84,11 +84,12 @@ interface IslandProps {
 export function lazyIsland<T extends AnyComponent>(load: Load<T>) {
     const download = createDownload(load);
 
-    function Island({
-        fallback = null,
-        missing = () => null,
-        ...props
-    }: ComponentProps<T> & IslandProps) {
+    function Island(islandProps: ComponentProps<T> & IslandProps) {
+        const {
+            fallback = null,
+            missing = () => null,
+            ...props
+        } = islandProps as IslandProps & Record<string, unknown>;
         const [result, setResult] = useState<Download<T> | null>(
             download.loaded,
         );
@@ -121,6 +122,11 @@ export function lazyIsland<T extends AnyComponent>(load: Load<T>) {
     return Island;
 }
 
+interface TapIslandProps {
+    asked: boolean;
+    onDownloadFailed: () => void;
+}
+
 /**
  * A piece a tap opens: a sheet, a dialog, a form. It downloads the first time
  * it is `asked` for. When that fails the runner is told, and
@@ -130,11 +136,9 @@ export function tapIsland<T extends AnyComponent>(load: Load<T>) {
     const download = createDownload(load);
     let clearMessage = (): void => undefined;
 
-    return function TapIsland({
-        asked,
-        onDownloadFailed,
-        ...props
-    }: ComponentProps<T> & { asked: boolean; onDownloadFailed: () => void }) {
+    return function TapIsland(tapProps: ComponentProps<T> & TapIslandProps) {
+        const { asked, onDownloadFailed, ...props } =
+            tapProps as unknown as TapIslandProps & Record<string, unknown>;
         const [ready, setReady] = useState<{ piece: T } | null>(null);
         const wanted = asked && ready === null;
 

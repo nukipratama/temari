@@ -29,7 +29,9 @@ describe('useToast', () => {
     it('shows a message and clears it after the dismiss delay', () => {
         const { result } = renderHook(() => useToast());
 
-        act(() => showToast('skipped'));
+        act(() => {
+            showToast('skipped');
+        });
         expect(result.current?.message).toBe('skipped');
 
         act(() => {
@@ -46,12 +48,16 @@ describe('useToast', () => {
     it('replaces a toast still on screen and restarts its clock', () => {
         const { result } = renderHook(() => useToast());
 
-        act(() => showToast('skipped'));
+        act(() => {
+            showToast('skipped');
+        });
         const first = result.current?.id;
         act(() => {
             vi.advanceTimersByTime(TOAST_DISMISS_MS - 1000);
         });
-        act(() => showToast('restored'));
+        act(() => {
+            showToast('restored');
+        });
 
         expect(result.current?.message).toBe('restored');
         expect(result.current?.id).not.toBe(first);
@@ -71,7 +77,9 @@ describe('useToast', () => {
         const { result } = renderHook(() => useToast());
         const action = { label: 'reload', onPress: vi.fn() };
 
-        act(() => showToast('temari just updated.', action));
+        act(() => {
+            showToast('temari just updated.', action);
+        });
         act(() => {
             vi.advanceTimersByTime(ACTION_TOAST_DISMISS_MS - 1);
         });
@@ -103,7 +111,9 @@ describe('useToast', () => {
         const { result, unmount } = renderHook(() => useToast());
         unmount();
 
-        act(() => showToast('skipped'));
+        act(() => {
+            showToast('skipped');
+        });
 
         expect(result.current).toBeNull();
     });

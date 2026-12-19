@@ -32,8 +32,8 @@ so it stays in `check:full`; the gate keeps
 its scoped dry run as the check. Each language branch is one `sail exec`, because the container
 round-trip (~1.1 s) was the largest line item. PHPStan and ESLint stay full-tree: a scoped PHPStan run
 cannot reuse the whole-project result cache (1.5 s warm across the tree against 5.0 s for one file),
-and scoping ESLint once let two lint errors reach `main`. ESLint's rules are type-aware, so an
-uncached full-tree run costs about 27 s; the hook passes `--cache --cache-strategy content`
+and scoping ESLint once let two lint errors reach `main`. ESLint's rules are type-aware since
+[[2026-12-19-typescript-7]], so an uncached full-tree run costs about 27 s; the hook passes `--cache --cache-strategy content`
 (cache in `node_modules/.cache/eslint/`), which brings a repeat run to about 3 s. The cache can miss
 a type change in one file that breaks a rule in another, unchanged file; CI's uncached `lint` catches
 that before merge.

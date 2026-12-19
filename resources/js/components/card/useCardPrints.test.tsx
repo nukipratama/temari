@@ -16,7 +16,9 @@ import { defined } from '@/test/defined';
 
 import { useCardPrints } from './useCardPrints';
 
-const renderPrint = vi.hoisted(() => vi.fn());
+const renderPrint = vi.hoisted(() =>
+    vi.fn<(typeof import('@/lib/card/print'))['renderPrint']>(),
+);
 vi.mock('@/lib/card/print', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/card/print')>()),
     renderPrint,
@@ -43,7 +45,7 @@ const UNSPLIT_CARDS = CARD_STYLES.filter((style) => style !== 'splits');
 beforeEach(() => {
     issued = 0;
     renderPrint.mockReset();
-    renderPrint.mockImplementation(async () => print());
+    renderPrint.mockImplementation(() => Promise.resolve(print()));
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 });
 
@@ -165,7 +167,7 @@ describe('useCardPrints', () => {
             expect(result.current.states.broadsheet?.failed).toBe(true),
         );
 
-        renderPrint.mockImplementation(async () => print());
+        renderPrint.mockImplementation(() => Promise.resolve(print()));
         act(() => result.current.retry());
 
         await waitFor(() =>

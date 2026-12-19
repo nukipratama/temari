@@ -415,7 +415,7 @@ export default function ShareCardModal({
                 <div className="flex items-center gap-2">
                     <PillButton
                         tone="horizon"
-                        onClick={handleCopy}
+                        onClick={() => void handleCopy()}
                         disabled={!ready}
                         className="flex-1 justify-center py-3.5 text-base font-semibold disabled:opacity-40"
                     >
@@ -426,7 +426,7 @@ export default function ShareCardModal({
                         icon={Share}
                         label="share"
                         disabled={!ready}
-                        onClick={handleShare}
+                        onClick={() => void handleShare()}
                     />
                     <IconAction
                         icon={Download}

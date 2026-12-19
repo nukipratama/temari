@@ -181,7 +181,7 @@ always runs as `www-data` — no manual fix needed.
 **Throughput, rule of thumb.** `docker stats` during a real `pest --parallel` run showed `app`
 dominates resource use regardless of the shared-services consolidation (peak ~300% CPU; `mysql_test`
 was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory
-has a floor: one `tsc` peaks at about 0.7 GB RSS, and one lean gate measured about +1.1 GB over an
+has a floor: one `tsc` peaks at about 0.55 GB RSS, and one lean gate measured about +1.1 GB over an
 idle baseline of about 1.8 GB, so the 5.8 GiB Docker VM fits the two gates the queue allows (an
 unbounded Vitest run in the old gate took 4.2 GB alone). That is
 why full-suite runs are CI's: the gate runs only cheap checks and at most two gates run at once across
