@@ -93,7 +93,7 @@ final readonly class NextWeekOutlook
         $can = $would ? 'could' : 'can';
 
         return $blocker === null
-            ? "you {$can} bring it back from the plan on the day."
+            ? "from monday you {$can} bring it back on the plan."
             : "you {$can}'t bring it back: it's {$blocker}, and ".QualityOverride::RACE_RULE;
     }
 

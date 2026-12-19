@@ -74,7 +74,7 @@ it('says which run went how far over, which day next week it costs, and whether 
     'one more' => [
         'one more', EasyTooHardNotification::ONE_MORE, '2026-11-03',
         "Thursday's tempo next week is at risk",
-        "tuesday's easy run went 9 min over your heart-rate cap. one more easy day like it this week turns thursday's tempo next week into an easy run. you could bring it back from the plan on the day.",
+        "tuesday's easy run went 9 min over your heart-rate cap. one more easy day like it this week turns thursday's tempo next week into an easy run. from monday you could bring it back on the plan.",
     ],
     'one more, nothing next week to lose' => [
         'one more, nothing next week to lose', EasyTooHardNotification::ONE_MORE, '2026-11-03',
@@ -84,7 +84,7 @@ it('says which run went how far over, which day next week it costs, and whether 
     'set by two' => [
         'set by two', EasyTooHardNotification::SET, '2026-11-07',
         "Next week, Thursday's tempo becomes an easy run",
-        "saturday's long run went 14 min over your heart-rate cap. that is 2 easy days over it this week. thursday's tempo next week becomes an easy run. you can bring it back from the plan on the day. keep the rest of this week easy.",
+        "saturday's long run went 14 min over your heart-rate cap. that is 2 easy days over it this week. thursday's tempo next week becomes an easy run. from monday you can bring it back on the plan. keep the rest of this week easy.",
     ],
     'set by one far over, near the race' => [
         'set by one far over, near the race', EasyTooHardNotification::SET, '2026-11-07',

@@ -95,7 +95,7 @@ it('words the hot days, the dropped session and its bring-back state', function 
         ->and(NextWeekOutlook::dropLabel(OUTLOOK_DROP))->toBe("thursday's tempo")
         ->and(NextWeekOutlook::dropLabel([...OUTLOOK_DROP, 'time_trial' => true]))->toBe("thursday's time trial")
         ->and(NextWeekOutlook::dropLabel([...OUTLOOK_DROP, 'time_trial' => true, 'baseline' => true]))->toBe("thursday's baseline trial")
-        ->and(NextWeekOutlook::bringBackLine(null))->toBe('you can bring it back from the plan on the day.')
-        ->and(NextWeekOutlook::bringBackLine(null, would: true))->toBe('you could bring it back from the plan on the day.')
+        ->and(NextWeekOutlook::bringBackLine(null))->toBe('from monday you can bring it back on the plan.')
+        ->and(NextWeekOutlook::bringBackLine(null, would: true))->toBe('from monday you could bring it back on the plan.')
         ->and(NextWeekOutlook::bringBackLine('race week'))->toBe("you can't bring it back: it's race week, and the weeks closest to a race stay as the plan set them.");
 });
