@@ -188,6 +188,7 @@ it('re-anchors the arc only once the athlete\'s own volume has collapsed away fr
 it('never re-anchors upward, so the ramp cannot compound on its own output', function (): void {
     $user = anchoredArcAthlete();
     $periodizer = app(Periodizer::class);
+    Carbon::setTestNow(Carbon::parse(ARC_START)->setTime(8, 0));
     $periodizer->regenerate($user, Carbon::parse(ARC_START));
 
     foreach (range(1, 5) as $i) {
@@ -197,6 +198,7 @@ it('never re-anchors upward, so the ramp cannot compound on its own output', fun
     Carbon::setTestNow($laterMonday->copy()->setTime(8, 0));
     $periodizer->regenerate($user, $laterMonday->copy());
 
-    expect(round(Numeric::float(nonNull(Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km'))), 2))
+    expect(Season::query()->where('user_id', $user->id)->count())->toBe(1)
+        ->and(round(Numeric::float(nonNull(Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km'))), 2))
         ->toBe(26.05);
 });
