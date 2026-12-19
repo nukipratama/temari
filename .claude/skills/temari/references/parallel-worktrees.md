@@ -4,8 +4,9 @@ Running several implementation agents concurrently, each in its own `git worktre
 pins each worktree's Compose project to `temari-slot<N>`, so every worktree gets its own isolated
 `app` container, network and volumes, and none of them can resolve to the main checkout's `temari`
 project (`create` also refuses a name that would). `mysql`/`redis`/`mysql_test`/`redis_test` are never
-published to the host at all (only reached via `sail mysql`/`sail artisan tinker`/`docker exec`),
-so the only real collision on the main checkout is **fixed host ports**
+published to the host at all (only reached via `sail artisan tinker` or `docker exec`, e.g.
+`docker exec -it temari-shared-mysql mysql -usail -p <schema>`; `sail mysql` works only on a fresh
+clone's `local-db` stack), so the only real collision on the main checkout is **fixed host ports**
 (`.env.example`'s `APP_PORT`/`VITE_PORT`), which two worktrees would both try to bind off an
 unmodified `.env`. No changes needed to `.githooks/pre-commit` — its `docker compose ps` check
 already resolves per-cwd correctly.
@@ -105,15 +106,20 @@ worktree, not just `app`'s own (dominant, ~300% CPU) load. So `compose.shared-se
 separate, pinned-name Compose project: `temari-shared-services`) runs exactly one `mysql`, `redis`,
 `mysql-test` and `redis-test`, and every worktree's `app` talks to those instead of its own —
 `compose.yaml`'s `mysql`/`redis`/`mysql_test`/`redis_test` are gated behind a `local-db` Compose
-profile that only the main checkout enables by default (`.env.example`'s `COMPOSE_PROFILES=local-db`);
-`scripts/worktree` setup clears it for a worktree, so `docker compose up` there never starts them.
+profile that a fresh clone enables by default (`.env.example`'s `COMPOSE_PROFILES=local-db`), so a
+contributor's `sail up` works without the worktree tooling. `scripts/worktree` setup clears it for a
+worktree, and `scripts/worktree shared-main` moves the main checkout onto the shared stack too: it
+removes main's own four containers (their `sail-mysql` volume stays until you delete it), clears the
+profile, points `.env`/`.env.testing` at the shared services as slot 0 (Redis 0-2, test Redis 0-31,
+main's own `temari`/`temari_testing` schemas), joins the shared network through
+`compose.override.yaml`, runs both migration sets and `demo:seed`. It is idempotent; run it again if
+main's `sail up` reports the `temari-shared-services-net` network missing.
 
-The shared stack runs only while a slot is reserved. Setup starts it, and the `remove` or `prune`
-that releases the last slot stops it, so idle Docker frees its 0.75-1 GiB and Resource Saver can pause
-the VM. Slot cleanup starts the stack when it is stopped, so `remove` and `prune` still work. Starting
-and stopping both happen under one `lock-shared-services.lock`, so a create racing the last remove
-still gets a running stack. `restart: unless-stopped` stays: Docker never restarts a container that was explicitly
-stopped, so the stack comes back after a reboot only while slots still exist.
+The shared stack stays up once started, because the main checkout uses it too: setup and
+`shared-main` start it, slot cleanup starts it when it is stopped, and releasing the last slot no
+longer stops it. Starting happens under one `lock-shared-services.lock`. `restart: unless-stopped`
+brings it back after a Docker restart; a stack stopped by hand stays down until the next setup,
+cleanup or `shared-main`.
 
 Isolation moves from *separate containers* to *separate schema* (MySQL: `temari_slot{N}` /
 `temari_slot{N}_analytics`) and *separate logical Redis DB index* (`3*N` for dev's
@@ -174,9 +180,12 @@ always runs as `www-data` — no manual fix needed.
 
 **Throughput, rule of thumb.** `docker stats` during a real `pest --parallel` run showed `app`
 dominates resource use regardless of the shared-services consolidation (peak ~300% CPU; `mysql_test`
-was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory has a floor: one `tsc` peaks at about 0.55 GB RSS, and the Docker VM needs at least 8 GB when several slots gate at once. That is
-why full-suite runs are CI's: the gate's `pest changed` step runs a few paired test files, so any
-number of worktrees can gate at once, and a full local `pest --parallel` (including `check:full` —
+was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory
+has a floor: one `tsc` peaks at about 0.55 GB RSS, and one lean gate measured about +1.1 GB over an
+idle baseline of about 1.8 GB, so the 5.8 GiB Docker VM fits the two gates the queue allows (an
+unbounded Vitest run in the old gate took 4.2 GB alone). That is
+why full-suite runs are CI's: the gate runs only cheap checks and at most two gates run at once across
+all checkouts (the gate queue in [docs/architecture/toolchain-gate-and-ci.md](../../../../docs/architecture/toolchain-gate-and-ci.md)), and a full local `pest --parallel` (including `check:full` —
 rector, coverage and the Vite build) is a rare opt-in, **one** worktree at a time. Sharing
 MySQL/Redis mainly buys back memory/container overhead for idle worktrees, not CPU headroom during
 genuinely concurrent heavy test runs.

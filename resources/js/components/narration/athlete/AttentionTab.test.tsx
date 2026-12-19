@@ -54,7 +54,7 @@ describe('AttentionTab', () => {
 
         expect(formMock.post).toHaveBeenCalledWith(
             '/devtools/narration/athletes/7/retry-failed',
-            { preserveScroll: true },
+            expect.objectContaining({ preserveScroll: true }),
         );
     });
 

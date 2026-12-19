@@ -394,14 +394,14 @@ final readonly class CardFacts
     }
 
     /**
-     * Intervals when the laps show reps or the day's longest run met an interval plan; tempo when it
+     * Intervals when the laps show reps or the day's judged run met an interval plan; tempo when it
      * met a tempo plan, with the blocks the day's judge measured on it.
      *
      * @return array{type: string, blocks: array{count: int, minutes: int}|null}|null
      */
     private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps): ?array
     {
-        $planned = $session instanceof PlannedSession && self::isDaysLongest($detail, $userId)
+        $planned = $session instanceof PlannedSession && self::isJudgedRun($detail, $userId, $session)
             ? EffectiveSession::settledTypeOf($session)
             : null;
         if ($planned === SessionType::Tempo) {
@@ -409,6 +409,14 @@ final readonly class CardFacts
         }
 
         return $lapReps || $planned === SessionType::Interval ? ['type' => 'intervals', 'blocks' => null] : null;
+    }
+
+    /** The run whose stream the judge measured, or the day's longest when it measured none. */
+    private static function isJudgedRun(?ActivityDetail $detail, int $userId, PlannedSession $session): bool
+    {
+        $measured = ($session->intent_evidence ?? [])['stream_activity_id'] ?? null;
+
+        return $measured === null ? self::isDaysLongest($detail, $userId) : $measured === $detail?->activity_id;
     }
 
     private static function isDaysLongest(?ActivityDetail $detail, int $userId): bool

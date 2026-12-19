@@ -1,10 +1,11 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePoll } from '@inertiajs/react';
+import { useEffect } from 'react';
 
 import type { AthletePageProps } from '@/pages/Narration/types';
 
 import EmptyPanel from '@/components/ui/EmptyPanel';
 
-import NarrationRow from './NarrationRow';
+import NarrationRow, { isReplayInFlight } from './NarrationRow';
 
 type NarrationsTabProps = Pick<
     AthletePageProps,
@@ -45,6 +46,21 @@ export default function NarrationsTab({
     athleteId,
     currency,
 }: Readonly<NarrationsTabProps>) {
+    const replaying = narrations.some(isReplayInFlight);
+    const { start, stop } = usePoll(
+        5000,
+        { only: ['narrations', 'replayBudget'] },
+        { autoStart: false },
+    );
+
+    useEffect(() => {
+        if (replaying) {
+            start();
+        } else {
+            stop();
+        }
+    }, [replaying, start, stop]);
+
     return (
         <section className="mt-6">
             <form className="flex flex-wrap items-end gap-3">

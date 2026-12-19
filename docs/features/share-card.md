@@ -31,7 +31,7 @@ Everything the file references is inline — including the three font faces, emb
 because an SVG loaded through an `<img>` renders in its own document and cannot see the page's web
 fonts. Nothing external means the canvas is never tainted, so `toBlob` works.
 
-The embedded Fraunces italic is the `full` subset, the one with both the optical-size and `WONK` axes; its default setting draws the same pixels as the `standard` face the page loads. The hero figures and other Fraunces text keep the wonky default.
+The embedded Fraunces italic is the `standard` subset (weight and optical size), the same file the page loads. The `full` subset adds the `SOFT` and `WONK` axes, but no print sets them and every card and sticker export draws the same pixels with either, so prints embed the lighter file. The hero figures and other Fraunces text keep the wonky default.
 
 The draw waits on `document.fonts.ready` first: the styles fit their boxes by measuring, and
 measuring before the faces load silently measures a fallback.
@@ -71,9 +71,11 @@ beside the place. Only the Splits style prints a race's splits: the race name he
 **The workout label.** A quality session names itself where the run's kind sits: the heading of
 the broadsheet, topo plate and splits card, the ticket's band in place of RUN PASS (its CLASS cell
 keeps the short type), and the big-figure sticker's caption. `CardFacts` ships `workout`: intervals
-when the laps show reps by the run page's own interval check, or when the day's longest run met an
+when the laps show reps by the run page's own interval check, or when the day's judged run met an
 interval plan; tempo when it met a tempo plan, with the blocks the day's judge measured on it
 (`block_minutes` over `blocks_prescribed`, sent only once `block_pace_sec` says they were measured).
+The judged run is the one whose stream the judge measured blocks on (`stream_activity_id`), else
+the day's longest, so the label and the rep chart name the same run.
 The day's plan counts as the session it settled into (`EffectiveSession::settledTypeOf`), so an
 eased workout names none. The browser builds the label (`kindOf()` in
 [facts.ts](../../resources/js/lib/card/facts.ts)): `INTERVALS · 7 × 400 m` from the same session

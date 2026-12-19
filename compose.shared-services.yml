@@ -2,14 +2,14 @@
 # worktree slot instead of each getting its own full stack. Isolation moves
 # from "separate containers" to "separate schema" (MySQL, via DB_DATABASE)
 # and "separate logical DB index" (Redis, via REDIS_DB) — see the "Parallel
-# worktrees" section in the temari skill. Brought up by scripts/worktree-setup.sh;
-# the main checkout never touches this file (COMPOSE_PROFILES=local-db keeps
-# it on its own compose.yaml services).
+# worktrees" section in the temari skill. Brought up by scripts/worktree setup and
+# `scripts/worktree shared-main`, which moves the main checkout onto it too; a
+# fresh clone stays on compose.yaml's local-db services.
 name: temari-shared-services
 
 services:
     mysql:
-        image: 'mysql:9.7@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb'
+        image: 'mysql:9.7@sha256:2649e23cc0ddb47550b1d4159662390e43a2326a190ae40365479ef94bded9c0'
         container_name: temari-shared-mysql
         restart: unless-stopped
         command:
@@ -43,7 +43,7 @@ services:
         networks: [shared-services]
 
     mysql-test:
-        image: 'mysql:9.7@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb'
+        image: 'mysql:9.7@sha256:2649e23cc0ddb47550b1d4159662390e43a2326a190ae40365479ef94bded9c0'
         container_name: temari-shared-mysql-test
         restart: unless-stopped
         # Test workload: tmpfs storage, no durability — same tuning as
