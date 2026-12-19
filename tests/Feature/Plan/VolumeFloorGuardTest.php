@@ -154,7 +154,7 @@ it('lays out a fall-off-tilted block, before quality days are lengthened, at the
         ->and($stored->avg())->toEqualWithDelta($block->avg('planned_km'), 0.05);
 });
 
-it('lays out every block week without a trial or an eased taper day at its predicted km, before quality days are lengthened, and those weeks hold the floor', function (): void {
+it('lays out every block week without a trial or an eased taper day at its predicted km, before quality days are lengthened, and those weeks average at least the floor', function (): void {
     $user = tiltedAthlete();
 
     app(Periodizer::class)->regenerate($user, Carbon::today());
@@ -183,7 +183,7 @@ it('lays out every block week without a trial or an eased taper day at its predi
     expect($stored->avg())->toBeGreaterThanOrEqual(nonNull($season->volume_floor_km));
 });
 
-it('lays out a block on the athlete\'s own run days, before quality days are lengthened, at the mean the floor solve asks for', function (): void {
+it('lays out a block on the athlete\'s own run days, outside its trial weeks and before quality days are lengthened, at the mean the floor solve asks for', function (): void {
     $user = flooredAthlete();
     TrainingPreference::query()->where('user_id', $user->id)->update(['run_days' => [0, 2, 4, 6]]);
 
