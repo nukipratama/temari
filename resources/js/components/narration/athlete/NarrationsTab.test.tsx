@@ -161,6 +161,6 @@ describe('NarrationsTab', () => {
                 currency="USD"
             />,
         );
-        expect(stop).toHaveBeenCalled();
+        expect(stop).toHaveBeenCalledTimes(2);
     });
 });
