@@ -3,7 +3,6 @@ import type { PrintFacts } from '@/lib/card/facts';
 import {
     CITRUS,
     CREAM,
-    CREAM_DEEP,
     HORIZON,
     HORIZON_INK,
     INK,
@@ -13,21 +12,18 @@ import {
 } from '@/lib/card/palette';
 import {
     badgesLine,
-    captionGap,
     drawRoute,
-    frame,
     headingOf,
     MONO_BOLD,
     placeLine,
     rarityTag,
     routeIn,
     statRow,
-    type Frame,
 } from '@/lib/card/styles/parts';
 import {
+    cardDoc,
     circle,
     closedLoop,
-    doc,
     filledCells,
     fitSize,
     group,
@@ -40,10 +36,9 @@ import {
     serialSeed,
     text,
     truncate,
-    VOICE_MARK_LIFT,
-    voiceLine,
+    type CardDrawing,
 } from '@/lib/card/svg';
-import { CARD_WIDTH, type CardAspect, type Cell } from '@/lib/card/types';
+import { CARD_WIDTH, type Cell } from '@/lib/card/types';
 
 const MARGIN = 60;
 
@@ -51,7 +46,6 @@ interface Plate {
     x: number;
     y: number;
     width: number;
-    height: number;
     inner: number;
     innerWidth: number;
 }
@@ -71,62 +65,46 @@ interface MapBox {
  * uncommon, heavier from rare; the relief tinted in the rarity hue from epic;
  * and a certified stamp at legendary.
  */
-export function renderTopoPlate(facts: PrintFacts, aspect: CardAspect): string {
-    const f = frame(aspect);
+export function renderTopoPlate(facts: PrintFacts): CardDrawing {
+    const rare = facts.level >= 2;
     const plate: Plate = {
         x: MARGIN,
-        y: f.top,
+        y: 0,
         width: CARD_WIDTH - 2 * MARGIN,
-        height: f.bottom - f.top,
         inner: MARGIN + 50,
         innerWidth: CARD_WIDTH - 2 * MARGIN - 100,
     };
-    const rare = facts.level >= 2;
+    const map: MapBox = { top: plate.y + 110, height: 760 };
+    const content = figures(facts, plate, map.top + map.height);
+    const lockupY = content.bottom + 60;
+    const height = lockupY + 50 - plate.y;
+    const border = rare ? 2 + 4 * Math.min(facts.level - 1, 2) : 4;
 
-    let out = rect(0, 0, CARD_WIDTH, f.height, { fill: CREAM_DEEP });
-    out += rect(plate.x, plate.y, plate.width, plate.height, {
+    let out = rect(plate.x, plate.y, plate.width, height, {
         fill: SURFACE_ELEV,
         stroke: rare ? facts.rarityHex : INK,
-        strokeWidth: rare ? 2 + 4 * Math.min(facts.level - 1, 2) : 4,
+        strokeWidth: border,
     });
-    out += heading(facts, f, plate);
-
-    let top = plate.y + 110;
-    if (facts.flavor !== null) {
-        const gap = captionGap(f);
-        const nominal = f.story ? 42 : 32;
-        top = Math.max(
-            top,
-            (rare ? tagBaseline(plate) : headingBaseline(plate)) +
-                gap +
-                nominal * VOICE_MARK_LIFT,
-        );
-        const voice = voiceLine(
-            facts.flavor,
-            plate.inner,
-            top,
-            plate.innerWidth,
-            INK,
-            nominal,
-        );
-        out += voice.svg;
-        top += voice.height + gap;
-    }
-    const map: MapBox = {
-        top,
-        height: Math.max(plate.y + 110 + (f.story ? 760 : 470) - top, 200),
-    };
-
+    out += heading(facts, plate);
     out += relief(facts, plate, map);
-    out += figures(facts, f, plate, map.top + map.height);
-    out += foot(facts, f, plate);
+    out += content.svg;
+    out += foot(facts, plate, lockupY);
 
-    return doc(CARD_WIDTH, f.height, out, clip(plate, map));
+    return cardDoc(
+        {
+            x: plate.x - border / 2,
+            y: plate.y - border / 2,
+            width: plate.width + border,
+            height: height + border,
+        },
+        out,
+        clip(plate, map),
+    );
 }
 
-function heading(facts: PrintFacts, f: Frame, plate: Plate): string {
-    const size = f.story ? 30 : 26;
-    const dateSize = f.story ? 24 : 22;
+function heading(facts: PrintFacts, plate: Plate): string {
+    const size = 30;
+    const dateSize = 24;
     const font = { weight: 700, tracking: 4 };
     const right = plate.inner + plate.innerWidth;
     const room =
@@ -183,7 +161,7 @@ function relief(facts: PrintFacts, plate: Plate, map: MapBox): string {
     svg +=
         route === null
             ? unsurveyed(cx, cy)
-            : drawRoute(route, INK, map.height > 600 ? 11 : 9, {
+            : drawRoute(route, INK, 11, {
                   casing: SURFACE_ELEV,
               });
 
@@ -298,13 +276,13 @@ function surveyStamp(
     );
 }
 
+/** The three big figures, the small stat row and the badges; returns where they end. */
 function figures(
     facts: PrintFacts,
-    f: Frame,
     plate: Plate,
     mapBottom: number,
-): string {
-    const top = mapBottom + (f.story ? 90 : 60);
+): { svg: string; bottom: number } {
+    const top = mapBottom + 90;
     const big: Cell[] =
         facts.form === 'race'
             ? [
@@ -320,7 +298,7 @@ function figures(
     const step = plate.innerWidth / 3;
     const size = Math.min(
         ...big.map(([, value]) =>
-            fitSize(value, f.story ? 120 : 92, step - 24, {
+            fitSize(value, 120, step - 24, {
                 ...MONO_BOLD,
                 tracking: -4,
             }),
@@ -330,16 +308,9 @@ function figures(
     let svg = big
         .map(
             ([label, value], i) =>
-                text(
-                    label,
-                    plate.inner + i * step,
-                    top,
-                    f.story ? 24 : 20,
-                    INK_3,
-                    {
-                        tracking: 4,
-                    },
-                ) +
+                text(label, plate.inner + i * step, top, 24, INK_3, {
+                    tracking: 4,
+                }) +
                 text(
                     value,
                     plate.inner + i * step - 4,
@@ -354,44 +325,36 @@ function figures(
         )
         .join('');
 
-    if (f.story) {
-        svg += statRow(
-            filledCells([
-                ['AVG HR', facts.heartRate ?? ''],
-                [
-                    'CLIMB',
-                    facts.elevation === null ? '' : `${facts.elevation} m`,
-                ],
-                ['START', facts.clock],
-            ]),
-            plate.inner,
-            top + 200,
-            plate.innerWidth,
-            { label: 20, value: 40 },
-            { label: INK_3, value: INK_2 },
-        );
-        svg += badgesLine(
-            facts,
-            plate.inner,
-            top + 320,
-            22,
-            plate.innerWidth,
-            HORIZON_INK,
-        );
-    }
+    svg += statRow(
+        filledCells([
+            ['AVG HR', facts.heartRate ?? ''],
+            ['CLIMB', facts.elevation === null ? '' : `${facts.elevation} m`],
+            ['START', facts.clock],
+        ]),
+        plate.inner,
+        top + 200,
+        plate.innerWidth,
+        { label: 20, value: 40 },
+        { label: INK_3, value: INK_2 },
+    );
+    const badges = badgesLine(
+        facts,
+        plate.inner,
+        top + 320,
+        22,
+        plate.innerWidth,
+        HORIZON_INK,
+    );
 
-    return svg;
+    return {
+        svg: svg + badges,
+        bottom: top + (badges === '' ? 200 + 40 * 1.15 : 320),
+    };
 }
 
-function foot(facts: PrintFacts, f: Frame, plate: Plate): string {
-    const bottom = plate.y + plate.height;
-    const mark = lockup(
-        plate.inner,
-        bottom - (f.story ? 50 : 40),
-        f.story ? 56 : 44,
-        INK,
-    );
-    const size = f.story ? 22 : 18;
+function foot(facts: PrintFacts, plate: Plate, y: number): string {
+    const mark = lockup(plate.inner, y, 56, INK);
+    const size = 22;
     const tracking = 3;
 
     return (
@@ -405,7 +368,7 @@ function foot(facts: PrintFacts, f: Frame, plate: Plate): string {
                 tracking,
             ),
             plate.inner + plate.innerWidth,
-            bottom - (f.story ? 42 : 32),
+            y + 8,
             size,
             INK_3,
             { tracking, anchor: 'end' },

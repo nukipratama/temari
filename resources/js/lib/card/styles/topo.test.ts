@@ -5,35 +5,26 @@ import type { RunForm } from '@/lib/card/types';
 import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
 import { CITRUS, HORIZON, INK } from '@/lib/card/palette';
-import { TAG_CLEAR } from '@/lib/card/styles/parts';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
-import {
-    ALL_FACTS,
-    CARD_ASPECTS,
-    DEFAULT_FACTS,
-    SAFE_BOTTOM,
-    SAFE_TOP,
-    type CardAspect,
-    type CardFactsPayload,
-} from '@/lib/card/types';
+import { ALL_FACTS, type CardFactsPayload } from '@/lib/card/types';
 import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
-import { tagBaseline, voiceTop } from '@/test/cardGeometry';
+import { lockupTop, tagBaseline, valueBaseline } from '@/test/cardGeometry';
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
-const FLAVOR = 'Held the line.';
-const LONG_FLAVOR =
-    'Hold the Line did exactly what it said it would, the last three kilometres came in faster than the first three, and the heat never got a word in edgewise today.';
+
+function drawing(
+    overrides: Partial<CardFactsPayload> = {},
+    options = ALL_FACTS,
+) {
+    return renderTopoPlate(printFacts(makeCardFacts(overrides), options));
+}
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
-    aspect: CardAspect = 'story',
     options = ALL_FACTS,
 ): string {
-    return renderTopoPlate(
-        printFacts(makeCardFacts(overrides), options),
-        aspect,
-    );
+    return drawing(overrides, options).svg;
 }
 
 function count(haystack: string, needle: string): number {
@@ -43,28 +34,28 @@ function count(haystack: string, needle: string): number {
 const RING = `fill="${HORIZON}"`;
 
 describe('topo plate', () => {
-    it.each(
-        FORMS.flatMap((form) => CARD_ASPECTS.map((aspect) => [form, aspect])),
-    )('draws the %s form at the %s size with the lockup', (form, aspect) => {
-        const svg = render(
-            form === 'nogps'
-                ? { form, polyline: null }
-                : { form: form as RunForm },
-            aspect as CardAspect,
-        );
-        const height = aspect === 'story' ? 1920 : 1080;
+    it.each(FORMS)(
+        'draws the %s form cut to the plate, with the lockup',
+        (form) => {
+            const { svg, height } = drawing(
+                form === 'nogps' ? { form, polyline: null } : { form },
+            );
 
-        expect(svg).toContain(`width="1080" height="${height}"`);
-        expect(svg).toContain(MARK_ARCS.inner);
-        expect(svg).toContain('>temari<');
-    });
+            expect(svg).toContain(
+                `width="1080" height="${height}" viewBox="58 -2 964 `,
+            );
+            expect(svg).toContain(MARK_ARCS.inner);
+            expect(svg).toContain('>temari<');
+        },
+    );
 
-    it('frames the plate inside the story safe zone, the relief clipped to its map', () => {
+    it('exports the plate out to its border, the relief clipped to its map', () => {
         const svg = render();
 
-        expect(svg).toContain(
-            `y="${SAFE_TOP}" width="960" height="${SAFE_BOTTOM - SAFE_TOP}"`,
+        expect(svg).toMatch(
+            /x="60" y="0" width="960" height="[\d.]+" fill="#[0-9A-Fa-f]{6}" stroke="#[0-9A-Fa-f]{6}" stroke-width="4"/,
         );
+        expect(render({ rarity: 'rare' })).toContain('viewBox="55 -5 970 ');
         expect(svg).toContain('clip-path="url(#relief)"');
         expect(count(svg, RING)).toBe(9);
     });
@@ -98,12 +89,14 @@ describe('topo plate', () => {
         expect(render()).not.toContain('>NEW BEST<');
     });
 
-    it('prints the flavor line above the map only when the chip is on', () => {
-        expect(render({ flavor: FLAVOR })).toContain(FLAVOR);
-        expect(render({ flavor: FLAVOR }, 'feed')).toContain(FLAVOR);
-        expect(
-            render({ flavor: FLAVOR }, 'story', DEFAULT_FACTS),
-        ).not.toContain(FLAVOR);
+    it('heads the plate with the workout label and prints no caption', () => {
+        const svg = render({
+            flavor: 'Held the line.',
+            workout: { type: 'tempo', blocks: null },
+        });
+
+        expect(svg).toContain('>TEMPO<');
+        expect(svg).not.toContain('Held the line.');
     });
 
     it('escalates by tier: border, then the relief in the rarity hue, then a certified stamp', () => {
@@ -125,22 +118,7 @@ describe('topo plate', () => {
         expect(render({ rarity: 'legendary' })).toContain('>CERTIFIED<');
     });
 
-    it.each(
-        (['uncommon', 'rare', 'epic', 'legendary'] as const).flatMap((rarity) =>
-            CARD_ASPECTS.map((aspect) => [rarity, aspect] as const),
-        ),
-    )(
-        'starts the voice line clear of the %s rarity word on the %s card',
-        (rarity, aspect) => {
-            const svg = render({ rarity, flavor: LONG_FLAVOR }, aspect);
-
-            expect(voiceTop(svg)).toBeGreaterThanOrEqual(
-                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
-            );
-        },
-    );
-
-    it('drops a cell it has no value for from the story row', () => {
+    it('drops a cell it has no value for from the small stat row', () => {
         const svg = render({ heart_rate: null, elevation: null });
 
         expect(svg).not.toContain('>AVG HR<');
@@ -150,8 +128,24 @@ describe('topo plate', () => {
 
     it('prints the weather in the foot only when the chip is on', () => {
         expect(render()).toContain('29°C');
-        expect(
-            render({}, 'story', { ...ALL_FACTS, weather: false }),
-        ).not.toContain('29°C');
+        expect(render({}, { ...ALL_FACTS, weather: false })).not.toContain(
+            '29°C',
+        );
+    });
+
+    it('ends the plate under its last line, shorter without badges', () => {
+        expect(drawing({ badges: [] }).height).toBeLessThan(
+            drawing({ badges: ['Heat Tamer'] }).height,
+        );
+    });
+
+    it('keeps the lockup as clear of the stat row without badges as of the badges with them', () => {
+        const bare = render({ badges: [] });
+        const badged = render({ badges: ['Heat Tamer'] });
+
+        expect(lockupTop(bare) - valueBaseline(bare, 'START')).toBeCloseTo(
+            lockupTop(badged) - tagBaseline(badged, 'HEAT TAMER'),
+            0,
+        );
     });
 });

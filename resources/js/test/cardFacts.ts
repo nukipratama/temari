@@ -42,6 +42,7 @@ export function makeCardFacts(
             ],
         },
         splits_unavailable: null,
+        workout: null,
         ...overrides,
     };
 }

@@ -6,9 +6,6 @@ export type RunForm = 'easy' | 'long' | 'race' | 'pr' | 'nogps';
 export const CARD_STYLES = ['broadsheet', 'ticket', 'topo', 'splits'] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
 
-export const CARD_ASPECTS = ['story', 'feed'] as const;
-export type CardAspect = (typeof CARD_ASPECTS)[number];
-
 export const PRINT_KINDS = ['card', 'sticker'] as const;
 export type PrintKind = (typeof PRINT_KINDS)[number];
 
@@ -27,24 +24,19 @@ export type StickerInk = (typeof STICKER_INKS)[number];
 
 /** Everything that decides which image a print is, apart from the facts. */
 export type PrintTarget =
-    | { kind: 'card'; style: CardStyle; aspect: CardAspect }
+    | { kind: 'card'; style: CardStyle }
     | { kind: 'sticker'; style: StickerStyle; ink: StickerInk };
 
-/** The exported sticker's long side, margin included. */
-export const STICKER_LONG_SIDE = 1080;
-
-/** Both export shapes are 1080 wide; only the height changes. */
+/** Every export is 1080 wide and as tall as what it draws. */
 export const CARD_WIDTH = 1080;
 
-/**
- * The story app's reserved bands. Every style holds its content inside this
- * window; the strip above and below is the card's own ground.
- */
-export const SAFE_TOP = 270;
-export const SAFE_BOTTOM = 1650;
+/** The share of the export's width a sticker's drawing spans. */
+export const STICKER_SPAN = 0.9;
 
-export function cardHeight(aspect: CardAspect): number {
-    return aspect === 'story' ? 1920 : 1080;
+/** A quality session the run was, and the blocks a tempo ran when the day's judge measured them. */
+export interface WorkoutPayload {
+    type: 'intervals' | 'tempo';
+    blocks: { count: number; minutes: number } | null;
 }
 
 /** A label + value pair a ruled row prints. */
@@ -91,8 +83,9 @@ export interface CardFactsPayload {
     race_name: string | null;
     race_distance: string | null;
     pace_profile: number[];
-    /** The run's speech headline, null until the speech is generated. */
+    /** The run's share caption, null until the speech is generated. */
     flavor: string | null;
+    workout: WorkoutPayload | null;
     /** Null exactly when `splits_unavailable` says why. */
     splits: SplitsPayload | null;
     splits_unavailable: string | null;
@@ -108,16 +101,12 @@ export interface CardOptions {
     elevation: boolean;
     weather: boolean;
     badges: boolean;
-    flavor: boolean;
 }
 
+/** What the share popup opens with: every fact on. */
 export const ALL_FACTS: CardOptions = {
     hr: true,
     elevation: true,
     weather: true,
     badges: true,
-    flavor: true,
 };
-
-/** What the share popup opens with: every fact but the flavor line, which is opt-in. */
-export const DEFAULT_FACTS: CardOptions = { ...ALL_FACTS, flavor: false };

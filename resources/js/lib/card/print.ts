@@ -2,21 +2,20 @@ import frauncesItalicUrl from '@fontsource-variable/fraunces/files/fraunces-lati
 import jetbrainsMonoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import plusJakartaUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
 
-import { hasFact, hasRoute, hasSplits, printFacts } from '@/lib/card/facts';
+import { hasRoute, hasSplits, printFacts } from '@/lib/card/facts';
 import { DISPLAY, MONO, SANS } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
 import { renderSplits } from '@/lib/card/styles/splits';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
 import { renderTicket } from '@/lib/card/styles/ticket';
 import { renderTopoPlate } from '@/lib/card/styles/topo';
+import { type CardDrawing } from '@/lib/card/svg';
 import {
     ALL_FACTS,
     CARD_STYLES,
     CARD_WIDTH,
-    cardHeight,
-    STICKER_LONG_SIDE,
+    STICKER_SPAN,
     STICKER_STYLES,
-    type CardAspect,
     type CardFactsPayload,
     type CardOptions,
     type CardStyle,
@@ -27,8 +26,8 @@ import {
 } from '@/lib/card/types';
 
 /**
- * One print, drawn in the browser: the chosen style composes an SVG at the
- * aspect's exact pixel size, and the canvas turns it into the PNG that share,
+ * One print, drawn in the browser: the chosen style composes an SVG 1080 wide
+ * and as tall as the card, and the canvas turns it into the PNG that share,
  * copy and download all hand out. Preview and export are the same bytes, so
  * there is one renderer again and nothing to drift.
  */
@@ -48,14 +47,9 @@ const RENDERERS = {
     splits: renderSplits,
 } as const;
 
-/** Facts a style leaves off at an aspect, so the popup hides their chips there. */
-const UNPRINTED: Partial<
-    Record<`${CardStyle}:${CardAspect}`, Array<keyof CardOptions>>
-> = {
-    'broadsheet:feed': ['badges'],
-    'topo:feed': ['hr', 'elevation', 'badges'],
-    'splits:story': ['badges'],
-    'splits:feed': ['badges'],
+/** Facts a style leaves off, so the popup hides their chips there. */
+const UNPRINTED: Partial<Record<CardStyle, Array<keyof CardOptions>>> = {
+    splits: ['badges'],
 };
 
 export function printsFact(
@@ -64,13 +58,13 @@ export function printsFact(
 ): boolean {
     if (target.kind === 'sticker') return false;
 
-    return !(UNPRINTED[`${target.style}:${target.aspect}`] ?? []).includes(key);
+    return !(UNPRINTED[target.style] ?? []).includes(key);
 }
 
 const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
 
 /**
- * Every print of one kind at the current aspect or ink, in picker order. A
+ * Every print of one kind in the current ink, in picker order. A
  * sticker whose route or line the run lacks is left out, and so is the splits
  * style of either kind when the run has no splits: the popup greys that one
  * out with its reason instead.
@@ -78,33 +72,31 @@ const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
 export function printTargets(
     payload: CardFactsPayload,
     kind: PrintKind,
-    aspect: CardAspect,
     ink: StickerInk,
 ): PrintTarget[] {
     const split = hasSplits(payload);
     if (kind === 'card') {
         return CARD_STYLES.filter((style) => split || style !== 'splits').map(
-            (style) => ({ kind, style, aspect }),
+            (style) => ({ kind, style }),
         );
     }
     const routed = hasRoute(payload);
 
     return STICKER_STYLES.filter((style) => {
-        if (style === 'line') return hasFact(payload, 'flavor');
+        if (style === 'line') return payload.flavor !== null;
         if (style === 'splitbars') return split;
 
         return routed || !ROUTE_LED.includes(style);
     }).map((style) => ({ kind, style, ink }));
 }
 
-/** The SVG a style draws for these facts, without the embedded font faces. */
+/** The card a style draws for these facts, without the embedded font faces. */
 export function buildCardSvg(
     payload: CardFactsPayload,
     options: CardOptions,
     style: CardStyle,
-    aspect: CardAspect,
-): string {
-    return RENDERERS[style](printFacts(payload, options), aspect);
+): CardDrawing {
+    return RENDERERS[style](printFacts(payload, options));
 }
 
 /**
@@ -255,26 +247,31 @@ export function contentBox(
     };
 }
 
-export const STICKER_MARGIN = 24;
+export const STICKER_MARGIN = Math.round((CARD_WIDTH * (1 - STICKER_SPAN)) / 2);
 
-/** The output size for a content box scaled to the sticker's long side, inside a clear margin. */
+/** No sticker file is taller than a story. */
+export const STICKER_MAX_HEIGHT = 1920;
+
+/** The output size for a content box scaled to span the sticker's share of a 1080 file, inside a clear margin, unless that would make it taller than a story. */
 export function stickerCrop(content: Box): {
     width: number;
     height: number;
     inner: Box;
 } {
-    const scale =
-        (STICKER_LONG_SIDE - STICKER_MARGIN * 2) /
-        Math.max(content.width, content.height);
+    const scale = Math.min(
+        (CARD_WIDTH - STICKER_MARGIN * 2) / content.width,
+        (STICKER_MAX_HEIGHT - STICKER_MARGIN * 2) / content.height,
+    );
+    const width = Math.round(content.width * scale);
     const inner = {
-        x: STICKER_MARGIN,
+        x: Math.round((CARD_WIDTH - width) / 2),
         y: STICKER_MARGIN,
-        width: Math.round(content.width * scale),
+        width,
         height: Math.round(content.height * scale),
     };
 
     return {
-        width: inner.width + STICKER_MARGIN * 2,
+        width: CARD_WIDTH,
         height: inner.height + STICKER_MARGIN * 2,
         inner,
     };
@@ -312,14 +309,10 @@ async function rasteriseSticker(svg: string, side: number): Promise<Print> {
     return toPrint(canvas);
 }
 
-async function rasteriseCard(
-    svg: string,
-    width: number,
-    height: number,
-): Promise<Print> {
-    const image = await loadSvg(svg);
-    const [canvas, ctx] = canvasOf(width, height);
-    ctx.drawImage(image, 0, 0, width, height);
+async function rasteriseCard(card: CardDrawing): Promise<Print> {
+    const image = await loadSvg(card.svg);
+    const [canvas, ctx] = canvasOf(CARD_WIDTH, card.height);
+    ctx.drawImage(image, 0, 0, CARD_WIDTH, card.height);
 
     return toPrint(canvas);
 }
@@ -351,24 +344,21 @@ export async function renderPrint(
         );
     }
 
-    const svg = withFonts(
-        buildCardSvg(payload, options, target.style, target.aspect),
-        faces,
-    );
+    const card = buildCardSvg(payload, options, target.style);
 
-    return rasteriseCard(svg, CARD_WIDTH, cardHeight(target.aspect));
+    return rasteriseCard({ ...card, svg: withFonts(card.svg, faces) });
 }
 
 /** The memo key: a print is fully described by its target and the facts it prints. */
 export function printKey(target: PrintTarget, options: CardOptions): string {
-    const facts = (
-        ['hr', 'elevation', 'weather', 'badges', 'flavor'] as const
-    ).map((key) => (options[key] && printsFact(target, key) ? '1' : '0'));
+    const facts = (['hr', 'elevation', 'weather', 'badges'] as const).map(
+        (key) => (options[key] && printsFact(target, key) ? '1' : '0'),
+    );
 
     return [
         target.kind,
         target.style,
-        target.kind === 'card' ? target.aspect : target.ink,
+        ...(target.kind === 'sticker' ? [target.ink] : []),
         ...facts,
     ].join(':');
 }
