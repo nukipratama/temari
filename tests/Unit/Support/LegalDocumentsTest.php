@@ -48,10 +48,11 @@ it('opens every document with a short version of three to five lines', function 
     }
 });
 
-it('keeps section headings lowercase to match the app chrome', function (): void {
+it('writes section headings in sentence case, one capital to open and none after', function (): void {
     foreach (allLegalDocuments() as $document) {
         foreach ($document['sections'] as $section) {
-            expect($section['heading'])->toBe(mb_strtolower($section['heading']));
+            expect($section['heading'])->toBe(ucfirst($section['heading']))
+                ->and(preg_match('/^\S+(?:\s+[a-z]\S*|\s+Strava)*$/u', $section['heading']))->toBe(1);
         }
     }
 });
@@ -100,7 +101,7 @@ it('serves the training disclaimer from TrainingDisclaimer rather than a second 
 
 it('discloses the one thing account deletion keeps, so the promise stays true', function (): void {
     $deletion = collect(LegalDocuments::privacy()['sections'])->firstOrFail(
-        fn (array $section): bool => $section['heading'] === 'deleting your account',
+        fn (array $section): bool => $section['heading'] === 'Deleting your account',
     );
 
     expect(implode(' ', $deletion['paragraphs']))->toContain('what your notes cost to write')
@@ -128,4 +129,13 @@ it('does not claim a per-account AI switch the app has no toggle for', function 
 
 it('keeps the legal copy free of em-dashes like the rest of the voice', function (): void {
     expect(legalProse())->not->toContain('—');
+});
+
+it('promises that neither the AI service nor temari trains on run data', function (): void {
+    $prose = legalProse();
+
+    expect($prose)->toContain('neither it nor Temari trains on them')
+        ->and($prose)->toContain('neither it nor Temari trains on your data')
+        ->and($prose)->not->toContain('does not train on them')
+        ->and($prose)->not->toContain("doesn't train on your data");
 });

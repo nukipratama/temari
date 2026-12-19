@@ -7,6 +7,7 @@ use App\Enums\FallOffTilt;
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
@@ -60,6 +61,7 @@ function fastFinishInputs(
         longRunCapKm: 32.0,
         raceAmbitionState: $band,
         raceSteppingStoneTimeSec: in_array($band, [RaceAmbitionState::Ambitious, RaceAmbitionState::Unsupported], true) ? RaceAmbitionAssessor::steppingStoneTimeSec($supportedSec) : null,
+        timeTrialEvidenceDates: [$raceDate->toDateString()],
         raceSupportedTimeSec: $band === RaceAmbitionState::Unknown ? null : $supportedSec,
         longestRunSoFarKm: $longestSoFarKm,
         lastFastFinishDate: $lastFastFinish,
@@ -67,15 +69,15 @@ function fastFinishInputs(
     );
 }
 
-/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
+/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
 function fastFinishPlan(PlanInputs $inputs): array
 {
     return app(Periodizer::class)->rowsFor($inputs);
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
- * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
  */
 function fastFinishes(array $rows): array
 {
@@ -85,14 +87,14 @@ function fastFinishes(array $rows): array
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return array<string, float>
  */
 function fastFinishLongKm(array $rows): array
 {
     $km = [];
     foreach (array_filter($rows, static fn (array $row): bool => $row['session_type'] === SessionType::Long) as $date => $row) {
-        $km[$date] = SegmentGenerator::coreKmFor(SessionType::Long, false, 18.0, $row['volume_multiplier'], 32.0, null, INF, $row['fall_off_tilt'] ?? null);
+        $km[$date] = SegmentGenerator::coreKmFor(SessionType::Long, 0, 18.0, $row['volume_multiplier'], 32.0, null, INF, $row['fall_off_tilt'] ?? null);
     }
 
     return $km;
@@ -217,7 +219,7 @@ it('drops a fast finish the week\'s hard-minute budget cannot pay for, and recor
 
     expect($finishMinutes)->toBeGreaterThan(5)
         ->and(fastFinishes($rows))->not->toHaveKey($finishDate)
-        ->and($rows[$finishDate]['prescription_reason'])->toBe(Periodizer::NO_FAST_FINISH_REASON)
+        ->and($rows[$finishDate]['prescription_reason'])->toBe(PrescriptionReason::NoFastFinishBudget)
         ->and($rows[$finishDate]['prescription_budget'] ?? null)->toBe(['cap_minutes' => 60, 'left_minutes' => 5, 'needed_minutes' => $finishMinutes]);
 });
 
@@ -250,7 +252,7 @@ it('keeps the week\'s fast finish when the athlete brings back a session the bud
         $weekEnd = $tuesday->copy()->addDays(5)->toDateString();
         $finishDate = array_find_key(fastFinishes($plan), static fn (array $row, string $date): bool => $date <= $weekEnd);
         $qualityDate = array_find_key($plan, static fn (array $row, string $date): bool => $date >= $tuesday->toDateString() && $date <= $weekEnd
-            && in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true) && $row['prescribed_hard_minutes'] > 0);
+            && in_array($row['session_type'], [SessionType::Tempo, SessionType::Interval], true) && $row['prescribed_hard_minutes'] > ($finishDate === null ? 0 : $plan[$finishDate]['prescribed_hard_minutes']));
     } while (($finishDate === null || $qualityDate === null) && $tuesday->lt(Carbon::parse(FAST_FINISH_RACE_DAY)));
     $finishDate = nonNull($finishDate);
     $qualityDate = (string) nonNull($qualityDate);
@@ -296,7 +298,7 @@ it('names the two hard days a dropped fast finish lost to, and marks it as one t
     $brought = fastFinishPlan(planInputsWith($twoHardDays, ['hardDayOverrideDate' => $finishDate]));
 
     expect(fastFinishes($dropped))->not->toHaveKey($finishDate)
-        ->and($dropped[$finishDate]['prescription_reason'])->toBe(Periodizer::NO_FAST_FINISH_HARD_DAYS_REASON)
+        ->and($dropped[$finishDate]['prescription_reason'])->toBe(PrescriptionReason::NoFastFinishHardDays)
         ->and($dropped[$finishDate]['hard_day_restorable'] ?? null)->toBeTrue()
         ->and(fastFinishes($brought))->toHaveKey($finishDate)
         ->and($brought[$finishDate]['hard_day_restorable'] ?? null)->toBeFalse()
@@ -315,7 +317,7 @@ it('says a fast finish too close to a hard day was dropped for recovery, and nev
     $brought = fastFinishPlan(planInputsWith($hardEve, ['hardDayOverrideDate' => $finishDate]));
 
     expect(fastFinishes($rows))->not->toHaveKey($finishDate)
-        ->and($rows[$finishDate]['prescription_reason'])->toBe(Periodizer::NO_FAST_FINISH_SPACING_REASON)
+        ->and($rows[$finishDate]['prescription_reason'])->toBe(PrescriptionReason::NoFastFinishSpacing)
         ->and($rows[$finishDate]['hard_day_restorable'] ?? null)->toBeFalse()
         ->and(fastFinishes($brought))->not->toHaveKey($finishDate);
 });

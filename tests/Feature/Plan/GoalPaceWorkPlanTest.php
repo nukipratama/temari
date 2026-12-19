@@ -7,6 +7,7 @@ use App\Enums\FallOffTilt;
 use App\Enums\IntentVerdict;
 use App\Enums\PaceBand;
 use App\Enums\PlanPhase;
+use App\Enums\PrescriptionReason;
 use App\Enums\RaceAmbitionState;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
@@ -76,20 +77,21 @@ function goalPaceInputs(
             RaceAmbitionState::Ambitious => RaceAmbitionAssessor::steppingStoneTimeSec((int) round($goalTimeSec * GOAL_PACE_AMBITIOUS_SUPPORTED)),
             default => null,
         },
+        timeTrialEvidenceDates: [$raceDate->toDateString()],
         lastBuildQualityHardMinutes: $lastBuildQualityMinutes,
         lastPeakGoalPaceHardMinutes: $lastPeakGoalPaceMinutes,
     );
 }
 
-/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
+/** @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}> */
 function goalPacePlan(PlanInputs $inputs): array
 {
     return app(Periodizer::class)->rowsFor($inputs);
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
- * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @return array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>
  */
 function goalPaceSessions(array $rows): array
 {
@@ -99,7 +101,7 @@ function goalPaceSessions(array $rows): array
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return list<string>
  */
 function goalPaceWeeks(array $rows): array
@@ -111,7 +113,7 @@ function goalPaceWeeks(array $rows): array
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return list<string>
  */
 function hardDates(array $rows): array
@@ -127,7 +129,7 @@ function goalPaceHit(int $minutes): array
 }
 
 /**
- * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
+ * @param  array<string, array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}>  $rows
  * @return array<string, int>
  */
 function qualityMinutesInPhase(array $rows, PlanPhase $phase): array
@@ -231,7 +233,7 @@ it('learns unsupported goal-pace progression from goal-pace history, not interva
     $fromGoalPace = goalPacePlan(goalPaceInputs(GOAL_PACE_10K, RaceAmbitionState::Unsupported, '2026-10-26', recent: ['goal_pace' => goalPaceHit(16)]));
 
     expect($fromIntervals['2026-11-26']['prescribed_hard_minutes'])->toBe(12)
-        ->and($fromIntervals['2026-11-26']['prescription_reason'])->toBe('carried over from the last build quality session')
+        ->and($fromIntervals['2026-11-26']['prescription_reason'])->toBe(PrescriptionReason::CarriedOver)
         ->and($fromGoalPace['2026-11-26']['prescribed_hard_minutes'])->toBe(20);
 });
 
@@ -315,7 +317,7 @@ it('trims goal-pace reps to the distance a short day holds instead of dropping t
     expect($peak['session_type'])->toBe(SessionType::Interval)
         ->and($peak['prescribed_hard_minutes'])->toBeGreaterThan(0)->toBeLessThan(24)
         ->and($peak['prescribed_hard_minutes'] % 4)->toBe(0)
-        ->and($peak['prescription_reason'])->toBe('bounded by the distance this day holds');
+        ->and($peak['prescription_reason'])->toBe(PrescriptionReason::DayDistance);
 });
 
 it('carries the last build quality minutes into peak goal-pace work instead of the cold start', function (): void {
@@ -326,7 +328,7 @@ it('carries the last build quality minutes into peak goal-pace work instead of t
     expect(array_last($build))->toBe(20)
         ->and(array_values($peak))->toBe([20, 20, 20])
         ->and(array_keys(goalPaceSessions(array_intersect_key($rows, $peak))))->toBe(array_keys($peak))
-        ->and($rows[nonNull(array_key_first($peak))]['prescription_reason'])->toBe('carried over from the last build quality session');
+        ->and($rows[nonNull(array_key_first($peak))]['prescription_reason'])->toBe(PrescriptionReason::CarriedOver);
 });
 
 it('caps the carried-over minutes at the peak goal-pace target', function (): void {
@@ -411,7 +413,7 @@ it('closes an ambitious half peak block with its last quarter at the goal pace',
 });
 
 /**
- * @param  array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: string|null, prescription_race_context: array<string, int|float|string>|null, ...}  $row
+ * @param  array{phase: PlanPhase, session_type: SessionType, volume_multiplier: float, fall_off_tilt: FallOffTilt|null, prescribed_hard_minutes: int, prescribed_pace_band: PaceBand|null, prescribed_pace_sec_per_km: int|null, prescription_reason: PrescriptionReason|null, prescription_race_context: array<string, int|float|string>|null, ...}  $row
  * @return list<SessionSegment>
  */
 function goalPaceWorkUnits(array $row): array
@@ -434,7 +436,7 @@ it('tapers a 10K ambitious four-run plan to about half the last peak session at 
         ->and(array_last($peak))->toBe(20)
         ->and($unitsOf(nonNull(array_key_last($peak))))->toBe([[4.0, 306], [4.0, 306], [4.0, 306], [4.0, 306], [4.0, 300]])
         ->and($unitsOf(nonNull(array_key_first($taper))))->toBe([[4.0, 306], [4.0, 306], [3.0, 306], [1.0, 300]])
-        ->and($rows[nonNull(array_key_first($taper))]['prescription_reason'])->toBe('half the last peak session, at its pace and rep length');
+        ->and($rows[nonNull(array_key_first($taper))]['prescription_reason'])->toBe(PrescriptionReason::HalfOfPeak);
 });
 
 it('tapers from the persisted last peak session once peak is behind the athlete', function (): void {

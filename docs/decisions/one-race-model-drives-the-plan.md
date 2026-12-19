@@ -21,6 +21,8 @@ code_refs:
 
 > **Partly superseded (2026-10-05) by [[a-stepping-stone-for-an-unsupported-goal]].** Decision 3 no longer holds for an unsupported marathon inside the last 8 weeks either, whose race Tempo and race long run at the stepping-stone pace.
 
+> **Partly superseded (2026-12-07) by [[race-day-runs-the-goal-time]].** A low-evidence target's race day now runs the goal pace, not the supported time.
+
 # One race model drives the plan
 
 **Status:** Accepted (2026-10-02). Supersedes the bands clause of [[race-ambition-is-shown-and-capacity-is-prescribed]].

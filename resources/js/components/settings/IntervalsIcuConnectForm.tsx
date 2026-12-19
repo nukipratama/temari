@@ -41,6 +41,7 @@ export default function IntervalsIcuConnectForm({
             <div className="grid gap-3 min-[900px]:grid-cols-2">
                 <label className="block">
                     <Eyebrow
+                        kind="caption"
                         as="span"
                         token="micro"
                         tone="ink-3"
@@ -68,6 +69,7 @@ export default function IntervalsIcuConnectForm({
                 </label>
                 <label className="block">
                     <Eyebrow
+                        kind="caption"
                         as="span"
                         token="micro"
                         tone="ink-3"

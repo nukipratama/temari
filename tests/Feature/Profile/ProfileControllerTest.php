@@ -363,7 +363,9 @@ it('resolves the deferred Profile props inside their query budget', function ():
     // runs its race-goal, peak-week and grouped activity reads — once, not per
     // day. The current week's row reads the held week from
     // CurrentWeekPlanBuilder once, so the season list shows Home's week total.
-    expect($queries)->toBeLessThanOrEqual(27);
+    // From Tuesday on, TrainingBaseline reads the recent easy pace once per
+    // baseline date (season start and today), as it does the recent longest run.
+    expect($queries)->toBeLessThanOrEqual(28);
 });
 
 // The threshold estimator reads stream_summary and nothing else. A bare get()

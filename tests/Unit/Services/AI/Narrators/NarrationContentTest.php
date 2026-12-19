@@ -137,3 +137,64 @@ it('leaves claims out of the plain text and the opener', function (): void {
     expect($content->plainText())->toBe("a quiet tempo\n\nThe body.")
         ->and($content->opener())->toBe('a quiet tempo');
 });
+
+it('takes bold off a span that holds a number and keeps it on words', function (): void {
+    $stored = new NarrationContent('a **5:18/km** best', 'You took **5:18/km** on Nov 29. **15 of 59 sessions overreached**, and the **record** counts.')->toStored();
+
+    expect(NarrationContent::fromStored($stored))->toEqual(new NarrationContent(
+        'a 5:18/km best',
+        'You took 5:18/km on Nov 29. 15 of 59 sessions overreached, and the **record** counts.',
+    ));
+});
+
+it('keeps each bold pair its own when a number sits between two bold words', function (): void {
+    expect(NarrationContent::unboldNumbers('the **record** fell by 5 seconds, **steady** all the way'))
+        ->toBe('the **record** fell by 5 seconds, **steady** all the way');
+});
+
+it('heads a narration with its title', function (): void {
+    expect(new NarrationContent('  you did the easy day exactly the way it was written. ', 'This was a plain 5 km. It held.')->headline())
+        ->toBe('you did the easy day exactly the way it was written.');
+});
+
+it('heads an untitled narration with the first sentence of its body, links read as their text', function (): void {
+    expect(new NarrationContent(null, 'Another [10.5 km](cite:distance) on the pile. The easy running went over the cap.')->headline())
+        ->toBe('Another 10.5 km on the pile.')
+        ->and(new NarrationContent('', 'One sentence with no stop')->headline())->toBe('One sentence with no stop');
+});
+
+it('never ends the headline sentence on a stop inside a bold or cited span', function (): void {
+    expect(new NarrationContent(null, 'So **go easy. Really.** Then rest. Tomorrow too.')->headline())->toBe('So **go easy. Really.** Then rest.')
+        ->and(new NarrationContent(null, 'Keep to [an easy run. Short](session:today). Rest.')->headline())->toBe('Keep to an easy run. Short.');
+});
+
+it('round-trips a caption next to the title, body and claims, keeping its casing', function (): void {
+    $content = new NarrationContent('a quiet tempo that held', 'Body.', [], 'Six 800s this morning. Every rep held.');
+
+    $stored = $content->toStored();
+
+    expect($stored)->toBe('{"title":"a quiet tempo that held","body":"Body.","claims":[],"caption":"Six 800s this morning. Every rep held."}')
+        ->and(NarrationContent::fromStored($stored))->toEqual($content);
+});
+
+it('reads a stored speech without a usable caption as having none', function (string $json): void {
+    expect(nonNull(NarrationContent::fromStored($json))->caption)->toBeNull();
+})->with([
+    'no caption' => ['{"title":"t","body":"b","claims":[]}'],
+    'null caption' => ['{"title":"t","body":"b","caption":null}'],
+    'numeric caption' => ['{"title":"t","body":"b","caption":5}'],
+    'blank caption' => ['{"title":"t","body":"b","caption":"  "}'],
+]);
+
+it('leaves the caption out of storage when there is none', function (): void {
+    expect(new NarrationContent('t', 'b', [])->toStored())->toBe('{"title":"t","body":"b","claims":[]}');
+});
+
+it('shares the caption when there is one, otherwise the headline', function (): void {
+    expect(new NarrationContent('the last two km paid for the first three', 'Body.', [], ' 8 km easy along the river. ')->shareLine())
+        ->toBe('8 km easy along the river.')
+        ->and(new NarrationContent('the last two km paid for the first three', 'Body.')->shareLine())
+        ->toBe('the last two km paid for the first three')
+        ->and(new NarrationContent(null, 'Another 10.5 km on the pile. File it.', null, '')->shareLine())
+        ->toBe('Another 10.5 km on the pile.');
+});

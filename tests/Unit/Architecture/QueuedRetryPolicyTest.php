@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 use App\Jobs\AI\AnalyzeActivityJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeMonthlyRecapJob;
-use App\Jobs\AI\AnalyzePlanClampVoiceJob;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
 use App\Jobs\AI\AnalyzeTrendReadJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
@@ -21,6 +19,7 @@ use App\Jobs\Geo\ResolveActivityLocationJob;
 use App\Jobs\IntervalsIcu\SyncIntervalsIcuWorkoutJob;
 use App\Jobs\Notifications\RetryStaleWebPushNotificationJob;
 use App\Jobs\Run\CheckFitnessImprovementJob;
+use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Jobs\Run\RebuildTrendSnapshotsJob;
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Jobs\Run\ReconcilePlanJob;
@@ -44,6 +43,7 @@ use App\Notifications\FitnessImprovedNotification;
 use App\Notifications\IntervalsIcuDisconnectedNotification;
 use App\Notifications\MorningBriefingNotification;
 use App\Notifications\PlanChangedNotification;
+use App\Notifications\PlanWeekNotification;
 use App\Notifications\RaceOutcomeNotification;
 use App\Notifications\RaceTomorrowNotification;
 use App\Notifications\StravaDisconnectedNotification;
@@ -117,9 +117,7 @@ function resolvedRetryPolicy(string $class): array
 $expectedRetryPolicies = [
     AnalyzeActivityJob::class => [3, '10,60', 360, null, null],
     AnalyzeBriefingMascotVoiceJob::class => [3, '10,60', 360, null, null],
-    AnalyzeCardFlavorJob::class => [3, '10,60', 360, null, null],
     AnalyzeMonthlyRecapJob::class => [3, '10,60', 360, null, null],
-    AnalyzePlanClampVoiceJob::class => [3, '10,60', 360, null, null],
     AnalyzeProfileVoiceJob::class => [3, '10,60', 360, null, null],
     AnalyzeTrendReadJob::class => [3, '10,60', 360, null, null],
     AnalyzeWeeklyRecapJob::class => [3, '10,60', 360, null, null],
@@ -134,6 +132,7 @@ $expectedRetryPolicies = [
     SyncIntervalsIcuWorkoutJob::class => [1, null, 60, null, 900],
     RetryStaleWebPushNotificationJob::class => [3, '30,120', 60, null, null],
     CheckFitnessImprovementJob::class => [3, '30,120', 60, null, 3600],
+    FreezePeakWeekGoalJob::class => [3, '30,120', 120, null, 3600],
     RebuildTrendSnapshotsJob::class => [3, '30,120', 60, null, 3600],
     RecalibrateTrainingHistoryJob::class => [null, '30,120', 120, 3, 3600],
     ReconcilePlanJob::class => [10, '30,120', 60, 3, 3600],
@@ -157,6 +156,7 @@ $expectedRetryPolicies = [
     IntervalsIcuDisconnectedNotification::class => [3, '30,120', null, null, null],
     MorningBriefingNotification::class => [3, '30,120', null, null, null],
     PlanChangedNotification::class => [3, '30,120', null, null, null],
+    PlanWeekNotification::class => [3, '30,120', null, null, null],
     RaceOutcomeNotification::class => [3, '30,120', null, null, null],
     RaceTomorrowNotification::class => [3, '30,120', null, null, null],
     StravaDisconnectedNotification::class => [3, '30,120', null, null, null],

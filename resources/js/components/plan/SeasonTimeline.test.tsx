@@ -40,8 +40,8 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -49,13 +49,14 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -120,6 +121,7 @@ const DETAIL: Record<string, PlanWeek> = {
     },
 };
 
+const WEEK_SIZE = { line: 'a steady week.', facts: [] };
 const FOCUS = { headline: 'Holding the line.', detail: 'Volume stays put.' };
 
 function renderTimeline(
@@ -131,6 +133,7 @@ function renderTimeline(
             detailByWeekStart={DETAIL}
             today="2026-06-17"
             weekFocus={FOCUS}
+            weekSize={WEEK_SIZE}
             onMove={vi.fn()}
             onSkip={vi.fn()}
             onUnskip={vi.fn()}
@@ -146,8 +149,9 @@ const selectedTab = () =>
         .getAllByRole('tab')
         .find((tab) => tab.getAttribute('aria-selected') === 'true');
 const rowButton = (label: string) =>
-    within(screen.getByRole('list', { name: 'season weeks' }))
-        .getAllByRole('button')
+    screen
+        .getAllByRole('list', { name: /season weeks|weeks ahead/ })
+        .flatMap((list) => within(list).getAllByRole('button'))
         .find((button) => button.textContent?.includes(label))!;
 
 describe('SeasonTimeline', () => {
@@ -175,11 +179,17 @@ describe('SeasonTimeline', () => {
         expect(shownWeek()).toHaveAccessibleName('week 3');
         expect(selectedTab()).toHaveAccessibleName(/today/);
         expect(screen.getByText('Holding the line.')).toBeInTheDocument();
+        expect(screen.getByText(WEEK_SIZE.line)).toBeInTheDocument();
         expect(
             within(
                 screen.getByRole('list', { name: 'season weeks' }),
             ).getAllByRole('listitem'),
-        ).toHaveLength(4);
+        ).toHaveLength(3);
+        expect(
+            within(
+                screen.getByRole('list', { name: 'weeks ahead, forecast' }),
+            ).getAllByRole('listitem'),
+        ).toHaveLength(1);
     });
 
     it('draws no rail and no behind/ahead clusters', () => {
@@ -197,6 +207,7 @@ describe('SeasonTimeline', () => {
         expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, tempo');
         expect(screen.getByRole('tabpanel')).toHaveTextContent('tempo');
         expect(screen.queryByText('Holding the line.')).not.toBeInTheDocument();
+        expect(screen.queryByText(WEEK_SIZE.line)).not.toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     });
 

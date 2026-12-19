@@ -1,10 +1,16 @@
 import { Link } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 
-import type { WeekPlan, WeekPlanDay, WeeklySnapshot } from '@/types/inertia';
+import type {
+    WeekPlan,
+    WeekPlanDay,
+    WeeklySnapshot,
+    WeekSize,
+} from '@/types/inertia';
 
 import { DAY_CELL_CLASS, DayCellBody } from '@/components/plan/DayCell';
 import { ChangeRow } from '@/components/plan/DeltaPair';
+import WeekSizeLine from '@/components/plan/WeekSizeLine';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
@@ -87,7 +93,13 @@ function DayCell({
 export default function WeekPlanWidget({
     weekPlan,
     snapshot,
-}: Readonly<{ weekPlan: WeekPlan; snapshot: WeeklySnapshot | null }>) {
+    weekSize = null,
+}: Readonly<{
+    weekPlan: WeekPlan;
+    snapshot: WeeklySnapshot | null;
+    /** Why this week is the size it is; null in a week when nothing changed. */
+    weekSize?: WeekSize | null;
+}>) {
     const todayIso = useTodayIso();
     const actualKm = snapshot?.distance_km ?? 0;
     const actualTweened = useCountUp(actualKm);
@@ -105,7 +117,7 @@ export default function WeekPlanWidget({
         <section>
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                 <Eyebrow as="h2" token="micro" className="text-foreground">
-                    this week&apos;s plan
+                    This week&apos;s plan
                 </Eyebrow>
                 <Chip className="text-label-micro bg-muted text-foreground">
                     {PHASE_LABEL[weekPlan.phase] ?? weekPlan.phase}
@@ -130,6 +142,12 @@ export default function WeekPlanWidget({
                     )}
                     tag="eased"
                 />
+            )}
+
+            {weekSize !== null && (
+                <div className="mt-2">
+                    <WeekSizeLine weekSize={weekSize} />
+                </div>
             )}
 
             <div className="mt-3 mb-3.5 grid grid-cols-2 gap-2">

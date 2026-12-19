@@ -126,6 +126,10 @@ class ActivityDetail extends Model
 
     public const int MAX_BACKFILL_ATTEMPTS = 5;
 
+    public const float SHORT_RUN_MAX_METERS = 1000.0;
+
+    public const int SHORT_RUN_MAX_SECONDS = 300;
+
     public const int LOCATION_ATTEMPT_COOLDOWN_HOURS = 24;
 
     /** A run still missing its location or weather this long after ingest is a persistent gap. */
@@ -211,6 +215,15 @@ class ActivityDetail extends Model
     public function paceSecPerKm(): ?float
     {
         return PaceCalculator::secPerKm($this->distance, $this->elapsed_time);
+    }
+
+    /** A run under a kilometre or five minutes moving, with a zero distance judged on time alone (a treadmill without a footpod). */
+    public function isTooShortToNarrate(): bool
+    {
+        $seconds = $this->moving_time ?? $this->elapsed_time;
+
+        return ($this->distance !== null && $this->distance > 0 && $this->distance < self::SHORT_RUN_MAX_METERS)
+            || ($seconds !== null && $seconds < self::SHORT_RUN_MAX_SECONDS);
     }
 
     public function ranHot(): bool

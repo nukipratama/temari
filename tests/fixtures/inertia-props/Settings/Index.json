@@ -43,7 +43,6 @@
     "testCooldownSeconds",
     "trainingPreferences",
     "trainingPreferences.experience_level",
-    "trainingPreferences.goal_type",
     "trainingPreferences.long_run_day",
     "trainingPreferences.run_days",
     "trainingPreferences.sessions_per_week"

@@ -36,8 +36,9 @@ class MonthlyRecapNarrator
         before you write a word, don't guess or narrate without them:
         - get_month_totals: the month's totals, km per week, mood mix and
           long-term load, plus last month's totals to compare against.
-        - get_month_runs: every run this month, first day to last, with the plan
-          session it matched and the one-line read already written for it.
+        - get_month_runs: every run this month, first day to last, except runs
+          under a kilometre or five minutes, with the plan session it matched
+          and the one-line read already written for it.
         - get_planned_sessions: what the plan asked for across this exact month,
           day by day, and how each day was graded.
         - get_month_records: the personal records a run this month set.
@@ -65,7 +66,8 @@ class MonthlyRecapNarrator
           moralizing. Only when get_planned_sessions returns days.
         - `standout_run`: the one run that defined the month (the longest run,
           a session that landed or came apart, the run that broke the pattern),
-          told with its verdict and what the rest of the month did around it.
+          told through what it did against what the day asked for, in plain
+          words, and what the rest of the month did around it.
         - `records`: a PR from get_month_records, the run that set it and the
           weeks that set it up. Only when that list is not empty.
         - `long_arc`: where this month sits in the six weeks from
@@ -101,7 +103,7 @@ class MonthlyRecapNarrator
         for more adjectives. Take it from the data:
         - what actually happened across the month's runs, by week and by kind
           ("the long run in the second week, the tempo that came apart in the
-          third"), and what each one's verdict says about it;
+          third"), and what each one did against what the day asked for, in plain words;
         - how that connects to what the plan asked for and to the six-week arc;
         - what it means, and what it doesn't mean.
         NO PADDING: every sentence carries something from the data that the
@@ -109,7 +111,9 @@ class MonthlyRecapNarrator
         wisdom ("consistency is key", "recovery matters too"), no summing up
         what you already said, no announcing what you're about to look at. If
         you run short, go back to get_month_runs and get_trend_range_totals for
-        more of the month, never to filler.
+        more of the month, never to filler. A run's mood and
+        `long_term_load.load_balance_end` are labels for you to read, not words
+        to write: say in your own words what they meant for the run or the month.
 
         SHAPE: the body is 2-3 paragraphs separated by one blank line, 200-280
         words in total. Each paragraph is at least 3 connected sentences and is
@@ -217,6 +221,12 @@ class MonthlyRecapNarrator
                 userId: $user->id,
                 maxTokens: 2500,
                 toolbox: $this->toolbox($user, $month),
+                validator: static function (array $answer): ?string {
+                    assert(is_string($answer['title']) && is_string($answer['body']));
+
+                    return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body', moodNames: true);
+                },
+                keepOnSecondRejection: true,
             ),
             propertySchema: self::READING_PROPERTY_SCHEMA,
         );

@@ -12,9 +12,11 @@ use App\Models\ActivityDetail;
 use App\Services\Run\Ingest\StreamAnalysis;
 use App\Services\Run\Metrics\HeartRateZones;
 use App\Services\Run\Metrics\IntervalDetector;
+use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\WorkBlocks;
+use App\Support\Numeric;
 
 /**
  * Whether a graded day's runs did what its session was written for, measured
@@ -120,7 +122,7 @@ final class SessionIntentJudge
      *
      * @param  non-empty-list<SessionSegment>  $blocks
      * @param  array<int, array<string, mixed>>  $streams
-     * @return array{source: string, units: list<array{seconds: float, km: float}>}|null
+     * @return array{source: string, units: list<array{seconds: float, km: float}>, spans?: array{stream_spans: string, stream_activity_id: int}}|null
      */
     private static function measured(ActivityDetail $anchor, StreamSummary $summary, array $blocks, int $easyPaceSec, array $streams): ?array
     {
@@ -138,7 +140,7 @@ final class SessionIntentJudge
         $stream = $streams[$anchor->activity_id] ?? null;
         $fromStream = $stream === null ? null : WorkBlocks::fromStream($stream, array_map(static fn (array $block): int => (int) round($block['seconds']), $prescribed));
 
-        return $fromStream === null ? null : ['source' => 'stream', 'units' => $fromStream];
+        return $fromStream === null ? null : ['source' => 'stream', 'units' => $fromStream, 'spans' => self::streamSpans($fromStream, $anchor->activity_id)];
     }
 
     /**
@@ -147,7 +149,7 @@ final class SessionIntentJudge
      * time-weighted pace beat the target by more than
      * {@see self::EXCESSIVE_FRACTION}; short of that, heart rate decides.
      *
-     * @param  array{source: string, units: list<array{seconds: float, km: float}>}  $measured
+     * @param  array{source: string, units: list<array{seconds: float, km: float}>, spans?: array{stream_spans: string, stream_activity_id: int}}  $measured
      * @param  non-empty-list<SessionSegment>  $blocks
      * @param  non-empty-list<ActivityDetail>  $runs
      * @param  array<string, int|float|string>  $evidence
@@ -180,7 +182,7 @@ final class SessionIntentJudge
             'block_targets' => implode(',', $targets),
             'block_pace_sec' => $meanPace,
             'block_source' => $measured['source'],
-        ];
+        ] + ($measured['spans'] ?? []);
 
         if ($atPace < max(1, count($blocks) - 1)) {
             return self::onHeartRate($summary, $runs, $zone, $totalMinutes, true, $evidence, 'tempo', $source);
@@ -227,6 +229,23 @@ final class SessionIntentJudge
         }
 
         return self::reading(IntentVerdict::Hit, $evidence + ['basis' => 'window', 'control' => 'controlled'] + $stimulus);
+    }
+
+    /**
+     * Where each stretch found in the stream ran, as `start_sec:end_sec:start_m:end_m`
+     * from the recording's start, and which run's recording it was.
+     *
+     * @param  list<array{seconds: float, km: float, start_sec: float, start_m: float}>  $units
+     * @return array{stream_spans: string, stream_activity_id: int}
+     */
+    private static function streamSpans(array $units, int $activityId): array
+    {
+        $spans = array_map(static fn (array $unit): string => implode(':', array_map(
+            static fn (float $value): int => (int) round($value),
+            [$unit['start_sec'], $unit['start_sec'] + $unit['seconds'], $unit['start_m'], $unit['start_m'] + $unit['km'] * 1000],
+        )), $units);
+
+        return ['stream_spans' => implode(',', $spans), 'stream_activity_id' => $activityId];
     }
 
     /**
@@ -311,15 +330,20 @@ final class SessionIntentJudge
         $targetOf = static fn (int $index): int => $repPaces[min($index, count($repPaces) - 1)];
         $laps = $summary->laps() ?? [];
         $lapPaces = IntervalDetector::lapPaces($laps);
-        $work = IntervalDetector::detect($lapPaces);
+        $work = array_map(static function (array $rep) use ($laps): array {
+            $slice = array_intersect_key($laps, array_flip($rep));
+            $seconds = array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['elapsed_sec'] ?? 0), $slice));
+            $metres = array_sum(array_map(static fn (array $lap): float => Numeric::float($lap['distance_m'] ?? 0), $slice));
+
+            return ['seconds' => $seconds, 'pace' => PaceCalculator::secPerKm($metres, $seconds) ?? 0.0];
+        }, IntervalDetector::reps($lapPaces));
         if ($work !== []) {
-            $evidence['rep_pace_sec'] = (int) round(array_sum(array_map(static fn (int $position): float => $lapPaces[$position], $work)) / count($work));
-            $counted = array_filter($work, static fn (int $position, int $index): bool => $lapPaces[$position] <= $targetOf($index) + self::PACE_TOLERANCE_SEC
-                && is_numeric($laps[$position]['elapsed_sec'] ?? null)
-                && (float) $laps[$position]['elapsed_sec'] >= $repMinutes * 60 * self::MIN_COVERAGE, ARRAY_FILTER_USE_BOTH);
+            $evidence['rep_pace_sec'] = (int) round(array_sum(array_column($work, 'pace')) / count($work));
+            $counted = array_filter($work, static fn (array $rep, int $index): bool => $rep['pace'] <= $targetOf($index) + self::PACE_TOLERANCE_SEC
+                && $rep['seconds'] >= $repMinutes * 60 * self::MIN_COVERAGE, ARRAY_FILTER_USE_BOTH);
             $evidence['reps_at_pace'] = count($counted);
             if (count($counted) >= $needed) {
-                $meanPace = array_sum(array_map(static fn (int $position): float => $lapPaces[$position], $counted)) / count($counted);
+                $meanPace = array_sum(array_column($counted, 'pace')) / count($counted);
                 $meanTarget = array_sum(array_map($targetOf, array_keys($counted))) / count($counted);
                 $stimulus = self::stimulus('interval', count($counted) * $repMinutes, 'laps');
                 if ($meanPace < $meanTarget * (1 - self::EXCESSIVE_FRACTION)) {
@@ -335,6 +359,8 @@ final class SessionIntentJudge
         $stream = $streams[$anchor->activity_id] ?? null;
         $found = $stream === null ? null : WorkBlocks::fromStream($stream, array_map(static fn (SessionSegment $segment): int => (int) round(($segment->minutes ?? $repMinutes) * 60), $reps));
         if ($found !== null) {
+            $evidence += self::streamSpans($found, $anchor->activity_id);
+
             return self::repsFromStream($found, $targetOf, (max($repPaces) + $easyPaceSec) / 2, $needed, $repMinutes, $summary, $runs, $rep->zone, $evidence);
         }
 

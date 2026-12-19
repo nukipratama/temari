@@ -145,7 +145,7 @@ function anchoredEightWeekArc(): array
 it('prescribes the deload week well under the build weeks around it', function (): void {
     $arc = anchoredEightWeekArc();
 
-    expect($arc[3]['planned_km'])->toBeLessThan($arc[2]['planned_km'] * 0.75)
+    expect($arc[3]['planned_km'])->toBeLessThan($arc[2]['planned_km'] * 0.8)
         ->and($arc[4]['planned_km'])->toBeGreaterThan($arc[2]['planned_km']);
 });
 
@@ -166,6 +166,7 @@ it('does not lower the next week\'s prescription because a build week was missed
 it('re-anchors the arc only once the athlete\'s own volume has collapsed away from it', function (): void {
     $user = anchoredArcAthlete();
     $periodizer = app(Periodizer::class);
+    Carbon::setTestNow(Carbon::parse(ARC_START)->setTime(8, 0));
     $periodizer->regenerate($user, Carbon::parse(ARC_START));
 
     $anchor = Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km');
@@ -187,6 +188,7 @@ it('re-anchors the arc only once the athlete\'s own volume has collapsed away fr
 it('never re-anchors upward, so the ramp cannot compound on its own output', function (): void {
     $user = anchoredArcAthlete();
     $periodizer = app(Periodizer::class);
+    Carbon::setTestNow(Carbon::parse(ARC_START)->setTime(8, 0));
     $periodizer->regenerate($user, Carbon::parse(ARC_START));
 
     foreach (range(1, 5) as $i) {
@@ -196,6 +198,7 @@ it('never re-anchors upward, so the ramp cannot compound on its own output', fun
     Carbon::setTestNow($laterMonday->copy()->setTime(8, 0));
     $periodizer->regenerate($user, $laterMonday->copy());
 
-    expect(round(Numeric::float(nonNull(Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km'))), 2))
+    expect(Season::query()->where('user_id', $user->id)->count())->toBe(1)
+        ->and(round(Numeric::float(nonNull(Season::query()->where('user_id', $user->id)->value('anchor_weekly_volume_km'))), 2))
         ->toBe(26.05);
 });

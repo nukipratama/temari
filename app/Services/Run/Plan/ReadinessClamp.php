@@ -9,6 +9,7 @@ use App\Enums\SessionType;
 use App\Enums\PaceBand;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
+use Illuminate\Support\Arr;
 
 /**
  * Render-time, deterministic downgrade of a single stored session against the CURRENT
@@ -33,12 +34,13 @@ final class ReadinessClamp
         ?float $raceDistanceM,
         float $longRunBaselineKm,
         float $volumeMultiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         ReadinessCeiling $ceiling,
         float $longRunProgressionCapKm = INF,
         array $reasons = [],
         ?IntensityPrescription $prescription = null,
+        ?float $easyFloorKm = null,
     ): ?array {
         $requiredRank = self::requiredRank($sessionType);
         if ($requiredRank <= $ceiling->rank()) {
@@ -54,14 +56,14 @@ final class ReadinessClamp
 
         if ($ceiling === ReadinessCeiling::ModerateOk && in_array($sessionType, [SessionType::Tempo, SessionType::Interval], true) && $prescription instanceof IntensityPrescription && $prescription->paceBand instanceof PaceBand && ! $prescription->isEasy()) {
             if (TimeTrial::isTrial($prescription->raceContext)) {
-                $km = SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, raceContext: $prescription->raceContext);
+                $km = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, prescription: $prescription);
 
                 return ['session_type' => SessionType::Easy, 'segments' => SegmentGenerator::easyBlock($km, $paces), 'core_km' => $km,
                     'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::moderateOkNote()];
             }
             $minutes = max(1, (int) floor($prescription->hardMinutes * 0.75));
             $reduced = new IntensityPrescription($minutes, $prescription->paceBand, $prescription->paceSecPerKm, $prescription->reason, $prescription->raceContext);
-            $km = SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
+            $km = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, null, $longRunProgressionCapKm, prescription: $prescription, easyFloorKm: $easyFloorKm, phase: $phase);
             $segments = SegmentGenerator::forPrescription($sessionType, $phase, $km, $paces, $reduced);
             $minutes = (int) array_sum(array_map(static fn (SessionSegment $segment): float => $segment->paceLabel === PaceBand::Easy ? 0.0 : ($segment->minutes ?? 0.0), $segments));
             if ($minutes === 0 || $minutes >= $prescription->hardMinutes) {
@@ -74,17 +76,22 @@ final class ReadinessClamp
                 'quality_dose' => ['hard_minutes' => $minutes, 'original_hard_minutes' => $prescription->hardMinutes, 'pace_band' => $prescription->paceBand->value, 'pace_sec_per_km' => $prescription->paceSecPerKm]];
         }
 
-        $easyOnlyKm = SegmentGenerator::coreKmFor(SessionType::Easy, $sessionType === SessionType::Long, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm);
+        $easyOnlyKm = $sessionType === SessionType::Long
+            ? SegmentGenerator::coreKmFor(SessionType::Easy, 1, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm)
+            : SegmentGenerator::coreKmFor(SessionType::Interval, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, longRunProgressionCapKm: $longRunProgressionCapKm);
         if ($sessionType === SessionType::Long) {
             $easyOnlyKm = min($easyOnlyKm, SegmentGenerator::coreKmFor(
                 SessionType::Long,
-                false,
+                0,
                 $longRunBaselineKm,
                 $volumeMultiplier,
                 $longRunCapKm,
                 longRunProgressionCapKm: $longRunProgressionCapKm,
+                phase: $phase,
             ));
         }
+
+        $moderateOkKm = SegmentGenerator::coreKmFor($sessionType, 0, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, longRunProgressionCapKm: $longRunProgressionCapKm);
 
         return match ($ceiling) {
             // Long requires ModerateOk, so an EasyOnly ceiling — stricter than
@@ -101,13 +108,11 @@ final class ReadinessClamp
                 'core_km' => $easyOnlyKm,
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::easyOnlyNote($sessionType),
             ],
-            // Only reachable for Tempo/Interval (their requiredRank alone
-            // exceeds ModerateOk) — keeps the day's own size, just re-paced
-            // to Easy, since a Long day never needs more than ModerateOk.
+            // Only reachable for Tempo/Interval: the day's own size under the 110% cap, re-paced to Easy.
             ReadinessCeiling::ModerateOk => [
                 'session_type' => SessionType::Easy,
-                'segments' => SegmentGenerator::easyEquivalentOf($sessionType, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm, $paces),
-                'core_km' => SegmentGenerator::coreKmFor($sessionType, false, $longRunBaselineKm, $volumeMultiplier, $longRunCapKm),
+                'segments' => SegmentGenerator::easyBlock($moderateOkKm, $paces),
+                'core_km' => $moderateOkKm,
                 'note' => self::noteFor($sessionType, $ceiling, $reasons) ?? self::moderateOkNote(),
             ],
             ReadinessCeiling::Rest, ReadinessCeiling::QualityOk => null, // unreachable: no assessment caps to Rest, and nothing requires more than QualityOk
@@ -143,9 +148,8 @@ final class ReadinessClamp
     }
 
     /**
-     * The line a pace-only ease always carries — rule-based only, never
-     * narrated: unlike every other clamp outcome, this one requests no
-     * `plan_clamp_voice` and sends no notification. See {@see self::paceEaseApplies()}.
+     * The line a pace-only ease always carries — rule-based only:
+     * unlike every other clamp outcome, this one carries no clamp line and sends no notification. See {@see self::paceEaseApplies()}.
      *
      * @param  list<string>  $reasons
      */
@@ -212,6 +216,37 @@ final class ReadinessClamp
             ReadinessCeiling::ModerateOk => self::moderateOkNote(),
             ReadinessCeiling::Rest, ReadinessCeiling::QualityOk => null,
         };
+    }
+
+    /** @var array<string, string> */
+    private const array CLAMP_LINE_CLAUSES = [
+        'already_ran_today' => 'already ran today',
+        'demanding_session_within_24h' => 'had a demanding session within 24h',
+        'closely_spaced_demanding_sessions' => 'had hard sessions close together',
+        'weekly_load_above_personal_range' => 'have a training load above your usual range',
+        'training_form_fatigued' => 'are showing fatigue',
+        'high_training_monotony' => 'have had an unusually uniform load',
+        'volume_increased_sharply' => 'have ramped your volume sharply',
+        'running_ahead_of_plan' => "have run well past this week's plan",
+    ];
+
+    /**
+     * The lowercase one-line explanation of an eased day, one clause per reason code in a fixed order.
+     *
+     * @param  list<string>  $reasons
+     */
+    public static function clampLine(SessionType $original, SessionType $clampedTo, array $reasons): string
+    {
+        $causes = [];
+        foreach (self::CLAMP_LINE_CLAUSES as $reason => $clause) {
+            if (in_array($reason, $reasons, true)) {
+                $causes[] = $clause;
+            }
+        }
+
+        $line = "{$clampedTo->value} today, replacing {$original->value}";
+
+        return $causes === [] ? $line.'.' : "{$line} because you ".Arr::join($causes, ', ', ' and ').'.';
     }
 
     /** @param list<string> $reasons */

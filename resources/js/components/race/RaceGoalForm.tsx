@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { CircleAlert, RefreshCw } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import type { RaceProjection } from '@/types/inertia';
 
@@ -36,6 +36,12 @@ const RACE_INTENTS: { value: RaceIntent; label: string }[] = [
     { value: 'new', label: 'add a new race' },
 ];
 
+/** What an offer on the page fills in over the saved race; with neither, it asks for a race day. */
+export interface RacePrefill {
+    race_date?: string;
+    goal_time_sec?: number;
+}
+
 interface RaceGoalFormProps {
     hasRace: boolean;
     race: {
@@ -45,6 +51,7 @@ interface RaceGoalFormProps {
         name: string | null;
     } | null;
     projection: RaceProjection | null;
+    prefill?: RacePrefill;
     onSaved: () => void;
     className?: string;
 }
@@ -67,16 +74,19 @@ export default function RaceGoalForm({
     hasRace,
     race,
     projection,
+    prefill,
     onSaved,
     className,
 }: Readonly<RaceGoalFormProps>) {
-    const [raceDate, setRaceDate] = useState(race?.race_date ?? '');
+    const [raceDate, setRaceDate] = useState(
+        prefill?.race_date ?? race?.race_date ?? '',
+    );
     const [distanceKm, setDistanceKm] = useState(
         race ? race.distance_m / 1_000 : 10,
     );
     const [time, setTime] = useState(() =>
         race
-            ? durationFromSec(race.goal_time_sec)
+            ? durationFromSec(prefill?.goal_time_sec ?? race.goal_time_sec)
             : { hours: 0, minutes: 50, seconds: 0 },
     );
     const [name, setName] = useState(race?.name ?? '');
@@ -90,6 +100,23 @@ export default function RaceGoalForm({
         setOpen: setDemoBlocked,
         guard,
     } = useDemoGuard();
+
+    const formRef = useRef<HTMLDivElement>(null);
+    const raceDayRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (prefill === undefined) {
+            return;
+        }
+        formRef.current?.scrollIntoView({ block: 'start' });
+        const asksForRaceDay =
+            prefill.race_date === undefined &&
+            prefill.goal_time_sec === undefined;
+        const target = asksForRaceDay
+            ? raceDayRef.current?.querySelector('input')
+            : formRef.current;
+        target?.focus({ preventScroll: true });
+    }, [prefill]);
 
     const updating = hasRace && intent === 'update';
 
@@ -161,13 +188,15 @@ export default function RaceGoalForm({
 
     return (
         <div
+            ref={formRef}
+            tabIndex={-1}
             className={cn(
-                'border-t border-dashed border-border pt-4',
+                'scroll-mt-4 border-t border-dashed border-border pt-4 outline-none',
                 className,
             )}
         >
             <Eyebrow as="h2" token="micro" tone="ink-2">
-                {hasRace ? 'edit your race' : 'set your race'}
+                {hasRace ? 'Edit your race' : 'Set your race'}
             </Eyebrow>
             <form onSubmit={submit} className="mt-3.5 flex flex-col gap-3.5">
                 {hasRace && (
@@ -208,7 +237,7 @@ export default function RaceGoalForm({
                     />
                     <FieldError message={errors.name} />
                 </div>
-                <div>
+                <div ref={raceDayRef}>
                     <label htmlFor="race_date" className={FIELD_LABEL}>
                         Race day
                     </label>

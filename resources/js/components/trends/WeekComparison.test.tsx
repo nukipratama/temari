@@ -38,10 +38,18 @@ function load(overrides: Partial<TrainingLoad> = {}): TrainingLoad {
 }
 
 describe('WeekComparison', () => {
+    it('writes its heading as "vs Last Week", a lowercase vs then Title Case', () => {
+        render(<WeekComparison weekComparison={payload()} load={load()} />);
+
+        const heading = screen.getByRole('heading', { level: 2 });
+        expect(heading.textContent).toBe('vs Last Week');
+        expect(heading.textContent).not.toMatch(/^Vs /);
+    });
+
     it('labels both calendar slices and the rolling load window with date ranges', () => {
         render(<WeekComparison weekComparison={payload()} load={load()} />);
 
-        expect(screen.getByText('vs last week')).toBeInTheDocument();
+        expect(screen.getByText('vs Last Week')).toBeInTheDocument();
         expect(
             screen.getByText(
                 'this week · 11–14 may 2026, last week · 4–7 may 2026',
@@ -153,19 +161,13 @@ describe('WeekComparison', () => {
         expect(screen.getByText('total cost')).toBeInTheDocument();
         expect(screen.getByText('467')).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 200 to 300.',
-            ),
+            screen.getByText('steady for you: 200 to 300.'),
         ).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 1.4 to 2.2.',
-            ),
+            screen.getByText('steady for you: 1.4 to 2.2.'),
         ).toBeInTheDocument();
         expect(
-            screen.getByText(
-                'over your last 7 days. a steady week for you sits around 350 to 550.',
-            ),
+            screen.getByText('steady for you: 350 to 550.'),
         ).toBeInTheDocument();
     });
 

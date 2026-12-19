@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace App\Services\AI\RuleBased;
 
 use Illuminate\Support\Collection;
-use App\Enums\Badge;
+use App\Actions\Run\Metrics\ResolveRunBaselineAction;
 use App\Enums\IntentVerdict;
 use App\Enums\PlannedSessionStatus;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\WeeklySnapshot;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\Run\Metrics\DecimalFormatter;
 use App\Services\Run\Metrics\DistanceFormatter;
+use App\Services\Run\Metrics\RelativeEffort;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Plan\EffectiveSession;
@@ -61,6 +61,7 @@ final readonly class RuleBasedNarrationFiller
 
     public function __construct(
         private TrainingBaseline $trainingBaseline,
+        private ResolveRunBaselineAction $runBaseline,
     ) {
     }
 
@@ -69,15 +70,14 @@ final readonly class RuleBasedNarrationFiller
         $seed = $this->seedFor($row);
 
         return match ($row->analysis_type) {
-            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $seed),
+            AnalysisType::BriefingMascotVoice => $this->briefingMascotVoice($row, $this->briefingSeed($row->subject_id, $row->discriminator)),
             AnalysisType::PostRunSpeech => $this->postRunSpeech($seed),
             AnalysisType::RunInsight => throw new LogicException('RunInsight is retired and is never narrated.'),
             AnalysisType::WeeklyRecap => $this->weeklyRecap($seed),
-            AnalysisType::CardFlavor => $this->cardFlavor($seed),
             AnalysisType::ProfileVoice => $this->profileVoice($seed),
             AnalysisType::MonthlyRecap => $this->monthlyRecap($row->subject_id, $row->discriminator, $seed),
             AnalysisType::TrendRead => $this->trendRead($seed),
-            AnalysisType::PlanClampVoice => $this->planClampVoice($seed),
+            AnalysisType::PlanClampVoice => throw new LogicException('PlanClampVoice is served on read and is never narrated.'),
         };
     }
 
@@ -85,7 +85,12 @@ final readonly class RuleBasedNarrationFiller
     {
         $date = $date->toDateString();
 
-        return $this->postRunBriefingFor($user->id, $date, $user->id + crc32($date));
+        return $this->postRunBriefingFor($user->id, $date, $this->briefingSeed($user->id, $date));
+    }
+
+    private function briefingSeed(int $userId, ?string $date): int
+    {
+        return $date === null ? $userId : $userId + intdiv(Carbon::parse($date, 'UTC')->getTimestamp(), 86_400);
     }
 
     /**
@@ -104,22 +109,6 @@ final readonly class RuleBasedNarrationFiller
         return $row->subject_id + crc32($row->discriminator);
     }
 
-
-    /**
-     * The clamp's templated note is a permanent floor on the card, so this is
-     * never the difference between an explanation and none — it stands in when
-     * the model is paused or the day is cost-capped, and says the one thing the
-     * note cannot: that the step-down has a reason behind it.
-     */
-    private function planClampVoice(int $seed): string
-    {
-        return $this->select([
-            'Load has been stacking up. Today gives it somewhere to go.',
-            "you've been carrying a lot this week, so today steps back a little.",
-            'a heavier stretch than usual, so this one comes down a notch.',
-            'Nothing wrong here, just a heavy week. Easy keeps it intact.',
-        ], $seed);
-    }
 
     private function briefingMascotVoice(Analysis $row, int $seed): string
     {
@@ -171,6 +160,7 @@ final readonly class RuleBasedNarrationFiller
                     $baseline['long_run_cap_km'],
                     $baseline['self_scaled'],
                     $baseline['long_run_progression_cap_km'],
+                    $baseline['easy_floor_km'],
                 ),
             )->coreKm;
         }
@@ -181,7 +171,7 @@ final readonly class RuleBasedNarrationFiller
         $distanceLine = match (true) {
             $plannedKm === null => "{$actual} km logged, no plan for today",
             $plannedKm <= 0 => "{$actual} km logged on a planned rest day",
-            $creditedKm !== null && $creditedKm !== $actualKm => "{$actual} km logged, ".(DistanceFormatter::kmString($creditedKm * 1000) ?? '?').' km credited against '.(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
+            $creditedKm !== $actualKm => "{$actual} km logged, ".(DistanceFormatter::kmString($creditedKm * 1000) ?? '?').' km credited against '.(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
             default => "{$actual} km done against ".(DistanceFormatter::kmString($plannedKm * 1000) ?? '?').' km planned',
         };
         $status = $planned?->status;
@@ -224,6 +214,12 @@ final readonly class RuleBasedNarrationFiller
             return "Done. That one's in the log.";
         }
 
+        if ($detail->isTooShortToNarrate()) {
+            $km = ($detail->distance ?? 0) > 0 ? DistanceFormatter::kmString($detail->distance) : null;
+
+            return new NarrationContent(null, ($km === null ? 'A quick one.' : "{$km} km, a quick one.").' Too short to read anything into.', [])->toStored();
+        }
+
         return new NarrationContent(null, $this->postRunSpeechFor($detail, $activityId), RuleBasedRunInsights::claims($detail))->toStored();
     }
 
@@ -234,9 +230,98 @@ final readonly class RuleBasedNarrationFiller
         // Two slots under separate salts: the History feed shows these side by
         // side, and one pool of whole sentences repeats verbatim within a screen.
         $opener = strtr($this->select(self::POST_RUN_OPENERS, crc32('post_run_speech_open_'.$activityId)), ['{km}' => $km]);
-        $closer = $this->select(self::POST_RUN_CLOSERS, crc32('post_run_speech_close_'.$activityId));
+        $judgedDay = $this->judgedPlanDay($detail);
+        $verdict = $judgedDay?->intent_verdict;
+        $closers = $verdict === null || $verdict === IntentVerdict::Hit
+            ? self::POST_RUN_CLOSERS
+            : self::NEUTRAL_CLOSERS;
+        $closer = $this->select($closers, crc32('post_run_speech_close_'.$activityId));
+        $facts = array_slice(array_filter([
+            $verdict === null ? null : ucfirst(IntentOutcome::outcome($verdict, $judgedDay->intent_evidence ?? [])).'.',
+            $this->heartRateSentence($detail, $activityId),
+            $this->halvesSentence($detail),
+        ]), 0, 2);
 
-        return $opener.' '.$closer.$this->postRunCoda($detail, $activityId);
+        return implode(' ', [$opener, ...$facts, $closer]).$this->postRunCoda($detail, $activityId);
+    }
+
+    private function judgedPlanDay(ActivityDetail $detail): ?PlannedSession
+    {
+        if ($detail->start_date_local === null) {
+            return null;
+        }
+
+        $userId = $detail->activity->user_id;
+        $date = $detail->start_date_local->toDateString();
+        $planned = PlannedSession::query()
+            ->where('user_id', $userId)
+            ->where('date', $date)
+            ->first();
+        $verdict = $planned?->intent_verdict;
+        if ($verdict === null || $verdict === IntentVerdict::Unknown) {
+            return null;
+        }
+
+        $runsThatDay = Activity::query()
+            ->where('user_id', $userId)
+            ->detailed()
+            ->whereHas('detail', fn ($query) => $query->startedOn($date))
+            ->count();
+        return $runsThatDay > 1 ? null : $planned;
+    }
+
+    private function heartRateSentence(ActivityDetail $detail, int $activityId): ?string
+    {
+        if ($detail->start_date_local === null || $detail->average_heartrate === null) {
+            return null;
+        }
+
+        $baseline = ($this->runBaseline)($detail->activity->user_id, $detail->start_date_local, $activityId);
+        if ($baseline === null || $baseline['avg_hr'] === null || $baseline['hr_runs'] < RelativeEffort::MIN_BASELINE_RUNS) {
+            return null;
+        }
+        $baselineHr = $baseline['avg_hr'];
+
+        $heartRate = (int) round($detail->average_heartrate);
+        $delta = $heartRate - $baselineHr;
+
+        return "Average HR was {$heartRate} bpm, ".match (true) {
+            $delta > 0 => "{$delta} above",
+            $delta < 0 => abs($delta).' under',
+            default => 'level with',
+        }.' your 28-day average.';
+    }
+
+    private function halvesSentence(ActivityDetail $detail): ?string
+    {
+        $summary = StreamSummary::fromArray($detail->stream_summary);
+        if ($summary->negativeSplit() === true) {
+            return null;
+        }
+
+        $secondsPerKm = [];
+        foreach ($summary->perKm() ?? [] as $split) {
+            $meters = $split['distance_m'] ?? null;
+            $seconds = $split['elapsed_sec'] ?? null;
+            if (is_numeric($meters) && is_numeric($seconds) && $meters > 0) {
+                $secondsPerKm[] = (float) $seconds / (float) $meters * 1000;
+            }
+        }
+        if (count($secondsPerKm) < 2) {
+            return null;
+        }
+
+        $half = (int) ceil(count($secondsPerKm) / 2);
+        $firstHalf = array_slice($secondsPerKm, 0, $half);
+        $secondHalf = array_slice($secondsPerKm, $half);
+        $delta = (int) round(array_sum($secondHalf) / count($secondHalf) - array_sum($firstHalf) / count($firstHalf));
+        if ($delta === 0) {
+            return 'Both halves ran at the same pace.';
+        }
+
+        $gap = abs($delta).' '.(abs($delta) === 1 ? 'second' : 'seconds');
+
+        return "The second half ran {$gap} per km ".($delta > 0 ? 'slower' : 'quicker').' than the first.';
     }
 
     /**
@@ -264,28 +349,40 @@ final readonly class RuleBasedNarrationFiller
 
     /**
      * None of these claim anything about how the run went, so no pairing can
-     * contradict its opener or the data-driven coda after it.
+     * contradict its opener, its facts or the data-driven coda after it.
      *
      * @var non-empty-list<string>
      */
-    private const array POST_RUN_CLOSERS = [
+    private const array NEUTRAL_CLOSERS = [
         'How did the legs feel by the end of that one?',
         "The week's shape gets built out of these.",
-        'Not every run needs a story attached.',
-        'Consistency is mostly this, repeated.',
         "Whatever it felt like, it's counted now.",
-        "The ones you don't remember still add up.",
-        'Nothing to fix here, so nothing from me.',
-        'No notes.',
-        "That's the kind that stacks quietly.",
         "The log doesn't care how it felt, but I do a bit.",
-        'A run like this is the base, not the highlight.',
-        'Nothing here needs untangling.',
         'On to the next one.',
-        'Ordinary is doing most of the work here.',
         'File it and move on.',
         'You know how that one went better than I do.',
     ];
+
+    /**
+     * These call the run all clear or wave it off, so a day that missed its
+     * plan or ran it too hard never draws them.
+     *
+     * @var non-empty-list<string>
+     */
+    private const array ALL_CLEAR_CLOSERS = [
+        'Nothing to fix here, so nothing from me.',
+        'No notes.',
+        'Nothing here needs untangling.',
+        'Ordinary is doing most of the work here.',
+        'A run like this is the base, not the highlight.',
+        'Not every run needs a story attached.',
+        'Consistency is mostly this, repeated.',
+        "The ones you don't remember still add up.",
+        "That's the kind that stacks quietly.",
+    ];
+
+    /** @var non-empty-list<string> */
+    private const array POST_RUN_CLOSERS = [...self::NEUTRAL_CLOSERS, ...self::ALL_CLEAR_CLOSERS];
 
     /**
      * One short data-driven coda for the post-run line, picked from whichever
@@ -338,13 +435,8 @@ final readonly class RuleBasedNarrationFiller
 
         $closer = match ($snapshot->form_status) {
             TrainingFormStatus::Fresh => "Your recent running is lighter than your longer-term load, so there's room to add a little.",
-            TrainingFormStatus::Optimal => match ($this->volumeBand((float) $snapshot->distance_km, $this->usualWeeklyKm($snapshot))) {
-                'light' => "Well below your usual week. That's the number, not a verdict on it.",
-                'big' => "Well above your usual week, and your load balance is still steady.",
-                default => "Right around your usual week.",
-            },
             TrainingFormStatus::Fatigued, TrainingFormStatus::Overreaching => "Your recent running is above your longer-term load, which is normal in a build week. If you feel run down, illness, poor sleep or under-fuelling can be behind it too.",
-            default => "Steady. That's the read.",
+            TrainingFormStatus::Optimal, null => $this->weekVolumeCloser($snapshot, $snapshotId),
         };
 
         return $this->select([
@@ -356,6 +448,38 @@ final readonly class RuleBasedNarrationFiller
             "{$km} km logged, {$runs} {$timeWord} out the door. {$closer}",
         ], $snapshotId);
     }
+
+    private function weekVolumeCloser(WeeklySnapshot $snapshot, int $seed): string
+    {
+        $usualKm = $this->usualWeeklyKm($snapshot);
+        if ($usualKm === null) {
+            return 'No usual week yet to compare it with. This one sets the line.';
+        }
+
+        return match ($this->volumeBand((float) $snapshot->distance_km, $usualKm)) {
+            'light' => "Well below your usual week. That's the number, not a verdict on it.",
+            'big' => $snapshot->form_status === TrainingFormStatus::Optimal
+                ? 'Well above your usual week, and your load balance is still steady.'
+                : 'Well above your usual week.',
+            default => $this->select(self::USUAL_WEEK_CLOSERS, $seed),
+        };
+    }
+
+    /** @var non-empty-list<string> */
+    private const array USUAL_WEEK_CLOSERS = [
+        'Right around your usual week.',
+        'About your usual week.',
+        'Close to your usual week, give or take.',
+        'In line with your usual week.',
+    ];
+
+    /** @var non-empty-list<string> */
+    private const array USUAL_MONTH_CLOSERS = [
+        'Right around your usual month.',
+        'About your usual month.',
+        'Close to your usual month, give or take.',
+        'In line with your usual month.',
+    ];
 
     /**
      * Whether the week closes on or after the day {@see TrainingLoad} starts
@@ -411,140 +535,6 @@ final readonly class RuleBasedNarrationFiller
             $ratio > self::BIG_VOLUME_RATIO => 'big',
             default => 'usual',
         };
-    }
-
-
-    private function cardFlavor(int $cardId): string
-    {
-        $card = RunCard::query()->with('activity.detail')->find($cardId);
-
-        return $card === null ? 'a quiet session, filed anyway.' : $this->cardFlavorFor($card);
-    }
-
-    /**
-     * Card flavor woven from the card's own context (rarity + special move +
-     * distance + first badge), seeded by card id so each card reads differently
-     * while staying deterministic. Mirrors the per-rarity pools of the real
-     * {@see \App\Services\AI\Narrators\CardFlavorNarrator}, minus the LLM.
-     */
-    public function cardFlavorFor(RunCard $card): string
-    {
-        $cardId = $card->id;
-        $move = $card->special_move;
-        $distance = $card->activity->detail?->distance;
-        $km = DistanceFormatter::kmString($distance !== null ? (float) $distance : null);
-
-        $pool = self::FLAVOR_POOLS[$card->rarity->value];
-        $templates = $km === null
-            ? array_values(array_filter($pool, fn (string $t): bool => ! str_contains($t, '{km}')))
-            : $pool;
-        if ($templates === []) {
-            $templates = $pool; // every pool keeps km-less variants; stay non-empty regardless
-        }
-
-        // Fold the badge set into the base pick (not just the appended clause) so
-        // two commons that differ only by badge don't also land on the identical
-        // base sentence. Badgeless cards fold a constant, so they still vary by id.
-        $flavorSeed = $cardId + crc32(implode(',', $card->badges ?? []));
-        $base = strtr($this->select($templates, $flavorSeed), ['{move}' => $move, '{km}' => (string) $km]);
-        $badgeClause = $this->badgeClause($card->badges, $cardId);
-
-        return $badgeClause === null ? $base : ucfirst($base).' '.$badgeClause;
-    }
-
-    /**
-     * Per-rarity flavor templates. `{move}` and `{km}` are filled from the card;
-     * km-less templates exist so a GPS-free run never renders an empty number.
-     *
-     * @var array<string, non-empty-list<string>>
-     */
-    private const array FLAVOR_POOLS = [
-        'common' => [
-            '"{move}" was routine start to finish. Not every card needs to be a story.',
-            'A flat {km} km. It goes on the pile with the rest.',
-            'No drama in "{move}". The rhythm just held.',
-            '"{move}", filed. Ordinary weeks are built out of runs like this.',
-            '{km} km, clean and unremarkable. Both of those are true.',
-            '"{move}" did exactly what it said it would.',
-            'a {km} km run with nothing in it that needs explaining.',
-            '"{move}" is the shape most of your weeks are made of.',
-            "{km} km that will blend into the rest of the month. That's fine.",
-            '"{move}" came and went without much to say about it.',
-            'A quiet {km} km. The pile it lands on is the point.',
-            '"{move}" is a base run, and the log needs plenty of those.',
-            '{km} km of nothing unusual. Most of the log looks like this.',
-            '"{move}" holds the line and doesn\'t try for more.',
-            'A {km} km run you\'ll have forgotten by next week. It still counts.',
-        ],
-        'uncommon' => [
-            '"{move}" had something in it the routine ones don\'t.',
-            'a {km} km run that reads a notch above your usual.',
-            'one stretch of "{move}" is the whole reason this card exists.',
-            '"{move}" didn\'t go the way your usual sessions go.',
-            "{km} km, and not the forgettable kind.",
-        ],
-        'rare' => [
-            '"{move}" doesn\'t turn up often. Worth knowing that.',
-            "a {km} km run you don't put together most weeks.",
-            'something in "{move}" separates it from the rest of the month.',
-            '"{move}" is the rare one, and the log agrees.',
-            '{km} km at a level you reach maybe once in a stretch.',
-        ],
-        'epic' => [
-            '"{move}" sat well above your usual gear.',
-            'a {km} km run that took real work, and it shows.',
-            '"{move}" is the kind of session that shifts what normal means for you.',
-            '"{move}" was you at the top of your current range.',
-            "{km} km that cost you something. That's why the card looks like this.",
-        ],
-        'legendary' => [
-            '"{move}" is one you\'ll still be referencing months from now.',
-            'a {km} km run that goes straight into your own history.',
-            '"{move}" is the outlier. Every other card sits under it.',
-            '"{move}" reset the ceiling.',
-            "{km} km. There's no ordinary version of this one.",
-        ],
-    ];
-
-    /**
-     * Short badge-driven coda, picked deterministically when the card carries a
-     * badge. Returns null when there's nothing notable to add.
-     *
-     * @param  array<int, string>|null  $badges
-     */
-    private function badgeClause(?array $badges, int $seed): ?string
-    {
-        if ($badges === null || $badges === []) {
-            return null;
-        }
-
-        $clauses = [
-            Badge::NegativeSplit->value => 'Second half came in faster than the first.',
-            Badge::HeatTamer->value => 'Run in the worst heat of the day.',
-            Badge::RainWarrior->value => 'Ran it in the rain.',
-            Badge::EarlyBird->value => 'Out the door before the city woke up.',
-            Badge::LongSlowDistance->value => "Long, slow, and you didn't rush it.",
-            Badge::HeldBack->value => 'Pace held back from the first km.',
-            Badge::NightOwl->value => 'Logged well after dark.',
-            Badge::Climber->value => 'Serious elevation on this one.',
-            Badge::FirstTimer->value => 'First of its kind in your log.',
-            Badge::Speedster->value => 'Sub-5 per km.',
-            Badge::LongHauler->value => 'Half marathon distance and up.',
-            Badge::Z2Master->value => 'Mostly Z2, which takes discipline to hold.',
-            Badge::ColdRunner->value => "Early enough that the air hadn't warmed up yet.",
-            Badge::AllOut->value => 'HR stayed high from start to finish.',
-            Badge::EasyMiles->value => 'Genuinely easy. HR never climbed.',
-            Badge::Headwind->value => 'Headwind the whole way.',
-        ];
-
-        // Highlight one of the card's badges, chosen by seed so multi-badge
-        // cards don't all lean on the same coda.
-        $known = array_values(array_filter($badges, fn (string $b): bool => isset($clauses[$b])));
-        if ($known === []) {
-            return null;
-        }
-
-        return $clauses[$known[abs($seed) % count($known)]];
     }
 
     /**
@@ -614,7 +604,7 @@ final readonly class RuleBasedNarrationFiller
             : match ($this->volumeBand($totalKm, $usualKm)) {
                 'light' => "Well below your usual month. That's the number, not a verdict on it.",
                 'big' => 'Well above your usual month. The volume is the headline.',
-                default => "Right around your usual month. That's the range where the work actually banks.",
+                default => $this->select(self::USUAL_MONTH_CLOSERS, $seed),
             };
 
         return $this->select([

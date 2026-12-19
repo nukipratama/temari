@@ -30,6 +30,10 @@ final class KmSplitBuilder
 
     private const float METRES_PER_KM = 1000;
 
+    private const float MIN_LAP_DISTANCE_M = 50;
+
+    private const float MIN_LAP_SECONDS = 15;
+
     /** IUGG mean Earth radius (m). */
     private const float EARTH_RADIUS_M = 6371008.8;
 
@@ -93,9 +97,13 @@ final class KmSplitBuilder
 
         return array_values(array_filter(
             $laps,
-            fn (array $lap): bool => Numeric::float($lap['distance'] ?? 0) > 0
-                && Numeric::float($lap['elapsed_time'] ?? 0) > 0,
+            fn (array $lap): bool => ! self::isTinyLap(Numeric::float($lap['distance'] ?? 0), Numeric::float($lap['elapsed_time'] ?? 0)),
         ));
+    }
+
+    public static function isTinyLap(float $distanceM, float $elapsedSec): bool
+    {
+        return $distanceM < self::MIN_LAP_DISTANCE_M || $elapsedSec < self::MIN_LAP_SECONDS;
     }
 
     /**

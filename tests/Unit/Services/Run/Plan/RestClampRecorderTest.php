@@ -189,7 +189,7 @@ it('records the eased distance at the week\'s own volume multiplier, the one the
         null,
         (float) $baseline['long_run_km'],
         $multiplier,
-        (float) $baseline['long_run_cap_km'],
+        $baseline['long_run_cap_km'],
         null,
         ReadinessCeiling::ModerateOk,
     )['core_km'] ?? null;

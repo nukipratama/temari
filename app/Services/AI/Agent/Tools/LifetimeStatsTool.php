@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  */
 final class LifetimeStatsTool extends UserTool
 {
+    private const int FAVORITE_TIME_WINDOW_DAYS = 90;
+
     public function __construct(
         User $user,
         Carbon $asOf,
@@ -34,7 +36,8 @@ final class LifetimeStatsTool extends UserTool
     public function description(): string
     {
         return "The user's whole running history: name, total runs and km, longest run, how many "
-            .'months they\'ve been running, PR count, weekly streak, their favorite time to run, '
+            .'months they\'ve been running, PR count, weekly streak, favorite_time (the part of the day they have run '
+            .'in most over the last '.self::FAVORITE_TIME_WINDOW_DAYS.' days, null with no run in that window), '
             ."whether Strava's connected, and the latest load_balance. Start here. If history_loading "
             .'is true, their history is still being imported and load_balance is withheld rather than '
             .'read off a partial past.';
@@ -68,8 +71,8 @@ final class LifetimeStatsTool extends UserTool
     }
 
     /**
-     * Which part of the day the runner runs in most often, or null when there
-     * are no timestamped runs to count.
+     * Which part of the day the runner has run in most over the window, or null
+     * when the window holds no timestamped run.
      */
     private function favoriteTimeBucket(): ?string
     {
@@ -77,6 +80,8 @@ final class LifetimeStatsTool extends UserTool
         $byHour = ActivityDetail::query()
             ->whereHas('activity', fn ($query) => $query->where('user_id', $this->user->id))
             ->whereNotNull('start_date_local')
+            ->where('start_date_local', '>=', $this->asOf->copy()->subDays(self::FAVORITE_TIME_WINDOW_DAYS)->startOfDay())
+            ->where('start_date_local', '<=', $this->asOf)
             ->selectRaw('HOUR(start_date_local) AS h, COUNT(*) AS c')
             ->groupBy('h')
             ->pluck('c', 'h');

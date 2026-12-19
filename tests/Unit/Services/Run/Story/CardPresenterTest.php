@@ -5,11 +5,8 @@ declare(strict_types=1);
 use App\Enums\Rarity;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
-use App\Models\AI\Analysis;
 use App\Models\RunCard;
 use App\Models\User;
-use App\Services\AI\AnalysisStatus;
-use App\Services\AI\AnalysisType;
 use App\Services\Run\Story\CardPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -53,32 +50,4 @@ it('whitelists the card columns, never internal ones', function (): void {
         'special_move' => $card->special_move,
         'badges' => $card->badges,
     ]);
-});
-
-it('shapes the card flavor analysis payload', function (): void {
-    $user = User::factory()->create();
-    $card = presenterCard($user, Rarity::Rare);
-    Analysis::factory()->done('Runmu ringan.')->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
-    ]);
-
-    expect(app(CardPresenter::class)->flavorAnalysis($card))
-        ->toMatchArray([
-            'content' => 'Runmu ringan.',
-            'status' => AnalysisStatus::Done->value,
-        ]);
-});
-
-it('returns a pending flavor payload when no analysis row exists', function (): void {
-    $user = User::factory()->create();
-    $card = presenterCard($user, Rarity::Rare);
-
-    expect(app(CardPresenter::class)->flavorAnalysis($card))
-        ->toMatchArray([
-            'content' => null,
-            'status' => AnalysisStatus::Pending->value,
-        ]);
 });

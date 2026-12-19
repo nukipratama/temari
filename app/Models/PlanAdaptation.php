@@ -38,9 +38,9 @@ use Override;
  * @property bool $increases_held
  * @property int|null $hard_cap_minutes
  * @property array{moved_to: string|null, distance_m: int}|null $deferred_time_trial
- * @property array{date: string, time_trial: bool, session_type: string}|null $restorable_quality
- * @property array{date: string, time_trial: bool, session_type: string}|null $dropped_quality
- * @property array{date: string, time_trial: bool, session_type: string}|null $next_week_drop
+ * @property array{date: string, time_trial: bool, baseline?: bool, session_type: string}|null $restorable_quality
+ * @property array{date: string, time_trial: bool, baseline?: bool, session_type: string}|null $dropped_quality
+ * @property array{date: string, time_trial: bool, baseline?: bool, session_type: string}|null $next_week_drop
  * @property PlanOverrideKind|null $override_kind
  * @property Carbon|null $override_date
  * @property Carbon|null $overridden_at

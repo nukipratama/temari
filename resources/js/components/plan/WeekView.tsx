@@ -3,10 +3,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import type {
     EditablePlanDay,
+    ForecastWeek,
     HardBudget,
     PlanDay,
     SeasonSummaryWeek,
 } from '@/lib/plan';
+import type { WeekSize } from '@/types/inertia';
 
 import DayDetail, {
     DayHeadline,
@@ -18,6 +20,7 @@ import NextWeekCard, {
     type NextWeekOutlook,
 } from '@/components/plan/NextWeekCard';
 import WeekChanges from '@/components/plan/WeekChanges';
+import WeekSizeLine from '@/components/plan/WeekSizeLine';
 import WeekStrip from '@/components/plan/WeekStrip';
 import FlagWrong from '@/components/temari/FlagWrong';
 import Chip from '@/components/ui/Chip';
@@ -31,6 +34,7 @@ import {
     complianceTally,
     computeAdherence,
     deltaDirection,
+    forecastKm,
     isRaceWeek,
     weekdayLabel,
 } from '@/lib/plan';
@@ -74,6 +78,39 @@ function WeekMarks({
     );
 }
 
+/** How far the days' own km may sit from the week's forecast before the gap is worth explaining. */
+const FORECAST_GAP_KM = 0.5;
+
+function WeekFigure({
+    week,
+    forecast,
+}: Readonly<{ week: SeasonSummaryWeek; forecast: ForecastWeek[] | null }>) {
+    if (week.type === 'lookahead') {
+        const km = forecastKm(week, forecast);
+
+        return km === null ? (
+            <span
+                aria-hidden
+                className="skeleton inline-block h-3 w-24 rounded-xs"
+            />
+        ) : (
+            `forecast ${formatKm(km * 1000, 1)} km`
+        );
+    }
+
+    const target = `${formatKm(week.planned_km * 1000, 1)} km target`;
+
+    return week.eased_from_km == null ? (
+        target
+    ) : (
+        <DeltaPair
+            from={formatKm(week.eased_from_km * 1000, 1)}
+            to={target}
+            direction={deltaDirection(week.eased_from_km, week.planned_km)}
+        />
+    );
+}
+
 /**
  * One week laid out open: its header, how it has gone so far, the week's
  * adaptation note in full, a strip of seven day tiles and, below it, the
@@ -83,6 +120,7 @@ function WeekMarks({
  */
 export default function WeekView({
     week,
+    forecast = null,
     weekNumber,
     days,
     today,
@@ -90,6 +128,7 @@ export default function WeekView({
     hardBudget = null,
     focus,
     nextWeek = null,
+    weekSize = null,
     focusDay = null,
     selectedDay = null,
     onBack,
@@ -98,6 +137,8 @@ export default function WeekView({
     onUnskip,
 }: Readonly<{
     week: SeasonSummaryWeek;
+    /** The weeks ahead as the plan will really ask for them; null while it loads. */
+    forecast?: ForecastWeek[] | null;
     weekNumber: number;
     days: EditablePlanDay[];
     today: string;
@@ -109,6 +150,8 @@ export default function WeekView({
     focus: { headline: string; detail: string } | null;
     /** What this week's hot easy days do to next week; the current week only. */
     nextWeek?: NextWeekOutlook | null;
+    /** Why this week is the size it is; the current week only. */
+    weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
     /** The day selected earlier in this tab session. */
@@ -143,6 +186,13 @@ export default function WeekView({
     };
     const tally = complianceTally(days);
     const adherence = computeAdherence(days);
+    const weekForecastKm =
+        week.type === 'lookahead' ? forecastKm(week, forecast) : null;
+    const daysKm = days.reduce((km, day) => km + day.distance_km, 0);
+    const daysMissForecast =
+        days.length > 0 &&
+        weekForecastKm !== null &&
+        Math.abs(weekForecastKm - daysKm) >= FORECAST_GAP_KM;
 
     return (
         <section aria-label={`week ${weekNumber}`}>
@@ -174,30 +224,20 @@ export default function WeekView({
                         />
                     </span>
                     <span className="mt-0.5 block text-label-micro text-text-3">
-                        {week.eased_from_km == null ? (
-                            `${formatKm(week.planned_km * 1000, 1)} km target · `
-                        ) : (
-                            <>
-                                <DeltaPair
-                                    from={formatKm(
-                                        week.eased_from_km * 1000,
-                                        1,
-                                    )}
-                                    to={`${formatKm(week.planned_km * 1000, 1)} km target`}
-                                    direction={deltaDirection(
-                                        week.eased_from_km,
-                                        week.planned_km,
-                                    )}
-                                />{' '}
-                                ·{' '}
-                            </>
-                        )}
+                        <WeekFigure week={week} forecast={forecast} /> ·{' '}
                         {week.sessions} sessions
                         {adherence != null && ` · ${adherence}%`}
                     </span>
                 </span>
             </div>
             <div className="mt-3 flex flex-col gap-3">
+                {weekSize && <WeekSizeLine weekSize={weekSize} />}
+                {daysMissForecast && (
+                    <p className="text-sm text-text-2">
+                        the days below are sized from where you are now. the
+                        forecast is where they should be by then.
+                    </p>
+                )}
                 {tally !== '' && (
                     <p className="text-xs text-text-2">
                         {tally}

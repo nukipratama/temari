@@ -6,6 +6,7 @@ use App\Services\Run\Plan\IntentOutcome;
 use App\Models\AI\Analysis;
 use App\Services\AI\SelfHealer;
 use App\Services\AI\StructuredChatCaller;
+use App\Exceptions\AI\RejectedOutputException;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -18,7 +19,6 @@ use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Services\AI\TrendReadFingerprint;
 use App\Services\Run\Plan\RacePresenter;
 use App\Services\Run\Plan\SupportedTimeHistory;
-use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
@@ -26,7 +26,6 @@ use App\Models\AI\AnalysisVersion;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\TemariPersona;
-use App\Services\AI\Agent\Tools\CardIdentityTool;
 use App\Services\AI\Agent\Tools\LifetimeStatsTool;
 use App\Services\AI\Agent\Tools\MonthRecordsTool;
 use App\Services\AI\Agent\Tools\MonthRunsTool;
@@ -37,16 +36,15 @@ use App\Services\AI\Narrators\ProfileVoiceNarrator;
 use App\Services\AI\Anchor\CitationValidator;
 use App\Services\AI\Anchor\DayAnchorResolver;
 use App\Services\AI\Narrators\BriefingMascotVoiceNarrator;
-use App\Services\AI\Narrators\CardFlavorNarrator;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\AI\Narrators\NarratorContinuity;
 use App\Services\AI\Narrators\PlanVerdictRule;
 use App\Enums\IntentVerdict;
+use App\Enums\PaceBand;
 use App\Services\AI\Narrators\OutcomeLabels;
 use App\Services\AI\Narrators\QuotedFigures;
 use App\Services\AI\Narrators\MonthlyRecapNarrator;
 use App\Enums\SessionType;
-use App\Services\AI\Narrators\PlanClampVoiceNarrator;
 use App\Services\Run\Metrics\ReadinessCeiling;
 use App\Services\AI\Narrators\PostRunSpeechNarrator;
 use App\Services\AI\Anchor\RunAnchorResolver;
@@ -67,10 +65,13 @@ use App\Services\Run\ProgressionSeriesBuilder;
 use App\Services\Run\Story\Contracts\VerdictNarrator;
 use App\Services\Run\Story\Vibe;
 use App\Support\Numeric;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use OpenAI\Resources\Responses;
 use OpenAI\Testing\ClientFake;
 
@@ -116,14 +117,16 @@ function postRunNarrator(StructuredChatCaller $caller): PostRunSpeechNarrator
     return new PostRunSpeechNarrator($caller, app(TrainingBaseline::class), app(VdotEstimator::class), app(TrainingPaceCalculator::class), new TrainingLoad(), new ResolveRunBaselineAction(), app(RelativeEffort::class), new RunAnchorResolver());
 }
 
+const POST_RUN_CAPTION_TAIL = ' The pace stayed easy from start to finish. Nothing else stood out on the way round.';
+
 /**
  * The merged post-run answer the model returns, reading first.
  *
  * @param  list<array<string, mixed>>  $claims
  */
-function speechAnswer(string $title = 'a quiet one', string $body = 'A quiet morning out.', array $claims = [], string $reading = 'conditions'): string
+function speechAnswer(string $title = 'a quiet one', string $body = 'A quiet morning out.', array $claims = [], string $reading = 'conditions', string $caption = 'The run was a quiet 5 km this morning.'.POST_RUN_CAPTION_TAIL): string
 {
-    return json_encode(['reading' => $reading, 'title' => $title, 'body' => $body, 'claims' => $claims], JSON_THROW_ON_ERROR);
+    return json_encode(['reading' => $reading, 'title' => $title, 'body' => $body, 'caption' => $caption, 'claims' => $claims], JSON_THROW_ON_ERROR);
 }
 
 function briefingAnswer(string $title = 'a hook for today', string $body = 'A quiet day.', string $sessionType = 'rest', string $reading = 'plan_reason'): string
@@ -135,11 +138,6 @@ function briefingAnswer(string $title = 'a hook for today', string $body = 'A qu
 function storedClaims(string $stored): array
 {
     return nonNull(nonNull(NarrationContent::fromStored($stored))->claims);
-}
-
-function cardFlavorNarrator(StructuredChatCaller $caller): CardFlavorNarrator
-{
-    return new CardFlavorNarrator($caller, app(RelativeEffort::class), app(TrainingBaseline::class), app(VdotEstimator::class), app(TrainingPaceCalculator::class));
 }
 
 function profileVoiceJson(string $paragraph): string
@@ -168,7 +166,7 @@ function postRunFixture(): array
     return ['activity' => $activity, 'detail' => $detail];
 }
 
-it('PostRunSpeechNarrator stores the lowercased title, the body and the claims that resolve', function (): void {
+it('PostRunSpeechNarrator stores the lowercased title, the body, the caption as written and the claims that resolve', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     $d->update(['stream_summary' => [
         'per_km' => [['km' => 1, 'pace' => '6:00'], ['km' => 2, 'pace' => '5:50'], ['km' => 3, 'pace' => '5:45']],
@@ -179,17 +177,17 @@ it('PostRunSpeechNarrator stores the lowercased title, the body and the claims t
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
         ['anchor' => 'split:99', 'text' => 'A km this run never ran.', 'value' => null, 'delta' => null],
-    ], 'pacing'));
+    ], 'pacing', '5 km went by this morning. Every km came in quicker than the one before. The last one was the quickest of the three.'));
 
     $stored = postRunNarrator($caller)->generate($a, $d->refresh(), 'blazing');
 
     expect(NarrationContent::fromStored($stored))->toEqual(new NarrationContent('quicker every km', "First paragraph.\n\nSecond paragraph.", [
         ['anchor' => 'split:2', 'text' => 'Km 2 was the fastest.', 'value' => '5:50/km', 'delta' => null],
         ['anchor' => 'metric:decoupling', 'text' => 'Decoupling ran high.', 'value' => '+12%', 'delta' => null],
-    ]));
+    ], '5 km went by this morning. Every km came in quicker than the one before. The last one was the quickest of the three.'));
 });
 
-it('PostRunSpeechNarrator asks for reading, title, body and claims, the reading picked from its seven angles, with no step override', function (): void {
+it('PostRunSpeechNarrator asks for reading, title, body, caption and claims, the reading picked from its seven angles, with no step override', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
     [$caller, $client] = capturingCaller(speechAnswer());
 
@@ -198,7 +196,8 @@ it('PostRunSpeechNarrator asks for reading, title, body and claims, the reading 
     $client->assertSent(Responses::class, function (string $method, array $params): bool {
         $schema = data_get($params, 'text.format.schema');
 
-        return data_get($schema, 'required') === ['reading', 'title', 'body', 'claims']
+        return data_get($schema, 'required') === ['reading', 'title', 'body', 'caption', 'claims']
+            && data_get($schema, 'properties.caption.type') === 'string'
             && data_get($schema, 'properties.reading.enum') === ['pacing', 'heart_rate', 'effort_vs_usual', 'plan', 'record', 'conditions', 'week_arc']
             && data_get($schema, 'properties.claims.items.required') === ['anchor', 'text', 'value', 'delta']
             && data_get($params, 'max_output_tokens') === 3500;
@@ -238,6 +237,48 @@ it('PostRunSpeechNarrator prompt asks for a headline and a 150-220 word story in
         ->and($prompt)->not->toContain('2-4 sentences');
 });
 
+it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice of 3-4 full sentences and 80 words about the whole run, leading with what went well, with its own number ceiling', function (): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
+
+    expect($prompt)
+        ->toContain('Output five fields, in this order')
+        ->toContain('caption (the paragraph the athlete shares the run with)')
+        ->toContain('in your own voice as temari, describing the whole run')
+        ->toContain('It never names the athlete with a pronoun: no "I", "my" or "me", no "you" or "your", and no "they" or "their"')
+        ->toContain('always in normal sentence case')
+        ->toContain('One paragraph of 3-4 full sentences and at most 80 words, in English')
+        ->toContain('Every sentence has its own subject and verb')
+        ->toContain('are fragments, not sentences')
+        ->toContain("covers the session's shape and, on a session of reps, their pace; then whichever of the distance, the time and the average pace tells the story.")
+        ->toContain('It never mentions the heart rate, in numbers or in words')
+        ->toContain("quotes the reps' pace from the rep laps")
+        ->toContain('Its first sentence names the shape')
+        ->toContain('When get_laps gives a rep_count, the caption names that count')
+        ->toContain('Lead with what went well')
+        ->toContain('stated as a fact')
+        ->toContain('never as a verdict')
+        ->toContain('At most 6 numbers: the shape and the rep pace always get theirs')
+        ->toContain('no badge, rarity or special-move names')
+        ->toContain('The caption has its own ceiling of 6 numbers')
+        ->toContain('the first sentence leads with it')
+        ->toContain('is a watch screen, not a caption')
+        ->toContain('No metric jargon (VO2max, TSS, TRIMP, decoupling')
+        ->toContain('zone names like "zone 4" or Z2')
+        ->toContain('Good captions, the shape and not sentences to reuse')
+        ->and($prompt)->not->toContain('A card short of room prints only')
+        ->and($prompt)->not->toContain('so the caption never opens')
+        ->and($prompt)->not->toContain('Up to 3 sentences and at most 50 words')
+        ->and($prompt)->not->toContain('ceiling of 2 numbers')
+        ->and($prompt)->not->toContain('Average HR 156')
+        ->and($prompt)->not->toContain('The heart rate climbed through the set')
+        ->and($prompt)->not->toContain('Output four fields')
+        ->and($prompt)->not->toContain('first person')
+        ->and($prompt)->not->toContain('stayed in Z2')
+        ->and($prompt)->not->toContain('- "12 km easy')
+        ->and($prompt)->not->toContain('- "8 km at an easy pace')
+        ->and($prompt)->not->toContain('then the distance, the time and the average pace');
+});
+
 it('PostRunSpeechNarrator prompt drops the four-blocks lens and the bans it carried', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(PostRunSpeechNarrator::class));
 
@@ -259,7 +300,7 @@ it('PostRunSpeechNarrator ranks the run-scoped reads above the shared week pair'
 
 it('PostRunSpeechNarrator throws on a missing key', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
-    $caller = fakeCaller(json_encode(['reading' => 'pacing', 'title' => 'x', 'body' => 'y'], JSON_THROW_ON_ERROR));
+    $caller = fakeCaller(json_encode(['reading' => 'pacing', 'title' => 'x', 'body' => 'y', 'claims' => []], JSON_THROW_ON_ERROR));
 
     postRunNarrator($caller)->generate($a, $d, 'blazing');
 })->throws(UnavailableException::class);
@@ -293,6 +334,80 @@ it('PostRunSpeechNarrator hands over no verdict for a day not judged yet', funct
     PlannedSession::factory()->for($a->user)->create(['date' => Carbon::today()->toDateString(), 'intent_verdict' => null]);
 
     expect(postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy'))->not->toHaveKey('day_verdict');
+});
+
+it('PostRunSpeechNarrator hands a race-day run the day\'s pacing plan from its race goal', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create([
+        'date' => Carbon::today()->toDateString(),
+        'session_type' => SessionType::Race,
+        'race_distance_m' => 10_000,
+    ]);
+    RaceGoal::factory()->for($a->user)->create([
+        'race_date' => Carbon::today()->toDateString(),
+        'distance_m' => 10_000,
+        'goal_time_sec' => 3_660,
+        'pacing_position' => 3,
+    ]);
+
+    $plan = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy')['pacing_plan'];
+
+    expect(data_get($plan, 'strategy'))->toBe('positive split')
+        ->and(data_get($plan, 'spread_pct'))->toBe(1.5)
+        ->and(data_get($plan, 'first_km_pace'))->toBe('6:01')
+        ->and(arrayOf(data_get($plan, 'km_paces')))->toHaveCount(10);
+});
+
+it('PostRunSpeechNarrator hands a trial-day run the pacing plan its row set', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create([
+        'date' => Carbon::today()->toDateString(),
+        'session_type' => SessionType::Interval,
+        'prescribed_hard_minutes' => 25,
+        'prescribed_pace_band' => PaceBand::Interval,
+        'prescribed_pace_sec_per_km' => 300,
+        'prescription_race_context' => ['kind' => 'time_trial', 'distance_m' => 5_000, 'aim_time_sec' => 1_500, 'retry' => 0],
+        'pacing_position' => 3,
+    ]);
+
+    $plan = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy')['pacing_plan'];
+
+    expect(data_get($plan, 'strategy'))->toBe('positive split')
+        ->and(data_get($plan, 'spread_pct'))->toBe(1.5)
+        ->and(arrayOf(data_get($plan, 'km_paces')))->toHaveCount(5);
+});
+
+it('PostRunSpeechNarrator hands an ordinary run no pacing plan and looks up no race goal for it', function (?SessionType $type): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    if ($type instanceof SessionType) {
+        PlannedSession::factory()->for($a->user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => $type]);
+    }
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals`') ? 1 : 0;
+    });
+
+    expect(postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy'))->not->toHaveKey('pacing_plan')
+        ->and($raceGoalQueries)->toBe(0);
+})->with([
+    'a planned easy day' => [SessionType::Easy],
+    'no plan that day' => [null],
+]);
+
+it('PostRunSpeechNarrator looks up the race goal once for a race-day run', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    PlannedSession::factory()->for($a->user)->create(['date' => Carbon::today()->toDateString(), 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    RaceGoal::factory()->for($a->user)->create(['race_date' => Carbon::today()->toDateString()]);
+
+    $raceGoalQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceGoalQueries): void {
+        $raceGoalQueries += str_contains($query->sql, 'from `race_goals`') ? 1 : 0;
+    });
+
+    postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy');
+
+    expect($raceGoalQueries)->toBe(1);
 });
 
 it('PostRunSpeechNarrator drops a Z3-or-heavier claim on an easy day judged a hit', function (string $verdict, array $evidence, string $anchor, bool $kept): void {
@@ -353,6 +468,17 @@ it('PostRunSpeechNarrator keeps a claim anchored to a reading the run has', func
     'a split the run has' => [['per_km' => [['km' => 1, 'pace' => '6:00'], ['km' => 2, 'pace' => '5:50']]], 'split:2'],
     'a zone with a real HR breakdown' => [['time_in_zone_pct' => ['Z2' => 70, 'Z3' => 30]], 'zone:z2'],
 ]);
+
+it('PostRunSpeechNarrator never headlines a claim with a bare true or false', function (string $value): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $d->update(['stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:00'], ['km' => 2, 'pace' => '5:50'], ['km' => 3, 'pace' => '5:45']], 'negative_split' => true]]);
+    $caller = fakeCaller(speechAnswer(claims: [
+        ['anchor' => 'metric:negative_split', 'text' => 'The second half came back faster.', 'value' => $value, 'delta' => $value],
+    ]));
+
+    expect(storedClaims(postRunNarrator($caller)->generate($a, $d->refresh(), 'easy')))
+        ->toBe([['anchor' => 'metric:negative_split', 'text' => 'The second half came back faster.', 'value' => null, 'delta' => null]]);
+})->with(['true', 'False', ' false ']);
 
 it('PostRunSpeechNarrator drops a claim whose anchor the run has no reading for', function (string $anchor, string $text): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
@@ -421,13 +547,19 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
     'rain is hedged when forecast' => ['weather_rain_source', 'hedge ("forecast called for light rain")'],
     'grey zone skips a day judged easy' => ['GREY ZONE', 'Skip it too if day_verdict in your context says the day stayed at the easy effort it asked for'],
     'the effort label never judges the ask' => ["belongs to the day's verdict from get_planned_sessions", 'intensity_label'],
-    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both: the verdict reads the watch, the score is how it felt'],
+    'the effort score disagreeing with the verdict says both' => ['HOW IT FELT', 'say both in plain words: what the watch measured and how it felt'],
     'the PR gate' => ['NEVER mention "PR" or "personal record" unless', 'get_personal_records AND the list actually has something in it'],
     'the coast is named once and only when unexplained' => ['COASTING', 'And never twice.'],
     'the baseline is not a past run' => ['PAST YOU', 'The 28-day average from get_recent_baseline is not a past run'],
     'no grades and no next session' => ['never as a grade or a score out of anything', 'NEVER prescribe the next session'],
     'plain, natural phrasing with run terms kept' => ['LANGUAGE:', 'plain and conversational, not clinical'],
 ]);
+
+it('PostRunSpeechNarrator prompt reads the km splits against a pacing plan inside the plan block, never as a grade', function (): void {
+    $planBlock = Str::of(narratorPrompt(PostRunSpeechNarrator::class))->squish()->after('THE PLAN:')->before('{plan_verdict}')->toString();
+
+    expect($planBlock)->toContain('When pacing_plan is in your context, its km_paces are the targets the athlete set for each km: read get_km_splits against them and say plainly whether the run kept the plan\'s shape, never as a grade and never as faster or slower than planned, which is day_verdict\'s call.');
+});
 
 it('PostRunSpeechNarrator sends a prompt with no em-dash and the decoupling band it reads filled in', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
@@ -575,6 +707,12 @@ it('BriefingMascotVoiceNarrator prompt forbids comparing today or the last run t
         ->and($prompt)->not->toContain('get_latest_past_you');
 });
 
+it('BriefingMascotVoiceNarrator prompt names a race or time-trial day\'s pacing plan by its first and last km, inside the plan block', function (): void {
+    $planBlock = Str::of(narratorConstant(BriefingMascotVoiceNarrator::class, 'SYSTEM_PROMPT'))->squish()->after('THE PLAN:')->before('COMMIT FIRST')->toString();
+
+    expect($planBlock)->toContain('On a race or time-trial day, pacing_plan is the split strategy the athlete chose: name it in plain words with its first and last km targets, and never list every km.');
+});
+
 it('BriefingMascotVoiceNarrator prompt tells the model to fetch its own numbers and not invent the rest', function (): void {
     $prompt = narratorPrompt(BriefingMascotVoiceNarrator::class);
 
@@ -618,6 +756,18 @@ it('BriefingMascotVoiceNarrator prompts ask for a headline and a 120-180 word st
         ->and($prompt)->not->toContain('Max 150 words')
         ->and($prompt)->not->toContain('mascot_voice');
 })->with(['pre-run' => ['SYSTEM_PROMPT'], 'post-run' => ['POST_RUN_SYSTEM_PROMPT']]);
+
+it('BriefingMascotVoiceNarrator prompts put the day\'s verdict or advice in the first sentence of the body', function (string $constant, string $opening): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorConstant(BriefingMascotVoiceNarrator::class, $constant));
+
+    expect($prompt)
+        ->toContain($opening)
+        ->toContain('so a reader who stops there has the answer')
+        ->toContain('it adds to the title rather than repeating it, and the reasons follow it');
+})->with([
+    'pre-run' => ['SYSTEM_PROMPT', 'The first sentence of the body states the day\'s verdict or advice in plain words'],
+    'post-run' => ['POST_RUN_SYSTEM_PROMPT', 'The first sentence of the body states the verdict on the run or the advice for the rest of today in plain words'],
+]);
 
 it('BriefingMascotVoiceNarrator prompt asks for a title with a hook for today, never the bare session label', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(BriefingMascotVoiceNarrator::class));
@@ -747,6 +897,54 @@ it('WeekTotalsTool reads the previous week deltas when a prior snapshot exists',
         ->and($context['prev_pace_sec_per_km'])->not->toBeNull()
         ->and($context['pace_formatted'])->toBe(PaceFormatter::format(Numeric::float($context['pace_sec_per_km'])))
         ->and($context['prev_pace_formatted'])->toBe(PaceFormatter::format(Numeric::float($context['prev_pace_sec_per_km'])));
+});
+
+it('WeekTotalsTool leaves a run under a kilometre or five minutes out of both weeks pace and keeps it in the totals', function (): void {
+    $user = User::factory()->create();
+    $weeks = [
+        ['2026-05-10', '2026-05-05', 10.2, 3600, [[10000.0, 3000], [200.0, 600]]],
+        ['2026-05-17', '2026-05-12', 20.2, 7500, [[10000.0, 3000], [10000.0, 3000], [200.0, 1500]]],
+    ];
+    foreach ($weeks as [$weekEnding, $firstDay, $distanceKm, $elapsed, $runs]) {
+        $snapshot = WeeklySnapshot::factory()->for($user)->create([
+            'week_ending' => $weekEnding, 'distance_km' => $distanceKm, 'runs' => count($runs), 'elapsed_time_sec' => $elapsed,
+        ]);
+        foreach ($runs as $i => [$meters, $seconds]) {
+            ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+                'start_date_local' => Carbon::parse($firstDay)->addDays($i)->setTime(7, 0),
+                'distance' => $meters, 'moving_time' => $seconds, 'elapsed_time' => $seconds,
+            ]);
+        }
+    }
+
+    $context = new WeekTotalsTool($snapshot)->handle([]);
+
+    expect($context)->toMatchArray([
+        'runs' => 3,
+        'distance_km' => 20.2,
+        'pace_sec_per_km' => 300.0,
+        'pace_formatted' => '5:00',
+        'prev_runs' => 2,
+        'prev_distance_km' => 10.2,
+        'prev_pace_sec_per_km' => 300.0,
+        'prev_pace_formatted' => '5:00',
+    ]);
+});
+
+it('WeekTotalsTool reads no pace for a week whose only run is under a kilometre', function (): void {
+    $user = User::factory()->create();
+    $snapshot = WeeklySnapshot::factory()->for($user)->create([
+        'week_ending' => '2026-05-17', 'distance_km' => 0.2, 'runs' => 1, 'elapsed_time_sec' => 1500,
+    ]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => Carbon::parse('2026-05-12 07:00'), 'distance' => 200.0, 'moving_time' => 1500, 'elapsed_time' => 1500,
+    ]);
+
+    $context = new WeekTotalsTool($snapshot)->handle([]);
+
+    expect($context['runs'])->toBe(1)
+        ->and($context['pace_sec_per_km'])->toBeNull()
+        ->and($context['pace_formatted'])->toBeNull();
 });
 
 it('WeeklyRecapNarrator leaves previous-week deltas null on the first week', function (): void {
@@ -1054,76 +1252,6 @@ it('TrendReadNarrator ignores a retired 7d trend read and reads its versions in 
     });
 });
 
-/**
- * @param  array<string, mixed>  $context
- */
-function assertOneStepWithContext(ClientFake $client, array $context): void
-{
-    $client->assertSent(Responses::class, 1);
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $method === 'create'
-        && $params['input'][1]['content'] === json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
-        && ! array_key_exists('tools', $params));
-}
-
-it('PlanClampVoiceNarrator hands the eased session and its reasons in the user message and answers in one step with no tools', function (): void {
-    [$caller, $client] = capturingCaller(json_encode(['voice' => 'you ran long yesterday, so today is an easy day.'], JSON_THROW_ON_ERROR));
-
-    $voice = new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-
-    expect($voice)->toBe('you ran long yesterday, so today is an easy day.');
-    assertOneStepWithContext($client, [
-        'planned' => 'interval',
-        'stepped_down_to' => 'easy',
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        ...NarratorContinuity::fields([]),
-    ]);
-});
-
-it('PlanClampVoiceNarrator lowercases an ordinary first word and keeps an acronym', function (string $voice, string $expected): void {
-    $caller = fakeCaller(json_encode(['voice' => $voice], JSON_THROW_ON_ERROR));
-    $context = [
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ];
-
-    expect(new PlanClampVoiceNarrator($caller)->generate($context, 7, Carbon::parse('2026-11-09')))->toBe($expected);
-})->with([
-    'an ordinary word' => ['You ran long yesterday, so today is an easy day.', 'you ran long yesterday, so today is an easy day.'],
-    'an acronym' => ['HR was high yesterday, so today is an easy day.', 'HR was high yesterday, so today is an easy day.'],
-    'two sentences' => ['Load has been stacking up. Today gives it somewhere to go.', 'Load has been stacking up. Today gives it somewhere to go.'],
-]);
-
-it('PlanClampVoiceNarrator throws on missing voice key', function (): void {
-    $caller = fakeCaller(json_encode(['other' => 'x'], JSON_THROW_ON_ERROR));
-
-    new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => [],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-})->throws(UnavailableException::class);
-
-it('PlanClampVoiceNarrator names the eased session as the one being run today', function (string $narrator): void {
-    $prompt = narratorPrompt($narrator);
-
-    expect($prompt)->toContain('stepped_down_to is the session the athlete is running today')
-        ->and($prompt)->not->toContain('SAY WHY, NOT WHAT');
-})->with([PlanClampVoiceNarrator::class => [PlanClampVoiceNarrator::class]]);
-
 it('OutcomeLabels catches a verdict label, and passes a described outcome', function (string $text, bool $label, string $labels): void {
     assert(is_a($labels, OutcomeLabels::class, true));
 
@@ -1140,7 +1268,181 @@ it('OutcomeLabels catches a verdict label, and passes a described outcome', func
     'a described hit' => ['8 easy km at 7:22/km, kept properly easy the whole way.', false],
     'hit as a verb' => ['you hit the tempo block right on 5:00/km.', false],
     'a described too-hard day' => ['10 against an easy 7, harder than the day asked for.', false],
+    'the verdict as a noun' => ['the verdict nailed it, 6:20/km on an easy day.', true],
+    'the intent read as a noun' => ['the intent read says the block held.', true],
+    'a mood name beside running words' => ['an easy 8 km, you felt gassed by the end and the hills were chill.', false],
 ])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('OutcomeLabels flags a mood name used as a label only when asked to', function (string $text, bool $label, string $labels): void {
+    assert(is_a($labels, OutcomeLabels::class, true));
+
+    expect($labels::moodLabelIn($text))->toBe($label)
+        ->and($labels::complaint($text, 'voice', moodNames: true) === null)->toBe(! $label)
+        ->and($labels::complaint($text, 'voice') === null)->toBeTrue();
+})->with([
+    'a called mood' => ['you called it overloaded and then ran 12 km.', true],
+    'a labelled mood' => ['the week was tagged as wobbly.', true],
+    'a mood field' => ['mood: gassed after the long run.', true],
+    'a mood suffix' => ['the whole month sat in a chill mood.', true],
+    'an easy run' => ['three easy runs and one long run at 8:10/km.', false],
+    'a felt state' => ['you were gassed by km 9 and it was a blazing 5k.', false],
+    'overloaded as a plain word' => ['a week with the long run piled on top was a lot to carry.', false],
+    'an easy day the plan marked' => ['Thursday was marked easy on the plan, and you ran it at 5:10.', false],
+    'an easy day the plan called' => ['the plan called it easy and the watch agreed.', false],
+    'a mood tagged after an intensity' => ['Thursday was 10 km at 5:48/km with HR 164, tagged hard and overloaded.', true],
+    'a mood marked straight on' => ['Sunday got marked chill and nothing more.', true],
+    'a mood logged on the run' => ['Saturday logged the run as gassed.', true],
+    'a mood after punctuation' => ['the plan marked the day, and you were gassed by km 9.', false],
+    'a tagged-along run' => ['you tagged along with the group and were gassed by the end.', false],
+    'a logged run with a mood word as its adjective' => ['You logged a blazing 5k on Tuesday and a chill shakeout on Sunday.', false],
+    'a week that marked the end of a block' => ['This week marked the blazing end of a strong block.', false],
+    'a mood word as a verb after a logged run' => ['You logged that run and overloaded the back half of the week.', false],
+])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('OutcomeLabels flags a plan sentence repeated word for word, and passes a paraphrase', function (string $text, bool $copied, string $labels): void {
+    assert(is_a($labels, OutcomeLabels::class, true));
+
+    expect($labels::copiedIntentIn($text))->toBe($copied)
+        ->and($labels::complaint($text, 'the body') === null)->toBe(! $copied);
+})->with([
+    'the easy hit sentence' => ['8 km at 7:22/km, and '.IntentOutcome::EASY_HIT.'.', true],
+    'the easy hit sentence in other casing' => [ucfirst(IntentOutcome::EASY_HIT).'. Nothing more to it.', true],
+    'a too-hard sentence' => ['It ran harder than the easy effort the day asked for, plainly.', true],
+    'a block sentence' => ['The hard block got done at the effort it asked for.', true],
+    'a sentence with curly apostrophes' => ['this run’s data can’t tell how the effort went.', true],
+    'a paraphrase of the easy hit' => ['8 km at 7:22/km, kept as gentle as the plan wanted.', false],
+    'five shared words only' => ['you stayed at the easy effort', false],
+    'seven shared words only' => ['so you stayed at the easy effort the day', false],
+    'eight shared words' => ['so it stayed at the easy effort the day was fine', true],
+    'ordinary coaching on the heart-rate cap' => ['you went over the heart-rate cap on the last climb.', false],
+    'ordinary running words' => ['Four easy runs and a long one on Sunday, the same shape as last week.', false],
+])->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('hands no narrator OutcomeLabels checks a plan sentence it would then reject as copied', function (string $class, string $constant): void {
+    expect(OutcomeLabels::copiedIntentIn(narratorConstant($class, $constant)))->toBeFalse();
+})->with([
+    'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
+    'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
+    'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'monthly recap' => [MonthlyRecapNarrator::class, 'SYSTEM_PROMPT'],
+    'the day\'s verdict rule' => [PlanVerdictRule::class, 'RULE'],
+]);
+
+it('OutcomeLabels words its re-ask by what leaked', function (): void {
+    expect(OutcomeLabels::complaint('the verdict nailed it', 'the body'))->toContain('names the outcome with a label')
+        ->and(OutcomeLabels::complaint('you called it overloaded', 'the body', moodNames: true))->toContain('mood name')
+        ->and(OutcomeLabels::complaint(IntentOutcome::EASY_HIT, 'the body'))->toContain('in your own words');
+})->with([OutcomeLabels::class => [OutcomeLabels::class]]);
+
+it('WeeklyRecapNarrator re-asks a recap that names a verdict, an intent read or a mood label', function (string $body): void {
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => $body], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'Four planned, four run.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = weeklyRecapNarrator(fakeStructuredCaller($client))->generate($snap);
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('Four planned, four run.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+})->with([
+    'the verdict' => ['The verdict nailed it.'],
+    'the intent read' => ['The intent read says the Thursday tempo held.'],
+    'a mood label' => ['You called it overloaded by Friday.'],
+    'a copied plan sentence' => ['Sunday: '.IntentOutcome::EASY_HIT.'.'],
+]);
+
+it('WeeklyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = weeklyRecapNarrator(fakeStructuredCaller($client))->generate($snap);
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'weekly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('MonthlyRecapNarrator keeps the re-asked recap and logs it when that still names a verdict', function (): void {
+    $log = Log::spy();
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict nailed it.'], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'The verdict was kind.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = monthlyRecapNarrator(fakeStructuredCaller($client))->generate(User::factory()->create(), '2026-05');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('The verdict was kind.');
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'monthly_recap' && is_string($context['complaint'])))->once();
+});
+
+it('the recap prompts ask what each run did against the day, never for its verdict', function (string $narrator): void {
+    expect(narratorPrompt($narrator))->not->toContain('verdict')
+        ->and(preg_replace('/\s+/', ' ', narratorPrompt($narrator)))->toContain('what each one did against what the day asked for, in plain words');
+})->with([WeeklyRecapNarrator::class, MonthlyRecapNarrator::class]);
+
+it('WeeklyRecapNarrator accepts a recap in plain words without a second call', function (): void {
+    $snap = WeeklySnapshot::factory()->for(User::factory()->create())->create(['week_ending' => '2026-05-17']);
+    [$caller, $client] = capturingCaller(json_encode(['reading' => 'plan', 'title' => 'the tempo held.', 'body' => 'Four easy runs, one long one.'], JSON_THROW_ON_ERROR));
+
+    weeklyRecapNarrator($caller)->generate($snap);
+
+    $client->assertSent(Responses::class, 1);
+});
+
+it('MonthlyRecapNarrator re-asks a recap that names a verdict, an intent read or a mood label', function (string $body): void {
+    $client = new ClientFake([
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => $body], JSON_THROW_ON_ERROR)),
+        fakeLlmResponse(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'Three long runs in four weeks.'], JSON_THROW_ON_ERROR)),
+    ]);
+
+    $stored = monthlyRecapNarrator(fakeStructuredCaller($client))->generate(User::factory()->create(), '2026-05');
+
+    expect(nonNull(NarrationContent::fromStored($stored))->body)->toBe('Three long runs in four weeks.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title or body'));
+})->with([
+    'the verdict' => ['The verdict nailed it.'],
+    'the intent read' => ['The intent read says the block held.'],
+    'a mood label' => ['You called it overloaded by Friday.'],
+    'a copied plan sentence' => ['Sunday: '.IntentOutcome::EASY_HIT.'.'],
+]);
+
+it('MonthlyRecapNarrator accepts a recap in plain words without a second call', function (): void {
+    [$caller, $client] = capturingCaller(json_encode(['reading' => 'load', 'title' => 'a heavy month.', 'body' => 'Three easy runs a week, one long one.'], JSON_THROW_ON_ERROR));
+
+    monthlyRecapNarrator($caller)->generate(User::factory()->create(), '2026-05');
+
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator re-asks a story that repeats the day\'s verdict sentence or names a label', function (string $body): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('a quiet one', $body)),
+        fakeLlmResponse(speechAnswer('a quiet one', 'Nothing more to it.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->body)
+        ->toBe('Nothing more to it.');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body or caption'));
+})->with([
+    'a copied sentence' => ['A calm morning, and '.IntentOutcome::EASY_HIT.'.'],
+    'a label' => ['The day came to intent hit.'],
+]);
+
+it('ProfileVoiceNarrator offers no connector wording to copy and still names the moods', function (): void {
+    $prompt = preg_replace('/\s+/', ' ', narratorPrompt(ProfileVoiceNarrator::class));
+
+    expect($prompt)->not->toContain('Example connectors')
+        ->and($prompt)->not->toContain('the numbers back it up')
+        ->and($prompt)->not->toContain('and that shows up in')
+        ->and($prompt)->not->toContain('on fire')
+        ->and($prompt)->toContain('A connector is the short clause')
+        ->and($prompt)->toContain('Threadwork mood vocabulary: %s.');
+});
 
 function sentSystemPromptCarriesPlanVerdictRule(ClientFake $client): void
 {
@@ -1156,10 +1458,215 @@ it('PostRunSpeechNarrator re-asks a story whose title or body quotes a distance 
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->title)
         ->toBe('5 km on a quiet morning');
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title and body: it quotes 0.9, which no tool returned'));
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes 0.9, which no tool returned'));
 })->with([
     'in the title' => ['0.9 km more than last time', 'A quiet morning.'],
     'in the body' => ['a quiet morning', '5 km, and 0.9 km more than last time.'],
+]);
+
+it('PostRunSpeechNarrator re-asks a story whose caption quotes a number no tool returned', function (string $caption): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer()),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('The run was a quiet 5 km this morning.'.POST_RUN_CAPTION_TAIL);
+    $client->assertSent(Responses::class, 2);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes '));
+})->with([
+    'a distance' => ['I ran 7.3 km this morning.'],
+    'a pace' => ['5 km at 4:12/km this morning.'],
+]);
+
+it('PostRunSpeechNarrator re-asks a caption with one sentence that breaks a rule', function (string $sentence, string $complaint): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $sentence.POST_RUN_CAPTION_TAIL)),
+        fakeLlmResponse(speechAnswer()),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('The run was a quiet 5 km this morning.'.POST_RUN_CAPTION_TAIL);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the caption: '.$complaint));
+})->with([
+    'you' => ['The run was a quiet 5 km, the kind you need.', 'it refers to the athlete as "you"'],
+    'your' => ['Your quiet 5 km went by this morning.', 'it refers to the athlete as "Your"'],
+    'I' => ['I ran a quiet 5 km this morning.', 'it refers to the athlete as "I"'],
+    'I in a contraction' => ['The run was a quiet 5 km, the one I’d planned.', 'it refers to the athlete as "I"'],
+    'my' => ['The run was a quiet 5 km, my easiest this week.', 'it refers to the athlete as "my"'],
+    'me' => ['A quiet 5 km suited me.', 'it refers to the athlete as "me"'],
+    'they' => ['The run was a quiet 5 km, and they held it.', 'it refers to the athlete as "they"'],
+    'they in a contraction' => ["The run was a quiet 5 km, the one they'd planned.", 'it refers to the athlete as "they"'],
+    'their' => ['The run was a quiet 5 km at their easy pace.', 'it refers to the athlete as "their"'],
+    'seven numbers' => ['The run went 5 km, then 5 km, 5 km, 5 km, 5 km, 5 km and 5 km more.', 'it carries 7 numbers'],
+    'TRIMP' => ['The run was a quiet 5 km with a low TRIMP.', 'it uses the metric name "TRIMP"'],
+    'a zone code' => ['The run was a quiet 5 km, all of it in Z2.', 'it uses the metric name "Z2"'],
+    'a zone name' => ['The run was a quiet 5 km, all of it in zone 4.', 'it uses the metric name "zone 4"'],
+    'VO2max' => ['The run was a quiet 5 km that barely touched VO2max.', 'it uses the metric name "VO2max"'],
+    'TSS' => ['The run was a quiet 5 km with a TSS under fifty.', 'it uses the metric name "TSS"'],
+    'the heart rate' => ['The heart rate stayed low through a quiet 5 km.', 'it mentions the heart rate ("heart")'],
+    'HR' => ['The run was a quiet 5 km with a low HR.', 'it mentions the heart rate ("HR")'],
+    'bpm' => ['The run was a quiet 5 km at 140 bpm.', 'it mentions the heart rate ("bpm")'],
+    'a verbless sentence' => ['Hot air and a little late pop at the end.', '"Hot air and a little late pop at the end." is a fragment with no verb of its own'],
+    'a noun phrase and an aside' => ['An easy hour, the second half quicker.', '"An easy hour, the second half quicker." is a fragment with no verb of its own'],
+    'a verb only inside a relative clause' => ['A short run where the pace faded but the heart rate kept climbing.', '"A short run where the pace faded but the heart rate kept climbing." is a fragment with no verb of its own'],
+    'an adjective ending in -ed' => ['A relaxed 5 km.', '"A relaxed 5 km." is a fragment with no verb of its own'],
+    'a verb form used as a noun' => ['A hit of pace at the very end.', '"A hit of pace at the very end." is a fragment with no verb of its own'],
+]);
+
+it('PostRunSpeechNarrator re-asks a caption outside 3-4 sentences or over 80 words', function (string $caption, string $complaint): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer()),
+    ]);
+
+    postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy');
+
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the caption: '.$complaint)
+        && str_contains((string) end($params['input'])['content'], 'as one paragraph of 3 to 4 full sentences, each with its own verb, and at most 80 words'));
+})->with([
+    'one sentence' => ['The run was a quiet 5 km this morning.', 'it has 1 sentences'],
+    'two sentences' => ['The run was a quiet 5 km this morning. Nothing else stood out on the way round.', 'it has 2 sentences'],
+    'five sentences' => ['The run was a quiet 5 km.'.POST_RUN_CAPTION_TAIL.' The start was easy. The finish was easy.', 'it has 5 sentences'],
+    'over 80 words' => ['The run was a quiet 5 km this morning'.str_repeat(' and then some more', 17).'.'.POST_RUN_CAPTION_TAIL, 'it runs to 93 words'],
+]);
+
+it('PostRunSpeechNarrator asks for a story fix and a caption fix in the same re-ask', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('a quiet morning', '5 km, and 0.9 km more than last time.', caption: 'The run was a quiet 5 km, the kind you need.'.POST_RUN_CAPTION_TAIL)),
+        fakeLlmResponse(speechAnswer('a quiet morning', 'Nothing more to it.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('The run was a quiet 5 km this morning.'.POST_RUN_CAPTION_TAIL);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: it quotes 0.9')
+        && str_contains((string) end($params['input'])['content'], 'Rewrite the caption: it refers to the athlete as "you"'));
+});
+
+it('PostRunSpeechNarrator keeps a caption of full sentences', function (string $caption): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+})->with([
+    'words that only contain a pronoun' => ['A quiet 5 km went round the Iceland loop, the mystery hill in the middle, youthful legs and metres to spare.'.POST_RUN_CAPTION_TAIL],
+    'exactly 80 words in four sentences' => ['The run went a quiet 5 km today'.str_repeat(' and then some more', 15).'. The start was easy. The finish was easy. Nothing else stood out.'],
+    'a relative clause set off by commas' => ['The last km, which came in quickest, closed the run.'.POST_RUN_CAPTION_TAIL],
+    'a verb after a relative clause' => ['The pace held where the road turned uphill.'.POST_RUN_CAPTION_TAIL],
+    'a contraction' => ["The 5 km didn't ask for much. It's the kind of run that sets up a week. Nothing else stood out on the way round."],
+    'six numbers' => ['The run went 5 km, then 5 km, 5 km, 5 km, 5 km and 5 km more.'.POST_RUN_CAPTION_TAIL],
+    'an irregular past verb' => ['This run set a new 5K best, and the reps hit the same pace every time.'.POST_RUN_CAPTION_TAIL],
+    'another irregular past verb' => ['The last km lost a few seconds on the hill.'.POST_RUN_CAPTION_TAIL],
+]);
+
+/**
+ * Seven 400s with a two-minute walk after each, a warm-up first and a stub lap
+ * the watch saved on stop.
+ *
+ * @return array{activity: Activity, detail: ActivityDetail}
+ */
+function repRunFixture(): array
+{
+    $fixture = postRunFixture();
+    $shape = [
+        [604, 256, '7:04'], [400, 122, '5:05'], [144, 120, '13:53'], [400, 120, '5:00'], [168, 120, '11:54'],
+        [400, 118, '4:55'], [156, 120, '12:49'], [400, 119, '4:58'], [168, 120, '11:54'], [400, 122, '5:05'],
+        [156, 120, '12:49'], [400, 128, '5:20'], [168, 120, '11:54'], [400, 129, '5:23'], [14, 5, '5:57'],
+    ];
+    $fixture['detail']->update(['stream_summary' => ['laps' => array_map(
+        fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1], 'pace' => $lap[2]],
+        $shape,
+        array_keys($shape),
+    )]]);
+    $fixture['detail']->refresh();
+
+    return $fixture;
+}
+
+it('PostRunSpeechNarrator keeps a rep-session caption that names the reps and quotes their pace', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $caption = 'Seven 400s ran between 4:55 and 5:23 a km, with a two-minute walk after each. '
+        .'The first five held within ten seconds of each other, and the last two slowed to 5:20 and 5:23. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator re-asks a rep-session caption that misses the rep count or the rep pace', function (string $caption, string $complaint): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer(caption: 'Seven 400s ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL)),
+    ]);
+
+    postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy');
+
+    $client->assertSent(Responses::class, 2);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], $complaint));
+})->with([
+    'no rep count' => ['The reps ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'Rewrite the caption: it never names the 7 reps get_laps counted'],
+    'no rep pace' => ['Seven 400s went by with a two-minute walk after each.'.POST_RUN_CAPTION_TAIL, "Rewrite the caption: it quotes no rep pace from get_laps' rep laps"],
+    'only the warm-up pace' => ['Seven 400s ran after a warm-up at 7:04 a km.'.POST_RUN_CAPTION_TAIL, "Rewrite the caption: it quotes no rep pace from get_laps' rep laps"],
+    'the caption that missed the workout' => [
+        'A short run where the pace faded but the heart rate kept climbing. Hot air and a little late pop at the end.',
+        'Rewrite the caption: it has 2 sentences; also "A short run where the pace faded but the heart rate kept climbing." is a fragment with no verb of its own; '
+            .'also it mentions the heart rate ("heart"); also it never names the 7 reps get_laps counted; '
+            ."also it quotes no rep pace from get_laps' rep laps",
+    ],
+]);
+
+it('PostRunSpeechNarrator keeps the rewrite when the re-asked caption is rejected again', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: 'The run was a quiet 5 km, the kind you need.'.POST_RUN_CAPTION_TAIL)),
+        fakeLlmResponse(speechAnswer(caption: 'The run was a quiet 5 km at a low HR.'.POST_RUN_CAPTION_TAIL)),
+    ]);
+    $log = Log::spy();
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe('The run was a quiet 5 km at a low HR.'.POST_RUN_CAPTION_TAIL);
+    $client->assertSent(Responses::class, 2);
+    $log->shouldHaveReceived('warning')->with('narrator.ai.rejected_output_kept', Mockery::on(fn (array $context): bool => $context['kind'] === 'post_run_speech' && str_contains((string) $context['complaint'], 'it mentions the heart rate ("HR")')))->once();
+});
+
+it('PostRunSpeechNarrator falls back when a grounding check still fails on the rewrite, style complaints or not', function (string $caption, string $body): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(body: $body, caption: $caption)),
+        fakeLlmResponse(speechAnswer(body: $body, caption: $caption)),
+    ]);
+
+    expect(fn () => postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy'))
+        ->toThrow(RejectedOutputException::class, 'rejected twice');
+    $client->assertSent(Responses::class, 2);
+})->with([
+    'a figure no tool returned' => ['Seven 400s ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'The run came to 0.9 km more than last time.'],
+    'a missing rep count' => ['The reps ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+    'a missing rep pace' => ['Seven 400s went by with a two-minute walk after each.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+    'a missing rep pace beside a style complaint' => ['Seven 400s went by with a low HR.'.POST_RUN_CAPTION_TAIL, 'A quiet morning out.'],
+]);
+
+it('PostRunSpeechNarrator keeps a rewrite whose only complaints are caption style', function (string $caption): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+        fakeLlmResponse(speechAnswer(caption: $caption)),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy')))->caption)
+        ->toBe($caption);
+})->with([
+    'a fragment' => ['Seven 400s ran between 4:55 and 5:23 a km. Hot air and a little late pop at the end. Nothing else stood out on the way round.'],
+    'two sentences' => ['Seven 400s ran between 4:55 and 5:23 a km. Nothing else stood out on the way round.'],
+    'the heart rate and a pronoun' => ['Seven 400s ran between 4:55 and 5:23 a km, and you kept the HR low.'.POST_RUN_CAPTION_TAIL],
+    'jargon' => ['Seven 400s ran between 4:55 and 5:23 a km, all of it in zone 4.'.POST_RUN_CAPTION_TAIL],
 ]);
 
 it('PostRunSpeechNarrator leaves the claims figures to the anchor gate, not the fact check', function (): void {
@@ -1187,6 +1694,19 @@ it('PostRunSpeechNarrator re-asks a story that turns the day\'s verdict around',
 
     expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'overloaded')))->title)
         ->toBe('the block ran past what it asked');
+});
+
+it('PostRunSpeechNarrator re-asks a story that calls an uneven run even', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $d->update(['stream_summary' => ['per_km' => [['km' => 1, 'pace' => '6:30'], ['km' => 2, 'pace' => '7:00']]]]);
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer('almost perfectly even', 'Km after km the same.')),
+        fakeLlmResponse(speechAnswer('a fade from 6:30 to 7:00', 'The second km gave up half a minute.')),
+    ]);
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator(fakeStructuredCaller($client))->generate($a, $d->refresh(), 'easy')))->title)
+        ->toBe('a fade from 6:30 to 7:00');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the title, body and caption: pace was not even: km splits ran 6:30 to 7:00'));
 });
 
 it('hands the post-run story and the post-run brief the same plan verdict rule', function (): void {
@@ -1333,112 +1853,6 @@ it('MonthlyRecapNarrator sends only the continuity line and reads the month', fu
         ->toBe(NarratorContinuity::CONTEXT_KEYS);
 });
 
-// ── CardFlavorNarrator ────────────────────────────────────────────────
-
-function cardFixture(): RunCard
-{
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::today(),
-        'distance' => 5000.0,
-        'moving_time' => 1500,
-        'elapsed_time' => 1500,
-    ]);
-
-    return RunCard::factory()->create([
-        'activity_id' => $activity->id,
-        'rarity' => 'rare',
-        'special_move' => 'Pembara Sabar',
-    ]);
-}
-
-it('CardFlavorNarrator returns flavor on valid JSON', function (): void {
-    $card = cardFixture();
-    $caller = fakeCaller(json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR));
-    $narrator = cardFlavorNarrator($caller);
-    expect($narrator->generate($card))->toBe('card epic!');
-});
-
-it('CardFlavorNarrator lowercases an ordinary first word and keeps an acronym', function (string $flavor, string $expected): void {
-    $narrator = cardFlavorNarrator(fakeCaller(json_encode(['flavor' => $flavor], JSON_THROW_ON_ERROR)));
-
-    expect($narrator->generate(cardFixture()))->toBe($expected);
-})->with([
-    'an ordinary word' => ['Your fastest 5k landed inside this one.', 'your fastest 5k landed inside this one.'],
-    'an acronym' => ['HR stayed low the whole way.', 'HR stayed low the whole way.'],
-]);
-
-it('CardFlavorNarrator keeps the card\'s own names and a two-sentence flavor in sentence case', function (string $flavor): void {
-    $card = cardFixture();
-    $card->update(['badges' => ['negative_split']]);
-    $narrator = cardFlavorNarrator(fakeCaller(json_encode(['flavor' => $flavor], JSON_THROW_ON_ERROR)));
-
-    expect($narrator->generate($card))->toBe($flavor);
-})->with([
-    'the special move' => ['Pembara Sabar held the second half quicker than the first.'],
-    'a badge name' => ['Negative Split, and in the rain.'],
-    'two sentences' => ['Your fastest 5k landed inside this one. The Rare label is just the receipt.'],
-]);
-
-it('CardFlavorNarrator prompt writes its examples by sentence count', function (): void {
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('"your fastest 5k landed inside this one, and the Legendary label is just the')
-        ->and($prompt)->not->toContain('this one. The Legendary')
-        ->and($prompt)->not->toContain('8 degrees')
-        ->and($prompt)->toContain('Right: "you held Z2 for 90%');
-});
-
-it('CardFlavorNarrator hands the card identity in the user message', function (): void {
-    $card = cardFixture();
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
-
-    cardFlavorNarrator($caller)->generate($card);
-
-    $identity = json_encode([...new CardIdentityTool($card)->handle([]), ...NarratorContinuity::fields([])], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-    $client->assertSent(Responses::class, fn (string $method, array $params): bool => $params['input'][1]['content'] === $identity);
-});
-
-it('CardFlavorNarrator leaves the run reads optional and no longer offers the card identity as a tool', function (): void {
-    $card = cardFixture();
-
-    $names = array_column(
-        cardFlavorNarrator(fakeCaller('{"flavor":"x"}'))
-            ->toolbox($card)->definitions(),
-        'name',
-    );
-
-    expect($names)->toBe([
-        'get_run_summary',
-        'get_km_splits',
-        'get_weather',
-        'get_effort_context',
-        'get_personal_records',
-        'get_planned_sessions',
-    ]);
-});
-
-it('CardFlavorNarrator writes a never-detailed card from its identity in one step with no tools', function (): void {
-    $card = cardFixture();
-    nonNull($card->activity->detail)->delete();
-    $card = $card->fresh();
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
-
-    cardFlavorNarrator($caller)->generate(nonNull($card));
-
-    // Offering tools that can only answer null teaches the model to distrust them.
-    assertOneStepWithContext($client, [...new CardIdentityTool(nonNull($card))->handle([]), ...NarratorContinuity::fields([])]);
-});
-
-it('CardFlavorNarrator throws on missing flavor key', function (): void {
-    $card = cardFixture();
-    $caller = fakeCaller(json_encode(['other' => 'x'], JSON_THROW_ON_ERROR));
-    $narrator = cardFlavorNarrator($caller);
-    $narrator->generate($card);
-})->throws(UnavailableException::class);
-
 // ── MonthlyRecapNarrator ──────────────────────────────────────────────
 
 it('MonthTotalsTool reads month totals and the mood mix', function (): void {
@@ -1558,6 +1972,24 @@ it('MonthTotalsTool reads the previous calendar month and its pace to compare ag
         'prev_distance_km' => 30.0,
         'prev_pace_sec_per_km' => 360.0,
         'prev_pace_formatted' => '6:00',
+    ]);
+});
+
+it('MonthTotalsTool leaves a run under a kilometre or five minutes out of both months pace and keeps it in the totals', function (): void {
+    $user = User::factory()->create();
+    foreach ([['2026-05-05T07:00', 10000.0, 3000], ['2026-05-06T07:00', 200.0, 1500], ['2026-04-05T07:00', 10000.0, 3600], ['2026-04-06T07:00', 200.0, 1500]] as [$startedAt, $meters, $seconds]) {
+        ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+            'start_date_local' => Carbon::parse($startedAt), 'distance' => $meters, 'elapsed_time' => $seconds, 'moving_time' => $seconds,
+        ]);
+    }
+
+    expect(new MonthTotalsTool($user, '2026-05')->handle([]))->toMatchArray([
+        'total_runs' => 2,
+        'total_distance_km' => 10.2,
+        'pace_sec_per_km' => 300.0,
+        'prev_runs' => 2,
+        'prev_distance_km' => 10.2,
+        'prev_pace_sec_per_km' => 360.0,
     ]);
 });
 
@@ -1747,12 +2179,20 @@ it('ProfileVoiceNarrator returns profile voice on valid JSON', function (): void
     expect($narrator->generate($user))->toBe('You have run 6247.5 km. Strong.');
 });
 
+it('ProfileVoiceNarrator takes bold off a number', function (): void {
+    $user = User::factory()->create();
+    $caller = fakeCaller(profileVoiceJson('You have run **6247.5 km**. **Steady** is the word.'));
+    $narrator = new ProfileVoiceNarrator($caller, app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
+
+    expect($narrator->generate($user))->toBe('You have run 6247.5 km. **Steady** is the word.');
+});
+
 it('ProfileVoiceNarrator builds context from user stats', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create([
         'distance' => 5000.0,
-        'start_date_local' => Carbon::parse('2026-05-12T07:00'),
+        'start_date_local' => Carbon::today()->subDays(3)->setTime(7, 0),
     ]);
 
     $caller = fakeCaller(profileVoiceJson('x'));
@@ -1777,11 +2217,11 @@ it('ProfileVoiceNarrator reads the weekly streak and the most common run time', 
         ]);
     }
     // Most runs at night.
-    foreach (['2026-05-10T20:00', '2026-05-12T21:00', '2026-05-14T07:00'] as $when) {
+    foreach ([[6, 20], [4, 21], [2, 7]] as [$daysAgo, $hour]) {
         $activity = Activity::factory()->for($user)->analyzed()->create();
         ActivityDetail::factory()->for($activity)->create([
             'distance' => 5000.0,
-            'start_date_local' => Carbon::parse($when),
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime($hour, 0),
         ]);
     }
 
@@ -1789,6 +2229,27 @@ it('ProfileVoiceNarrator reads the weekly streak and the most common run time', 
 
     expect($context['weekly_streak'])->toBe(2)
         ->and($context['favorite_time'])->toBe('night');
+});
+
+it('ProfileVoiceNarrator reads the run time from recent months, not a habit the athlete has left', function (): void {
+    $user = User::factory()->create();
+    foreach (range(1, 5) as $yearsBack) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'distance' => 5000.0,
+            'start_date_local' => Carbon::today()->subYears($yearsBack)->setTime(17, 0),
+        ]);
+    }
+    foreach ([10, 20] as $daysAgo) {
+        $activity = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'distance' => 5000.0,
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime(6, 30),
+        ]);
+    }
+
+    expect(new LifetimeStatsTool($user->refresh(), Carbon::now(), app(LifetimeStats::class))->handle([])['favorite_time'])
+        ->toBe('morning');
 });
 
 it('ProfileVoiceNarrator feeds the latest load_balance as the consistency spine', function (): void {
@@ -2285,8 +2746,7 @@ function toolNamesByClass(): array
  * Each narrator paired with the tool names it can hand the model.
  *
  * Taken from the `new XxxTool(...)` sites in its source, so a conditionally
- * registered tool (CardFlavor varies its own by whether the run has detail)
- * counts as carried.
+ * registered tool counts as carried.
  *
  * @return array<string, array{0: string, 1: list<string>}>
  */
@@ -2425,19 +2885,6 @@ it('each narrator sends its mapped tier as the request model', function (string 
     'briefing_mascot_voice' => [briefingAnswer(), function (StructuredChatCaller $caller): void {
         bootMascotNarratorWithCaller($caller)->generate(User::factory()->create(), Carbon::today());
     }, 'fast'],
-    'card_flavor' => [json_encode(['flavor' => 'Card epic!'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
-        cardFlavorNarrator($caller)->generate(cardFixture());
-    }, 'fast'],
-    'plan_clamp_voice' => [json_encode(['voice' => 'You ran long yesterday, so today is an easy day.'], JSON_THROW_ON_ERROR), function (StructuredChatCaller $caller): void {
-        new PlanClampVoiceNarrator($caller)->generate([
-            'ceiling' => ReadinessCeiling::ModerateOk,
-            'original' => SessionType::Interval,
-            'clamped_to' => SessionType::Easy,
-            'has_run_today' => false,
-            'readiness_reasons' => ['demanding_session_within_24h'],
-            'readiness_inputs' => [],
-        ], 7, Carbon::parse('2026-11-09'));
-    }, 'fast'],
 ]);
 
 it('MonthlyRecapNarrator prompt skips the mood posture silently when mood_mix is empty', function (): void {
@@ -2571,17 +3018,6 @@ it('WeeklyRecapNarrator prompt caps the number count so the recap stops reading 
         ->and($prompt)->not->toContain('Sebutkan 1-2');
 });
 
-it('CardFlavorNarrator prompt refuses badge and move names stitched together', function (): void {
-    // Prod shipped "dapet badge Z2 Master, dibawa oleh special move Calm &
-    // Steady" -- two labels joined by a connective, with nothing earned in view.
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('labels, not a story')
-        ->toContain('carried by the Calm & Steady special move')
-        ->toContain('glued together');
-});
-
 it('narrator prompt examples follow the casing rule: sentence case from two sentences, lowercase for a headline or one line', function (string $class, array $present, array $absent): void {
     $prompt = narratorPrompt($class);
 
@@ -2593,15 +3029,16 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     }
 })->with([
     'post-run story titles stay lowercase, claim texts in sentence case' => [PostRunSpeechNarrator::class, ['- "first run in eleven days, and the legs remembered most of it."', '- "the last two km paid for the first three."', '"Km 5 came in at 5:18', 'You had something left.'], ['"First run in eleven days', '"km 5 came in', 'you had something left']],
+    'post-run captions in sentence case, in temari\'s voice' => [PostRunSpeechNarrator::class, ['- "Seven 400s ran between', '- "The first run in eleven days', 'after each. The first five', 'easy run. The'], ['- "seven 400s', '- "the first run', 'easy run. the', 'My heart rate', '- "Six 800s at 4:05']],
     'profile voice' => [ProfileVoiceNarrator::class, ['"Six of your last ten sessions', 'Those two facts are the', '"Eleven weeks in a row with a run in them. That\'s not motivation'], ['"six of your last ten', 'those two facts', 'that\'s not motivation any more']],
     'profile voice examples stay inside its two evidence slots' => [ProfileVoiceNarrator::class, ['the stretch before that', 'come down 1:38 lately'], ['three hard ones', '1200 km of habit', 'across the last twelve weeks', '38 seconds', 'your 5k']],
-    'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run on the board, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run on the board', '"a light']],
+    'briefing titles stay lowercase, the posture quote in sentence case' => [BriefingMascotVoiceNarrator::class, ['- "easy 30 today, because Thursday\'s tempo is still in the legs."', '- "a long run today, and the week is already three runs deep."', '"A light'], ['"Easy 30 today', '"A long run today', '"a light']],
     'weekly recap titles stay lowercase' => [WeeklyRecapNarrator::class, ['- "the scoreboard noticed: two runs this week, where last week had four."'], []],
     'monthly recap titles stay lowercase' => [MonthlyRecapNarrator::class, ['- "nothing in the month matched the long run in the second week."'], []],
     'trend read titles stay lowercase' => [TrendReadNarrator::class, ['- "six weeks bigger than the six before, and the long-term load followed."'], ['"Six weeks bigger']],
 ]);
 
-// These four narrators' prompts must not train the model to front-load every
+// These three narrators' prompts must not train the model to front-load every
 // tool into one turn; the loop supports more steps, so this is prompt wording,
 // not code.
 it('invites iterative tool follow-up instead of front-loading everything into one turn', function (string $class): void {
@@ -2615,7 +3052,6 @@ it('invites iterative tool follow-up instead of front-loading everything into on
 })->with([
     PostRunSpeechNarrator::class => [PostRunSpeechNarrator::class],
     ProfileVoiceNarrator::class => [ProfileVoiceNarrator::class],
-    CardFlavorNarrator::class => [CardFlavorNarrator::class],
     BriefingMascotVoiceNarrator::class => [BriefingMascotVoiceNarrator::class],
 ]);
 
@@ -2632,26 +3068,6 @@ it('tells the model to call its tool for data that is never handed to it in cont
     'MonthlyRecapNarrator' => [MonthlyRecapNarrator::class, 'get_month_totals'],
 ]);
 
-it('CardFlavorNarrator prompt names rarity in English, not Indonesian', function (): void {
-    $prompt = narratorPrompt(CardFlavorNarrator::class);
-
-    expect($prompt)
-        ->toContain('Common, Uncommon, Rare, Epic, Legendary')
-        ->and($prompt)->not->toContain('Biasa')
-        ->and($prompt)->not->toContain('Berkesan')
-        ->and($prompt)->not->toContain('Langka')
-        ->and($prompt)->not->toContain('Istimewa')
-        ->and($prompt)->not->toContain('Legendaris');
-});
-
-// ── Structural guard: no swept narrator invites a past-run comparison ──
-
-/**
- * No narrator states a past-run comparison; code renders it as its own fact
- * line next to the narration. Covers every narrator wired to past-you data
- * (PostRunSpeechNarrator, BriefingMascotVoiceNarrator); no other narrator's
- * toolbox or context() touches PastYouMatcher.
- */
 it('never invites a past-run comparison and never wires the retired past-you tools', function (string $class): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt($class));
 
@@ -2829,69 +3245,16 @@ it('BriefingMascotVoiceNarrator passes the five newest earlier daily notes, newe
     ]);
 });
 
-it('CardFlavorNarrator rotates against the athlete\'s five latest flavor lines on other cards and carries the continuity rule', function (): void {
-    $card = cardFixture();
-    $user = $card->activity->user;
-    $flavorFor = function (User $owner, string $content, string $generatedAt) {
-        $other = Activity::factory()->for($owner)->analyzed()->create();
-        $otherCard = RunCard::factory()->create(['activity_id' => $other->id]);
-        Analysis::factory()->done($content)->create([
-            'subject_type' => RunCard::class,
-            'subject_id' => $otherCard->id,
-            'analysis_type' => AnalysisType::CardFlavor,
-            'discriminator' => null,
-            'generated_at' => $generatedAt,
-        ]);
-    };
-    foreach (range(1, 6) as $i) {
-        $flavorFor($user, "Flavor {$i}", "2026-05-0{$i} 10:00:00");
-    }
-    $flavorFor(User::factory()->create(), 'Another athlete flavor', '2026-05-09 10:00:00');
-    Analysis::factory()->done('The card itself.')->create([
-        'subject_type' => RunCard::class,
-        'subject_id' => $card->id,
-        'analysis_type' => AnalysisType::CardFlavor,
-        'discriminator' => null,
-        'generated_at' => '2026-05-08 10:00:00',
-    ]);
-    [$caller, $client] = capturingCaller('{"flavor":"x"}');
+it('keeps the phrase the briefings kept repeating out of the prompts that seeded it', function (string $class, string $constant): void {
+    expect(narratorConstant($class, $constant))->not->toContain('on the board');
+})->with([
+    'post-run speech' => [PostRunSpeechNarrator::class, 'SYSTEM_PROMPT'],
+    'morning briefing' => [BriefingMascotVoiceNarrator::class, 'SYSTEM_PROMPT'],
+    'post-run briefing' => [BriefingMascotVoiceNarrator::class, 'POST_RUN_SYSTEM_PROMPT'],
+    'weekly recap' => [WeeklyRecapNarrator::class, 'SYSTEM_PROMPT'],
+]);
 
-    cardFlavorNarrator($caller)->generate($card);
-
-    $client->assertSent(Responses::class, function (string $method, array $params): bool {
-        $context = json_decode(Arr::string($params['input'][1], 'content'), true);
-
-        return is_array($context)
-            && $context['recent_openers'] === ['Flavor 6', 'Flavor 5', 'Flavor 4', 'Flavor 3', 'Flavor 2']
-            && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
-    });
-});
-
-it('PlanClampVoiceNarrator rotates against the earlier clamp lines and carries the continuity rule', function (): void {
-    foreach (['2026-11-06' => 'you ran hard friday, so today is easy.', '2026-11-08' => jsonNarration('easy day', 'Body.'), '2026-11-09' => 'Same day, excluded.'] as $day => $content) {
-        Analysis::factory()->done($content)->create([
-            'subject_type' => AnalysisType::PLAN_CLAMP_VOICE_SUBJECT_TYPE,
-            'subject_id' => 7,
-            'analysis_type' => AnalysisType::PlanClampVoice,
-            'discriminator' => $day,
-        ]);
-    }
-    [$caller, $client] = capturingCaller('{"voice":"x"}');
-
-    new PlanClampVoiceNarrator($caller)->generate([
-        'ceiling' => ReadinessCeiling::ModerateOk,
-        'original' => SessionType::Interval,
-        'clamped_to' => SessionType::Easy,
-        'has_run_today' => false,
-        'readiness_reasons' => ['demanding_session_within_24h'],
-        'readiness_inputs' => [],
-    ], 7, Carbon::parse('2026-11-09'));
-
-    $client->assertSent(Responses::class, function (string $method, array $params): bool {
-        $context = json_decode(Arr::string($params['input'][1], 'content'), true);
-
-        return is_array($context)
-            && $context['recent_openers'] === ['easy day', 'you ran hard friday, so today is easy.']
-            && str_contains(Arr::string($params['input'][0], 'content'), NarratorContinuity::RULE);
-    });
-});
+it('BriefingMascotVoiceNarrator says the ceiling in plain words in both prompts, never as readiness', function (string $constant): void {
+    expect(narratorConstant(BriefingMascotVoiceNarrator::class, $constant))
+        ->toMatch('/readiness is a\s+field name, never a word you write/');
+})->with(['SYSTEM_PROMPT', 'POST_RUN_SYSTEM_PROMPT']);

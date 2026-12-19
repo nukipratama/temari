@@ -16,6 +16,8 @@ const REASON_ORDER: ReadonlyArray<keyof RuleBasedReasons> = [
     'demo',
     'capped',
     'return',
+    'history',
+    'short_run',
     'content_filter',
     'rejected_output',
     'unattributed',

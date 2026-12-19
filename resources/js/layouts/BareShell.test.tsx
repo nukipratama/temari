@@ -3,10 +3,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEMO_READ_ONLY_BLOCKED } from '@/components/ErrorBanner';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import { appLayout } from './appLayout';
 import BareShell, { bareLayout } from './BareShell';
+
+preloadIslands(nudgeDialog, () => import('@/components/DemoBlockedModal'));
 
 describe('BareShell', () => {
     it('renders its children without any nav chrome', () => {

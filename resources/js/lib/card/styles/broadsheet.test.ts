@@ -1,27 +1,39 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunForm } from '@/lib/card/types';
+
+import { MARK_ARCS } from '@/components/TemariMark';
 import { printFacts } from '@/lib/card/facts';
-import { PR_GROUND, SKY_DEEP } from '@/lib/card/palette';
+import { HORIZON, RARITY_INK_HEX } from '@/lib/card/palette';
 import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
-import {
-    ALL_FACTS,
-    SAFE_TOP,
-    type CardAspect,
-    type CardFactsPayload,
-} from '@/lib/card/types';
+import { routeReach, TAG_CLEAR } from '@/lib/card/styles/parts';
+import { ALL_FACTS, type CardFactsPayload } from '@/lib/card/types';
+import { RARITY_HEX } from '@/lib/runcard';
 import { makeCardFacts } from '@/test/cardFacts';
+import {
+    lockupTop,
+    routeTop,
+    tagBaseline,
+    TALL_ROUTE,
+    valueBaseline,
+} from '@/test/cardGeometry';
+
+const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
+
+function drawing(
+    overrides: Partial<CardFactsPayload> = {},
+    options = ALL_FACTS,
+) {
+    return renderBroadsheet(printFacts(makeCardFacts(overrides), options));
+}
 
 function render(
     overrides: Partial<CardFactsPayload> = {},
-    aspect: CardAspect = 'story',
+    options = ALL_FACTS,
 ): string {
-    return renderBroadsheet(
-        printFacts(makeCardFacts(overrides), ALL_FACTS),
-        aspect,
-    );
+    return drawing(overrides, options).svg;
 }
 
-/** The value set in the one italic display face — the card's hero figure. */
 function hero(svg: string): string {
     return (
         /font-family="Fraunces" font-size="\d{3}(?:\.\d+)?"[^>]*>([^<]+)</.exec(
@@ -31,110 +43,130 @@ function hero(svg: string): string {
 }
 
 describe('broadsheet', () => {
-    it('sets the masthead with the wordmark, the rarity word and the meta line', () => {
-        const svg = render();
-
-        expect(svg).toContain('>temari<');
-        expect(svg).toContain('COMMON');
-        expect(svg).toContain('SENAYAN · 29°C');
-        expect(svg).toContain('SUN 13 SEP 2026');
-    });
-
-    it('makes distance the hero on a normal run and finish time on a race or a PR', () => {
-        expect(hero(render())).toBe('5.28');
-        expect(hero(render({ form: 'race', race_name: 'CITY 10K' }))).toBe(
-            '32:18',
-        );
-        expect(hero(render({ form: 'pr' }))).toBe('32:18');
-    });
-
-    it('right-anchors the unit mark at the far margin rather than trailing the figure', () => {
-        expect(render()).toContain(
-            'x="996" y="1370" font-family="JetBrains Mono" font-size="62" font-weight="600" text-anchor="end"',
-        );
-    });
-
-    it('fits the hero to the room it has instead of stepping a fixed ladder', () => {
-        const sizeOf = (svg: string) =>
-            Number(
-                /font-family="Fraunces" font-size="(\d{3}(?:\.\d+)?)"/.exec(
-                    svg,
-                )?.[1] ?? 0,
+    it.each(FORMS)(
+        'draws the %s form full bleed, as tall as the card, with the lockup',
+        (form) => {
+            const { svg, height } = drawing(
+                form === 'nogps' ? { form, polyline: null } : { form },
             );
 
-        // A wider figure takes a smaller size; a narrow one is never inflated
-        // past the style's nominal.
-        expect(sizeOf(render({ km: '188.40' }))).toBeLessThan(
-            sizeOf(render({ km: '5.28' })),
-        );
-        expect(sizeOf(render({ km: '5.28' }))).toBeLessThanOrEqual(400);
+            expect(svg).toContain(
+                `width="1080" height="${height}" viewBox="0 0 1080 ${height}"`,
+            );
+            expect(svg).toContain(`width="1080" height="${height}" fill=`);
+            expect(svg).toContain(MARK_ARCS.outer);
+            expect(svg).toContain(MARK_ARCS.inner);
+            expect(svg).toContain('>temari<');
+        },
+    );
+
+    it('lays the lime field over the cream foot and sets the figure across the fold', () => {
+        const svg = render();
+
+        expect(svg).toContain(`width="1080" height="840" fill="${HORIZON}"`);
+        expect(hero(svg)).toBe('5.28');
+        expect(svg).toContain('>KILOMETRES<');
     });
 
-    it('replaces the masthead with a rarity band on a race, inside the safe zone', () => {
+    it('makes finish time the hero on a race and heads it with the race name', () => {
         const svg = render({
             form: 'race',
-            rarity: 'rare',
             race_name: 'JAKARTA CITY 10K',
             race_distance: '10K',
         });
 
+        expect(hero(svg)).toBe('32:18');
         expect(svg).toContain('JAKARTA CITY 10K');
-        expect(svg).toContain('BIB 0418');
-        expect(svg).toContain(`y="${SAFE_TOP}" width="1080" height="104"`);
+        expect(svg).toContain('>DISTANCE<');
+        expect(svg).not.toContain('>KILOMETRES<');
     });
 
-    it('turns the route into a typographic belt when there is no trace', () => {
-        const svg = render({ polyline: null, form: 'nogps' });
+    it('keeps the lime field on a PR, makes finish time the hero and stamps it a new best', () => {
+        const svg = render({ form: 'pr' });
 
-        expect(svg).toContain('NO GPS · NO ROUTE');
-        expect(svg).not.toContain('stroke-width="11"');
+        expect(svg).toContain(`width="1080" height="840" fill="${HORIZON}"`);
+        expect(hero(svg)).toBe('32:18');
+        expect(svg).toContain('>DISTANCE<');
+        expect(svg).toContain('>NEW BEST<');
+        expect(render()).not.toContain('>NEW BEST<');
     });
 
-    it('promotes the route and rules the edge down the right on a long run', () => {
-        const svg = render({ form: 'long' });
+    it('frames the route room as no GPS when there is no trace', () => {
+        const svg = render({ form: 'long', polyline: null });
 
-        expect(svg).toContain('stroke-width="16"');
-        expect(svg).toContain('LONG RUN');
-        expect(svg).toContain('rotate(90)');
+        expect(svg).toContain('>NO GPS<');
+        expect(svg).toContain('stroke-dasharray="14 14"');
+        expect(svg).not.toContain('stroke-width="13"');
     });
 
-    it('escalates its chrome one additive layer per rarity tier', () => {
-        const edgeBar = 'y="270" width="10"';
-        const wedge = 'M0,1920 L0,806.4';
+    it('heads the card with the workout label where the run kind sits', () => {
+        const svg = render({
+            workout: { type: 'tempo', blocks: { count: 1, minutes: 20 } },
+        });
 
-        expect(render({ rarity: 'common' })).not.toContain(edgeBar);
-        expect(render({ rarity: 'uncommon' })).toContain(edgeBar);
-        expect(render({ rarity: 'uncommon' })).not.toContain(wedge);
-        expect(render({ rarity: 'epic' })).toContain(wedge);
-        expect(render({ rarity: 'legendary' })).toContain(
-            'width="1080" height="1920" fill="#f5a623"',
+        expect(svg).toContain('>TEMPO · 20 min<');
+        expect(svg).not.toContain('>EASY RUN<');
+    });
+
+    it('prints no caption, even when the run has one', () => {
+        expect(render({ flavor: 'Held the line.' })).not.toContain(
+            'Held the line.',
+        );
+        expect(render().split(MARK_ARCS.outer)).toHaveLength(2);
+    });
+
+    it('escalates by tier: the word, then a rarity route between edge bars, then a foot wash', () => {
+        const edge = 'width="14" height="840"';
+        const wash = 'y="840" width="1080" height=';
+        const epic = render({ rarity: 'epic' });
+
+        expect(render({ rarity: 'common' })).not.toContain('COMMON');
+        expect(render({ rarity: 'uncommon' })).toContain(
+            RARITY_INK_HEX.uncommon,
+        );
+        expect(render({ rarity: 'rare' })).not.toContain(edge);
+        expect(epic.split(edge)).toHaveLength(3);
+        expect(epic).toContain(`stroke="${RARITY_HEX.epic}" stroke-width="13"`);
+        expect(epic).not.toContain(wash);
+        expect(render({ rarity: 'legendary' })).toContain(wash);
+    });
+
+    it.each(['rare', 'epic', 'legendary'] as const)(
+        'keeps the route clear of the %s rarity word',
+        (rarity) => {
+            const width = 13;
+            const svg = render({ rarity, polyline: TALL_ROUTE });
+
+            expect(
+                routeTop(svg, width) - routeReach(width),
+            ).toBeGreaterThanOrEqual(
+                tagBaseline(svg, rarity.toUpperCase()) + TAG_CLEAR,
+            );
+        },
+    );
+
+    it('prints the badges under the stat row and the weather in the foot', () => {
+        expect(render({ badges: ['Heat Tamer'] })).toContain('HEAT TAMER');
+        expect(render()).toContain('29°C');
+        expect(render({}, { ...ALL_FACTS, weather: false })).not.toContain(
+            '29°C',
         );
     });
 
-    it('warms the ground on a PR and cools it back on anything else', () => {
-        expect(render({ form: 'pr' })).toContain(PR_GROUND);
-        expect(render()).toContain(SKY_DEEP);
+    it('ends the card under its last line, shorter without badges', () => {
+        expect(drawing({ badges: [] }).height).toBeLessThan(
+            drawing({ badges: ['Heat Tamer'] }).height,
+        );
     });
 
-    it('boxes a badge chip around the measured label, or falls back to the serial', () => {
-        expect(render({ badges: ['Heat Tamer'] })).toContain('HEAT TAMER');
-        expect(render({ badges: [] })).toContain('TMR-0418');
-    });
+    it('keeps the lockup as clear of the stat row without badges as of the badges with them', () => {
+        const bare = render({ badges: [] });
+        const badged = render({ badges: ['Heat Tamer'] });
 
-    it("prints a race's splits as a right-anchored column", () => {
-        const svg = render({
-            form: 'race',
-            race_name: 'CITY 10K',
-            race_distance: '10K',
-            splits: [
-                ['2K', '11:08'],
-                ['4K', '11:02'],
-            ],
-        });
-
-        expect(svg).toContain('SPLITS');
-        expect(svg).toContain('2K  11:08');
-        expect(svg).toContain('4K  11:02');
+        expect(lockupTop(bare) - valueBaseline(bare, 'PACE')).toBeCloseTo(
+            lockupTop(badged) - tagBaseline(badged, 'HEAT TAMER'),
+            0,
+        );
     });
 
     it('drops a stat cell it cannot fill rather than ruling an empty one', () => {
@@ -144,11 +176,5 @@ describe('broadsheet', () => {
         expect(svg).toContain('>PACE<');
         expect(svg).not.toContain('>START<');
         expect(svg).not.toContain('>AVG HR<');
-    });
-
-    it('draws the feed card at the square size', () => {
-        expect(render({}, 'feed')).toContain(
-            'width="1080" height="1080" viewBox="0 0 1080 1080"',
-        );
     });
 });

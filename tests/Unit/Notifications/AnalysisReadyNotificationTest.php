@@ -362,14 +362,15 @@ it('carries only the deep link for a recap, which has no card to reveal', functi
 });
 
 it('has no inbox message for an analysis type that never notifies', function (): void {
-    $analysis = Analysis::factory()->done('flavor.')->create([
-        'analysis_type' => AnalysisType::CardFlavor,
-        'subject_type' => RunCard::class,
-        'subject_id' => RunCard::factory()->create()->id,
-        'discriminator' => null,
+    $user = User::factory()->create();
+    $analysis = Analysis::factory()->done('a trend read.')->create([
+        'analysis_type' => AnalysisType::TrendRead,
+        'subject_type' => AnalysisType::TREND_READ_SUBJECT_TYPE,
+        'subject_id' => $user->id,
+        'discriminator' => 'arc',
     ]);
 
-    expect(new AnalysisReadyNotification($analysis)->toInbox(User::factory()->create()))->toBeNull();
+    expect(new AnalysisReadyNotification($analysis)->toInbox($user))->toBeNull();
 });
 
 it('sends on the surviving channel when only one is muted', function (): void {

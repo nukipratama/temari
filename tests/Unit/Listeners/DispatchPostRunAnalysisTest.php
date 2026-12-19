@@ -13,7 +13,6 @@ use App\Services\Run\Plan\PlanRecalibrationService;
 use Illuminate\Support\Facades\Cache;
 use App\Jobs\AI\AnalyzeProfileVoiceJob;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Jobs\AI\AnalyzeCardFlavorJob;
 use App\Jobs\AI\AnalyzeWeeklyRecapJob;
 use App\Jobs\Run\RebuildTrendSnapshotsJob;
 use App\Listeners\DispatchPostRunAnalysis;
@@ -51,6 +50,7 @@ use App\Services\Run\Trend\TrendSnapshotRepairDispatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
@@ -162,45 +162,14 @@ it('never resolves the clamp recorder for a post-ingest run today', function ():
     Bus::assertDispatched(AnalyzeActivityJob::class);
 });
 
-it('requests card flavor for the run card the ingest minted', function (): void {
+it('requests no card flavor for the run card the ingest minted', function (): void {
     $activity = analyzedActivity();
     $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
-    expect(Analysis::query()
-        ->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)
-        ->exists())->toBeTrue();
-});
-
-it('re-narrates card flavor on a re-ingest whose run material changed, without minting a second row', function (): void {
-    $activity = analyzedActivity();
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
-
-    fire($activity);
-    $row = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
-    app(AnalysisRowState::class)->markDone($row, 'card pertama', ServedBy::Llm, fingerprint: 'stale-material');
-
-    fire($activity);
-
-    expect(Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->count())->toBe(1)
-        ->and($row->refresh()->status)->not->toBe(AnalysisStatus::Done);
-});
-
-it('does not re-bill card flavor on a re-ingest of an unchanged run', function (): void {
-    $activity = analyzedActivity();
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
-
-    fire($activity);
-    $row = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
-    app(AnalysisRowState::class)->markDone($row, 'card pertama', ServedBy::Llm, fingerprint: MaterialFingerprint::forActivity($activity->refresh()));
-
-    Bus::fake();
-    fire($activity);
-
-    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
-    expect($row->fresh()?->status)->toBe(AnalysisStatus::Done);
+    expect(DB::table('ai_analyses')->where('subject_type', RunCard::class)->where('subject_id', $card->id)->exists())->toBeFalse()
+        ->and(DB::table('ai_analyses')->where('analysis_type', 'card_flavor')->exists())->toBeFalse();
 });
 
 it('delays the invalidating briefing request so a burst of same-day ingests bills one regeneration', function (): void {
@@ -475,25 +444,6 @@ it('backfill kickoff dispatches the user earliest Pending group, not the just-in
     Carbon::setTestNow();
 });
 
-it('staggers card_flavor by the same backfill delay as the activity group', function (): void {
-    Carbon::setTestNow('2026-06-10 09:00:00');
-    config()->set('ai.backfill_stagger_seconds', 100);
-
-    // First backfilled ingest reserves the immediate (0-delay) slot for this user.
-    $first = analyzedActivity('2026-05-01 06:00:00');
-    fire($first);
-
-    Bus::fake();
-    // Second backfilled ingest for the same user gets staggered behind the first.
-    $activity = analyzedActivity('2026-05-02 06:00:00', $first->user_id);
-    RunCard::factory()->create(['activity_id' => $activity->id]);
-
-    fire($activity);
-
-    Bus::assertDispatched(fn (AnalyzeCardFlavorJob $job): bool => $job->delay === 100);
-    Carbon::setTestNow();
-});
-
 it('staggers ProfileVoice by the backfill delay on the ingest that first originates its row', function (): void {
     Carbon::setTestNow('2026-06-10 09:00:00');
     config()->set('ai.backfill_stagger_seconds', 100);
@@ -530,35 +480,31 @@ it('does not grow a recent run\'s stagger delay with the number of rule-based ba
     // of how many rule-based runs preceded it.
     Bus::fake();
     $recent = analyzedActivity('2026-06-05 06:00:00', $user->id);
-    RunCard::factory()->create(['activity_id' => $recent->id]);
 
     fire($recent);
 
     // No ->delay() call leaves the job's delay null, which PendingDispatch
     // treats as immediate — the same "reserved the 0-delay slot" outcome
     // StaggerBackfillActionTest asserts directly on the action itself.
-    Bus::assertDispatched(fn (AnalyzeCardFlavorJob $job): bool => ($job->delay ?? 0) === 0);
+    Bus::assertDispatched(fn (AnalyzeActivityJob $job): bool => $job->subjectId === $recent->id && ($job->delay ?? 0) === 0);
     Carbon::setTestNow();
 });
 
-it('fills an activity older than the backfill depth cap rule-based (group + card), no real dispatch', function (): void {
+it('fills an activity older than the backfill depth cap rule-based, no real dispatch', function (): void {
     Carbon::setTestNow('2026-06-10 09:00:00');
     config()->set('ai.backfill_max_age_days', 365);
     // Well over 365 days before 2026-06-10.
     $activity = analyzedActivity('2025-01-01 06:00:00');
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertNotDispatched(AnalyzeActivityJob::class);
-    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
 
     $groupRows = Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $activity->id)->get();
     expect($groupRows->pluck('analysis_type')->all())->toBe([AnalysisType::PostRunSpeech])
         ->and($groupRows->every(fn (Analysis $row): bool => $row->status === AnalysisStatus::Done))->toBeTrue();
 
-    $cardRow = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
-    expect($cardRow->status)->toBe(AnalysisStatus::Done);
+    expect($groupRows->every(fn (Analysis $row): bool => $row->rule_based_reason === AnalysisOrigin::History))->toBeTrue();
 
     Carbon::setTestNow();
 });
@@ -570,21 +516,19 @@ it('routes an ingest either side of the shipped cutoff differently, against the 
     expect(config('ai.backfill_max_age_days'))->toBe(84);
 
     $activity = analyzedActivity(Carbon::now()->subDays($daysAgo)->toDateTimeString());
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
-    $cardRow = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
+    $speech = Analysis::query()->forSubject(Activity::class, $activity->id, AnalysisType::PostRunSpeech)->firstOrFail();
 
     if ($expectRealNarration) {
-        Bus::assertDispatched(AnalyzeCardFlavorJob::class);
-        expect($cardRow->status)->not->toBe(AnalysisStatus::Done);
+        Bus::assertDispatched(AnalyzeActivityJob::class);
+        expect($speech->status)->not->toBe(AnalysisStatus::Done);
     } else {
-        Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
         Bus::assertNotDispatched(AnalyzeActivityJob::class);
-        expect($cardRow->status)->toBe(AnalysisStatus::Done)
-            ->and($cardRow->content)->toBeString()
-            ->and($cardRow->content)->not->toBeEmpty();
+        expect($speech->status)->toBe(AnalysisStatus::Done)
+            ->and($speech->content)->toBeString()
+            ->and($speech->content)->not->toBeEmpty();
     }
 
     Carbon::setTestNow();
@@ -783,21 +727,14 @@ it('fills a pre-connect run rule-based and dispatches no LLM job for it', functi
     Carbon::setTestNow('2026-06-10 09:00:00');
     $activity = analyzedActivity('2026-05-20 06:00:00');
     StravaConnection::factory()->for($activity->user)->create(['created_at' => Carbon::parse('2026-06-09 12:00:00')]);
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertNotDispatched(AnalyzeActivityJob::class);
-    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
 
     $groupRows = Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $activity->id)->get();
     expect($groupRows->pluck('analysis_type')->all())->toBe([AnalysisType::PostRunSpeech])
         ->and($groupRows->every(fn (Analysis $row): bool => $row->status === AnalysisStatus::Done))->toBeTrue();
-
-    $cardRow = Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail();
-    expect($cardRow->status)->toBe(AnalysisStatus::Done)
-        ->and($cardRow->content)->toBeString()
-        ->and($cardRow->content)->not->toBeEmpty();
 
     Carbon::setTestNow();
 });
@@ -808,12 +745,10 @@ it('narrates a pre-connect run inside the last 7 days instead of filling it rule
     // window NarrateOnReturnJob already applies to pending runs.
     $activity = analyzedActivity('2026-06-05 06:00:00');
     StravaConnection::factory()->for($activity->user)->create(['created_at' => Carbon::parse('2026-06-09 12:00:00')]);
-    RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertDispatched(AnalyzeActivityJob::class);
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
 
     $groupRows = Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $activity->id)->get();
     expect($groupRows->every(fn (Analysis $row): bool => $row->status !== AnalysisStatus::Done))->toBeTrue();
@@ -825,12 +760,10 @@ it('still narrates a run logged after the Strava connect', function (): void {
     Carbon::setTestNow('2026-06-10 09:00:00');
     $activity = analyzedActivity('2026-06-10 06:00:00');
     StravaConnection::factory()->for($activity->user)->create(['created_at' => Carbon::parse('2026-05-01 12:00:00')]);
-    RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertDispatched(AnalyzeActivityJob::class);
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
 
     Carbon::setTestNow();
 });
@@ -844,20 +777,16 @@ it('defers every LLM call for a run synced while the athlete is away from the ap
     Notification::fake();
     $activity = analyzedActivity(Carbon::today()->setTime(6, 30)->toDateTimeString());
     awayFromTheApp($activity);
-    $card = RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertDispatched(RebuildTrendSnapshotsJob::class);
     Bus::assertNotDispatched(AnalyzeActivityJob::class);
-    Bus::assertNotDispatched(AnalyzeCardFlavorJob::class);
     Notification::assertNothingSent();
 
     $groupRows = Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $activity->id)->get();
     expect($groupRows->pluck('analysis_type')->all())->toBe([AnalysisType::PostRunSpeech])
         ->and($groupRows->every(fn (Analysis $row): bool => $row->status === AnalysisStatus::Pending))->toBeTrue()
-        ->and(Analysis::query()->forSubject(RunCard::class, $card->id, AnalysisType::CardFlavor)->firstOrFail()->status)
-        ->toBe(AnalysisStatus::Pending)
         ->and(Analysis::query()->where('analysis_type', AnalysisType::BriefingMascotVoice)->exists())->toBeFalse()
         ->and(Analysis::query()->where('analysis_type', AnalysisType::ProfileVoice)->exists())->toBeFalse();
 });
@@ -881,12 +810,10 @@ it('still stages the recaps and scores the day for an athlete away from the app'
 it('narrates the run of an athlete seen on the edge of the active window exactly as before', function (): void {
     $activity = analyzedActivity(Carbon::today()->setTime(6, 30)->toDateTimeString());
     $activity->user->forceFill(['last_seen_at' => Carbon::today()->subDays(7)])->save();
-    RunCard::factory()->create(['activity_id' => $activity->id]);
 
     fire($activity);
 
     Bus::assertDispatched(AnalyzeActivityJob::class);
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
     Bus::assertDispatched(AnalyzeBriefingMascotVoiceJob::class);
     Bus::assertDispatched(AnalyzeProfileVoiceJob::class);
 });
@@ -895,14 +822,12 @@ it('narrates a recent run right away (the early pass) while its older history is
     Carbon::setTestNow('2026-06-10 09:00:00');
     $activity = analyzedActivity('2026-06-05 06:00:00');
     StravaConnection::factory()->for($activity->user)->create(['created_at' => Carbon::parse('2026-06-10 08:00:00')]);
-    RunCard::factory()->create(['activity_id' => $activity->id]);
     $older = Activity::factory()->for($activity->user)->summaryOnly()->create();
     ActivityDetail::factory()->for($older)->create(['start_date_local' => Carbon::parse('2025-11-26 06:00:00')]);
 
     fire($activity);
 
     Bus::assertDispatched(AnalyzeActivityJob::class);
-    Bus::assertDispatched(AnalyzeCardFlavorJob::class);
 
     Carbon::setTestNow();
 });
@@ -965,4 +890,14 @@ it('refreshes the run mood once its plan day is graded, before narration reads i
     fire($activity);
 
     expect($activity->postRunStoryLine()->first()?->mood)->toBe(Mood::Blazing);
+});
+
+it('fills a run too short to narrate rule-based with its own reason, and dispatches nothing', function (): void {
+    $activity = analyzedActivity(Carbon::now()->subHour()->toDateTimeString());
+    nonNull($activity->detail)->update(['distance' => 210.0, 'moving_time' => 120]);
+
+    fire($activity);
+
+    Bus::assertNotDispatched(AnalyzeActivityJob::class);
+    expect(Analysis::query()->forSubject(Activity::class, $activity->id, AnalysisType::PostRunSpeech)->value('rule_based_reason'))->toBe(AnalysisOrigin::ShortRun);
 });

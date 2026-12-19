@@ -102,14 +102,14 @@ describe('NarrationRow', () => {
         });
 
         expect(
-            screen.queryByText('previous vs current'),
+            screen.queryByText('Previous vs current'),
         ).not.toBeInTheDocument();
 
         fireEvent.click(
             screen.getByRole('button', { name: /2 earlier version\(s\)/ }),
         );
 
-        expect(screen.getByText('previous vs current')).toBeInTheDocument();
+        expect(screen.getByText('Previous vs current')).toBeInTheDocument();
     });
 
     it('offers a replay only on a flagged row, quoting its last cost', () => {

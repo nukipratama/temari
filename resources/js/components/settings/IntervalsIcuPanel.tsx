@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Unlink, Watch } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
@@ -8,9 +8,9 @@ import SettingsDisconnectLink from '@/components/ui/SettingsDisconnectLink';
 import SettingsRow from '@/components/ui/SettingsRow';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { showToast } from '@/hooks/useToast';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 
-const IntervalsIcuConnectForm = lazyIsland(
+const IntervalsIcuConnectForm = tapIsland(
     () => import('@/components/settings/IntervalsIcuConnectForm'),
 );
 
@@ -92,12 +92,12 @@ export default function IntervalsIcuPanel({
             />
 
             {!healthy && open && (
-                <Suspense fallback={null}>
-                    <IntervalsIcuConnectForm
-                        athleteId={intervalsIcu.athlete_id ?? ''}
-                        onConnected={() => setOpen(false)}
-                    />
-                </Suspense>
+                <IntervalsIcuConnectForm
+                    asked
+                    onDownloadFailed={() => setOpen(false)}
+                    athleteId={intervalsIcu.athlete_id ?? ''}
+                    onConnected={() => setOpen(false)}
+                />
             )}
 
             <DemoBlockedModal

@@ -513,9 +513,7 @@ it('heals the records, week, narration and time-trial evidence of an ingested ru
 
     app(WeeklyAggregator::class)->rebuildFor($user);
     $weekEnding = $weekStart->copy()->endOfWeek(Carbon::SUNDAY)->toDateString();
-    $card = RunCard::query()->where('activity_id', $activity->id)->firstOrFail();
     Analysis::factory()->create(['subject_type' => Activity::class, 'subject_id' => $activity->id, 'analysis_type' => AnalysisType::PostRunSpeech]);
-    Analysis::factory()->create(['subject_type' => RunCard::class, 'subject_id' => $card->id, 'analysis_type' => AnalysisType::CardFlavor]);
     $test = runEvidence($user, $activity, PerformanceEvidenceKind::Test);
     expect(PersonalRecord::query()->where('user_id', $user->id)->where('category', '5km')->value('activity_id'))->toBe($activity->id)
         ->and(WeeklySnapshot::query()->where('user_id', $user->id)->where('week_ending', $weekEnding)->value('runs'))->toBe(2);
@@ -528,7 +526,6 @@ it('heals the records, week, narration and time-trial evidence of an ingested ru
         ->and($record->value_sec)->toBe(1500.0)
         ->and(WeeklySnapshot::query()->where('user_id', $user->id)->where('week_ending', $weekEnding)->value('runs'))->toBe(1)
         ->and(Analysis::query()->where('subject_type', Activity::class)->where('subject_id', $activity->id)->exists())->toBeFalse()
-        ->and(Analysis::query()->where('subject_type', RunCard::class)->where('subject_id', $card->id)->exists())->toBeFalse()
         ->and(PerformanceEvidence::query()->whereKey($test->id)->exists())->toBeFalse();
 });
 

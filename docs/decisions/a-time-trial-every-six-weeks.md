@@ -23,6 +23,10 @@ code_refs:
   - tests/Feature/Plan/TimeTrialPlanTest.php
 ---
 
+> **Partly superseded (2026-12-18) by [[a-10k-trial-waits-until-the-single-run-cap-holds-it]].** A half marathon or longer goal runs a 5K trial until the 110% single-run cap holds 10 km.
+
+> **Partly superseded (2026-12-14) by [[a-season-with-no-supported-time-gets-a-baseline-trial]].** A season with no supported time or no quality slot opens with a 5K trial with no aim in its second week, and a week with no quality slot puts a due trial on its first easy run.
+
 > **Partly superseded (2026-11-02) by [[a-moved-time-trial-may-land-three-weeks-out]].** Only the last 2 weeks before race week are trial-free, so a moved trial or a retry may fall 3 weeks out.
 
 > **Partly superseded (2026-10-08) by [[a-race-block-tapers-two-weeks-and-recovers-in-peak]].** A trial due in a scheduled recovery week now falls due the week before it. Only when that week cannot take it does the trial move to the next week of its cycle. The rest of this decision stands.

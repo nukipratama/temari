@@ -73,7 +73,9 @@ describe('RaceDuel', () => {
         expect(screen.queryByText(/on track/)).not.toBeInTheDocument();
         expect(screen.getByText('supported')).toBeInTheDocument();
         expect(
-            screen.getByText(/so the plan trains at the supported effort/),
+            screen.getByText(
+                /your target is .*% faster than your recent runs support/,
+            ),
         ).toBeInTheDocument();
     });
 

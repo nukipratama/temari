@@ -91,7 +91,7 @@ final class RaceOutlookTool extends UserTool
         }
 
         return [
-            'since' => $first['date'],
+            'since' => Carbon::parse($first['date'])->format('M j'),
             'from' => DurationFormatter::hms($first['supported_time_sec']),
             'to' => DurationFormatter::hms($last['supported_time_sec']),
             'relation' => match ($last['supported_time_sec'] <=> $first['supported_time_sec']) {

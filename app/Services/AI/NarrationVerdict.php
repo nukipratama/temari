@@ -13,6 +13,7 @@ enum NarrationVerdict
 {
     case Eligible;
     case Demo;
+    case TooShort;
     case TooOld;
     case PreConnect;
     case AwaitingBacklog;

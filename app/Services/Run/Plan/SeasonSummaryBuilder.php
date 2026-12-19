@@ -19,9 +19,9 @@ use Illuminate\Support\Carbon;
  * {@see WeeklySnapshot} exists) the actual volume that week logged. Powers the Plan tab's
  * phase-progress bar and week-by-week timeline; see `docs/features/plan-periodizer.md`.
  *
- * `planned_km` is sized like {@see SeasonService::generateGoals()}'s targets: a deterministic,
- * season-start-anchored schedule ({@see PhaseSchedule}/{@see WeekPlanBuilder}/{@see SegmentGenerator}),
- * not materialized {@see \App\Models\PlannedSession} rows, so future weeks are forecasts. The current
+ * `planned_km` is sized like {@see SeasonService::generateGoals()}'s targets: a deterministic
+ * schedule off the season's current level ({@see PhaseSchedule}/{@see WeekPlanBuilder}/{@see SegmentGenerator}),
+ * not materialized {@see \App\Models\PlannedSession} rows; the Plan page's forecast is {@see PlanForecast}. The current
  * week is the exception: it takes the km, phase and eased-from figure of the days the plan holds
  * ({@see CurrentWeekPlanBuilder}), with the arc's figure as "eased from" for a reactive deload.
  */
@@ -122,7 +122,7 @@ final readonly class SeasonSummaryBuilder
 
     /**
      * Every week of the season's arc with the km it prescribes, sized off the
-     * baseline as it stood at season start.
+     * season's current level with the caps as they stood at its start.
      *
      * @return list<array{week_start: Carbon, phase: PlanPhase, zone: string, planned_km: float, sessions: int}>
      */
@@ -147,20 +147,22 @@ final readonly class SeasonSummaryBuilder
         $result = [];
         foreach ($weeks as $i => $week) {
             $dayRows = WeekPlanBuilder::build($week['week_start'], $week['phase'], $baselineData['sessions_per_week'], [], $raceDistanceM, $isSelfScaled, preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, zone: $week['zone'], twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
-            $primaryEasyDate = self::primaryEasyDate($dayRows);
+            $easyDays = count(array_filter($dayRows, static fn (array $row): bool => $row['session_type'] === SessionType::Easy));
 
             $plannedKm = 0.0;
             $sessions = 0;
-            foreach ($dayRows as $date => $row) {
+            foreach ($dayRows as $row) {
                 $plannedKm += SegmentGenerator::coreKmFor(
                     $row['session_type'],
-                    $date === $primaryEasyDate,
+                    $easyDays,
                     $baselineData['long_run_km'],
                     $multipliers[$i],
                     $baselineData['long_run_cap_km'],
                     $raceDistanceM,
                     $baselineData['long_run_progression_cap_km'],
                     $row['fall_off_tilt'] ?? null,
+                    easyFloorKm: $baselineData['easy_floor_km'],
+                    phase: $week['phase'],
                 );
                 if ($row['session_type'] !== SessionType::Rest) {
                     $sessions++;
@@ -171,23 +173,5 @@ final readonly class SeasonSummaryBuilder
         }
 
         return $result;
-    }
-
-    /**
-     * The week's first (date-order) Easy day — mirrors {@see PlanRenderer::primaryEasyDate()}
-     * against a pure `WeekPlanBuilder::build()` result rather than stored rows.
-     *
-     * @param array<string, array{session_type: SessionType, phase: PlanPhase}> $dayRows
-     */
-    private static function primaryEasyDate(array $dayRows): ?string
-    {
-        ksort($dayRows);
-        foreach ($dayRows as $date => $row) {
-            if ($row['session_type'] === SessionType::Easy) {
-                return $date;
-            }
-        }
-
-        return null;
     }
 }

@@ -1,7 +1,7 @@
 {
     "sessions_this_week": 5,
     "phase": "build",
-    "planned_km_this_week": 41.3,
+    "planned_km_this_week": 42.0,
     "planned_km_eased_from": null,
     "credited_this_week": 2,
     "hard_budget": null,
@@ -16,7 +16,7 @@
                 {
                     "key": "main",
                     "minutes": null,
-                    "km": 8.8,
+                    "km": 7.1,
                     "zone": "Z2",
                     "pace_label": "easy",
                     "pace_sec_per_km": null,
@@ -24,16 +24,16 @@
                 }
             ],
             "hr_cap_bpm": null,
-            "distance_km": 8.8,
-            "asked_km": 8.8,
+            "distance_km": 7.1,
+            "asked_km": 7.1,
             "pinned": false,
             "skipped": false,
-            "status": "partial",
+            "status": "done",
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -41,6 +41,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "easy means easy. slow enough to talk, that's the whole point.",
             "advice_note": null,
             "eased_from": null,
@@ -49,7 +50,7 @@
             "ran_hot": false,
             "result_note": null,
             "ran_pace_sec_per_km": 340,
-            "ran_label": "avg 159 bpm \u00b7 5:40/km",
+            "ran_label": "avg 153 bpm \u00b7 5:40/km",
             "actual_km": 6.5,
             "credited_km": 6.5,
             "activities": [
@@ -75,7 +76,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 2,
@@ -111,8 +112,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -120,6 +121,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "short, hard reps. lifts your ceiling so race pace feels roomier.",
             "advice_note": null,
             "eased_from": null,
@@ -142,7 +144,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 3,
@@ -333,7 +335,7 @@
                                 "low": 0,
                                 "high": 0
                             },
-                            "ahead_of_plan_pct": -23.9,
+                            "ahead_of_plan_pct": -17.8,
                             "form_signals_conflict": false
                         }
                     }
@@ -362,8 +364,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -371,12 +373,13 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "easy means easy. slow enough to talk, that's the whole point.",
             "advice_note": null,
             "eased_from": {
                 "session_type": "tempo",
                 "distance_km": null,
-                "voice": "yesterday was hard, so today stays easy."
+                "voice": "easy today, replacing tempo because you had a demanding session within 24h."
             },
             "pace_eased_from": null,
             "credit_note": null,
@@ -390,7 +393,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 4,
@@ -407,8 +410,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -416,6 +419,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "rest day. this is where the training actually lands.",
             "advice_note": null,
             "eased_from": null,
@@ -431,7 +435,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 5,
@@ -442,7 +446,7 @@
                 {
                     "key": "main",
                     "minutes": null,
-                    "km": 5.4,
+                    "km": 6.0,
                     "zone": "Z2",
                     "pace_label": "easy",
                     "pace_sec_per_km": null,
@@ -450,16 +454,16 @@
                 }
             ],
             "hr_cap_bpm": null,
-            "distance_km": 5.4,
-            "asked_km": 5.4,
+            "distance_km": 6.0,
+            "asked_km": 7.1,
             "pinned": false,
             "skipped": false,
             "status": "planned",
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -467,6 +471,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "easy means easy. slow enough to talk, that's the whole point.",
             "advice_note": null,
             "eased_from": null,
@@ -482,7 +487,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 6,
@@ -493,7 +498,7 @@
                 {
                     "key": "main",
                     "minutes": null,
-                    "km": 13.5,
+                    "km": 13.6,
                     "zone": "Z2",
                     "pace_label": "easy",
                     "pace_sec_per_km": null,
@@ -501,16 +506,16 @@
                 }
             ],
             "hr_cap_bpm": null,
-            "distance_km": 13.5,
-            "asked_km": 13.5,
+            "distance_km": 13.6,
+            "asked_km": 13.6,
             "pinned": false,
             "skipped": false,
             "status": "planned",
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -518,6 +523,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "time on feet. builds the engine the race runs on. chatty effort the whole way.",
             "advice_note": null,
             "eased_from": null,
@@ -533,7 +539,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         },
         {
             "id": 7,
@@ -550,8 +556,8 @@
             "compliance_score": null,
             "prescribed_km": null,
             "ran_anyway": false,
-            "prescription_reason": null,
-            "prescription_budget": null,
+            "prescription_why": null,
+            "budget_change": null,
             "fall_off_tilt": null,
             "goal_pace": null,
             "stepping_stone": false,
@@ -559,6 +565,7 @@
             "fast_finish": null,
             "race_long": null,
             "time_trial": null,
+            "pacing": null,
             "purpose": "rest day. this is where the training actually lands.",
             "advice_note": null,
             "eased_from": null,
@@ -574,7 +581,7 @@
             "flagged": false,
             "override": null,
             "dropped_from": null,
-            "hard_day_dropped": false
+            "hard_day_why": null
         }
     ]
 }

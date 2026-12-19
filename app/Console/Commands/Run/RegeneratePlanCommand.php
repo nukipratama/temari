@@ -7,10 +7,12 @@ namespace App\Console\Commands\Run;
 use App\Actions\AI\RecentlyActiveUsers;
 use App\Models\User;
 use App\Services\Run\Plan\Periodizer;
+use App\Services\Run\Plan\PlanChangeNotice;
 use App\Services\Run\Plan\PlanRegenerateCooldown;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -27,6 +29,7 @@ class RegeneratePlanCommand extends Command
         Periodizer $periodizer,
         RecentlyActiveUsers $activeUsers,
         PlanRegenerateCooldown $regenerateCooldown,
+        PlanChangeNotice $planChangeNotice,
     ): int {
         $userId = $this->option('user');
 
@@ -45,6 +48,7 @@ class RegeneratePlanCommand extends Command
             // command died on the first user holding one.
             try {
                 $periodizer->regenerate($user);
+                $planChangeNotice->announceWeek($user, Carbon::today(), weekJustWritten: Carbon::today()->isMonday());
 
                 if (isset($narratable[$user->id])) {
                     $regenerateCooldown->start($user);

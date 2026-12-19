@@ -6,6 +6,7 @@ namespace App\Actions\AI;
 
 use App\Models\User;
 use App\Services\AI\AnalysisService;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -69,6 +70,7 @@ class RequestTodaysBriefing
                 AnalysisType::BRIEFING_SUBJECT_TYPE,
                 $user->id,
                 AnalysisType::BriefingMascotVoice,
+                AnalysisOrigin::Demo,
                 $today,
                 refillDone: $invalidate,
             );

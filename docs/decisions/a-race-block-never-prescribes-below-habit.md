@@ -26,6 +26,8 @@ code_refs:
 
 > **Partly superseded (2026-10-09) by [[the-volume-floor-solves-the-weeks-the-plan-lays-out]].** Rule 6's "each one matches the athlete's mean" and the clarification's "no training week exceeds habit" no longer hold: a held block's training weeks average the floor, each within 10% of it.
 
+> **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** Half the week no longer bounds the readiness long run. The 110% cap stages it instead.
+
 # A race block never prescribes below habit, and the load guard outranks that
 
 **Status:** Accepted (2026-09-18)

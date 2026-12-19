@@ -198,7 +198,7 @@ function makeRowForRowJobTest(string $discriminator = '2026-05-18'): Analysis
     ]);
 }
 
-it('marks row Done with content on successful generation', function (): void {
+it('marks row Done with content on successful generation, and re-arms its retry budget', function (): void {
     $row = makeRowForRowJobTest();
 
     fakeSuccessRowJob($row->id)->handle(app(AnalysisService::class), app(AnalysisRowState::class));
@@ -206,7 +206,7 @@ it('marks row Done with content on successful generation', function (): void {
     $fresh = $row->refresh();
     expect($fresh->status)->toBe(AnalysisStatus::Done)
         ->and($fresh->content)->toBe('generated')
-        ->and($fresh->attempts)->toBe(1);
+        ->and($fresh->attempts)->toBe(0);
 });
 
 it('does not reclaim a Processing row on a duplicate delivery but permits a queue retry', function (): void {
@@ -235,7 +235,7 @@ it('does not reclaim a Processing row on a duplicate delivery but permits a queu
     $retry->handle(app(AnalysisService::class), app(AnalysisRowState::class));
 
     expect($retryRow->refresh()->status)->toBe(AnalysisStatus::Done)
-        ->and($retryRow->refresh()->attempts)->toBe(2)
+        ->and($retryRow->refresh()->attempts)->toBe(0)
         ->and($retryRow->refresh()->content)->toBe('generated');
 });
 
@@ -519,7 +519,7 @@ it('never spends the retry budget while generation is paused, so a pause cannot 
 
     $resumed = $row->refresh();
     expect($resumed->status)->toBe(AnalysisStatus::Done)
-        ->and($resumed->attempts)->toBe(1);
+        ->and($resumed->attempts)->toBe(0);
 });
 
 it('still bills a manual re-trigger of a dead-lettered block, only refusing queue-driven re-entry', function (): void {

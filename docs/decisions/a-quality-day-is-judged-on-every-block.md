@@ -15,6 +15,8 @@ code_refs:
 
 **Status:** Accepted (2026-10-15). Amends the tempo and rep-window rules of [[a-day-is-graded-on-distance-and-intent]] and [[grading-follows-shown-advice-and-actual-stimulus]]; issue [#2149](https://github.com/nukipratama/temari/issues/2149).
 
+> **Partly superseded (2026-12-18) by [[a-rep-is-a-lap-near-the-fastest-pace]].** `IntervalDetector` now merges back-to-back rep laps into one rep instead of rejecting the run.
+
 ## Context
 
 [SessionIntentJudge](app/Services/Run/Plan/SessionIntentJudge.php) read a tempo from one stored best-effort window: the longest of the fixed windows (30 s up to 60 min) that fit inside the longest single block, taken from anywhere in the run. A 15-minute block read the 10-minute window, and on a 2 × 10 min tempo pace proved one block while heart-rate minutes stood in for the other. Laps couldn't help: a watch's 1 km autosplit cuts each block in two, and `IntervalDetector::detect()` rejects back-to-back work laps. In prod, a 2 × 10 min tempo at 6:03/km, run as prescribed with lap presses at each boundary, was judged on a single 10-minute stretch at 5:31/km; its blocks actually ran 5:29 and 5:50.

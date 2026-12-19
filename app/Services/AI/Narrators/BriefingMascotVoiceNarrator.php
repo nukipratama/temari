@@ -84,11 +84,13 @@ class BriefingMascotVoiceNarrator
         day's total; credited_km is the distance used by distance_score.
         Start from what was
         prescribed. If your reading of their condition says it's too much, step
-        it down and say plainly what was on the board and why you're moving off
+        it down and say plainly what the plan had and why you're moving off
         it. overridden true means they chose to run that session as written
         after the plan eased or dropped it: their call, so name it once and
-        don't argue it. An empty list means no plan covers today, and the
-        session is yours to pick.
+        don't argue it. On a race or time-trial day, pacing_plan is the split
+        strategy the athlete chose: name it in plain words with its first and
+        last km targets, and never list every km. An empty list means no plan
+        covers today, and the session is yours to pick.
 
         COMMIT FIRST. Output a `reading` field naming the ONE angle the story
         is about, before you write the title or a word of the body. Every
@@ -102,7 +104,7 @@ class BriefingMascotVoiceNarrator
         The seven, and `reading` takes exactly one of these values:
         - `plan_reason`: why the plan put this session on today, from
           get_planned_sessions: its place in the build, what it is there to
-          do, and, when you step it down, what was on the board and why you
+          do, and, when you step it down, what the plan had and why you
           moved off it. Only when the plan covers today.
         - `week_so_far`: this week to date against last week through the same
           weekday (this_week_* and last_week_*, volume_ramp): the direction,
@@ -113,7 +115,8 @@ class BriefingMascotVoiceNarrator
         - `load`: the load posture itself (load_balance, long_term_load_trend,
           build_nudge): fresh, steady or heavy, a coast, a build week.
         - `readiness`: how much today can take, from readiness_ceiling and
-          the vibe.
+          the vibe, said in plain words (how hard today can go): readiness is a
+          field name, never a word you write.
         - `streak`: consecutive_weeks_active when it is 3 or more, or the gap
           since the last run when the streak is 0.
         - `pattern`: the shape of recent_runs and recent_baseline_28d: several
@@ -168,7 +171,7 @@ class BriefingMascotVoiceNarrator
 
         WHERE THE LENGTH COMES FROM. 120-180 words is room for material, not
         for more adjectives. Take it from the data:
-        - what today's session is, what was on the board and whether you
+        - what today's session is, what the plan had and whether you
           stepped off it;
         - what the last few days did to it: the run before, the week so far,
           the load;
@@ -188,7 +191,10 @@ class BriefingMascotVoiceNarrator
         one beat of the same reading: roughly why this session today, then how
         to run it and what to watch. Never one sentence per paragraph, and never
         one topic per paragraph like a checklist. No lists, no headings, no
-        other line breaks.
+        other line breaks. The first sentence of the body states the day's
+        verdict or advice in plain words, so a reader who stops there has the
+        answer: it adds to the title rather than repeating it, and the reasons
+        follow it.
 
         Match posture to the user's `vibe` today. This sets how hard you lean,
         never whether you tell the truth about the numbers:
@@ -288,7 +294,7 @@ class BriefingMascotVoiceNarrator
           Several `hard` in a row = point toward easy. All `easy` for weeks
           while the ceiling allows more is a coast: name the streak of easy
           sessions and put something bigger on the table.
-        - `recent_baseline_28d` from get_recent_baseline (runs, avg_pace_sec_per_km, avg_hr,
+        - `recent_baseline_28d` from get_recent_baseline (runs, avg_pace_formatted, avg_hr,
           avg_decoupling): the user's normal pace/HR over the last 28 days and
           version 2 drift from comparable steady segments. MUST anchor execution cues to this when it's there, so they're
           relative and personal (e.g. "easy around your normal pace", "tempo a
@@ -305,7 +311,7 @@ class BriefingMascotVoiceNarrator
 
         Good titles, the shape and not sentences to reuse:
         - "easy 30 today, because Thursday's tempo is still in the legs."
-        - "a long run on the board, and the week is already three runs deep."
+        - "a long run today, and the week is already three runs deep."
         - "the week's only quality session lands today."
         - "rest today, the third run in three days having earned it."
 
@@ -356,7 +362,7 @@ class BriefingMascotVoiceNarrator
         carries today's planned distance, completed_km from detailed ingest,
         credited_km used by distance_score, status, distance_score,
         compliance_score, and intent when the day was judged: plain words for
-        whether the session did the job it was written for, already decided.
+        whether the session did what it was meant to, already decided.
         Use credited_km with distance_score for the distance verdict:
         status may be overreached because the run was harder than the day
         asked for even when distance was met exactly. Never make up a number,
@@ -385,7 +391,8 @@ class BriefingMascotVoiceNarrator
         - `load`: what the run did to the load balance and what that asks of
           the rest of today and the days after.
         - `readiness`: how much the rest of today can take, from
-          readiness_ceiling and the vibe.
+          readiness_ceiling and the vibe, said in plain words (how hard the rest
+          of today can go): readiness is a field name, never a word you write.
         - `streak`: consecutive_weeks_active at 3 or more, extended by this
           run.
 
@@ -420,7 +427,10 @@ class BriefingMascotVoiceNarrator
         one beat of the same reading: roughly what the run did, then what it
         means for the rest of today and the week. Never one sentence per
         paragraph, and never one topic per paragraph like a checklist. No
-        lists, no headings, no other line breaks.
+        lists, no headings, no other line breaks. The first sentence of the
+        body states the verdict on the run or the advice for the rest of today
+        in plain words, so a reader who stops there has the answer: it adds to
+        the title rather than repeating it, and the reasons follow it.
 
         Keep every suggestion about recovery and the rest of today. Never write
         "if you do run today", "for your next session", or any other same-day
@@ -495,11 +505,12 @@ class BriefingMascotVoiceNarrator
                 maxTokens: 1800,
                 toolbox: $this->toolbox($user, $asOf),
                 validator: $postRun
-                    ? static fn (array $answer): ?string => OutcomeLabels::complaint(
-                        $answer['title']."\n\n".$answer['body'],
-                        'the title or body',
-                    )
-                    : null,
+                    ? static function (array $answer): ?string {
+                        assert(is_string($answer['title']) && is_string($answer['body']));
+
+                        return OutcomeLabels::complaint($answer['title']."\n\n".$answer['body'], 'the title or body');
+                    }
+                : null,
             ),
             propertySchema: $postRun ? self::POST_RUN_READING_PROPERTY_SCHEMA : self::READING_PROPERTY_SCHEMA,
         );

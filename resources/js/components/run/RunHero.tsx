@@ -112,7 +112,7 @@ export default function RunHero({
                 className="flex items-start gap-3.5"
             >
                 <div className="min-w-0 flex-1">
-                    <Eyebrow token="micro" tone="ink-2">
+                    <Eyebrow kind="caption" token="micro" tone="ink-2">
                         {formatShortDateTimeId(detail.start_date_local)}
                     </Eyebrow>
                     <h1 className="mt-1 font-serif text-quote-lg italic text-foreground">
@@ -154,7 +154,12 @@ export default function RunHero({
                             </b>
                             <span className="text-meta">km</span>
                         </div>
-                        <Eyebrow token="micro" tone="ink-3" className="mt-1">
+                        <Eyebrow
+                            kind="caption"
+                            token="micro"
+                            tone="ink-3"
+                            className="mt-1"
+                        >
                             DISTANCE
                         </Eyebrow>
                     </div>

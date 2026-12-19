@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\Run\Metrics\ResolveRunBaselineAction;
+use App\Enums\SessionType;
 use App\Exceptions\AI\UnavailableException;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\RunQuestion;
 use App\Models\AI\TokenUsage;
+use App\Models\PlannedSession;
 use App\Models\User;
 use App\Services\AI\Narrators\RunQuestionNarrator;
 use App\Services\Run\Metrics\RelativeEffort;
@@ -194,6 +196,17 @@ it('serves this run even when the tool call carries another run id as arguments'
 
     expect($forged)->toContain('"distance_km":8')
         ->and($forged)->not->toContain('21.1');
+});
+
+it('tells the plan tool which run of a two-run day the question is about', function (): void {
+    $user = User::factory()->create();
+    [$mine, $myDetail] = runQuestionFixture($user, distance: 2810.0);
+    runQuestionFixture($user, distance: 3830.0);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-05-18', 'session_type' => SessionType::Easy]);
+
+    expect(runQuestionNarrator('{}')->toolbox($mine, $myDetail, 1)->invoke('get_planned_sessions', '{}'))
+        ->toContain('"this_run_km":2.8')
+        ->toContain('"runs_that_day":2');
 });
 
 it('cannot reach another run through an invented tool name', function (): void {

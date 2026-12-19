@@ -12,24 +12,3 @@ it('exposes a representative label', function (): void {
     expect(Badge::HeatTamer->label())->toBe('🔥 Heat Tamer')
         ->and(Badge::Headwind->label())->toBe('🌬️ Headwind');
 });
-
-it('exposes an emoji-free prompt label for every case', function (Badge $badge): void {
-    $label = $badge->promptLabel();
-
-    expect($label)->not->toBe('')->toBeString()
-        // First character is a letter: the leading emoji has been stripped.
-        ->and(preg_match('/^\p{L}/u', $label))->toBe(1)
-        // No snake_case slug bled through.
-        ->and($label)->not->toContain('_');
-})->with(Badge::cases());
-
-it('maps representative badges to their emoji-free prompt labels', function (): void {
-    expect(Badge::NegativeSplit->promptLabel())->toBe('Negative Split')
-        ->and(Badge::RainWarrior->promptLabel())->toBe('Rain Warrior')
-        ->and(Badge::HeldBack->promptLabel())->toBe('Held Back');
-});
-
-it('maps a list of slugs to prompt labels, dropping unknown slugs', function (): void {
-    expect(Badge::promptLabelsFor(['negative_split', 'not_a_badge', 'rain_warrior']))
-        ->toBe(['Negative Split', 'Rain Warrior']);
-});

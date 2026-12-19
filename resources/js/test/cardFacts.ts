@@ -28,8 +28,21 @@ export function makeCardFacts(
         polyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
         race_name: null,
         race_distance: null,
-        splits: [],
         pace_profile: [],
+        flavor: null,
+        splits: {
+            mode: 'splits',
+            segments: [
+                { kind: 'km', metres: 1000, seconds: 371 },
+                { kind: 'km', metres: 1000, seconds: 365 },
+                { kind: 'km', metres: 1000, seconds: 368 },
+                { kind: 'km', metres: 1000, seconds: 362 },
+                { kind: 'km', metres: 1000, seconds: 366 },
+                { kind: 'partial', metres: 284, seconds: 106 },
+            ],
+        },
+        splits_unavailable: null,
+        workout: null,
         ...overrides,
     };
 }

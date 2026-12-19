@@ -1,13 +1,13 @@
 import { CircleAlert } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import type { SharedProps } from '@/types/inertia';
 
 import Banner from '@/components/ui/Banner';
 import { useSharedProps } from '@/hooks/useSharedProps';
-import { lazyIsland } from '@/lib/lazyIsland';
+import { tapIsland } from '@/lib/lazyIsland';
 
-const DemoBlockedModal = lazyIsland(
+const DemoBlockedModal = tapIsland(
     () => import('@/components/DemoBlockedModal'),
 );
 
@@ -50,13 +50,13 @@ export default function ErrorBanner() {
                 </Banner>
             )}
             {demoBlocked && (
-                <Suspense fallback={null}>
-                    <DemoBlockedModal
-                        open={!dismissed}
-                        onClose={() => setDismissedErrors(errors)}
-                        {...DEMO_READ_ONLY_BLOCKED}
-                    />
-                </Suspense>
+                <DemoBlockedModal
+                    asked={!dismissed}
+                    onDownloadFailed={() => setDismissedErrors(errors)}
+                    open={!dismissed}
+                    onClose={() => setDismissedErrors(errors)}
+                    {...DEMO_READ_ONLY_BLOCKED}
+                />
             )}
         </>
     );

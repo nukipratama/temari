@@ -2,10 +2,13 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import StravaSyncButton from './StravaSyncButton';
 import { SYNC_DEMO_BLOCKED } from './SyncDemoBlockedModal';
+
+preloadIslands(() => import('@/components/SyncDemoBlockedModal'), nudgeDialog);
 
 describe('StravaSyncButton', () => {
     it('renders a connect link to the OAuth redirect when disconnected', () => {

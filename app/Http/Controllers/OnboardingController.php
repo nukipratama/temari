@@ -72,13 +72,12 @@ class OnboardingController extends Controller
             ]);
         }
 
-        if ($request->hasAny(['experience_level', 'sessions_per_week', 'goal_type', 'run_days', 'long_run_day'])) {
+        if ($request->hasAny(['experience_level', 'sessions_per_week', 'run_days', 'long_run_day'])) {
             TrainingPreference::query()->updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'experience_level' => $request->validated('experience_level'),
                     'sessions_per_week' => $request->validated('sessions_per_week'),
-                    'goal_type' => $request->validated('goal_type'),
                     'run_days' => $request->validated('run_days'),
                     'long_run_day' => $request->validated('long_run_day'),
                 ],

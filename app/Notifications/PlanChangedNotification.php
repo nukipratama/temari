@@ -8,6 +8,7 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Enums\NotificationKind;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\PlanOverrideKind;
+use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
@@ -18,9 +19,10 @@ use App\Notifications\Concerns\SetsWebPushExpiry;
 use App\Notifications\Messages\InboxMessage;
 use App\Notifications\Messages\TelegramMessage;
 use App\Services\Notifications\ChannelRouter;
-use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanChangeNotice;
 use App\Services\Run\Plan\QualityOverride;
+use App\Services\Run\Plan\SessionPurpose;
+use App\Services\Run\Plan\TimeTrial;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -78,7 +80,7 @@ class PlanChangedNotification extends Notification implements ShouldQueue
 
         $session = $this->sessionFor($notifiable);
         if (! $session instanceof PlannedSession || PlanChangeNotice::decisionOf($session) === $this->was) {
-            PlanChangeNotice::release($notifiable, $this->date);
+            PlanChangeNotice::release($notifiable, self::dedupeKeyFor($this->date));
 
             return false;
         }
@@ -127,10 +129,12 @@ class PlanChangedNotification extends Notification implements ShouldQueue
         $was = self::label(SessionType::from($decision['session_type']));
         $minutes = $session->prescribed_hard_minutes ?? 0;
         $lostHardMinutes = $decision['hard_minutes'] > 0 && $minutes === 0;
+        $trial = TimeTrial::of($session);
 
         return match (true) {
             $session->session_type === SessionType::Rest => "{$day} is now a rest day",
-            $lostHardMinutes && $session->prescription_reason === Periodizer::NO_FAST_FINISH_REASON => "{$day}'s long run no longer has a fast finish",
+            $trial instanceof TimeTrial => $session->session_type->value === $decision['session_type'] ? "{$day} is a {$trial->label()}" : "{$day}'s {$was} is now a {$trial->label()}",
+            $lostHardMinutes && $session->prescription_reason === PrescriptionReason::NoFastFinishBudget => "{$day}'s long run no longer has a fast finish",
             $lostHardMinutes && $session->session_type !== SessionType::Long => "{$day}'s {$was} is now an easy run",
             $session->session_type->value !== $decision['session_type'] => "{$day}'s {$was} is now ".self::withArticle(self::label($session->session_type)),
             $lostHardMinutes => "{$day}'s long run is now at easy pace",
@@ -154,35 +158,34 @@ class PlanChangedNotification extends Notification implements ShouldQueue
             return null;
         }
         if ($week->override_kind instanceof PlanOverrideKind) {
-            return "You can't bring it back: ".QualityOverride::ONE_A_WEEK_RULE." This week's is used.";
+            return "you can't bring it back: ".QualityOverride::ONE_A_WEEK_RULE." this week's is used.";
         }
         $blocker = QualityOverride::raceBlocker($week, app(ResolveActiveRaceAction::class)($user->id));
         if ($blocker !== null) {
-            return "You can't bring it back: it's {$blocker}, and ".QualityOverride::RACE_RULE;
+            return "you can't bring it back: it's {$blocker}, and ".QualityOverride::RACE_RULE;
         }
         if ($budget === null) {
-            return 'Bring it back from the plan as a third hard day this week.';
+            return 'bring it back from the plan as a third hard day this week.';
         }
         $cost = $budget['needed_minutes'] - $budget['left_minutes'];
 
         return $cost > 0
-            ? "Bring it back from the plan for {$cost} hard min over this week's cap."
-            : 'Bring it back from the plan.';
+            ? "bring it back from the plan for {$cost} hard min over this week's cap."
+            : 'bring it back from the plan.';
     }
 
     private static function body(PlannedSession $session, ?string $bringBack): string
     {
-        $reason = $session->prescription_reason;
-        $lines = [match ($reason) {
-            null => 'Open the plan to see the week as it stands.',
-            Periodizer::BUDGET_SPENT_REASON, Periodizer::NO_FAST_FINISH_REASON => "This week's hard-minute budget is spent.",
-            default => ucfirst($reason).'.',
-        }];
-        if ($bringBack !== null) {
-            $lines[] = $bringBack;
-        }
+        $budget = $session->prescription_budget;
+        $trial = TimeTrial::of($session);
 
-        return implode(' ', $lines);
+        return implode(' ', array_filter([
+            $trial instanceof TimeTrial ? SessionPurpose::ofTrial($trial->aimTimeSec, $trial->retry) : null,
+            $budget === null
+                ? $session->prescription_reason?->line() ?? 'open the plan to see the week as it stands.'
+                : PrescriptionReason::budgetLine($session->prescription_reason, $budget),
+            $bringBack,
+        ]));
     }
 
     private function sessionFor(User $notifiable): ?PlannedSession

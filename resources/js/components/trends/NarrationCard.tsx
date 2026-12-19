@@ -20,7 +20,7 @@ interface NarrationCardProps {
     className?: string;
 }
 
-const EYEBROW_LABEL = "Temari's read";
+const EYEBROW_LABEL = "temari's read";
 
 /**
  * Splits an untitled read's "{title}\n\n{description}" text (the rule-based

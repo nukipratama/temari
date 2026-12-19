@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { PastYouComparison, PastYouTrend } from '@/types/inertia';
 
+import { labelText } from '@/test/labelText';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import NoVerdictPanel from './NoVerdictPanel';
@@ -130,7 +131,7 @@ describe('NoVerdictPanel', () => {
         render(<NoVerdictPanel trend={trend([])} />);
 
         expect(
-            screen.getByText(/You vs Past You · Last 42 Days/),
+            screen.getByText(labelText('You vs past you · last 42 days')),
         ).toBeInTheDocument();
     });
 });

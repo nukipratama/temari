@@ -30,6 +30,8 @@ function athlete(overrides: Partial<AthleteRow> = {}): AthleteRow {
                 demo: 0,
                 capped: 0,
                 return: 0,
+                history: 0,
+                short_run: 0,
                 content_filter: 0,
                 rejected_output: 0,
                 unattributed: 0,
@@ -78,6 +80,8 @@ describe('RuleBasedPanel', () => {
                                 demo: 0,
                                 capped: 31,
                                 return: 14,
+                                history: 0,
+                                short_run: 0,
                                 content_filter: 4,
                                 rejected_output: 0,
                                 unattributed: 2,
@@ -95,6 +99,8 @@ describe('RuleBasedPanel', () => {
                                 demo: 0,
                                 capped: 0,
                                 return: 6,
+                                history: 0,
+                                short_run: 0,
                                 content_filter: 3,
                                 rejected_output: 0,
                                 unattributed: 0,
@@ -126,6 +132,8 @@ describe('RuleBasedPanel', () => {
                                 demo: 0,
                                 capped: 0,
                                 return: 0,
+                                history: 0,
+                                short_run: 0,
                                 content_filter: 4,
                                 rejected_output: 1,
                                 unattributed: 2,
@@ -147,7 +155,7 @@ describe('RuleBasedPanel', () => {
         );
     });
 
-    it('does not flag demo or capped rows', () => {
+    it('does not flag demo, capped or history rows', () => {
         render(
             <RuleBasedPanel
                 athletes={[
@@ -160,6 +168,8 @@ describe('RuleBasedPanel', () => {
                                 demo: 5,
                                 capped: 3,
                                 return: 0,
+                                history: 2,
+                                short_run: 0,
                                 content_filter: 0,
                                 rejected_output: 0,
                                 unattributed: 0,
@@ -174,6 +184,9 @@ describe('RuleBasedPanel', () => {
             'text-ember-ink',
         );
         expect(screen.getByText('daily ceiling reached')).not.toHaveClass(
+            'text-ember-ink',
+        );
+        expect(screen.getByText('history backfill')).not.toHaveClass(
             'text-ember-ink',
         );
     });
@@ -191,6 +204,8 @@ describe('RuleBasedPanel', () => {
                                 demo: 0,
                                 capped: 1,
                                 return: 0,
+                                history: 0,
+                                short_run: 0,
                                 content_filter: 0,
                                 rejected_output: 0,
                                 unattributed: 0,

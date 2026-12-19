@@ -5,9 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlanRaceCard as PlanRaceCardPayload } from '@/types/inertia';
 
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import PlanRaceCard from './PlanRaceCard';
+
+preloadIslands(nudgeDialog);
 
 const TODAY = '2026-10-11';
 
@@ -40,6 +43,24 @@ function lastPostCall() {
 }
 
 describe('PlanRaceCard', () => {
+    it.each([
+        [false, 'your long run gets to 7.7 km of the 10 km before race day.'],
+        [true, 'your longest run going in is 7.7 km of the 10 km.'],
+    ])(
+        'says how far the longest run gets short of the race (tapering: %s)',
+        (tapering, line) => {
+            render(
+                <PlanRaceCard
+                    card={card()}
+                    today={TODAY}
+                    longestRun={{ km: 7.7, tapering }}
+                />,
+            );
+
+            expect(screen.getByRole('link')).toHaveTextContent(line);
+        },
+    );
+
     it('renders nothing without a race, or for a result the season card states', () => {
         const { container, rerender } = render(
             <PlanRaceCard card={null} today={TODAY} />,

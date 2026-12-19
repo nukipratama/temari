@@ -25,7 +25,7 @@ class RelativeEffort
     public const string BELOW = 'below';
 
     /** Minimum prior runs *with* a TRIMP before we trust the baseline enough to compare. */
-    private const int MIN_BASELINE_RUNS = 3;
+    public const int MIN_BASELINE_RUNS = 3;
 
     public function __construct(private readonly ResolveRunBaselineAction $baseline)
     {

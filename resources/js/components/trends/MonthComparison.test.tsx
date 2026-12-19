@@ -22,7 +22,7 @@ describe('MonthComparison', () => {
     it('labels the section and embeds the long-term load chart', () => {
         render(<MonthComparison trend={series([40, 41, 42])} />);
 
-        expect(screen.getByText('long-term load')).toBeInTheDocument();
+        expect(screen.getByText('Long-term load')).toBeInTheDocument();
         expect(screen.getByTestId('fitness-panel')).toBeInTheDocument();
     });
 

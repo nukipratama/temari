@@ -3,7 +3,7 @@ title: Run detail (single activity)
 description: One run, fully unpacked — a headline hero, a "Past You" match, the headline + story + anchored claims voice card, the Q&A panel, and the breakdown (vitals, splits, laps)
 tags: [feature, runs]
 status: living
-reviewed: 2026-11-09
+reviewed: 2026-12-07
 code_refs:
   - resources/js/pages/Runs/Show.tsx
   - app/Http/Controllers/RunController.php
@@ -23,6 +23,10 @@ code_refs:
   - resources/js/components/run/SplitsChart.tsx
   - resources/js/components/run/HardMinuteHeatLine.tsx
   - app/Services/Run/Metrics/RunHardMinutes.php
+  - app/Services/Run/Plan/PacingReview.php
+  - app/Services/Run/Metrics/RunDistanceTimes.php
+  - resources/js/components/run/PacingReview.tsx
+  - resources/js/components/pacing/PacingReviewStrip.tsx
   - resources/js/components/run/LapsCarousel.tsx
   - resources/js/components/run/RouteMap.tsx
   - resources/js/components/temari/AnalysisStatus.tsx
@@ -58,15 +62,16 @@ the spec — a slice that adds a section adds it here too:
 3. [RunHydratingNotice](../../resources/js/components/run/RunHydratingNotice.tsx), when the deeper fetch is still in flight
 4. [RunHero](../../resources/js/components/run/RunHero.tsx) — identity, the headline stat block, and the route + conditions slab
 5. [PastYouCard](../../resources/js/components/run/PastYouCard.tsx), when there is a match
-6. [RunLenses](../../resources/js/components/run/RunLenses.tsx) — "what Temari says"
+6. [RunLenses](../../resources/js/components/run/RunLenses.tsx) — "What temari says"
 7. [AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx)
 8. the `THE BREAKDOWN` eyebrow
 9. [VitalsCard](../../resources/js/components/run/VitalsCard.tsx)
 10. [SplitsChart](../../resources/js/components/run/SplitsChart.tsx)
-11. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx)
-12. the Strava provenance footer
+11. [PacingReview](../../resources/js/components/run/PacingReview.tsx), on a race or aimed time-trial day's run only
+12. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx)
+13. the Strava provenance footer
 
-**Sections 5-11 are gated on the run being detailed.** While `awaitingDetail` is
+**Sections 5-12 are gated on the run being detailed.** While `awaitingDetail` is
 true the page renders the effort-score picker, the notice, the hero and the footer only — everything
 below the hero reads from splits, zones and effort that have not landed, so it
 would be a column of empty panels rather than a thin page.
@@ -121,7 +126,7 @@ At the foot of the panel,
 sunken slab: the **route map** first, the run's conditions (temperature /
 humidity / wind / location) read underneath it. The map is the only heavyweight
 child: [RouteMap](../../resources/js/components/run/RouteMap.tsx) is
-`lazy()`-loaded and decodes `detail.summary_polyline`, so a treadmill run with
+loaded through `lazyIsland` and decodes `detail.summary_polyline`, so a treadmill run with
 no polyline simply omits it and the slab collapses to the conditions row (and
 renders nothing at all when the run has neither). The map starts behind a
 tap-to-activate overlay button — Leaflet's drag handler otherwise captures a
@@ -148,7 +153,7 @@ readings from their blueprint's temperature, humidity, wind and duration
 
 ## Effort score
 
-Any run, of any age and with or without heart rate, can take an effort score. Unscored, an [EffortPicker](../../resources/js/components/run/EffortScore.tsx) sits at the top of the page, above the hero, as a panel on the stat-tile ground in light and the sky panel in dark: a "gut check" eyebrow and the voice line "forget the watch. how'd that one feel?" beside a 44px [TemariMascot](../../resources/js/components/temari/TemariMascot.tsx) whose pose follows the slider ([effortPose](../../resources/js/lib/perceivedEffort.ts)), then the score row with save and the 1–10 slider. Saved, it collapses to a chip beside the mood chip in [RunHero](../../resources/js/components/run/RunHero.tsx) ("7/10 · very hard" in the band's ink on its tint) with "change", which reopens the picker, and "clear", which toasts `effort cleared` once the score is gone. The score is read from `detail.perceived_effort` and feeds no load; see [[an-effort-score-is-collected-on-every-run]]. The run's narration reads it, and the first score saved on a narrated run re-narrates the speech once; see [[a-first-effort-score-re-narrates-the-run]].
+Any run, of any age and with or without heart rate, can take an effort score. Unscored, an [EffortPicker](../../resources/js/components/run/EffortScore.tsx) sits at the top of the page, above the hero, as a panel on the stat-tile ground in light and the sky panel in dark: a "Gut check" eyebrow and the voice line "forget the watch. how'd that one feel?" beside a 44px [TemariMascot](../../resources/js/components/temari/TemariMascot.tsx) whose pose follows the slider ([effortPose](../../resources/js/lib/perceivedEffort.ts)), then the score row with save and the 1–10 slider. Saved, it collapses to a chip beside the mood chip in [RunHero](../../resources/js/components/run/RunHero.tsx) ("7/10 · very hard" in the band's ink on its tint) with "change", which reopens the picker, and "clear", which toasts `effort cleared` once the score is gone. The score is read from `detail.perceived_effort` and feeds no load; see [[an-effort-score-is-collected-on-every-run]]. The run's narration reads it, and the first score saved on a narrated run re-narrates the speech once; see [[a-first-effort-score-re-narrates-the-run]].
 
 ## You vs past you
 
@@ -174,11 +179,13 @@ controller resolves from `RunController::RUN_INSIGHT_TYPES`.
 [PostRunSpeechNarrator](../../app/Services/AI/Narrators/PostRunSpeechNarrator.php)),
 one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 `effort_vs_usual`, `plan`, `record`, `conditions` or `week_arc`) and returns
-`{title, body, claims}`: a lowercase headline, a 150-220 word body in 2
-connected paragraphs, and 0-3 claims that each back the reading with one
-concrete thing. The card renders it as one block: the headline, the body capped
+`{title, body, caption, claims}`: a lowercase headline, a 150-220 word body in 2
+connected paragraphs, a share caption in temari's voice (no pronoun for the
+athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
+caption prints only on the share card, its stickers and the share sheet
+([[share-card]]), never on this page. The card renders it as one block: the headline, the body capped
 at prose width with its paragraph breaks kept, then the claims under a dashed
-hairline. The run page is a destination, so the story is always expanded and draws no `read more` toggle. `RunController` sends the claims beside the `title` and `content`
+hairline. The speech folds after its first two sentences (`AnalysisStatus` `foldAfterSentences`) behind a `read more` / `show less` toggle that opens in place, on the left of the generated stamp (folded on every mount), and the claims sit under that row behind their own `details` toggle (`renderDetails`), so nothing is dropped and the first view is two sentences. `RunController` sends the claims beside the `title` and `content`
 (body) every narration payload carries. Each claim is `{anchor, text, value?,
 delta?}`, with its value and delta as chips and a control that scrolls to the
 reading it names.
@@ -211,12 +218,31 @@ anyway. Handed that verdict, it nudged again, so on an easy day judged a hit
 (`IntentOutcome::EASY_HIT`) a `zone:z3`-or-heavier claim is dropped in code:
 the verdict already judged that effort, against the heart-rate cap or, when
 the athlete's zones are only estimated, on pace, which leaves a zone share a
-weak read anyway. The title and body go through the speech's fact check, which
-re-asks once for a pace, distance or share no tool returned; the claims'
-figures are left to the anchor check. The rule-based fallback
+weak read anyway. The title, body and caption go through the speech's fact check, which
+re-asks once for a pace, distance or share no tool returned, and for a title,
+body or caption that calls the run's pacing even ("even pace", "almost perfectly even")
+when the full km splits `get_km_splits` returned spread more than 4%
+(`SpeechFactCheck::complaint()`); the claims'
+figures are left to the anchor check. The same re-ask covers a caption over 80
+words or outside 3-4 sentences, one with a sentence that has no verb outside a
+`where` or `which` clause ("Hot air and a little late pop at the end."), one
+that names the athlete with a pronoun ("I", "my", "me", "you", "your", "they",
+"their"), one with more than 6 numbers, one that uses a metric name (TRIMP,
+decoupling, VDOT, ACWR, CTL, TSS, VO2max, a zone like Z2 or "zone 4"), or one
+that mentions the heart rate ("heart", "HR", "bpm"). On a run where `get_laps`
+counts reps, it also covers a caption that never names the rep count, or one
+that quotes no pace from the rep laps, as `IntervalDetector::reps()` finds them
+among the listed lap rows (`PostRunSpeechNarrator::captionComplaint()`). A
+rewrite rejected again is kept and logged as `narrator.ai.rejected_output_kept`
+only when every remaining complaint is caption style (length, sentence count,
+a fragment, a pronoun, the number cap, jargon or the heart rate). A fact check,
+outcome label or rep check that still fails serves the rule-based speech
+([[the-post-run-speech-keeps-its-rewrite]]). The rule-based fallback
 ([RuleBasedRunInsights](../../app/Services/AI/RuleBased/RuleBasedRunInsights.php))
 puts the same claims shape, read from deterministic thresholds, beside the
 rule-based speech line, so it never needs the falsifiability check to begin with.
+
+On a race or aimed time-trial day, the speech's context carries the day's `pacing_plan` up front, built by `PlanRenderer::pacingPlanForNarration()` ([PlanRenderer](../../app/Services/Run/Plan/PlanRenderer.php)) from `PostRunSpeechNarrator::context()`, the same method `get_planned_sessions` uses, and the speech reads `get_km_splits` against its `km_paces`, saying plainly whether the run kept the plan's shape and never as a grade. Its paces are tool figures, so the fact check accepts a quote of them.
 
 The card renders through [AnalysisStatus](../../resources/js/components/temari/AnalysisStatus.tsx),
 which owns the pending / processing / failed / done states and the "Try again"
@@ -290,6 +316,8 @@ pace, [HardMinuteHeatLine](../../resources/js/components/run/HardMinuteHeatLine.
 gives the heat context: the heart-rate-only count ("by HR alone 31.5"), the
 run's feels-like and dew point, and the easy ceiling the pace stayed under. See
 [[plan-periodizer]] for how the budget counts a hard minute.
+
+A run on a race day or an aimed time-trial day carries a `pacingReview` prop, a lazy closure like `hardMinutes`, that [PacingReview](../../resources/js/components/run/PacingReview.tsx) draws under the splits as "Pacing plan vs run": the plan's spread and direction over [PacingReviewStrip](../../resources/js/components/pacing/PacingReviewStrip.tsx), one cell per km with the planned split, the split run and the seconds between, leaf where the run was ahead and ember where it was behind. [PacingReview::for()](../../app/Services/Run/Plan/PacingReview.php) picks the plan: a race of the athlete's, in any state, on the run's date, or the date's time trial when it has an aim ([TimeTrial::of()](../../app/Services/Run/Plan/TimeTrial.php); a baseline trial with no aim has no review), whichever the run's distance is within `TimeTrial::DISTANCE_TOLERANCE` (10%) of, the race first. The splits are [PacingStrategy::splits()](../../app/Services/Run/Plan/PacingStrategy.php) at the race's goal time or the trial's aim and the stored `pacing_position`, the default where none is stored ([[race-pacing-ramps-within-three-percent-of-even]]). The run's side is `stream_summary.per_km` plus its trailing partial split, read by [RunDistanceTimes::splitRows()](../../app/Services/Run/Metrics/RunDistanceTimes.php) as the km-splits agent tool reads them, and cut at each planned km's end by interpolating inside the split it falls in. The review is measured from the run's start, so km 1 is the run's first 1000 m; it stops at the last km the run reached the end of and ignores anything past the planned distance. A run that stops within 50 m short of a planned km's end (`PacingReview::BOUNDARY_SLACK_M`, the plan's partial km included) counts as having reached it, its time scaled to the km's full length at the pace run over the metres it covered; a km it spent no time on is left out. A summary-only run, with no splits, has no review. Any other run gets `pacingReview: null` and no section.
 
 [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx) closes it:
 the watch's own laps as side-scrolling cards, the fastest picked out. Native

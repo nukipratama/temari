@@ -46,6 +46,11 @@ it('calls moderate decoupling normal and stays silent below the floor', function
         ->toContain('held steady against pace');
 });
 
+it('writes a decoupling that came down with its own minus sign, never +-', function (): void {
+    expect(RuleBasedRunInsights::claims(detailWith(['stream_summary' => ['drift_metric_version' => 2, 'steady_effort_decoupling_pct' => -2.3]]))[0]['value'])
+        ->toBe('-2.3%');
+});
+
 it('does not turn a versionless historical figure into a new drift claim', function (): void {
     expect(RuleBasedRunInsights::claims(detailWith(['stream_summary' => ['decoupling_pct' => 14.2]])))->toBe([]);
 });

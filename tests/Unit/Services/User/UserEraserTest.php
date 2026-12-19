@@ -62,7 +62,7 @@ function analysesForEverySubjectShape(User $user): void
 
     foreach ([
         [Activity::class, $activity->id, AnalysisType::PostRunSpeech],
-        [RunCard::class, $card->id, AnalysisType::CardFlavor],
+        [RunCard::class, $card->id, AnalysisType::BriefingMascotVoice],
         [WeeklySnapshot::class, $snapshot->id, AnalysisType::WeeklyRecap],
         [AnalysisType::BRIEFING_SUBJECT_TYPE, $user->id, AnalysisType::BriefingMascotVoice],
         ['daily_greeting_user_day', $user->id, AnalysisType::BriefingMascotVoice],

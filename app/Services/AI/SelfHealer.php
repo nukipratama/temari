@@ -10,7 +10,6 @@ use App\Jobs\AI\AnalyzeActivityJob;
 use App\Models\Activity;
 use App\Models\AI\Analysis;
 use App\Models\PlannedSession;
-use App\Models\RunCard;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Ingest\HydrationBacklog;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,18 +29,11 @@ use Throwable;
  * block drops out to the /devtools/narration dead-letter.
  *
  * Every family sweeps only {@see RecentlyActiveUsers}; an athlete away from the app is caught up by
- * {@see \App\Jobs\AI\NarrateOnReturnJob}. A run or card whose older history is still hydrating
+ * {@see \App\Jobs\AI\NarrateOnReturnJob}. A run whose older history is still hydrating
  * waits for a later sweep ({@see HydrationBacklog::awaitsOlderHydration()}).
  */
 class SelfHealer
 {
-    /**
-     * Per-run drain cap for the non-cascading families (card flavor, PR context). Spend stays
-     * bounded by the ceiling, not this number, because each dispatched job re-checks the cost
-     * ceiling before calling the LLM (see AnalyzeBaseJob::haltForPausedGeneration).
-     */
-    private const int NONCASCADING_DRAIN_BATCH = 10;
-
     /**
      * Spacing between successive real dispatches within one sweep run, so an hourly sweep spreads
      * its batch instead of firing every resumed link at once.
@@ -122,11 +114,9 @@ class SelfHealer
             + $this->resumeWeekly()
             + $this->resumeMonthly()
             + $this->resumePerActivity()
-            + $this->resumeCardFlavor()
             + $this->resumeSingleRowType(AnalysisType::BriefingMascotVoice)
             + $this->resumeSingleRowType(AnalysisType::ProfileVoice)
-            + $this->resumeSingleRowType(AnalysisType::TrendRead)
-            + $this->resumeSingleRowType(AnalysisType::PlanClampVoice, Carbon::today()->toDateString());
+            + $this->resumeSingleRowType(AnalysisType::TrendRead);
     }
 
     /**
@@ -202,7 +192,7 @@ class SelfHealer
 
                     $startedAt = $earliest->detail?->start_date_local;
                     if ($startedAt !== null && $startedAt->lt($oldestReal)) {
-                        $service->requestActivityGroupRuleBased($earliest);
+                        $service->requestActivityGroupRuleBased($earliest, AnalysisOrigin::History);
                         $resumed++;
 
                         continue;
@@ -278,6 +268,7 @@ class SelfHealer
                     subjectOrType: WeeklySnapshot::class,
                     subjectId: $link->subjectId,
                     type: AnalysisType::WeeklyRecap,
+                    reason: AnalysisOrigin::History,
                 );
                 $resumed++;
 
@@ -326,6 +317,7 @@ class SelfHealer
                     subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                     subjectId: $link->subjectId,
                     type: AnalysisType::MonthlyRecap,
+                    reason: AnalysisOrigin::History,
                     discriminator: $link->discriminator,
                 );
 
@@ -343,6 +335,7 @@ class SelfHealer
                     subjectOrType: AnalysisType::MONTHLY_RECAP_SUBJECT_TYPE,
                     subjectId: $link->subjectId,
                     type: AnalysisType::MonthlyRecap,
+                    reason: AnalysisOrigin::History,
                     discriminator: $link->discriminator,
                 );
 
@@ -364,66 +357,21 @@ class SelfHealer
     }
 
     /**
-     * Card-flavor narration: the earliest stalled CardFlavor rows per user, up to
-     * {@see self::NONCASCADING_DRAIN_BATCH}. CardFlavor is dispatched only at ingest and does not
-     * cascade (one kick narrates one card), so this sweep is its only recovery. Stalled +
-     * budget-bounded; demo excluded.
-     */
-    private function resumeCardFlavor(): int
-    {
-        // Not AnalyzedScope-guarded: a RunCard is only ever built (ActivityPipeline)
-        // once its activity is analyzed, so this join can't reach a stub — the
-        // predicate would be a no-op here, not a bug fix.
-        $toResume = Analysis::query()
-            ->stalled()
-            ->where('ai_analyses.subject_type', RunCard::class)
-            ->where('ai_analyses.analysis_type', AnalysisType::CardFlavor)
-            ->join('run_cards', 'run_cards.id', '=', 'ai_analyses.subject_id')
-            ->join('activities', 'activities.id', '=', 'run_cards.activity_id')
-            ->leftJoin('activity_details', 'activity_details.activity_id', '=', 'activities.id')
-            ->whereIn('activities.user_id', $this->activeUsers->query()->select('id'))
-            ->orderBy('ai_analyses.subject_id')
-            ->get(['ai_analyses.subject_id', 'activities.user_id', 'activity_details.start_date_local'])
-            ->reject(function (Analysis $row): bool {
-                $userId = $row->getAttribute('user_id');
-                assert(is_numeric($userId));
-
-                return $this->backlog->awaitsOlderHydration(
-                    (int) $userId,
-                    Carbon::make($row->getAttribute('start_date_local')),
-                );
-            })
-            ->groupBy('user_id')
-            ->flatMap(fn ($rows) => $rows->take(self::NONCASCADING_DRAIN_BATCH));
-
-        $toResume->values()->each(fn ($row, int $index) => $this->service->request(
-            subjectOrType: RunCard::class,
-            subjectId: (int) $row->subject_id,
-            type: AnalysisType::CardFlavor,
-            delaySeconds: $index * self::SWEEP_SPACING_SECONDS,
-            invalidate: false,
-        ));
-
-        return $toResume->count();
-    }
-
-    /**
      * Single-row-per-user narration types with no chain/group of their own: BriefingMascotVoice,
-     * ProfileVoice, TrendRead and PlanClampVoice. Each is dispatched only at its own kickoff, so
+     * ProfileVoice and TrendRead. Each is dispatched only at its own kickoff, so
      * this sweep is its only recovery. Stalled + budget-bounded; demo excluded; re-dispatched
      * against the stalled row's own discriminator rather than a recomputed one.
      *
      * The discriminators are zero-padded date/week strings, so a plain string ORDER BY is
      * chronological.
      */
-    private function resumeSingleRowType(AnalysisType $type, ?string $onlyDiscriminator = null): int
+    private function resumeSingleRowType(AnalysisType $type): int
     {
         $earliestPerUser = Analysis::query()
             ->stalled()
             ->where('subject_type', $type->subjectType())
             ->where('analysis_type', $type)
             ->whereIn('subject_id', $this->activeUsers->query()->select('id'))
-            ->when($onlyDiscriminator !== null, fn (Builder $query) => $query->where('discriminator', $onlyDiscriminator))
             ->when($type === AnalysisType::BriefingMascotVoice, fn (Builder $query) => $query->whereNotExists(
                 PlannedSession::query()
                     ->whereColumn('planned_sessions.user_id', 'ai_analyses.subject_id')

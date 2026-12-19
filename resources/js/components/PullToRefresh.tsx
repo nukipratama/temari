@@ -1,4 +1,4 @@
-import { type ReactNode, Suspense, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import type { PullMotion } from '@/components/PullToRefreshGesture';
 
@@ -28,12 +28,10 @@ export default function PullToRefresh({
     return (
         <div ref={containerRef} className="relative">
             {coarse && (
-                <Suspense fallback={null}>
-                    <PullToRefreshGesture
-                        containerRef={containerRef}
-                        onMotion={setMotion}
-                    />
-                </Suspense>
+                <PullToRefreshGesture
+                    containerRef={containerRef}
+                    onMotion={setMotion}
+                />
             )}
             <div
                 data-testid="pull-to-refresh-content"

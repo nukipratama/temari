@@ -4,19 +4,21 @@ import type {
     CardOptions,
     Cell,
     RunForm,
+    SplitsPayload,
+    WorkoutPayload,
 } from '@/lib/card/types';
 import type { Rarity } from '@/types/inertia';
 
 import { RARITY_INK_HEX } from '@/lib/card/palette';
+import { sessionName } from '@/lib/card/splits';
 import { projectPolyline } from '@/lib/route';
 import { RARITY_HEX, RARITY_ORDER, RARITY_SYMBOL } from '@/lib/runcard';
 
 /**
  * The run's facts as one print reads them: the server payload with the
  * athlete's chip toggles applied, plus the few values every style derives from
- * it. One resolution for all three styles, so "form follows the run" and the
- * numbers themselves cannot drift between a broadsheet, a ticket and a survey
- * plate.
+ * it. One resolution for every style, so "form follows the run" and the
+ * numbers themselves cannot drift between styles.
  */
 export interface PrintFacts {
     form: RunForm;
@@ -27,8 +29,6 @@ export interface PrintFacts {
     rarityLabel: string;
     /** 1 at common through 5 at legendary, the ladder every style escalates on. */
     level: number;
-    /** Thread-band accent density. */
-    bandCount: number;
     kind: string;
     km: string;
     distanceKm: number;
@@ -44,13 +44,13 @@ export interface PrintFacts {
     clock: string;
     badges: string[];
     serial: string;
-    /** The bib slot's number: the print's own serial, since no bib is recorded. */
-    bib: string;
     polyline: string | null;
     raceName: string | null;
     raceDistance: string | null;
-    splits: Cell[];
     paceProfile: number[];
+    flavor: string | null;
+    splits: SplitsPayload | null;
+    workout: WorkoutPayload | null;
 }
 
 const RARITY_LABELS: Record<Rarity, string> = {
@@ -81,6 +81,14 @@ export function hasFact(
     }
 }
 
+export function hasRoute(facts: CardFactsPayload): boolean {
+    return tracePoints(facts.polyline, 1, 1) !== null;
+}
+
+export function hasSplits(facts: CardFactsPayload): boolean {
+    return (facts.splits?.segments.length ?? 0) > 0;
+}
+
 export function printFacts(
     payload: CardFactsPayload,
     options: CardOptions,
@@ -95,8 +103,7 @@ export function printFacts(
         raritySymbol: RARITY_SYMBOL[payload.rarity],
         rarityLabel: RARITY_LABELS[payload.rarity],
         level: rank + 1,
-        bandCount: rank + 1,
-        kind: payload.kind,
+        kind: kindOf(payload),
         km: payload.km,
         distanceKm: payload.distance_km,
         time: payload.time,
@@ -111,13 +118,42 @@ export function printFacts(
         clock: payload.clock,
         badges: options.badges ? payload.badges : [],
         serial: payload.serial,
-        bib: payload.serial.slice(-4),
         polyline: payload.polyline,
         raceName: payload.race_name,
         raceDistance: payload.race_distance,
-        splits: payload.splits,
         paceProfile: payload.pace_profile,
+        flavor: payload.flavor,
+        splits: payload.splits,
+        workout: payload.workout,
     };
+}
+
+/**
+ * The run's kind as every style heads it: a race keeps its own, and a quality
+ * session names itself with its shape when the run shows one, e.g.
+ * `INTERVALS · 7 × 400 m` or `TEMPO · 20 min`.
+ */
+function kindOf(payload: CardFactsPayload): string {
+    const workout = payload.workout;
+    if (workout === null || payload.form === 'race') return payload.kind;
+
+    const shape =
+        workout.type === 'intervals'
+            ? payload.splits === null
+                ? null
+                : sessionName(payload.splits)
+            : blocksOf(workout.blocks);
+    const name = workout.type === 'intervals' ? 'INTERVALS' : 'TEMPO';
+
+    return shape === null ? name : `${name} · ${shape}`;
+}
+
+function blocksOf(blocks: WorkoutPayload['blocks']): string | null {
+    if (blocks === null) return null;
+
+    return blocks.count > 1
+        ? `${blocks.count} × ${blocks.minutes} min`
+        : `${blocks.minutes} min`;
 }
 
 /**

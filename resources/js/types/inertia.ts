@@ -136,6 +136,24 @@ export interface RaceDetails extends ActiveRace {
     ambition: RaceAmbition;
     support: RaceSupport;
     history: RaceHistoryEntry[];
+    /** The athlete chose to keep this target after the app offered another. */
+    target_kept: boolean;
+    /** The athlete chose to keep this race day after the app offered another. */
+    date_kept: boolean;
+    race_week: boolean;
+}
+
+/** The longest run before race day, served only when it falls short of the race. */
+export interface LongestRunShortfall {
+    km: number;
+    /** The taper has started, so it can't grow any more. */
+    tapering: boolean;
+}
+
+/** A race day by which the long run gets to `long_run_km`. */
+export interface LaterRace {
+    race_date: string;
+    long_run_km: number;
 }
 
 export type RaceOutcomeState =
@@ -557,9 +575,54 @@ export interface PlanSessionSegment {
     pace_range?: PaceRange | null;
 }
 
+export interface PlannedSplit {
+    km: number;
+    distance_m: number;
+    time_sec: number;
+    pace_sec_per_km: number;
+    pace_range: PaceRange;
+}
+
 export interface PaceRange {
     fast_sec_per_km: number;
     slow_sec_per_km: number;
+}
+
+/** Every pacing position's splits, keyed by position from `-PACING_MAX_POSITION`
+ *  to `PACING_MAX_POSITION`, from `PlanRenderer::splitsByPosition()`. */
+export type SplitsByPosition = Record<string, PlannedSplit[]>;
+
+/** A race's pacing on the Race page, from `RacePresenter::pacing()`:
+ *  editable through race day until the result is recorded. */
+export interface RacePacing {
+    position: number;
+    editable: boolean;
+    by_position: SplitsByPosition;
+}
+
+/** A race or time-trial day's pacing. A trial also carries every position's
+ *  splits and `editable`, true while it is planned today or later; a race
+ *  day carries its splits alone. */
+export interface PlanDayPacing {
+    position: number;
+    splits: PlannedSplit[];
+    editable?: boolean;
+    by_position?: SplitsByPosition;
+}
+
+/** One km of a run against its pacing plan, measured from the run's start. */
+export interface SplitReview {
+    km: number;
+    distance_m: number;
+    planned_sec: number;
+    actual_sec: number;
+}
+
+/** A race or time-trial day's run against its plan, from `PacingReview::for()`:
+ *  the plan's position and each km the run completed. */
+export interface RunPacingReview {
+    position: number;
+    splits: SplitReview[];
 }
 
 /** What a readiness-eased day was eased from, from `PlanRenderer::easedFromPayload()`. */
@@ -620,13 +683,15 @@ export interface WeekPlanDay {
      *  until then — `distance_km` above is recomputed against current fitness
      *  and drifts away from it as the athlete's baseline moves. */
     prescribed_km: number | null;
-    /** Deterministic explanation of why this hard-work dose was selected. */
-    prescription_reason: string | null;
-    /** What the weekly hard-minute budget had for this day when it trimmed the session or dropped its fast finish. */
-    prescription_budget: {
-        cap_minutes: number;
-        left_minutes: number;
-        needed_minutes: number;
+    /** The plan's one line for why the day has the session shown; null on an
+     *  eased day, or where `budget_change` says it. */
+    prescription_why: string | null;
+    /** What the weekly hard-minute budget took off this day, with its reason. */
+    budget_change: {
+        label: string;
+        from: string;
+        to: string;
+        why: string;
     } | null;
     /** Which way the athlete's own fall-off moved this session, set only
      *  while the session shown is the one the tilt shaped. */
@@ -653,8 +718,12 @@ export interface WeekPlanDay {
         pace_source: 'goal' | 'stepping_stone' | 'supported';
     } | null;
     /** The time trial this session is, set only while the session shown is
-     *  that trial: its distance and the supported time to aim around. */
-    time_trial: { distance_m: number; aim_time_sec: number } | null;
+     *  that trial: its distance and the supported time to aim around, null
+     *  on a baseline trial with no supported time yet. */
+    time_trial: { distance_m: number; aim_time_sec: number | null } | null;
+    /** A race or time-trial day's pacing position and the per-km splits it
+     *  spreads the goal time or the trial's aim over; null on any other day. */
+    pacing: PlanDayPacing | null;
     /** What the session is for and how it should feel, in one line;
      *  null on a tempo or interval day with no work above Z2. */
     purpose: string | null;
@@ -671,9 +740,13 @@ export interface WeekPlanDay {
     /** The quality session a ran-too-hard week dropped from this day, while
      *  the day still shows something easier; kept once the day has passed.
      *  Null on every other day. */
-    dropped_from: { session_type: string; time_trial: boolean } | null;
-    /** The two-hard-day count made this day easy, kept after the day passes. */
-    hard_day_dropped: boolean;
+    dropped_from: {
+        session_type: string;
+        time_trial: boolean;
+        baseline?: boolean;
+    } | null;
+    /** Why the two-hard-day count made this day easy, kept after the day passes. */
+    hard_day_why: string | null;
     /** Why a long day that covered its distance still reads `partial` — it
      *  arrived in pieces rather than in one run. Null on every other day. */
     credit_note: string | null;
@@ -764,6 +837,12 @@ export interface WeekPlan {
     hard_budget: HardBudget | null;
     hard_bookings: HardBooking[];
     days: WeekPlanDay[];
+}
+
+/** `WeekSizeExplainer::explain()`: why the current week is the size it is, in fixed wording. */
+export interface WeekSize {
+    line: string;
+    facts: { label: string; value: string; note: string }[];
 }
 
 /** One `weekly_snapshots` row, shipped whole (`WeeklySnapshot::toArray()`). */

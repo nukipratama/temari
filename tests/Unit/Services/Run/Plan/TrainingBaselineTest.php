@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Metrics\TrainingPaceCalculator;
 use App\Services\Run\Metrics\VdotEstimator;
+use App\Services\Run\Plan\LongRunCap;
 use App\Services\Run\Plan\PhaseSchedule;
 use App\Services\Run\Plan\RaceAmbitionAssessor;
 use App\Services\Run\Plan\TrainingBaseline;
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
 use Mockery\MockInterface;
 use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
+use App\Actions\Run\Plan\ResolveRecentEasyPaceAction;
 use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
 use App\Actions\Run\Plan\ResolveTrainingPreferenceAction;
 
@@ -58,6 +60,7 @@ function baselineWithEasyPace(?int $easySecPerKm): TrainingBaseline
         new ResolveTrainingPreferenceAction(),
         new ResolveTrailingWeeksAction(),
         new ResolveRecentLongestRunAction(),
+        new ResolveRecentEasyPaceAction(),
         new ResolveSeasonAction(),
         new RaceAmbitionAssessor($vdot),
     );
@@ -75,11 +78,13 @@ function weeksOf(User $user, array $volumesKm, int $runs = 4): void
     }
 }
 
+/** A run with no moving time: it sets the progression cap, and leaves no easy pace to floor an easy day with. */
 function completedRun(User $user, float $distanceKm, Carbon $startedAt): void
 {
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create([
         'distance' => $distanceKm * 1000,
+        'moving_time' => null,
         'start_date_local' => $startedAt,
     ]);
 }
@@ -198,8 +203,8 @@ it('floors the long run so the arc reaches its readiness distance at its own pea
     ]);
 
     // The share alone gives 26.0 x 0.35 = 9.1 km, and this eight-week arc
-    // only ever ramps to 1.075. A 10K's readiness long run is 12 km, under
-    // this athlete's 13 km half-the-anchor cap, so the floor lifts the baseline
+    // only ever ramps to 1.075. A 10K's readiness long run is 12 km, well
+    // under the 20 km race band, so the floor lifts the baseline
     // to 12 / 1.075 = 11.2 and the ramp carries it to 12 at the peak.
     expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(11.2);
 });
@@ -220,13 +225,13 @@ it('stages the long-run climb when a race block starts above recent capacity', f
 
     expect($result['weekly_volume_km'])->toBe(26.0)
         ->and($result['long_run_km'])->toBe(11.2)
-        ->and($result['long_run_cap_km'])->toBe(13.0)
+        ->and($result['long_run_cap_km']->longKm)->toBe(13.0)
         ->and($result['long_run_progression_cap_km'])->toBe(8.8);
 
     foreach ([1.0, 1.2, 1.4] as $multiplier) {
         expect(SegmentGenerator::coreKmFor(
             SessionType::Long,
-            false,
+            1,
             $result['long_run_km'],
             $multiplier,
             $result['long_run_cap_km'],
@@ -236,7 +241,7 @@ it('stages the long-run climb when a race block starts above recent capacity', f
 
     expect(SegmentGenerator::coreKmFor(
         SessionType::Tempo,
-        false,
+        1,
         $result['long_run_km'],
         1.0,
         $result['long_run_cap_km'],
@@ -271,7 +276,7 @@ it('ignores runs older than the recent-capacity window', function (): void {
     $result = $trainingBaseline->forUser($user, Carbon::today());
 
     expect($result['long_run_km'])->toBe(12.0)
-        ->and($result['long_run_cap_km'])->toBe(20.0)
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0))
         ->and($result['long_run_progression_cap_km'])->toBe(5.3);
 });
 
@@ -297,7 +302,7 @@ it('lets existing safeguards bind when a recent outlier is higher', function ():
 
     expect($result['weekly_volume_km'])->toBe(40.0)
         ->and($result['long_run_km'])->toBe(12.0)
-        ->and($result['long_run_cap_km'])->toBe(20.0)
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(22.0))
         ->and($result['long_run_progression_cap_km'])->toBe(55.0);
 });
 
@@ -335,7 +340,7 @@ it('sizes the race floor off the block ramp alone, not the general weeks before 
     expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(15.8);
 });
 
-it('floors a marathon at its readiness distance rather than the race distance, within half the anchor', function (): void {
+it('floors a marathon at its readiness distance rather than the race distance', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
     weeksOf($user, array_fill(0, 6, 26.0));
@@ -346,11 +351,11 @@ it('floors a marathon at its readiness distance rather than the race distance, w
         'ends_at' => '2026-10-03',
     ]);
 
-    // 30 km readiness, bounded by the 13 km half-the-anchor cap, never 42 km.
-    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(13.0);
+    // This block only tapers past a Build week at 1.0, so the baseline is the 30 km readiness itself, never 42 km.
+    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(30.0);
 });
 
-it('never lets the floor take more than half the anchor', function (): void {
+it('lets the race target pass what the level asks for, and keeps the other days at that level', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
     weeksOf($user, array_fill(0, 6, 12.0));
@@ -361,7 +366,10 @@ it('never lets the floor take more than half the anchor', function (): void {
         'ends_at' => '2026-10-05',
     ]);
 
-    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(6.0);
+    $result = $trainingBaseline->forUser($user, Carbon::today());
+
+    expect($result['long_run_km'])->toBe(11.2)
+        ->and($result['long_run_cap_km'])->toEqual(new LongRunCap(12.0, 6.0, 6.0));
 });
 
 it('applies no race-distance floor without a season to place the week in', function (): void {
@@ -546,7 +554,7 @@ it('never prescribes a long run past the race band however long the arc is', fun
     foreach (PhaseSchedule::volumeMultipliers($phases) as $multiplier) {
         expect(SegmentGenerator::coreKmFor(
             SessionType::Long,
-            false,
+            1,
             $baselineData['long_run_km'],
             $multiplier,
             $baselineData['long_run_cap_km'],
@@ -608,17 +616,28 @@ it('leaves the long run to the share and the readiness distance when the season 
     $user = User::factory()->create();
     flooredRaceSeason($user, 20.0, null);
 
-    // Half of a 20 km anchor caps the 12 km readiness long run at 10, and the
-    // twelve-week block peaks at 1.075^2: 10 / 1.155625 rounds up to 8.7.
-    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(8.7);
+    // The twelve-week block peaks at 1.075^2: 12 / 1.155625 rounds up to 10.4.
+    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_km'])->toBe(10.4);
 });
 
-it('sizes the half-the-anchor cap off the floor when the floor asks for the bigger week', function (): void {
+it('sizes the other days from the floor when the floor asks for the bigger week', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
     flooredRaceSeason($user, 20.0, 27.0);
+    $result = $trainingBaseline->forUser($user, Carbon::today());
 
-    expect($trainingBaseline->forUser($user, Carbon::today())['long_run_cap_km'])->toBe(13.5);
+    expect($result['long_run_cap_km']->otherDaysCapKm)->toBe(13.5);
+});
+
+it('never takes the long run past the race target to fill the volume floor', function (): void {
+    $user = User::factory()->create();
+    flooredRaceSeason($user, 26.0, 26.0);
+    completedRun($user, 30.0, Carbon::today()->subDays(4));
+    TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 2, 'run_days' => null, 'long_run_day' => null]);
+    $result = baselineWithEasyPace(null)->forUser($user, Carbon::today());
+
+    expect($result['long_run_cap_km']->otherDaysBaselineKm)->toBe(13.0)
+        ->and($result['long_run_km'])->toBe(13.0);
 });
 
 it('averages the last twelve logged weeks, plainly, for the floor', function (): void {
@@ -699,7 +718,7 @@ it('solves a capped floor to the smallest tenth that reaches it', function (): v
     };
 
     expect($floorFor(17.4))->toBe(7.3)
-        ->and($floorFor(22.14))->toBe(12.9);
+        ->and($floorFor(22.14))->toBe(12.0);
 });
 
 it('does not rebuild the race block on a second forUser() call in the same scope', function (): void {
@@ -708,10 +727,12 @@ it('does not rebuild the race block on a second forUser() call in the same scope
     flooredRaceSeason($user, 20.0, 27.0);
 
     $trainingBaseline->forUser($user, Carbon::today());
+    $solves = trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo');
     $trainingBaseline->forUser($user, Carbon::today());
 
     expect(trainingBaselineMemo($trainingBaseline, 'blockMemo'))->toHaveCount(1)
-        ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toHaveCount(1);
+        ->and($solves)->toHaveCount(1)
+        ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toBe($solves);
 });
 
 it('recomputes the block and floor when a key input changes', function (): void {
@@ -751,7 +772,7 @@ it('sizes a self-scaled cycle so its four weeks average the anchor unless a long
     $meanKm = array_sum($plannedKm) / count($plannedKm);
     $baseline = $trainingBaseline->forUser($user, Carbon::today());
 
-    if ($baseline['long_run_km'] < $baseline['long_run_cap_km']) {
+    if ($baseline['long_run_km'] < $baseline['long_run_cap_km']->longKm) {
         expect($meanKm)->toBeGreaterThanOrEqual($anchorKm * 0.95)->toBeLessThanOrEqual($anchorKm * 1.05);
     } else {
         expect($meanKm)->toBeLessThan($anchorKm * 1.05);
@@ -772,7 +793,7 @@ it('lets a long-run cap hold a self-scaled cycle under its anchor', function (fl
 
     $baseline = $trainingBaseline->forUser($user, Carbon::today());
 
-    expect($baseline['long_run_km'])->toBe($baseline['long_run_cap_km']);
+    expect($baseline['long_run_km'])->toBe($baseline['long_run_cap_km']->longKm);
 })->with([
     'two sessions at 20 km' => [20.0, 2],
     'two sessions at 40 km' => [40.0, 2],
@@ -802,11 +823,11 @@ it('lets the sessions under the progression cap carry a self-scaled cycle to its
     'five sessions at 40 km, 8 km longest' => [40.0, 5, 8.0],
 ]);
 
-it('takes a self-scaled baseline to its own cap when the progression cap leaves the anchor out of reach', function (): void {
+it('takes a self-scaled cycle as near its anchor as the progression cap allows when the anchor is out of reach', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
     weeksOf($user, array_fill(0, 6, 30.0), 4);
-    completedRun($user, 7.0, Carbon::today()->subDays(5));
+    completedRun($user, 5.0, Carbon::today()->subDays(5));
     TrainingPreference::factory()->for($user)->create(['sessions_per_week' => 4]);
     $season = Season::factory()->for($user)->create([
         'anchor_weekly_volume_km' => 30.0,
@@ -817,7 +838,7 @@ it('takes a self-scaled baseline to its own cap when the progression cap leaves 
     $plannedKm = array_column(app(SeasonSummaryBuilder::class)->plannedWeeks($user, $season), 'planned_km');
     $baseline = $trainingBaseline->forUser($user, Carbon::today());
 
-    expect($baseline['long_run_km'])->toBe($baseline['long_run_cap_km'])
+    expect($baseline['long_run_km'])->toBeGreaterThan($baseline['long_run_progression_cap_km'])
         ->and(array_sum($plannedKm) / count($plannedKm))->toBeLessThan(30.0);
 });
 
@@ -833,6 +854,73 @@ it('caps the long run for a race beyond the marathon at the general aerobic ceil
     RaceGoal::factory()->for($ultraRunner)->create(['distance_m' => 80_000, 'race_date' => Carbon::today()->addWeeks(10)]);
     Season::factory()->for($ultraRunner)->create(['anchor_weekly_volume_km' => 90.0, 'starts_at' => Carbon::today(), 'ends_at' => Carbon::today()->addWeeks(10)]);
 
-    expect($trainingBaseline->forUser($marathoner, Carbon::today())['long_run_cap_km'])->toBe(35.0)
-        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km'])->toBe(22.0);
+    expect($trainingBaseline->forUser($marathoner, Carbon::today())['long_run_cap_km']->longKm)->toBe(35.0)
+        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->longKm)->toBe(22.0)
+        ->and($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_cap_km']->otherDaysBaselineKm)->toBe($trainingBaseline->forUser($ultraRunner, Carbon::today())['long_run_km']);
+});
+
+function pacedRun(User $user, float $distanceKm, int $secPerKm, Carbon $startedAt): void
+{
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'distance' => $distanceKm * 1000,
+        'moving_time' => (int) round($distanceKm * $secPerKm),
+        'start_date_local' => $startedAt,
+    ]);
+}
+
+it('floors an easy day at thirty minutes of the VDOT easy pace, rounded up to the tenth', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, array_fill(0, 6, 20.0));
+    pacedRun($user, 5.0, 300, Carbon::today()->subDays(2));
+
+    expect(SegmentGenerator::easyFloorKm(baselineWithEasyPace(470)->forUser($user, Carbon::today())['easy_floor_km']))->toBe(3.9);
+});
+
+it('floors an easy day at thirty minutes of the recent median moving pace without a VDOT', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, array_fill(0, 6, 20.0));
+    pacedRun($user, 5.0, 360, Carbon::today()->subDays(2));
+    pacedRun($user, 6.0, 380, Carbon::today()->subDays(5));
+    pacedRun($user, 7.0, 400, Carbon::today()->subDays(9));
+
+    expect(SegmentGenerator::easyFloorKm(baselineWithEasyPace(null)->forUser($user, Carbon::today())['easy_floor_km']))->toBe(4.8);
+});
+
+it('sets no easy floor with neither a VDOT nor a recent paced run', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, array_fill(0, 6, 20.0));
+    completedRun($user, 8.0, Carbon::today()->subDays(2));
+
+    expect(baselineWithEasyPace(null)->forUser($user, Carbon::today())['easy_floor_km'])->toBeNull();
+});
+
+it('reads the established level as the best six-week trimmed mean of the last 26 weeks', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [6.0, 7.0, 0.0, 13.0, 7.0, 7.0, 7.0, 18.0, 20.0, 19.0, 21.0, 22.0, 19.0, 18.0, ...array_fill(0, 12, 10.0), 40.0]);
+
+    expect(baselineWithEasyPace(null)->establishedLevelKm($user, Carbon::today()))->toBe(19.75)
+        ->and(baselineWithEasyPace(null)->establishedLevelKm(User::factory()->create(), Carbon::today()))->toBeNull();
+});
+
+it('counts the whole weeks since the athlete last ran a given volume', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [6.0, 7.0, 0.0, 13.0, 7.0, 18.0, 20.0]);
+
+    expect(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 15.0))->toBe(5)
+        ->and(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 50.0))->toBe(26);
+});
+
+it('does not let one strong week after a long low stretch end the break', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [16.8, 8.5, 6.6, 7.8, 0.0, 10.0, 10.2, 10.0, 3.4, 5.0, 0.0, 5.0, 0.0, 5.0, 5.2, 18.2, 15.2, 25.7, 22.4, 18.1, 20.5, 16.4, 3.2, 10.1, 7.1, 13.4]);
+
+    expect(baselineWithEasyPace(null)->weeksSinceKm($user, Carbon::today(), 14.85))->toBe(15);
+});
+
+it('dates the break from the last trailing mean at the volume when no single week at it had one', function (): void {
+    $user = User::factory()->create();
+    weeksOf($user, [8.0, 5.0, 10.0, 8.0, 40.0, 18.0, 0.0, 25.0, 0.0, 0.0]);
+    $baseline = baselineWithEasyPace(null);
+
+    expect($baseline->weeksSinceKm($user, Carbon::today(), $baseline->establishedLevelKm($user, Carbon::today()) * 0.75))->toBe(2);
 });

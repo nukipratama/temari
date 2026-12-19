@@ -12,7 +12,8 @@ use App\Enums\PaceBand;
  * target (its "too hard" line) to {@see SessionIntentJudge::PACE_TOLERANCE_SEC}
  * slower, marathon-pace blocks sit within that tolerance either side, and easy
  * running spans marathon pace to the slow end of the easy band, since grading
- * never punishes slow easy running.
+ * never punishes slow easy running. A paced race km is centred on its own
+ * target instead ({@see self::around()}).
  */
 final readonly class PaceRange
 {
@@ -46,6 +47,11 @@ final readonly class PaceRange
         }
 
         return new self((int) round($target * (1 - SessionIntentJudge::EXCESSIVE_FRACTION)), $target + SessionIntentJudge::PACE_TOLERANCE_SEC);
+    }
+
+    public static function around(int $targetSecPerKm, float $percent): self
+    {
+        return new self((int) round($targetSecPerKm * (1 - $percent / 100)), (int) round($targetSecPerKm * (1 + $percent / 100)));
     }
 
     /** @return array{fast_sec_per_km: int, slow_sec_per_km: int} */

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
-use App\Models\RunCard;
 use App\Models\StravaConnection;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
@@ -45,9 +44,13 @@ function eligibilityRun(User $user, string $startedAt, IngestState $state = Inge
     return $activity;
 }
 
-function ingestVerdict(User $user, string $startedAt): NarrationVerdict
+function ingestVerdict(User $user, string $startedAt, float $distance = 5000.0, int $movingTime = 1800): NarrationVerdict
 {
-    return app(NarrationEligibility::class)->forIngestedRun($user, Carbon::parse($startedAt));
+    return app(NarrationEligibility::class)->forIngestedRun($user, new ActivityDetail([
+        'start_date_local' => Carbon::parse($startedAt),
+        'distance' => $distance,
+        'moving_time' => $movingTime,
+    ]));
 }
 
 it('narrates an active athlete run logged after the connect', function (): void {
@@ -106,16 +109,6 @@ it('serves a demo manual trigger rule-based before any age or backlog check', fu
         ->toBe(NarrationVerdict::Demo);
 });
 
-it('ranks too old above awaiting backlog on a manual trigger', function (): void {
-    $user = eligibilityAthlete();
-    eligibilityRun($user, '2025-01-01 06:00:00', IngestState::Summary);
-    $run = eligibilityRun($user, '2025-01-02 06:00:00');
-    $card = RunCard::factory()->create(['activity_id' => $run->id]);
-
-    expect(app(NarrationEligibility::class)->forManualTrigger($user, AnalysisType::CardFlavor, $card->id, null))
-        ->toBe(NarrationVerdict::TooOld);
-});
-
 it('holds a manual trigger on history while an older run in the window still hydrates', function (): void {
     $user = eligibilityAthlete();
     eligibilityRun($user, '2026-08-10 06:00:00', IngestState::Summary);
@@ -147,4 +140,24 @@ it('holds an ingested run whose older history is still hydrating right after the
 
     expect(ingestVerdict($user, '2026-09-13 06:00:00'))->toBe(NarrationVerdict::AwaitingBacklog)
         ->and(ingestVerdict($user, '2026-09-15 08:30:00'))->toBe(NarrationVerdict::AwaitingBacklog);
+});
+
+it('keeps a run too short to read anything into from the LLM, below demo and above every other reason', function (float $distance, int $movingTime, NarrationVerdict $expected): void {
+    expect(ingestVerdict(eligibilityAthlete(lastSeenDaysAgo: 30), '2025-01-01 06:00:00', $distance, $movingTime))->toBe($expected)
+        ->and(ingestVerdict(eligibilityAthlete(demo: true), '2026-09-14 06:00:00', $distance, $movingTime))->toBe(NarrationVerdict::Demo);
+})->with([
+    'a 0.21 km, 2-minute blip' => [210.0, 120, NarrationVerdict::TooShort],
+    'under a kilometre' => [950.0, 600, NarrationVerdict::TooShort],
+    'under five minutes' => [1500.0, 290, NarrationVerdict::TooShort],
+    'a kilometre in five minutes' => [1000.0, 300, NarrationVerdict::TooOld],
+    'a treadmill run that recorded no distance' => [0.0, 2400, NarrationVerdict::TooOld],
+]);
+
+it('serves a manual trigger on a run too short to narrate rule-based', function (): void {
+    $user = eligibilityAthlete();
+    $run = Activity::factory()->for($user)->create(['ingest_state' => IngestState::Detailed, 'analyzed_at' => Carbon::now()]);
+    ActivityDetail::factory()->for($run)->create(['start_date_local' => '2026-09-14 06:00:00', 'distance' => 210.0, 'moving_time' => 120]);
+
+    expect(app(NarrationEligibility::class)->forManualTrigger($user, AnalysisType::PostRunSpeech, $run->id, null))
+        ->toBe(NarrationVerdict::TooShort);
 });

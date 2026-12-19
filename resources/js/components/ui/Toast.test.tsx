@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { showToast, TOAST_DISMISS_MS } from '@/hooks/useToast';
@@ -28,7 +28,9 @@ describe('Toaster', () => {
     it('announces a toast in the live region and drops it after the dismiss delay', () => {
         render(<Toaster aboveNav />);
 
-        act(() => showToast('moved to Thu'));
+        act(() => {
+            showToast('moved to Thu');
+        });
         expect(screen.getByRole('status')).toHaveTextContent('moved to Thu');
 
         act(() => {
@@ -63,6 +65,21 @@ describe('ToastMessage', () => {
             'text-popover-foreground',
             'shadow-e2',
         );
+    });
+
+    it('offers an action the live region does not swallow the tap for', () => {
+        const onPress = vi.fn();
+        render(
+            <ToastMessage action={{ label: 'reload', onPress }}>
+                temari just updated.
+            </ToastMessage>,
+        );
+        const button = screen.getByRole('button', { name: 'reload' });
+
+        fireEvent.click(button);
+
+        expect(onPress).toHaveBeenCalledOnce();
+        expect(button.parentElement).toHaveClass('pointer-events-auto');
     });
 
     it('rises in on the shared reveal entrance, which drops to a fade under reduced motion', () => {

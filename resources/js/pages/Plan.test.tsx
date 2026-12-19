@@ -12,6 +12,7 @@ import {
     rememberPlanSelectedDay,
 } from '@/lib/navigationMemory';
 import { defined } from '@/test/defined';
+import { labelText } from '@/test/labelText';
 import { setMockPage } from '@/test/setup';
 
 import Plan from './Plan';
@@ -78,8 +79,8 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         compliance_score: null,
         ran_anyway: false,
         prescribed_km: null,
-        prescription_reason: null,
-        prescription_budget: null,
+        prescription_why: null,
+        budget_change: null,
         fall_off_tilt: null,
         goal_pace: null,
         stepping_stone: false,
@@ -87,13 +88,14 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         fast_finish: null,
         race_long: null,
         time_trial: null,
+        pacing: null,
         purpose: null,
         hr_cap_bpm: null,
         advice_note: null,
         eased_from: null,
         pace_eased_from: null,
         dropped_from: null,
-        hard_day_dropped: false,
+        hard_day_why: null,
         credit_note: null,
         ran_hot: false,
         result_note: null,
@@ -288,7 +290,9 @@ describe('Plan', () => {
         expect(card).toHaveAttribute('href', '/race');
         expect(card).not.toHaveTextContent('supported');
         expect(
-            card.compareDocumentPosition(screen.getByText(/season · week 1/i)),
+            card.compareDocumentPosition(
+                screen.getByText(labelText(/^Season · week 1\b/)),
+            ),
         ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(
             screen.queryByRole('link', { name: '+ add a race' }),
@@ -318,7 +322,9 @@ describe('Plan', () => {
     it('renders the season header card above the week and the weeks list', () => {
         renderPlan();
 
-        expect(screen.getByText('season · week 1 of 12')).toBeInTheDocument();
+        expect(
+            screen.getByText(labelText('Season · week 1 of 12')),
+        ).toBeInTheDocument();
         expect(screen.getByText('82%')).toBeInTheDocument();
         expect(
             screen.getByRole('list', { name: 'season weeks' }),
@@ -524,8 +530,11 @@ describe('Plan', () => {
             expect(patchOptions().only).toEqual([
                 'weeks',
                 'seasonSummary',
+                'forecast',
+                'longestRun',
                 'seasonAdherencePct',
                 'adaptation',
+                'weekSize',
                 'flash',
             ]);
         });

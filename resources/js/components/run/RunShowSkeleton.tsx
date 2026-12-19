@@ -21,7 +21,7 @@ export default function RunShowSkeleton({
                         <Skeleton className="h-[196px] rounded-panel" />
                     </section>
                 )}
-                <Eyebrow token="hero" tone="ink-3">
+                <Eyebrow token="hero" tone="ink-2">
                     Activity
                 </Eyebrow>
                 <LaneStack className="mt-6">

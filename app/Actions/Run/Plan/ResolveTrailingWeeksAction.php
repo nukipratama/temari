@@ -26,17 +26,31 @@ class ResolveTrailingWeeksAction
     /** @var array<string, Collection<int, WeeklySnapshot>> */
     private array $memo = [];
 
+    /** @var array<int, Collection<int, WeeklySnapshot>> */
+    private array $remembered = [];
+
     /** @return Collection<int, WeeklySnapshot> */
     public function __invoke(int $userId, string $asOfDate, int $weeks): Collection
     {
         if ($weeks > self::MAX_WEEKS) {
-            return $this->fetch($userId, $asOfDate, $weeks);
+            return $this->memo[$userId.'|'.$asOfDate.'|'.$weeks] ??= $this->fetch($userId, $asOfDate, $weeks);
         }
 
         return $this->week($userId, $asOfDate)
             ->filter(fn (WeeklySnapshot $row): bool => $row->week_ending->toDateString() <= $asOfDate)
             ->take($weeks)
             ->values();
+    }
+
+    /**
+     * Serves every later read from these weeks, newest first, instead of the database.
+     *
+     * @param  Collection<int, WeeklySnapshot>  $weeks
+     */
+    public function remember(int $userId, Collection $weeks): void
+    {
+        $this->forget($userId);
+        $this->remembered[$userId] = $weeks;
     }
 
     public function forget(int $userId): void
@@ -64,6 +78,13 @@ class ResolveTrailingWeeksAction
     /** @return Collection<int, WeeklySnapshot> */
     private function fetch(int $userId, string $ceiling, int $weeks): Collection
     {
+        if (isset($this->remembered[$userId])) {
+            return $this->remembered[$userId]
+                ->filter(static fn (WeeklySnapshot $row): bool => $row->week_ending->toDateString() <= $ceiling)
+                ->take($weeks)
+                ->values();
+        }
+
         return WeeklySnapshot::query()
             ->where('user_id', $userId)
             ->where('week_ending', '<=', $ceiling)

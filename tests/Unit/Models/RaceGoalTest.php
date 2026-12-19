@@ -92,6 +92,21 @@ it('forgets the per-request active-race memo on create, update and delete', func
     expect($resolve($user->id))->toBeNull();
 });
 
+it('takes pacing through race day until its result is recorded or it is retired', function (array $attributes, bool $takes): void {
+    Carbon::setTestNow('2026-12-20 18:00:00');
+
+    expect(RaceGoal::factory()->make(['race_date' => '2026-12-20', 'completed_at' => null, 'outcome' => null, ...$attributes])->takesPacing())->toBe($takes);
+
+    Carbon::setTestNow();
+})->with([
+    'race day' => [[], true],
+    'pending' => [['outcome' => RaceOutcome::Pending], true],
+    'ahead' => [['race_date' => '2026-12-27'], true],
+    'the day after' => [['race_date' => '2026-12-19'], false],
+    'result recorded' => [['outcome' => RaceOutcome::Confirmed], false],
+    'retired' => [['completed_at' => '2026-12-20 10:00:00'], false],
+]);
+
 it('casts its outcome, finish time and recorded-at, and reads null for a legacy row', function (): void {
     $legacy = RaceGoal::factory()->create();
     $recorded = RaceGoal::factory()->make([

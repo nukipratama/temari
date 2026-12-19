@@ -99,7 +99,7 @@ export default function ProgressionCard({
                 </ToggleGroup>
             )}
 
-            <Eyebrow token="micro" tone="ink-3">
+            <Eyebrow token="micro" tone="ink-2">
                 {`Journey · ${label}`}
             </Eyebrow>
             {progress && (

@@ -558,19 +558,19 @@ it('markDone reaches the inbox alone when Telegram is unconfigured', function ()
     );
 });
 
-it('serveRuleBased fills a row rule-based with no reason, without dispatching or cooling, and refills it in place rather than minting a second one', function (): void {
+it('serveRuleBased fills a row rule-based with its reason, without dispatching or cooling, and refills it in place rather than minting a second one', function (): void {
     $snap = WeeklySnapshot::factory()->create();
-    $first = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap);
+    $first = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap, AnalysisOrigin::History);
 
     expect($first->status)->toBe(AnalysisStatus::Done)
         ->and($first->content)->toBeString()->and($first->content)->not->toBeEmpty()
         ->and($first->generated_at)->not->toBeNull()
         ->and($first->cooldownRemaining())->toBeNull()
         ->and(nonNull($first->fresh())->served_by)->toBe(ServedBy::RuleBased)
-        ->and(nonNull($first->fresh())->rule_based_reason)->toBeNull();
+        ->and(nonNull($first->fresh())->rule_based_reason)->toBe(AnalysisOrigin::History);
     Bus::assertNotDispatched(AnalyzeWeeklyRecapJob::class);
 
-    $second = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap);
+    $second = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap, AnalysisOrigin::History);
 
     expect($second->id)->toBe($first->id)
         ->and(Analysis::query()->count())->toBe(1);
@@ -586,10 +586,30 @@ it('serveRuleBased with refillDone:false leaves an already-Done row untouched', 
         'discriminator' => null,
     ]);
 
-    $row = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap, refillDone: false);
+    $row = analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap, AnalysisOrigin::History, refillDone: false);
 
     expect($row->content)->toBe('original recap, already billed');
 });
+
+it('serveRuleBased has no default reason, so every caller says why the filler answered', function (): void {
+    $reason = new ReflectionMethod(AnalysisRowState::class, 'serveRuleBased')->getParameters()[3];
+
+    expect($reason->getName())->toBe('reason')
+        ->and($reason->isOptional())->toBeFalse()
+        ->and($reason->allowsNull())->toBeFalse();
+});
+
+it('re-arms the retry budget once a row lands, so repeated system re-narrations never spend it', function (ServedBy $servedBy): void {
+    $row = Analysis::factory()->queued()->create(['attempts' => Analysis::MAX_SELF_HEAL_ATTEMPTS + 58]);
+
+    analysisRowState()->markDone($row, 'narrated', $servedBy);
+
+    expect(nonNull($row->fresh())->attempts)->toBe(0)
+        ->and($row->attempts)->toBe(0);
+})->with([
+    'llm' => [ServedBy::Llm],
+    'rule-based' => [ServedBy::RuleBased],
+]);
 
 // ── served_by: which producer wrote the content on the row ────────────
 
@@ -642,7 +662,7 @@ it('clears a stale rule_based_reason when the row is re-served by the LLM', func
         WeeklySnapshot::class,
         $snap->id,
         AnalysisType::WeeklyRecap,
-        reason: AnalysisOrigin::Return,
+        AnalysisOrigin::Return,
     );
     expect(nonNull($row->fresh())->rule_based_reason)->toBe(AnalysisOrigin::Return);
 
@@ -654,18 +674,18 @@ it('clears a stale rule_based_reason when the row is re-served by the LLM', func
         ->and($fresh->rule_based_reason)->toBeNull();
 });
 
-it('clears a stale rule_based_reason when re-served rule-based for a different reason', function (): void {
+it('replaces a stale rule_based_reason when re-served rule-based for a different reason', function (): void {
     $snap = WeeklySnapshot::factory()->create();
     $row = analysisRowState()->serveRuleBased(
         WeeklySnapshot::class,
         $snap->id,
         AnalysisType::WeeklyRecap,
-        reason: AnalysisOrigin::Return,
+        AnalysisOrigin::Return,
     );
 
-    analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap);
+    analysisRowState()->serveRuleBased(WeeklySnapshot::class, $snap->id, AnalysisType::WeeklyRecap, AnalysisOrigin::History);
 
-    expect(nonNull($row->fresh())->rule_based_reason)->toBeNull();
+    expect(nonNull($row->fresh())->rule_based_reason)->toBe(AnalysisOrigin::History);
 });
 
 // ── analysis_versions: what a re-narration supersedes ─────────────────

@@ -36,14 +36,12 @@ function advanceToGoal() {
     fireEvent.click(screen.getByRole('button', { name: 'skip for now' }));
 }
 
-/** Connected -> preferences, past the experience and sessions questions,
- *  choosing `sessions` (so the days sub-step is reachable) and skipping the
- *  goal-type question. Lands on the days sub-step. */
+/** Connected -> preferences, skipping the experience question and choosing
+ *  `sessions` (so the days sub-step is reachable). Lands on the days sub-step. */
 function advanceToDays(sessions: number) {
     fireEvent.click(screen.getByRole('button', { name: 'continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
     fireEvent.click(screen.getByRole('button', { name: `${sessions}x` }));
-    fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
 }
 
 describe('Onboarding/Index', () => {
@@ -84,7 +82,7 @@ describe('Onboarding/Index', () => {
 
         expect(
             screen.getByText(
-                'this only sets your first weeks. once your runs sync, they set the plan. you can change this anytime in settings.',
+                'only sets your first weeks, then your runs take over. you can change this anytime in settings.',
             ),
         ).toBeInTheDocument();
     });
@@ -273,18 +271,12 @@ describe('Onboarding/Index', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
         fireEvent.click(screen.getByRole('button', { name: '3x' }));
-        fireEvent.click(
-            screen.getByRole('button', { name: 'stay consistent' }),
-        );
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
         fireEvent.click(screen.getByRole('button', { name: 'skip for now' }));
         finishFromNudge();
 
         const call = lastPostCall();
-        expect(call?.[1]).toEqual({
-            sessions_per_week: 3,
-            goal_type: 'consistent',
-        });
+        expect(call?.[1]).toEqual({ sessions_per_week: 3 });
     });
 
     it('skips the days question entirely once sessions per week is left blank', () => {
@@ -292,7 +284,6 @@ describe('Onboarding/Index', () => {
         render(<OnboardingIndex />);
         fireEvent.click(screen.getByRole('button', { name: 'continue' }));
 
-        fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
 
@@ -424,15 +415,10 @@ describe('Onboarding/Index', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         fireEvent.click(screen.getByRole('button', { name: '3x' }));
-        fireEvent.click(
-            screen.getByRole('button', { name: 'stay consistent' }),
-        );
         fireEvent.click(screen.getByRole('button', { name: 'skip this' }));
 
         expect(
-            screen.getByText(
-                'got it: new to running · 3x a week · stay consistent.',
-            ),
+            screen.getByText('got it: new to running · 3x a week.'),
         ).toBeInTheDocument();
     });
 
@@ -451,9 +437,6 @@ describe('Onboarding/Index', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
         fireEvent.click(screen.getByRole('button', { name: '2x' }));
-        fireEvent.click(
-            screen.getByRole('button', { name: 'stay consistent' }),
-        );
         fireEvent.click(screen.getByRole('button', { name: 'Mon' }));
         fireEvent.click(screen.getByRole('button', { name: 'Wed' }));
         fireEvent.click(screen.getAllByRole('button', { name: 'Wed' }).at(-1)!);
@@ -469,7 +452,6 @@ describe('Onboarding/Index', () => {
         expect(call?.[1]).toEqual({
             experience_level: 'new_to_running',
             sessions_per_week: 2,
-            goal_type: 'consistent',
             run_days: [0, 2],
             long_run_day: 2,
         });

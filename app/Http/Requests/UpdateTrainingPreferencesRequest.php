@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\ExperienceLevel;
-use App\Enums\GoalType;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,7 +32,6 @@ class UpdateTrainingPreferencesRequest extends FormRequest
         return [
             'experience_level' => ['nullable', Rule::enum(ExperienceLevel::class)],
             'sessions_per_week' => ['nullable', 'integer', 'between:2,6'],
-            'goal_type' => ['nullable', Rule::enum(GoalType::class)],
             'run_days' => ['nullable', 'array', 'min:2', 'max:6'],
             'run_days.*' => ['integer', 'between:0,6', 'distinct'],
             'long_run_day' => ['nullable', 'integer', 'between:0,6'],

@@ -1,18 +1,14 @@
 import { router } from '@inertiajs/react';
 import {
     CircleCheck,
-    Flag,
-    Layers,
     RefreshCw,
     RotateCcw,
     Sprout,
-    Target,
     Trophy,
-    Undo2,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import type { ExperienceLevel, GoalType } from '@/types/generated';
+import type { ExperienceLevel } from '@/types/generated';
 
 import { DayCell, DayRow } from '@/components/onboarding/DayPicker';
 import IconChoiceCard from '@/components/onboarding/IconChoiceCard';
@@ -54,38 +50,6 @@ const EXPERIENCE_OPTIONS: ReadonlyArray<{
 
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 
-const GOAL_OPTIONS: ReadonlyArray<{
-    value: GoalType;
-    label: string;
-    description: string;
-    icon: IconComponent;
-}> = [
-    {
-        value: 'consistent',
-        label: 'stay consistent',
-        description: 'show up steady, week after week.',
-        icon: Target,
-    },
-    {
-        value: 'race',
-        label: 'chase a race time',
-        description: 'training toward a real finish time.',
-        icon: Flag,
-    },
-    {
-        value: 'base',
-        label: 'build a base',
-        description: 'stack easy miles, no pressure yet.',
-        icon: Layers,
-    },
-    {
-        value: 'return',
-        label: 'ease back in',
-        description: 'rebuilding gently after a break.',
-        icon: Undo2,
-    },
-];
-
 const DAY_OPTIONS = [
     { offset: 0, label: 'Mon' },
     { offset: 1, label: 'Tue' },
@@ -99,7 +63,6 @@ const DAY_OPTIONS = [
 export interface TrainingPreferencesPayload {
     experience_level: ExperienceLevel | null;
     sessions_per_week: number | null;
-    goal_type: GoalType | null;
     run_days: number[] | null;
     long_run_day: number | null;
 }
@@ -117,9 +80,6 @@ export default function TrainingPreferencesCard({
     const [sessionsPerWeek, setSessionsPerWeek] = useState<number | null>(
         trainingPreferences.sessions_per_week,
     );
-    const [goalType, setGoalType] = useState<GoalType | null>(
-        trainingPreferences.goal_type,
-    );
     const [runDays, setRunDays] = useState<number[]>(
         trainingPreferences.run_days ?? [],
     );
@@ -130,7 +90,6 @@ export default function TrainingPreferencesCard({
     const isDirty =
         experienceLevel !== trainingPreferences.experience_level ||
         sessionsPerWeek !== trainingPreferences.sessions_per_week ||
-        goalType !== trainingPreferences.goal_type ||
         longRunDay !== trainingPreferences.long_run_day ||
         runDays.join(',') !== (trainingPreferences.run_days ?? []).join(',');
 
@@ -176,7 +135,6 @@ export default function TrainingPreferencesCard({
             {
                 experience_level: experienceLevel,
                 sessions_per_week: sessionsPerWeek,
-                goal_type: goalType,
                 run_days: runDays.length > 0 ? runDays : null,
                 long_run_day: longRunDay,
             },
@@ -209,8 +167,7 @@ export default function TrainingPreferencesCard({
 
             <FieldGroup label="Experience level">
                 <p className="mb-2 font-sans text-xs leading-relaxed text-text-2">
-                    this only sets your first weeks. once your runs sync, they
-                    set the plan.
+                    only sets your first weeks, then your runs take over.
                 </p>
                 <div className="flex flex-col gap-1.5">
                     {EXPERIENCE_OPTIONS.map((option) => (
@@ -238,27 +195,6 @@ export default function TrainingPreferencesCard({
                     value={sessionsPerWeek}
                     onChange={chooseSessions}
                 />
-            </FieldGroup>
-
-            <FieldGroup label="Training goal">
-                <div className="flex flex-col gap-1.5">
-                    {GOAL_OPTIONS.map((option) => (
-                        <IconChoiceCard
-                            key={option.value}
-                            icon={option.icon}
-                            label={option.label}
-                            description={option.description}
-                            active={goalType === option.value}
-                            onClick={() =>
-                                setGoalType(
-                                    goalType === option.value
-                                        ? null
-                                        : option.value,
-                                )
-                            }
-                        />
-                    ))}
-                </div>
             </FieldGroup>
 
             <FieldGroup label="Usual run days">

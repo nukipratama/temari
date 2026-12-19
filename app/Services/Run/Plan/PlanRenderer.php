@@ -13,8 +13,10 @@ use App\Enums\SegmentKey;
 use App\Enums\SessionType;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
+use App\Enums\PrescriptionReason;
 use App\Models\PlanAdaptation;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Services\Run\Metrics\DurationFormatter;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\ReadinessCeiling;
@@ -30,6 +32,8 @@ use LogicException;
  * `docs/decisions/the-arc-is-anchored-once.md`), the km a day asks for, and the
  * session, segments and km it shows after an ease, today's clamp and the week's
  * redistribution ({@see self::shownDay()}, {@see self::dayPayload()}).
+ *
+ * @phpstan-import-type SplitPayload from PlannedSplit
  */
 final class PlanRenderer
 {
@@ -98,18 +102,14 @@ final class PlanRenderer
     }
 
     /**
-     * The week's first Easy day gets the bigger (Medium) core-km fraction (see
-     * {@see SegmentGenerator::coreKmFor()}'s `$isPrimaryEasy`); shared so every caller agrees on
-     * which day is "primary".
+     * The week's Easy-day count, which {@see SegmentGenerator::coreKmFor()} shares the week's easy
+     * volume across; shared so every caller sizes the week's Easy days alike.
      *
      * @param  Collection<int, PlannedSession>  $weekSessions
      */
-    public static function primaryEasyDate(Collection $weekSessions): ?string
+    public static function easyDayCount(Collection $weekSessions): int
     {
-        return $weekSessions
-            ->sortBy(fn (PlannedSession $s): string => $s->date->toDateString())
-            ->first(fn (PlannedSession $s): bool => $s->session_type === SessionType::Easy)
-            ?->date?->toDateString();
+        return $weekSessions->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Easy)->count();
     }
 
     /**
@@ -122,14 +122,14 @@ final class PlanRenderer
      * @param  Collection<int, PlannedSession>  $sessions
      * @return array<string, float>  Y-m-d => core km
      */
-    public static function plannedKmByDate(Collection $sessions, float $longRunBaselineKm, float $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF): array
+    public static function plannedKmByDate(Collection $sessions, float $longRunBaselineKm, float|LongRunCap $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): array
     {
         $sessionsByWeek = $sessions->groupBy(
             fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
         );
         [, $multiplierByWeek] = self::weekPhasesAndMultipliers($sessionsByWeek, $selfScaled);
-        $primaryEasyDateByWeek = $sessionsByWeek->map(
-            fn (Collection $weekSessions): ?string => self::primaryEasyDate($weekSessions),
+        $easyDaysByWeek = $sessionsByWeek->map(
+            fn (Collection $weekSessions): int => self::easyDayCount($weekSessions),
         );
 
         $plannedKmByDate = [];
@@ -137,14 +137,16 @@ final class PlanRenderer
             $weekKey = $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
             $plannedKmByDate[$s->date->toDateString()] = SegmentGenerator::coreKmFor(
                 $s->session_type,
-                $s->date->toDateString() === $primaryEasyDateByWeek->get($weekKey),
+                $easyDaysByWeek->get($weekKey, 0),
                 $longRunBaselineKm,
                 $multiplierByWeek[$weekKey] ?? 1.0,
                 $longRunCapKm,
                 self::raceDistanceOf($s),
                 $longRunProgressionCapKm,
                 $s->fall_off_tilt,
-                $s->prescription_race_context,
+                IntensityPrescription::fromSession($s),
+                $easyFloorKm,
+                $s->phase,
             );
         }
 
@@ -152,10 +154,34 @@ final class PlanRenderer
     }
 
     /**
+     * What the athlete's level asks of each session before the thirty-minute floors and the 110% cap,
+     * with the long run as far past that as the race pulled it and a quality day as long as its session.
+     *
+     * @param  Collection<int, PlannedSession>  $sessions
+     * @param  array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, self_scaled: bool, easy_floor_km: float|null, ...}  $baseline  {@see TrainingBaseline::forUser()}
+     * @return array<string, float>  Y-m-d => km
+     */
+    public static function unflooredKmByDate(Collection $sessions, array $baseline): array
+    {
+        $cap = $baseline['long_run_cap_km'];
+        $pulled = self::plannedKmByDate($sessions, $baseline['long_run_km'], $cap, $baseline['self_scaled'], $baseline['long_run_progression_cap_km']);
+        $atLevel = self::plannedKmByDate($sessions, $cap->otherDaysBaselineKm ?? $baseline['long_run_km'], $cap, $baseline['self_scaled']);
+
+        $kmByDate = [];
+        foreach ($sessions as $session) {
+            $date = $session->date->toDateString();
+            $sessionKm = SegmentGenerator::sessionKm($session->session_type, $session->phase, IntensityPrescription::fromSession($session), $baseline['easy_floor_km']);
+            $kmByDate[$date] = max($atLevel[$date], $pulled[$date], min($sessionKm, $baseline['long_run_progression_cap_km']));
+        }
+
+        return $kmByDate;
+    }
+
+    /**
      * One session's core km, for a caller holding a single row; looks up its own week's siblings.
      * The plain, unredistributed figure: the current week's shown km come from {@see CurrentWeekKm}.
      */
-    public static function coreKmForSession(PlannedSession $session, float $longRunBaselineKm, float $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF): float
+    public static function coreKmForSession(PlannedSession $session, float $longRunBaselineKm, float|LongRunCap $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): float
     {
         $weekStart = $session->date->copy()->startOfWeek(Carbon::MONDAY);
         $weekSessions = PlannedSession::query()
@@ -163,8 +189,8 @@ final class PlanRenderer
             ->whereBetween('date', [$weekStart->toDateString(), $weekStart->copy()->addDays(6)->toDateString()])
             ->get();
 
-        return self::plannedKmByDate($weekSessions, $longRunBaselineKm, $longRunCapKm, $selfScaled, $longRunProgressionCapKm)[$session->date->toDateString()]
-            ?? SegmentGenerator::coreKmFor($session->session_type, false, $longRunBaselineKm, 1.0, $longRunCapKm, self::raceDistanceOf($session), $longRunProgressionCapKm, $session->fall_off_tilt, $session->prescription_race_context);
+        return self::plannedKmByDate($weekSessions, $longRunBaselineKm, $longRunCapKm, $selfScaled, $longRunProgressionCapKm, $easyFloorKm)[$session->date->toDateString()]
+            ?? SegmentGenerator::coreKmFor($session->session_type, 1, $longRunBaselineKm, 1.0, $longRunCapKm, self::raceDistanceOf($session), $longRunProgressionCapKm, $session->fall_off_tilt, IntensityPrescription::fromSession($session), $easyFloorKm, $session->phase);
     }
 
     /**
@@ -177,23 +203,26 @@ final class PlanRenderer
     public static function sessionDistanceKm(
         array $segments,
         SessionType $sessionType,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM,
         float $volumeScale = 1.0,
         float $longRunProgressionCapKm = INF,
         ?FallOffTilt $fallOffTilt = null,
+        ?float $easyFloorKm = null,
+        ?IntensityPrescription $prescription = null,
+        ?PlanPhase $phase = null,
     ): float {
         $segmentKm = SegmentGenerator::segmentSumKm($segments);
         if ($segmentKm !== null) {
             return $segmentKm;
         }
 
-        $distanceKm = SegmentGenerator::coreKmFor($sessionType, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt) * $volumeScale;
+        $distanceKm = SegmentGenerator::coreKmFor($sessionType, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $fallOffTilt, $prescription, $easyFloorKm, $phase) * $volumeScale;
         if ($sessionType === SessionType::Long) {
-            $distanceKm = min($distanceKm, $longRunCapKm, $longRunProgressionCapKm);
+            $distanceKm = min($distanceKm, SegmentGenerator::longRunCeilingKm($longRunCapKm, $easyFloorKm), $longRunProgressionCapKm);
         }
 
         return round($distanceKm, 1);
@@ -202,7 +231,7 @@ final class PlanRenderer
     /**
      * @param array{session_type: SessionType, segments: list<SessionSegment>, core_km: float, note: string, quality_dose?: array{hard_minutes: int, original_hard_minutes: int, pace_band: string, pace_sec_per_km: int|null}|null}|null $clamp  today's advisory ease, which leads the day unless the row is pinned or a race
      * @param  array<string, float>  $volumeScaleByDate  date => scale, from {@see VolumeRedistributor::redistribute()}
-     * @param  bool  $isPrimaryEasy  whether this is the week's first (bigger) Easy day — see {@see SegmentGenerator::coreKmFor()}
+     * @param  int  $easyDays  the week's Easy-day count, from {@see self::easyDayCount()}
      * @param  array{easy: int, marathon: int, threshold: int, interval: int}|null  $paces
      * @param  array{km: float, runs: list<array{id: int, km: float, seconds: int|null, started_at: string, avg_hr: int|null}>}|null  $activity  every run logged that day, for the planned-vs-actual bar and the links out
      * @param  ?int  $raceGoalTimeSec  the active race's `goal_time_sec` — what race day is prescribed at
@@ -216,10 +245,10 @@ final class PlanRenderer
         ?array $clamp,
         array $volumeScaleByDate,
         ?float $raceDistanceM,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         PlannedSessionStatus $status,
         ?array $activity = null,
@@ -234,6 +263,8 @@ final class PlanRenderer
         ?PlanAdaptation $overrideWeek = null,
         ?string $overrideTakenOn = null,
         ?string $overrideRaceBlocker = null,
+        ?int $racePacingPosition = null,
+        ?float $easyFloorKm = null,
     ): array {
         $isToday = $s->date->isSameDay($today);
         $volumeScale = $volumeScaleByDate[$s->date->toDateString()] ?? 1.0;
@@ -255,14 +286,14 @@ final class PlanRenderer
             'segments' => $segments,
             'distance_km' => $distanceKm,
             'eased_from_km' => $easedFromKm,
-        ] = self::shownDay($s, $today, $status, $clamp, $volumeScale, $raceDistanceM, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $paces, $raceGoalTimeSec, $longRunProgressionCapKm, $readinessAssessment);
+        ] = self::shownDay($s, $today, $status, $clamp, $volumeScale, $raceDistanceM, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $paces, $raceGoalTimeSec, $longRunProgressionCapKm, $readinessAssessment, $easyFloorKm);
 
         $creditedKm = self::creditedKmOf($s, $activity);
         $ranPaceSecPerKm = $status->isCredited() && $sessionType !== SessionType::Rest
             ? SessionMatcher::ranPaceSecPerKmFromRuns(EffectiveSession::settledTypeOf($s), $activity['runs'] ?? [], TimeTrial::of($s) instanceof TimeTrial)
             : null;
 
-        $originalSegments = self::segmentsFor($s, $s->session_type, $s->phase, $raceDistanceM, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $paces, $volumeScale, $raceGoalTimeSec, $longRunProgressionCapKm);
+        $originalSegments = self::segmentsFor($s, $s->session_type, $s->phase, $raceDistanceM, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $paces, $volumeScale, $raceGoalTimeSec, $longRunProgressionCapKm, $easyFloorKm);
         $shownClamp = $advisoryClamp;
         if ($headlinesEase && $isToday && ! $status->isCredited()) {
             $shownClamp = self::stepDownFromEffective($effective, $paces, $recordedReasons, $s->phase);
@@ -272,7 +303,7 @@ final class PlanRenderer
             'phase' => $s->phase->value,
             'hard_minutes' => $s->prescribed_hard_minutes,
             'distance_km' => SegmentGenerator::segmentSumKm($originalSegments) ?? $askedKm,
-            'reason' => $s->prescription_reason,
+            'reason' => $s->prescription_reason?->value,
             'segments' => array_map(static fn (SessionSegment $segment): array => $segment->toArray(), $originalSegments),
         ], [
             'session_type' => ($shownClamp['session_type'] ?? $sessionType)->value,
@@ -280,7 +311,7 @@ final class PlanRenderer
             'segments' => array_map(static fn (SessionSegment $segment): array => $segment->toArray(), $shownClamp['segments'] ?? $segments),
             'paces' => $paces,
             'skipped' => $s->skipped,
-            'reason' => $shownClamp['note'] ?? ($effective->isEased() ? ReadinessClamp::noteFor($s->session_type, $effective->impliedCeiling(), $readinessReasons) : $s->prescription_reason),
+            'reason' => $shownClamp['note'] ?? ($effective->isEased() ? ReadinessClamp::noteFor($s->session_type, $effective->impliedCeiling(), $readinessReasons) : $s->prescription_reason?->value),
             'readiness_assessment' => $effective->isEased() ? $s->readiness_assessment : $currentReadinessAssessment,
         ]) : null;
         $easeAssessment = match (true) {
@@ -295,6 +326,15 @@ final class PlanRenderer
         $fastFinish = self::fastFinishOf($s, $sessionType);
         $raceLong = self::raceLongOf($s, $sessionType);
         $timeTrial = self::timeTrialOf($s, $sessionType);
+        $easedFrom = match (true) {
+            $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),
+            $headlinesAdvice && $advisoryClamp !== null => [
+                'session_type' => $s->session_type->value,
+                'distance_km' => $easedFromKm,
+                'voice' => $clampVoice ?? $advisoryClamp['note'],
+            ],
+            default => null,
+        };
 
         return [
             'id' => $s->id,
@@ -312,8 +352,8 @@ final class PlanRenderer
             'compliance_score' => $s->compliance_score,
             'prescribed_km' => $s->prescribed_km,
             'ran_anyway' => $ranAnyway ?? $s->ran_anyway,
-            'prescription_reason' => $s->prescription_reason,
-            'prescription_budget' => $s->prescription_budget,
+            'prescription_why' => $easedFrom === null ? self::prescriptionWhyOf($s, $segments) : null,
+            'budget_change' => self::budgetChangeOf($s, $segments),
             'fall_off_tilt' => $fallOffTilt?->value,
             'goal_pace' => $goalPace,
             'stepping_stone' => $steppingStone,
@@ -321,17 +361,10 @@ final class PlanRenderer
             'fast_finish' => $fastFinish,
             'race_long' => $raceLong,
             'time_trial' => $timeTrial,
-            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial),
+            'pacing' => self::pacingOf($s, $sessionType, $today, $raceDistanceM, $raceGoalTimeSec, $racePacingPosition),
+            'purpose' => SessionPurpose::of($sessionType, $segments, $goalPace, $steppingStone, $closesAtGoalPace, $fastFinish, $raceLong, $timeTrial, $timeTrial !== null && TimeTrial::of($s)?->retry === true),
             'advice_note' => $advisoryClamp !== null && $keepsPrescription ? $clampVoice ?? $advisoryClamp['note'] : null,
-            'eased_from' => match (true) {
-                $headlinesEase => self::easedFromPayload($effective, $status, $isToday ? $clampVoice : null, $easedFromKm, $recordedReasons),
-                $headlinesAdvice && $advisoryClamp !== null => [
-                    'session_type' => $s->session_type->value,
-                    'distance_km' => $easedFromKm,
-                    'voice' => $clampVoice ?? $advisoryClamp['note'],
-                ],
-                default => null,
-            },
+            'eased_from' => $easedFrom,
             'pace_eased_from' => $effective->isPaceEased() ? [
                 'pace_sec_per_km' => $originalPaceSecPerKm,
                 'voice' => $status->isCredited() ? null : ReadinessClamp::paceEaseNote($readinessReasons),
@@ -352,8 +385,58 @@ final class PlanRenderer
             'flagged' => app(ResolveFlaggedSubjectsAction::class)(FeedbackSubject::PlanDay, $s->id),
             'override' => QualityOverride::forDay($s, $today, $status, ($activity['runs'] ?? []) !== [], $overrideWeek, $easeAssessment === null ? null : $shownClamp['note'] ?? null, $easeCeiling, $overrideTakenOn, $overrideRaceBlocker),
             'dropped_from' => QualityOverride::droppedFrom($s, $sessionType, $overrideWeek),
-            'hard_day_dropped' => in_array($s->prescription_reason, [Periodizer::HARD_DAYS_FULL_REASON, Periodizer::NO_FAST_FINISH_HARD_DAYS_REASON], true),
+            'hard_day_why' => $s->prescription_reason?->isHardDayCount() === true ? $s->prescription_reason->line() : null,
         ];
+    }
+
+    /**
+     * Why the plan chose the day's dose, while the segments shown still bear it out. A budget change says it in its own row.
+     *
+     * @param  list<SessionSegment>  $segments
+     */
+    private static function prescriptionWhyOf(PlannedSession $session, array $segments): ?string
+    {
+        $reason = $session->prescription_reason;
+
+        return $reason === null || $session->prescription_budget !== null || $reason->explainsWork() !== (self::hardMinutesShown($segments) !== null)
+            ? null
+            : $reason->line();
+    }
+
+    /**
+     * What the weekly hard-minute budget took off a day: the change row and its reason, or null when it left the day alone.
+     *
+     * @param  list<SessionSegment>  $segments
+     * @return array{label: string, from: string, to: string, why: string}|null
+     */
+    private static function budgetChangeOf(PlannedSession $session, array $segments): ?array
+    {
+        $budget = $session->prescription_budget;
+        if ($budget === null) {
+            return null;
+        }
+
+        $workMinutes = (int) round(self::hardMinutesShown($segments) ?? 0.0);
+        $change = match (true) {
+            $session->prescription_reason === PrescriptionReason::NoFastFinishBudget => ['label' => 'finish', 'from' => "{$budget['needed_minutes']} min", 'to' => 'easy'],
+            $session->prescription_reason === PrescriptionReason::BudgetSpent => ['label' => 'work', 'from' => "{$budget['needed_minutes']} hard min", 'to' => 'easy'],
+            $workMinutes > 0 => ['label' => 'work', 'from' => "{$budget['needed_minutes']} min", 'to' => "{$workMinutes} min"],
+            default => null,
+        };
+
+        return $change === null ? null : [...$change, 'why' => PrescriptionReason::budgetLine($session->prescription_reason, $budget)];
+    }
+
+    /**
+     * The minutes shown above Z2, null when the day holds no such work.
+     *
+     * @param  list<SessionSegment>  $segments
+     */
+    private static function hardMinutesShown(array $segments): ?float
+    {
+        $work = array_filter($segments, static fn (SessionSegment $segment): bool => $segment->zone > 'Z2');
+
+        return $work === [] ? null : array_sum(array_map(static fn (SessionSegment $segment): float => (float) $segment->minutes, $work));
     }
 
     /**
@@ -392,14 +475,15 @@ final class PlanRenderer
         ?array $clamp,
         float $volumeScale,
         ?float $raceDistanceM,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         ?int $raceGoalTimeSec,
         float $longRunProgressionCapKm,
         ?array $readinessAssessment,
+        ?float $easyFloorKm = null,
     ): array {
         $isToday = $s->date->isSameDay($today);
         $currentReadinessAssessment = $isToday && ! $status->isCredited()
@@ -414,7 +498,7 @@ final class PlanRenderer
         // The plain, unredistributed ask — what Home's widget shows. Exposed so
         // the Plan page can say why `distance_km` moved, rather than the two
         // screens just disagreeing with no explanation.
-        $askedKm = SegmentGenerator::coreKmFor($s->session_type, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $s->fall_off_tilt, $s->prescription_race_context);
+        $askedKm = SegmentGenerator::coreKmFor($s->session_type, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $s->fall_off_tilt, IntensityPrescription::fromSession($s), $easyFloorKm, $s->phase);
         $effective = EffectiveSession::of($s, $askedKm);
         /** @var list<string> $recordedReasons */
         $recordedReasons = $s->readiness_assessment['reasons'] ?? $readinessReasons;
@@ -432,7 +516,7 @@ final class PlanRenderer
         }
         $originalPaceSecPerKm = null;
         $originalAskedKm = $askedKm;
-        $fallOffTilt = self::shownFallOffTilt($s, $sessionType, $headlinesEase || $headlinesAdvice, $askedKm, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm);
+        $fallOffTilt = self::shownFallOffTilt($s, $sessionType, $headlinesEase || $headlinesAdvice, $askedKm, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $easyFloorKm);
 
         if ($headlinesEase) {
             $segments = self::stepDownFromEffective($effective, $paces, $recordedReasons, $s->phase)['segments'];
@@ -451,7 +535,7 @@ final class PlanRenderer
                     $sessionType,
                     $s->phase,
                     $raceDistanceM,
-                    $isPrimaryEasy,
+                    $easyDays,
                     $longRunKm,
                     $multiplier,
                     $longRunCapKm,
@@ -459,6 +543,7 @@ final class PlanRenderer
                     $volumeScale,
                     $raceGoalTimeSec,
                     $longRunProgressionCapKm,
+                    $easyFloorKm,
                 ));
                 $pacesForSegments = [
                     'easy' => $effective->easedPaceSecPerKm,
@@ -473,7 +558,7 @@ final class PlanRenderer
                 $sessionType,
                 $s->phase,
                 $raceDistanceM,
-                $isPrimaryEasy,
+                $easyDays,
                 $longRunKm,
                 $multiplier,
                 $longRunCapKm,
@@ -481,11 +566,12 @@ final class PlanRenderer
                 $volumeScale,
                 $raceGoalTimeSec,
                 $longRunProgressionCapKm,
+                $easyFloorKm,
             );
             $distanceKm = self::sessionDistanceKm(
                 $segments,
                 $sessionType,
-                $isPrimaryEasy,
+                $easyDays,
                 $longRunKm,
                 $multiplier,
                 $longRunCapKm,
@@ -493,6 +579,9 @@ final class PlanRenderer
                 $volumeScale,
                 $longRunProgressionCapKm,
                 $s->fall_off_tilt,
+                $easyFloorKm,
+                IntensityPrescription::fromSession($s),
+                $s->phase,
             );
         }
 
@@ -659,7 +748,7 @@ final class PlanRenderer
     /**
      * The time trial the session shown is, or null on any other session.
      *
-     * @return array{distance_m: int, aim_time_sec: int}|null
+     * @return array{distance_m: int, aim_time_sec: int|null}|null
      */
     public static function timeTrialOf(PlannedSession $s, SessionType $shownType): ?array
     {
@@ -669,12 +758,101 @@ final class PlanRenderer
     }
 
     /**
-     * @param  array{distance_m: int, aim_time_sec: int}  $trial
-     * @return array{distance_km: float, aim_time: string}
+     * A race or time-trial day's per-km splits under its pacing position, the
+     * default where the athlete has set none, or null on any other day. A
+     * trial also carries every position's splits and whether it still takes a
+     * new position: planned, today or later.
+     *
+     * @return array{position: int, splits: list<SplitPayload>, editable?: bool, by_position?: array<int, list<SplitPayload>>}|null
+     */
+    public static function pacingOf(PlannedSession $s, SessionType $shownType, Carbon $today, ?float $raceDistanceM, ?int $raceGoalTimeSec, ?int $racePacingPosition): ?array
+    {
+        $trial = self::timeTrialOf($s, $shownType);
+        [$distanceM, $targetSec, $position] = match (true) {
+            $trial !== null => [$trial['distance_m'], $trial['aim_time_sec'] ?? 0, $s->pacing_position],
+            $shownType === SessionType::Race && $raceDistanceM !== null && $raceGoalTimeSec !== null => [(int) round($raceDistanceM), $raceGoalTimeSec, $racePacingPosition],
+            default => [0, 0, null],
+        };
+        if ($distanceM <= 0 || $targetSec <= 0) {
+            return null;
+        }
+
+        $position ??= PacingStrategy::DEFAULT_POSITION;
+        $pacing = ['position' => $position, 'splits' => self::splitsAt($distanceM, $targetSec, $position)];
+        if ($trial === null) {
+            return $pacing;
+        }
+
+        return [
+            ...$pacing,
+            'editable' => $s->status === PlannedSessionStatus::Planned && ! $s->date->lt($today),
+            'by_position' => self::splitsByPosition($distanceM, $targetSec),
+        ];
+    }
+
+    /**
+     * A pacing plan as a narrator reads it: the strategy by name, its spread
+     * as a magnitude, and the km paces formatted, with no signed number.
+     *
+     * @param  array{position: int, splits: list<SplitPayload>}  $pacing
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}
+     */
+    public static function pacingForNarration(array $pacing): array
+    {
+        $position = $pacing['position'];
+        $kmPaces = array_map(static fn (array $split): string => PaceFormatter::format((float) $split['pace_sec_per_km']), $pacing['splits']);
+
+        return [
+            'strategy' => match (true) {
+                $position < 0 => 'negative split',
+                $position > 0 => 'positive split',
+                default => 'even',
+            },
+            ...($position === 0 ? [] : ['spread_pct' => abs($position) * PacingStrategy::STEP_PERCENT]),
+            'first_km_pace' => $kmPaces[0],
+            'last_km_pace' => $kmPaces[count($kmPaces) - 1],
+            'km_paces' => $kmPaces,
+        ];
+    }
+
+    /**
+     * The pacing plan a narrator reads for a race or time-trial day shown as written, or null on any other day.
+     *
+     * @return array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}|null
+     */
+    public static function pacingPlanForNarration(PlannedSession $s, SessionType $shownType, Carbon $today, ?RaceGoal $raceGoal): ?array
+    {
+        $raceDistanceM = $raceGoal instanceof RaceGoal ? (float) ($s->race_distance_m ?? $raceGoal->distance_m) : null;
+        $pacing = self::pacingOf($s, $shownType, $today, $raceDistanceM, $raceGoal?->goal_time_sec, $raceGoal?->pacing_position);
+
+        return $pacing === null ? null : self::pacingForNarration($pacing);
+    }
+
+    /**
+     * Every pacing position's splits, keyed by position.
+     *
+     * @return array<int, list<SplitPayload>>
+     */
+    public static function splitsByPosition(int $distanceM, int $targetSec): array
+    {
+        $positions = range(-PacingStrategy::MAX_POSITION, PacingStrategy::MAX_POSITION);
+
+        return array_combine($positions, array_map(static fn (int $position): array => self::splitsAt($distanceM, $targetSec, $position), $positions));
+    }
+
+    /** @return list<SplitPayload> */
+    private static function splitsAt(int $distanceM, int $targetSec, int $position): array
+    {
+        return array_map(static fn (PlannedSplit $split): array => $split->toArray(), PacingStrategy::splits($distanceM, $targetSec, $position));
+    }
+
+    /**
+     * @param  array{distance_m: int, aim_time_sec: int|null}  $trial
+     * @return array{distance_km: float, aim_time: string|null}
      */
     public static function timeTrialForNarration(array $trial): array
     {
-        return ['distance_km' => round($trial['distance_m'] / 1000, 1), 'aim_time' => DurationFormatter::hms($trial['aim_time_sec'])];
+        return ['distance_km' => round($trial['distance_m'] / 1000, 1), 'aim_time' => $trial['aim_time_sec'] === null ? null : DurationFormatter::hms($trial['aim_time_sec'])];
     }
 
     /**
@@ -686,18 +864,19 @@ final class PlanRenderer
         SessionType $shownType,
         bool $eased,
         float $askedKm,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?float $raceDistanceM,
         float $longRunProgressionCapKm,
+        ?float $easyFloorKm,
     ): ?FallOffTilt {
         if ($s->fall_off_tilt === null || $eased || $shownType !== $s->session_type) {
             return null;
         }
         if ($shownType === SessionType::Long
-            && $askedKm <= SegmentGenerator::coreKmFor($shownType, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm)) {
+            && $askedKm <= SegmentGenerator::coreKmFor($shownType, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, easyFloorKm: $easyFloorKm, phase: $s->phase)) {
             return null;
         }
 
@@ -705,36 +884,39 @@ final class PlanRenderer
     }
 
     /**
+     * The stored session laid out as its prescription asks, before any readiness ease.
+     *
      * @param array{easy: int, marathon: int, threshold: int, interval: int}|null $paces
      * @return list<SessionSegment>
      */
-    private static function segmentsFor(
+    public static function segmentsFor(
         PlannedSession $session,
         SessionType $sessionType,
         PlanPhase $phase,
         ?float $raceDistanceM,
-        bool $isPrimaryEasy,
+        int $easyDays,
         float $longRunKm,
         float $multiplier,
-        float $longRunCapKm,
+        float|LongRunCap $longRunCapKm,
         ?array $paces,
         float $volumeScale,
         ?int $raceGoalTimeSec,
         float $longRunProgressionCapKm,
+        ?float $easyFloorKm,
     ): array {
         $prescription = IntensityPrescription::fromSession($session);
         if ($sessionType === SessionType::Easy && IntensityPrescription::isEasyQualityDay($session, $session->session_type)) {
-            $km = SegmentGenerator::coreKmFor($session->session_type, false, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $session->fall_off_tilt) * $volumeScale;
+            $km = SegmentGenerator::coreKmFor($session->session_type, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $session->fall_off_tilt) * $volumeScale;
 
             return SegmentGenerator::easyBlock(round($km, 1), $paces);
         }
         if (!$prescription instanceof IntensityPrescription || ! $sessionType->isQuality()) {
-            return SegmentGenerator::generate($sessionType, $phase, $raceDistanceM, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $paces, $volumeScale, $raceGoalTimeSec, $longRunProgressionCapKm, $session->fall_off_tilt);
+            return SegmentGenerator::generate($sessionType, $phase, $raceDistanceM, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $paces, $volumeScale, $raceGoalTimeSec, $longRunProgressionCapKm, $session->fall_off_tilt, $easyFloorKm);
         }
 
-        $km = SegmentGenerator::coreKmFor($sessionType, $isPrimaryEasy, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $session->fall_off_tilt, $session->prescription_race_context) * $volumeScale;
+        $km = SegmentGenerator::coreKmFor($sessionType, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $session->fall_off_tilt, $prescription, $easyFloorKm, $phase) * $volumeScale;
         if ($sessionType === SessionType::Long) {
-            $km = min($km, $longRunCapKm, $longRunProgressionCapKm);
+            $km = min($km, SegmentGenerator::longRunCeilingKm($longRunCapKm, $easyFloorKm), $longRunProgressionCapKm);
         }
 
         return SegmentGenerator::forPrescription($sessionType, $phase, round($km, 1), $paces, $prescription);
@@ -748,8 +930,8 @@ final class PlanRenderer
 
     /**
      * What an eased day was eased from, and before credit the line that is the
-     * day's voice: the narrated clamp explanation, or the templated note for
-     * the recorded outcome until one lands. A distance that did not move is
+     * day's voice: the rule-based clamp line, or the templated note for the
+     * recorded outcome when the day no longer clamps. A distance that did not move is
      * left out, so an intensity-only ease names the session alone.
      *
      * @return array{session_type: string, distance_km: float|null, voice: string|null}

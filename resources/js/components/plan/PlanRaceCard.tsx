@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import type {
+    LongestRunShortfall,
     PlanRaceCard as PlanRaceCardPayload,
     RaceOutcomeCandidate,
 } from '@/types/inertia';
@@ -22,7 +23,11 @@ import {
     parseNaiveLocalDate,
 } from '@/lib/pace';
 import { weeksLabel, weeksToRace } from '@/lib/plan';
-import { RACE_DEMO_BLOCKED, raceDistanceLabel } from '@/lib/raceGoal';
+import {
+    RACE_DEMO_BLOCKED,
+    raceDistanceLabel,
+    raceKmLabel,
+} from '@/lib/raceGoal';
 import { pillButtonVariants } from '@/lib/variants';
 
 const CARD = 'rounded-panel border bg-card pad-card';
@@ -103,7 +108,7 @@ function ResultPending({
             aria-label="race result"
             className={cn(CARD, 'border-border', className)}
         >
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 {formatNaiveMonthDayId(card.race_date)} ·{' '}
                 {candidate === null ? 'how did it go?' : 'is this your race?'}
             </Eyebrow>
@@ -171,6 +176,7 @@ export default function PlanRaceCard({
     today,
     supportedTimeSec,
     candidate,
+    longestRun,
     className,
 }: Readonly<{
     card: PlanRaceCardPayload | null;
@@ -179,6 +185,8 @@ export default function PlanRaceCard({
     supportedTimeSec?: number | null;
     /** Deferred: undefined until it loads. */
     candidate?: RaceOutcomeCandidate | null;
+    /** Deferred: undefined until it loads, null when the longest run gets far enough. */
+    longestRun?: LongestRunShortfall | null;
     className?: string;
 }>) {
     if (card === null || card.state === 'result_recorded') {
@@ -207,7 +215,7 @@ export default function PlanRaceCard({
                     className,
                 )}
             >
-                <Eyebrow token="micro" className="text-sky">
+                <Eyebrow kind="caption" token="micro" className="text-sky">
                     race day · {distance}
                 </Eyebrow>
                 <p className="mt-2 font-serif text-quote-lg text-sky italic">
@@ -228,7 +236,11 @@ export default function PlanRaceCard({
 
         return (
             <RaceLinkCard className={cn('border-citrus', className)}>
-                <Eyebrow token="micro" className="text-citrus-ink">
+                <Eyebrow
+                    kind="caption"
+                    token="micro"
+                    className="text-citrus-ink"
+                >
                     {days === 7
                         ? 'race in 7 days'
                         : `race ${weekday(card.race_date)}`}
@@ -243,7 +255,7 @@ export default function PlanRaceCard({
 
     return (
         <RaceLinkCard className={cn('border-border', className)}>
-            <Eyebrow token="micro" tone="ink-2">
+            <Eyebrow kind="caption" token="micro" tone="ink-2">
                 race · {formatNaiveMonthDayId(card.race_date)} ·{' '}
                 {countdown(card, today)}
             </Eyebrow>
@@ -258,6 +270,13 @@ export default function PlanRaceCard({
                     </>
                 )}
             </p>
+            {longestRun && (
+                <p className="mt-1.5 text-xs leading-relaxed text-text-2">
+                    {longestRun.tapering
+                        ? `your longest run going in is ${longestRun.km} km of the ${raceKmLabel(card.distance_m)}.`
+                        : `your long run gets to ${longestRun.km} km of the ${raceKmLabel(card.distance_m)} before race day.`}
+                </p>
+            )}
         </RaceLinkCard>
     );
 }

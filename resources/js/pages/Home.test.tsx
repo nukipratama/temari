@@ -144,8 +144,8 @@ const weekPlan: WeekPlan = {
             compliance_score: 100,
             ran_anyway: false,
             prescribed_km: null,
-            prescription_reason: null,
-            prescription_budget: null,
+            prescription_why: null,
+            budget_change: null,
             fall_off_tilt: null,
             goal_pace: null,
             stepping_stone: false,
@@ -153,13 +153,14 @@ const weekPlan: WeekPlan = {
             fast_finish: null,
             race_long: null,
             time_trial: null,
+            pacing: null,
             purpose: null,
             hr_cap_bpm: null,
             advice_note: null,
             eased_from: null,
             pace_eased_from: null,
             dropped_from: null,
-            hard_day_dropped: false,
+            hard_day_why: null,
             credit_note: null,
             ran_hot: false,
             result_note: null,
@@ -194,7 +195,7 @@ describe('Home', () => {
 
         const order = [
             screen.getByText('Easy 6k.'),
-            screen.getByText("this week's plan"),
+            screen.getByText("This week's plan"),
             screen.getByText("you're faster than you were in march."),
         ];
 
@@ -261,7 +262,7 @@ describe('Home', () => {
     it("draws the prototype's no-plan card when the backend shipped no plan", () => {
         renderHome(trend(), null);
 
-        expect(screen.queryByText("this week's plan")).not.toBeInTheDocument();
+        expect(screen.queryByText("This week's plan")).not.toBeInTheDocument();
         expect(screen.getByText('no plan yet.')).toBeInTheDocument();
     });
 
@@ -489,6 +490,6 @@ describe('Home', () => {
         );
 
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-        expect(screen.queryByText('gut check')).not.toBeInTheDocument();
+        expect(screen.queryByText('Gut check')).not.toBeInTheDocument();
     });
 });

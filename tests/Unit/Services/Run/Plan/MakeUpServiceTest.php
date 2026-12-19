@@ -95,6 +95,20 @@ it('regrades both days in full: the made-up day on the moved session, the emptie
         ->and(data_get($target->refresh()->intent_evidence, 'advice_history'))->toBe('declared_after_run');
 });
 
+it('moves the level each day is read at along with the session, whichever of the two was graded first', function (?float $vacatedKm, PlannedSessionStatus $targetStatus, ?float $targetKm): void {
+    [$user, $vacated, $target] = swappedMakeUp('2026-08-11', '2026-08-12');
+    $vacated->update(['unfloored_km' => $vacatedKm]);
+    $target->update(['unfloored_km' => $targetKm, 'status' => $targetStatus]);
+
+    applyMakeUp($user, $vacated, $target);
+
+    expect($vacated->refresh()->unfloored_km)->toBe(0.0)
+        ->and($target->refresh()->unfloored_km)->toBeGreaterThan(0.0);
+})->with([
+    'missed session onto today' => [5.0, PlannedSessionStatus::Planned, null],
+    'session ahead onto a rest day already run' => [null, PlannedSessionStatus::Done, 0.0],
+]);
+
 it('marks the plan for reconciliation from the earlier of the two days', function (): void {
     [$user, $vacated, $target] = swappedMakeUp('2026-08-11', '2026-08-12');
 

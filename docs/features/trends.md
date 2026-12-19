@@ -51,7 +51,7 @@ nothing for a plain Pending row.
 season), the six closed weeks and plan adherence across the build. With none it reads the last six
 closed weeks against the six before, with adherence over them. Either way the model names a
 `reading`, a lowercase title and a 200-250 word story in 2-3 paragraphs, stored as
-`NarrationContent` JSON. It reads closed weeks only, so it never repeats "vs last week" below it.
+`NarrationContent` JSON. It reads closed weeks only, so it never repeats "vs Last Week" below it.
 
 It re-narrates when a week closes, when late data lands inside a closed week, and on a race change:
 [TrendReadFingerprint::forUser()](app/Services/AI/TrendReadFingerprint.php) covers the six weeks
@@ -115,7 +115,7 @@ to `/race`, with no repeated long-term load.
 
 ## Supported over time
 
-[SupportedOverTime](resources/js/components/trends/SupportedOverTime.tsx) follows "vs race day": the
+[SupportedOverTime](resources/js/components/trends/SupportedOverTime.tsx) follows "vs Race Day": the
 supported time at the current race's distance across its season, as a stepped line in leaf with faster
 up, the target as a dashed ink-3 line labelled "your target m:ss", and a headline with the change since
 the first point ("3:15 faster since aug 3" in leaf-ink, "slower" in ember-ink). A step is labelled

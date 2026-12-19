@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ExperienceLevel;
-use App\Enums\GoalType;
 use App\Actions\Run\Plan\ResolveTrainingPreferenceAction;
 use Database\Factories\TrainingPreferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -27,7 +26,6 @@ use Override;
  * @property int $user_id
  * @property ExperienceLevel|null $experience_level
  * @property int|null $sessions_per_week
- * @property GoalType|null $goal_type
  * @property list<int>|null $run_days
  * @property int|null $long_run_day
  * @property-read User $user
@@ -36,7 +34,6 @@ use Override;
     'user_id',
     'experience_level',
     'sessions_per_week',
-    'goal_type',
     'run_days',
     'long_run_day',
 ])]
@@ -74,7 +71,6 @@ class TrainingPreference extends Model
             'user_id' => 'integer',
             'experience_level' => ExperienceLevel::class,
             'sessions_per_week' => 'integer',
-            'goal_type' => GoalType::class,
             'run_days' => 'array',
             'long_run_day' => 'integer',
         ];

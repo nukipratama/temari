@@ -45,6 +45,10 @@ it('casts starts_at and ends_at to dates', function (): void {
         ->and($season->ends_at)->toBeInstanceOf(Carbon::class);
 });
 
+it('sizes its weeks from the anchor, or from a race season\'s volume floor where that is higher', function (?float $anchorKm, ?float $floorKm, float $levelKm): void {
+    expect(Season::factory()->make(['anchor_weekly_volume_km' => $anchorKm, 'volume_floor_km' => $floorKm])->levelKm())->toBe($levelKm);
+})->with([[20.0, null, 20.0], [20.0, 32.5, 32.5], [20.0, 15.0, 20.0], [null, null, 0.0]]);
+
 it('casts under_ready_noted_at and block_goals_appended_at to datetimes, null until stamped', function (): void {
     $season = Season::factory()->make();
     $stamped = Season::factory()->make([

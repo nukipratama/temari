@@ -31,7 +31,7 @@ describe('StepProgress', () => {
             onPreferences.querySelectorAll(
                 '[data-testid="step-progress"] .size-1',
             ),
-        ).toHaveLength(4);
+        ).toHaveLength(3);
 
         const { container: onGoal } = render(
             <StepProgress step="goal" subIndex={0} />,

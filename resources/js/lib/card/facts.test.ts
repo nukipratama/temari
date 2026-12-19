@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasFact, printFacts, statCells, tracePoints } from '@/lib/card/facts';
+import {
+    hasFact,
+    hasRoute,
+    printFacts,
+    statCells,
+    tracePoints,
+} from '@/lib/card/facts';
 import { ALL_FACTS } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
+import { splitFacts } from '@/test/splitRuns';
 
 const facts = (overrides = {}, options = ALL_FACTS) =>
     printFacts(makeCardFacts(overrides), options);
@@ -14,21 +21,73 @@ describe('print facts', () => {
         expect(facts({ rarity: 'rare' }).rarityLabel).toBe('Rare');
     });
 
-    it('prints the serial in the bib slot, since no bib is recorded', () => {
-        expect(facts().bib).toBe('0418');
-    });
-
     it('withholds a fact whose chip is off, and keeps the rest', () => {
         const off = facts(
-            {},
-            { hr: false, elevation: false, weather: false, badges: false },
+            { flavor: 'Held the line.' },
+            {
+                hr: false,
+                elevation: false,
+                weather: false,
+                badges: false,
+            },
         );
 
         expect(off.heartRate).toBeNull();
         expect(off.elevation).toBeNull();
         expect(off.weather).toBeNull();
         expect(off.badges).toEqual([]);
+        expect(off.flavor).toBe('Held the line.');
         expect(off.km).toBe('5.28');
+    });
+});
+
+describe('the workout label', () => {
+    const intervals = { type: 'intervals' as const, blocks: null };
+    const kind = (overrides = {}) => facts(overrides).kind;
+
+    it('names an interval run with its reps when every rep is the same length', () => {
+        expect(kind(splitFacts('eight', { workout: intervals }))).toBe(
+            'INTERVALS · 6 × 800 m',
+        );
+        expect(kind(splitFacts('timed', { workout: intervals }))).toBe(
+            'INTERVALS · 4 × 4 min',
+        );
+    });
+
+    it('names it plainly when the reps differ or the run has no splits', () => {
+        expect(kind(splitFacts('pyramid', { workout: intervals }))).toBe(
+            'INTERVALS',
+        );
+        expect(kind({ workout: intervals, splits: null })).toBe('INTERVALS');
+    });
+
+    it('names a tempo by its blocks when the judge measured them, plainly otherwise', () => {
+        expect(
+            kind({
+                workout: { type: 'tempo', blocks: { count: 1, minutes: 20 } },
+            }),
+        ).toBe('TEMPO · 20 min');
+        expect(
+            kind({
+                workout: { type: 'tempo', blocks: { count: 2, minutes: 10 } },
+            }),
+        ).toBe('TEMPO · 2 × 10 min');
+        expect(kind({ workout: { type: 'tempo', blocks: null } })).toBe(
+            'TEMPO',
+        );
+    });
+
+    it('keeps the server kind for a race and for a run that was no workout', () => {
+        expect(kind({ form: 'race', kind: 'RACE', workout: intervals })).toBe(
+            'RACE',
+        );
+        expect(kind()).toBe('EASY RUN');
+    });
+
+    it('names a workout that set a record by the workout', () => {
+        expect(
+            kind(splitFacts('eight', { form: 'pr', workout: intervals })),
+        ).toBe('INTERVALS · 6 × 800 m');
     });
 });
 
@@ -73,6 +132,15 @@ describe('fact availability', () => {
         expect(hasFact(bare, 'elevation')).toBe(false);
         expect(hasFact(bare, 'weather')).toBe(false);
         expect(hasFact(bare, 'badges')).toBe(false);
+    });
+});
+
+describe('route', () => {
+    it('has a route only when the polyline draws at least two points', () => {
+        expect(hasRoute(makeCardFacts())).toBe(true);
+        expect(hasRoute(makeCardFacts({ polyline: null }))).toBe(false);
+        expect(hasRoute(makeCardFacts({ polyline: '' }))).toBe(false);
+        expect(hasRoute(makeCardFacts({ polyline: '_p~iF~ps|U' }))).toBe(false);
     });
 });
 

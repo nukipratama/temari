@@ -34,7 +34,7 @@ final class WeekPlanBuilder
 
     private const int MIN_SESSIONS = 2;
 
-    private const int MIN_SESSIONS_FOR_QUALITY = 3;
+    public const int MIN_SESSIONS_FOR_QUALITY = 3;
 
     /**
      * A projected race under this is run above threshold, so VO2max work is the specific stimulus.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Enums\PaceBand;
+use App\Enums\PrescriptionReason;
 use App\Services\Run\Metrics\ReadinessCeiling;
 use App\Services\Run\Plan\IntensityPrescription;
 use App\Services\Run\Plan\ReadinessClamp;
@@ -43,7 +44,7 @@ it('never clamps easy, since it only needs the floor above rest', function (): v
 it('ModerateOk leaves long days alone and reduces a quality day without replacing its type', function (): void {
     expect(applyClamp(SessionType::Long, ReadinessCeiling::ModerateOk))->toBeNull();
 
-    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, 'planned quality');
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, PrescriptionReason::Held);
     $clamp = nonNull(ReadinessClamp::apply(
         SessionType::Tempo,
         PlanPhase::Build,
@@ -147,9 +148,9 @@ it('reports the whole interval repetitions actually offered and falls back when 
     }
 });
 
-it('EasyOnly scales a long day down to a shorter easy run, sized Medium like the week\'s primary Easy day', function (): void {
+it('EasyOnly scales a long day down to a shorter easy run, sized Medium like a week\'s only Easy day', function (): void {
     $clamp = nonNull(applyClamp(SessionType::Long, ReadinessCeiling::EasyOnly));
-    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, true, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
+    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, 1, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
 
     expect($clamp['session_type'])->toBe(SessionType::Easy)
         ->and($clamp['segments'])->toEqual($expectedSegments);
@@ -174,7 +175,7 @@ it('never turns a progression-capped Long into a longer Easy run', function (): 
 
 it('EasyOnly scales quality work down to a short easy run', function (): void {
     $clamp = nonNull(applyClamp(SessionType::Interval, ReadinessCeiling::EasyOnly));
-    $expectedSegments = SegmentGenerator::generate(SessionType::Easy, PlanPhase::Build, null, false, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF, CLAMP_PACES);
+    $expectedSegments = SegmentGenerator::easyBlock(SegmentGenerator::coreKmFor(SessionType::Interval, 0, CLAMP_BASELINE_KM, CLAMP_MULTIPLIER, INF), CLAMP_PACES);
 
     expect($clamp['session_type'])->toBe(SessionType::Easy)
         ->and($clamp['segments'])->toEqual($expectedSegments);
@@ -237,3 +238,65 @@ it('gives the same note as apply for every session and ceiling', function (): vo
         }
     }
 });
+
+it('writes the clamp line as a lowercase one-liner for every clamp-reason combination', function (array $reasons, string $expected): void {
+    /** @var list<string> $reasons */
+    $line = ReadinessClamp::clampLine(SessionType::Tempo, SessionType::Easy, $reasons);
+
+    expect($line)->toBe($expected)
+        ->and($line)->toBe(mb_strtolower($line))
+        ->and(preg_match('/[.!?]\s+\S/', $line))->toBe(0);
+})->with([
+    'ran today' => [['already_ran_today'], 'easy today, replacing tempo because you already ran today.'],
+    'demanding session' => [['demanding_session_within_24h'], 'easy today, replacing tempo because you had a demanding session within 24h.'],
+    'ran today and demanding session' => [['already_ran_today', 'demanding_session_within_24h'], 'easy today, replacing tempo because you already ran today and had a demanding session within 24h.'],
+    'order follows the clause table, not the input' => [['demanding_session_within_24h', 'already_ran_today'], 'easy today, replacing tempo because you already ran today and had a demanding session within 24h.'],
+    'closely spaced sessions' => [['closely_spaced_demanding_sessions'], 'easy today, replacing tempo because you had hard sessions close together.'],
+    'load above range' => [['weekly_load_above_personal_range'], 'easy today, replacing tempo because you have a training load above your usual range.'],
+    'fatigued form' => [['training_form_fatigued'], 'easy today, replacing tempo because you are showing fatigue.'],
+    'uniform load' => [['high_training_monotony'], 'easy today, replacing tempo because you have had an unusually uniform load.'],
+    'sharp volume ramp' => [['volume_increased_sharply'], 'easy today, replacing tempo because you have ramped your volume sharply.'],
+    'ahead of plan' => [['running_ahead_of_plan'], "easy today, replacing tempo because you have run well past this week's plan."],
+    'three reasons' => [['already_ran_today', 'demanding_session_within_24h', 'running_ahead_of_plan'], "easy today, replacing tempo because you already ran today, had a demanding session within 24h and have run well past this week's plan."],
+    'no known reason' => [[], 'easy today, replacing tempo.'],
+    'a reason with no clamp effect' => [['conflicting_form_signals'], 'easy today, replacing tempo.'],
+]);
+
+it('names the replaced session in the clamp line', function (SessionType $original, string $expected): void {
+    expect(ReadinessClamp::clampLine($original, SessionType::Easy, ['already_ran_today']))->toBe($expected);
+})->with([
+    'interval' => [SessionType::Interval, 'easy today, replacing interval because you already ran today.'],
+    'long' => [SessionType::Long, 'easy today, replacing long because you already ran today.'],
+    'race' => [SessionType::Race, 'easy today, replacing race because you already ran today.'],
+]);
+
+it('keeps a lengthened quality day\'s distance at ModerateOk and cuts only its hard minutes', function (): void {
+    $prescription = new IntensityPrescription(20, PaceBand::Threshold, 270, null);
+    $clamp = nonNull(ReadinessClamp::apply(SessionType::Tempo, PlanPhase::Build, null, 4.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 8.0, prescription: $prescription, easyFloorKm: 5.0));
+
+    expect($clamp['session_type'])->toBe(SessionType::Tempo)
+        ->and($clamp['core_km'])->toBe(SegmentGenerator::coreKmFor(SessionType::Tempo, 0, 4.0, 1.0, INF, null, 8.0, prescription: $prescription, easyFloorKm: 5.0, phase: PlanPhase::Build))
+        ->and($clamp['core_km'])->toBeGreaterThan(2.6)
+        ->and(data_get($clamp, 'quality_dose.hard_minutes'))->toBe(15);
+});
+
+it('never lets an eased quality day past the 110% cap', function (): void {
+    $clamp = nonNull(ReadinessClamp::apply(SessionType::Tempo, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 9.0, prescription: new IntensityPrescription(20, PaceBand::Threshold, 270, null), easyFloorKm: 5.0));
+
+    expect($clamp['core_km'])->toBe(9.0);
+});
+
+it('never lets a quality day eased at EasyOnly past the 110% cap', function (SessionType $type): void {
+    $clamp = nonNull(ReadinessClamp::apply($type, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::EasyOnly, 5.0, prescription: new IntensityPrescription(20, PaceBand::Threshold, 270, null), easyFloorKm: 5.0));
+
+    expect($clamp['core_km'])->toBe(5.0)
+        ->and(SegmentGenerator::segmentSumKm($clamp['segments']))->toBe(5.0);
+})->with([SessionType::Tempo, SessionType::Interval]);
+
+it('never lets a quality day eased at ModerateOk without a stored prescription past the 110% cap', function (SessionType $type): void {
+    $clamp = nonNull(ReadinessClamp::apply($type, PlanPhase::Build, null, 20.0, 1.0, INF, CLAMP_PACES, ReadinessCeiling::ModerateOk, 5.0));
+
+    expect($clamp['session_type'])->toBe(SessionType::Easy)
+        ->and($clamp['core_km'])->toBe(5.0)
+        ->and(SegmentGenerator::segmentSumKm($clamp['segments']))->toBe(5.0);
+})->with([SessionType::Tempo, SessionType::Interval]);

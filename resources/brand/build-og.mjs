@@ -1,5 +1,6 @@
 /* Default social preview card (public/og-default.png), 1200x630.
    Run: ./vendor/bin/sail exec app node resources/brand/build-og.mjs
+   Repository social preview: ./vendor/bin/sail exec app node resources/brand/build-og.mjs 1280 640 docs/media/social-preview.png
 
    Colors come from build-tokens.mjs and the mark path data is read out of
    logo/temari-mark.svg, so neither can drift from the shipped brand. Text is
@@ -9,15 +10,17 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLOR } from './build-tokens.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const OUT = join(HERE, '../../public/og-default.png');
+const ROOT = join(HERE, '../..');
+const [width = '1200', height = '630', out = 'public/og-default.png'] = process.argv.slice(2);
+const OUT = resolve(ROOT, out);
 
-const W = 1200;
-const H = 630;
+const W = Number(width);
+const H = Number(height);
 const PAD = 88;
 
 const SKY = COLOR.sky;
@@ -82,7 +85,7 @@ try {
     execFileSync('magick', ['-background', 'none', `${svgPath}`, '-strip', `PNG24:${OUT}`], {
         stdio: 'inherit',
     });
-    console.log(`wrote public/og-default.png (${W}x${H})`);
+    console.log(`wrote ${relative(ROOT, OUT)} (${W}x${H})`);
 } finally {
     rmSync(tmp, { recursive: true, force: true });
 }

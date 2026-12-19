@@ -54,10 +54,4 @@ final class HeadlineCase
 
         return $lead.mb_strtolower(mb_substr($token, 0, 1)).mb_substr($token, 1).$rest;
     }
-
-    /** @param list<string> $names */
-    public static function oneLiner(string $text, array $names = []): string
-    {
-        return preg_match('/[.!?]\s+\S/u', trim($text)) === 1 ? $text : self::lower($text, $names);
-    }
 }

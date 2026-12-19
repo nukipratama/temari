@@ -61,7 +61,10 @@ Manual flow:
 - `scripts/worktree remove <path>` deletes the worktree and its `worktree-<name>` branch. It refuses
   while the worktree has uncommitted changes, or while the branch has commits that are on no remote
   or other branch; push the work first, or pass `--force` to discard it. It never deletes a branch
-  that `adopt` set up, because `create` did not make that branch.
+  that `adopt` set up, because `create` did not make that branch. It reads the slot from the
+  worktree's `.claude-worktree-slot` file. If that file is gone but a slot lock still names the
+  worktree, `remove` and `adopt` both use that lock's slot, and `adopt` writes the file again. A
+  half-finished `git worktree remove` that was later repaired by hand leaves a worktree in that state.
 - `scripts/worktree info [path]` prints a checkout's slot and ports; never read them from `.env`.
 - Setup prints one line per step. Its full output goes to `storage/logs/worktree-setup.log` in the
   worktree, and the last lines are printed when a step fails.
@@ -89,6 +92,10 @@ Cleanup:
   when nothing changed (measured). Reclaim frees it only once a PR from its current branch has merged,
   which a `worktree-agent-<id>` branch rarely gets, so whoever spawned the agent runs
   `scripts/worktree remove <path>` once its work is collected.
+
+Inside a worktree-isolated session, run one plain `git -C <worktree> <cmd>` per Bash call: no `&&`
+chains, no `$(…)`, no computed `cd`, stacked rebases included. Claude Code refuses a compound git
+command it cannot prove stays inside the worktree, and each refusal costs a retry.
 
 ### Shared services
 

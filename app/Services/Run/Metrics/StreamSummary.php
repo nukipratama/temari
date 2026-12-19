@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Metrics;
 
+use App\Services\Run\Ingest\KmSplitBuilder;
+use App\Support\Numeric;
+
 /**
  * Read model over the `stream_summary` JSON blob that
  * {@see \App\Services\Run\Ingest\StreamAnalysis::compute()} writes onto
@@ -204,8 +207,8 @@ final readonly class StreamSummary
 
     /**
      * Lap rows as the watch recorded them — one row per lap at whatever length
-     * it was, not bucketed into kilometres. Null when the activity carries no
-     * usable laps.
+     * it was, not bucketed into kilometres, without the tiny stub laps a watch
+     * saves on stop. Null when the activity carries no laps.
      *
      * @return array<int, array<string, mixed>>|null
      */
@@ -214,7 +217,10 @@ final readonly class StreamSummary
         /** @var array<int, array<string, mixed>>|null $laps */
         $laps = $this->array('laps');
 
-        return $laps;
+        return $laps === null ? null : array_values(array_filter(
+            $laps,
+            static fn (array $lap): bool => ! KmSplitBuilder::isTinyLap(Numeric::float($lap['distance_m'] ?? 0), Numeric::float($lap['elapsed_sec'] ?? 0)),
+        ));
     }
 
     /**

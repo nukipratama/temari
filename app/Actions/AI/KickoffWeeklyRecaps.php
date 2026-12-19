@@ -7,6 +7,7 @@ namespace App\Actions\AI;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisService;
 use App\Services\AI\AnalysisStatus;
+use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BackfillAgeGate;
 use App\Services\Run\Ingest\HydrationBacklog;
@@ -67,6 +68,7 @@ class KickoffWeeklyRecaps
             subjectOrType: WeeklySnapshot::class,
             subjectId: (int) $snapshot->id,
             type: AnalysisType::WeeklyRecap,
+            reason: AnalysisOrigin::History,
         ));
 
         // Ordered oldest first so the connected story narrates in chronological
@@ -95,6 +97,7 @@ class KickoffWeeklyRecaps
             subjectOrType: WeeklySnapshot::class,
             subjectId: (int) $snapshot->id,
             type: AnalysisType::WeeklyRecap,
+            reason: AnalysisOrigin::History,
         ));
 
         $snapshots = $this->readiness->ready($eligible);

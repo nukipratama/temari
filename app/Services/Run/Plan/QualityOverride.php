@@ -135,7 +135,7 @@ final class QualityOverride
     /**
      * The quality session a ran-too-hard week dropped from this day, while the day still shows an easy run there.
      *
-     * @return array{session_type: string, time_trial: bool}|null
+     * @return array{session_type: string, time_trial: bool, baseline?: bool}|null
      */
     public static function droppedFrom(PlannedSession $day, SessionType $shownType, ?PlanAdaptation $week): ?array
     {
@@ -145,7 +145,7 @@ final class QualityOverride
             return null;
         }
 
-        return ['session_type' => $dropped['session_type'], 'time_trial' => $dropped['time_trial']];
+        return ['session_type' => $dropped['session_type'], 'time_trial' => $dropped['time_trial'], ...(($dropped['baseline'] ?? false) ? ['baseline' => true] : [])];
     }
 
     /** @return array{kind: string, state: 'offered', label: string, reason: string}|null */
@@ -180,7 +180,7 @@ final class QualityOverride
             return [
                 'kind' => PlanOverrideKind::WeeklyDrop->value,
                 'state' => 'offered',
-                'label' => 'bring back '.strtolower($day->date->format('l'))."'s ".($restorable['time_trial'] ? 'time trial' : $restorable['session_type']),
+                'label' => 'bring back '.strtolower($day->date->format('l'))."'s ".($restorable['time_trial'] ? TimeTrial::noun($restorable['baseline'] ?? false) : $restorable['session_type']),
                 'reason' => $week->reason->detail($week->adherence_pct, $week->stimulus_adherence_pct, $week->quality_delta),
             ];
         }

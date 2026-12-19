@@ -79,7 +79,7 @@ export default function WeekChanges({
 
     return (
         <div>
-            <p className="text-label-micro text-text-3">changed this week</p>
+            <p className="text-eyebrow-micro text-text-2">Changed this week</p>
             <ul className="mt-1 divide-y divide-border">
                 {changes.map((change) => (
                     <li key={change.date}>

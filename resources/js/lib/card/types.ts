@@ -3,28 +3,62 @@ import type { Rarity } from '@/types/inertia';
 /** Which composition the run earns, resolved server-side in `CardFacts`. */
 export type RunForm = 'easy' | 'long' | 'race' | 'pr' | 'nogps';
 
-export const CARD_STYLES = ['broadsheet', 'ticket', 'topo'] as const;
+export const CARD_STYLES = ['broadsheet', 'ticket', 'topo', 'splits'] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
 
-export const CARD_ASPECTS = ['story', 'feed'] as const;
-export type CardAspect = (typeof CARD_ASPECTS)[number];
+export const PRINT_KINDS = ['card', 'sticker'] as const;
+export type PrintKind = (typeof PRINT_KINDS)[number];
 
-/** Both export shapes are 1080 wide; only the height changes. */
+export const STICKER_STYLES = [
+    'stats',
+    'route',
+    'figure',
+    'trace',
+    'line',
+    'splitbars',
+] as const;
+export type StickerStyle = (typeof STICKER_STYLES)[number];
+
+export const STICKER_INKS = ['white', 'black'] as const;
+export type StickerInk = (typeof STICKER_INKS)[number];
+
+/** Everything that decides which image a print is, apart from the facts. */
+export type PrintTarget =
+    | { kind: 'card'; style: CardStyle }
+    | { kind: 'sticker'; style: StickerStyle; ink: StickerInk };
+
+/** Every export is 1080 wide and as tall as what it draws. */
 export const CARD_WIDTH = 1080;
 
-/**
- * The story app's reserved bands. Every style holds its content inside this
- * window; the strip above and below is the card's own ground.
- */
-export const SAFE_TOP = 270;
-export const SAFE_BOTTOM = 1650;
+/** The share of the export's width a sticker's drawing spans. */
+export const STICKER_SPAN = 0.9;
 
-export function cardHeight(aspect: CardAspect): number {
-    return aspect === 'story' ? 1920 : 1080;
+/** A quality session the run was, and the blocks a tempo ran when the day's judge measured them. */
+export interface WorkoutPayload {
+    type: 'intervals' | 'tempo';
+    blocks: { count: number; minutes: number } | null;
 }
 
 /** A label + value pair a ruled row prints. */
 export type Cell = [string, string];
+
+export type SplitKind =
+    'km' | 'partial' | 'warmup' | 'rep' | 'recovery' | 'cooldown';
+
+/** One stretch of the run as the splits layout charts it, in run order. */
+export interface SplitSegment {
+    kind: SplitKind;
+    metres: number;
+    seconds: number;
+}
+
+/** A run's km splits, or its judged reps with the stretches around them. */
+export interface SplitsPayload {
+    mode: 'splits' | 'reps';
+    /** What the reps were set by, in reps mode: a time (`4 × 4 min`) or a distance (`6 × 800 m`). */
+    by?: 'time' | 'distance';
+    segments: SplitSegment[];
+}
 
 /** The card payload the run page ships, straight off `CardFacts::toArray()`. */
 export interface CardFactsPayload {
@@ -48,8 +82,13 @@ export interface CardFactsPayload {
     polyline: string | null;
     race_name: string | null;
     race_distance: string | null;
-    splits: Cell[];
     pace_profile: number[];
+    /** The run's share caption, null until the speech is generated. */
+    flavor: string | null;
+    workout: WorkoutPayload | null;
+    /** Null exactly when `splits_unavailable` says why. */
+    splits: SplitsPayload | null;
+    splits_unavailable: string | null;
 }
 
 /**
@@ -64,6 +103,7 @@ export interface CardOptions {
     badges: boolean;
 }
 
+/** What the share popup opens with: every fact on. */
 export const ALL_FACTS: CardOptions = {
     hr: true,
     elevation: true,

@@ -63,6 +63,23 @@ export interface SeasonSummaryWeek {
     adherence_pct: number | null;
 }
 
+/** What a week ahead will ask for if every week before it is run as planned. */
+export interface ForecastWeek {
+    week_start: string;
+    km: number;
+}
+
+/** A week ahead's forecast km: null while the forecast is loading, the season's own figure for a week it does not cover. */
+export function forecastKm(
+    week: SeasonSummaryWeek,
+    forecast: ForecastWeek[] | null,
+): number | null {
+    return forecast === null
+        ? null
+        : (forecast.find(({ week_start }) => week_start === week.week_start)
+              ?.km ?? week.planned_km);
+}
+
 /** The first later week whose phase identity differs from the current week's, and how many weeks away it is. */
 export function nextPhaseOf(
     weeks: SeasonSummaryWeek[],
@@ -311,6 +328,18 @@ const GOAL_PACE_RACE: Record<NonNullable<PlanDay['goal_pace']>, string> = {
 
 export const TIME_TRIAL_LABEL = 'time trial';
 
+export const UNAIMED_TRIAL_LABEL = 'baseline trial';
+
+const UNAIMED_TRIAL_TARGET = 'all-out · no pace yet';
+
+function isUnaimedTrial(day: Pick<PlanDay, 'time_trial'>): boolean {
+    return day.time_trial !== null && day.time_trial.aim_time_sec === null;
+}
+
+function trialLabel(day: Pick<PlanDay, 'time_trial'>): string {
+    return isUnaimedTrial(day) ? UNAIMED_TRIAL_LABEL : TIME_TRIAL_LABEL;
+}
+
 export const FAST_FINISH_LABEL = 'long run with a fast finish';
 
 function goalPaceLabel(
@@ -374,7 +403,7 @@ export function sessionLabel(
     >,
 ): string {
     if (day.time_trial !== null) {
-        return TIME_TRIAL_LABEL;
+        return trialLabel(day);
     }
     if (day.fast_finish !== null) {
         return FAST_FINISH_LABEL;
@@ -395,7 +424,7 @@ export function workLabel(
     day: Pick<PlanDay, 'goal_pace' | 'stepping_stone' | 'time_trial'>,
 ): string | undefined {
     if (day.time_trial !== null) {
-        return TIME_TRIAL_LABEL;
+        return trialLabel(day);
     }
 
     return goalPaceLabel(day);
@@ -528,108 +557,6 @@ export function sessionShape(segments: PlanSessionSegment[]): string | null {
     return parts.join(' → ');
 }
 
-const DOSE_WHY: Record<string, string> = {
-    'conservative start with sparse comparable evidence':
-        'starting modest. not enough sessions like this yet to size it up.',
-    'progressed after the latest comparable session was hit':
-        'a step up. you hit the last one.',
-    'stepped down after the latest comparable session was too hard':
-        'a notch down. the last one ran too hot.',
-    'held after the latest comparable session':
-        'same dose as last time. nail it before it grows.',
-    'bounded by this week’s easy-time reserve':
-        'capped so the week keeps enough easy running around it.',
-};
-
-const KEPT_EASY_WHY: Record<string, string> = {
-    'easy because the week has no safe room for meaningful quality':
-        'kept easy. the week has no safe room for real quality.',
-    'easy because the weekly hard-minute budget is spent':
-        "kept easy. this week's hard minutes are already spent.",
-    'easy because the weekly hard-day budget is already full':
-        'kept easy. the week already has its hard days.',
-    'easy to preserve recovery between hard days':
-        'kept easy. too close to another hard day.',
-    'no fast finish because the week already has two hard days':
-        'no fast finish. the week already has its hard days.',
-    'no fast finish to preserve recovery between hard days':
-        'no fast finish. too close to another hard day.',
-    'easy because the outing cannot safely fit the minimum quality structure':
-        "kept easy. the day's too short to fit a proper quality set.",
-};
-
-const BUDGET_SPENT_REASON =
-    'easy because the weekly hard-minute budget is spent';
-
-const NO_FAST_FINISH_REASON =
-    'no fast finish because the weekly hard-minute budget is spent';
-
-/** What the weekly hard-minute budget took off a day: the change row and the reason with its numbers. */
-export interface BudgetChange {
-    label: string;
-    from: string;
-    to: string;
-    why: string;
-}
-
-/** The hard-minute change the weekly budget made to a day, or null when the budget left it alone. */
-export function budgetChange(day: PlanDay): BudgetChange | null {
-    const budget = day.prescription_budget;
-    if (budget === null) {
-        return null;
-    }
-
-    const used = budget.cap_minutes - budget.left_minutes;
-    const spent = `${used} of this week's ${budget.cap_minutes} hard min are spent or booked`;
-    if (day.prescription_reason === NO_FAST_FINISH_REASON) {
-        return {
-            label: 'finish',
-            from: `${budget.needed_minutes} min`,
-            to: 'easy',
-            why: `${spent}. the ${budget.needed_minutes}-min fast finish doesn't fit.`,
-        };
-    }
-
-    if (day.prescription_reason === BUDGET_SPENT_REASON) {
-        return {
-            label: 'work',
-            from: `${budget.needed_minutes} hard min`,
-            to: 'easy',
-            why: `${spent}, so this one stays easy.`,
-        };
-    }
-
-    const work = day.segments
-        .filter((s) => s.zone > 'Z2')
-        .reduce((sum, s) => sum + (s.minutes ?? 0), 0);
-
-    return work === 0
-        ? null
-        : {
-              label: 'work',
-              from: `${budget.needed_minutes} min`,
-              to: `${Math.round(work)} min`,
-              why: `${spent}, which leaves ${budget.left_minutes} for this one.`,
-          };
-}
-
-/** The engine's reason for today's dose, only when the day's segments still bear it out. */
-export function prescriptionWhy(day: PlanDay): string | null {
-    if (
-        day.prescription_reason === null ||
-        day.eased_from ||
-        day.prescription_budget !== null
-    ) {
-        return null;
-    }
-
-    return (
-        (sessionHasWork(day) ? DOSE_WHY : KEPT_EASY_WHY)[
-            day.prescription_reason
-        ] ?? null
-    );
-}
-
 const FALL_OFF_TILT_WHY: Record<string, string> = {
     'endurance:tempo':
         'threshold this week: your pace fades over longer distances.',
@@ -753,6 +680,9 @@ function workUnits(segments: PlanSessionSegment[]): WorkUnit[] {
  *  one, the heart-rate cap on an easy or long run, and the pace of a time
  *  trial or race. */
 export function targetLabel(day: PlanDay): string | null {
+    if (isUnaimedTrial(day)) {
+        return UNAIMED_TRIAL_TARGET;
+    }
     if (day.time_trial !== null || day.session_type === 'race') {
         return corePaceWithRange(day);
     }

@@ -14,6 +14,7 @@ import {
     MIN_GOAL_TIME_SEC,
     ON_GOAL_TOLERANCE_SEC,
     raceDistanceLabel,
+    raceKmLabel,
     supportedBasisLine,
     supportedEyebrow,
 } from './raceGoal';
@@ -180,15 +181,24 @@ describe('ambitionNote', () => {
     };
 
     it.each([
-        ['on_track', /^on track: your target is within 3%/],
+        [
+            'on_track',
+            'on track: your target is within 3% of what your recent runs support.',
+        ],
         [
             'ambitious',
-            /^ambitious: your target is 1\.6% faster.*race-pace work runs at your stepping stone and closes at your target pace\.$/,
+            'ambitious: your target is 1.6% faster than your recent runs support.',
         ],
-        ['unsupported', /^unsupported: .*trains at the supported effort/],
-        ['low_evidence', /^low evidence: .*less than half this distance/],
+        [
+            'unsupported',
+            'unsupported: your target is 1.6% faster than your recent runs support.',
+        ],
+        [
+            'low_evidence',
+            'low evidence: your recent results cover less than half this distance.',
+        ],
     ] as const)('words the %s state', (state, expected) => {
-        expect(ambitionNote({ ...ambition, state }, support)).toMatch(expected);
+        expect(ambitionNote({ ...ambition, state }, support)).toBe(expected);
     });
 
     it('falls back to the honest limit, then to too few results', () => {
@@ -283,5 +293,14 @@ describe('supportedBasisLine', () => {
             supportedBasisLine({ ...ambition, supported_time_sec: null }),
         ).toBeNull();
         expect(supportedBasisLine({ ...ambition, basis: null })).toBeNull();
+    });
+});
+
+describe('raceKmLabel', () => {
+    it.each([
+        [10_000, '10 km'],
+        [21_097, '21.1 km'],
+    ])('writes %i m as a length', (meters, label) => {
+        expect(raceKmLabel(meters)).toBe(label);
     });
 });
