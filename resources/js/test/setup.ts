@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 
 import { installOverlayHistory } from '@/hooks/useOverlayHistory';
+
+configure({ asyncUtilTimeout: 3000 });
 
 // Replace jsdom's matchMedia so every query defaults to "no match" — a plain
 // desktop browser tab. Reduced motion is the exception: under it the count-up

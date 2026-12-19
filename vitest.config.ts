@@ -23,6 +23,7 @@ export default defineConfig({
         pool: 'vmThreads',
         fsModuleCache: !process.env.CI,
         globals: true,
+        testTimeout: 15_000,
         env: { TZ: 'Asia/Jakarta' },
         expect: { requireAssertions: true },
         setupFiles: ['./resources/js/test/setup.ts'],

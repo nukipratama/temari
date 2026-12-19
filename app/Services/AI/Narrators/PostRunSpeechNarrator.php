@@ -33,6 +33,7 @@ use App\Services\AI\Narrators\Concerns\ReadsPreviousActivityNarrative;
 use App\Services\AI\StructuredChatCaller;
 use App\Services\Run\Metrics\DecimalFormatter;
 use App\Services\Run\Metrics\DecouplingBands;
+use App\Services\Run\Metrics\DurationFormatter;
 use App\Services\Run\Metrics\IntervalDetector;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Run\Metrics\PaceFormatter;
@@ -226,9 +227,9 @@ class PostRunSpeechNarrator
         the story. It never mentions the heart rate, in numbers or in words
         (no "heart rate", "HR" or "bpm"): the card shows it on its own. Its
         first sentence names the shape ("seven 400s with a walk after each",
-        "an easy hour", "a half marathon") and what went well. When get_laps
-        gives a rep_count, the caption names that count and quotes the reps'
-        pace from the rep laps, and says whether the last reps held it. When get_personal_records
+        "an easy hour", "a half marathon") and what went well. When reps is
+        in your context, the caption names its count and quotes a rep pace from
+        its paces, and says whether the last reps held it. When get_personal_records
         lists a record this run set, the first sentence leads with it. Lead
         with what went well: a fade or a slow rep comes after it, stated as a
         fact ("the last two reps slowed to 4:52"), never as a verdict ("the
@@ -354,7 +355,7 @@ class PostRunSpeechNarrator
         prediction and might not have happened, so hedge ("forecast called
         for light rain"), never "heavy rain" or a definite claim.
 
-        STRUCTURED SESSION: if get_laps gives a rep_count, the laps alternate
+        STRUCTURED SESSION: if reps is in your context, the laps alternate
         fast-slow, meaning up-and-down pace IS the shape of the session by
         design, not messy pacing. A slow km on a session like this reads as
         the shape of the workout (the warmup, the recovery jog between reps --
@@ -472,7 +473,7 @@ class PostRunSpeechNarrator
         $context = $this->context($activity, $detail, $mood);
         $facts = null;
         $factsOnce = function () use ($tools, $context, &$facts): array {
-            return $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null];
+            return $facts ??= [...self::facts($tools), 'pacing_plan' => $context['pacing_plan'] ?? null, 'reps' => $context['reps'] ?? null];
         };
 
         $decoded = $this->caller->call(
@@ -687,9 +688,9 @@ class PostRunSpeechNarrator
     }
 
     /**
-     * Only what no tool can serve: the mood this story was asked to carry, the
-     * continuity lines the content-filter retry has to be able to strip, the
-     * day's judged verdict, and the pacing plan of a race or time-trial day.
+     * The mood this story was asked to carry, the continuity lines the
+     * content-filter retry has to be able to strip, the day's judged verdict,
+     * the pacing plan of a race or time-trial day, and the reps of an interval run.
      *
      * @return array<string, mixed>
      */
@@ -708,7 +709,31 @@ class PostRunSpeechNarrator
             ...NarratorContinuity::fields($previousNarratives),
             ...($session?->intent_verdict === null ? [] : ['day_verdict' => IntentOutcome::outcome($session->intent_verdict, $session->intent_evidence ?? [])]),
             ...($session instanceof PlannedSession ? self::pacingPlan($session) : []),
+            ...self::reps(new LapsTool($activity, $detail)),
         ];
+    }
+
+    /** @return array{reps?: array{count: int, each: list<array{distance_m: int, duration: string, paces: list<string>}>}} */
+    private static function reps(LapsTool $laps): array
+    {
+        $reps = $laps->repLaps();
+        if ($reps === []) {
+            return [];
+        }
+
+        $total = fn (array $rows, string $key): int => (int) round(array_sum(array_map(
+            fn (array $row): float => is_numeric($row[$key] ?? null) ? (float) $row[$key] : 0.0,
+            $rows,
+        )));
+
+        return ['reps' => [
+            'count' => count($reps),
+            'each' => array_map(fn (array $rows): array => [
+                'distance_m' => $total($rows, 'distance_m'),
+                'duration' => DurationFormatter::hms($total($rows, 'elapsed_sec')),
+                'paces' => array_values(array_filter(array_column($rows, 'pace'), is_string(...))),
+            ], $reps),
+        ]];
     }
 
     /** @return array{pacing_plan?: array{strategy: string, spread_pct?: float, first_km_pace: string, last_km_pace: string, km_paces: list<string>}} */

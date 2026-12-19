@@ -33,7 +33,31 @@ export default function ConfirmAction({
     tone = 'sky',
 }: Readonly<ConfirmActionProps>) {
     const [armed, setArmed] = useState(false);
+    const [failure, setFailure] = useState<string | null>(null);
     const { post, processing } = useForm(data);
+
+    const arm = () => {
+        setFailure(null);
+        setArmed(true);
+    };
+
+    const submit = () =>
+        post(action, {
+            preserveScroll: true,
+            onSuccess: () => setArmed(false),
+            onError: (errors) =>
+                setFailure(String(Object.values(errors)[0] ?? 'try again.')),
+            onHttpException: (response) => {
+                setFailure(
+                    `the server answered ${response.status}. try again.`,
+                );
+                return false;
+            },
+            onNetworkError: () => {
+                setFailure('the server could not be reached. try again.');
+                return false;
+            },
+        });
 
     if (disabledReason !== null) {
         return <p className="text-xs text-text-3">{disabledReason}</p>;
@@ -41,12 +65,7 @@ export default function ConfirmAction({
 
     if (!armed) {
         return (
-            <PillButton
-                type="button"
-                tone={tone}
-                size="sm"
-                onClick={() => setArmed(true)}
-            >
+            <PillButton type="button" tone={tone} size="sm" onClick={arm}>
                 <Icon icon={icon} aria-hidden />
                 <span>{label}</span>
             </PillButton>
@@ -61,7 +80,7 @@ export default function ConfirmAction({
                 tone="sky"
                 size="sm"
                 disabled={processing}
-                onClick={() => post(action, { preserveScroll: true })}
+                onClick={submit}
             >
                 confirm
             </PillButton>
@@ -73,6 +92,11 @@ export default function ConfirmAction({
             >
                 cancel
             </PillButton>
+            {failure !== null && (
+                <p role="alert" className="basis-full text-xs text-ember-ink">
+                    that did not go through: {failure}
+                </p>
+            )}
         </div>
     );
 }

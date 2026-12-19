@@ -99,7 +99,10 @@ guard, so every manual trigger has to bring its own.
 Every one of them takes a **confirm step rendered in the page** — never the browser's
 `confirm()`, which cannot state what is about to happen — and writes a row through
 [DevtoolsActionRecorder](app/Services/Devtools/DevtoolsActionRecorder.php) before
-flashing. The last 20 of those rows and the active override sit at the bottom of the
+flashing. The confirm step ([ConfirmAction](resources/js/components/narration/athlete/ConfirmAction.tsx))
+closes once the post succeeds, and a validation error, an HTTP error or a dropped
+connection stays inside it as a line under the buttons instead of the default error
+dialog. The last 20 of those rows and the active override sit at the bottom of the
 tab, so the page shows its own history.
 
 ## Flag to replay
@@ -108,7 +111,11 @@ A flagged narration row carries a **replay** button: re-narrate that exact block
 [`AnalysisOrigin::Replay`](app/Services/AI/AnalysisOrigin.php), queued through the
 ordinary job path, so the row reads Queued until the new answer lands and then shows the
 diff against what it replaced (the snapshot is automatic in
-[`markDone()`](app/Services/AI/AnalysisRowState.php)).
+[`markDone()`](app/Services/AI/AnalysisRowState.php)). While a flagged row is queued or
+processing, the replay button gives way to a status panel in the same spot and the old
+prose dims, and [NarrationsTab](resources/js/components/narration/athlete/NarrationsTab.tsx)
+polls `narrations` and `replayBudget` every 5 s until no flagged row is in flight, so the
+new answer lands without a reload.
 
 A replay is the operator's spend, not the athlete's, so it is measured against its own
 app-wide `llm.replay_daily_cap` and never against the athlete's slice —

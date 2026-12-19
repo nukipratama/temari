@@ -335,6 +335,38 @@ it('ignores stream blocks the judge found in another run of the day', function (
     expect($facts->splits['mode'] ?? null)->toBe('splits');
 });
 
+it('names the run the judge measured after the plan when it is not the day\'s longest', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-09-13',
+        'session_type' => 'interval',
+        'intent_verdict' => 'hit',
+        'intent_evidence' => ['stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 1],
+    ]);
+    $longer = Activity::factory()->for($user)->create(['analyzed_at' => now()]);
+    ActivityDetail::factory()->for($longer)->create(['start_date_local' => Carbon::parse('2026-09-13 17:00:00'), 'distance' => 9_000.0]);
+
+    $facts = factsFor(['distance' => 6_000.0, 'elapsed_time' => 2_160, 'stream_summary' => splitsSummary(array_fill(0, 6, 360))], userId: $user->id);
+
+    expect($facts->workout)->toBe(['type' => 'intervals', 'blocks' => null])
+        ->and($facts->splits['mode'] ?? null)->toBe('reps');
+});
+
+it('leaves the day\'s longest run unnamed when the judge measured another run', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-09-13',
+        'session_type' => 'interval',
+        'intent_verdict' => 'hit',
+        'intent_evidence' => ['stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 99],
+    ]);
+
+    $facts = factsFor(['distance' => 9_000.0, 'stream_summary' => splitsSummary(array_fill(0, 9, 360))], userId: $user->id);
+
+    expect($facts->workout)->toBeNull()
+        ->and($facts->splits['mode'] ?? null)->toBe('splits');
+});
+
 it('reads reps off the laps before any stream blocks the judge stored', function (): void {
     $user = User::factory()->create();
     judgedDay($user, ['stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 1]);

@@ -3,10 +3,12 @@
 /*
  * Build-output guard: keeps heavy vendor code off the first-paint path.
  *
- * Rule 1 (entry allowlist): the entry may only statically pull in the allowed chunks.
+ * Rule 1 (entry groups): the entry reaches React through `react-vendor` and never
+ *   reaches a lazy-only vendor group.
  * Rule 2 (route budget): a cold visit to each route stays under a gzipped ceiling.
  *
- * Checks chunk membership and bytes, not chunk names, which are not unique.
+ * Names only the groups vite.config.ts names; Rolldown's own shared chunks are
+ * named after a member module, so those names are neither unique nor stable.
  *
  * Standalone: no bundler, no Laravel. Requires a prior `npm run build`.
  *   node scripts/check-entry-chunks.mjs
@@ -23,17 +25,10 @@ const manifestPath = path.join(buildDir, 'manifest.json');
 
 const ENTRY = 'resources/js/app.tsx';
 
-/*
- * Everything the entry is allowed to pull in synchronously. React must be its
- * own chunk with the highest `advancedChunks` priority for this to hold --
- * see docs/architecture/frontend-architecture.md.
- */
-const ENTRY_ALLOWED = [
-    'rolldown-runtime',
-    'app',
-    'react-vendor',
-    'lucide-runtime',
-];
+const REACT_GROUP = 'react-vendor';
+
+/** Vendor groups that only a `lazy()` boundary may load; see docs/architecture/frontend-architecture.md. */
+const LAZY_ONLY_GROUPS = ['charts', 'maps', 'base-ui'];
 
 /*
  * Gzipped ceiling for a cold visit to a route: the entry closure plus that
@@ -140,23 +135,32 @@ if (!manifest[ENTRY]) {
 
 const problems = [];
 
-// Rule 1 — the entry's static closure may contain nothing but the allowlist.
+// Rule 1 — React comes from its own group, and no lazy-only group is static.
 const entryClosure = closure([ENTRY]);
 const entryWeight = weigh(entryClosure);
-const strays = entryWeight.chunks.filter(
-    (c) => !ENTRY_ALLOWED.includes(c.name),
+const strays = entryWeight.chunks.filter((c) =>
+    LAZY_ONLY_GROUPS.includes(c.name),
 );
+const reactSplit = entryWeight.chunks.some((c) => c.name === REACT_GROUP);
 
-if (strays.length > 0) {
+if (strays.length > 0 || !reactSplit) {
     problems.push(
-        `The entry chunk statically imports ${strays.length} chunk(s) it should not:`,
-        ...strays.map(
-            (c) =>
-                `    • ${c.name}  (${c.file}, ${kb(c.raw)} kB raw / ${kb(c.gz)} kB gzipped)`,
-        ),
-        '',
-        '  Every route pays for these on first paint, including Login.',
-        '  Allowed in the entry closure: ' + ENTRY_ALLOWED.join(', '),
+        ...(reactSplit
+            ? []
+            : [
+                  `The entry no longer reaches React through the ${REACT_GROUP} chunk.`,
+              ]),
+        ...(strays.length > 0
+            ? [
+                  `The entry chunk statically imports ${strays.length} lazy-only chunk(s):`,
+                  ...strays.map(
+                      (c) =>
+                          `    • ${c.name}  (${c.file}, ${kb(c.raw)} kB raw / ${kb(c.gz)} kB gzipped)`,
+                  ),
+                  '',
+                  '  Every route pays for these on first paint, including Login.',
+              ]
+            : []),
         '',
         '  Usual cause: a vendor chunk captured React transitively, so the entry',
         '  now reaches it. Give the React group a higher `priority` in',

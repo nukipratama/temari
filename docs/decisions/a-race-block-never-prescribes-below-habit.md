@@ -28,6 +28,8 @@ code_refs:
 
 > **Partly superseded (2026-12-17) by [[only-the-long-run-reaches-for-the-race-distance]].** Half the week no longer bounds the readiness long run. The 110% cap stages it instead.
 
+> **Partly superseded (2026-12-19) by [[a-return-from-a-break-brings-the-race-floor-down]].** During a return from a break, rule 1's floor is the trailing mean, not the twelve-week mean.
+
 # A race block never prescribes below habit, and the load guard outranks that
 
 **Status:** Accepted (2026-09-18)
