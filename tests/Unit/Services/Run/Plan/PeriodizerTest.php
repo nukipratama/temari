@@ -1313,3 +1313,22 @@ it("queues the peak-week goal's sizing after it writes a plan, until the goal's 
     expect($queued)->toBe(1)
         ->and(pushedJobs(FreezePeakWeekGoalJob::class)->map(fn (FreezePeakWeekGoalJob $job): array => [$job->userId, $job->plannedOn])->all())->toBe([[$user->id, '2026-09-21']]);
 });
+
+it('writes the first week of a season it opens after a break as a second regeneration that day would', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = forecastAthlete([...array_fill(0, 8, 20.0), ...array_fill(0, 11, 0.0), 6.0, 7.0, 8.0, 9.0], 3, 10_000, '2026-12-13', 1_917);
+    Queue::fake([FreezePeakWeekGoalJob::class]);
+    $firstWeek = fn (): array => PlannedSession::query()->where('user_id', $user->id)
+        ->whereBetween('date', ['2026-09-21', '2026-09-27'])->orderBy('date')->get()
+        ->map(fn (PlannedSession $row): array => [$row->date->toDateString(), $row->session_type->value, $row->prescribed_km])->all();
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $opened = $firstWeek();
+    $season = Season::query()->where('user_id', $user->id)->sole();
+    app()->forgetScopedInstances();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($firstWeek())->toBe($opened)
+        ->and($opened)->not->toBe([])
+        ->and($season->return_level_km)->not->toBeNull();
+});

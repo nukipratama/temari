@@ -169,7 +169,7 @@ final readonly class SeasonService
         // A mode switch on the day the current season started retargets that row in place:
         // `unique(user_id, starts_at)` forbids a second row for the same day.
         if ($current !== null && ! $today->isAfter($current->ends_at) && $current->starts_at->isSameDay($today)) {
-            $current->update([
+            $current->fill([
                 ...$levelMove,
                 'race_goal_id' => $race?->id,
                 'anchor_weekly_volume_km' => $anchorKm,
@@ -178,6 +178,8 @@ final readonly class SeasonService
                 'block_goals_appended_at' => $blockGoalsAppendedAt,
                 'ends_at' => $endsAt,
             ]);
+            $this->rampBackFromBreak($current, $user, $today, $trailingKm);
+            $current->save();
             SeasonGoal::query()->where('season_id', $current->id)->delete();
             $this->generateGoals($current, $user, $race, $today);
 
@@ -211,8 +213,8 @@ final readonly class SeasonService
             'return_step' => $current?->return_step,
             'return_step_started_at' => $current?->return_step_started_at?->toDateString(),
         ]);
-        if ($season->return_level_km !== null) {
-            $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+        $this->rampBackFromBreak($season, $user, $today, $trailingKm);
+        if ($season->isDirty()) {
             $season->save();
         }
 
