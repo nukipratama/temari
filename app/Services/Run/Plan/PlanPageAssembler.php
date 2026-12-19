@@ -50,6 +50,11 @@ final class PlanPageAssembler
 
     private bool $raceCardResolved = false;
 
+    /** @var array{state: 'set'|'one_more', egregious: bool, hot_days: list<array{date: string, session_type: string, over_cap_minutes: int}>, drop: array{date: string, session_type: string, time_trial: bool, baseline?: bool}|null, blocker: string|null}|null */
+    private ?array $outlook = null;
+
+    private bool $outlookResolved = false;
+
     /** @var array{state: string, race: RaceGoal, days_to_race: int|null}|null */
     private ?array $raceCardRace = null;
 
@@ -74,6 +79,8 @@ final class PlanPageAssembler
         private readonly WeekSizeExplainer $weekSize,
         private readonly PlanForecast $planForecast,
         private readonly LongRunReach $longRunReach,
+        private readonly PlanInputsGatherer $gatherer,
+        private readonly Periodizer $periodizer,
     ) {
     }
 
@@ -248,9 +255,40 @@ final class PlanPageAssembler
      */
     public function nextWeek(User $user, Carbon $today): ?array
     {
-        $outlook = $this->nextWeekOutlook->for($user, $today);
+        if (! $this->outlookResolved) {
+            $this->outlookResolved = true;
+            $this->outlook = $this->nextWeekOutlook->for($user, $today);
+        }
 
-        return $outlook === null || $outlook['drop'] === null ? null : $outlook;
+        return $this->outlook === null || $this->outlook['drop'] === null ? null : $this->outlook;
+    }
+
+    /**
+     * Next week's day that this week's set drop names, as Monday will plan it, with what the drop takes
+     * and what keeps it from coming back. Null while no drop is set.
+     *
+     * @param  Collection<int, PlannedSession>  $sessions
+     * @return array{day: PlannedSession, drop: array{session_type: string, time_trial: bool, baseline?: bool, why: string, blocker: string|null}}|null
+     */
+    private function pendingDrop(User $user, Carbon $today, Collection $sessions): ?array
+    {
+        $outlook = $this->nextWeek($user, $today);
+        if ($outlook === null || $outlook['state'] !== NextWeekOutlook::SET) {
+            return null;
+        }
+        $drop = $outlook['drop'];
+        $day = $sessions->first(static fn (PlannedSession $s): bool => $s->date->toDateString() === $drop['date'] && QualityOverride::isWorkout($s->session_type));
+
+        return $day === null ? null : [
+            'day' => $this->periodizer->withNextWeekDropOn($this->gatherer->forUser($user, $today), $day),
+            'drop' => [
+                'session_type' => $drop['session_type'],
+                'time_trial' => $drop['time_trial'],
+                ...(($drop['baseline'] ?? false) ? ['baseline' => true] : []),
+                'why' => count($outlook['hot_days']) === 1 ? NextWeekOutlook::hotDayLine($outlook['hot_days'][0]) : NextWeekOutlook::hotDaysLine($outlook['hot_days']),
+                'blocker' => $outlook['blocker'],
+            ],
+        ];
     }
 
     /** @return array{line: string, facts: list<Fact>}|null */
@@ -362,6 +400,12 @@ final class PlanPageAssembler
         $sessions = $ruleRows
             ->filter(fn (PlannedSession $s): bool => $s->date->betweenIncluded($rangeStart, $rangeEnd))
             ->values();
+        $pendingDrop = $rangeEnd->gt($currentWeekStart->copy()->addDays(6)) ? $this->pendingDrop($user, $today, $sessions) : null;
+        $pendingDropDay = $pendingDrop['day'] ?? null;
+        $pendingDropShown = $pendingDrop['drop'] ?? null;
+        if ($pendingDropDay instanceof PlannedSession) {
+            $sessions = $sessions->map(static fn (PlannedSession $s): PlannedSession => $s->id === $pendingDropDay->id ? $pendingDropDay : $s);
+        }
 
         $sessionsByWeek = $sessions->groupBy(
             fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
@@ -472,7 +516,7 @@ final class PlanPageAssembler
                     overrideRaceBlocker: $overrideRaceBlocker,
                     racePacingPosition: $race instanceof RaceGoal && $s->date->isSameDay($race->race_date) ? $race->pacing_position : null,
                     easyFloorKm: $baselineData['easy_floor_km'],
-                ), ...$this->editRules($s, $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status, $ruleRowsByDate, $ranDates, $today), 'made_up_on' => $s->made_up_on?->toDateString()])->all(),
+                ), ...$this->editRules($s, $fallbackVerdicts[$s->date->toDateString()]['status'] ?? $s->status, $ruleRowsByDate, $ranDates, $today), 'made_up_on' => $s->made_up_on?->toDateString(), 'pending_drop' => $s === $pendingDropDay ? $pendingDropShown : null])->all(),
             ];
         }
 

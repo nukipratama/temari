@@ -11,6 +11,7 @@ function editable(day: PlanDay): EditablePlanDay {
         move_targets: [],
         move_warnings: {},
         made_up_on: null,
+        pending_drop: null,
     };
 }
 
@@ -80,6 +81,28 @@ export default {
         {
             name: 'dropped, day passed',
             render: () => <Panel day={dropped(null)} />,
+        },
+        {
+            name: 'next week, drop set',
+            render: () => (
+                <Panel
+                    day={{
+                        ...editable(
+                            planDay({
+                                date: '2026-11-25',
+                                distance_km: 3.7,
+                                asked_km: 3.7,
+                            }),
+                        ),
+                        pending_drop: {
+                            session_type: 'interval',
+                            time_trial: true,
+                            why: "friday's long run went 18 min over your heart-rate cap",
+                            blocker: null,
+                        },
+                    }}
+                />
+            ),
         },
     ],
 } satisfies CatalogueEntry;

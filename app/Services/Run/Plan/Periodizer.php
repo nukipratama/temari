@@ -641,6 +641,14 @@ final readonly class Periodizer
         return null;
     }
 
+    /** A day of next week as the plan would hold it once this week's run-too-hard drop lands on Monday. */
+    public function withNextWeekDropOn(PlanInputs $inputs, PlannedSession $day): PlannedSession
+    {
+        $row = $this->rowsFor($inputs->withNextWeekQualityDropped())[$day->date->toDateString()] ?? null;
+
+        return $row === null ? $day : (clone $day)->fill(self::sessionValues($inputs, $row));
+    }
+
     /**
      * @template T
      * @param Closure(): T $callback

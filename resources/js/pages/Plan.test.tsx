@@ -109,6 +109,7 @@ function day(overrides: Partial<EditablePlanDay> = {}): EditablePlanDay {
         move_targets: [],
         move_warnings: {},
         made_up_on: null,
+        pending_drop: null,
         ...overrides,
     };
 }
