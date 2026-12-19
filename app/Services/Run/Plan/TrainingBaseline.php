@@ -340,7 +340,7 @@ final class TrainingBaseline
     /**
      * The highest six-week trimmed mean among the athlete's last 26 logged
      * weeks that three of its weeks were run at: the level a return from a
-     * break climbs back to. Null with fewer than six weeks or no volume in them.
+     * break climbs back to. Null with fewer than six weeks or no held window with volume.
      */
     public function establishedLevelKm(User $user, Carbon $asOf): ?float
     {

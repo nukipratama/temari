@@ -20,7 +20,7 @@ code_refs:
 
 **The level followed the plan's own weeks (#2762).** During a return the anchor was the largest of itself, the trailing mean and the step's share of the established level P. An athlete who follows the plan runs the plan's weeks, and at a low anchor the thirty-minute easy floors, a time trial and the long-run pull lift those weeks well above it. The trailing mean then fed the plan's overshoot back into the anchor every week.
 
-A measured low-volume runner showed it. Their level was 8.23 km, P 19.8 km, after a 15-week break. They had three runs a week and a 10K on 2027-03-06. Following the plan from the Monday their return started, their level went 8.23, 8.23, 10.32, 12.07, 13.35, 15.10 km. The designed steps bound once. The return then ended on 2027-01-18, five weeks into a twelve-week return, because the same trailing mean passed 75% of P. It ended at 15.10 km, not at P.
+A measured low-volume runner showed it. Their level was 8.23 km, P 19.8 km, after a 15-week break. They had three runs a week and a 10K on 2027-03-06. Following the plan from the Monday their return started, their level went 8.23, 8.23, 10.32, 12.07, 13.35, 15.10 km. No designed step set it: 6.53 and 9.9 km sat below it, and the return ended before its 13.86 km step. The return then ended on 2027-01-18, five weeks into a twelve-week return, because the same trailing mean passed 75% of P. It ended at 15.10 km, not at P.
 
 **Two outlier weeks set a level never held (#2765).** P was the highest six-week trimmed mean in 26 weeks. The trim drops one week at each end, so a window with two outlier weeks keeps one of them. A steady 25 km runner with two 100 km weeks got a P of 43.75 km, read as being on a break and started a return.
 

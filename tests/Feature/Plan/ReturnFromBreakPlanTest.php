@@ -24,8 +24,8 @@ function returningTenKRunner(): User
 }
 
 /**
- * Plans each Monday up to race week and reads the level it planned from. The first week is run at
- * `$firstWeekKm`, every later one as asked.
+ * Plans each Monday up to race week, runs the first week at `$firstWeekKm` and every later one as
+ * asked, and reads the level each week planned from.
  *
  * @return array<string, array{level: float, km: float}>
  */
