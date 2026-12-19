@@ -507,7 +507,7 @@ function Thumbnail({
             aria-pressed={selected}
             title={label}
             className={cn(
-                'focus-ring pressable flex h-14 w-12 flex-none items-center justify-center overflow-hidden rounded-md border p-1 transition',
+                'focus-ring pressable flex aspect-[6/7] w-12 min-w-0 shrink items-center justify-center overflow-hidden rounded-md border p-1 transition',
                 selected
                     ? 'border-foreground ring-2 ring-horizon'
                     : 'border-border',
@@ -538,7 +538,7 @@ function UnavailableThumbnail({
             aria-label={`${label}: ${reason}`}
             aria-disabled
             title={reason}
-            className="flex h-14 w-12 flex-none cursor-not-allowed items-center justify-center rounded-md border border-dashed border-border-strong bg-muted text-text-3 opacity-60"
+            className="flex aspect-[6/7] w-12 min-w-0 shrink cursor-not-allowed items-center justify-center rounded-md border border-dashed border-border-strong bg-muted text-text-3 opacity-60"
         >
             <Icon icon={ChartColumn} width={18} aria-hidden />
         </button>
