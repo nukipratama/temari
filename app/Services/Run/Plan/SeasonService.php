@@ -167,7 +167,7 @@ final readonly class SeasonService
         }
         $volumeFloorKm = match (true) {
             $race === null => null,
-            $current?->return_level_km !== null => round($trailingKm, 2),
+            $current?->return_level_km !== null => min(round($trailingKm, 2), $anchorKm),
             default => $this->baseline->recentWeeklyMeanKm($user, $today),
         };
         $increasesHeld = $race !== null && $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today);

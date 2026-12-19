@@ -14,7 +14,7 @@ code_refs:
 
 # A return from a break follows its steps from a held level
 
-**Status:** Accepted (2026-12-19). Issues #2762 and #2765. Partly supersedes [[a-return-from-a-break-ramps-back-to-the-established-level]]: rule 1 (how the established level is read) and rule 6 (what the anchor takes during a return, and when it ends). Its other rules stand.
+**Status:** Accepted (2026-12-19). Issues #2762 and #2765. Partly supersedes [[a-return-from-a-break-ramps-back-to-the-established-level]]: rule 1 (how the established level is read) and rule 6 (what the anchor takes during a return, and when it ends). Its other rules stand. Also partly supersedes [[a-return-from-a-break-brings-the-race-floor-down]]: a race season opened during a return takes the trailing mean as its floor only up to the return's anchor.
 
 ## Context
 
@@ -43,6 +43,7 @@ A measured low-volume runner showed it. Their level was 8.23 km, P 19.8 km, afte
 
 - At rollover, or when a race starts or ends, the new season carries the old season's anchor if the athlete followed the plan.
 - Otherwise it takes the lower of that anchor and the trailing mean.
+- A race season opened this way takes the lower of the trailing mean and that anchor as its volume floor. Before, its floor was the trailing mean alone, which sat above the step and set the level through `Season::levelKm()`.
 - So a season change never brings back the trailing mean that rule 2 leaves out. The measured runner's return outlasts their race season, so their next season opens during it.
 
 **4. A return ends after its last step, at P.** The early end, "once the trailing mean is back to 75% of P on its own", is gone. A missed week still holds a step, so a return lasts at least its designed length and longer when weeks are missed.

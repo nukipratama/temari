@@ -1020,6 +1020,27 @@ it('opens the next season mid-return at the return\'s own anchor, not the traili
         ->and($next->return_step)->toBe(1);
 });
 
+it('opens a race season mid-return with its floor no higher than the return\'s anchor', function (): void {
+    Carbon::setTestNow('2026-09-21 08:00:00');
+    $user = User::factory()->create();
+    rampSeason($user);
+    rampHistory($user, [...array_fill(0, 10, 2.0), ...array_fill(0, 8, 30.0)]);
+    $service = seasonServiceUnderTest();
+    $service->ensureCurrent($user, Carbon::today());
+    foreach (range(1, 5) as $week) {
+        rampWeek($user, 20.0, 20.0);
+        $service->ensureCurrent($user, Carbon::today());
+    }
+    RaceGoal::factory()->for($user)->create(['race_date' => '2027-01-31', 'distance_m' => 10_000]);
+
+    $raceSeason = $service->ensureCurrent($user, Carbon::today())->refresh();
+
+    expect($raceSeason->starts_at->toDateString())->toBe('2026-10-26')
+        ->and($raceSeason->anchor_weekly_volume_km)->toBe(15.0)
+        ->and($raceSeason->volume_floor_km)->toBe(15.0)
+        ->and($raceSeason->levelKm())->toBe(15.0);
+});
+
 it('starts no return for a steady runner whose history holds one or two outlier weeks', function (array $outlierWeeks): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
