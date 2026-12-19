@@ -326,7 +326,7 @@ final readonly class SeasonService
      * A season opened before the arc was anchored is backfilled to where the athlete stands now; an
      * anchored one moves down when the athlete has fallen {@see self::REANCHOR_COLLAPSE_FRACTION}
      * below it and below what the plan asked of them, and a return from a break then lifts it, see
-     * {@see self::rampBackFromBreak()}. A race season's volume floor follows the first two rules.
+     * {@see self::rampBackFromBreak()}. A race season's volume floor follows the first two rules, and comes down to the trailing mean when a return starts.
      */
     private function reanchorIfCollapsed(Season $season, User $user, Carbon $today): void
     {

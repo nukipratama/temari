@@ -1,6 +1,6 @@
 ---
 title: A return from a break brings the race floor down
-description: When a race season's return from a break starts, or a race floor is set during one, the floor is the trailing mean of the running since the break, not the twelve-week mean that still counts the weeks before it; the return steps then lift the level.
+description: When a race season's return from a break starts, or a race floor is set during one, the floor is the trailing mean the anchor reads, not the twelve-week mean that still counts the weeks before the break; the return steps then lift the level.
 tags: [decision, run, plan]
 status: accepted
 reviewed: 2026-12-19
@@ -12,7 +12,7 @@ code_refs:
 
 # A return from a break brings the race floor down
 
-**Status:** Accepted (2026-12-19). Decision #2754. Partly supersedes rule 7 of [[a-return-from-a-break-ramps-back-to-the-established-level]] and extends rule 1 of [[a-race-block-never-prescribes-below-habit]].
+**Status:** Accepted (2026-12-19). Decision #2754. Partly supersedes rule 7 of [[a-return-from-a-break-ramps-back-to-the-established-level]] and rule 1 of [[a-race-block-never-prescribes-below-habit]].
 
 ## Context
 
@@ -22,10 +22,10 @@ Measured on a test athlete (12 weeks at 30 km, a 4-week break at 2 km, a 10K sea
 
 ## Decision
 
-**While a return from a break is under way, a race season's volume floor is the trailing mean of the running since the break** (`round(trailingWeeklyVolumeKm, 2)`, the same value the collapse rule writes), not the twelve-week mean:
+**While a return from a break is under way, a race season's volume floor is the trailing mean** (`round(trailingWeeklyVolumeKm, 2)`, the trimmed mean of the last six weeks and the same value the collapse rule writes), not the twelve-week mean:
 
 - when a return starts on a race season ([SeasonService::rampBackFromBreak()](app/Services/Run/Plan/SeasonService.php)), whether the season has just opened, has just been retargeted by a race, or is mid-season;
-- when a race season opens, or a season is retargeted to a race, while a return carried from the season before is still under way ([SeasonService::ensureCurrentLocked()](app/Services/Run/Plan/SeasonService.php)).
+- when a race season opens, or a season is retargeted to a race, while a return, carried from the season before or started by the season being retargeted, is still under way ([SeasonService::ensureCurrentLocked()](app/Services/Run/Plan/SeasonService.php)).
 
 The return steps then set the level, through the anchor. The floor and the anchor grow together again afterwards, as [[the-anchor-grows-after-three-steady-weeks]] already does for a race season.
 

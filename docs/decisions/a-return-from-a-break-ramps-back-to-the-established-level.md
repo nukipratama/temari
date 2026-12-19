@@ -17,6 +17,8 @@ code_refs:
 
 > **Partly superseded (2026-12-17) by [[the-anchor-grows-after-three-steady-weeks]].** Once the ramp ends, the anchor keeps growing with the athlete instead of staying where the ramp left it.
 
+> **Partly superseded (2026-12-19) by [[a-return-from-a-break-brings-the-race-floor-down]].** Rule 7's "the ramp moves the weekly anchor only" no longer holds for a race season: a return also brings its volume floor down to the trailing mean. The rest of this decision stands.
+
 # A return from a break ramps back to the established level
 
 **Status:** Accepted (2026-12-14). Decision #2634, built in #2639. Partly supersedes [[the-arc-is-anchored-once]]: a return from a break also moves the anchor mid-season, upward.
@@ -46,8 +48,6 @@ The ramp ends at 100% of P. Up to eight weeks the rows follow excerpts of the th
 **5. The ramp's state is frozen on the season** (`return_level_km`, `return_break_weeks`, `return_step`, `return_step_started_at`). The break length cannot be read again mid-ramp: the 33% and 50% steps sit under 75% of P themselves, so "weeks since the last week at 75%" would keep growing and push a short break into a longer one. Frozen, the ramp never falls back to an earlier step. A new season, at rollover or after a mode switch, takes the old season's ramp state with it and carries on from the same step.
 
 **6. The anchor is the largest of the current anchor, the trailing mean and the step's share of P**, so following the plan never lowers it, as [[a-season-averages-its-anchor-and-no-session-outruns-recent-capacity]] already holds. It is written through `SeasonService::reanchorIfCollapsed()`, the existing mid-season anchor path, after the collapse rule runs, and when a new season takes over a ramp. The ramp ends and its state clears when it passes its last step (the anchor is then at least P), or once the trailing mean is back to 75% of P on its own.
-
-> **Superseded in part (2026-12-19) by [[a-return-from-a-break-brings-the-race-floor-down]].** A return now also brings a race season's volume floor down to the running since the break.
 
 **7. What still wins.** The ramp moves the weekly anchor only. The 110% single-run cap ([[coaching-evidence#Frandsen2025]]) still bounds every session, and the load guard still applies, so a ramp step never spikes a single run.
 

@@ -782,7 +782,7 @@ it('opens a season after a break with its return already under way', function (?
     'after a season that ended without one' => ['2026-09-20'],
 ]);
 
-it('brings a race season\'s volume floor down to the running since a break when its return starts', function (): void {
+it('brings a race season\'s volume floor down to the trailing mean when its return starts', function (): void {
     Carbon::setTestNow('2026-09-21 08:00:00');
     $user = User::factory()->create();
     rampHistory($user, [2.0, 2.0, 2.0, 2.0, ...array_fill(0, 12, 30.0)]);
