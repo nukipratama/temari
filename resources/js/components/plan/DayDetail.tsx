@@ -19,11 +19,12 @@ import {
 } from '@/components/plan/DeltaPair';
 import QualityOverrideAction, {
     WhyLink,
+    WhyNote,
 } from '@/components/plan/QualityOverrideAction';
 import SessionBarGraph from '@/components/plan/SessionBarGraph';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
-import { formatDurationHMS } from '@/lib/pace';
+import { formatDurationHMS, parseNaiveLocalDate } from '@/lib/pace';
 import {
     dayStatusGlyph,
     deltaDirection,
@@ -137,16 +138,21 @@ function droppedLabel(dropped: DroppedSession): string {
     return SESSION_TYPE_LABEL[dropped.session_type] ?? dropped.session_type;
 }
 
-/** Why next week's day is already easy before Monday plans it so, and when its session can come back. */
-function pendingDropLine(
+/** Why next week's day runs easy, and whether its session can come back once the week starts. */
+function pendingDropReason(
     drop: NonNullable<EditablePlanDay['pending_drop']>,
+    date: string,
 ): string {
-    const session = droppedLabel(drop);
+    const weekday =
+        parseNaiveLocalDate(date)
+            ?.toLocaleDateString('en-US', { weekday: 'long' })
+            .toLowerCase() ?? date;
+    const session = drop.time_trial ? 'trial' : droppedLabel(drop);
 
-    return `your ${session} was here. ${drop.why}, so this one's an easy run. ${
+    return `${drop.why}, so ${weekday} runs easy. ${
         drop.blocker === null
-            ? 'from monday you can bring it back here.'
-            : `it can't come back: it's ${drop.blocker}.`
+            ? `once the week starts you can swap the ${session} back in.`
+            : `it's ${drop.blocker}, so it stays that way.`
     }`;
 }
 
@@ -380,6 +386,12 @@ export default function DayDetail({
                 />
             </>
         );
+    const replaced = day.pending_drop ?? day.dropped_from;
+    const replacedReason = day.pending_drop
+        ? pendingDropReason(day.pending_drop, day.date)
+        : linkedRow === 'dropped'
+          ? null
+          : DROPPED_WHY;
     const { purpose, doseWhy, tiltWhy, hint } = dayPoint(day);
     const { move: canMove, skip: canSkip, restore: canUnskip } = day.actions;
     const showsPoint =
@@ -390,29 +402,24 @@ export default function DayDetail({
 
     return (
         <>
-            {day.pending_drop && (
-                <p className="text-xs leading-relaxed text-text-2">
-                    {pendingDropLine(day.pending_drop)}
-                </p>
-            )}
-            {droppedDelta && (
+            {replaced && (
                 <>
-                    <ChangeRow
-                        label="type"
-                        from={droppedDelta.from}
-                        to={droppedDelta.to}
-                        direction="neutral"
-                    />
-                    <p className="mt-1 text-xs text-text-2">
-                        {DROPPED_WHY}
-                        {whyLink('dropped')}
+                    <p className="text-xs text-text-2">
+                        in place of your {droppedLabel(replaced)}.{' '}
+                        <WhyLink
+                            open={whyOpen}
+                            onToggle={() => setWhyOpen((open) => !open)}
+                        />
                     </p>
+                    {whyOpen && replacedReason !== null && (
+                        <WhyNote reason={replacedReason} />
+                    )}
                 </>
             )}
             {budgetDelta && (
                 <>
                     <ChangeRow
-                        className={droppedDelta ? 'mt-2' : undefined}
+                        className={replaced ? 'mt-2' : undefined}
                         label={budgetDelta.label}
                         from={budgetDelta.from}
                         to={budgetDelta.to}
@@ -443,7 +450,7 @@ export default function DayDetail({
             {sessionDelta?.typeFrom != null && (
                 <ChangeRow
                     className={
-                        droppedDelta || hardDayDelta || budgetDelta
+                        replaced || hardDayDelta || budgetDelta
                             ? 'mt-2'
                             : undefined
                     }
@@ -472,10 +479,7 @@ export default function DayDetail({
             {paceDelta && (
                 <ChangeRow
                     className={
-                        droppedDelta ||
-                        hardDayDelta ||
-                        budgetDelta ||
-                        sessionDelta
+                        replaced || hardDayDelta || budgetDelta || sessionDelta
                             ? 'mt-2'
                             : undefined
                     }
@@ -494,7 +498,7 @@ export default function DayDetail({
             {weekFitDelta && (
                 <ChangeRow
                     className={
-                        droppedDelta ||
+                        replaced ||
                         hardDayDelta ||
                         budgetDelta ||
                         sessionDelta ||

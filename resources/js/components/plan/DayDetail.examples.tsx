@@ -104,5 +104,27 @@ export default {
                 />
             ),
         },
+        {
+            name: 'next week, drop set near the race',
+            render: () => (
+                <Panel
+                    day={{
+                        ...editable(
+                            planDay({
+                                date: '2026-11-25',
+                                distance_km: 3.7,
+                                asked_km: 3.7,
+                            }),
+                        ),
+                        pending_drop: {
+                            session_type: 'interval',
+                            time_trial: true,
+                            why: "friday's long run went 18 min over your heart-rate cap",
+                            blocker: 'race week',
+                        },
+                    }}
+                />
+            ),
+        },
     ],
 } satisfies CatalogueEntry;

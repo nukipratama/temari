@@ -1576,7 +1576,7 @@ describe('DayDetail override', () => {
             screen.getByRole('button', { name: 'ease it again' }),
         ).toBeInTheDocument();
     });
-    it('shows what a dropped day was, why in one line, and its bring-back', () => {
+    it('shows a dropped day from monday as the same easy line, with its bring-back and the full reason behind why', () => {
         renderRow({
             day: day({
                 session_type: 'easy',
@@ -1590,14 +1590,33 @@ describe('DayDetail override', () => {
             }),
         });
 
-        expect(screen.getByText('tempo')).toHaveClass('line-through');
-        expect(screen.queryByText('dropped')).toBeNull();
-        expect(screen.getByText(DROPPED_WHY)).toBeInTheDocument();
+        const why = screen.getByRole('button', { name: 'why' });
+        expect(why.closest('p')).toHaveTextContent(
+            /^in place of your tempo\. why$/,
+        );
+        expect(screen.queryByText(DROPPED_WHY)).toBeNull();
+        expect(screen.queryByText('one less quality session.')).toBeNull();
+        expect(document.querySelector('.line-through')).toBeNull();
         expect(
             screen.getByRole('button', {
                 name: "bring back thursday's tempo",
             }),
         ).toBeInTheDocument();
+        fireEvent.click(why);
+        expect(screen.getByText('one less quality session.')).toBeVisible();
+    });
+
+    it('opens the plain reason behind why on a dropped day with no bring-back left', () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                dropped_from: { session_type: 'tempo', time_trial: false },
+            }),
+        });
+
+        expect(screen.queryByText(DROPPED_WHY)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'why' }));
+        expect(screen.getByText(DROPPED_WHY)).toBeVisible();
     });
 
     it('spaces a trimmed row below a dropped day', () => {
@@ -1615,6 +1634,26 @@ describe('DayDetail override', () => {
         );
     });
 
+    it("spaces a trimmed row below next week's in-place-of line", () => {
+        renderRow({
+            day: day({
+                session_type: 'easy',
+                distance_km: 3,
+                asked_km: 8,
+                pending_drop: {
+                    session_type: 'tempo',
+                    time_trial: false,
+                    why: "friday's long run went 18 min over your heart-rate cap",
+                    blocker: null,
+                },
+            }),
+        });
+
+        expect(screen.getByText('ahead on the week').closest('p')).toHaveClass(
+            'mt-2',
+        );
+    });
+
     it('names a dropped time trial as a time trial', () => {
         renderRow({
             day: day({
@@ -1623,7 +1662,9 @@ describe('DayDetail override', () => {
             }),
         });
 
-        expect(screen.getByText('time trial')).toHaveClass('line-through');
+        expect(
+            screen.getByText(/^in place of your time trial\./),
+        ).toBeInTheDocument();
     });
 
     it('names a dropped baseline trial as a baseline trial', () => {
@@ -1638,12 +1679,15 @@ describe('DayDetail override', () => {
             }),
         });
 
-        expect(screen.getByText('baseline trial')).toHaveClass('line-through');
+        expect(
+            screen.getByText(/^in place of your baseline trial\./),
+        ).toBeInTheDocument();
     });
 
-    it("says why next week's day is already easy and when its trial can come back", () => {
+    it("says next week's day runs easy in place of its time trial, with the swap-back behind why", () => {
         renderRow({
             day: day({
+                date: '2026-06-24',
                 session_type: 'easy',
                 segments: [],
                 pending_drop: {
@@ -1655,16 +1699,26 @@ describe('DayDetail override', () => {
             }),
         });
 
+        const why = screen.getByRole('button', { name: 'why' });
+        expect(why.closest('p')).toHaveTextContent(
+            /^in place of your time trial\. why$/,
+        );
+        expect(screen.queryByText(/from monday/)).toBeNull();
+        expect(document.querySelector('.line-through')).toBeNull();
+        expect(screen.queryByText(/heart-rate cap/)).toBeNull();
+        fireEvent.click(why);
+        expect(why).toHaveAttribute('aria-expanded', 'true');
         expect(
             screen.getByText(
-                "your time trial was here. friday's long run went 18 min over your heart-rate cap, so this one's an easy run. from monday you can bring it back here.",
+                "friday's long run went 18 min over your heart-rate cap, so wednesday runs easy. once the week starts you can swap the trial back in.",
             ),
-        ).toBeInTheDocument();
+        ).toBeVisible();
     });
 
-    it("says next week's dropped session can't come back near the race", () => {
+    it("says next week's dropped session stays easy near the race", () => {
         renderRow({
             day: day({
+                date: '2026-06-24',
                 session_type: 'easy',
                 pending_drop: {
                     session_type: 'tempo',
@@ -1676,10 +1730,15 @@ describe('DayDetail override', () => {
         });
 
         expect(
+            screen.getByText(/^in place of your tempo\./),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/can't bring back/)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'why' }));
+        expect(
             screen.getByText(
-                /so this one's an easy run\. it can't come back: it's race week\.$/,
+                "tuesday's easy (16 min) and thursday's easy (17 min) went over your heart-rate cap, so wednesday runs easy. it's race week, so it stays that way.",
             ),
-        ).toHaveTextContent(/^your tempo was here\./);
+        ).toBeVisible();
     });
 
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {
@@ -1702,7 +1761,9 @@ describe('DayDetail override', () => {
         expect(screen.queryByRole('button', { name: /bring back/ })).toBeNull();
         expect(screen.queryByText(/the weeks closest to a race/)).toBeNull();
         const why = screen.getByRole('button', { name: 'why' });
-        expect(why.closest('p')).toHaveTextContent(DROPPED_WHY);
+        expect(why.closest('p')).toHaveTextContent(
+            /^in place of your tempo\. why$/,
+        );
         fireEvent.click(why);
         expect(why).toHaveAttribute('aria-expanded', 'true');
         expect(screen.getByText(/the weeks closest to a race/)).toBeVisible();
