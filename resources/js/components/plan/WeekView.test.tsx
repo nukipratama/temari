@@ -520,7 +520,7 @@ describe('WeekView', () => {
         fireEvent.click(change);
 
         const panel = screen.getByRole('tabpanel');
-        expect(panel).toHaveTextContent(/tempo → easy/);
+        expect(panel).toHaveTextContent(/in place of your tempo\./);
         expect(
             within(panel).getByRole('button', {
                 name: "bring back thursday's tempo",

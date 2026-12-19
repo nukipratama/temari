@@ -26,7 +26,7 @@ export function WhyLink({
     );
 }
 
-function WhyNote({ reason }: Readonly<{ reason: string }>) {
+export function WhyNote({ reason }: Readonly<{ reason: string }>) {
     return (
         <p className="mt-2 border-l-2 border-border-strong pl-3 text-xs leading-relaxed text-text-2">
             {reason}
