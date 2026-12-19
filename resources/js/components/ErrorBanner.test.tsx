@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import ErrorBanner, { DEMO_READ_ONLY_BLOCKED } from './ErrorBanner';
+
+preloadIslands(nudgeDialog, () => import('@/components/DemoBlockedModal'));
 
 const base = {
     auth: { user: null },

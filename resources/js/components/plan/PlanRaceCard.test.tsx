@@ -5,9 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlanRaceCard as PlanRaceCardPayload } from '@/types/inertia';
 
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
+import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import PlanRaceCard from './PlanRaceCard';
+
+preloadIslands(nudgeDialog);
 
 const TODAY = '2026-10-11';
 

@@ -11,9 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defined } from '@/test/defined';
 import { settle } from '@/test/overlayHistory';
+import { preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
 import FlagWrong from './FlagWrong';
+
+preloadIslands(() => import('./FlagSheet'));
 
 function renderFlag({
     isDemo = false,
