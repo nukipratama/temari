@@ -17,6 +17,8 @@ code_refs:
 
 > **Partly superseded (2026-12-17) by [[the-anchor-grows-after-three-steady-weeks]].** Once the ramp ends, the anchor keeps growing with the athlete instead of staying where the ramp left it.
 
+> **Partly superseded (2026-12-19) by [[a-return-from-a-break-follows-its-steps-from-a-held-level]].** Rule 1's level counts only a window held for three weeks. Under rule 6, the trailing mean counts only when the ramp starts, and the ramp ends after its last step only.
+
 # A return from a break ramps back to the established level
 
 **Status:** Accepted (2026-12-14). Decision #2634, built in #2639. Partly supersedes [[the-arc-is-anchored-once]]: a return from a break also moves the anchor mid-season, upward.

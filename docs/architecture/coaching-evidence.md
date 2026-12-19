@@ -3,7 +3,7 @@ title: Coaching evidence
 description: The one curated reference list behind the app's coaching rules — each source keyed AuthorYear with grade and access, and a rule table mapping each rule to code and its label (evidence-supported, heuristic or product choice)
 tags: [architecture, run]
 status: living
-reviewed: 2026-12-18
+reviewed: 2026-12-19
 code_refs:
   - app/Services/Run/Metrics/TrainingPaceCalculator.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -86,6 +86,8 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A week's easy days share its easy volume evenly rather than graded off the long run | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | [[#HigdonNovice5K]], [[#HansonsMarathonMethod]] |
 | The long run is at least 1.25&times; the easy floor | [SegmentGenerator.php](app/Services/Run/Plan/SegmentGenerator.php) | heuristic | none |
 | A return from a break steps the weekly anchor back to the established level, from a start the break's length picks, climbing only after a followed week | [SeasonService.php](app/Services/Run/Plan/SeasonService.php), [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2014]], [[#Daniels2022]] |
+| During a return only its steps raise the anchor, never the trailing mean of the weeks the plan asked for, and it ends after its last step | [SeasonService::rampBackFromBreak()](app/Services/Run/Plan/SeasonService.php) | heuristic | [[#Daniels2014]], [[#Daniels2022]], [[#Bertelsen2017]], [[#MujikaPadilla2000b]] |
+| The established level counts only a six-week window that at least three of its weeks ran at 75% of, so one or two outlier weeks never set it | [TrainingBaseline::establishedLevelKm()](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Daniels2022]], [[#Gabbett2016]] |
 | A race block holding its increases averages its training weeks at the volume floor, each within 10% of it | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Gabbett2016]], [[#Impellizzeri2020]] |
 | A goal-less season's four-week cycle averages its frozen anchor, unless a long-run cap binds | [TrainingBaseline.php](app/Services/Run/Plan/TrainingBaseline.php) | heuristic | [[#Doherty2020]], [[#Coyle1984]], [[#MujikaPadilla2000a]] |
 | Three steady weeks, each at 90% or more of the plan with its easy running under the cap, raise the season's anchor to the level held, and the next training week asks for at most 20% more than the middle week | [AnchorGrowth.php](app/Services/Run/Plan/AnchorGrowth.php) | heuristic | [[#Frandsen2025]], [[#Damsted2019]], [[#Nielsen2014]], [[#Buist2008]], [[#Daniels2022]] |
@@ -201,6 +203,9 @@ Nakaoka G, Barboza SD, Verhagen E, van Mechelen W, Hespanhol L. The association 
 
 ### Gabbett2016
 Gabbett TJ. The training-injury prevention paradox: should athletes be training smarter and harder? *Br J Sports Med* 2016;50(5):273–280. https://doi.org/10.1136/bjsports-2015-095788. Acute:chronic workload ratios of about 0.8–1.3 carried the lowest injury risk, and week-to-week load increases above about 10% raised it. Grade REV · access FT.
+
+### Bertelsen2017
+Bertelsen ML, Hulme A, Petersen J, Brund RK, Sørensen H, Finch CF, Parner ET, Nielsen RO. A framework for the etiology of running-related injuries. *Scand J Med Sci Sports* 2017;27(11):1170–1180. https://doi.org/10.1111/sms.12883. A running-related injury follows when the cumulative load of sessions exceeds a structure's load capacity, which the athlete's training changes over time. Grade REV · access ABS.
 
 ### Impellizzeri2020
 Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ. Acute:chronic workload ratio: conceptual issues and fundamental pitfalls. *Int J Sports Physiol Perform* 2020;15:907–913. https://doi.org/10.1123/ijspp.2019-0864. Grade REV · access ABS.

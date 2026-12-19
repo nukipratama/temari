@@ -52,7 +52,7 @@ final readonly class SeasonService
     private const int FOLLOW_THROUGH_WEEKS = 6;
 
     /** A return from a break runs while the trailing volume sits below this share of the established level. */
-    private const float RETURN_TRIGGER_SHARE = 0.75;
+    private const float RETURN_TRIGGER_SHARE = TrainingBaseline::AT_LEVEL_SHARE;
 
     /** Daniels' longest short-break category, 6 to 28 days, in whole weeks. */
     private const int RETURN_SHORT_BREAK_WEEKS = 4;
@@ -157,8 +157,13 @@ final readonly class SeasonService
 
         $trailingKm = $this->baseline->trailingWeeklyVolumeKm($user, $today);
         $anchorKm = round($trailingKm, 2);
-        if ($current?->anchor_weekly_volume_km !== null && $this->followedPrescription($user, $today) === true) {
-            $anchorKm = max($anchorKm, $current->anchor_weekly_volume_km);
+        if ($current?->anchor_weekly_volume_km !== null) {
+            $followed = $this->followedPrescription($user, $today) === true;
+            $anchorKm = match (true) {
+                $current->return_level_km !== null => $followed ? $current->anchor_weekly_volume_km : min($anchorKm, $current->anchor_weekly_volume_km),
+                $followed => max($anchorKm, $current->anchor_weekly_volume_km),
+                default => $anchorKm,
+            };
         }
         $volumeFloorKm = $race !== null ? $this->baseline->recentWeeklyMeanKm($user, $today) : null;
         $increasesHeld = $race !== null && $this->hydrationBacklog->recentLoadAwaitsScoring($user->id, $today);
@@ -348,14 +353,15 @@ final readonly class SeasonService
         }
     }
 
-    /** Steps the anchor back to the established level, frozen on the season at the ramp's start, see `docs/decisions/a-return-from-a-break-ramps-back-to-the-established-level.md`. */
+    /** Steps the anchor back to the established level, frozen on the season at the ramp's start and raised only by its steps after that, see `docs/decisions/a-return-from-a-break-follows-its-steps-from-a-held-level.md`. */
     private function rampBackFromBreak(Season $season, User $user, Carbon $today, float $trailingKm): void
     {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $fromKm = (float) $season->anchor_weekly_volume_km;
 
         if ($season->return_level_km === null) {
             $levelKm = $this->baseline->establishedLevelKm($user, $today);
-            if ($levelKm === null || max($trailingKm, (float) $season->anchor_weekly_volume_km) >= $levelKm * self::RETURN_TRIGGER_SHARE) {
+            if ($levelKm === null || max($trailingKm, $fromKm) >= $levelKm * self::RETURN_TRIGGER_SHARE) {
                 return;
             }
             $breakWeeks = $this->baseline->weeksSinceKm($user, $today, $levelKm * self::RETURN_TRIGGER_SHARE);
@@ -363,24 +369,24 @@ final readonly class SeasonService
                 return;
             }
             $season->fill(['return_level_km' => $levelKm, 'return_break_weeks' => $breakWeeks, 'return_step' => 0, 'return_step_started_at' => $weekStart->toDateString()]);
+            $fromKm = max($fromKm, $trailingKm);
         }
 
         $levelKm = (float) $season->return_level_km;
         $steps = self::returnSteps((int) $season->return_break_weeks);
         $step = (int) $season->return_step;
-        $recovered = $trailingKm >= $levelKm * self::RETURN_TRIGGER_SHARE;
         $stepRan = $season->return_step_started_at !== null
             && (int) $season->return_step_started_at->diffInWeeks($weekStart) >= self::returnStepWeeks((int) $season->return_break_weeks);
 
-        if (! $recovered && $stepRan && $this->followedPrescription($user, $today, 1) === true) {
+        if ($stepRan && $this->followedPrescription($user, $today, 1) === true) {
             $step++;
             if ($step < count($steps)) {
                 $season->fill(['return_step' => $step, 'return_step_started_at' => $weekStart->toDateString()]);
             }
         }
 
-        $anchorKm = round(max((float) $season->anchor_weekly_volume_km, $trailingKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
-        if ($recovered || $step >= count($steps)) {
+        $anchorKm = round(max($fromKm, ($steps[$step] ?? 1.0) * $levelKm), 2);
+        if ($step >= count($steps)) {
             $season->fill(['anchor_weekly_volume_km' => $anchorKm, 'return_level_km' => null, 'return_break_weeks' => null, 'return_step' => null, 'return_step_started_at' => null]);
         } elseif ($season->anchor_weekly_volume_km !== $anchorKm) {
             $season->fill(['anchor_weekly_volume_km' => $anchorKm]);
