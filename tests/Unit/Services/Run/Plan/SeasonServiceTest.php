@@ -1034,11 +1034,15 @@ it('opens a race season mid-return with its floor no higher than the return\'s a
     RaceGoal::factory()->for($user)->create(['race_date' => '2027-01-31', 'distance_m' => 10_000]);
 
     $raceSeason = $service->ensureCurrent($user, Carbon::today())->refresh();
+    $again = $service->ensureCurrent($user, Carbon::today())->refresh();
 
     expect($raceSeason->starts_at->toDateString())->toBe('2026-10-26')
         ->and($raceSeason->anchor_weekly_volume_km)->toBe(15.0)
         ->and($raceSeason->volume_floor_km)->toBe(15.0)
-        ->and($raceSeason->levelKm())->toBe(15.0);
+        ->and($raceSeason->levelKm())->toBe(15.0)
+        ->and($again->id)->toBe($raceSeason->id)
+        ->and($again->volume_floor_km)->toBe(15.0)
+        ->and($again->levelKm())->toBe(15.0);
 });
 
 it('starts no return for a steady runner whose history holds one or two outlier weeks', function (array $outlierWeeks): void {
