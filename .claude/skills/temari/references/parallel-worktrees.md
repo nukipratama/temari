@@ -105,15 +105,20 @@ worktree, not just `app`'s own (dominant, ~300% CPU) load. So `compose.shared-se
 separate, pinned-name Compose project: `temari-shared-services`) runs exactly one `mysql`, `redis`,
 `mysql-test` and `redis-test`, and every worktree's `app` talks to those instead of its own —
 `compose.yaml`'s `mysql`/`redis`/`mysql_test`/`redis_test` are gated behind a `local-db` Compose
-profile that only the main checkout enables by default (`.env.example`'s `COMPOSE_PROFILES=local-db`);
-`scripts/worktree` setup clears it for a worktree, so `docker compose up` there never starts them.
+profile that a fresh clone enables by default (`.env.example`'s `COMPOSE_PROFILES=local-db`), so a
+contributor's `sail up` works without the worktree tooling. `scripts/worktree` setup clears it for a
+worktree, and `scripts/worktree shared-main` moves the main checkout onto the shared stack too: it
+removes main's own four containers (their `sail-mysql` volume stays until you delete it), clears the
+profile, points `.env`/`.env.testing` at the shared services as slot 0 (Redis 0-2, test Redis 0-31,
+main's own `temari`/`temari_testing` schemas), joins the shared network through
+`compose.override.yaml`, runs both migration sets and `demo:seed`. It is idempotent; run it again if
+main's `sail up` reports the `temari-shared-services-net` network missing.
 
-The shared stack runs only while a slot is reserved. Setup starts it, and the `remove` or `prune`
-that releases the last slot stops it, so idle Docker frees its 0.75-1 GiB and Resource Saver can pause
-the VM. Slot cleanup starts the stack when it is stopped, so `remove` and `prune` still work. Starting
-and stopping both happen under one `lock-shared-services.lock`, so a create racing the last remove
-still gets a running stack. `restart: unless-stopped` stays: Docker never restarts a container that was explicitly
-stopped, so the stack comes back after a reboot only while slots still exist.
+The shared stack stays up once started, because the main checkout uses it too: setup and
+`shared-main` start it, slot cleanup starts it when it is stopped, and releasing the last slot no
+longer stops it. Starting happens under one `lock-shared-services.lock`. `restart: unless-stopped`
+brings it back after a Docker restart; a stack stopped by hand stays down until the next setup,
+cleanup or `shared-main`.
 
 Isolation moves from *separate containers* to *separate schema* (MySQL: `temari_slot{N}` /
 `temari_slot{N}_analytics`) and *separate logical Redis DB index* (`3*N` for dev's

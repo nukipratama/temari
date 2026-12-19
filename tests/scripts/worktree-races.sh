@@ -524,7 +524,7 @@ assert_eq "${FAKE_MAIN}/.claude/worktrees/creator" "$(<"${FAKE_COMMON}/temari-wo
 echo 'PASS: create reclaims only a merged, clean, idle and unused slot'
 unset FAKE_LIVE_CWDS
 
-case_dir="${test_root}/stop-idle-shared-services"
+case_dir="${test_root}/shared-services-stay-up"
 init_case "$case_dir"
 export FAKE_MERGED_HEADS="${case_dir}/merged-heads"
 : > "$FAKE_MERGED_HEADS"
@@ -533,21 +533,15 @@ for slot in 1 2; do make_finished_owner "$slot"; done
 FAKE_SHARED_STOPPED=true "${FAKE_MAIN}/scripts/worktree" remove --force "${FAKE_MAIN}/.claude/worktrees/owner-1" > "${case_dir}/remove-1.out" 2>&1 ||
   { cat "${case_dir}/remove-1.out" >&2; fail 'removing a slot while the shared services were stopped failed'; }
 assert_eq 1 "$(wc -l < "$FAKE_SHARED_UP_LOG" | tr -d ' ')" 'slot cleanup did not start the stopped shared services'
-assert_eq 0 "$(wc -l < "$FAKE_SHARED_STOP_LOG" | tr -d ' ')" 'remove stopped the shared services while another slot was reserved'
 
 "${FAKE_MAIN}/scripts/worktree" remove --force "${FAKE_MAIN}/.claude/worktrees/owner-2" > "${case_dir}/remove-2.out" 2>&1 ||
   { cat "${case_dir}/remove-2.out" >&2; fail 'removing the last slot failed'; }
 assert_eq 1 "$(wc -l < "$FAKE_SHARED_UP_LOG" | tr -d ' ')" 'slot cleanup re-ran up on shared services that were already running'
-assert_eq 1 "$(wc -l < "$FAKE_SHARED_STOP_LOG" | tr -d ' ')" 'removing the last slot did not stop the shared services'
-grep -q -- "--project-directory ${FAKE_MAIN} --progress quiet stop" "$FAKE_SHARED_STOP_LOG" ||
-  { cat "$FAKE_SHARED_STOP_LOG" >&2; fail 'the shared services were stopped without pinning the main checkout as project directory'; }
-grep -q 'no slots remain; stopped the shared MySQL/Redis services' "${case_dir}/remove-2.out" ||
-  { cat "${case_dir}/remove-2.out" >&2; fail 'remove did not say it stopped the shared services'; }
 
-FAKE_SHARED_STOPPED=true "${FAKE_MAIN}/scripts/worktree" prune > "${case_dir}/prune.out" 2>&1 ||
+"${FAKE_MAIN}/scripts/worktree" prune > "${case_dir}/prune.out" 2>&1 ||
   { cat "${case_dir}/prune.out" >&2; fail 'prune failed with no slots reserved'; }
-assert_eq 1 "$(wc -l < "$FAKE_SHARED_STOP_LOG" | tr -d ' ')" 'prune stopped shared services that were already stopped'
-echo 'PASS: slot cleanup starts the shared services, and they stop only when the last slot is released'
+assert_eq 0 "$(wc -l < "$FAKE_SHARED_STOP_LOG" | tr -d ' ')" 'releasing the last slot stopped the shared services the main checkout uses'
+echo 'PASS: slot cleanup starts the shared services, and releasing the last slot leaves them running'
 unset FAKE_MERGED_HEADS
 
 case_dir="${test_root}/reclaim-refusals"

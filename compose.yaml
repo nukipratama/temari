@@ -58,8 +58,9 @@ services:
                 condition: service_healthy
                 required: false
     # local-db: this checkout's own mysql/redis/mysql_test/redis_test. A worktree
-    # slot (scripts/worktree-setup.sh) clears COMPOSE_PROFILES so these are skipped
-    # entirely and the app points at compose.shared-services.yml instead — see the
+    # slot (scripts/worktree setup) and `scripts/worktree shared-main` clear
+    # COMPOSE_PROFILES so these are skipped entirely and the app points at
+    # compose.shared-services.yml instead — see the
     # "Parallel worktrees" section in the temari skill.
     mysql:
         <<: *mysql-base

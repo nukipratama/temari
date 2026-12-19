@@ -2,9 +2,9 @@
 # worktree slot instead of each getting its own full stack. Isolation moves
 # from "separate containers" to "separate schema" (MySQL, via DB_DATABASE)
 # and "separate logical DB index" (Redis, via REDIS_DB) — see the "Parallel
-# worktrees" section in the temari skill. Brought up by scripts/worktree-setup.sh;
-# the main checkout never touches this file (COMPOSE_PROFILES=local-db keeps
-# it on its own compose.yaml services).
+# worktrees" section in the temari skill. Brought up by scripts/worktree setup and
+# `scripts/worktree shared-main`, which moves the main checkout onto it too; a
+# fresh clone stays on compose.yaml's local-db services.
 name: temari-shared-services
 
 services:
