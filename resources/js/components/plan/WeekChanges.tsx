@@ -2,11 +2,13 @@ import { Lock } from 'lucide-react';
 
 import type { PlanDay } from '@/lib/plan';
 
-import { dayChanges } from '@/components/plan/DayDetail';
+import { dayChanges, type PendingDrop } from '@/components/plan/DayDetail';
 import { DeltaPair } from '@/components/plan/DeltaPair';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { weekdayLabel } from '@/lib/plan';
+
+type ChangedDay = PlanDay & { pending_drop?: PendingDrop | null };
 
 type WeekChange = {
     date: string;
@@ -16,7 +18,24 @@ type WeekChange = {
     locked: boolean;
 };
 
-function changeOf(day: PlanDay): WeekChange | null {
+function pendingChangeOf(day: ChangedDay): WeekChange | null {
+    const { pendingDelta } = dayChanges(day);
+
+    return pendingDelta === null
+        ? null
+        : {
+              date: day.date,
+              from: pendingDelta.from,
+              to: pendingDelta.to,
+              state:
+                  pendingDelta.blocker === null
+                      ? 'can bring back from monday'
+                      : `can't bring back: ${pendingDelta.blocker}`,
+              locked: pendingDelta.blocker !== null,
+          };
+}
+
+function changeOf(day: ChangedDay): WeekChange | null {
     const {
         droppedDelta,
         budgetDelta,
@@ -62,24 +81,22 @@ function changeOf(day: PlanDay): WeekChange | null {
     };
 }
 
-/**
- * Every day this week the plan changed, in one list: was → now, and whether it
- * can be brought back or which rule keeps it. Picking a row opens that day.
- */
-export default function WeekChanges({
-    days,
+function ChangeList({
+    eyebrow,
+    changes,
     onSelect,
-}: Readonly<{ days: PlanDay[]; onSelect: (date: string) => void }>) {
-    const changes = days
-        .map(changeOf)
-        .filter((change): change is WeekChange => change !== null);
+}: Readonly<{
+    eyebrow: string;
+    changes: WeekChange[];
+    onSelect: (date: string) => void;
+}>) {
     if (changes.length === 0) {
         return null;
     }
 
     return (
         <div>
-            <p className="text-eyebrow-micro text-text-2">Changed this week</p>
+            <p className="text-eyebrow-micro text-text-2">{eyebrow}</p>
             <ul className="mt-1 divide-y divide-border">
                 {changes.map((change) => (
                     <li key={change.date}>
@@ -101,8 +118,9 @@ export default function WeekChanges({
                                     <span
                                         className={cn(
                                             'mt-0.5 block text-text-2',
-                                            change.state === 'can bring back' &&
-                                                'text-horizon-ink',
+                                            change.state.startsWith(
+                                                'can bring back',
+                                            ) && 'text-horizon-ink',
                                         )}
                                     >
                                         {change.locked && (
@@ -121,5 +139,37 @@ export default function WeekChanges({
                 ))}
             </ul>
         </div>
+    );
+}
+
+/**
+ * Every day the plan changed this week, in one list: was → now, and whether it
+ * can be brought back or which rule keeps it. Next week's day that Monday
+ * drops gets its own list. Picking a row opens that day.
+ */
+export default function WeekChanges({
+    days,
+    onSelect,
+}: Readonly<{ days: ChangedDay[]; onSelect: (date: string) => void }>) {
+    const pending = days
+        .map(pendingChangeOf)
+        .filter((change): change is WeekChange => change !== null);
+    const changes = days
+        .map(changeOf)
+        .filter((change): change is WeekChange => change !== null);
+
+    return (
+        <>
+            <ChangeList
+                eyebrow="Changes monday"
+                changes={pending}
+                onSelect={onSelect}
+            />
+            <ChangeList
+                eyebrow="Changed this week"
+                changes={changes}
+                onSelect={onSelect}
+            />
+        </>
     );
 }

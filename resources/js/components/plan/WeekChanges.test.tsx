@@ -20,7 +20,38 @@ const dropped = planDay({
     },
 });
 
+const pendingDrop = (blocker: string | null) => ({
+    ...planDay({ id: 5, date: '2026-06-24', session_type: 'easy' }),
+    pending_drop: {
+        session_type: 'interval',
+        time_trial: true,
+        why: "friday's long run went 18 min over your heart-rate cap",
+        blocker,
+    },
+});
+
 describe('WeekChanges', () => {
+    it.each([
+        [null, /wed.*time trial.*easy.*can bring back from monday/i],
+        ['race week', /wed.*time trial.*easy.*can't bring back: race week/i],
+    ])(
+        "lists next week's day monday drops under its own heading (blocker %s), and opens it",
+        (blocker, name) => {
+            const onSelect = vi.fn();
+            render(
+                <WeekChanges
+                    days={[unchanged, pendingDrop(blocker)]}
+                    onSelect={onSelect}
+                />,
+            );
+
+            expect(screen.getByText('Changes monday')).toBeInTheDocument();
+            expect(screen.queryByText('Changed this week')).toBeNull();
+            fireEvent.click(screen.getByRole('button', { name }));
+            expect(onSelect).toHaveBeenCalledExactlyOnceWith('2026-06-24');
+        },
+    );
+
     it('shows nothing on a week the plan left as written', () => {
         const { container } = render(
             <WeekChanges days={[unchanged]} onSelect={vi.fn()} />,

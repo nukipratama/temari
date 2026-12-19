@@ -1641,7 +1641,7 @@ describe('DayDetail override', () => {
         expect(screen.getByText('baseline trial')).toHaveClass('line-through');
     });
 
-    it("says why next week's day is already easy and when its trial can come back", () => {
+    it("shows next week's day as was → now, tagged from monday, with why and when its trial can come back", () => {
         renderRow({
             day: day({
                 session_type: 'easy',
@@ -1655,11 +1655,16 @@ describe('DayDetail override', () => {
             }),
         });
 
+        expect(screen.getByText('time trial')).toHaveClass('line-through');
+        expect(
+            within(screen.getByTestId('headline')).getByText('from monday'),
+        ).toBeInTheDocument();
         expect(
             screen.getByText(
-                "your time trial was here. friday's long run went 18 min over your heart-rate cap, so this one's an easy run. from monday you can bring it back here.",
+                "friday's long run went 18 min over your heart-rate cap, so monday's plan makes this an easy run. from monday you can bring it back here.",
             ),
         ).toBeInTheDocument();
+        expect(screen.queryByText(/was here/)).toBeNull();
     });
 
     it("says next week's dropped session can't come back near the race", () => {
@@ -1675,11 +1680,12 @@ describe('DayDetail override', () => {
             }),
         });
 
+        expect(screen.getByText('tempo')).toHaveClass('line-through');
         expect(
             screen.getByText(
-                /so this one's an easy run\. it can't come back: it's race week\.$/,
+                /so monday's plan makes this an easy run\. it can't come back: it's race week\.$/,
             ),
-        ).toHaveTextContent(/^your tempo was here\./);
+        ).toBeInTheDocument();
     });
 
     it('names the rule that refuses a bring-back, with the full reason behind the why link on its reason line', () => {

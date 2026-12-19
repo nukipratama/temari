@@ -39,6 +39,18 @@ const DAYS = [
     }),
 ];
 
+const NEXT_WEEK = [
+    {
+        ...planDay({ id: 4, date: '2026-11-25', distance_km: 3.7 }),
+        pending_drop: {
+            session_type: 'interval',
+            time_trial: true,
+            why: "friday's long run went 18 min over your heart-rate cap",
+            blocker: null,
+        },
+    },
+];
+
 export default {
     name: 'WeekChanges',
     description:
@@ -48,6 +60,10 @@ export default {
         {
             name: 'trim, locked drop, offered bring-back',
             render: () => <WeekChanges days={DAYS} onSelect={() => {}} />,
+        },
+        {
+            name: 'next week, a time trial monday drops',
+            render: () => <WeekChanges days={NEXT_WEEK} onSelect={() => {}} />,
         },
     ],
 } satisfies CatalogueEntry;
