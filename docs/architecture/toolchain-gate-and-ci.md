@@ -32,7 +32,8 @@ so it stays in `check:full`; the gate keeps
 its scoped dry run as the check. Each language branch is one `sail exec`, because the container
 round-trip (~1.1 s) was the largest line item. PHPStan and ESLint stay full-tree: a scoped PHPStan run
 cannot reuse the whole-project result cache (1.5 s warm across the tree against 5.0 s for one file),
-and scoping ESLint once let two lint errors reach `main`, while the full-tree run costs 3.4 s.
+and scoping ESLint once let two lint errors reach `main`. The full-tree run is type-aware since
+[[2026-12-19-typescript-7]] and took about 21 s in Sail at load 4–5 (2026-12-19).
 
 ## `composer gate`: the fast pre-push gate
 
