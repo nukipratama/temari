@@ -12,6 +12,7 @@ use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -117,6 +118,18 @@ it('leaves a goal already reached on its season-start figure, so it never reopen
 
     expect(peakWeekGoal($user)->target)->toBe($seasonStartKm)
         ->and(peakWeekGoal($user)->target_frozen_at)->not->toBeNull();
+});
+
+it('settles on the day it runs, so a job a day late reads race week as the next week', function (): void {
+    Queue::fake([FreezePeakWeekGoalJob::class]);
+    Carbon::setTestNow('2026-11-29 20:00:00');
+    $user = lowVolumeTenKRunner();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    Carbon::setTestNow('2026-11-30 00:30:00');
+    app()->call([new FreezePeakWeekGoalJob($user->id, '2026-11-29'), 'handle']);
+
+    expect(SeasonGoal::query()->where('metric', 'season_peak_weekly_km')->exists())->toBeFalse();
 });
 
 it('does nothing for an athlete who is gone', function (): void {
