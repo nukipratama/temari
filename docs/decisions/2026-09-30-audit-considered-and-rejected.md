@@ -99,6 +99,8 @@ Two supervisors run today, `default` and `ai` (`config/horizon.php:216`, `:241`)
 
 ## TypeScript 7: stay on 6
 
+> **Superseded (2026-12-19)** by [[2026-12-19-typescript-7]]: the typecheck runs TypeScript 7.1, with TypeScript 6 kept for ESLint's parser.
+
 **Considered:** upgrading `typescript` to 7 now, or running both compilers side by side.
 
 The blocker is `typescript-eslint`, which declares a peer range below TypeScript 6.1 (`package.json:44`, `:45`), so `typescript@7` fails to resolve. TypeScript 7.0 shipped without the programmatic API it needs; that API stabilises in 7.1 (iteration plan: https://github.com/microsoft/TypeScript/issues/63703, stable planned 2026-11-24). `eslint.config.js:6` uses the non-type-checked preset, so ESLint needs only the parser, but it still needs a release that accepts TypeScript 7.
