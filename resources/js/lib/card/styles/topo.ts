@@ -161,7 +161,7 @@ function relief(facts: PrintFacts, plate: Plate, map: MapBox): string {
     svg +=
         route === null
             ? unsurveyed(cx, cy)
-            : drawRoute(route, INK, map.height > 600 ? 11 : 9, {
+            : drawRoute(route, INK, 11, {
                   casing: SURFACE_ELEV,
               });
 

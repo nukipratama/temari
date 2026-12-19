@@ -128,8 +128,7 @@ function fieldBody(facts: PrintFacts, fold: number): string {
         Math.max(bottom - top, 80),
     );
 
-    const record =
-        facts.form === 'pr' ? stamp(CARD_WIDTH - 260, top + 50, 1) : '';
+    const record = facts.form === 'pr' ? stamp(CARD_WIDTH - 260, top + 50) : '';
     if (route === null) {
         return noRoute(top, Math.min(bottom, fold - 120)) + record;
     }
@@ -142,7 +141,7 @@ function fieldBody(facts: PrintFacts, fold: number): string {
 const TAG_BASELINE = CARD_TOP + 88;
 const HEADING_BASELINE = TAG_BASELINE - 48;
 
-function stamp(cx: number, cy: number, scale: number): string {
+function stamp(cx: number, cy: number): string {
     return group(
         rect(-140, -44, 280, 88, {
             stroke: SKY_DEEP,
@@ -155,7 +154,7 @@ function stamp(cx: number, cy: number, scale: number): string {
                 anchor: 'middle',
             }),
         {
-            transform: `translate(${num(cx)} ${num(cy)}) rotate(-6) scale(${num(scale)})`,
+            transform: `translate(${num(cx)} ${num(cy)}) rotate(-6)`,
         },
     );
 }

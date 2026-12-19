@@ -149,9 +149,7 @@ function kindOf(payload: CardFactsPayload): string {
     return shape === null ? name : `${name} · ${shape}`;
 }
 
-function blocksOf(
-    blocks: { count: number; minutes: number } | null,
-): string | null {
+function blocksOf(blocks: WorkoutPayload['blocks']): string | null {
     if (blocks === null) return null;
 
     return blocks.count > 1
