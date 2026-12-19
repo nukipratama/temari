@@ -902,6 +902,18 @@ it('reads the established level as the best six-week trimmed mean of the last 26
         ->and(baselineWithEasyPace(null)->establishedLevelKm(User::factory()->create(), Carbon::today()))->toBeNull();
 });
 
+it('reads the established level only from a window that held it for three weeks', function (array $outlierWeeks, float $levelKm): void {
+    $user = User::factory()->create();
+    weeksOf($user, array_map(static fn (int $i): float => in_array($i, $outlierWeeks, true) ? 100.0 : 25.0, range(0, 19)));
+
+    expect(baselineWithEasyPace(null)->establishedLevelKm($user, Carbon::today()))->toBe($levelKm);
+})->with([
+    'one outlier week' => [[8], 25.0],
+    'two outlier weeks side by side' => [[8, 9], 25.0],
+    'two outlier weeks apart' => [[6, 10], 25.0],
+    'three weeks at the higher level' => [[8, 9, 10], 62.5],
+]);
+
 it('counts the whole weeks since the athlete last ran a given volume', function (): void {
     $user = User::factory()->create();
     weeksOf($user, [6.0, 7.0, 0.0, 13.0, 7.0, 18.0, 20.0]);

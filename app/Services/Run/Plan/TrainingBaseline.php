@@ -155,6 +155,12 @@ final class TrainingBaseline
     /** How far back the established level looks for the athlete's best six weeks. */
     public const int ESTABLISHED_LEVEL_WEEKS = 26;
 
+    /** The share of a level a week has to reach to count as run at it. */
+    public const float AT_LEVEL_SHARE = 0.75;
+
+    /** How many of a window's weeks have to be run at its level for the athlete to have held it. */
+    private const int LEVEL_HELD_WEEKS = 3;
+
     public function __construct(
         private readonly VdotEstimator $vdotEstimator,
         private readonly TrainingPaceCalculator $paceCalculator,
@@ -333,8 +339,8 @@ final class TrainingBaseline
 
     /**
      * The highest six-week trimmed mean among the athlete's last 26 logged
-     * weeks: the level a return from a break climbs back to. Null with fewer
-     * than six weeks or no volume in them.
+     * weeks that three of its weeks were run at: the level a return from a
+     * break climbs back to. Null with fewer than six weeks or no held window with volume.
      */
     public function establishedLevelKm(User $user, Carbon $asOf): ?float
     {
@@ -342,7 +348,11 @@ final class TrainingBaseline
 
         $levelKm = 0.0;
         for ($start = 0; $start + self::TRAILING_WEEKS <= $volumes->count(); $start++) {
-            $levelKm = max($levelKm, self::trimmedMean($volumes->slice($start, self::TRAILING_WEEKS)));
+            $window = $volumes->slice($start, self::TRAILING_WEEKS);
+            $windowKm = self::trimmedMean($window);
+            if ($window->filter(static fn (float $km): bool => $km >= $windowKm * self::AT_LEVEL_SHARE)->count() >= self::LEVEL_HELD_WEEKS) {
+                $levelKm = max($levelKm, $windowKm);
+            }
         }
 
         return $levelKm > 0.0 ? round($levelKm, 2) : null;
