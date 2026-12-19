@@ -154,7 +154,9 @@ route-led sticker, and a run with no caption yet gets no one-liner sticker.
 `renderPrint` draws a sticker at twice its square box, finds the box round every pixel with any
 alpha (`contentBox`), and scales that box to 90% of a 1080px-wide file (`STICKER_SPAN`), inside a
 clear 54px margin (`stickerCrop`), so every sticker is as wide as the next, every corner pixel is
-transparent, and a tall one grows taller rather than narrower. Copy, download and the share sheet all hand out that same PNG, alpha intact.
+transparent, and a tall one grows taller rather than narrower, up to a story's 1920px
+(`STICKER_MAX_HEIGHT`): a sliver, such as the trace of an out-and-back on one straight road, stops
+there and sits narrower, centred. Copy, download and the share sheet all hand out that same PNG, alpha intact.
 
 The exported image is fixed-palette: every value in
 [palette.ts](../../resources/js/lib/card/palette.ts) is the literal light-ground token, because a

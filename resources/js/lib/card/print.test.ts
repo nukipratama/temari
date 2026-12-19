@@ -349,11 +349,21 @@ describe('the sticker crop', () => {
     });
 
     it('scales a tall sticker to the same width, so it grows taller rather than narrower', () => {
-        const crop = stickerCrop({ x: 0, y: 0, width: 800, height: 1800 });
+        const crop = stickerCrop({ x: 0, y: 0, width: 800, height: 1200 });
 
         expect(crop.width).toBe(CARD_WIDTH);
         expect(crop.inner.width).toBe(972);
-        expect(crop.height).toBe(2187 + STICKER_MARGIN * 2);
+        expect(crop.height).toBe(1458 + STICKER_MARGIN * 2);
+    });
+
+    it('caps a sliver of a sticker at the height of a story, narrower and centred', () => {
+        const crop = stickerCrop({ x: 0, y: 0, width: 128, height: 1950 });
+
+        expect(crop.width).toBe(CARD_WIDTH);
+        expect(crop.height).toBe(1920);
+        expect(crop.inner.height).toBe(1920 - STICKER_MARGIN * 2);
+        expect(crop.inner.width).toBe(119);
+        expect(crop.inner.x).toBe(481);
     });
 
     it('keeps every corner of the file outside the drawn content', () => {
