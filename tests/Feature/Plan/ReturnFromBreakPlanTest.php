@@ -24,7 +24,7 @@ function returningTenKRunner(): User
 }
 
 /**
- * Plans each Monday up to race week, runs the first week at `$firstWeekKm` and every later one as
+ * Plans each Monday through race week, runs the first week at `$firstWeekKm` and every later one as
  * asked, and reads the level each week planned from.
  *
  * @return array<string, array{level: float, km: float}>
@@ -32,7 +32,7 @@ function returningTenKRunner(): User
 function returnCurve(User $user, float $firstWeekKm): array
 {
     $curve = [];
-    while (Carbon::today()->lt(Carbon::parse('2027-03-01'))) {
+    while (Carbon::today()->lte(Carbon::parse('2027-03-01'))) {
         $monday = Carbon::today();
         app()->forgetScopedInstances();
         app(Periodizer::class)->regenerate($user, $monday);
@@ -50,7 +50,7 @@ it('climbs the measured runner\'s return by its steps, three weeks each, through
 
     $curve = returnCurve($user, 9.8);
 
-    expect(array_column($curve, 'level'))->toBe([8.23, 8.23, 8.23, 9.9, 9.9, 9.9, 13.86, 13.86, 13.86, 16.83, 16.83])
+    expect(array_column($curve, 'level'))->toBe([8.23, 8.23, 8.23, 9.9, 9.9, 9.9, 13.86, 13.86, 13.86, 16.83, 16.83, 16.83])
         ->and(Season::query()->where('user_id', $user->id)->latest('starts_at')->firstOrFail()->only(['return_level_km', 'return_break_weeks', 'return_step']))
         ->toBe(['return_level_km' => 19.8, 'return_break_weeks' => 15, 'return_step' => 3]);
 });

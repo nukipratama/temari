@@ -10,7 +10,7 @@ code_refs:
   - tests/Unit/Services/Run/Plan/SeasonServiceTest.php
 ---
 
-> **Partly superseded (2026-12-19) by [[a-return-from-a-break-follows-its-steps-from-a-held-level]].** A race season opened during a return now takes the lower of the trailing mean and the return's anchor as its floor, because the anchor no longer includes the trailing mean once a return is under way. A floor set when a return starts is still the trailing mean.
+> **Partly superseded (2026-12-19) by [[a-return-from-a-break-follows-its-steps-from-a-held-level]].** A race season opened during a return now takes the lower of the trailing mean and the return's anchor as its floor, because the anchor no longer includes the trailing mean once a return is under way. So a runner who outran the steps no longer lifts the level through the trailing mean. A floor set when a return starts is still the trailing mean.
 
 # A return from a break brings the race floor down
 
