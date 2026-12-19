@@ -309,6 +309,13 @@ jobs:
           printf '%s' "$off" | grep -qi '^content-type: *text/html' \
             || { echo "::error::/offline.html missing Content-Type text/html"; exit 1; }
           echo "PWA assets OK: /sw.js + /manifest.webmanifest + /offline.html"
+          # A missing build file must 404 as no-store: a long-cached 404 would outlive a reload or rollback.
+          missing=$(curl -sS --max-time 10 -D- -o /dev/null http://127.0.0.1:7001/build/smoke-missing.js)
+          printf '%s' "$missing" | grep -qi '^HTTP/[0-9.]* 404' \
+            || { echo "::error::/build/smoke-missing.js did not 404"; exit 1; }
+          printf '%s' "$missing" | grep -qi '^cache-control: *no-store' \
+            || { echo "::error::a missing /build/ file 404s without Cache-Control no-store"; exit 1; }
+          echo "Missing build file OK: 404 no-store"
 
       - name: Resume scheduler (deploy green)
         if: steps.tip.outputs.current == 'true'
