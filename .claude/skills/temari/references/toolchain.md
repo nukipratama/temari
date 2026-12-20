@@ -13,8 +13,8 @@
 
 Use the ladder above: start with structure or the
 narrowest targeted test, stop at the first failure, and widen only after it passes.
-Both modes are [scripts/gate.sh](../../../../scripts/gate.sh). After `config:clear` its steps run in
-parallel, except that `--full` runs the whole Pest and Vitest suites one after the other because together they starve the CPU and time out. A failing `config:clear` stops the gate; any other failing step doesn't stop the rest, and the last line is
+Both modes are [scripts/gate.sh](../../../../scripts/gate.sh). After `config:clear` and the `dependencies` check (`node_modules` satisfies `package.json` and `vendor/` matches `composer.lock`) its steps run in
+parallel, except that `--full` runs the whole Pest and Vitest suites one after the other because together they starve the CPU and time out. A failing `config:clear` or `dependencies` stops the gate; any other failing step doesn't stop the rest, and the last line is
 `GATE: PASS (<n>s, mode=fast|full)`, `GATE: FAIL at <step>, <step> (<n>s)`, or `GATE: BUSY after <n>s` when every gate permit stayed taken for 5 minutes (at most two gates run across all checkouts; `--full` takes both, and the holders are printed); re-run it then. Vitest `--changed` runs only when it selects at most 40 files, otherwise CI runs them. Step output goes to
 `storage/logs/gate.log`; each failed step prints its last 40 lines above the `GATE:` line. Run it unpiped: it prints one line per step, so there is nothing to filter.
 Pint/phpstan/eslint run on **pre-commit**; the fast gate runs **scoped rector on changed files**
@@ -26,7 +26,10 @@ coverage is CI's (locally `./vendor/bin/sail bin pest --parallel --coverage --mi
 **Local Pest runs always execute.** The gate's `pest changed` step runs only the `{Name}Test.php`
 files paired with the PHP classes changed since the merge base, plus changed test files
 ([scripts/changed-tests.sh](../../../../scripts/changed-tests.sh), the same basename pairing as
-`EveryClassHasATestTest`); the `structure` group still runs in full. The whole suite and coverage are
+`EveryClassHasATestTest`); the `structure` group still runs in full. A change to a controller, resource,
+`HandleInertiaRequests`, the demo seeders, `resources/js/types/` or the `tests/fixtures/inertia-*`
+snapshot also runs the page-props snapshot tests: `DemoSeedCommandTest` in `pest changed` and
+`inertia.test.ts` in `vitest changed`; a page under `resources/js/pages/` runs `inertia.test.ts` alone. The whole suite and coverage are
 CI's, on free GitHub-hosted runners, so a change that breaks some *other* class's test is caught
 there, not locally. There is no test impact analysis: Pest 5's TIA was removed because it silently
 fell back to full runs and its CI baseline never published a usable graph (#1226). A re-bench on Pest

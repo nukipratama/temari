@@ -43,14 +43,16 @@ that before merge.
 [scripts/gate.sh](../../scripts/gate.sh) (wired as `composer gate` / `composer check:full` in
 [composer.json](../../composer.json)) is a shared script with two modes:
 
-- **fast** (`composer gate`, `sh scripts/gate.sh`): config clear, TS-enum drift check, the doc-citation
+- **fast** (`composer gate`, `sh scripts/gate.sh`): config clear, a check that `node_modules` satisfies `package.json` and `vendor/` matches `composer.lock`, TS-enum drift check, the doc-citation
   and `{@see}` guards, the design-token palette guard, the structural Pest + Vitest suites, `tsc`,
   Rector `--dry-run` scoped to files changed since the merge-base, Vitest `--changed`, then only the
   Pest tests paired with changed files ([scripts/changed-tests.sh](../../scripts/changed-tests.sh):
-  `{Name}Test.php` for each changed class, plus changed tests). It runs only cheap checks; anything
+  `{Name}Test.php` for each changed class, plus changed tests). A change to a props-emitting path or
+  `tests/fixtures/inertia-*` also runs the page-props snapshot tests, `DemoSeedCommandTest` with Pest
+  and `inertia.test.ts` with Vitest; a page edit runs `inertia.test.ts` alone. It runs only cheap checks; anything
   shaped like a whole suite is CI's. Vitest `--changed` runs with 3 workers and only when it selects
   at most 40 test files: a change to a widely imported module selects most of the suite, so the step
-  passes with a note that CI runs them. After `config:clear`, every step runs in parallel, so the wall
+  passes with a note that CI runs them. After `config:clear` and the dependency check, every step runs in parallel, so the wall
   time is the slowest step's rather than their sum. The structural Pest suite runs `--parallel
   --processes=3`, so its workers take `TEST_TOKEN` 1-3 and their own Redis databases, because every
   test's setup flushes its token's databases and would wipe keys mid-test in the changed-file Pest
@@ -63,7 +65,7 @@ that before merge.
   mode takes both. A queued gate prints who holds the permits, and gives up after 5 minutes with
   `GATE: BUSY` and the holders, so a Bash call never times out mid-queue. Pre-commit and ad-hoc Pest
   or Vitest runs do not queue.
-  A failing `config:clear` stops the gate; any other failing step doesn't stop the rest. Each step's output goes to `storage/logs/gate.log`, and every
+  A failing `config:clear` or dependency check stops the gate; any other failing step doesn't stop the rest. Each step's output goes to `storage/logs/gate.log`, and every
   failed step prints its last 40 lines before the final `GATE:` line, which names all of them.
 - **full** (`composer check:full`, `sh scripts/gate.sh --full`): everything fast mode runs, plus
   Pint/PHPStan/full-tree Rector (all in `--test`/dry-run form), ESLint/Prettier `--check`, the full

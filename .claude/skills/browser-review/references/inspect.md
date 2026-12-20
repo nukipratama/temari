@@ -31,6 +31,10 @@ latter alone still flags a page, since an `overflow-hidden` ancestor can clip a 
 > These PNGs are gitignored (`storage/app/.gitignore` ignores `*`) and your IDE may hide gitignored
 > files — they're on disk under `storage/app/browser-review/`, not in a temp dir.
 
+### Option images
+
+For an owner pick between UI options, save each option's image as a JPEG of 1600px or less under `/tmp/temari-options/<issue>/<letter>-<surface>-<viewport>-<ground>.jpg`. A subagent or child session never shows images or asks for the pick itself: its report lists every absolute path with a one-line reason per option, and a child session sends that list to its parent with SendMessage. The session the owner is talking to calls `SendUserFile` on the paths without reading them, then asks with `AskUserQuestion` using the option letters.
+
 ## Inspect (audit-gated)
 
 `audit.mjs` already found horizontal overflow for every page, so reserve visual judgment for what

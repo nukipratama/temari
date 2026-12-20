@@ -153,10 +153,29 @@ finish() {
   exit 1
 }
 
+dependencies_current() {
+  npm ls --depth=0 >/dev/null 2>&1 \
+    || { echo "node_modules does not satisfy package.json; run ./vendor/bin/sail npm ci"; return 1; }
+  composer install --dry-run --no-interaction --no-scripts 2>&1 | grep -q 'Nothing to install' \
+    || { echo "vendor/ is out of date with composer.lock; run ./vendor/bin/sail composer install"; return 1; }
+}
+
+# The page-props snapshot is checked by two tests no basename pairs with a
+# controller, so a props change selects them explicitly; a page edit selects
+# the Vitest one, which type-checks every page's Props.
+props_changed() {
+  changed_paths "$1" | grep -qE '^(app/Http/Controllers/|app/Http/Resources/|app/Http/Middleware/HandleInertiaRequests\.php$|database/seeders/Demo/|resources/js/types/|tests/fixtures/inertia-)'
+}
+
 # A change to a widely imported module selects most of the suite, which is CI's
 # job; the gate runs Vitest only for a narrow selection.
 vitest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
+  props_exclude=""
+  if props_changed "$base" || changed_paths "$base" | grep -q '^resources/js/pages/'; then
+    npx vitest run resources/js/types/inertia.test.ts --maxWorkers=1 || return 1
+    props_exclude="--exclude=resources/js/types/inertia.test.ts --passWithNoTests"
+  fi
   files=$(npx vitest list "--changed=$base" --filesOnly 2>&1) || { echo "$files"; return 1; }
   count=$(printf '%s\n' "$files" | grep -c '\.test\.tsx\?$' || true)
   if [ "$count" -eq 0 ]; then
@@ -167,7 +186,8 @@ vitest_changed() {
     echo "    ${count} Vitest files selected, over ${VITEST_CHANGED_MAX_FILES}; too broad for the gate, CI runs them"
     return 0
   fi
-  npx vitest run "--changed=$base" --maxWorkers=3
+  # shellcheck disable=SC2086
+  npx vitest run "--changed=$base" --maxWorkers=3 $props_exclude
 }
 
 # rector.php's own paths are app/ and tests/, so a changed file outside them is
@@ -194,6 +214,9 @@ rector_changed() {
 pest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
   tests=$(changed_paths "$base" | sh scripts/changed-tests.sh)
+  if props_changed "$base"; then
+    tests=$(printf '%s\ntests/Unit/Console/Commands/DemoSeedCommandTest.php\n' "$tests" | sed '/^$/d' | sort -u)
+  fi
   if [ -z "$tests" ]; then
     echo "    no changed classes or tests; CI runs the full suite"
     return 0
@@ -214,6 +237,7 @@ build_and_check_chunks() {
 acquire_gate_permits
 
 step "config:clear" php artisan config:clear --ansi
+step "dependencies" dependencies_current
 report
 [ -z "$GATE_FAILED" ] || finish
 
