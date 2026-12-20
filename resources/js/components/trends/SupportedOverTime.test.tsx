@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -22,13 +22,14 @@ type ChartOptionsLike = {
     scales?: { y?: { reverse?: boolean } };
     onHover?: (
         event: unknown,
-        elements: unknown[],
+        elements: Array<{ index: number }>,
         chart: { chartArea: { left: number; right: number } },
     ) => void;
     plugins?: {
         supportedLabels?: {
             steps: Array<{ index: number; text: string }>;
             targetText: string;
+            cursorIndex: number | null;
         };
     };
 };
@@ -213,7 +214,7 @@ describe('SupportedOverTime', () => {
             ),
         ).toEqual([20]);
         expect(
-            screen.getByRole('img', { name: /over 30 days/ }),
+            screen.getByRole('slider', { name: /over 30 days/ }),
         ).toHaveAttribute('data-no-pull-refresh');
     });
 
@@ -234,7 +235,7 @@ describe('SupportedOverTime', () => {
         await screen.findByTestId('line-chart');
         lastOptions!.onHover!({}, [], { chartArea: { left: 40, right: 340 } });
 
-        fireEvent.wheel(screen.getByRole('img', { name: /over 60 days/ }), {
+        fireEvent.wheel(screen.getByRole('slider', { name: /over 60 days/ }), {
             deltaY: -100,
             clientX: 190,
             ctrlKey: true,
@@ -256,5 +257,111 @@ describe('SupportedOverTime', () => {
         await screen.findByTestId('line-chart');
 
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    describe('scrub', () => {
+        const season = Array.from({ length: 10 }, (_, day) =>
+            point(
+                new Date(Date.UTC(2026, 9, 1 + day)).toISOString().slice(0, 10),
+                3200 - day * 10,
+                { source: { distance_m: 10000, date: '2026-09-20' } },
+            ),
+        );
+        const plot = { chartArea: { left: 40, right: 340 } };
+
+        it('shows the day under the pointer in a tooltip, with its cursor on the line', async () => {
+            render(<SupportedOverTime history={history(season)} />);
+            await screen.findByTestId('line-chart');
+
+            act(() => lastOptions!.onHover!({}, [{ index: 3 }], plot));
+
+            expect(
+                screen.getByText('oct 4 · 52:50 · 10K, sep 20'),
+            ).toBeInTheDocument();
+            expect(lastOptions!.plugins!.supportedLabels!.cursorIndex).toBe(3);
+            expect(screen.getByRole('slider')).toHaveAttribute(
+                'aria-valuetext',
+                'oct 4: 52:50, resting on the 10K of sep 20',
+            );
+
+            act(() => lastOptions!.onHover!({}, [], plot));
+            expect(screen.queryByText(/oct 4 ·/)).not.toBeInTheDocument();
+        });
+
+        it('steps through the days with the arrow keys and closes with Escape', async () => {
+            render(<SupportedOverTime history={history(season)} />);
+            await screen.findByTestId('line-chart');
+            const chart = screen.getByRole('slider');
+            expect(chart).toHaveAttribute('aria-valuemax', '9');
+
+            fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+            expect(screen.getByText(/^oct 9 · 52:00/)).toBeInTheDocument();
+            expect(chart).toHaveAttribute('aria-valuenow', '8');
+
+            fireEvent.keyDown(chart, { key: 'ArrowRight' });
+            fireEvent.keyDown(chart, { key: 'ArrowRight' });
+            expect(screen.getByText(/^oct 10 · 51:50/)).toBeInTheDocument();
+
+            fireEvent.keyDown(chart, { key: 'Escape' });
+            expect(screen.queryByText(/^oct 10 ·/)).not.toBeInTheDocument();
+        });
+
+        it('keeps a keyboard pick when the chart replays the last pointer event after an update', async () => {
+            render(<SupportedOverTime history={history(season)} />);
+            await screen.findByTestId('line-chart');
+            const resting = {};
+            act(() => lastOptions!.onHover!(resting, [{ index: 3 }], plot));
+
+            fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+            act(() => lastOptions!.onHover!(resting, [{ index: 3 }], plot));
+
+            expect(screen.getByText(/^oct 3 · 53:00/)).toBeInTheDocument();
+        });
+
+        it('brings a day stepped to past the left edge of the zoom into view', async () => {
+            const long = Array.from({ length: 60 }, (_, day) =>
+                point(
+                    new Date(Date.UTC(2026, 7, 1 + day))
+                        .toISOString()
+                        .slice(0, 10),
+                    3200 - day,
+                ),
+            );
+            render(<SupportedOverTime history={history(long)} />);
+            await screen.findByTestId('line-chart');
+            fireEvent.click(screen.getByRole('button', { name: '1M' }));
+            act(() => lastOptions!.onHover!({}, [{ index: 0 }], plot));
+            expect(screen.getByText(/^aug 31 ·/)).toBeInTheDocument();
+
+            fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+
+            expect(screen.getByText(/^aug 30 ·/)).toBeInTheDocument();
+            expect(lastOptions!.plugins!.supportedLabels!.cursorIndex).toBe(0);
+        });
+
+        it('closes the tooltip on a click outside the chart', async () => {
+            render(<SupportedOverTime history={history(season)} />);
+            await screen.findByTestId('line-chart');
+            fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+
+            fireEvent.click(document.body);
+
+            expect(screen.queryByText(/^oct 9 ·/)).not.toBeInTheDocument();
+        });
+
+        it('drops the picked day while two fingers pinch', async () => {
+            render(<SupportedOverTime history={history(season)} />);
+            await screen.findByTestId('line-chart');
+            const chart = screen.getByRole('slider');
+            act(() => lastOptions!.onHover!({}, [{ index: 2 }], plot));
+            fireEvent.pointerDown(chart, { pointerId: 1, clientX: 100 });
+            fireEvent.pointerDown(chart, { pointerId: 2, clientX: 200 });
+
+            act(() => lastOptions!.onHover!({}, [{ index: 3 }], plot));
+
+            expect(screen.queryByText(/^oct \d+ ·/)).not.toBeInTheDocument();
+            fireEvent.pointerUp(window, { pointerId: 1 });
+            fireEvent.pointerUp(window, { pointerId: 2 });
+        });
     });
 });
