@@ -66,9 +66,9 @@ Manual flow:
   worktree, `remove` and `adopt` both use that lock's slot, and `adopt` writes the file again. A
   half-finished `git worktree remove` that was later repaired by hand leaves a worktree in that state.
 - `scripts/worktree info [path]` prints a checkout's slot and ports; never read them from `.env`.
-- `scripts/worktree sync-main`, in the main checkout on a clean `main`, fast-forwards it, deletes
-  local branches whose merged PR head is their tip (skipping any checked out in a worktree), runs
-  `prune`, then the same lockfile-stamped installs, migrations and asset build as setup.
+- `scripts/worktree sync-main`, in the main checkout on a clean `main`, fast-forwards it, runs
+  `prune`, deletes local branches whose merged PR head is their tip (skipping any checked out in a
+  worktree), then runs the same lockfile-stamped installs, migrations and asset build as setup.
 - Setup prints one line per step. Its full output goes to `storage/logs/worktree-setup.log` in the
   worktree, and the last lines are printed when a step fails.
 

@@ -1053,6 +1053,7 @@ sync_main_cmd() {
 
   step "fetch" git fetch --prune origin
   step "main fast-forwarded" git merge --ff-only origin/main
+  step "worktrees pruned" prune_cmd
   worktrees="$(git worktree list --porcelain)"
   while IFS= read -r branch; do
     grep -qxF "branch refs/heads/${branch}" <<<"$worktrees" && continue
@@ -1060,7 +1061,6 @@ sync_main_cmd() {
     [ -n "$merged_head" ] && [ "$merged_head" = "$(git rev-parse "refs/heads/${branch}")" ] || continue
     step "merged branch ${branch} deleted" git branch -D "$branch"
   done < <(git for-each-ref --format='%(refname:short)' refs/heads)
-  step "worktrees pruned" prune_cmd
 
   if [[ ",$(env_value .env COMPOSE_PROFILES)," != *,local-db,* ]]; then
     step "shared MySQL/Redis up" with_shared_services_lock "$common_dir" __shared_services_up "$common_dir"

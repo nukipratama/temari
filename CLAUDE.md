@@ -53,7 +53,7 @@
 
 Everything runs in Docker via **Sail** (no host PHP/Node): run every container tool, npm included, through `./vendor/bin/sail` rather than `docker compose exec`; only one agent at a time runs Sail in a given checkout. Run `./vendor/bin/sail composer gate` unpiped before pushing; the command ladder (narrowest test first) and how to read the gate are in the `temari` skill's [toolchain reference](.claude/skills/temari/references/toolchain.md). Prefer Edit for a targeted change; host perl/sed/python are fine for a multi-file mechanical rewrite, followed by `git diff --stat` to confirm only the expected files changed.
 
-To sync the main checkout (fast-forward `main`, delete local branches whose PR merged, prune worktrees, reinstall dependencies when a lockfile changed, run both migration sets, build assets), run `scripts/worktree sync-main` there; it refuses a dirty checkout or one not on `main`.
+To sync the main checkout (fast-forward `main`, prune worktrees, delete local branches whose PR merged, reinstall dependencies when a lockfile changed, run both migration sets, build assets), run `scripts/worktree sync-main` there; it refuses a dirty checkout or one not on `main`.
 
 Merging `main` into a branch must be committed as `chore(<scope>): merge main into <branch>`; the commit-msg hook rejects git's default merge message and has no merge exemption.
 
