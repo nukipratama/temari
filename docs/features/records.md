@@ -38,8 +38,9 @@ The `/badges` route still 404s. The Indonesian-named `/rekor` redirect that used
 `personal_records` keeps only the current best per category, so every run that lowers a record
 also writes a [PersonalRecordStep](../../app/Models/PersonalRecordStep.php) (`personal_record_steps`):
 a category's steps, oldest first, are how that record came down. [PersonalRecords](../../app/Services/Run/Metrics/PersonalRecords.php)
-writes them in `updateIfFaster` and rewrites them in `rebuildForUser`, which replays once more after it commits if a run committed meanwhile changes them. An older run that arrives late
-and beats the record drops the later-dated steps it outruns, so the steps keep falling. One that is
+writes them in `updateIfFaster` and rewrites them in `rebuildForUser`, which replays once more
+after it commits if a run committed meanwhile changes them. An older run that arrives late and
+beats the record drops the later-dated steps it outruns, so the steps keep falling. One that is
 slower than today's record but was a record on its own date gets no step until the next rebuild
 (a run deletion, a re-ingest, or the settle after a backfill).
 
