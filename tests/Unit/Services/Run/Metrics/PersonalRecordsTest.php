@@ -10,10 +10,17 @@ use App\Models\PersonalRecord;
 use App\Models\User;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\PersonalRecords;
+use App\Services\Run\Metrics\RunDistanceTimes;
 use Illuminate\Support\Carbon;
 use App\Services\Run\Metrics\VdotEstimator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Sleep;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\Events\QueryExecuted;
 
 uses(RefreshDatabase::class);
 
@@ -328,4 +335,110 @@ it('names the runs that set a record on their own day, judged against every earl
     expect($setters)->toBe([$first->id, $faster->id])
         ->and($setters)->not->toContain($easy->id)
         ->and(PersonalRecord::query()->count())->toBe(0);
+});
+
+/** @return array{Activity, ActivityDetail} */
+function wholeRunFixture(User $user, string $date, int $meters, int $secPerKm): array
+{
+    $activity = Activity::factory()->for($user)->create();
+    $detail = ActivityDetail::factory()->for($activity)->create([
+        'distance' => $meters,
+        'stream_summary' => ['per_km' => evenPerKm(intdiv($meters, 1000), $secPerKm)],
+        'start_date_local' => $date,
+    ]);
+
+    return [$activity, $detail];
+}
+
+/** @return array<int, float|null> */
+function wholeRunRecordTimes(): array
+{
+    return ActivityDetail::query()->whereNotNull('whole_run_record_sec')->orderBy('activity_id')->get()
+        ->mapWithKeys(static fn (ActivityDetail $detail): array => [$detail->activity_id => $detail->whole_run_record_sec])
+        ->all();
+}
+
+it('stores the time of each record that covers the whole run on its own date, and clears one a run no longer earns', function (): void {
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    [$long] = wholeRunFixture($user, '2026-02-01 07:00:00', 12_000, 300);
+    [$slower] = wholeRunFixture($user, '2026-03-01 07:00:00', 5_000, 310);
+    [$faster, $fasterDetail] = wholeRunFixture($user, '2026-04-01 07:00:00', 5_000, 290);
+    [, $staleDetail] = wholeRunFixture($user, '2026-05-01 07:00:00', 5_000, 400);
+    $staleDetail->forceFill(['whole_run_record_sec' => 2_000.0])->save();
+
+    personalRecords()->storeWholeRunRecords($user);
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $faster->id => 1_450.0])
+        ->and(array_keys(wholeRunRecordTimes()))->not->toContain($long->id, $slower->id)
+        ->and(PersonalRecord::query()->count())->toBe(0);
+
+    $fasterDetail->update(['stream_summary' => ['per_km' => evenPerKm(5, 320)]]);
+    personalRecords()->storeWholeRunRecords($user);
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
+});
+
+it('stores whole-run record times while rebuilding and while detecting a new run', function (): void {
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    personalRecords()->rebuildForUser($user);
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
+
+    [$next, $nextDetail] = wholeRunFixture($user, '2026-02-01 07:00:00', 10_000, 320);
+    personalRecords()->detectAndStore($next, $nextDetail);
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $next->id => 3_200.0]);
+});
+
+it('stores a record time to the last bit of its float, so the read matches the splits it came from', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->create();
+    $detail = ActivityDetail::factory()->for($activity)->create([
+        'distance' => 5_000,
+        'start_date_local' => '2026-01-01 07:00:00',
+        'stream_summary' => ['per_km' => array_map(static fn (int $km): array => [
+            'km' => $km, 'pace' => '5:30', 'elapsed_sec' => 330.123456789012, 'distance_m' => 1000,
+        ], range(1, 5))],
+    ]);
+
+    personalRecords()->storeWholeRunRecords($user);
+
+    expect(nonNull($detail->fresh())->whole_run_record_sec)->toBe(RunDistanceTimes::forDetail($detail)['5km']);
+});
+
+it('stores whole-run record times again once the enclosing transaction commits, holding the athlete\'s lock', function (): void {
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    [$later, $laterDetail] = wholeRunFixture($user, '2026-02-01 07:00:00', 5_000, 340);
+    $lockHeldOnWrite = [];
+    DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnWrite, $user): void {
+        if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'whole_run_record_sec')) {
+            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 1)->get(static fn (): bool => true);
+        }
+    });
+
+    DB::transaction(function () use ($user, $laterDetail): void {
+        personalRecords()->storeWholeRunRecords($user);
+        $laterDetail->update(['stream_summary' => ['per_km' => evenPerKm(5, 320)]]);
+    });
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $later->id => 1_600.0])
+        ->and($lockHeldOnWrite)->toBe([false, true]);
+});
+
+it('reports a lock wait that runs out and leaves the committed writes standing', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    Exceptions::fake();
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    $held = Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 60);
+    $held->get();
+
+    DB::transaction(fn () => personalRecords()->storeWholeRunRecords($user));
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
+    Exceptions::assertReported(LockTimeoutException::class);
+    $held->release();
 });

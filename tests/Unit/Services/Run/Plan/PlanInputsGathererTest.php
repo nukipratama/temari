@@ -28,6 +28,7 @@ use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\SegmentGenerator;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Services\Run\Plan\RaceAmbitionAssessor;
+use App\Services\Run\Metrics\PersonalRecords;
 use App\Services\Run\Metrics\VdotEstimator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -512,6 +513,7 @@ it('carries the trial aim, the season\'s fixed trials read as run or skipped, an
         'start_date_local' => '2026-08-28 06:00:00', 'distance' => 5_100.0, 'elapsed_time' => 1_480, 'moving_time' => 1_480,
         'stream_summary' => ['per_km' => array_map(static fn (int $km): array => ['km' => $km, 'pace' => '4:50', 'elapsed_sec' => 290, 'distance_m' => 1000], range(1, 5))],
     ]);
+    app(PersonalRecords::class)->storeWholeRunRecords($user);
     $estimate = nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()));
 
     $inputs = planInputsGatherer()->forUser($user, Carbon::today());

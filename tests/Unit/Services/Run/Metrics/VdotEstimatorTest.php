@@ -11,6 +11,7 @@ use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\Run\Metrics\FallOffExponent;
 use App\Services\Run\Metrics\PaceFormatter;
+use App\Services\Run\Metrics\PersonalRecords;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +44,7 @@ function recordRun(User $user, string $date, float $meters, int $seconds): Activ
         'moving_time' => $seconds, 'workout_type' => 0,
         'stream_summary' => ['per_km' => $splits, ...($leftover > 0 ? ['partial_split' => ['distance_m' => $leftover, 'pace' => PaceFormatter::format($pace)]] : [])],
     ]);
+    app(PersonalRecords::class)->storeWholeRunRecords($user);
 
     return $activity;
 }
@@ -59,6 +61,7 @@ function evenRun(User $user, string $date, float $meters, int $secPerKm, ?int $w
         'start_date_local' => $date.' 06:00:00', 'distance' => $meters, 'elapsed_time' => $seconds,
         'moving_time' => $seconds, 'workout_type' => $workoutType, 'stream_summary' => ['per_km' => $splits],
     ]);
+    app(PersonalRecords::class)->storeWholeRunRecords($user);
 
     return $activity;
 }
