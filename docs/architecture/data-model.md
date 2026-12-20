@@ -13,6 +13,7 @@ code_refs:
   - app/Models/RunCard.php
   - app/Models/StoryLine.php
   - app/Models/PersonalRecord.php
+  - app/Models/PersonalRecordStep.php
   - app/Models/RunnerProfile.php
   - app/Models/WeeklySnapshot.php
   - app/Models/StreakRestToken.php
@@ -103,6 +104,7 @@ The sections below give every remaining model's relations, by domain.
 - [RunCard](app/Models/RunCard.php) (`belongsTo` Activity): `badges` cast `array`, `rarity` cast to the `Rarity` enum.
 - [StoryLine](app/Models/StoryLine.php): the Temari mood/speech layer. `belongsTo` User **and** (nullable) Activity. `kind` discriminates `post_run` vs `daily_greeting`; `for_date` cast `date:Y-m-d` (the explicit format guards against the UTC-shift off-by-one, same as `week_ending`). Activity reaches its post-run line through `postRunStoryLine`; User has no inverse relation.
 - [PersonalRecord](app/Models/PersonalRecord.php): `belongsTo` User + (nullable) Activity. `category` → `PrCategory` enum, `value_sec` `float`.
+- [PersonalRecordStep](app/Models/PersonalRecordStep.php): same shape as `PersonalRecord`, one row per run that lowered a record on its date, so a category's rows oldest-first are its PR history. See [[records]].
 - [WeeklySnapshot](app/Models/WeeklySnapshot.php): training-load rollup (`belongsTo` User, `morphMany` Analysis). `week_ending` cast `date:Y-m-d`.
 - [RunnerProfile](app/Models/RunnerProfile.php): `hr_zones` cast `array`; a `saving` hook stamps `hr_zones_changed_at` on any zone change.
 - [StreakRestToken](app/Models/StreakRestToken.php) (`belongsTo` User): one earned forgiveness of a runless week against the weekly streak, unspent while `spent_for_week_ending` is null. See [[gamification]].

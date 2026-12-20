@@ -7,6 +7,8 @@ reviewed: 2026-08-31
 code_refs:
   - app/Http/Controllers/ProfileController.php
   - app/Models/PersonalRecord.php
+  - app/Models/PersonalRecordStep.php
+  - app/Services/Run/Metrics/PersonalRecords.php
   - app/Enums/PrCategory.php
   - resources/js/components/profile/ProgressionCard.tsx
   - resources/js/components/profile/JourneyChart.tsx
@@ -25,6 +27,21 @@ every other legacy redirect.
 ## System dependencies
 
 - **Gamification** — PRs are detected during ingest by [[gamification]]; nothing here writes them.
+
+## History
+
+`personal_records` keeps only the current best per category, so every run that lowers a record
+also writes a [PersonalRecordStep](../../app/Models/PersonalRecordStep.php) (`personal_record_steps`):
+a category's steps, oldest first, are how that record came down. [PersonalRecords](../../app/Services/Run/Metrics/PersonalRecords.php)
+writes them in `updateIfFaster` and rewrites them in `rebuildForUser`. An older run that arrives late
+and beats the record drops the later-dated steps it outruns, so the steps keep falling. One that is
+slower than today's record but was a record on its own date gets no step until the next rebuild
+(a run deletion, a re-ingest, or the settle after a backfill).
+
+Storing was chosen over re-walking every run on read (2026-12-20): the walk ran 120 ms at 243 runs
+and 466 ms at 1,053 runs locally, linear in runs. The prod athlete with the most runs had 196 runs,
+which took 58 ms on 2026-10-05. The `2026_12_20_100100_backfill_personal_record_steps` migration
+rebuilt every athlete's records once to write their past steps.
 
 ## Where they surface
 
