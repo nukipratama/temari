@@ -395,6 +395,7 @@ describe('rasterising', () => {
 
     beforeEach(() => {
         resetEmbeddedFonts();
+        resetMeasureContext();
         drawn = '';
         fontsResolved = false;
 
