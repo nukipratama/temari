@@ -69,4 +69,4 @@ in `branch.<name>.gh-merge-base`, then `origin/main`. A slice targeting an epic 
 
 **Dev commands:**
 - After changing a PHP enum exposed to TS: `./vendor/bin/sail artisan typescript:enums` (`--check` mirrors CI).
-- Local UI/demo data (deterministic, no LLM tokens, no Strava HTTP): `./vendor/bin/sail artisan demo:seed`. Idempotent, re-run any time to converge. It only upserts the current blueprint set, so purging rows from retired blueprints needs a full reset. Agents can't run `migrate:fresh` (settings deny it): ask the owner to run `./vendor/bin/sail artisan migrate:fresh` and then `demo:seed`.
+- Local UI/demo data (deterministic, no LLM tokens, no Strava HTTP): `./vendor/bin/sail artisan demo:seed`. Idempotent, re-run any time to converge. It only upserts the current blueprint set, so purging rows from retired blueprints needs a full reset. Agents can't run `migrate:fresh` (the owner's global Claude Code settings deny it): ask the owner to run `./vendor/bin/sail artisan migrate:fresh` and then `demo:seed`.
