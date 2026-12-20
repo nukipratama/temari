@@ -1,10 +1,15 @@
 ---
 title: Personal records
-description: Where every distance PR and best-effort-by-time PR lives now that the Personal Bests panel is cut — the personal_records table and Profile's progression charts.
+description: The /records screen for every distance and best-pace PR and how each came down, the personal_record_steps history behind it, and the Profile card that opens it.
 tags: [feature, records]
 status: living
-reviewed: 2026-08-31
+reviewed: 2026-12-20
 code_refs:
+  - app/Http/Controllers/RecordsController.php
+  - resources/js/pages/Records/Index.tsx
+  - resources/js/pages/Records/Show.tsx
+  - resources/js/components/records/RecordStaircase.tsx
+  - resources/js/lib/records.ts
   - app/Http/Controllers/ProfileController.php
   - app/Models/PersonalRecord.php
   - app/Models/PersonalRecordStep.php
@@ -16,13 +21,14 @@ code_refs:
 
 # Personal records
 
-PRs are detected during ingest and stored in `personal_records`. They have had three homes: a
+PRs are detected during ingest and stored in `personal_records`. They have had four homes: a
 standalone `/records` scoreboard (retired), a **Personal Bests** panel on `/trends` (**cut**, because the prototype's Trends screen draws four blocks and a personal-bests table
-is not one of them), and their surviving home, **[[profile]]'s progression charts**.
+is not one of them), **[[profile]]'s progression charts**, and, since 2026-12-20, a `/records`
+screen again. The owner brought it back knowingly (#2779): eleven records were stored and only
+four were drawn, as weekly bests rather than the PRs themselves.
 
-The old `/records` / `/badges` routes 404, no redirect, since neither had external consumers. The
-Indonesian-named `/rekor` redirect that used to point at `/trends` was deleted along with
-every other legacy redirect.
+The `/badges` route still 404s. The Indonesian-named `/rekor` redirect that used to point at
+`/trends` was deleted along with every other legacy redirect.
 
 ## System dependencies
 
@@ -43,25 +49,42 @@ and 466 ms at 1,053 runs locally, linear in runs. The prod athlete with the most
 which took 58 ms on 2026-10-05. The `2026_12_20_100100_backfill_personal_record_steps` migration
 rebuilt every athlete's records once to write their past steps.
 
-## Where they surface
+## Screens
 
-[ProfileController](../../app/Http/Controllers/ProfileController.php) builds
-`progressionByCategory` from `PersonalRecord` rows across 5K / 10K / Half / Marathon and renders it
-through [ProgressionCard](../../resources/js/components/profile/ProgressionCard.tsx)'s
-[JourneyChart](../../resources/js/components/profile/JourneyChart.tsx) — a
-per-distance journey line rather than a scoreboard. The prototype draws exactly that
-(`ProfileScreen.tsx`'s `ProgressionCard`), which is why this is the reading that survived the cut.
+Both are pushed screens with a back chevron (`BACK_TARGETS` in [nav](../../resources/js/lib/nav.ts)),
+served by [RecordsController](../../app/Http/Controllers/RecordsController.php) and routed on the
+`PrCategory` enum, so an unknown category 404s.
+
+- **`/records`** ([Records/Index](../../resources/js/pages/Records/Index.tsx)): two flat lists,
+  "Distances" (1 km to marathon) and "Best pace held" (5 to 60 min), each row the best and the
+  date it was set, opening its detail. A record not set yet is a muted "not yet" row that says
+  what sets it ("run 42.2 km"), with nothing to open. Labels and those hints live in
+  [lib/records](../../resources/js/lib/records.ts).
+- **`/records/{category}`** ([Records/Show](../../resources/js/pages/Records/Show.tsx)): the number
+  first (the record, the date, its gain over the record before), then
+  [RecordStaircase](../../resources/js/components/records/RecordStaircase.tsx), then every record
+  run newest first, each opening its run. A pace window reads the same in pace per km.
+
+The staircase spans all time, from the first record to today. It steps down at every record,
+because a faster time sits lower. Faint dots behind it are the best of each of the last 26 weeks,
+and the active race's goal time is a dashed line on the matching distance only. Every marker and
+dot is a link to its run, with a 44px hit area and a "record 58:00, 16 dec 2026" or "week of
+7 dec 2026, best 1:02:30" name. The weekly bests are a deferred prop (`form`) computed on read
+from `PersonalRecords::categoryValues`, the same per-run values the steps come from, so a dot never
+sits below the record it trails. Reading only the last 26 weeks keeps that walk bounded
+whatever the athlete's history.
+
+[ProfileController](../../app/Http/Controllers/ProfileController.php) still builds
+`progressionByCategory` across 5K / 10K / Half / Marathon for
+[ProgressionCard](../../resources/js/components/profile/ProgressionCard.tsx)'s
+[JourneyChart](../../resources/js/components/profile/JourneyChart.tsx), a weekly-best journey line.
 
 PR categories cover **1K / 5K / 10K / 15K / Half / Full Marathon** (distance) plus five
-best-effort time windows (pace), declared in [PrCategory](../../app/Enums/PrCategory.php). The
-profile charts only plot the four distances above; the pace windows are stored and currently drawn
-nowhere.
+best-effort time windows (pace), declared in [PrCategory](../../app/Enums/PrCategory.php).
 
 ## Notes
 
-- **Real capability loss across both retirements, not just a redesign.** The `/records`
-  scoreboard computed a featured PR's splits, weather, location, a "you're N seconds off sub-X"
-  milestone delta and an AI-narrated PR line; the Trends panel that replaced it kept only
-  category/value/date; the cut removed that too. Re-adding any of it is new scope.
-- `TrendsController` no longer ships `distanceRecords` / `paceRecords`; whether the
-  now-unread pace-window categories stay is not yet decided.
+- **The retired scoreboard's extras stay out.** It computed a featured PR's splits, weather,
+  location, a "you're N seconds off sub-X" milestone delta and an AI-narrated PR line. The new
+  screen brings back none of them, nor a link from a run's "New PR" moment to its record.
+- `TrendsController` no longer ships `distanceRecords` / `paceRecords`.

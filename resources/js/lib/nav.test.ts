@@ -105,6 +105,14 @@ describe('nav', () => {
                 href: '/profile',
                 label: 'Profile',
             });
+            expect(backTargetFor('Records/Index')).toEqual({
+                href: '/profile',
+                label: 'Profile',
+            });
+            expect(backTargetFor('Records/Show')).toEqual({
+                href: '/records',
+                label: 'Records',
+            });
         });
 
         it('uses an in-app origin for run details when one is available', () => {

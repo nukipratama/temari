@@ -123,6 +123,7 @@ it('refuses every authenticated route that is handed another user\'s resource id
         'type' => 'post_run_speech',
         'month' => '2026-05',
         'date' => '2026-05-04',
+        'category' => '5km',
     ];
 
     $unmapped = [];

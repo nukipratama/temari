@@ -25,12 +25,16 @@ const SCREEN_PATHS: Readonly<Record<string, string>> = {
     '/inbox': 'Inbox',
     '/profile': 'Profile',
     '/settings': 'Settings/Index',
+    '/records': 'Records/Index',
 };
 
 /** The page component a pathname renders, for the tab and pushed screens only. */
 export function screenForPath(pathname: string): string | null {
     if (/^\/activities\/\d+$/.test(pathname)) {
         return 'Runs/Show';
+    }
+    if (/^\/records\/[a-z0-9_]+$/.test(pathname)) {
+        return 'Records/Show';
     }
 
     return SCREEN_PATHS[pathname] ?? null;

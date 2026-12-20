@@ -138,7 +138,7 @@ class PersonalRecords
             }
 
             $records = [];
-            foreach ($this->categoryValues($detail) as $category => $value) {
+            foreach (static::categoryValues($detail) as $category => $value) {
                 if (isset($best[$category]) && $value >= $best[$category]) {
                     continue;
                 }
@@ -191,7 +191,7 @@ class PersonalRecords
         $setAt = $detail->start_date_local ?? Carbon::now();
         $broken = [];
 
-        foreach ($this->categoryValues($detail) as $category => $value) {
+        foreach (static::categoryValues($detail) as $category => $value) {
             if ($this->updateIfFaster($activity, PrCategory::from($category), $value, $setAt)) {
                 $broken[] = $category;
             }
@@ -205,7 +205,7 @@ class PersonalRecords
      *
      * @return array<string, float>
      */
-    private function categoryValues(ActivityDetail $detail): array
+    public static function categoryValues(ActivityDetail $detail): array
     {
         $summary = StreamSummary::fromArray($detail->streamSummary());
         $values = RunDistanceTimes::forDetail($detail);

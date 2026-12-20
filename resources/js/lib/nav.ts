@@ -65,6 +65,8 @@ export const BACK_TARGETS: Readonly<Record<string, BackTarget>> = {
     Inbox: TODAY,
     Profile: TODAY,
     'Settings/Index': { href: '/profile', label: 'Profile' },
+    'Records/Index': { href: '/profile', label: 'Profile' },
+    'Records/Show': { href: '/records', label: 'Records' },
 };
 
 export type NavDirection = 'push' | 'pop';
