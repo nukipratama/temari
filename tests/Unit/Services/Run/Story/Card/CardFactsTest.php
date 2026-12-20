@@ -184,8 +184,9 @@ function splitsSummary(array $kmSeconds, ?array $partial = null): array
     return ['per_km' => $perKm, 'partial_split' => $partial];
 }
 
-it('ships every km of the stream summary as a split, the partial last km its own short one', function (): void {
+it('ships every km of a race as a split, the partial last km its own short one', function (): void {
     $facts = factsFor([
+        'workout_type' => 1,
         'distance' => 6_400.0,
         'stream_summary' => splitsSummary([362, 365, 367, 371, 374, 378], ['distance_m' => 400, 'pace' => '6:20']),
     ]);
@@ -207,8 +208,9 @@ it('ships every km of the stream summary as a split, the partial last km its own
         ->and($facts->toArray())->toHaveKey('splits_unavailable', null);
 });
 
-it('ships every km of a run over ten km whole, for the chart to draw before the print merges them', function (): void {
+it('ships every km of a race over ten km whole, for the chart to draw before the print merges them', function (): void {
     $facts = factsFor([
+        'workout_type' => 1,
         'distance' => 21_100.0,
         'stream_summary' => splitsSummary(array_fill(0, 21, 330), ['distance_m' => 100, 'pace' => '4:58']),
     ]);
@@ -220,8 +222,9 @@ it('ships every km of a run over ten km whole, for the chart to draw before the 
         ->and(array_last($segments))->toBe(['kind' => 'partial', 'metres' => 100, 'seconds' => 30]);
 });
 
-it('ships no partial split when the run ended on a whole km', function (): void {
+it('ships no partial split when the race ended on a whole km', function (): void {
     $segments = factsFor([
+        'workout_type' => 1,
         'distance' => 5_000.0,
         'stream_summary' => splitsSummary([360, 360, 360, 360, 360]),
     ])->splits['segments'] ?? [];
@@ -231,6 +234,7 @@ it('ships no partial split when the run ended on a whole km', function (): void 
 
 it('turns splits off under 3 km', function (): void {
     $facts = factsFor([
+        'workout_type' => 1,
         'distance' => 2_900.0,
         'stream_summary' => splitsSummary([360, 360], ['distance_m' => 900, 'pace' => '6:00']),
     ]);
@@ -241,11 +245,22 @@ it('turns splits off under 3 km', function (): void {
 });
 
 it('turns splits off when the run has no km splits', function (): void {
-    $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => null]);
+    $facts = factsFor(['workout_type' => 1, 'distance' => 8_000.0, 'stream_summary' => null]);
 
     expect($facts->splits)->toBeNull()
         ->and($facts->splitsUnavailable)->toBe('no km splits');
 });
+
+it('ships no splits for a run that is neither a session nor a race, and no reason to grey them out', function (array $detail): void {
+    $facts = factsFor($detail);
+
+    expect($facts->splits)->toBeNull()
+        ->and($facts->splitsUnavailable)->toBeNull();
+})->with([
+    'an even easy run' => [['distance' => 8_000.0, 'stream_summary' => splitsSummary(array_fill(0, 8, 410))]],
+    'a short one' => [['distance' => 2_900.0, 'stream_summary' => splitsSummary([360, 360], ['distance_m' => 900, 'pace' => '6:00'])]],
+    'one with no km splits' => [['distance' => 8_000.0, 'stream_summary' => null]],
+]);
 
 /**
  * @param  list<array{0: int, 1: int}>  $laps  [distance_m, elapsed_sec]
@@ -332,7 +347,7 @@ it('ignores stream blocks the judge found in another run of the day', function (
 
     $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => splitsSummary(array_fill(0, 8, 360))], userId: $user->id);
 
-    expect($facts->splits['mode'] ?? null)->toBe('splits');
+    expect($facts->splits)->toBeNull();
 });
 
 it('names the run the judge measured after the plan when it is not the day\'s longest', function (): void {
@@ -364,7 +379,7 @@ it('leaves the day\'s longest run unnamed when the judge measured another run', 
     $facts = factsFor(['distance' => 9_000.0, 'stream_summary' => splitsSummary(array_fill(0, 9, 360))], userId: $user->id);
 
     expect($facts->workout)->toBeNull()
-        ->and($facts->splits['mode'] ?? null)->toBe('splits');
+        ->and($facts->splits)->toBeNull();
 });
 
 it('reads reps off the laps before any stream blocks the judge stored', function (): void {
@@ -404,8 +419,8 @@ it('reads stream blocks by the same rule, a run of round-minute blocks over odd 
     expect($facts->splits['by'] ?? null)->toBe('time');
 });
 
-it('ships no basis for a run charted by its km', function (): void {
-    $facts = factsFor(['distance' => 9_000.0, 'stream_summary' => splitsSummary(array_fill(0, 9, 330))]);
+it('ships no basis for a race charted by its km', function (): void {
+    $facts = factsFor(['workout_type' => 1, 'distance' => 9_000.0, 'stream_summary' => splitsSummary(array_fill(0, 9, 330))]);
 
     expect($facts->splits)->not->toHaveKey('by');
 });
@@ -433,12 +448,43 @@ it('names a tempo by the blocks the judge measured, split evenly', function (arr
     'never measured' => [['block_minutes' => 20, 'window' => '20min'], null],
 ]);
 
-it('names an interval day intervals even when its laps show no reps', function (): void {
+it('names a run on an interval day intervals when the judge says the session was done, even with no reps in its laps', function (string $verdict): void {
     $user = User::factory()->create();
-    PlannedSession::factory()->for($user)->create(['date' => '2026-09-13', 'session_type' => 'interval']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-13', 'session_type' => 'interval', 'intent_verdict' => $verdict]);
 
     expect(factsFor(userId: $user->id)->workout)->toBe(['type' => 'intervals', 'blocks' => null]);
+})->with(['hit', 'too_hard']);
+
+it('names a missed session after its plan when the judge still found its blocks in this run, so the label and the chart agree', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-09-13',
+        'session_type' => 'tempo',
+        'intent_verdict' => 'missed',
+        'intent_evidence' => ['block_minutes' => 10, 'blocks_prescribed' => 1, 'block_pace_sec' => 290, 'stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 1],
+    ]);
+
+    $facts = factsFor(['distance' => 8_000.0, 'elapsed_time' => 2_880, 'stream_summary' => splitsSummary(array_fill(0, 8, 360))], userId: $user->id);
+
+    expect($facts->splits['mode'] ?? null)->toBe('reps')
+        ->and($facts->workout)->toBe(['type' => 'tempo', 'blocks' => ['count' => 1, 'minutes' => 10]]);
 });
+
+it('names no workout on a quality day the judge did not find done', function (string $type, ?string $verdict): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-13', 'session_type' => $type, 'intent_verdict' => $verdict, 'intent_evidence' => ['block_minutes' => 20, 'block_pace_sec' => 290]]);
+
+    $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => splitsSummary(array_fill(0, 8, 410))], userId: $user->id);
+
+    expect($facts->workout)->toBeNull()
+        ->and($facts->kind)->toBe('EASY RUN');
+})->with([
+    'interval, missed' => ['interval', 'missed'],
+    'interval, unknown' => ['interval', 'unknown'],
+    'interval, not judged yet' => ['interval', null],
+    'tempo, missed' => ['tempo', 'missed'],
+    'tempo, not judged yet' => ['tempo', null],
+]);
 
 it('reads the day as the session it settled into, so an eased workout names none', function (): void {
     $user = User::factory()->create();

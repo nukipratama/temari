@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Story\Card;
 
 use App\Enums\Badge;
+use App\Enums\IntentVerdict;
 use App\Enums\Rarity;
 use App\Enums\SessionType;
 use App\Models\ActivityDetail;
@@ -85,10 +86,12 @@ final readonly class CardFacts
         $isRace = $detail?->workout_type === 1;
         $form = self::resolveForm($isRace, $card->pr_set, $distance, $polyline);
         $secPerKm = PaceCalculator::secPerKm($distance, $elapsed);
-        $splitsUnavailable = self::splitsUnavailable($detail, $distance);
         $userId = $card->activity->user_id;
         $session = self::daySession($detail, $userId);
         $lapReps = self::lapReps($detail);
+        $reps = $lapReps ?? self::streamBlocks($detail, $session);
+        $charted = $reps !== null || $isRace;
+        $splitsUnavailable = $charted ? self::splitsUnavailable($detail, $distance) : null;
 
         return new self(
             form: $form,
@@ -117,9 +120,9 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             paceProfile: self::paceProfile($detail),
             flavor: self::flavorLine($flavor),
-            splits: $splitsUnavailable === null ? self::splits($detail, $lapReps, $session) : null,
+            splits: $charted && $splitsUnavailable === null ? self::splits($detail, $reps) : null,
             splitsUnavailable: $splitsUnavailable,
-            workout: self::workout($detail, $userId, $session, $lapReps !== null),
+            workout: self::workout($detail, $userId, $session, $lapReps !== null, $reps !== null),
         );
     }
 
@@ -295,19 +298,16 @@ final readonly class CardFacts
     }
 
     /**
-     * The reps the laps show by the run page's own interval check, else the
-     * blocks the day's judge found in this run's stream, else every km.
+     * The session's reps, or a race's every km.
      *
-     * @param  list<array{kind: string, metres: int, seconds: int}>|null  $lapReps
+     * @param  list<array{kind: string, metres: int, seconds: int}>|null  $reps
      * @return array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}
      */
-    private static function splits(?ActivityDetail $detail, ?array $lapReps, ?PlannedSession $session): array
+    private static function splits(?ActivityDetail $detail, ?array $reps): array
     {
-        $segments = $lapReps ?? self::streamBlocks($detail, $session);
-
-        return $segments === null
+        return $reps === null
             ? ['mode' => 'splits', 'segments' => self::kmSplits($detail)]
-            : ['mode' => 'reps', 'by' => self::repsBy($segments), 'segments' => $segments];
+            : ['mode' => 'reps', 'by' => self::repsBy($reps), 'segments' => $reps];
     }
 
     /**
@@ -394,14 +394,16 @@ final readonly class CardFacts
     }
 
     /**
-     * Intervals when the laps show reps or the day's judged run met an interval plan; tempo when it
-     * met a tempo plan, with the blocks the day's judge measured on it.
+     * Intervals when the laps show reps or the day's judged run did an interval plan; tempo when it
+     * did a tempo plan, with the blocks the day's judge measured on it. A plan names the run only
+     * when the judge found it done or this run shows reps.
      *
      * @return array{type: string, blocks: array{count: int, minutes: int}|null}|null
      */
-    private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps): ?array
+    private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps, bool $repsShown): ?array
     {
-        $planned = $session instanceof PlannedSession && self::isJudgedRun($detail, $userId, $session)
+        $done = $repsShown || in_array($session?->intent_verdict, [IntentVerdict::Hit, IntentVerdict::TooHard], true);
+        $planned = $session instanceof PlannedSession && $done && self::isJudgedRun($detail, $userId, $session)
             ? EffectiveSession::settledTypeOf($session)
             : null;
         if ($planned === SessionType::Tempo) {
