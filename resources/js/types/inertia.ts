@@ -833,6 +833,8 @@ export interface WeekPlan {
     /** The week's total before a recorded ease took km off it, null when none did. */
     planned_km_eased_from: number | null;
     credited_this_week: number;
+    /** Rest days this week that have a logged run. */
+    extra_this_week: number;
     /** Null before the week's cap is locked. */
     hard_budget: HardBudget | null;
     hard_bookings: HardBooking[];

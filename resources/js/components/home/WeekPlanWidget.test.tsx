@@ -92,6 +92,7 @@ function weekOf(
         planned_km_this_week: 32,
         planned_km_eased_from: null,
         credited_this_week: 2,
+        extra_this_week: 0,
         hard_budget: null,
         hard_bookings: [],
         days,
@@ -148,6 +149,25 @@ describe('WeekPlanWidget', () => {
         expect(screen.getByText('sessions')).toBeInTheDocument();
         expect(screen.getByText('trimp')).toBeInTheDocument();
         expect(screen.getByText('build')).toBeInTheDocument();
+    });
+
+    it('notes rest-day runs beside the sessions figure only in a week that has them', async () => {
+        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
+        const { rerender } = render(
+            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
+        );
+        await waitFor(() => {
+            expect(screen.getByText('2/5')).toBeInTheDocument();
+        });
+        expect(screen.queryByText(/extra$/)).not.toBeInTheDocument();
+
+        rerender(
+            <WeekPlanWidget
+                weekPlan={weekOf(days, { extra_this_week: 1 })}
+                snapshot={snapshot}
+            />,
+        );
+        expect(screen.getByText('+1 extra')).toBeInTheDocument();
     });
 
     it('totals an eased week at the eased km and names the original beside it', async () => {
