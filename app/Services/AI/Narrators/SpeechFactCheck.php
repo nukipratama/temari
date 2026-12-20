@@ -81,14 +81,15 @@ final class SpeechFactCheck
     /**
      * Every figure the tools returned, plus each decimal rounded to the
      * precision a sentence quotes it at and each h:mm:ss clock read as h:mm,
-     * on a 12-hour clock too.
+     * on a 12-hour clock too. Each value is read on its own, so a JSON list
+     * such as [120,120,120] never reads as one comma-grouped number.
      *
      * @param  array<string, mixed>  $facts
      * @return list<string>
      */
     private static function sourced(array $facts): array
     {
-        $figures = QuotedFigures::in((string) json_encode($facts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+        $figures = self::figuresIn(json_decode((string) json_encode($facts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR), true));
 
         foreach ($figures as $figure) {
             $parts = explode(':', $figure);
@@ -104,6 +105,17 @@ final class SpeechFactCheck
         }
 
         return array_values(array_unique($figures));
+    }
+
+    /** @return list<string> */
+    private static function figuresIn(mixed $value): array
+    {
+        return match (true) {
+            is_array($value) => array_merge([], ...array_map(self::figuresIn(...), array_values($value))),
+            is_string($value) => QuotedFigures::in($value),
+            is_int($value), is_float($value) => QuotedFigures::in((string) json_encode($value)),
+            default => [],
+        };
     }
 
     /**

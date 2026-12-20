@@ -61,6 +61,15 @@ it('keeps the sourced figures when one tool value cannot be encoded', function (
     'not a number' => [NAN],
 ]);
 
+it('reads a list of three-digit recoveries as separate figures, not one comma-grouped number', function (): void {
+    $facts = [...speechFacts(), 'get_laps' => [
+        'rep_paces' => array_fill(0, 10, '4:30'),
+        'recovery_sec' => array_fill(0, 10, 120),
+    ]];
+
+    expect(SpeechFactCheck::complaint('10 reps at 4:30, 7.3 km all told.', $facts, null))->toBeNull();
+});
+
 it('leaves figures other than paces, distances and shares to the prompt', function (): void {
     expect(SpeechFactCheck::complaint('25°C, 12 straight weeks, 3 runs this week.', speechFacts(), null))->toBeNull();
 });
