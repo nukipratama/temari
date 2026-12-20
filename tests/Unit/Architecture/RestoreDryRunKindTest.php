@@ -313,7 +313,8 @@ it('writes only allowlisted keys to a private env file, read from the throwaway 
         'RESTORE_SERVICE' => 'mysql_restore',
         'DB_DATABASE' => 'temari',
         'DB_USERNAME' => 'temari_app',
-        'DB_PASSWORD' => 'p$ss #w"rd',
+        'DB_PASSWORD' => 'runtime-only',
+        'DB_MIGRATE_PASSWORD' => 'p$ss #w"rd',
         'APP_KEY' => 'base64:prod-key',
         'REDIS_PASSWORD' => 'redis-secret',
         'STRAVA_CLIENT_SECRET' => 'strava-secret',
@@ -345,7 +346,7 @@ it('writes only allowlisted keys to a private env file, read from the throwaway 
         ])
         ->and($lines)->toContain("DB_HOST='mysql_restore'")
         ->toContain("DB_DATABASE='temari'")
-        ->toContain("DB_USERNAME='temari_app'")
+        ->toContain("DB_USERNAME='temari_migrate'")
         ->toContain("DB_PASSWORD='p\$ss #w\"rd'")
         ->toContain("DB_ANALYTICS_DATABASE='temari_analytics'")
         ->toContain("QUEUE_CONNECTION='null'")
@@ -356,6 +357,7 @@ it('writes only allowlisted keys to a private env file, read from the throwaway 
         ->toContain("PULSE_ENABLED='false'")
         ->and($content)->toMatch("~^APP_KEY='base64:[A-Za-z0-9+/]{43}='$~m")
         ->and($content)->not->toContain('prod-key')
+        ->and($content)->not->toContain('runtime-only')
         ->and($content)->not->toContain('secret')
         ->and($mode)->toBe(0600)
         ->and($written['custom'][0])->toContain("DB_ANALYTICS_DATABASE='analytics_db'");
@@ -373,8 +375,7 @@ it('refuses a value the single-quoted env file cannot carry, without printing it
             'RESTORE_COMPOSE_FILE' => 'deploy/restore-dry-run-compose.yml',
             'RESTORE_SERVICE' => 'mysql_restore',
             'DB_DATABASE' => 'temari',
-            'DB_USERNAME' => 'temari_app',
-            'DB_PASSWORD' => $password,
+            'DB_MIGRATE_PASSWORD' => $password,
             'REHEARSAL_ENV_FILE' => $file,
         ]);
         File::deleteDirectory($bin);

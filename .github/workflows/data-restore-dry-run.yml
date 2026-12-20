@@ -291,6 +291,11 @@ jobs:
         timeout-minutes: 15
         run: docker pull "$REHEARSAL_IMAGE"
 
+      - name: Ensure the migrate user on the restore
+        if: inputs.ref != ''
+        timeout-minutes: 2
+        run: docker compose -p "$RESTORE_PROJECT" -f "$RESTORE_COMPOSE_FILE" exec -T "$RESTORE_SERVICE" sh -s < scripts/deploy/ensure-migrate-user.sh
+
       - name: Write the rehearsal env file
         if: inputs.ref != ''
         timeout-minutes: 2
@@ -304,8 +309,8 @@ jobs:
           }
 
           db_database=$(restore_env DB_DATABASE)
-          db_username=$(restore_env DB_USERNAME)
-          db_password=$(restore_env DB_PASSWORD)
+          db_username=temari_migrate
+          db_password=$(restore_env DB_MIGRATE_PASSWORD)
           db_analytics_database=$(restore_env DB_ANALYTICS_DATABASE || true)
           app_key="base64:$(head -c 32 /dev/urandom | base64)"
 

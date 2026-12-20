@@ -36,8 +36,8 @@ fi
 
 # analytics-*.sql.gz was dumped with --databases (carries its own CREATE DATABASE
 # + USE), so it self-targets the schema its USE line names; the main dump restores
-# into $DB_DATABASE from the container env. MYSQL_PWD keeps the password out of
-# the process table.
+# into $DB_DATABASE from the container env. It runs as root because the app user
+# holds DML only; MYSQL_PWD keeps the password out of the process table.
 used_schema=$(gunzip -c "$backup" | awk -F'`' '/^USE `[^`]+`;$/ && !found { print $2; found = 1 }')
 case "${backup##*/}" in
   analytics-*)
@@ -71,7 +71,7 @@ fi
 # dump, so a table the backup does not contain cannot survive the restore.
 # shellcheck disable=SC2016 # The SQL variables must expand inside the container shell.
 drops=$($COMPOSE exec -T -e RESTORE_SCHEMA="$schema" "$MYSQL_SERVICE" sh -c \
-  'export MYSQL_PWD="$DB_PASSWORD"; mysql -h 127.0.0.1 -N -u"$DB_USERNAME" -e "SET @q = CHAR(96 USING utf8mb4); SELECT CONCAT(\"DROP TABLE \", @q, table_schema, @q, \".\", @q, table_name, @q, \";\") FROM information_schema.tables WHERE table_schema = \"$RESTORE_SCHEMA\" AND table_type = \"BASE TABLE\""' </dev/null)
+  'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; mysql -h 127.0.0.1 -N -uroot -e "SET @q = CHAR(96 USING utf8mb4); SELECT CONCAT(\"DROP TABLE \", @q, table_schema, @q, \".\", @q, table_name, @q, \";\") FROM information_schema.tables WHERE table_schema = \"$RESTORE_SCHEMA\" AND table_type = \"BASE TABLE\""' </dev/null)
 
 case "${backup##*/}" in
   analytics-*) target='' ;;
@@ -86,6 +86,6 @@ esac
   fi
   gunzip -c "$backup" | sed -e '/^SET @@SESSION.SQL_LOG_BIN/d' -e '/^SET @MYSQLDUMP_TEMP_LOG_BIN/d'
 } | $COMPOSE exec -T -e RESTORE_TARGET="$target" "$MYSQL_SERVICE" sh -c \
-  'export MYSQL_PWD="$DB_PASSWORD"; mysql -h 127.0.0.1 -u"$DB_USERNAME" ${RESTORE_TARGET:+"$RESTORE_TARGET"}'
+  'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; mysql -h 127.0.0.1 -uroot ${RESTORE_TARGET:+"$RESTORE_TARGET"}'
 
 echo "Restore complete from $backup into schema '$schema'."

@@ -24,6 +24,7 @@ jobs:
       FIXTURE_DB: temari_ci_restore
       FIXTURE_ANALYTICS_DB: temari_ci_restore_analytics
       DB_BACKUP_PASSWORD: backup-password
+      DB_MIGRATE_PASSWORD: migrate-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -44,6 +45,12 @@ jobs:
           docker compose -f "$FIXTURE_COMPOSE" exec -T -e DB_BACKUP_PASSWORD mysql sh -s < scripts/deploy/ensure-backup-user.sh
           docker compose -f "$FIXTURE_COMPOSE" exec -T -e DB_BACKUP_PASSWORD mysql sh -s < scripts/deploy/ensure-backup-user.sh
 
+      - name: Create the migrate user, twice to prove it is idempotent
+        timeout-minutes: 2
+        run: |
+          docker compose -f "$FIXTURE_COMPOSE" exec -T -e DB_MIGRATE_PASSWORD mysql sh -s < scripts/deploy/ensure-migrate-user.sh
+          docker compose -f "$FIXTURE_COMPOSE" exec -T -e DB_MIGRATE_PASSWORD mysql sh -s < scripts/deploy/ensure-migrate-user.sh
+
       - name: Migrate a fresh schema and seed a sentinel row
         timeout-minutes: 5
         env:
@@ -52,8 +59,8 @@ jobs:
           DB_HOST: 127.0.0.1
           DB_DATABASE: ${{ env.FIXTURE_DB }}
           DB_ANALYTICS_DATABASE: ${{ env.FIXTURE_ANALYTICS_DB }}
-          DB_USERNAME: sail
-          DB_PASSWORD: password
+          DB_USERNAME: temari_migrate
+          DB_PASSWORD: ${{ env.DB_MIGRATE_PASSWORD }}
           CACHE_STORE: array
           SESSION_DRIVER: array
         run: |
