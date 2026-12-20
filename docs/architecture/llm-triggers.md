@@ -464,17 +464,17 @@ over through `AgentToolbox::readings()`.
 | `PlanAdherenceTool` · `get_plan_adherence` | `from`, `through`, `prescribed`, `done`, `partial`, `missed`, `overreached`, `excused`, `ran_anyway`, `mean_compliance` | `PlannedSession` rows up to the as-of date, counted by `PlannedSessionStatus`; a null `from` means the athlete's whole history |
 | `RaceOutlookTool` · `get_race_outlook` | `distance_km`, `race_date`, `days_to_race`, `weeks_to_race`, `target_time`, `supported_time`, `ambition` (on_track, ambitious, unsupported, low_evidence or unknown), `gap` (`{pct, relation}`: target_faster, target_slower or level; no bare sign), `evidence_confidence`, `support_trend` (`{since, from, to, relation}`: faster, slower or flat), `dedicated_preparation` | `RacePresenter::present()` (the ambition `/race` and `/trends` show) and `SupportedTimeHistory::for()` (the points `SupportedOverTime` draws) |
 
-**Which narrator carries which toolbox:**
+**Which narrator carries which toolbox,** and which reads it hands over in its context instead:
 
-| narrator | tools |
-|---|---|
-| `RunQuestionNarrator` | `RunSummaryTool`, `GetThreadTool`, `TrainingLoadTool`, `RecentBaselineTool`, `TrainingPacesTool`, `PlanContextTool` always; `KmSplitsTool`, `LapsTool`, `HrZonesTool`, `TerrainTool`, `WeatherTool`, `EffortContextTool` only once the run is `Detailed` |
-| `PostRunSpeechNarrator` | `RunSummaryTool`, `KmSplitsTool`, `LapsTool`, `HrZonesTool`, `TerrainTool`, `WeatherTool`, `EffortContextTool`, `TrainingLoadTool`, `RecentBaselineTool`, `TrainingPacesTool`, `PlanContextTool`, `PerceivedEffortTool`, `PersonalRecordsTool`, `WeekStateTool` |
-| `BriefingMascotVoiceNarrator` | `WeekStateTool`, `RecentRunsTool`, `TrainingLoadTool`, `RecentBaselineTool`, `PlanContextTool` |
-| `ProfileVoiceNarrator` | `LifetimeStatsTool`, `PersonaMixTool`, `TrainingPacesTool`, `ProgressionSignalTool`, `PlanAdherenceTool` |
-| `WeeklyRecapNarrator` | `WeekTotalsTool`, `WeekRunsTool`, `PlanContextTool`, `WeekRecordsTool`, `TrendRangeTool` (`6w`) |
-| `MonthlyRecapNarrator` | `MonthTotalsTool`, `MonthRunsTool`, `PlanContextTool`, `MonthRecordsTool`, `TrendRangeTool` (`6w`) |
-| `TrendReadNarrator` | `TrendRangeTool` (`6w`, as of last Sunday), `PlanAdherenceTool` over those six weeks; with an active race, `RaceOutlookTool` too and adherence across the build from its season's start |
+| narrator | tools | handed over |
+|---|---|---|
+| `RunQuestionNarrator` | `RunSummaryTool`, `GetThreadTool`, `TrainingLoadTool`, `RecentBaselineTool`, `TrainingPacesTool`, `PlanContextTool` always; `KmSplitsTool`, `LapsTool`, `HrZonesTool`, `TerrainTool`, `WeatherTool`, `EffortContextTool` only once the run is `Detailed` | none |
+| `PostRunSpeechNarrator` | `LapsTool`, `TerrainTool`, `TrainingLoadTool`, `TrainingPacesTool`, `PlanContextTool`, `PerceivedEffortTool`, `PersonalRecordsTool`, `WeekStateTool` | `RunSummaryTool`, `KmSplitsTool`, `HrZonesTool`, `WeatherTool`, `EffortContextTool`, `RecentBaselineTool` |
+| `BriefingMascotVoiceNarrator` | none | `WeekStateTool`, `RecentRunsTool`, `TrainingLoadTool`, `RecentBaselineTool`, `PlanContextTool` |
+| `ProfileVoiceNarrator` | `TrainingPacesTool` | `LifetimeStatsTool`, `PersonaMixTool`, `ProgressionSignalTool`, `PlanAdherenceTool` |
+| `WeeklyRecapNarrator` | none | `WeekTotalsTool`, `WeekRunsTool`, `PlanContextTool`, `WeekRecordsTool`, `TrendRangeTool` (`6w`) |
+| `MonthlyRecapNarrator` | `MonthTotalsTool`, `MonthRunsTool`, `PlanContextTool`, `MonthRecordsTool`, `TrendRangeTool` (`6w`) | none |
+| `TrendReadNarrator` | none | `TrendRangeTool` (`6w`, as of last Sunday), `PlanAdherenceTool` over those six weeks; with an active race, `RaceOutlookTool` too and adherence across the build from its season's start |
 
 Every one of the 28 tools is used by at least one narrator; none is orphaned.
 
@@ -503,12 +503,12 @@ Three-way, and **proposed, not ruled** — the reasoning is here so the call can
 | surface | verdict | why |
 |---|---|---|
 | `briefing_mascot_voice` | earns it | Synthesises five reads into one plain-language morning line. Nothing deterministic produces that. |
-| `post_run_speech` | earns it | The persona's reaction to a run is the product, and since it absorbed the run insight it also finds the non-obvious thing in the run and backs it with anchored claims. The most expensive call in the app — 14 tools, 3500 output tokens — but one call where there were two, and the input dominates its cost. |
+| `post_run_speech` | earns it | The persona's reaction to a run is the product, and since it absorbed the run insight it also finds the non-obvious thing in the run and backs it with anchored claims. The most expensive call in the app — 8 tools and 6 handed-over reads, 3500 output tokens — but one call where there were two, and the input dominates its cost. |
 | `run_insight` | retired | Merged into `post_run_speech` on 2026-11-09; see *Retired surfaces*. |
-| `weekly_recap` | earns it | Chained, reads a real snapshot. Five tools since the headline + story redesign, so it takes the default step budget (`2 * (5 + 1)` already exceeds it). |
-| `monthly_recap` | earns it | Same shape as the weekly: five tools, so it takes the default step budget (`2 * (5 + 1)` already exceeds it). |
+| `weekly_recap` | earns it | Chained, reads a real snapshot. Five reads since the headline + story redesign, all handed over in the context, so it is one request with no tools. |
+| `monthly_recap` | earns it | The weekly's shape over a month, but its five reads stay tools, so it takes the default step budget (`2 * (5 + 1)` already exceeds it). |
 | `profile_voice` | earns it | Once a week, four reads, genuinely synthetic. |
-| `trend_read` | earns it | 2 tools, or 3 with a race, and an 8-step budget; at most one call per active athlete per closed week plus one per race change, since the fingerprint covers closed weeks only. |
+| `trend_read` | earns it | 2 reads, or 3 with a race, all handed over in the context, so one request with no tools; at most one call per active athlete per closed week plus one per race change, since the fingerprint covers closed weeks only. |
 | run Q&A | earns it | A free-form question about one run is exactly what rules cannot answer. |
 | `TemariPersona` | earns it | ~4,000 tokens on every turn, but it *is* the product, and the per-kind prompt cache already serves roughly half of it at a tenth of the rate. The largest available lever, and the last one to reach for. |
 

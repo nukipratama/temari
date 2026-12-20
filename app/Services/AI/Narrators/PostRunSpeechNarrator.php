@@ -247,7 +247,7 @@ class PostRunSpeechNarrator
         ("it cost more than a usual long day", "the effort stayed easy").
         It states only what the run's data shows: no feeling or sensation the
         data doesn't show, and no badge, rarity or special-move names. Its
-        numbers come from the tools, like every other number here. The caption
+        numbers come from the reads, like every other number here. The caption
         is always in normal sentence case, every sentence starting with a
         capital.
 
@@ -268,7 +268,7 @@ class PostRunSpeechNarrator
               a real zone_pct/time_in_zone_min breakdown.
             * "metric:<name>" -- name is EXACTLY one of: decoupling, hr_drift,
               cadence_drop, pace_variability, grade, negative_split, gap_pace.
-          A claim whose anchor does not match something you actually fetched
+          A claim whose anchor does not match a reading you actually have
           is dropped before it ever reaches the athlete, so always anchor to a
           real reading, never a guess. The plan, the weather and the effort
           score have no anchor: they are never a claim's subject, though they
