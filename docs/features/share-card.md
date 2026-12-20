@@ -76,8 +76,9 @@ interval plan; tempo when it did a tempo plan, with the blocks the day's judge m
 (`block_minutes` over `blocks_prescribed`, sent only once `block_pace_sec` says they were measured).
 The judged run is the one whose stream the judge measured blocks on (`stream_activity_id`), else
 the day's longest, so the label and the rep chart name the same run.
-The plan names the run only when the judge found it done (`intent_verdict` hit or too hard), so an
-easy run on an interval day, or a day not yet judged, names none. The day's plan counts as the
+The plan names the run only when the judge found it done (`intent_verdict` hit or too hard) or
+measured its blocks in this run's stream, so an easy run on an interval day, or a day not yet
+judged, names none. The day's plan counts as the
 session it settled into (`EffectiveSession::settledTypeOf`), so an eased workout names none. The browser builds the label (`kindOf()` in
 [facts.ts](../../resources/js/lib/card/facts.ts)): `INTERVALS · 7 × 400 m` from the same session
 name the splits print, `TEMPO · 20 min` or `TEMPO · 2 × 10 min` from the blocks, and plain

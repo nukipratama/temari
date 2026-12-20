@@ -455,6 +455,21 @@ it('names a run on an interval day intervals when the judge says the session was
     expect(factsFor(userId: $user->id)->workout)->toBe(['type' => 'intervals', 'blocks' => null]);
 })->with(['hit', 'too_hard']);
 
+it('names a missed session after its plan when the judge still found its blocks in this run, so the label and the chart agree', function (): void {
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create([
+        'date' => '2026-09-13',
+        'session_type' => 'tempo',
+        'intent_verdict' => 'missed',
+        'intent_evidence' => ['block_minutes' => 10, 'blocks_prescribed' => 1, 'block_pace_sec' => 290, 'stream_spans' => '600:1200:1500:3500', 'stream_activity_id' => 1],
+    ]);
+
+    $facts = factsFor(['distance' => 8_000.0, 'elapsed_time' => 2_880, 'stream_summary' => splitsSummary(array_fill(0, 8, 360))], userId: $user->id);
+
+    expect($facts->splits['mode'] ?? null)->toBe('reps')
+        ->and($facts->workout)->toBe(['type' => 'tempo', 'blocks' => ['count' => 1, 'minutes' => 10]]);
+});
+
 it('names no workout on a quality day the judge did not find done', function (string $type, ?string $verdict): void {
     $user = User::factory()->create();
     PlannedSession::factory()->for($user)->create(['date' => '2026-09-13', 'session_type' => $type, 'intent_verdict' => $verdict, 'intent_evidence' => ['block_minutes' => 20, 'block_pace_sec' => 290]]);

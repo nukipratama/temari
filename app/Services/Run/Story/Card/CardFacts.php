@@ -122,7 +122,7 @@ final readonly class CardFacts
             flavor: self::flavorLine($flavor),
             splits: $charted && $splitsUnavailable === null ? self::splits($detail, $reps) : null,
             splitsUnavailable: $splitsUnavailable,
-            workout: self::workout($detail, $userId, $session, $lapReps !== null),
+            workout: self::workout($detail, $userId, $session, $lapReps !== null, $reps !== null),
         );
     }
 
@@ -395,14 +395,14 @@ final readonly class CardFacts
 
     /**
      * Intervals when the laps show reps or the day's judged run did an interval plan; tempo when it
-     * did a tempo plan, with the blocks the day's judge measured on it. A plan the judge did not
-     * find done names nothing.
+     * did a tempo plan, with the blocks the day's judge measured on it. A plan names the run only
+     * when the judge found it done or measured its blocks in this run.
      *
      * @return array{type: string, blocks: array{count: int, minutes: int}|null}|null
      */
-    private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps): ?array
+    private static function workout(?ActivityDetail $detail, int $userId, ?PlannedSession $session, bool $lapReps, bool $repsShown): ?array
     {
-        $done = in_array($session?->intent_verdict, [IntentVerdict::Hit, IntentVerdict::TooHard], true);
+        $done = $repsShown || in_array($session?->intent_verdict, [IntentVerdict::Hit, IntentVerdict::TooHard], true);
         $planned = $session instanceof PlannedSession && $done && self::isJudgedRun($detail, $userId, $session)
             ? EffectiveSession::settledTypeOf($session)
             : null;
