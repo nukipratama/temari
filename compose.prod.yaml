@@ -177,6 +177,11 @@ services:
   horizon:
     <<: *app-base
     command: ["php", "artisan", "horizon"]
+    # Turns tracing JIT on for Horizon alone: the env reaches every horizon:work child the
+    # supervisor spawns, which a `php -d` flag would not, and every other service keeps JIT off.
+    environment:
+      <<: *app-env
+      PHP_INI_SCAN_DIR: ":/usr/local/etc/php/conf.d-horizon"
     stop_grace_period: 390s
     # Override the image's HTTP healthcheck: a wedged supervisor keeps the
     # container alive but stops processing. horizon:status exits 0 running,

@@ -163,6 +163,7 @@ RUN CACHE_STORE=array php artisan package:discover --ansi
 # Caddyfile (no Cache-Control headers, no worker directive, etc.).
 COPY docker/Caddyfile /etc/frankenphp/Caddyfile
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/php-horizon-jit.ini /usr/local/etc/php/conf.d-horizon/zz-horizon-jit.ini
 
 # /data/caddy and /config/caddy are Caddy's data + config dirs (used by the
 # pki module even when auto_https is off). Must be writable by www-data.

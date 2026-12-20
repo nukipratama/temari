@@ -39,4 +39,5 @@ storage/**
 !docker/Caddyfile.dev
 !docker/php.ini
 !docker/php.dev.ini
+!docker/php-horizon-jit.ini
 !docker/imagemagick-policy.xml
