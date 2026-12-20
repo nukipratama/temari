@@ -412,7 +412,7 @@ it('stores whole-run record times again once the enclosing transaction commits, 
     $lockHeldOnWrite = [];
     DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnWrite, $user): void {
         if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'whole_run_record_sec')) {
-            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 1)->get();
+            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 1)->get(static fn (): bool => true);
         }
     });
 
