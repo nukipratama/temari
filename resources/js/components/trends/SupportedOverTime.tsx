@@ -1,6 +1,13 @@
-import type { Chart, Plugin } from 'chart.js';
+import type { ActiveElement, Chart, ChartEvent, Plugin } from 'chart.js';
 
-import { useMemo, useRef } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 
 import ChartRangeChips from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
@@ -97,6 +104,9 @@ interface SupportedLabelsOptions {
     stepColor: string;
     targetText: string;
     targetColor: string;
+    /** The visible index the scrub cursor sits on, or null. */
+    cursorIndex: number | null;
+    cursorColor: string;
 }
 
 function labelsOf(chart: Chart): SupportedLabelsOptions | undefined {
@@ -109,7 +119,8 @@ const LABEL_HEIGHT = 12;
 
 /**
  * Draws "your target m:ss" over the dashed target and each step's effort
- * above its point, or below and to the right where it would cross the target.
+ * above its point, or below and to the right where it would cross the target,
+ * then the scrub cursor: a dashed line and a dot on the picked day.
  */
 const supportedLabelsPlugin: Plugin<'line'> = {
     id: 'supportedLabels',
@@ -166,6 +177,27 @@ const supportedLabelsPlugin: Plugin<'line'> = {
                       : 'center';
             ctx.fillText(step.text, x, above);
         }
+        ctx.restore();
+
+        const cursor =
+            labels.cursorIndex === null
+                ? undefined
+                : supported[labels.cursorIndex];
+        if (labels.cursorIndex === null || cursor === undefined) return;
+        const cursorX = xScale.getPixelForValue(labels.cursorIndex);
+        ctx.save();
+        ctx.strokeStyle = labels.cursorColor;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(cursorX, chartArea.top);
+        ctx.lineTo(cursorX, chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = labels.stepColor;
+        ctx.beginPath();
+        ctx.arc(cursorX, yScale.getPixelForValue(cursor), 4, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
     },
 };
@@ -224,6 +256,12 @@ export default function SupportedOverTime({
         zoom.window.start > full.start ? Math.floor(zoom.window.start) + 1 : 0;
     const to = Math.floor(zoom.window.end) + 1;
     const visible = useMemo(() => points.slice(from, to), [points, from, to]);
+    const tipRef = useRef<HTMLDivElement>(null);
+    const hoverEventRef = useRef<ChartEvent | null>(null);
+    const [picked, setPicked] = useState<number | null>(null);
+    const cursorIndex =
+        picked !== null && picked >= from && picked < to ? picked - from : null;
+    const { isPinching } = zoom;
 
     const data = useMemo(
         () => ({
@@ -270,11 +308,21 @@ export default function SupportedOverTime({
                 ? (false as const)
                 : { duration: 900, easing: 'easeOutQuart' as const },
             layout: { padding: { top: 16 } },
-            onHover: (_event: unknown, _elements: unknown, chart: Chart) => {
+            interaction: { mode: 'index' as const, intersect: false },
+            onHover: (
+                event: ChartEvent,
+                elements: ActiveElement[],
+                chart: Chart,
+            ): void => {
                 plotRef.current = {
                     left: chart.chartArea.left,
                     right: chart.chartArea.right,
                 };
+                // chart.update() replays the last pointer event, which would undo a keyboard pick.
+                if (event === hoverEventRef.current) return;
+                hoverEventRef.current = event;
+                const index = isPinching() ? undefined : elements[0]?.index;
+                setPicked(index === undefined ? null : from + index);
             },
             plugins: {
                 legend: { display: false },
@@ -284,6 +332,8 @@ export default function SupportedOverTime({
                     stepColor: ground.leafInk,
                     targetText: `your target ${formatDurationHMS(target)}`,
                     targetColor: ground.secondaryLine,
+                    cursorIndex,
+                    cursorColor: ground.border,
                 },
             },
             scales: {
@@ -313,8 +363,43 @@ export default function SupportedOverTime({
                 },
             },
         }),
-        [ground, reducedMotion, steps, target, yStep],
+        [
+            ground,
+            reducedMotion,
+            steps,
+            target,
+            yStep,
+            cursorIndex,
+            from,
+            isPinching,
+        ],
     );
+
+    useEffect(() => {
+        function close(event: MouseEvent) {
+            if (!chartRef.current?.contains(event.target as Node)) {
+                setPicked(null);
+            }
+        }
+        document.addEventListener('click', close);
+        return () => document.removeEventListener('click', close);
+    }, []);
+
+    useLayoutEffect(() => {
+        const tip = tipRef.current;
+        const box = chartRef.current;
+        if (cursorIndex === null || !tip || !box) {
+            return;
+        }
+        const width = box.getBoundingClientRect().width;
+        const plot = plotRef.current ?? { left: 0, right: width };
+        const x =
+            plot.left +
+            (cursorIndex / Math.max(visible.length - 1, 1)) *
+                (plot.right - plot.left);
+        const half = tip.offsetWidth / 2;
+        tip.style.left = `${Math.min(Math.max(x, half + 4), width - half - 4)}px`;
+    }, [cursorIndex, visible.length]);
 
     const latest = points.at(-1);
     if (history === null || points.length < 2 || latest === undefined) {
@@ -322,6 +407,47 @@ export default function SupportedOverTime({
     }
 
     const change = changeLine(points);
+    const pickedPoint = picked === null ? undefined : points[picked];
+    const pickedText =
+        pickedPoint === undefined
+            ? null
+            : {
+                  date: formatNaiveMonthDayId(pickedPoint.date),
+                  time: formatDurationHMS(pickedPoint.supported_time_sec),
+                  source:
+                      pickedPoint.source === null
+                          ? null
+                          : {
+                                distance: raceDistanceLabel(
+                                    pickedPoint.source.distance_m,
+                                ),
+                                date: formatNaiveMonthDayId(
+                                    pickedPoint.source.date,
+                                ),
+                            },
+              };
+
+    function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+        if (zoom.handleKey(event, picked ?? undefined)) {
+            return;
+        }
+        if (event.key === 'Escape') {
+            setPicked(null);
+            return;
+        }
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+            return;
+        }
+        event.preventDefault();
+        const base = picked ?? points.length - 1;
+        const next = Math.min(
+            Math.max(event.key === 'ArrowLeft' ? base - 1 : base + 1, 0),
+            points.length - 1,
+        );
+        setPicked(next);
+        // The day at the window's start is not drawn, so a day off the left edge needs the one before it revealed.
+        zoom.reveal(next < from ? next - 1 : next);
+    }
 
     return (
         <section className={className}>
@@ -346,9 +472,19 @@ export default function SupportedOverTime({
             </div>
             <div
                 ref={chartRef}
-                role="img"
-                aria-label={`supported time over ${visible.length} days, now ${formatDurationHMS(latest.supported_time_sec)}, against your target of ${formatDurationHMS(target)}.`}
-                className="mt-2 h-[9.5rem]"
+                tabIndex={0}
+                role="slider"
+                aria-label={`supported time over ${visible.length} days, now ${formatDurationHMS(latest.supported_time_sec)}, against your target of ${formatDurationHMS(target)}. hover, drag or use the arrow keys to read a day; pinch, ctrl + scroll or plus and minus to zoom.`}
+                aria-valuemin={0}
+                aria-valuemax={points.length - 1}
+                aria-valuenow={picked ?? points.length - 1}
+                aria-valuetext={
+                    pickedText === null
+                        ? undefined
+                        : `${pickedText.date}: ${pickedText.time}${pickedText.source === null ? '' : `, resting on the ${pickedText.source.distance} of ${pickedText.source.date}`}`
+                }
+                onKeyDown={handleKeyDown}
+                className="focus-ring relative mt-2 h-[9.5rem]"
                 style={{ touchAction: 'pan-y' }}
                 data-no-pull-refresh
             >
@@ -358,6 +494,15 @@ export default function SupportedOverTime({
                     plugins={CHART_PLUGINS}
                     updateMode="none"
                 />
+                {cursorIndex !== null && pickedText !== null && (
+                    <div
+                        ref={tipRef}
+                        data-chart-tip
+                        className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-sm bg-sky px-2 py-1 text-meta font-bold whitespace-nowrap text-cream shadow-e2"
+                    >
+                        {`${pickedText.date} · ${pickedText.time}${pickedText.source === null ? '' : ` · ${pickedText.source.distance}, ${pickedText.source.date}`}`}
+                    </div>
+                )}
             </div>
         </section>
     );

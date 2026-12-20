@@ -129,7 +129,10 @@ up, the target as a dashed ink-3 line labelled "your target m:ss", and a headlin
 the first point ("3:15 faster since aug 3" in leaf-ink, "slower" in ember-ink). A step is labelled
 "10K · oct 1" only when the effort under it changed. It zooms like the load chart: 1M and 3M chips when the season
 is longer, plus "all" (the default), and the same pinch and ctrl + scroll; the headline keeps the
-whole season, and the y ticks and step labels follow what is in view. The points are the daily trend snapshots taken for
+whole season, and the y ticks and step labels follow what is in view. Like the record chart it is one
+slider: a hover, a drag or the arrow keys pick a day, drawing a dashed cursor with a dot on the line
+and a dark tooltip ("dec 9 · 58:45 · 10K, dec 4": the day, its supported time and the effort it
+rests on). Escape or a click outside closes it, and a pinch drops it. The points are the daily trend snapshots taken for
 the active race from its season's start
 ([SupportedTimeHistory::for()](app/Services/Run/Plan/SupportedTimeHistory.php), which the trend read's
 race tool reads too), which
