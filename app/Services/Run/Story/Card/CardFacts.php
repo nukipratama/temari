@@ -90,7 +90,8 @@ final readonly class CardFacts
         $session = self::daySession($detail, $userId);
         $lapReps = self::lapReps($detail);
         $reps = $lapReps ?? self::streamBlocks($detail, $session);
-        $splitsUnavailable = $reps !== null || $isRace ? self::splitsUnavailable($detail, $distance) : null;
+        $charted = $reps !== null || $isRace;
+        $splitsUnavailable = $charted ? self::splitsUnavailable($detail, $distance) : null;
 
         return new self(
             form: $form,
@@ -119,7 +120,7 @@ final readonly class CardFacts
             raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
             paceProfile: self::paceProfile($detail),
             flavor: self::flavorLine($flavor),
-            splits: ($reps !== null || $isRace) && $splitsUnavailable === null ? self::splits($detail, $reps) : null,
+            splits: $charted && $splitsUnavailable === null ? self::splits($detail, $reps) : null,
             splitsUnavailable: $splitsUnavailable,
             workout: self::workout($detail, $userId, $session, $lapReps !== null),
         );
