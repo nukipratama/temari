@@ -181,7 +181,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 `effort_vs_usual`, `plan`, `record`, `conditions` or `week_arc`) and returns
 `{title, body, caption, claims}`: a lowercase headline, a 150-220 word body in 2
 connected paragraphs, a share caption in temari's voice (no pronoun for the
-athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
+athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers besides an interval session's rep count and rep distance, and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
 caption prints only on the share card, its stickers and the share sheet
 ([[share-card]]), never on this page. The card renders it as one block: the headline, the body capped
 at prose width with its paragraph breaks kept, then the claims under a dashed
@@ -227,7 +227,7 @@ figures are left to the anchor check. The same re-ask covers a caption over 80
 words or outside 3-4 sentences, one with a sentence that has no verb outside a
 `where` or `which` clause ("Hot air and a little late pop at the end."), one
 that names the athlete with a pronoun ("I", "my", "me", "you", "your", "they",
-"their"), one with more than 6 numbers, one that uses a metric name (TRIMP,
+"their"), one with more than 6 numbers besides an interval session's rep count and rep distance, one that uses a metric name (TRIMP,
 decoupling, VDOT, ACWR, CTL, TSS, VO2max, a zone like Z2 or "zone 4"), or one
 that mentions the heart rate ("heart", "HR", "bpm"). On a run where `get_laps`
 counts reps, it also covers a caption that never names the rep count, or one

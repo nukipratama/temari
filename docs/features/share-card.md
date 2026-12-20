@@ -197,7 +197,7 @@ every card and have no switch.
 
 **The caption** is the post-run speech's share caption
 ([NarrationContent::shareLine()](../../app/Services/AI/Narrators/NarrationContent.php)): one
-paragraph of 3–4 sentences, at most 80 words and 6 numbers, in temari's voice with no pronoun for
+paragraph of 3–4 sentences, at most 80 words and 6 numbers (an interval session's rep count and rep distance are free), in temari's voice with no pronoun for
 the athlete, that says what the run was and quotes only figures the speech's fact check accepts. It
 never mentions heart rate, which the cards' HR chip prints.
 The run page never shows it. A speech stored before the caption, or a rule-based one, has none, and

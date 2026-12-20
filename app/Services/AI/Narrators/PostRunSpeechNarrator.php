@@ -187,7 +187,8 @@ class PostRunSpeechNarrator
         not using to tell the reading shouldn't be mentioned at all. The
         claims carry their own figures in value and delta, and those don't
         count against it. The caption has its own ceiling of 6 numbers,
-        counted apart from the title and body.
+        counted apart from the title and body, and an interval session's rep
+        count and rep distance don't count toward it.
 
         WHERE THE LENGTH COMES FROM. 150-220 words is room for material, not
         for more adjectives. Take it from the data:
@@ -233,11 +234,12 @@ class PostRunSpeechNarrator
         lists a record this run set, the first sentence leads with it. Lead
         with what went well: a fade or a slow rep comes after it, stated as a
         fact ("the last two reps slowed to 4:52"), never as a verdict ("the
-        pace fell apart", "it got away"). At most 6 numbers: the shape and the
-        rep pace always get theirs, and the rest go to whichever of the
-        distance, time or average pace tells this run's story, never all of
-        them by habit. A stats line ("9.0 km in 56:15 (6:15/km).") is a watch
-        screen, not a caption: every number sits in a sentence that says what
+        pace fell apart", "it got away"). At most 6 numbers besides an interval
+        session's rep count and rep distance, which are free: the rep pace
+        always gets one, and the rest go to whichever of the distance, time or
+        average pace tells this run's story, never all of them by habit. A
+        stats line ("9.0 km in 56:15 (6:15/km).") is a watch screen, not a
+        caption: every number sits in a sentence that says what
         it meant. No metric jargon (VO2max, TSS, TRIMP, decoupling, load
         scores, zone names like "zone 4" or Z2): say what it meant instead
         ("it cost more than a usual long day", "the effort stayed easy").
@@ -494,7 +496,7 @@ class PostRunSpeechNarrator
 
                     $complaints = array_filter([
                         self::groundingComplaint($answer, $facts, $verdict),
-                        self::captionComplaint($answer['caption'], self::laps($facts)),
+                        self::captionComplaint($answer['caption'], self::laps($facts), is_array($facts['reps'] ?? null) ? $facts['reps'] : []),
                     ]);
 
                     return $complaints === [] ? null : implode("\n", $complaints);
@@ -542,10 +544,13 @@ class PostRunSpeechNarrator
         return is_array($facts['get_laps'] ?? null) ? $facts['get_laps'] : [];
     }
 
-    /** @param  array<string, mixed>  $laps  get_laps' result */
-    private static function captionComplaint(string $caption, array $laps): ?string
+    /**
+     * @param  array<string, mixed>  $laps  get_laps' result
+     * @param  array<mixed>  $reps  the context's reps
+     */
+    private static function captionComplaint(string $caption, array $laps, array $reps): ?string
     {
-        $reasons = [...self::styleReasons($caption), ...self::repReasons($caption, $laps)];
+        $reasons = [...self::styleReasons($caption, $reps), ...self::repReasons($caption, $laps)];
 
         if ($reasons === []) {
             return null;
@@ -554,11 +559,14 @@ class PostRunSpeechNarrator
         return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
             .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
             .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
-            .self::CAPTION_MAX_NUMBERS.' numbers, no metric names and no heart rate, in sentence case, and change nothing else.';
+            .self::CAPTION_MAX_NUMBERS.' numbers besides an interval session\'s rep count and rep distance, no metric names and no heart rate, in sentence case, and change nothing else.';
     }
 
-    /** @return list<string> */
-    private static function styleReasons(string $caption): array
+    /**
+     * @param  array<mixed>  $reps  the context's reps
+     * @return list<string>
+     */
+    private static function styleReasons(string $caption, array $reps): array
     {
         $reasons = [];
 
@@ -581,7 +589,8 @@ class PostRunSpeechNarrator
             $reasons[] = "it refers to the athlete as \"{$pronoun[0]}\"";
         }
 
-        $numbers = preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption);
+        preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption, $found);
+        $numbers = count(self::withoutShape($found[0], $reps));
         if ($numbers > self::CAPTION_MAX_NUMBERS) {
             $reasons[] = "it carries {$numbers} numbers";
         }
@@ -617,6 +626,52 @@ class PostRunSpeechNarrator
         }
 
         return $reasons;
+    }
+
+    /**
+     * The caption's numbers less the session's shape, which the cap leaves free:
+     * an interval session's rep count and rep distance, each once.
+     *
+     * @param  list<string>  $numbers
+     * @param  array<mixed>  $reps  the context's reps
+     * @return list<string>
+     */
+    private static function withoutShape(array $numbers, array $reps): array
+    {
+        if (! is_int($reps['count'] ?? null) || ! is_array($reps['each'] ?? null)) {
+            return $numbers;
+        }
+
+        foreach ([[(string) $reps['count']], self::repDistanceForms(array_column($reps['each'], 'distance_m'))] as $forms) {
+            $at = array_find_key($numbers, fn (string $number): bool => in_array($number, $forms, true));
+            if ($at !== null) {
+                unset($numbers[$at]);
+            }
+        }
+
+        return array_values($numbers);
+    }
+
+    /**
+     * The typical rep's distance as a caption would write it: metres, and
+     * kilometres too from 1 km up.
+     *
+     * @param  array<mixed>  $distances  each rep's distance in metres
+     * @return list<string>
+     */
+    private static function repDistanceForms(array $distances): array
+    {
+        $distances = array_values(array_filter($distances, is_int(...)));
+        if ($distances === []) {
+            return [];
+        }
+
+        sort($distances);
+        $metres = (int) (round($distances[intdiv(count($distances), 2)] / 50) * 50);
+
+        return $metres >= 1000
+            ? [(string) $metres, rtrim(rtrim(number_format($metres / 1000, 1, '.', ''), '0'), '.')]
+            : [(string) $metres];
     }
 
     /**
