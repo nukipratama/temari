@@ -43,7 +43,7 @@ that before merge.
 [scripts/gate.sh](../../scripts/gate.sh) (wired as `composer gate` / `composer check:full` in
 [composer.json](../../composer.json)) is a shared script with two modes:
 
-- **fast** (`composer gate`, `sh scripts/gate.sh`): config clear, a check that `node_modules` and `vendor/` match their lockfiles, TS-enum drift check, the doc-citation
+- **fast** (`composer gate`, `sh scripts/gate.sh`): config clear, a check that `node_modules` satisfies `package.json` and `vendor/` matches `composer.lock`, TS-enum drift check, the doc-citation
   and `{@see}` guards, the design-token palette guard, the structural Pest + Vitest suites, `tsc`,
   Rector `--dry-run` scoped to files changed since the merge-base, Vitest `--changed`, then only the
   Pest tests paired with changed files ([scripts/changed-tests.sh](../../scripts/changed-tests.sh):
