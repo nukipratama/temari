@@ -66,7 +66,7 @@ RECTOR_CMD=""
 [ -n "$STAGED_RECTOR" ] && RECTOR_CMD="vendor/bin/rector process --no-progress-bar $(echo $STAGED_RECTOR | tr '\n' ' ') && "
 
 if [ -n "$STAGED_PHP" ]; then
-  if ! run_checks "${RECTOR_CMD}./vendor/bin/pint $(echo $STAGED_PHP | tr '\n' ' ') && ./vendor/bin/phpstan analyse --no-progress" "$STAGED_PHP"; then
+  if ! run_checks "${RECTOR_CMD}./vendor/bin/pint $(echo $STAGED_PHP | tr '\n' ' ') && ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G" "$STAGED_PHP"; then
     echo "pre-commit: rector/pint/phpstan failed above. Fix it, then re-commit." >&2
     exit 1
   fi
