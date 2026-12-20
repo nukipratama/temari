@@ -413,7 +413,7 @@ Under a coarse primary pointer (the split `PullToRefresh` and the 16px controls
 already use), opening a pushed screen slides like an iOS navigation push, and
 going back slides it out. `navDirection` in
 [pushSlide.ts](../../resources/js/lib/pushSlide.ts) decides: a visit to the screen's back
-target (where its chevron goes, a run's being the tab it was opened from) is a
+target (where its chevron goes, a run's being the tab or record page it was opened from) is a
 pop; any other visit to a pushed screen is a push, from any screen, so the bell
 from Plan, the avatar menu from any tab and a run from Inbox all push. Everything
 else, a tab switch included, keeps the cross-fade, and so does a GET visit that

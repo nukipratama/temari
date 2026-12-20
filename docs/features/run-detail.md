@@ -49,8 +49,10 @@ never reach the browser; the laps and splits views render from `stream_summary`.
 
 **Navigation:** `route('activities.show', activity)` → `/activities/{activity}`.
 Named route: `activities.show`. It is a **pushed** screen: back chevron,
-no bottom nav. An in-app visit returns to its recorded internal route and scroll
-position; a cold deep link or notification launch falls back to History.
+no bottom nav. A visit from a tab or a record page returns to that screen's
+recorded internal route and scroll position (`ContextualOrigin` in
+[nav](../../resources/js/lib/nav.ts)); a cold deep link, a notification launch or
+a visit from any other pushed screen falls back to History.
 
 ## Section order
 
