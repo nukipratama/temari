@@ -6,7 +6,13 @@ import {
 } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { backTargetFor, defaultTabHrefFor, ITEMS, navTabFor } from './nav';
+import {
+    backTargetFor,
+    contextualOriginFor,
+    defaultTabHrefFor,
+    ITEMS,
+    navTabFor,
+} from './nav';
 
 describe('nav', () => {
     it('has 4 top-level items', () => {
@@ -128,11 +134,64 @@ describe('nav', () => {
             });
         });
 
+        it('sends a run back to the record page it was opened from', () => {
+            expect(
+                backTargetFor('Runs/Show', {
+                    href: '/records/half_marathon',
+                    scrollY: 420,
+                    tab: null,
+                    screen: 'Records/Show',
+                }),
+            ).toEqual({
+                href: '/records/half_marathon',
+                label: 'Records',
+            });
+        });
+
+        it('keeps the fixed parent for a pushed screen other than a run', () => {
+            expect(
+                backTargetFor('Records/Show', {
+                    href: '/records/half_marathon',
+                    scrollY: 420,
+                    tab: null,
+                    screen: 'Records/Show',
+                }),
+            ).toEqual({ href: '/records', label: 'Records' });
+        });
+
         it('defaults an unlisted routed screen to pushed chrome back to Today', () => {
             expect(backTargetFor('Collection/Accessories')).toEqual({
                 href: '/',
                 label: 'Today',
             });
+        });
+    });
+
+    describe('contextualOriginFor', () => {
+        it('remembers a tab screen by its tab', () => {
+            expect(contextualOriginFor('Race', '/race', 90)).toEqual({
+                href: '/race',
+                scrollY: 90,
+                tab: 'plan',
+            });
+        });
+
+        it('remembers a record page as a pushed origin', () => {
+            expect(
+                contextualOriginFor('Records/Show', '/records/5k', 240),
+            ).toEqual({
+                href: '/records/5k',
+                scrollY: 240,
+                tab: null,
+                screen: 'Records/Show',
+            });
+        });
+
+        it('remembers no other pushed screen', () => {
+            expect(contextualOriginFor('Inbox', '/inbox', 0)).toBeNull();
+            expect(
+                contextualOriginFor('Runs/Show', '/activities/4', 0),
+            ).toBeNull();
         });
     });
 });

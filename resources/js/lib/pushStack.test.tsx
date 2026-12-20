@@ -181,6 +181,23 @@ describe('startPushStack', () => {
         writeContextualOrigin(null);
     });
 
+    it('gives a run pushed from a record page that page as its origin', () => {
+        component = 'Records/Show';
+        window.history.replaceState(null, '', '/records/10k');
+        window.scrollY = 300;
+        const slide = fakeSlide();
+
+        fire('start', visit('/activities/9'));
+        slide.update();
+
+        expect(pendingTabSnapshot()?.pushed?.origin).toEqual({
+            href: '/records/10k',
+            scrollY: 300,
+            tab: null,
+            screen: 'Records/Show',
+        });
+    });
+
     it('pushes Inbox from any tab, the bell from Plan included', () => {
         const slide = fakeSlide();
         component = 'Plan';

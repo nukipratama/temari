@@ -1,108 +1,237 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import RecordStaircase, { type RecordStep } from './RecordStaircase';
+import RecordStaircase, {
+    type FormWeek,
+    type RecordStep,
+} from './RecordStaircase';
 
 const STEPS: RecordStep[] = [
     { value_sec: 3600, set_at: '2026-03-01', activity_id: 11, gain_sec: null },
     { value_sec: 3400, set_at: '2026-05-01', activity_id: 12, gain_sec: 200 },
 ];
 
-describe('RecordStaircase', () => {
-    it('opens the run behind every record marker and weekly dot, in date order', () => {
-        render(
-            <RecordStaircase
-                steps={STEPS}
-                form={[
-                    {
-                        week: '2026-04-06',
-                        date: '2026-04-06',
-                        value_sec: 3550,
-                        activity_id: 21,
-                    },
-                ]}
-                goalSec={null}
-                kind="distance"
-                today="2026-06-01"
-            />,
-        );
+const APRIL_BEST: FormWeek = {
+    week: '2026-04-06',
+    date: '2026-04-06',
+    value_sec: 3550,
+    activity_id: 21,
+};
 
-        const links = screen.getAllByRole('link');
-        expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
-            'record 1:00:00, 1 mar 2026',
-            'week of 6 apr 2026, best 59:10',
-            'record 56:40, 1 may 2026',
-        ]);
-        expect(links.map((link) => link.getAttribute('href'))).toEqual([
-            '/activities/11',
-            '/activities/21',
-            '/activities/12',
-        ]);
+function mockChartRect() {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: 332,
+        height: 160,
+        left: 0,
+        right: 332,
+        top: 0,
+        bottom: 160,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+    });
+}
+
+function renderChart(
+    overrides: Partial<Parameters<typeof RecordStaircase>[0]> = {},
+) {
+    return render(
+        <RecordStaircase
+            steps={STEPS}
+            form={[APRIL_BEST]}
+            goalSec={null}
+            kind="distance"
+            today="2026-06-01"
+            {...overrides}
+        />,
+    );
+}
+
+function tooltipLeft(container: HTMLElement): number {
+    const tip = container.querySelector<HTMLElement>('[data-chart-tip]');
+    if (tip === null) throw new Error('expected an open tooltip');
+
+    return Number.parseFloat(tip.style.left);
+}
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+describe('RecordStaircase', () => {
+    it('is one slider over every run, with no link to a run until one is picked', () => {
+        renderChart();
+
+        const chart = screen.getByRole('slider');
+        expect(chart).toHaveAttribute('aria-valuemin', '0');
+        expect(chart).toHaveAttribute('aria-valuemax', '2');
+        expect(chart).toHaveAttribute('aria-valuenow', '2');
+        expect(chart).not.toHaveAttribute('aria-valuetext');
+        expect(chart).toHaveAttribute('data-no-pull-refresh');
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
 
-    it('centres each link on its marker inside the chart padding', () => {
-        render(
-            <RecordStaircase
-                steps={[STEPS[0]!]}
-                form={[]}
-                goalSec={null}
-                kind="distance"
-                today="2026-06-01"
-            />,
+    it('picks the point under a tap, and only its tooltip opens the run', () => {
+        mockChartRect();
+        renderChart();
+
+        fireEvent.pointerDown(screen.getByRole('slider'), {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+
+        expect(screen.getByText('6 apr 2026 · 59:10')).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: 'open run →' }),
+        ).toHaveAttribute('href', '/activities/21');
+    });
+
+    it('picks the nearest marker on the screen, not the nearest date', () => {
+        mockChartRect();
+        renderChart({
+            form: [{ ...APRIL_BEST, week: '2026-04-27', date: '2026-05-02' }],
+        });
+
+        fireEvent.pointerDown(screen.getByRole('slider'), {
+            clientX: 221.7,
+            clientY: 146,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+
+        expect(screen.getByText('1 may 2026 · PR · 56:40')).toBeInTheDocument();
+    });
+
+    it('moves between runs in date order with the arrow keys, tagging each record', () => {
+        renderChart();
+        const chart = screen.getByRole('slider');
+
+        fireEvent.keyDown(chart, { key: 'ArrowRight' });
+        expect(screen.getByText('1 may 2026 · PR · 56:40')).toBeInTheDocument();
+        expect(chart).toHaveAttribute(
+            'aria-valuetext',
+            '1 may 2026: 56:40, personal record',
         );
 
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        expect(screen.getByText('6 apr 2026 · 59:10')).toBeInTheDocument();
+        expect(chart).toHaveAttribute(
+            'aria-valuetext',
+            '6 apr 2026: 59:10, best that week',
+        );
+
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
         expect(
-            Number.parseFloat(screen.getByRole('link').style.left),
-        ).toBeCloseTo((6 / 332) * 100);
+            screen.getByText('1 mar 2026 · PR · 1:00:00'),
+        ).toBeInTheDocument();
+        expect(chart).toHaveAttribute('aria-valuenow', '0');
+    });
+
+    it('picks on mouse hover alone, and ignores a touch move that never touched down', () => {
+        mockChartRect();
+        renderChart();
+        const chart = screen.getByRole('slider');
+
+        fireEvent.pointerMove(chart, {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+        expect(screen.queryByText(/59:10/)).not.toBeInTheDocument();
+
+        fireEvent.pointerMove(chart, {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'mouse',
+        });
+        expect(screen.getByText('6 apr 2026 · 59:10')).toBeInTheDocument();
+    });
+
+    it('keeps the pick while the pointer crosses its tooltip to the run link', () => {
+        mockChartRect();
+        renderChart();
+        const chart = screen.getByRole('slider');
+        fireEvent.keyDown(chart, { key: 'ArrowRight' });
+
+        fireEvent.pointerMove(screen.getByText(/1 may 2026/), {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'mouse',
+        });
+
+        expect(screen.getByText('1 may 2026 · PR · 56:40')).toBeInTheDocument();
+    });
+
+    it('closes the tooltip with Escape and on a click outside the chart', () => {
+        renderChart();
+        const chart = screen.getByRole('slider');
+
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        fireEvent.keyDown(chart, { key: 'Escape' });
+        expect(screen.queryByText(/59:10/)).not.toBeInTheDocument();
+
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        fireEvent.click(document.body);
+        expect(screen.queryByText(/59:10/)).not.toBeInTheDocument();
     });
 
     it("places a week's dot on the day its best was run, not on the monday", () => {
-        render(
-            <RecordStaircase
-                steps={[{ ...STEPS[0]!, activity_id: null }]}
-                form={[
-                    {
-                        week: '2026-03-02',
-                        date: '2026-03-04',
-                        value_sec: 3650,
-                        activity_id: 31,
-                    },
-                ]}
-                goalSec={null}
-                kind="distance"
-                today="2026-03-11"
-            />,
-        );
+        mockChartRect();
+        const { container } = renderChart({
+            steps: [STEPS[0]!],
+            form: [
+                {
+                    week: '2026-03-02',
+                    date: '2026-03-04',
+                    value_sec: 3650,
+                    activity_id: 31,
+                },
+            ],
+            today: '2026-03-11',
+        });
 
-        expect(
-            Number.parseFloat(screen.getByRole('link').style.left),
-        ).toBeCloseTo(((96 + 6) / 332) * 100);
+        fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+
+        expect(tooltipLeft(container)).toBeCloseTo(96 + 6);
     });
 
-    it('leaves a marker whose run is gone without a link', () => {
-        render(
-            <RecordStaircase
-                steps={[{ ...STEPS[0]!, activity_id: null }]}
-                form={[]}
-                goalSec={null}
-                kind="distance"
-                today="2026-06-01"
-            />,
-        );
+    it("counts a record run's own weekly best as the record, not a second stop", () => {
+        renderChart({
+            form: [
+                {
+                    ...APRIL_BEST,
+                    date: '2026-05-01',
+                    value_sec: 3400,
+                    activity_id: 12,
+                },
+            ],
+        });
 
+        expect(screen.getByRole('slider')).toHaveAttribute(
+            'aria-valuemax',
+            '1',
+        );
+    });
+
+    it('leaves a record whose run is gone without a run link', () => {
+        renderChart({ steps: [{ ...STEPS[0]!, activity_id: null }], form: [] });
+
+        fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+
+        expect(
+            screen.getByText('1 mar 2026 · PR · 1:00:00'),
+        ).toBeInTheDocument();
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
 
     it('labels the goal line in the record unit and spans from the first record to today', () => {
-        render(
-            <RecordStaircase
-                steps={STEPS}
-                form={[]}
-                goalSec={290}
-                kind="pace"
-                today="2026-06-01"
-            />,
-        );
+        renderChart({ form: [], goalSec: 290, kind: 'pace' });
 
         expect(screen.getByText('goal 4:50')).toBeInTheDocument();
         expect(screen.getByText('1 mar 2026')).toBeInTheDocument();
@@ -110,15 +239,7 @@ describe('RecordStaircase', () => {
     });
 
     it('draws nothing without a record', () => {
-        const { container } = render(
-            <RecordStaircase
-                steps={[]}
-                form={[]}
-                goalSec={null}
-                kind="distance"
-                today="2026-06-01"
-            />,
-        );
+        const { container } = renderChart({ steps: [], form: [] });
 
         expect(container).toBeEmptyDOMElement();
     });

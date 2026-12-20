@@ -10,6 +10,7 @@ import InboxSkeleton from '@/components/inbox/InboxSkeleton';
 import ProfileSkeleton from '@/components/profile/ProfileSkeleton';
 import RunShowSkeleton from '@/components/run/RunShowSkeleton';
 import SettingsSkeleton from '@/components/settings/SettingsSkeleton';
+import { contextualOriginFor } from '@/lib/nav';
 import { readContextualOrigin } from '@/lib/navigationMemory';
 import { navTabFor } from '@/lib/navRoutes';
 import { pendingTabSnapshot, showPending } from '@/lib/pendingTab';
@@ -28,14 +29,12 @@ const SKELETONS: Readonly<Record<string, ComponentType>> = {
 };
 
 function originFrom(from: string): ContextualOrigin | null {
-    const tab = navTabFor(from);
-    if (tab === null) {
-        return readContextualOrigin();
-    }
-
     const { pathname, search, hash } = window.location;
 
-    return { href: pathname + search + hash, scrollY: window.scrollY, tab };
+    return (
+        contextualOriginFor(from, pathname + search + hash, window.scrollY) ??
+        readContextualOrigin()
+    );
 }
 
 /** Whether the tapped History row's run has a saved effort, or null when no row said. */
