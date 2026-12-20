@@ -44,6 +44,12 @@ abstract class AnalyzeGroupJob extends AnalyzeBaseJob
      */
     private array $startedEarlyByType = [];
 
+    /**
+     * Whether this run's claim spent a row attempt ({@see AnalyzeBaseJob::countsAttempt()}),
+     * so a run that hands its rows back before narrating refunds only an attempt it took.
+     */
+    protected bool $attemptCounted = true;
+
     public function __construct(
         public readonly int $subjectId,
         public readonly ?string $discriminator = null,
@@ -90,10 +96,12 @@ abstract class AnalyzeGroupJob extends AnalyzeBaseJob
             fn (Analysis $row): array => [$row->analysis_type->value => $rowState->isEarlyPassRow($row)],
         )->all();
 
+        $this->attemptCounted = $this->countsAttempt($pending);
         if (! $rowState->markGroupProcessing(
             $pending,
             $this->generationToken,
             allowProcessing: $this->attempts() > 1,
+            countsAttempt: $this->attemptCounted,
         )) {
             return;
         }

@@ -189,7 +189,12 @@ class AnalyzeActivityJob extends AnalyzeGroupJob
                 throw new UnavailableException("Speech row for activity {$subject->id} missing");
             }
 
-            app(AnalysisRowState::class)->revertToPendingWithoutAttempt($speech, $this->generationToken);
+            $rowState = app(AnalysisRowState::class);
+            if ($this->attemptCounted) {
+                $rowState->revertToPendingWithoutAttempt($speech, $this->generationToken);
+            } else {
+                $rowState->revertToPending($speech, $this->generationToken);
+            }
 
             return [];
         }

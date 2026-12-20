@@ -24,8 +24,10 @@ use App\Services\AI\NarratedAnalysis;
 use App\Services\AI\Narrators\NarrationContent;
 use App\Services\AI\Narrators\PostRunSpeechNarrator;
 use App\Services\AI\ServedBy;
+use Illuminate\Contracts\Queue\Job as JobContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Mockery\MockInterface;
 
 uses(RefreshDatabase::class);
 
@@ -156,6 +158,39 @@ it('leaves the speech Pending without an attempt when less than its minimum dead
     expect($speech->status)->toBe(AnalysisStatus::Pending)
         ->and($speech->attempts)->toBe(0)
         ->and($speech->content)->toBeNull();
+});
+
+it('refunds no attempt when it defers the speech on a transient retry that spent none', function (): void {
+    config([
+        'llm.uri' => 'https://x.openai.azure.com',
+        'llm.api_key' => 'fake',
+        'llm.timeout' => 5,
+        'ai.agent.deadline_seconds' => 20,
+        'horizon.defaults.supervisor-ai.timeout' => 60,
+    ]);
+    $activity = seedActivityForJob();
+    $speech = Analysis::factory()->queued()->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+        'attempts' => 2,
+    ]);
+
+    $speechMock = Mockery::mock(PostRunSpeechNarrator::class);
+    $speechMock->shouldNotReceive('generate');
+    app()->instance(PostRunSpeechNarrator::class, $speechMock);
+
+    $job = new AnalyzeActivityJob($activity->id, null, $speech->generation_token);
+    /** @var JobContract&MockInterface $fake */
+    $fake = Mockery::mock(JobContract::class);
+    $fake->shouldReceive('attempts')->andReturn(2);
+    $job->setJob($fake);
+    $job->handle(app(AnalysisService::class), app(AnalysisRowState::class));
+
+    $fresh = $speech->refresh();
+    expect($fresh->status)->toBe(AnalysisStatus::Pending)
+        ->and($fresh->attempts)->toBe(2);
 });
 
 it('ignores a group job after a newer generation owns its rows', function (): void {

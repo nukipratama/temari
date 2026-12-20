@@ -454,43 +454,71 @@ it('failed() does not clobber an already-Done row', function (): void {
         ->and($fresh->content)->toBe('kept');
 });
 
-it('bounds total billed runs at MAX_SELF_HEAL_ATTEMPTS across self-heal re-dispatches and queue retries', function (): void {
+it('gives each self-heal round its own queue tries, so a transient outage spends one attempt per round', function (): void {
     $row = makeRowForRowJobTest();
     $calls = new ArrayObject();
     $service = app(AnalysisService::class);
     $rowState = app(AnalysisRowState::class);
 
-    // Walk `attempts` up one billed run at a time: a swallowed
-    // UnavailableException is never retried by the queue, so each of these costs
-    // exactly one call and leaves the row stalled-but-under-budget. The first is
-    // the original dispatch, the second a self-heal re-dispatch.
-    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('upstream down'))->handle($service, $rowState);
-    expect($row->refresh()->attempts)->toBe(1)
-        ->and(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeTrue();
+    foreach (range(1, Analysis::MAX_SELF_HEAL_ATTEMPTS) as $round) {
+        if ($round > 1) {
+            expect(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeTrue();
+            $rowState->markQueued($row->refresh());
+        }
 
-    $rowState->markQueued($row->refresh());
-    countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('upstream down'))->handle($service, $rowState);
-    expect($row->refresh()->attempts)->toBe(2);
+        foreach ([1, 2] as $try) {
+            $job = countingRowJob($row->id, $calls, fn (): Throwable => new TransientUpstreamException('upstream 500'));
+            $released = attachFakeJob($job, attempts: $try);
+            $job->handle($service, $rowState);
 
-    // Last re-dispatch still under budget, now failing transiently with a full
-    // set of its own `$tries` untouched. Only the shared budget can stop it
-    // from releasing two more billed runs on top of the two already spent.
-    expect(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeTrue();
-    $rowState->markQueued($row->refresh());
-    $job = countingRowJob($row->id, $calls, fn (): Throwable => new TransientUpstreamException('rate limited'));
-    $released = attachFakeJob($job, attempts: 1);
+            expect($released->count())->toBe(1);
+        }
 
-    expect(fn () => $job->handle($service, $rowState))->toThrow(TransientUpstreamException::class);
-    expect($released->getArrayCopy())->toBe([]);
+        $job = countingRowJob($row->id, $calls, fn (): Throwable => new TransientUpstreamException('upstream 500'));
+        attachFakeJob($job, attempts: 3);
+        expect(fn () => $job->handle($service, $rowState))->toThrow(TransientUpstreamException::class);
 
-    // The queue still retries that rethrow; the row must refuse to bill again.
-    $job->handle($service, $rowState);
+        expect($row->refresh()->attempts)->toBe($round);
+    }
+
+    $fresh = $row->refresh();
+    expect($calls->count())->toBe(Analysis::MAX_SELF_HEAL_ATTEMPTS * 3)
+        ->and($fresh->status)->toBe(AnalysisStatus::Failed)
+        ->and(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeFalse()
+        ->and(Analysis::query()->deadLettered()->whereKey($row->id)->exists())->toBeTrue();
+});
+
+it('spends one attempt per try on a failure the queue retries by rethrowing, so it dead-letters within one round', function (): void {
+    $row = makeRowForRowJobTest();
+    $calls = new ArrayObject();
+    $service = app(AnalysisService::class);
+    $rowState = app(AnalysisRowState::class);
+
+    foreach (range(1, Analysis::MAX_SELF_HEAL_ATTEMPTS) as $try) {
+        $job = countingRowJob($row->id, $calls, fn (): Throwable => new RuntimeException('boom'));
+        attachFakeJob($job, attempts: $try);
+        expect(fn () => $job->handle($service, $rowState))->toThrow(RuntimeException::class);
+    }
 
     $fresh = $row->refresh();
     expect($calls->count())->toBe(Analysis::MAX_SELF_HEAL_ATTEMPTS)
         ->and($fresh->attempts)->toBe(Analysis::MAX_SELF_HEAL_ATTEMPTS)
-        ->and($fresh->status)->toBe(AnalysisStatus::Failed)
-        ->and(Analysis::query()->stalled()->whereKey($row->id)->exists())->toBeFalse()
+        ->and(Analysis::query()->deadLettered()->whereKey($row->id)->exists())->toBeTrue();
+});
+
+it('spends one attempt per round on a failure the queue never retries', function (): void {
+    $row = makeRowForRowJobTest();
+    $calls = new ArrayObject();
+    $service = app(AnalysisService::class);
+    $rowState = app(AnalysisRowState::class);
+
+    foreach (range(1, Analysis::MAX_SELF_HEAL_ATTEMPTS) as $round) {
+        $rowState->markQueued($row->refresh());
+        countingRowJob($row->id, $calls, fn (): Throwable => new UnavailableException('bad schema'))->handle($service, $rowState);
+    }
+
+    expect($calls->count())->toBe(Analysis::MAX_SELF_HEAL_ATTEMPTS)
+        ->and($row->refresh()->attempts)->toBe(Analysis::MAX_SELF_HEAL_ATTEMPTS)
         ->and(Analysis::query()->deadLettered()->whereKey($row->id)->exists())->toBeTrue();
 });
 
