@@ -9,6 +9,8 @@ code_refs:
   - resources/js/pages/Records/Index.tsx
   - resources/js/pages/Records/Show.tsx
   - resources/js/components/records/RecordStaircase.tsx
+  - resources/js/hooks/useChartZoom.ts
+  - resources/js/components/collection/ChartRangeChips.tsx
   - resources/js/lib/records.ts
   - app/Http/Controllers/ProfileController.php
   - app/Models/PersonalRecord.php
@@ -72,10 +74,21 @@ and the active race's goal time is a dashed line on the matching distance only. 
 was a record run is drawn as the record alone. The chart is one slider, as the old journey chart
 was: a tap, a drag or a hover picks the nearest marker or dot on screen, and the arrow keys step
 through them in date order. The pick shows a dark tooltip ("16 dec 2026 · PR · 58:00") whose
-"open run →" link, with a 44px hit area, is the only way from the chart into the run. The weekly bests are a deferred prop (`form`) computed on read
+"open run →" link, with a 44px hit area, is the only way from the chart into the run. A tap only
+picks: the link ignores the click of a press that began on the chart, since the tooltip can open
+under the finger. The weekly bests are a deferred prop (`form`) computed on read
 from `PersonalRecords::categoryValues`, the same per-run values the steps come from, so a dot never
 sits below the record it trails. Reading only the last 26 weeks keeps that walk bounded
 whatever the athlete's history, and a record not set yet skips it.
+
+The chart zooms on its dates, as the Trends charts do: 3M, 6M and 1Y chips (only those shorter than
+the record's history, plus "all"), two fingers on touch, ctrl or ⌘ + scroll on desktop, and +, - and
+0 on the focused chart. The pieces are shared: [useChartZoom](../../resources/js/hooks/useChartZoom.ts)
+holds the window and its gestures, and [ChartRangeChips](../../resources/js/components/collection/ChartRangeChips.tsx)
+the chips. The y range refits to what is in view, so a zoom into recent weeks spreads their dots, and
+the arrow keys pull the window along. A one-finger drag stays the scrub and a vertical scroll stays
+the page's. The window is kept in Inertia's history state, so it survives "open run →" and back but
+not a fresh visit.
 
 [[profile]] opens `/records` from its
 [RecordsCard](../../resources/js/components/profile/RecordsCard.tsx): the 5K, 10K, half and
