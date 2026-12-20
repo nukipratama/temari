@@ -49,7 +49,7 @@ that before merge.
   Pest tests paired with changed files ([scripts/changed-tests.sh](../../scripts/changed-tests.sh):
   `{Name}Test.php` for each changed class, plus changed tests). A change to a props-emitting path or
   `tests/fixtures/inertia-*` also runs the page-props snapshot tests, `DemoSeedCommandTest` with Pest
-  and `inertia.test.ts` with Vitest. It runs only cheap checks; anything
+  and `inertia.test.ts` with Vitest; a page edit runs `inertia.test.ts` alone. It runs only cheap checks; anything
   shaped like a whole suite is CI's. Vitest `--changed` runs with 3 workers and only when it selects
   at most 40 test files: a change to a widely imported module selects most of the suite, so the step
   passes with a note that CI runs them. After `config:clear` and the dependency check, every step runs in parallel, so the wall

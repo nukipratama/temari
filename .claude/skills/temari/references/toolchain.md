@@ -29,7 +29,7 @@ files paired with the PHP classes changed since the merge base, plus changed tes
 `EveryClassHasATestTest`); the `structure` group still runs in full. A change to a controller, resource,
 `HandleInertiaRequests`, the demo seeders, `resources/js/types/` or the `tests/fixtures/inertia-*`
 snapshot also runs the page-props snapshot tests: `DemoSeedCommandTest` in `pest changed` and
-`inertia.test.ts` in `vitest changed`. The whole suite and coverage are
+`inertia.test.ts` in `vitest changed`; a page under `resources/js/pages/` runs `inertia.test.ts` alone. The whole suite and coverage are
 CI's, on free GitHub-hosted runners, so a change that breaks some *other* class's test is caught
 there, not locally. There is no test impact analysis: Pest 5's TIA was removed because it silently
 fell back to full runs and its CI baseline never published a usable graph (#1226). A re-bench on Pest

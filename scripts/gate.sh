@@ -161,7 +161,8 @@ dependencies_current() {
 }
 
 # The page-props snapshot is checked by two tests no basename pairs with a
-# controller, so a props change selects them explicitly.
+# controller, so a props change selects them explicitly; a page edit selects
+# the Vitest one, which type-checks every page's Props.
 props_changed() {
   changed_paths "$1" | grep -qE '^(app/Http/Controllers/|app/Http/Resources/|app/Http/Middleware/HandleInertiaRequests\.php$|database/seeders/Demo/|resources/js/types/|tests/fixtures/inertia-)'
 }
@@ -171,7 +172,7 @@ props_changed() {
 vitest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
   props_exclude=""
-  if props_changed "$base"; then
+  if props_changed "$base" || changed_paths "$base" | grep -q '^resources/js/pages/'; then
     npx vitest run resources/js/types/inertia.test.ts --maxWorkers=1 || return 1
     props_exclude="--exclude=resources/js/types/inertia.test.ts --passWithNoTests"
   fi
