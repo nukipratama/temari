@@ -1,3 +1,5 @@
+import type { PrCategory } from '@/types/generated';
+
 import { formatDurationHMS, formatPace } from '@/lib/pace';
 
 export type RecordKind = 'distance' | 'pace';
@@ -21,7 +23,7 @@ export const RECORD_CATEGORIES = {
     best_20min: { label: '20 min', kind: 'pace', sets: 'run 20 min' },
     best_30min: { label: '30 min', kind: 'pace', sets: 'run 30 min' },
     best_60min: { label: '60 min', kind: 'pace', sets: 'run 60 min' },
-} as const satisfies Record<string, RecordCategory>;
+} as const satisfies Record<PrCategory, RecordCategory>;
 
 export type RecordCategoryKey = keyof typeof RECORD_CATEGORIES;
 

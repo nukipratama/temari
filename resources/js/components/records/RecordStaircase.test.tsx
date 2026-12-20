@@ -35,6 +35,22 @@ describe('RecordStaircase', () => {
         ]);
     });
 
+    it('centres each link on its marker inside the chart padding', () => {
+        render(
+            <RecordStaircase
+                steps={[STEPS[0]!]}
+                form={[]}
+                goalSec={null}
+                kind="distance"
+                today="2026-06-01"
+            />,
+        );
+
+        expect(
+            Number.parseFloat(screen.getByRole('link').style.left),
+        ).toBeCloseTo((6 / 332) * 100);
+    });
+
     it('leaves a marker whose run is gone without a link', () => {
         render(
             <RecordStaircase

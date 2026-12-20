@@ -6,6 +6,7 @@ import { formatRecord, type RecordKind } from '@/lib/records';
 
 const VIEW_W = 320;
 const VIEW_H = 160;
+const PAD_X = 6;
 const PAD_Y = 14;
 const DAY_MS = 86_400_000;
 
@@ -101,7 +102,7 @@ export default function RecordStaircase({
     return (
         <figure className="relative">
             <svg
-                viewBox={`-6 0 ${VIEW_W + 12} ${VIEW_H}`}
+                viewBox={`${-PAD_X} 0 ${VIEW_W + PAD_X * 2} ${VIEW_H}`}
                 width="100%"
                 height={VIEW_H}
                 preserveAspectRatio="none"
@@ -165,7 +166,7 @@ export default function RecordStaircase({
                                 point.record && 'z-10',
                             )}
                             style={{
-                                left: `${(point.x / VIEW_W) * 100}%`,
+                                left: `${((point.x + PAD_X) / (VIEW_W + PAD_X * 2)) * 100}%`,
                                 top: point.y,
                             }}
                         />

@@ -30,6 +30,7 @@ class RecordsController extends Controller
         $best = PersonalRecordStep::query()
             ->where('user_id', $user->id)
             ->orderBy('set_at')
+            ->orderBy('id')
             ->get()
             ->keyBy(fn (PersonalRecordStep $step): string => $step->category->value);
 
@@ -55,7 +56,7 @@ class RecordsController extends Controller
 
         $steps = [];
         $previous = null;
-        foreach (PersonalRecordStep::query()->where('user_id', $user->id)->where('category', $category)->orderBy('set_at')->get() as $step) {
+        foreach (PersonalRecordStep::query()->where('user_id', $user->id)->where('category', $category)->orderBy('set_at')->orderBy('id')->get() as $step) {
             $steps[] = [
                 'value_sec' => $step->value_sec,
                 'set_at' => $step->set_at->toDateString(),

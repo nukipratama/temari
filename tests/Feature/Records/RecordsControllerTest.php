@@ -95,6 +95,23 @@ it('shows how a record came down, each step with its gain over the one before', 
             ->missing('form'));
 });
 
+it('takes the later write as the record when two runs lowered it at the same moment', function (): void {
+    $user = User::factory()->create();
+    $slower = Activity::factory()->for($user)->create();
+    $faster = Activity::factory()->for($user)->create();
+    recordStep($user, '5km', 1700.0, '2026-04-01', $slower);
+    recordStep($user, '5km', 1690.0, '2026-04-01', $faster);
+
+    $this->actingAs($user)->get('/records')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('groups.0.records.1.value_sec', 1690)
+            ->where('groups.0.records.1.activity_id', $faster->id));
+    $this->actingAs($user)->get('/records/5km')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('steps.1.value_sec', 1690)
+            ->where('steps.1.gain_sec', 10));
+});
+
 it('answers an unknown record with a 404', function (): void {
     $this->actingAs(User::factory()->create())->get('/records/3km')->assertNotFound();
 });
