@@ -8,8 +8,7 @@ published to the host at all (only reached via `sail artisan tinker` or `docker 
 `docker exec -it temari-shared-mysql mysql -usail -p <schema>`; `sail mysql` works only on a fresh
 clone's `local-db` stack), so the only real collision on the main checkout is **fixed host ports**
 (`.env.example`'s `APP_PORT`/`VITE_PORT`), which two worktrees would both try to bind off an
-unmodified `.env`. No changes needed to `.githooks/pre-commit` — its `docker compose ps` check
-already resolves per-cwd correctly.
+unmodified `.env`. `.githooks/pre-commit`'s `docker compose ps` check resolves per checkout.
 
 Worktrees don't each get their own MySQL/Redis, though — see "Shared services" below.
 
@@ -67,6 +66,9 @@ Manual flow:
   worktree, `remove` and `adopt` both use that lock's slot, and `adopt` writes the file again. A
   half-finished `git worktree remove` that was later repaired by hand leaves a worktree in that state.
 - `scripts/worktree info [path]` prints a checkout's slot and ports; never read them from `.env`.
+- `scripts/worktree sync-main`, in the main checkout on a clean `main`, fast-forwards it, deletes
+  local branches whose merged PR head is their tip (skipping any checked out in a worktree), runs
+  `prune`, then the same lockfile-stamped installs, migrations and asset build as setup.
 - Setup prints one line per step. Its full output goes to `storage/logs/worktree-setup.log` in the
   worktree, and the last lines are printed when a step fails.
 
@@ -100,11 +102,9 @@ command it cannot prove stays inside the worktree, and each refusal costs a retr
 
 ### Shared services
 
-Each worktree's own MySQL+Redis was cheap at 2-3 worktrees but doesn't scale: `docker stats` during
-a real `pest --parallel` run showed `mysql_test` peaking at 168% CPU / 641MB — a real cost per idle
-worktree, not just `app`'s own (dominant, ~300% CPU) load. So `compose.shared-services.yml` (a
-separate, pinned-name Compose project: `temari-shared-services`) runs exactly one `mysql`, `redis`,
-`mysql-test` and `redis-test`, and every worktree's `app` talks to those instead of its own —
+`compose.shared-services.yml` (a separate, pinned-name Compose project: `temari-shared-services`)
+runs exactly one `mysql`, `redis`, `mysql-test` and `redis-test`, and every worktree's `app` talks to
+those instead of its own, because a test MySQL per worktree peaked at 168% CPU / 641MB.
 `compose.yaml`'s `mysql`/`redis`/`mysql_test`/`redis_test` are gated behind a `local-db` Compose
 profile that a fresh clone enables by default (`.env.example`'s `COMPOSE_PROFILES=local-db`), so a
 contributor's `sail up` works without the worktree tooling. `scripts/worktree` setup clears it for a
@@ -123,24 +123,17 @@ cleanup or `shared-main`.
 
 Isolation moves from *separate containers* to *separate schema* (MySQL: `temari_slot{N}` /
 `temari_slot{N}_analytics`) and *separate logical Redis DB index* (`3*N` for dev's
-default/cache/pulse). `migrate:fresh` only ever touches the schema its own connection is bound to,
-so one worktree's `migrate:fresh`/paratest run still can't wipe or lock another's — the safety
-property worktrees used to get from separate containers now comes from separate schemas instead.
-Schema provisioning reuses `docker/mysql/init/01-databases.sh` directly against the shared instance
-(same script dev's own `mysql` already runs on a fresh volume).
+default/cache/pulse). `migrate:fresh` only touches the schema its own connection is bound to, so one
+worktree's `migrate:fresh` or paratest run can't wipe or lock another's. Schema provisioning runs
+`docker/mysql/init/01-databases.sh` against the shared instance.
 
 Tests get the same treatment via **`.env.testing`** (gitignored, bootstrapped from
-`.env.testing.example` — same pattern as `.env`/`.env.example`): `phpunit.xml` no longer hardcodes
-`DB_HOST`/`DB_DATABASE`/`DB_ANALYTICS_DATABASE`/`REDIS_HOST`, since Laravel swaps in `.env.testing`
-whenever `APP_ENV=testing` (which `phpunit.xml` still sets). Each worktree's `.env.testing` points
-at the shared test services with `DB_DATABASE=temari_testing_slot{N}`; Laravel's `ParallelTesting`
-still appends its own per-worker suffix on top (`_test_{token}`), so the final name
-(`temari_testing_slot{N}_test_{token}`) is unique per worktree *and* per paratest worker with no
-custom resolver needed. `docker/mysql-test-init.sh`'s grant is already a `` `temari_testing%` ``
-wildcard, so paratest self-creates each per-worker schema exactly like before — the one thing that
-wildcard doesn't cover is the slot's own *unsuffixed* base schema (previously auto-created by
-`mysql_test`'s `MYSQL_DATABASE` env var at container boot, which the shared instance has no
-per-slot equivalent of), so `scripts/worktree` setup creates that one explicitly.
+`.env.testing.example`), which Laravel loads whenever `APP_ENV=testing`, so `phpunit.xml` holds no
+DB or Redis hosts. Each worktree's `.env.testing` points at the shared test services with
+`DB_DATABASE=temari_testing_slot{N}`; `ParallelTesting` appends `_test_{token}`, so every schema is
+unique per worktree and per paratest worker. `docker/mysql-test-init.sh` grants
+`` `temari_testing%` ``, so paratest creates its per-worker schemas itself; `scripts/worktree` setup
+creates the slot's unsuffixed base schema, which that grant doesn't create.
 
 Test Redis follows the same split: `.env.testing`'s `REDIS_DB` holds the slot base `slot*32` (slot 0 =
 main and CI, whose `.env.testing` keeps the example's `REDIS_DB=0`), and `tests/TestCase.php` gives paratest worker
@@ -150,25 +143,18 @@ DBs 0-127 of the 256, disjoint by construction; a token of 16 or more, a base th
 `temari-shared-redis-test` or `127.0.0.1` (CI), so a checkout without `.env.testing` cannot flush dev
 Redis. `scripts/worktree remove` flushes all 32 indices a slot owns.
 
-`vendor/`/`node_modules` stay per-worktree, unchanged — see below, this was deliberately not
-folded into the consolidation.
+`vendor/`/`node_modules` stay per-worktree (see below).
 
-**The Compose gotcha that bit this once, so it doesn't again.** `compose.shared-services.yml` has a
-pinned `name:`, but Compose *also* tracks the invoking directory as part of a project's identity
-(its `working_dir` label). A worktree calling `docker compose up` from its own directory looks like
-a config change to Compose even though the file content is identical — Compose then **recreates**
-the containers to match, and since `mysql-test`/`redis-test` are tmpfs, that recreate silently
-wipes every other worktree's test schema. Measured directly: benchmarking 3 concurrent worktrees
-lost 2 of 3 test schemas mid-run this way. Every call against `compose.shared-services.yml` in
-`scripts/worktree` (its `shared()` helpers and `shared_services_up`) pins `--project-directory` to the
-main checkout (stable across every worktree) specifically to prevent this — **any new call against
-that file must pin it too**, never a bare `docker compose -f compose.shared-services.yml`.
+**Every call against `compose.shared-services.yml` pins `--project-directory` to the main
+checkout**, never a bare `docker compose -f compose.shared-services.yml`. Compose counts the invoking
+directory as part of the project's identity, so a call from another directory recreates the
+containers, and recreating the tmpfs `mysql-test`/`redis-test` wipes every worktree's test schema.
+`scripts/worktree`'s `shared()` helpers and `shared_services_up` pin it.
 
 **Both** migration sets matters. `analytics` is a second connection with its own migration path, so
 a plain `artisan migrate` does not touch it — the script also runs
 `migrate --database=analytics --path=database/migrations/analytics`. Without it `strava_sync_logs`
-and `ai_token_usages` are missing and `/pulse` + `/devtools/narration` 500. This lived only in the script's
-printed next-steps until #614, which is exactly why every worktree skipped it.
+and `ai_token_usages` are missing and `/pulse` + `/devtools/narration` 500.
 
 Composer's and npm's **download caches** are shared across worktrees via fixed-name volumes
 (`temari_composer_cache`/`temari_npm_cache` in `compose.yaml`) — only `vendor/`/`node_modules`
@@ -178,17 +164,11 @@ worktree's install just replays from cache instead of re-downloading over the ne
 right after bringing the stack up, since they're created root-owned on first boot and the container
 always runs as `www-data` — no manual fix needed.
 
-**Throughput, rule of thumb.** `docker stats` during a real `pest --parallel` run showed `app`
-dominates resource use regardless of the shared-services consolidation (peak ~300% CPU; `mysql_test`
-was a distant second at 168%, everything else negligible) — so CPU is the throughput ceiling. Memory
-has a floor: one `tsc` peaks at about 0.55 GB RSS, and one lean gate measured about +1.1 GB over an
-idle baseline of about 1.8 GB, so the 5.8 GiB Docker VM fits the two gates the queue allows (an
-unbounded Vitest run in the old gate took 4.2 GB alone). That is
-why full-suite runs are CI's: the gate runs only cheap checks and at most two gates run at once across
-all checkouts (the gate queue in [docs/architecture/toolchain-gate-and-ci.md](../../../../docs/architecture/toolchain-gate-and-ci.md)), and a full local `pest --parallel` (including `check:full` —
-rector, coverage and the Vite build) is a rare opt-in, **one** worktree at a time. Sharing
-MySQL/Redis mainly buys back memory/container overhead for idle worktrees, not CPU headroom during
-genuinely concurrent heavy test runs.
+**Throughput.** CPU is the ceiling: `app` peaks at ~300% CPU during `pest --parallel`. One lean gate
+adds about 1.1 GB over an idle 1.8 GB, so the 5.8 GiB Docker VM fits the two gates the queue allows
+across all checkouts (the gate queue in [docs/architecture/toolchain-gate-and-ci.md](../../../../docs/architecture/toolchain-gate-and-ci.md)).
+Full-suite runs are CI's; a full local `pest --parallel` (including `check:full`: rector, coverage
+and the Vite build) is a rare opt-in, **one** worktree at a time.
 
 **Git hooks are shared, not per-worktree.** `core.hooksPath` lives in the common `.git/config` that
 linked worktrees inherit, so every worktree runs the *main checkout's* `.githooks/` at whatever
@@ -201,9 +181,7 @@ pins every worktree to the main checkout; `composer install` re-sets it relative
 
 **One fresh-worktree gotcha**, not concurrency-specific: if several worktrees cold-install at the
 same moment, one can occasionally fail mid-extraction on a transient bind-mount visibility race —
-just re-run `scripts/worktree create <name>`, which resumes rather than redoing. (The old
-`MissingAppKeyException` gotcha is gone: the script generates the key itself, and only when `APP_KEY`
-is unset, so a re-run never rotates it out from under a live session.)
+just re-run `scripts/worktree create <name>`, which resumes rather than redoing.
 
 The Docker image (`temari/dev`) and its build cache are shared across worktrees on purpose (plain
 local tag, not project-scoped) — only pass `--build` again if a worktree's slice actually touches

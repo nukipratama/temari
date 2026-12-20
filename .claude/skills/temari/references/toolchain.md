@@ -1,5 +1,8 @@
 ## Toolchain (everything in Docker via Sail)
 
+- The Sail service is `app`: `./vendor/bin/sail exec app …`, never `laravel.test`.
+- A shared stack stopped by hand stays down. Bring it back from any checkout with `docker compose -f compose.shared-services.yml --project-directory "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" up -d --wait`, then `./vendor/bin/sail up -d`; the pinned project directory keeps Compose from recreating the tmpfs test services.
+
 ```bash
 ./vendor/bin/sail up -d                      # start the stack
 ./vendor/bin/sail pest --group=structure     # fast 1:1 + aggregate structural gate (run first)
@@ -31,9 +34,8 @@ files paired with the PHP classes changed since the merge base, plus changed tes
 snapshot also runs the page-props snapshot tests: `DemoSeedCommandTest` in `pest changed` and
 `inertia.test.ts` in `vitest changed`; a page under `resources/js/pages/` runs `inertia.test.ts` alone. The whole suite and coverage are
 CI's, on free GitHub-hosted runners, so a change that breaks some *other* class's test is caught
-there, not locally. There is no test impact analysis: Pest 5's TIA was removed because it silently
-fell back to full runs and its CI baseline never published a usable graph (#1226). A re-bench on Pest
-5.3.5 (#2465) still found whole-suite runs and re-records after lockfile bumps, so it stays out (#2464).
+there, not locally. There is no test impact analysis: Pest's TIA fell back to whole-suite runs and re-recorded after
+lockfile bumps (#1226, #2465), so it stays out (#2464).
 DB-free tests that discover classes by scanning `app/` belong in the `structure` group, which pairing
 cannot reach.
 
@@ -49,24 +51,16 @@ The filtered run reports 0.0% for everything else, which is expected — read on
 
 Worktrees need **git inside the container** for the gate's changed-file steps (rector, `vitest
 --changed`, `pest changed`). `scripts/worktree` setup writes a `compose.override.yaml` that bind-mounts the
-shared git dir **at the same absolute path it has on the host**. A worktree's `.git` is a *file*
-holding that host path, so mounting it anywhere else leaves the pointer dangling. Same path in and out
-means git resolves the repo from `/var/www/html` natively, with **no git environment variables at
-all** — which matters because Composer strips `GIT_DIR`/`GIT_WORK_TREE` from every script it runs, so
-anything built on them died under `composer gate` anyway. A worktree stack brought up without that
-override fails the gate at its first changed-file step (`vitest-changed-base: git cannot read this
-checkout`).
-
-Setting `GIT_DIR` was the old mechanism and it was actively harmful: with `GIT_DIR` pointing at a
-worktree slot under a differently-mounted common dir, container-side git persisted
-`core.worktree=/var/www/html` into the **host's** shared `.git/config`, and every host `git` command
-then failed with *"this operation must be run in a work tree"*. Don't reintroduce it.
+shared git dir **at the same absolute path it has on the host**, because a worktree's `.git` file holds
+that path. A worktree stack brought up without that override fails the gate at its first changed-file
+step (`vitest-changed-base: git cannot read this checkout`). Never use `GIT_DIR`/`GIT_WORK_TREE`
+instead: Composer strips them from every script, and container-side git once wrote `core.worktree` into
+the host's shared `.git/config`, which broke every host `git` command.
 
 `vitest --changed`'s base is resolved by
 [scripts/vitest-changed-base.sh](../../../../scripts/vitest-changed-base.sh), which fails the gate
-rather than falling back — a bare `vitest --changed` diffs the working tree against HEAD, which on a
-clean checkout selects nothing and exits 0. Cost of getting that wrong: it found no git, reported
-`No test files found`, and the step passed having run zero frontend tests.
+rather than falling back: a bare `vitest --changed` on a clean checkout selects nothing and passes
+having run zero tests.
 
 The same base feeds every changed-file step: `GATE_BASE=<ref>` first, then the PR base `gh` recorded
 in `branch.<name>.gh-merge-base`, then `origin/main`. A slice targeting an epic branch sets
@@ -75,4 +69,4 @@ in `branch.<name>.gh-merge-base`, then `origin/main`. A slice targeting an epic 
 
 **Dev commands:**
 - After changing a PHP enum exposed to TS: `./vendor/bin/sail artisan typescript:enums` (`--check` mirrors CI).
-- Local UI/demo data (deterministic, no LLM tokens, no Strava HTTP): `./vendor/bin/sail artisan demo:seed`. Idempotent, re-run any time to converge. It only upserts the current blueprint set, so to purge rows from retired blueprints do a full reset: `./vendor/bin/sail artisan migrate:fresh` then `demo:seed`.
+- Local UI/demo data (deterministic, no LLM tokens, no Strava HTTP): `./vendor/bin/sail artisan demo:seed`. Idempotent, re-run any time to converge. It only upserts the current blueprint set, so purging rows from retired blueprints needs a full reset. Agents can't run `migrate:fresh` (settings deny it): ask the owner to run `./vendor/bin/sail artisan migrate:fresh` and then `demo:seed`.

@@ -20,6 +20,7 @@ Usage:
   scripts/worktree prune
   scripts/worktree info [path]
   scripts/worktree shared-main
+  scripts/worktree sync-main
 EOF
   exit 1
 }
@@ -420,6 +421,19 @@ EOF
     -e "CREATE DATABASE IF NOT EXISTS \`${test_db_schema}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 }
 
+install_migrate_build() {
+  app() { docker compose exec -T app "$@"; }
+
+  app sha256sum -c vendor/.composer.lock.sha256 >/dev/null 2>&1 ||
+    step "composer install" app sh -c 'composer install && sha256sum composer.lock > vendor/.composer.lock.sha256'
+  grep -qE '^APP_KEY=.+' .env || step "app key" app php artisan key:generate
+  step "migrations" app php artisan migrate --force
+  step "analytics migrations" app php artisan migrate --database=analytics --path=database/migrations/analytics --force
+  app sha256sum -c node_modules/.package-lock.sha256 >/dev/null 2>&1 ||
+    step "npm ci" app sh -c 'npm ci --no-audit --no-fund && sha256sum package-lock.json > node_modules/.package-lock.sha256'
+  step "asset build" app npm run build
+}
+
 setup_impl() {
   local worktree="$1"
   local slot="$2"
@@ -460,17 +474,7 @@ setup_impl() {
 
   step "app container up" docker compose up -d
   step "volume ownership" docker compose exec -u root app chown www-data:www-data node_modules /var/cache/composer /var/cache/npm
-
-  app() { docker compose exec -T app "$@"; }
-
-  app sha256sum -c vendor/.composer.lock.sha256 >/dev/null 2>&1 ||
-    step "composer install" app sh -c 'composer install && sha256sum composer.lock > vendor/.composer.lock.sha256'
-  grep -qE '^APP_KEY=.+' .env || step "app key" app php artisan key:generate
-  step "migrations" app php artisan migrate --force
-  step "analytics migrations" app php artisan migrate --database=analytics --path=database/migrations/analytics --force
-  app sha256sum -c node_modules/.package-lock.sha256 >/dev/null 2>&1 ||
-    step "npm ci" app sh -c 'npm ci --no-audit --no-fund && sha256sum package-lock.json > node_modules/.package-lock.sha256'
-  step "asset build" app npm run build
+  install_migrate_build
 
   cat <<EOF
 worktree: slot $slot configured; APP_PORT=$app_port, VITE_PORT=$vite_port.
@@ -1023,6 +1027,50 @@ for you to delete. Full output: storage/logs/worktree-setup.log.
 EOF
 }
 
+sync_main_cmd() {
+  local common_dir
+  local branch
+  local merged_head
+  local worktrees
+
+  is_main_checkout "$CHECKOUT_DIR" || {
+    fail "sync-main runs only in the main checkout"
+    return
+  }
+  cd "$CHECKOUT_DIR"
+  branch="$(git branch --show-current)"
+  [ "$branch" = main ] || {
+    fail "the main checkout is on ${branch:-a detached HEAD}, not main; another session may be using it"
+    return
+  }
+  [ -z "$(git status --porcelain)" ] || {
+    fail "the main checkout has uncommitted changes"
+    return
+  }
+  common_dir="$(git_common_dir_for "$CHECKOUT_DIR")"
+  SETUP_LOG="${CHECKOUT_DIR}/storage/logs/worktree-setup.log"
+  : > "$SETUP_LOG"
+
+  step "fetch" git fetch --prune origin
+  step "main fast-forwarded" git merge --ff-only origin/main
+  worktrees="$(git worktree list --porcelain)"
+  while IFS= read -r branch; do
+    grep -qxF "branch refs/heads/${branch}" <<<"$worktrees" && continue
+    merged_head="$(merged_pr_head_for "$branch")" || continue
+    [ -n "$merged_head" ] && [ "$merged_head" = "$(git rev-parse "refs/heads/${branch}")" ] || continue
+    step "merged branch ${branch} deleted" git branch -D "$branch"
+  done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+  step "worktrees pruned" prune_cmd
+
+  if [[ ",$(env_value .env COMPOSE_PROFILES)," != *,local-db,* ]]; then
+    step "shared MySQL/Redis up" with_shared_services_lock "$common_dir" __shared_services_up "$common_dir"
+  fi
+  step "app container up" docker compose up -d
+  install_migrate_build
+
+  printf 'worktree: main synced to %s. Full output: storage/logs/worktree-setup.log.\n' "$(git rev-parse --short HEAD)"
+}
+
 info_cmd() {
   local checkout
   local slot="main"
@@ -1095,6 +1143,10 @@ case "$command" in
   shared-main)
     [ $# -eq 0 ] || usage
     shared_main_cmd
+    ;;
+  sync-main)
+    [ $# -eq 0 ] || usage
+    sync_main_cmd
     ;;
   remove)
     force=false
