@@ -1,15 +1,19 @@
 import type { ActiveElement, Chart, ChartEvent, Plugin } from 'chart.js';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import type { FormStatus } from '@/types/inertia';
 
+import ChartRangeChips, {
+    RANGE_DAYS,
+} from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
 import { StatDelta } from '@/components/ui/StatTile';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useChartZoom } from '@/hooks/useChartZoom';
 import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
+import { trailingWindow } from '@/lib/chartZoom';
 import { ID_MONTH_SHORT, formatNaiveMonthDayId } from '@/lib/pace';
 
 export interface FitnessTrendPoint {
@@ -92,8 +96,8 @@ function bandRuns(trend: ReadonlyArray<FitnessTrendPoint>): BandRun[] {
 interface FitnessOverlayOptions {
     deloadIndices: number[];
     deloadColor: string;
-    highlightDays: number;
-    total: number;
+    /** The visible index the trailing shade starts at, or null when none is in view. */
+    highlightFrom: number | null;
     highlightColor: string;
     cursorIndex: number | null;
     cursorColor: string;
@@ -126,9 +130,9 @@ function strokeVerticalAt(
 }
 
 /**
- * Draws from `options.plugins.fitnessOverlay`: beneath the line, the trailing
- * `highlightDays` shaded so "a month ago" is a place on the line (skipped once
- * the window is no wider than the shade); above it, a dashed line at each
+ * Draws from `options.plugins.fitnessOverlay`: beneath the line, the last
+ * `highlightDays` before today shaded so "a month ago" is a place on the line
+ * (skipped when the window shows no edge of the shade); above it, a dashed line at each
  * deload-week index and the scrub cursor the readout points at.
  */
 const fitnessOverlayPlugin: Plugin<'line'> = {
@@ -136,16 +140,14 @@ const fitnessOverlayPlugin: Plugin<'line'> = {
     beforeDatasetsDraw(chart) {
         const overlay = overlayOf(chart);
         if (!overlay) return;
-        const { highlightDays, total, highlightColor } = overlay;
-        if (highlightDays <= 0 || total === 0 || highlightDays >= total) {
+        const { highlightFrom, highlightColor } = overlay;
+        if (highlightFrom === null) {
             return;
         }
 
         const { ctx, chartArea } = chart;
         if (!chart.scales.x) return;
-        const x0 = chart.scales.x.getPixelForValue(
-            Math.max(0, total - highlightDays),
-        );
+        const x0 = chart.scales.x.getPixelForValue(highlightFrom);
         ctx.save();
         ctx.fillStyle = highlightColor;
         ctx.fillRect(
@@ -176,10 +178,7 @@ const fitnessOverlayPlugin: Plugin<'line'> = {
 
 const CHART_PLUGINS = [fitnessOverlayPlugin];
 
-type RangeKey = '1M' | '3M' | '1Y';
-
-const RANGE_DAYS: Record<RangeKey, number> = { '1M': 30, '3M': 90, '1Y': 365 };
-const RANGE_KEYS: RangeKey[] = ['1M', '3M', '1Y'];
+const MIN_SPAN_DAYS = 7;
 
 /** "jul" — the short month a date falls in, for the headline's "since jul". */
 function monthShort(iso: string): string {
@@ -189,9 +188,11 @@ function monthShort(iso: string): string {
 
 /**
  * The long-term load line "vs a month ago" owns: one CTL series with a
- * categorical load balance band beneath it, a range chip (1M/3M/1Y, default 3M),
- * a headline reading the value now and the change since the range's start, and
- * a scrub cursor that swaps the headline for a per-day readout. No ATL line,
+ * categorical load balance band beneath it, range chips (1M/3M/1Y, default 3M)
+ * plus pinch and ctrl + wheel zoom (see useChartZoom), a headline reading the
+ * value now and the change since the window's start, and a scrub cursor that
+ * swaps the headline for a per-day readout. Zoom redraws without a tween, so a
+ * pinch tracks the fingers. No ATL line,
  * stat tiles or badge chips.
  */
 export default function FitnessPanel({
@@ -204,13 +205,44 @@ export default function FitnessPanel({
     const ground = isDark ? CHART_GROUND.dark : CHART_GROUND.light;
     const reducedMotion = useReducedMotion();
 
-    const [range, setRange] = useState<RangeKey>('3M');
-    const [cursorIndex, setCursorIndex] = useState<number | null>(null);
-
-    const visible = useMemo(
-        () => trend.slice(-RANGE_DAYS[range]),
-        [trend, range],
+    const chartRef = useRef<HTMLDivElement>(null);
+    const plotRef = useRef<{ left: number; right: number } | null>(null);
+    const full = useMemo(
+        () => ({ start: 0, end: Math.max(trend.length - 1, 1) }),
+        [trend.length],
     );
+    const zoom = useChartZoom({
+        target: chartRef,
+        full,
+        minSpan: MIN_SPAN_DAYS,
+        rememberKey: 'zoom:fitness',
+        enabled: trend.length > 0,
+        initial: trailingWindow(full, RANGE_DAYS['3M']),
+        xFraction: (clientX) => {
+            const rect = chartRef.current?.getBoundingClientRect();
+            const width = rect?.width ?? 0;
+            const plot = plotRef.current ?? { left: 0, right: width };
+            return (
+                (clientX - (rect?.left ?? 0) - plot.left) /
+                (plot.right - plot.left || 1)
+            );
+        },
+    });
+    const from =
+        zoom.window.start > full.start ? Math.floor(zoom.window.start) + 1 : 0;
+    const to = Math.floor(zoom.window.end) + 1;
+    const shadeStart = trend.length - highlightDays;
+    const highlightFrom =
+        highlightDays > 0 && shadeStart > from && shadeStart < to
+            ? shadeStart - from
+            : null;
+
+    const [cursor, setCursor] = useState<{
+        from: number;
+        index: number;
+    } | null>(null);
+
+    const visible = useMemo(() => trend.slice(from, to), [trend, from, to]);
 
     const deloadIndices = useMemo(() => {
         const deload = new Set(annotations.deload);
@@ -258,12 +290,16 @@ export default function FitnessPanel({
                 elements: ActiveElement[],
                 chart: Chart,
             ): void => {
+                plotRef.current = {
+                    left: chart.chartArea.left,
+                    right: chart.chartArea.right,
+                };
                 const overlay = overlayOf(chart);
                 const index = elements[0]?.index ?? null;
                 if (!overlay || overlay.cursorIndex === index) return;
                 overlay.cursorIndex = index;
                 chart.draw();
-                setCursorIndex(index);
+                setCursor(index === null ? null : { from, index });
             },
             plugins: {
                 legend: { display: false },
@@ -271,8 +307,7 @@ export default function FitnessPanel({
                 fitnessOverlay: {
                     deloadIndices,
                     deloadColor: PALETTE.stone,
-                    highlightDays,
-                    total: visible.length,
+                    highlightFrom,
                     highlightColor: `${PALETTE.horizon}22`,
                     cursorIndex: null,
                     cursorColor: ground.border,
@@ -301,7 +336,7 @@ export default function FitnessPanel({
                 },
             },
         }),
-        [ground, reducedMotion, deloadIndices, highlightDays, visible.length],
+        [ground, reducedMotion, deloadIndices, highlightFrom, from],
     );
 
     const runs = useMemo(() => bandRuns(visible), [visible]);
@@ -310,8 +345,8 @@ export default function FitnessPanel({
         [runs],
     );
 
-    const latest = visible.at(-1);
-    if (trend.length === 0 || latest === undefined) {
+    const latest = trend.at(-1);
+    if (latest === undefined) {
         return (
             <p className={className ?? 'text-sm text-text-2'}>
                 not enough training history yet to draw a trend.
@@ -320,7 +355,8 @@ export default function FitnessPanel({
     }
 
     const rangeStart = visible[0];
-    const activePoint = cursorIndex !== null ? visible[cursorIndex] : null;
+    const activePoint =
+        cursor !== null && cursor.from === from ? visible[cursor.index] : null;
     const delta = rangeStart ? latest.ctl - rangeStart.ctl : null;
 
     return (
@@ -346,23 +382,16 @@ export default function FitnessPanel({
                         )}
                     </p>
                 )}
-                <ToggleGroup
-                    value={range}
-                    onValueChange={(key) => {
-                        setRange(key);
-                        setCursorIndex(null);
-                    }}
-                    aria-label="chart range"
-                    className="shrink-0 flex-nowrap"
-                >
-                    {RANGE_KEYS.map((key) => (
-                        <ToggleGroupItem key={key} value={key}>
-                            {key}
-                        </ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
+                <ChartRangeChips
+                    ranges={['1M', '3M']}
+                    allLabel="1Y"
+                    full={full}
+                    window={zoom.window}
+                    onChange={zoom.show}
+                />
             </div>
             <div
+                ref={chartRef}
                 role="img"
                 aria-label={`Long-term load over ${visible.length} days, now at ${latest.ctl.toFixed(1)}.`}
                 className="mt-2 h-[10.5rem]"
@@ -373,6 +402,7 @@ export default function FitnessPanel({
                     data={data}
                     options={options}
                     plugins={CHART_PLUGINS}
+                    updateMode="none"
                 />
             </div>
             <div

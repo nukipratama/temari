@@ -14,6 +14,8 @@ code_refs:
   - resources/js/components/trends/SupportedOverTime.tsx
   - app/Services/Run/Trend/TrendSnapshotWriter.php
   - resources/js/components/trends/panels/FitnessPanel.tsx
+  - resources/js/hooks/useChartZoom.ts
+  - resources/js/components/collection/ChartRangeChips.tsx
   - resources/js/components/ui/StatTile.tsx
   - app/Services/AI/Narrators/TrendReadNarrator.php
   - app/Services/AI/TrendReadFingerprint.php
@@ -86,14 +88,20 @@ app-local `today`, and the calendar slice uses the same Sunday-ending week bound
 
 [MonthComparison](resources/js/components/trends/MonthComparison.tsx) owns the long-term load chart: one
 CTL line over the full 365-day `ctlTrend` series (Chart.js, via
-[FitnessPanel](resources/js/components/trends/panels/FitnessPanel.tsx)), with the trailing 30 days
+[FitnessPanel](resources/js/components/trends/panels/FitnessPanel.tsx)), with the last 30 days before today
 shaded and the deload marker kept — no ATL line, no stat tiles on the chart itself, no badge chips.
 The shade, the deload dashes and the scrub cursor come from one module-level Chart.js plugin
 ([fitnessOverlayPlugin](resources/js/components/trends/panels/FitnessPanel.tsx)) that reads
 `options.plugins.fitnessOverlay` at draw time, because react-chartjs-2 only reads `plugins` on mount;
 a range or ground change reaches it through the memoised `options`, and a scrub writes the cursor
 index there and calls `chart.draw()` from `onHover` ([FitnessPanel](resources/js/components/trends/panels/FitnessPanel.tsx)).
-The 900 ms tween is off under `prefers-reduced-motion`.
+The 900 ms first-draw tween is off under `prefers-reduced-motion`; a range change or a zoom redraws
+without one (`updateMode="none"`), so a pinch tracks the fingers. The chart zooms as the records chart
+does ([[records]]): 1M and 3M chips plus "1Y" for the whole series (default 3M), two fingers on touch,
+ctrl or ⌘ + scroll on desktop, all through the shared
+[useChartZoom](resources/js/hooks/useChartZoom.ts) and
+[ChartRangeChips](resources/js/components/collection/ChartRangeChips.tsx). The headline still reads
+the value today, with the change since the window's first day.
 The categorical load balance band beneath the line is a plain flex strip, not a second Chart.js
 dataset: each day's status (`BAND_BUCKET` in [FitnessPanel](resources/js/components/trends/panels/FitnessPanel.tsx), mirroring
 [TrainingLoad::formStatus()](app/Services/Run/Metrics/TrainingLoad.php)) is bucketed into
