@@ -55,6 +55,7 @@ abstract class AnalyzeRowJob extends AnalyzeBaseJob
             $row,
             $this->generationToken,
             allowProcessing: $this->attempts() > 1,
+            countsAttempt: $this->countsAttempt([$row]),
         )) {
             return;
         }

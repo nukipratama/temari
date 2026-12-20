@@ -94,6 +94,7 @@ abstract class AnalyzeGroupJob extends AnalyzeBaseJob
             $pending,
             $this->generationToken,
             allowProcessing: $this->attempts() > 1,
+            countsAttempt: $this->countsAttempt($pending),
         )) {
             return;
         }

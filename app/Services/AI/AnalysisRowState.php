@@ -104,6 +104,7 @@ class AnalysisRowState
         Analysis $row,
         ?string $generationToken = null,
         bool $allowProcessing = false,
+        bool $countsAttempt = true,
     ): bool {
         $generationToken ??= $row->generation_token;
         $eligibleStatuses = [AnalysisStatus::Pending, AnalysisStatus::Queued, AnalysisStatus::Failed];
@@ -115,13 +116,13 @@ class AnalysisRowState
             ->whereIn('status', $eligibleStatuses)
             ->update([
                 'status' => AnalysisStatus::Processing,
-                'attempts' => DB::raw('attempts + 1'),
+                'attempts' => DB::raw($countsAttempt ? 'attempts + 1' : 'attempts'),
             ]) === 1;
 
         if ($updated) {
             $row->forceFill([
                 'status' => AnalysisStatus::Processing,
-                'attempts' => $row->attempts + 1,
+                'attempts' => $row->attempts + ($countsAttempt ? 1 : 0),
             ])->syncOriginal();
         }
 
@@ -129,7 +130,7 @@ class AnalysisRowState
     }
 
     /** @param Collection<string, Analysis> $rows */
-    public function markGroupProcessing(Collection $rows, ?string $generationToken = null, bool $allowProcessing = false): bool
+    public function markGroupProcessing(Collection $rows, ?string $generationToken = null, bool $allowProcessing = false, bool $countsAttempt = true): bool
     {
         $rows = $rows->values();
         if ($rows->isEmpty()) {
@@ -142,7 +143,7 @@ class AnalysisRowState
             $eligibleStatuses[] = AnalysisStatus::Processing;
         }
 
-        return DB::transaction(function () use ($rows, $generationToken, $eligibleStatuses): bool {
+        return DB::transaction(function () use ($rows, $generationToken, $eligibleStatuses, $countsAttempt): bool {
             $query = Analysis::query()->whereKey($rows->map(fn (Analysis $row): int => $row->id)->all());
             $query = $generationToken === null
                 ? $query->whereNull('generation_token')
@@ -156,7 +157,7 @@ class AnalysisRowState
 
             $updated = $query->whereIn('status', $eligibleStatuses)->update([
                 'status' => AnalysisStatus::Processing,
-                'attempts' => DB::raw('attempts + 1'),
+                'attempts' => DB::raw($countsAttempt ? 'attempts + 1' : 'attempts'),
             ]);
             if ($updated !== $rows->count()) {
                 throw new RuntimeException('Could not atomically claim every narration row');
@@ -175,7 +176,7 @@ class AnalysisRowState
 
                 $row->forceFill([
                     'status' => AnalysisStatus::Processing,
-                    'attempts' => $attempts + 1,
+                    'attempts' => $attempts + ($countsAttempt ? 1 : 0),
                 ])->syncOriginal();
             }
 
@@ -364,7 +365,7 @@ class AnalysisRowState
         Pulse::record('ai_failure', $row->analysis_type->value)->count();
 
         // Push a maintainer alert exactly at the dead-letter crossing: attempts is
-        // bumped once per real run (markProcessing), so it reaches MAX only on the
+        // bumped once per counted run (markProcessing), so it reaches MAX only on the
         // final failing attempt, making this fire once per dead-letter, not per
         // failed attempt. A manual re-arm (attempts -> 0) re-opens the budget, so a
         // later re-exhaustion is a genuine new dead-letter and alerts again.

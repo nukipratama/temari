@@ -71,11 +71,13 @@ class Analysis extends Model
     use HasFactory;
 
     /**
-     * Max real LLM executions before ai:self-heal gives up on a Failed row and
-     * dead-letters it for a manual retry. `attempts` bumps once per job run
-     * (markProcessing) and resets to 0 when the row lands Done (markDone) or on a
-     * user-initiated invalidation, so the budget bounds failures since the last
-     * success; capped no-op dispatches never touch it.
+     * Counted attempts before ai:self-heal gives up on a Failed row and
+     * dead-letters it for a manual retry. `attempts` bumps once per dispatch and
+     * once per rethrow or dead-worker re-entry, never on a transient release's
+     * retry (markProcessing, AnalyzeBaseJob::countsAttempt), and resets to 0
+     * when the row lands Done (markDone) or on a user-initiated invalidation, so
+     * the budget bounds failures since the last success; capped no-op
+     * dispatches never touch it.
      */
     public const int MAX_SELF_HEAL_ATTEMPTS = 3;
 

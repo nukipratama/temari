@@ -83,12 +83,12 @@ abstract class AnalyzeBaseJob implements ShouldQueue
      * Settle a generation failure, given callbacks that mark the affected
      * row(s) failed or re-queued.
      *
-     * Any `TransientUpstreamException` is retryable while both a `TRIES` slot and
-     * a row retry budget remain: re-queue the row(s) and release the job after
-     * the upstream `Retry-After` when present, otherwise the configured backoff,
-     * capped at {@see self::MAX_RETRY_AFTER_SECONDS}. A re-queued row is neither
-     * re-dispatchable nor shown as "Try again", so a manual retry cannot race a
-     * second LLM call.
+     * Any `TransientUpstreamException` is retryable while a `TRIES` slot remains:
+     * re-queue the row(s) and release the job after the upstream `Retry-After`
+     * when present, otherwise the configured backoff, capped at
+     * {@see self::MAX_RETRY_AFTER_SECONDS}. The retry spends no row attempt
+     * ({@see self::countsAttempt()}). A re-queued row is neither re-dispatchable
+     * nor shown as "Try again", so a manual retry cannot race a second LLM call.
      *
      * Every other outcome ends this attempt failed: `UnavailableException` is
      * terminal and swallowed so the worker does not retry; anything else is
@@ -99,7 +99,6 @@ abstract class AnalyzeBaseJob implements ShouldQueue
     protected function settleFailure(Throwable $e, iterable $rows, callable $markFailed, callable $markRequeued): void
     {
         if ($e instanceof TransientUpstreamException
-            && $this->retryBudgetRemains($rows)
             && $this->attempts() < self::TRIES) {
             $markRequeued();
             $this->release(min($e->retryAfterSeconds ?? $this->defaultBackoffSeconds(), self::MAX_RETRY_AFTER_SECONDS));
@@ -127,8 +126,8 @@ abstract class AnalyzeBaseJob implements ShouldQueue
      * Refuse to bill a run the row's retry budget can no longer pay for, and
      * settle it so it dead-letters. Returns true to tell handle() to stop.
      *
-     * `attempts` is the single budget the queue's own `TRIES` retries and
-     * ai:self-heal's re-dispatches both draw from, bounded by
+     * `attempts` counts ai:self-heal rounds plus any rethrow or dead-worker
+     * re-entry ({@see self::countsAttempt()}), bounded by
      * {@see Analysis::MAX_SELF_HEAL_ATTEMPTS}. Every dispatch leaves its row
      * Queued, so a row arriving Failed or Processing is a queue-driven re-entry;
      * a manual re-trigger still gets its run. A halted row that is not already
@@ -168,14 +167,21 @@ abstract class AnalyzeBaseJob implements ShouldQueue
     }
 
     /**
-     * Whether any row of this run may still spend a real LLM attempt.
+     * Whether this run spends a row attempt. A dispatch's first try does, and so
+     * does a re-entry that finds a row not Queued (a rethrow retried, or a worker
+     * that died mid-run); only a transient release re-queues its rows, so its
+     * retry is free and each ai:self-heal round gets a full set of `TRIES`.
      *
      * @param  iterable<Analysis>  $rows
      */
-    private function retryBudgetRemains(iterable $rows): bool
+    protected function countsAttempt(iterable $rows): bool
     {
+        if ($this->attempts() <= 1) {
+            return true;
+        }
+
         foreach ($rows as $row) {
-            if ($row->attempts < Analysis::MAX_SELF_HEAL_ATTEMPTS) {
+            if ($row->status !== AnalysisStatus::Queued) {
                 return true;
             }
         }
