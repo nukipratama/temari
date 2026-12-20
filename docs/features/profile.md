@@ -1,9 +1,9 @@
 ---
 title: Profile
-description: The runner's identity page — Temari's profile voice, lifetime stats, PR progression charts, Strava status
+description: The runner's identity page — Temari's profile voice, lifetime stats, the records card, Strava status
 tags: [feature, profile]
 status: living
-reviewed: 2026-10-09
+reviewed: 2026-12-20
 code_refs:
   - resources/js/pages/Profile.tsx
   - app/Http/Controllers/ProfileController.php
@@ -12,8 +12,7 @@ code_refs:
   - resources/js/components/profile/TimeInZoneBar.tsx
   - resources/js/components/profile/SeasonCard.tsx
   - resources/js/components/profile/PaceTargetsCard.tsx
-  - resources/js/components/profile/ProgressionCard.tsx
-  - resources/js/components/profile/JourneyChart.tsx
+  - resources/js/components/profile/RecordsCard.tsx
   - resources/js/components/temari/MascotWatermark.tsx
   - resources/js/components/UserAvatarLink.tsx
   - app/Services/Run/Metrics/TimeInZoneSummary.php
@@ -34,14 +33,14 @@ code_refs:
 
 # Profile
 
-The Profile page (`/profile`) is the runner's about-me: who they are, how Temari sees them, their lifetime totals, and their PR progression over time. Server entry is [ProfileController](app/Http/Controllers/ProfileController.php) (`__invoke`), rendering the [Profile](resources/js/pages/Profile.tsx) page.
+The Profile page (`/profile`) is the runner's about-me: who they are, how Temari sees them, their lifetime totals, and their race-distance records. Server entry is [ProfileController](app/Http/Controllers/ProfileController.php) (`__invoke`), rendering the [Profile](resources/js/pages/Profile.tsx) page.
 
 **Navigation:** `route('profile')` → `/profile`. Named route: `profile`. There is no bottom-nav "Me" tab — [UserAvatarLink](resources/js/components/UserAvatarLink.tsx) links the avatar in [MobileTopBar](resources/js/components/MobileTopBar.tsx) straight to Profile from every bottom-nav screen. Profile is itself a **pushed screen**: its topbar carries a back chevron to Today and a gear to Settings, and it renders no bottom nav. Profile and Settings stay two separate routes/controllers, not a merged `/me?segment=` route. There is no `/aku` route, and the `/profil` redirect was deleted along with every other legacy redirect. The segmented `MeTabs` nav that used to sit atop both pages was cut, as were the `/accessories` route, controller and page.
 
 ## System dependencies
 
 - **AI narration** — `profileVoice` (`ProfileVoice`) is an `Analysis` row from the [[ai-pipeline]]. It is the page's only narrated block.
-- **Gamification** — the `PersonalRecord` rows behind the progression charts, and the `Season`/`SeasonGoal`/streak data behind the Season & streak panel, come from [[gamification]].
+- **Gamification** — the `PersonalRecord` rows behind the records card, and the `Season`/`SeasonGoal`/streak data behind the Season & streak panel, come from [[gamification]].
 - **Settings** — the Telegram toggles, HR-zone entry, and account deletion moved to the [[settings]] hub; Profile links to it.
 - **Data model** — `PersonalRecord` shape in [[data-model]].
 
@@ -53,7 +52,7 @@ The panel is **card-toned with a horizon halo**, not a sky-gradient panel — th
 
 This is the merged profile voice: it reads who the runner is from their 12-week mood mix and backs that reading with their lifetime numbers, in one billed call ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php) carries `get_persona_mix` alongside `get_lifetime_stats`, `get_training_paces` and `get_progression_signal`). Server side, `ProfileController::resolveProfileVoice` looks up the `ProfileVoice` analysis keyed by **ISO week** (`isoFormat('GGGG-[W]WW')`) and returns `Analysis::toPayload`. The numbers on the page are live; the prose is refreshed once a week by `ai:weekly-profile` (`invalidate: false`, so the week key is the refresh) or on demand via "Reread". See [[recaps]] and [[ai-pipeline]].
 
-**The evidence it may quote is bounded by the schema, not by the prompt's prose.** The prompt has asked for "one, at most two" numbers since the merge, and live output stacked four of them beside the mood percentages. The fix is [TrendReadNarrator](app/Services/AI/Narrators/TrendReadNarrator.php)'s `reading` move applied here: the response schema carries two required `evidence_*` slots ahead of the paragraph ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php)), the model fills them with the already-formatted figures before it writes a word, and the paragraph may quote nothing but those two — so a third figure has no field to arrive in. The slots are never rendered; only required. **A schema slot is a commitment, not a bound** — live output on 2026-09-10 filled both slots correctly and then quoted a `weekly_streak` figure neither one held, because the prompt carved the streak out as free to mention. The carve-out is gone (the streak is a slot candidate like any other) and the bound is now checked in code: every figure the paragraph quotes is extracted and matched against the two slots plus the mood mix the prompt exempts as *claim* rather than evidence, including the tool's lookback window, its half-window and total run count ([`figureComplaint`](app/Services/AI/Narrators/ProfileVoiceNarrator.php), [QuotedFigures](app/Services/AI/Narrators/QuotedFigures.php)). A leaked figure is handed back to the model once with the offending numbers quoted, and a second leak throws, so the block fails honestly rather than shipping a number the athlete cannot trace ([StructuredChatCaller](app/Services/AI/StructuredChatCaller.php)). The same output printed `1607 seconds` where [ProgressionCard](resources/js/components/profile/ProgressionCard.tsx) prints `26:47` for the same delta, so [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) now returns `delta_formatted` beside the raw `delta_sec` and its description makes the formatted one the only quotable form.
+**The evidence it may quote is bounded by the schema, not by the prompt's prose.** The prompt has asked for "one, at most two" numbers since the merge, and live output stacked four of them beside the mood percentages. The fix is [TrendReadNarrator](app/Services/AI/Narrators/TrendReadNarrator.php)'s `reading` move applied here: the response schema carries two required `evidence_*` slots ahead of the paragraph ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php)), the model fills them with the already-formatted figures before it writes a word, and the paragraph may quote nothing but those two — so a third figure has no field to arrive in. The slots are never rendered; only required. **A schema slot is a commitment, not a bound** — live output on 2026-09-10 filled both slots correctly and then quoted a `weekly_streak` figure neither one held, because the prompt carved the streak out as free to mention. The carve-out is gone (the streak is a slot candidate like any other) and the bound is now checked in code: every figure the paragraph quotes is extracted and matched against the two slots plus the mood mix the prompt exempts as *claim* rather than evidence, including the tool's lookback window, its half-window and total run count ([`figureComplaint`](app/Services/AI/Narrators/ProfileVoiceNarrator.php), [QuotedFigures](app/Services/AI/Narrators/QuotedFigures.php)). A leaked figure is handed back to the model once with the offending numbers quoted, and a second leak throws, so the block fails honestly rather than shipping a number the athlete cannot trace ([StructuredChatCaller](app/Services/AI/StructuredChatCaller.php)). The same output printed `1607 seconds` where the Profile's journey card (since replaced by the records card) printed `26:47` for the same delta, so [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) now returns `delta_formatted` beside the raw `delta_sec` and its description makes the formatted one the only quotable form.
 
 ## Stat row
 
@@ -109,13 +108,20 @@ Both performance date and confirmation timestamp are checked against a caller-su
 
 The whole block is absent — bar, legend and label — when no run in the window recorded heart rate, rather than drawing an empty rail. `PersonaMixTool` survives as narration context for the hero voice.
 
-## Journey (progression)
+## Records
 
-When `progressionByCategory` is non-empty, [ProgressionCard](resources/js/components/profile/ProgressionCard.tsx) renders distance pills (5K / 10K / HM / FM), a "now … from then …" readout, the gap as a quote, a total chip and the goal chip, and [JourneyChart](resources/js/components/profile/JourneyChart.tsx) — an inline-SVG polyline with a fatter marker on the PR and a tappable tooltip per point. The series are built server-side by `ProfileController::buildProgressionByCategory` via `ProgressionSeriesBuilder`, over the four `PROGRESSION_CATEGORIES`.
+[RecordsCard](resources/js/components/profile/RecordsCard.tsx) shows the 5K, 10K, half and marathon
+bests in a 2×2 grid of tiles, each the time and the date it was set, each opening its record on
+`/records/{category}`, with "see all" to `/records` ([[records]]). A distance not set yet reads
+"not yet" and what sets it. With none of the four set, the card is not drawn. The `records` prop is
+one query over `personal_records` (`ProfileController::records`), not deferred.
 
-**Progress has a direction.** The readout, the quote and the total chip all read one figure the server computes once per distance ([`ProgressionSeriesBuilder::progress`](app/Services/Run/ProgressionSeriesBuilder.php)): the best time in the first four weeks of the 26-week lookback against the best in the last four, returned as a `relation` word (`faster` / `slower` / `flat`, flat being a change under 1% of the earlier time) beside an unsigned `delta_sec`. When either window has no run at that distance there is no figure, and the card draws only the chart and any goal chip. The card says "faster" only when the relation is faster ([ProgressionCard](resources/js/components/profile/ProgressionCard.tsx)); it used to print the spread between the slowest and fastest weekly best as "faster", so a regression read as a gain. [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) reads the same figure, ranks distances by relative improvement so a longer distance cannot win on absolute seconds, and hands the model the relation word, never a signed number.
-
-The pills only offer distances the athlete actually has times at. The prototype draws all four because it has no data to be missing; offering a distance with nothing behind it would be a control that cannot work. The card opens on the active race's distance (the one series carrying `goal_sec`), else on the longest distance with a progress figure, else on the longest distance; a pill the athlete taps then holds for the visit ([ProgressionCard](resources/js/components/profile/ProgressionCard.tsx)). The Chart.js `ProgressionChart` was replaced here — the prototype draws a compact journey line, not an axis-and-grid chart — which orphaned that component; `LineChart` itself survives, still lazy-loaded by Trends and Race.
+The card replaced the journey chart (#2779), which plotted the best whole-run time of each week over
+26 weeks: recent form, not when records fell. That weekly-best reading lives on as the faint dots on
+each record's detail. `ProgressionSeriesBuilder` stays, because
+[ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) reads its
+`progress` figure (the best of the lookback's first four weeks against its last four, as a
+`faster` / `slower` / `flat` word) for the profile voice.
 
 ## Race and season
 
@@ -140,7 +146,7 @@ come back: the day-grained streak readout was cut, and the week streak surfaces 
 
 ## Not on this page
 
-PRs surface only as the progression charts above; the Personal Bests panel that used to list them on `/trends` was cut ([[records]]). Accessories are not rendered here either — the page that drew them was deleted, and the unlock catalog behind it has since been removed outright (see [[gamification]]).
+PRs surface here only as the records card above, which opens the full `/records` screen; the Personal Bests panel that used to list them on `/trends` was cut ([[records]]). Accessories are not rendered here either — the page that drew them was deleted, and the unlock catalog behind it has since been removed outright (see [[gamification]]).
 
 ## Settings
 

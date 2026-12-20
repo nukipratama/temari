@@ -81,7 +81,6 @@ it('paints a fresh athlete\'s identity, empty stats, chill pose and voice while 
             ->missing('timeInZone')
             ->missing('season')
             ->missing('seasonWeeks')
-            ->missing('progressionByCategory')
             ->etc());
 });
 
@@ -246,54 +245,21 @@ it('serves the hero stats from LifetimeStats, keeping 1dp total km and 2dp longe
             ->etc());
 });
 
-it('reads the progression goal line off the active race, on that race distance only', function (): void {
+it('hands the records card the 5K, 10K, half and marathon bests, nothing for one not yet set', function (): void {
     $user = User::factory()->create();
-    RaceGoal::factory()->for($user)->create([
-        'distance_m' => 10_000,
-        'goal_time_sec' => 3_000,
-        'completed_at' => null,
-    ]);
+    PersonalRecord::factory()->for($user)->create(['category' => '10km', 'value_sec' => 2_900.0, 'set_at' => '2026-04-09 07:00:00']);
+    PersonalRecord::factory()->for($user)->create(['category' => '1km', 'value_sec' => 240.0]);
 
-    foreach (['10km' => 10_000.0, 'half_marathon' => 21_097.5] as $category => $distance) {
-        PersonalRecord::factory()->for($user)->create([
-            'category' => $category,
-            'value_sec' => $distance / 3.5,
-        ]);
-        $activity = Activity::factory()->for($user)->analyzed()->create();
-        ActivityDetail::factory()->for($activity)->create([
-            'distance' => $distance,
-            'elapsed_time' => (int) round($distance / 3.5),
-            'start_date_local' => Carbon::today()->subWeek(),
-        ]);
-    }
-
-    $this->actingAs($user)
-        ->get('/profile', inertiaPartialHeaders($this->actingAs($user), '/profile', 'Profile', 'progressionByCategory'))
-        ->assertJsonPath('props.progressionByCategory.10km.goal_sec', 3_000)
-        ->assertJsonPath('props.progressionByCategory.half_marathon.goal_sec', null);
-});
-
-it('leaves the progression goal line empty when no race is active', function (): void {
-    $user = User::factory()->create();
-    RaceGoal::factory()->for($user)->create([
-        'distance_m' => 10_000,
-        'goal_time_sec' => 3_000,
-        'completed_at' => Carbon::yesterday(),
-    ]);
-    PersonalRecord::factory()->for($user)->create([
-        'category' => '10km',
-        'value_sec' => 2_900.0,
-    ]);
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'distance' => 10_000.0,
-        'elapsed_time' => 2_900,
-        'start_date_local' => Carbon::today()->subWeek(),
-    ]);
-
-    $this->actingAs($user)
-        ->get('/profile', inertiaPartialHeaders($this->actingAs($user), '/profile', 'Profile', 'progressionByCategory'))
-        ->assertJsonPath('props.progressionByCategory.10km.goal_sec', null);
+    $this->actingAs($user)->get('/profile')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('records', [
+                ['category' => '5km', 'value_sec' => null, 'set_at' => null],
+                ['category' => '10km', 'value_sec' => 2_900, 'set_at' => '2026-04-09'],
+                ['category' => 'half_marathon', 'value_sec' => null, 'set_at' => null],
+                ['category' => 'marathon', 'value_sec' => null, 'set_at' => null],
+            ])
+            ->missing('progressionByCategory')
+            ->etc());
 });
 
 it('does not recompute the lifetime totals on the request that only fetches the deferred props', function (): void {
@@ -318,8 +284,8 @@ it('does not recompute the lifetime totals on the request that only fetches the 
 });
 
 // A budget, not an exact count. The deferred leg is where the whole page's cost
-// sits — the progression chart, the fitness estimates and the season summary all
-// resolve there, and they reach the athlete's active race independently.
+// sits — the fitness estimates and the season summary both resolve there, and
+// they reach the athlete's active race independently.
 it('resolves the deferred Profile props inside their query budget', function (): void {
     $user = User::factory()->create();
     $race = RaceGoal::factory()->for($user)->create([
@@ -347,7 +313,7 @@ it('resolves the deferred Profile props inside their query budget', function ():
         $this->actingAs($user),
         '/profile',
         'Profile',
-        'progressionByCategory,fitness,timeInZone,season,seasonWeeks',
+        'fitness,timeInZone,season,seasonWeeks',
     );
 
     $queries = 0;

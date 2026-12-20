@@ -2,7 +2,6 @@ import { Deferred, Head } from '@inertiajs/react';
 import { Footprints, Gauge, Route, Timer, Trophy } from 'lucide-react';
 
 import type { HeroStat } from '@/components/profile/ProfileHero';
-import type { ProgressionSeries } from '@/components/profile/ProgressionCard';
 import type { ProfileSeason } from '@/components/profile/SeasonCard';
 import type { TimeInZone } from '@/components/profile/TimeInZoneBar';
 import type { SeasonSummaryWeek } from '@/lib/plan';
@@ -16,24 +15,21 @@ import PaceTargetsCard, {
 } from '@/components/profile/PaceTargetsCard';
 import ProfileHero from '@/components/profile/ProfileHero';
 import RaceCard from '@/components/profile/RaceCard';
+import RecordsCard, {
+    type ProfileRecord,
+} from '@/components/profile/RecordsCard';
 import SeasonCard from '@/components/profile/SeasonCard';
-import DownloadNotice from '@/components/ui/DownloadNotice';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
 import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
 import PageHero from '@/components/ui/PageHero';
-import { SkeletonChart, SkeletonRows } from '@/components/ui/Skeleton';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import UserAvatar from '@/components/UserAvatar';
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { appLayout } from '@/layouts/appLayout';
-import { lazyIsland } from '@/lib/lazyIsland';
 import { formatPace } from '@/lib/pace';
 import { pillButtonVariants } from '@/lib/variants';
-
-const ProgressionCard = lazyIsland(
-    () => import('@/components/profile/ProgressionCard'),
-);
 
 interface IdentityPayload {
     name: string;
@@ -65,7 +61,7 @@ interface ProfileProps {
     stats: StatsPayload;
     profileVoice?: AnalysisPayload;
     mood: Mood;
-    progressionByCategory?: Record<string, ProgressionSeries> | null;
+    records: ProfileRecord[];
     fitness?: FitnessPayload | null;
     timeInZone?: TimeInZone | null;
     season?: ProfileSeason | null;
@@ -77,7 +73,7 @@ export default function Profile({
     stats,
     profileVoice,
     mood,
-    progressionByCategory,
+    records,
     fitness,
     timeInZone,
     season,
@@ -203,27 +199,9 @@ export default function Profile({
                         }
                     </Deferred>
 
-                    <Deferred
-                        data="progressionByCategory"
-                        fallback={<SkeletonChart />}
-                    >
-                        {() =>
-                            progressionByCategory &&
-                            Object.keys(progressionByCategory).length > 0 ? (
-                                <ProgressionCard
-                                    missing={(state) => (
-                                        <DownloadNotice
-                                            what="your journey chart"
-                                            {...state}
-                                            className="h-[180px]"
-                                        />
-                                    )}
-                                    fallback={<SkeletonChart />}
-                                    byCategory={progressionByCategory}
-                                />
-                            ) : null
-                        }
-                    </Deferred>
+                    {records.some((record) => record.value_sec !== null) && (
+                        <RecordsCard records={records} />
+                    )}
                 </LaneStack>
             </PageContainer>
         </>
