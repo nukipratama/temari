@@ -155,7 +155,7 @@ finish() {
 
 dependencies_current() {
   npm ls --depth=0 >/dev/null 2>&1 \
-    || { echo "node_modules is out of date with package-lock.json; run ./vendor/bin/sail npm ci"; return 1; }
+    || { echo "node_modules does not satisfy package.json; run ./vendor/bin/sail npm ci"; return 1; }
   composer install --dry-run --no-interaction --no-scripts 2>&1 | grep -q 'Nothing to install' \
     || { echo "vendor/ is out of date with composer.lock; run ./vendor/bin/sail composer install"; return 1; }
 }
