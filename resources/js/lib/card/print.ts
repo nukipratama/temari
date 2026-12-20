@@ -67,7 +67,7 @@ const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
  * Every print of one kind in the current ink, in picker order. A
  * sticker whose route or line the run lacks is left out, and so is the splits
  * style of either kind when the run has no splits: the popup greys that one
- * out with its reason instead.
+ * out instead when `splits_unavailable` gives a reason.
  */
 export function printTargets(
     payload: CardFactsPayload,

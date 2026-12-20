@@ -396,7 +396,7 @@ final readonly class CardFacts
     /**
      * Intervals when the laps show reps or the day's judged run did an interval plan; tempo when it
      * did a tempo plan, with the blocks the day's judge measured on it. A plan names the run only
-     * when the judge found it done or measured its blocks in this run.
+     * when the judge found it done or this run shows reps.
      *
      * @return array{type: string, blocks: array{count: int, minutes: int}|null}|null
      */

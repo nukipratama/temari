@@ -86,7 +86,7 @@ export interface CardFactsPayload {
     /** The run's share caption, null until the speech is generated. */
     flavor: string | null;
     workout: WorkoutPayload | null;
-    /** Null exactly when `splits_unavailable` says why. */
+    /** Null when `splits_unavailable` says why, or when the run is neither a session nor a race. */
     splits: SplitsPayload | null;
     splits_unavailable: string | null;
 }
