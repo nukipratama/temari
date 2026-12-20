@@ -913,3 +913,15 @@ function forecastFollowed(User $user, int $weeks): array
 
     return $asked;
 }
+
+/**
+ * @param  array<string, float>  $asked
+ * @param  array<string, float>  $forecast
+ */
+function expectForecastHeld(array $asked, array $forecast): void
+{
+    expect(array_keys($forecast))->toBe(array_keys($asked));
+    foreach ($asked as $monday => $km) {
+        expect($forecast[$monday])->toEqualWithDelta($km, 0.1001, "week of {$monday}");
+    }
+}

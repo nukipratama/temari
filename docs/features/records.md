@@ -63,13 +63,16 @@ served by [RecordsController](../../app/Http/Controllers/RecordsController.php) 
 - **`/records/{category}`** ([Records/Show](../../resources/js/pages/Records/Show.tsx)): the number
   first (the record, the date, its gain over the record before), then
   [RecordStaircase](../../resources/js/components/records/RecordStaircase.tsx), then every record
-  run newest first, each opening its run. A pace window reads the same in pace per km.
+  run newest first, each opening its run. A pace window reads the same in pace per km. A run
+  opened from here goes back to this page at the scroll it left, not to History.
 
 The staircase spans all time, from the first record to today. It steps down at every record,
 because a faster time sits lower. Faint dots behind it are the best of each of the last 26 weeks, each on the day it was run,
-and the active race's goal time is a dashed line on the matching distance only. Every marker and
-dot is a link to its run, with a 44px hit area and a "record 58:00, 16 dec 2026" or "week of
-7 dec 2026, best 1:02:30" name. The weekly bests are a deferred prop (`form`) computed on read
+and the active race's goal time is a dashed line on the matching distance only. A week whose best
+was a record run is drawn as the record alone. The chart is one slider, as the old journey chart
+was: a tap, a drag or a hover picks the nearest marker or dot on screen, and the arrow keys step
+through them in date order. The pick shows a dark tooltip ("16 dec 2026 · PR · 58:00") whose
+"open run →" link, with a 44px hit area, is the only way from the chart into the run. The weekly bests are a deferred prop (`form`) computed on read
 from `PersonalRecords::categoryValues`, the same per-run values the steps come from, so a dot never
 sits below the record it trails. Reading only the last 26 weeks keeps that walk bounded
 whatever the athlete's history, and a record not set yet skips it.

@@ -142,6 +142,65 @@ describe('navigationMemory', () => {
         });
     });
 
+    it('captures a record page that opens a run, and returns to it at its scroll', () => {
+        const scrollTo = vi.fn();
+        vi.stubGlobal('scrollTo', scrollTo);
+        vi.stubGlobal(
+            'requestAnimationFrame',
+            (callback: FrameRequestCallback) => {
+                callback(0);
+                return 1;
+            },
+        );
+        const recordPage: NavigationPage = {
+            component: 'Records/Show',
+            url: '/records/half_marathon',
+            props: { auth: { user: { id: 7 } } },
+        };
+        window.history.replaceState({}, '', recordPage.url);
+        window.scrollY = 420;
+        startContextualBackSession(recordPage, router);
+
+        fireBefore('/activities/42');
+        fireNavigate({
+            component: 'Runs/Show',
+            url: '/activities/42',
+            props: { auth: { user: { id: 7 } } },
+        });
+
+        expect(readContextualOrigin()).toEqual({
+            href: '/records/half_marathon',
+            scrollY: 420,
+            tab: null,
+            screen: 'Records/Show',
+        });
+        expect(tabMemorySnapshot()).toBeNull();
+
+        fireBefore('/records/half_marathon');
+        fireNavigate(recordPage);
+
+        expect(scrollTo).toHaveBeenCalledWith({ top: 420, behavior: 'auto' });
+        expect(readContextualOrigin()).toBeNull();
+    });
+
+    it('keeps no origin for a pushed screen that is not one', () => {
+        const inbox: NavigationPage = {
+            component: 'Inbox',
+            url: '/inbox',
+            props: { auth: { user: { id: 7 } } },
+        };
+        startContextualBackSession(inbox, router);
+
+        fireBefore('/activities/42');
+        fireNavigate({
+            component: 'Runs/Show',
+            url: '/activities/42',
+            props: { auth: { user: { id: 7 } } },
+        });
+
+        expect(readContextualOrigin()).toBeNull();
+    });
+
     it('does not capture an external target', () => {
         startContextualBackSession(PLAN_PAGE, router);
 
@@ -257,6 +316,19 @@ describe('navigationMemory', () => {
             scrollY: 300,
             tab: 'plan',
         });
+
+        expect(readContextualOrigin()).toBeNull();
+    });
+
+    it.each([
+        ['an unknown pushed screen', { tab: null, screen: 'Inbox' }],
+        ['a pushed origin without its screen', { tab: null }],
+        ['an unknown tab', { tab: 'profile' }],
+    ])('rejects %s as a saved origin', (_, fields) => {
+        window.sessionStorage.setItem(
+            'temari:navigation:origin',
+            JSON.stringify({ href: '/records/5k', scrollY: 0, ...fields }),
+        );
 
         expect(readContextualOrigin()).toBeNull();
     });

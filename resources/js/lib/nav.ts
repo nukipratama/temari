@@ -25,11 +25,17 @@ export interface BackTarget {
     label: string;
 }
 
-export interface ContextualOrigin {
-    href: string;
-    scrollY: number;
-    tab: TabId;
-}
+/** Pushed screens a run opened from goes back to, with the back label. */
+const PUSHED_ORIGINS = {
+    'Records/Show': 'Records',
+} as const;
+
+export type PushedOrigin = keyof typeof PUSHED_ORIGINS;
+
+/** The screen a run was opened from: a tab, or a pushed screen such as a record page. */
+export type ContextualOrigin = { href: string; scrollY: number } & (
+    { tab: TabId } | { tab: null; screen: PushedOrigin }
+);
 
 export const ITEMS: ReadonlyArray<NavItem> = [
     {
@@ -71,6 +77,39 @@ export const BACK_TARGETS: Readonly<Record<string, BackTarget>> = {
 
 export type NavDirection = 'push' | 'pop';
 
+export function isPushedOrigin(component: unknown): component is PushedOrigin {
+    return (
+        typeof component === 'string' &&
+        Object.hasOwn(PUSHED_ORIGINS, component)
+    );
+}
+
+/** The origin `component` at `href` leaves for a run it opens, or null when it is none. */
+export function contextualOriginFor(
+    component: string,
+    href: string,
+    scrollY: number,
+): ContextualOrigin | null {
+    const tab = navTabFor(component);
+    if (tab !== null) {
+        return { href, scrollY, tab };
+    }
+
+    return isPushedOrigin(component)
+        ? { href, scrollY, tab: null, screen: component }
+        : null;
+}
+
+/** Whether `origin` was left on the screen `component` renders. */
+export function originIsScreen(
+    origin: ContextualOrigin,
+    component: string,
+): boolean {
+    return origin.tab === null
+        ? origin.screen === component
+        : origin.tab === navTabFor(component);
+}
+
 /** The default tab destination, resetting a calendar to the month of the server's `today`. */
 export function defaultTabHrefFor(
     tab: TabId,
@@ -102,12 +141,12 @@ export function backTargetFor(
     }
 
     if (component === 'Runs/Show' && origin !== null) {
-        const item = ITEMS.find((candidate) => candidate.id === origin.tab);
-        if (item !== undefined) {
-            return {
-                href: origin.href,
-                label: item.label,
-            };
+        const label =
+            origin.tab === null
+                ? PUSHED_ORIGINS[origin.screen]
+                : ITEMS.find((candidate) => candidate.id === origin.tab)?.label;
+        if (label !== undefined) {
+            return { href: origin.href, label };
         }
     }
 

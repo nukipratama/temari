@@ -154,6 +154,13 @@ export default function WeekPlanWidget({
                 <StatTile
                     label="sessions"
                     value={`${Math.round(creditedTweened)}/${weekPlan.sessions_this_week}`}
+                    delta={
+                        weekPlan.extra_this_week > 0 ? (
+                            <span className="font-mono text-xs font-bold tabular-nums text-text-3">
+                                +{weekPlan.extra_this_week} extra
+                            </span>
+                        ) : undefined
+                    }
                 />
                 <StatTile label="trimp" value={trimpValue} />
             </div>

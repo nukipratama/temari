@@ -455,6 +455,20 @@ describe('pushSlide directions', () => {
             expect(navDirection('Runs/Show', 'History', origin)).toBeNull();
         });
 
+        it('pops a run back to the record page it was opened from', () => {
+            const origin = {
+                href: '/records/5k',
+                scrollY: 0,
+                tab: null,
+                screen: 'Records/Show' as const,
+            };
+
+            expect(navDirection('Runs/Show', 'Records/Show', origin)).toBe(
+                'pop',
+            );
+            expect(navDirection('Runs/Show', 'History', origin)).toBeNull();
+        });
+
         it.each([
             ['Home', 'Plan'],
             ['Inbox', 'Plan'],

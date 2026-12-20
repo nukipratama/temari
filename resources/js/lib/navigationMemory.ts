@@ -2,6 +2,7 @@ import type { router as inertiaRouter } from '@inertiajs/react';
 
 import type { ContextualOrigin, TabId } from '@/lib/nav';
 
+import { contextualOriginFor, isPushedOrigin, originIsScreen } from '@/lib/nav';
 import { isTabId, navTabFor, TAB_IDS } from '@/lib/navRoutes';
 import { readSession, removeSession, writeSession } from '@/lib/safeStorage';
 
@@ -214,31 +215,43 @@ export function clearNavigationMemory(): void {
     window.dispatchEvent(new Event(TAB_CHANGE_EVENT));
 }
 
+function contextualOrigin(value: unknown): ContextualOrigin | null {
+    if (typeof value !== 'object' || value === null) return null;
+
+    const origin = value as {
+        href?: unknown;
+        scrollY?: unknown;
+        tab?: unknown;
+        screen?: unknown;
+    };
+    const href =
+        typeof origin.href === 'string' ? internalHref(origin.href) : null;
+    if (
+        href === null ||
+        typeof origin.scrollY !== 'number' ||
+        !Number.isFinite(origin.scrollY) ||
+        origin.scrollY < 0
+    ) {
+        return null;
+    }
+
+    const tab = tabId(origin.tab);
+    if (tab !== null) {
+        return { href, scrollY: origin.scrollY, tab };
+    }
+
+    return origin.tab === null && isPushedOrigin(origin.screen)
+        ? { href, scrollY: origin.scrollY, tab: null, screen: origin.screen }
+        : null;
+}
+
 export function parseContextualOrigin(
     stored: string | null,
 ): ContextualOrigin | null {
     if (stored === null) return null;
 
     try {
-        const value: unknown = JSON.parse(stored);
-        if (typeof value !== 'object' || value === null) return null;
-
-        const origin = value as {
-            href?: unknown;
-            scrollY?: unknown;
-            tab?: unknown;
-        };
-        const href =
-            typeof origin.href === 'string' ? internalHref(origin.href) : null;
-        const tab = tabId(origin.tab);
-
-        return href !== null &&
-            typeof origin.scrollY === 'number' &&
-            Number.isFinite(origin.scrollY) &&
-            origin.scrollY >= 0 &&
-            tab !== null
-            ? { href, scrollY: origin.scrollY, tab }
-            : null;
+        return contextualOrigin(JSON.parse(stored));
     } catch {
         return null;
     }
@@ -249,25 +262,13 @@ export function readContextualOrigin(): ContextualOrigin | null {
 }
 
 export function writeContextualOrigin(origin: ContextualOrigin | null): void {
-    if (origin === null) {
+    const valid = contextualOrigin(origin);
+    if (valid === null) {
         removeSession(ORIGIN_KEY);
-        notifyContextualOriginChange();
-        return;
+    } else {
+        writeSession(ORIGIN_KEY, JSON.stringify(valid));
     }
 
-    const href = internalHref(origin.href);
-    if (
-        href === null ||
-        tabId(origin.tab) === null ||
-        !Number.isFinite(origin.scrollY) ||
-        origin.scrollY < 0
-    ) {
-        removeSession(ORIGIN_KEY);
-        notifyContextualOriginChange();
-        return;
-    }
-
-    writeSession(ORIGIN_KEY, JSON.stringify({ ...origin, href }));
     notifyContextualOriginChange();
 }
 
@@ -323,13 +324,16 @@ export function startContextualBackSession(
             rememberTabLocation(tab, href, window.scrollY);
         }
 
+        const origin =
+            href === null
+                ? null
+                : contextualOriginFor(
+                      currentPage.component,
+                      href,
+                      window.scrollY,
+                  );
         pendingOrigin =
-            tab !== null && target !== null && href !== null
-                ? {
-                      target,
-                      origin: { href, scrollY: window.scrollY, tab },
-                  }
-                : null;
+            origin !== null && target !== null ? { target, origin } : null;
     });
 
     router.on('navigate', (event) => {
@@ -349,14 +353,16 @@ export function startContextualBackSession(
             pendingOrigin.target === pageHref
         ) {
             writeContextualOrigin(pendingOrigin.origin);
-        } else if (navTabFor(page.component) !== null) {
+        } else if (
+            navTabFor(page.component) !== null ||
+            isPushedOrigin(page.component)
+        ) {
             const tab = navTabFor(page.component);
             const origin = readContextualOrigin();
             if (
-                tab !== null &&
                 origin !== null &&
                 origin.href === pageHref &&
-                origin.tab === tab
+                originIsScreen(origin, page.component)
             ) {
                 restoreScroll(pageHref, origin.scrollY);
             } else if (tab !== null) {
