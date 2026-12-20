@@ -3,7 +3,7 @@ title: Share card — one browser renderer, four print styles
 description: The card a run is shared as, and the transparent stickers beside it. One SVG renderer in the browser, four card styles and six stickers the athlete picks, five run forms, one layout cut to the card, no server round trip.
 tags: [feature, cards]
 status: living
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 code_refs:
   - resources/js/lib/card/print.ts
   - resources/js/lib/card/svg.ts
@@ -58,7 +58,7 @@ Four styles ship and the athlete picks; none is suggested as a default.
 | Broadsheet | Lime block: a full-bleed brand-lime field over a cream foot, the route in ink on the field, one huge Fraunces-italic figure straddling the fold, a mono stat row under it | Finish time becomes the hero; an ink "new best" stamp on the field | A dashed frame marked "no GPS" | The rarity word from uncommon; the route in the rarity colour between rarity edge bars on the field from epic; a rarity wash over the foot at legendary |
 | Ticket | Boarding pass: a high-contrast cream pass cut out on its own, its tear notches see-through, an ink band carrying the lockup and the pass's name, a mono hero, the route in a window, a tear-off foot whose barcode is the run's pace profile, km by km | A citrus "record pass" band | The window cancelled with a hatch and an ink "no route" band | A rarity bar under the band from uncommon, thicker at rare; from epic the band itself in the rarity colour, which replaces the bar (a PR's citrus band keeps it); a rarity border round the whole pass at legendary |
 | Topo plate | Relief plate: a cream plate whose map is a lime-tinted hypsometric relief under the route, three big mono figures, a lockup foot | A round "new best" survey stamp | A flat survey grid with no relief, labelled `UNSURVEYED` | A rarity border from uncommon, heavier from rare; the relief tinted in the rarity hue from epic; a round certified stamp at legendary |
-| Splits | Skyline on the sky ground: one bar per km, or per stretch of a workout, its height the stretch's speed; each printed pace stands on its bar, flat when it fits and turned up when it doesn't. The fastest bar is lime; warm-up and cool-down are dimmed; recoveries are thin, low and unnumbered | Finish time becomes the hero, the distance moves into the stat row, and a lime "new best" tag sits by the heading | Draws no route, so has no placeholder | Rarity does not escalate it |
+| Splits | Skyline on the sky ground: one bar per stretch of a workout, or per km of a race, its height the stretch's speed; each printed pace stands on its bar, flat when it fits and turned up when it doesn't. The fastest bar is lime; warm-up and cool-down are dimmed; recoveries are thin, low and unnumbered | Finish time becomes the hero, the distance moves into the stat row, and a lime "new best" tag sits by the heading | Draws no route, so has no placeholder | Rarity does not escalate it |
 
 Form follows the run. [RunForm](../../app/Services/Run/Story/Card/RunForm.php) resolves to race
 (Strava `workout_type` 1), then PR, then long, then no-GPS, then easy. A race heads every style
@@ -71,13 +71,14 @@ beside the place. Only the Splits style prints a race's splits: the race name he
 **The workout label.** A quality session names itself where the run's kind sits: the heading of
 the broadsheet, topo plate and splits card, the ticket's band in place of RUN PASS (its CLASS cell
 keeps the short type), and the big-figure sticker's caption. `CardFacts` ships `workout`: intervals
-when the laps show reps by the run page's own interval check, or when the day's judged run met an
-interval plan; tempo when it met a tempo plan, with the blocks the day's judge measured on it
+when the laps show reps by the run page's own interval check, or when the day's judged run did an
+interval plan; tempo when it did a tempo plan, with the blocks the day's judge measured on it
 (`block_minutes` over `blocks_prescribed`, sent only once `block_pace_sec` says they were measured).
 The judged run is the one whose stream the judge measured blocks on (`stream_activity_id`), else
 the day's longest, so the label and the rep chart name the same run.
-The day's plan counts as the session it settled into (`EffectiveSession::settledTypeOf`), so an
-eased workout names none. The browser builds the label (`kindOf()` in
+The plan names the run only when the judge found it done (`intent_verdict` hit or too hard), so an
+easy run on an interval day, or a day not yet judged, names none. The day's plan counts as the
+session it settled into (`EffectiveSession::settledTypeOf`), so an eased workout names none. The browser builds the label (`kindOf()` in
 [facts.ts](../../resources/js/lib/card/facts.ts)): `INTERVALS · 7 × 400 m` from the same session
 name the splits print, `TEMPO · 20 min` or `TEMPO · 2 × 10 min` from the blocks, and plain
 `INTERVALS` or `TEMPO` when the reps differ or nothing was measured. A race keeps its own heading;
@@ -97,7 +98,9 @@ The Splits style and its sticker chart what the run was made of, read by
   [SessionIntentJudge](../../app/Services/Run/Plan/SessionIntentJudge.php) stores where each one ran
   (`stream_spans`, seconds and metres from the start, with `stream_activity_id`) beside its verdict,
   and the card splits the run around them.
-- Otherwise **every km** of the stream summary, then the trailing part km as its own short bar.
+- For a race, **every km** of the stream summary, then the trailing part km as its own short bar.
+
+Any other run ships no splits, and the picker hides both Splits prints.
 
 The session name ("6 × 800 m" or "4 × 4 min") exists when every rep shares a length or a time, and is what the
 workout label prints after INTERVALS; a rep length within 5% of a round 100 m prints as that figure. `CardFacts` ships `by` on the
@@ -107,12 +110,12 @@ never the day's planned session, whose interval reps are always prescribed in mi
 prints in seconds (`45 s`, `90 s`); from 2 minutes up whole minutes print as `4 min` and anything else as `2:30`.
 A session with unequal reps drops the count. Bars scale speed honestly, from 0.6×
 the fastest bar (the floor) to the fastest; only a full km, or in reps mode a work rep, can be the
-fastest, never the part km, the warm-up or the cool-down. Anything that prints numbers merges a run of
+fastest, never the part km, the warm-up or the cool-down. Anything that prints numbers merges a race of
 more than ten full km into whole-km chunks of `ceil(n / 10)` km, which the card hangs on brackets under
 its axis and the sticker draws as its bars; above ten reps the numbers wrap into two columns on the card, and the sticker uses three above twenty. The
 maths is [splits.ts](../../resources/js/lib/card/splits.ts). See the decision on the build issue.
 
-A run under 3 km, or one with no km splits, ships `splits_unavailable` instead, and the picker greys
+A session or race under 3 km, or one with no km splits, ships `splits_unavailable` instead, and the picker greys
 the Splits thumbnail out of either kind with "splits are off: under 3 km" or "splits are off: no km
 splits", rather than hiding it the way a route-less sticker is hidden.
 
@@ -140,7 +143,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Six sh
 | Big figure | The distance as one huge Fraunces figure over a mono caption (kind and time) led by the mark |
 | Trace + mark | The route line alone, the mark small at its foot |
 | One-liner | The run's caption alone as a paragraph in Plus Jakarta Sans 600, a cap-height mark before its first word and every row aligned to that word, wrapped as a block to a 900-unit measure at 64 units and justified to both edges but the last row, stepped down only when it needs more than eight rows |
-| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`), led by the session (`6 × 800 m`, `4 × 4 min`) when every rep is the same length or time; then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a mono `/km`, a rep row labelled by its length (`400 m`, `1.2 km`) or time (`2 min`) instead of its number when the reps differ, a caret on the fastest and a tick for each recovery; a long run's bars are its whole-km chunks, more than ten reps sit in two columns, and more than twenty in three |
+| Splits | A small mono line over the bars with the run's distance and time (`9.65 km · 50:32`), led by the session (`6 × 800 m`, `4 × 4 min`) when every rep is the same length or time; then a bar per printed row with its pace in the Fraunces figure at the bar's end, each marked with a mono `/km`, a rep row labelled by its length (`400 m`, `1.2 km`) or time (`2 min`) instead of its number when the reps differ, a caret on the fastest and a tick for each recovery; a long race's bars are its whole-km chunks, more than ten reps sit in two columns, and more than twenty in three |
 
 Every glyph is in one ink, white or black (`STICKER_INK_HEX` in
 [palette.ts](../../resources/js/lib/card/palette.ts)), and the mark's outer arc stays horizon.
@@ -151,7 +154,8 @@ is its own sticker instead, so the athlete can place it apart from the numbers, 
 print that sets the caption. The picker hides a sticker
 the run cannot fill rather than disabling it (`printTargets` in
 [print.ts](../../resources/js/lib/card/print.ts)): a run with no drawable route gets neither
-route-led sticker, and a run with no caption yet gets no one-liner sticker.
+route-led sticker, a run with no caption yet gets no one-liner sticker, and a run with no splits
+gets no Splits sticker.
 
 `renderPrint` draws a sticker at twice its square box, finds the box round every pixel with any
 alpha (`contentBox`), and scales that box to 90% of a 1080px-wide file (`STICKER_SPAN`), inside a
