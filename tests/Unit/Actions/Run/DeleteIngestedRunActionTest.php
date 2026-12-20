@@ -9,6 +9,7 @@ use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\PerformanceEvidence;
 use App\Models\PersonalRecord;
+use App\Models\PersonalRecordStep;
 use App\Models\RaceGoal;
 use App\Models\RunCard;
 use App\Models\User;
@@ -64,6 +65,23 @@ it('hands a deleted record\'s PR claim to the later run it hid, even one committ
 
     expect(nonNull($first->runCard()->value('pr_set')))->toBeTrue()
         ->and(nonNull(nonNull($hidden)->runCard()->value('pr_set')))->toBeTrue();
+});
+
+it('hands a deleted record to the later run it hid, steps included, even one committed while the delete ran', function (): void {
+    $user = User::factory()->create();
+    $first = cardedDeletableRun($user, '2026-01-01 07:00:00', 360, true);
+    $doomed = cardedDeletableRun($user, '2026-02-01 07:00:00', 300, true);
+    $hidden = null;
+
+    DB::transaction(function () use ($user, $doomed, &$hidden): void {
+        app(DeleteIngestedRunAction::class)($doomed);
+        $hidden = cardedDeletableRun($user, '2026-03-01 07:00:00', 330, false);
+    });
+
+    $hiddenId = nonNull($hidden)->id;
+    expect(PersonalRecord::query()->where('user_id', $user->id)->where('category', '5km')->value('activity_id'))->toBe($hiddenId)
+        ->and(PersonalRecordStep::query()->where('user_id', $user->id)->where('category', '5km')->orderBy('set_at')->pluck('activity_id')->all())
+        ->toBe([$first->id, $hiddenId]);
 });
 
 it('deletes the run and heals its week, records, narration and dirty marks', function (): void {

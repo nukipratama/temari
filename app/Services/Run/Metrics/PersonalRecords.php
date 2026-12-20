@@ -47,10 +47,18 @@ class PersonalRecords
      * (activity_id nulled) with a now-unbeatable time. Dropping every PR and
      * re-detecting chronologically restores the true best of the surviving runs.
      * Whole-run record times are re-judged first, so the anchor reads them current.
+     * The post-commit walk then replays the records again if a run another
+     * transaction committed meanwhile changes them.
      */
     public function rebuildForUser(User $user): void
     {
-        $this->storeWholeRunRecords($user);
+        $this->writeWholeRunRecords($user);
+        $this->replayRecords($user);
+        $this->walkAfterCommit($user, convergeRecords: true);
+    }
+
+    private function replayRecords(User $user): void
+    {
         $this->vdotEstimator->captureProvisionalAnchor($user);
         PersonalRecord::query()->where('user_id', $user->id)->delete();
         PersonalRecordStep::query()->where('user_id', $user->id)->delete();
@@ -101,10 +109,58 @@ class PersonalRecords
             $this->writeWholeRunRecords($user);
         }
 
-        DB::afterCommit(fn () => $this->underRecordWalkLock(
-            $user,
-            fn () => $this->rejudgeCardClaims($user, $this->writeWholeRunRecords($user)),
-        ));
+        $this->walkAfterCommit($user, convergeRecords: false);
+    }
+
+    private function walkAfterCommit(User $user, bool $convergeRecords): void
+    {
+        DB::afterCommit(fn () => $this->underRecordWalkLock($user, function () use ($user, $convergeRecords): void {
+            $records = $this->writeWholeRunRecords($user);
+            $this->rejudgeCardClaims($user, array_map(static fn (array $set): bool => $set !== [], $records));
+            if ($convergeRecords && ! $this->storedRecordsMatch($user, $records)) {
+                DB::transaction(fn () => $this->replayRecords($user));
+            }
+        }));
+    }
+
+    /**
+     * @param  array<int, array<string, float>>  $records
+     */
+    private function storedRecordsMatch(User $user, array $records): bool
+    {
+        $steps = [];
+        $bests = [];
+        foreach ($records as $activityId => $set) {
+            foreach ($set as $category => $value) {
+                $steps[] = $bests[$category] = self::recordKey($category, $activityId, $value);
+            }
+        }
+
+        $storedSteps = PersonalRecordStep::query()->where('user_id', $user->id)->get()
+            ->map(static fn (PersonalRecordStep $step): string => self::recordKey($step->category->value, $step->activity_id, $step->value_sec))
+            ->all();
+        $storedBests = PersonalRecord::query()->where('user_id', $user->id)->get()
+            ->map(static fn (PersonalRecord $record): string => self::recordKey($record->category->value, $record->activity_id, $record->value_sec))
+            ->all();
+
+        return self::sameKeys($storedSteps, $steps) && self::sameKeys($storedBests, $bests);
+    }
+
+    private static function recordKey(string $category, ?int $activityId, float $valueSec): string
+    {
+        return sprintf('%s:%s:%.6f', $category, $activityId ?? '-', $valueSec);
+    }
+
+    /**
+     * @param  array<array-key, string>  $a
+     * @param  array<array-key, string>  $b
+     */
+    private static function sameKeys(array $a, array $b): bool
+    {
+        sort($a);
+        sort($b);
+
+        return $a === $b;
     }
 
     /**
@@ -128,14 +184,14 @@ class PersonalRecords
     }
 
     /**
-     * @return array<int, bool> whether each run set a record on its own date, keyed by activity id
+     * @return array<int, array<string, float>> the records each run set on its own date, keyed by activity id
      */
     private function writeWholeRunRecords(User $user): array
     {
-        $setters = [];
+        $recordsByRun = [];
         $changed = [];
         foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
-            $setters[$detail->activity_id] = $records !== [];
+            $recordsByRun[$detail->activity_id] = $records;
             $category = ResolveHardEffortsAction::wholeRunCategory((float) ($detail->distance ?? 0));
             $recordSec = $category instanceof PrCategory ? $records[$category->value] ?? null : null;
             if ($recordSec !== $detail->whole_run_record_sec) {
@@ -148,7 +204,7 @@ class PersonalRecords
             ActivityDetail::query()->whereKey($detailId)->update(['whole_run_record_sec' => $recordSec === null ? null : sprintf('%.17g', $recordSec)]);
         }
 
-        return $setters;
+        return $recordsByRun;
     }
 
     /**
