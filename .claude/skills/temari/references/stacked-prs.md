@@ -33,8 +33,6 @@ all-or-nothing (merge up to a single PR only when the owner names it). Landing t
 `main` once, so one CI run and one prod deploy; landing layer by layer deploys once per layer.
 
 **Housekeeping.**
-- The kanban automation moves cards on its own: editing a PR body sends its issue back to In
-  progress, and a merged stack can leave closed issues In progress. Re-check statuses after either.
 - A branch added to the stack by mistake stays in `.git/gh-stack` after `git branch -D`; drop its
   entry from that JSON. Save `gh stack sync` for real syncs, since it rebases and force-pushes every
   layer.

@@ -11,7 +11,7 @@ them rather than re-copying, since copies drift.
 
 ## Tracking
 
-Issue tracking, decision labels and the kanban flow are in [CLAUDE.md](../../../CLAUDE.md); the PR
+Issue tracking, decision and parked labels are in [CLAUDE.md](../../../CLAUDE.md); the PR
 handoff standard is in [pr-handoff.md](references/pr-handoff.md). Other labels: `wave:tooling` / `wave:bugs` / `wave:engine-1` /
 `wave:engine-2` / `wave:refine` for the programme wave, `design-round` for design rounds, and
 `area:*` for the subsystem.

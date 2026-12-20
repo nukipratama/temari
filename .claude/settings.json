@@ -30,9 +30,6 @@
       "Bash(gh run list)",
       "Bash(gh run list *)",
       "Bash(gh run view *)",
-      "Bash(gh project view *)",
-      "Bash(gh project item-list *)",
-      "Bash(gh project field-list *)",
       "Bash(scripts/pr-status)",
       "Bash(scripts/pr-status *)",
       "Bash(scripts/worktree info)",
@@ -40,8 +37,7 @@
       "Bash(gh issue create *)",
       "Bash(gh issue close *)",
       "Bash(gh issue comment *)",
-      "Bash(gh issue edit *)",
-      "Bash(gh project item-edit *)"
+      "Bash(gh issue edit *)"
     ],
     "deny": [
       "Bash(docker volume rm *)"
