@@ -113,7 +113,7 @@ The whole block is absent — bar, legend and label — when no run in the windo
 [RecordsCard](resources/js/components/profile/RecordsCard.tsx) shows the 5K, 10K, half and marathon
 bests in a 2×2 grid of tiles, each the time and the date it was set, each opening its record on
 `/records/{category}`, with "see all" to `/records` ([[records]]). A distance not set yet reads
-"not yet" and what sets it. With none of the four set, the card is not drawn. The `records` prop is
+"not yet" and what sets it, and opens nothing, as on `/records`. With none of the four set, the card is not drawn. The `records` prop is
 one query over `personal_records` (`ProfileController::records`), not deferred.
 
 The card replaced the journey chart (#2779), which plotted the best whole-run time of each week over

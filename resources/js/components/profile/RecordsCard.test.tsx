@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import RecordsCard from './RecordsCard';
 
 describe('RecordsCard', () => {
-    it('shows each best with the date it was set, every tile opening its record', () => {
+    it('shows each best with the date it was set, opening its record, and says what sets one not yet set', () => {
         render(
             <RecordsCard
                 records={[
@@ -21,11 +21,11 @@ describe('RecordsCard', () => {
         expect(
             screen.getByRole('link', { name: /half\s*1:45:05\s*18 nov 2026/ }),
         ).toHaveAttribute('href', '/records/half_marathon');
+        expect(screen.getByText('not yet')).toBeInTheDocument();
+        expect(screen.getByText('run 42.2 km')).toBeInTheDocument();
         expect(
-            screen.getByRole('link', {
-                name: /marathon\s*not yet\s*run 42\.2 km/,
-            }),
-        ).toHaveAttribute('href', '/records/marathon');
+            screen.queryByRole('link', { name: /^marathon/ }),
+        ).not.toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'see all' })).toHaveAttribute(
             'href',
             '/records',
