@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
+use Throwable;
 use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
 
 class PersonalRecords
@@ -112,13 +113,21 @@ class PersonalRecords
         $this->walkAfterCommit($user, convergeRecords: false);
     }
 
+    /**
+     * A throw inside the walk is reported, not thrown, for the reason a lock
+     * wait that runs out is {@see underRecordWalkLock()}.
+     */
     private function walkAfterCommit(User $user, bool $convergeRecords): void
     {
         DB::afterCommit(fn () => $this->underRecordWalkLock($user, function () use ($user, $convergeRecords): void {
-            $records = $this->writeWholeRunRecords($user);
-            $this->rejudgeCardClaims($user, array_map(static fn (array $set): bool => $set !== [], $records));
-            if ($convergeRecords && ! $this->storedRecordsMatch($user, $records)) {
-                DB::transaction(fn () => $this->replayRecords($user));
+            try {
+                $records = $this->writeWholeRunRecords($user);
+                $this->rejudgeCardClaims($user, array_map(static fn (array $set): bool => $set !== [], $records));
+                if ($convergeRecords && ! $this->storedRecordsMatch($user, $records)) {
+                    DB::transaction(fn () => $this->replayRecords($user));
+                }
+            } catch (Throwable $e) {
+                report($e);
             }
         }));
     }

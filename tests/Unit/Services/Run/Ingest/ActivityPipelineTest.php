@@ -36,8 +36,12 @@ use App\Support\Config\AppConfigKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Pulse\Facades\Pulse;
@@ -107,6 +111,38 @@ it('replaces a disproved record with the next-best run on resync', function (): 
         ->and($record->value_sec)->toBe(1500.0)
         ->and(RunCard::query()->where('activity_id', $activity->id)->value('pr_set'))->toBeFalse();
     $milestones->shouldHaveReceived('__invoke')->once()->withArgs(fn (Activity $run, ActivityDetail $detail, array $categories): bool => $run->is($activity) && $categories === []);
+});
+
+it('settles narration and dispatches ActivityIngested when the post-commit record walk throws', function (): void {
+    Event::fake([ActivityIngested::class]);
+    Exceptions::fake();
+    $activity = makeActivityWithConnection();
+    $activity->update(['analyzed_at' => now(), 'ingest_state' => IngestState::Detailed]);
+    ActivityDetail::factory()->for($activity)->create(['start_date_local' => '2026-05-10 06:30:00', 'distance' => 5000]);
+    PersonalRecord::factory()->for($activity->user)->create(['activity_id' => $activity->id, 'category' => '5km', 'value_sec' => 840]);
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response([
+            'name' => 'Corrected 5K', 'start_date_local' => '2026-05-10 06:30:00',
+            'distance' => 5000, 'moving_time' => 1800, 'elapsed_time' => 1800,
+            'splits_metric' => array_map(fn (int $km): array => [
+                'split' => $km, 'distance' => 1000, 'moving_time' => 360, 'elapsed_time' => 360,
+            ], range(1, 5)),
+        ]),
+        'strava.com/api/v3/activities/999/streams*' => Http::response([]),
+    ]);
+    $walkLock = PersonalRecords::recordWalkLockKey($activity->user_id);
+    DB::listen(static function (QueryExecuted $query) use ($walkLock): void {
+        if (! Cache::lock($walkLock, 1)->get(static fn (): bool => true)) {
+            throw new RuntimeException('Deadlock found when trying to get lock');
+        }
+    });
+    $this->mock(SettleEarlyNarrationAction::class)->shouldReceive('__invoke')->once();
+
+    activityPipeline()->ingest($activity);
+
+    Event::assertDispatched(fn (ActivityIngested $event): bool => $event->activityId === $activity->id);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Deadlock found when trying to get lock');
+    expect(RunCard::query()->where('activity_id', $activity->id)->exists())->toBeTrue();
 });
 
 it('keeps the cheap record detection path for a resynced run owning no record', function (): void {
