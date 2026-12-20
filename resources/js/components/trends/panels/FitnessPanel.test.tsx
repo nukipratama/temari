@@ -14,7 +14,11 @@ type ChartData = {
     datasets: Array<{ label: string; data: number[] }>;
 };
 
-type OverlayLike = { deloadIndices: number[]; cursorIndex: number | null };
+type OverlayLike = {
+    deloadIndices: number[];
+    cursorIndex: number | null;
+    highlightFrom: number | null;
+};
 type ChartOptionsLike = {
     scales?: { x?: { display?: boolean; ticks?: { maxTicksLimit?: number } } };
     plugins?: {
@@ -116,6 +120,7 @@ describe('FitnessPanel', () => {
         const chart = {
             options: { plugins: { ...lastOptions!.plugins } },
             draw: vi.fn(),
+            chartArea: { left: 0, right: 100 },
         };
         act(() => {
             lastOptions!.onHover!({}, [{ index: 5 }], chart);
@@ -195,5 +200,55 @@ describe('FitnessPanel', () => {
         expect(screen.getByRole('img', { name: /now at/ })).toHaveAttribute(
             'data-no-pull-refresh',
         );
+    });
+
+    it('zooms on ctrl + wheel, leaving no range chip pressed', async () => {
+        vi.spyOn(
+            HTMLElement.prototype,
+            'getBoundingClientRect',
+        ).mockReturnValue(
+            DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 168 }),
+        );
+        render(<FitnessPanel trend={pointsOverDays(365)} />);
+        await screen.findByTestId('line-chart');
+
+        fireEvent.wheel(screen.getByRole('img', { name: /now at/ }), {
+            deltaY: -100,
+            clientX: 150,
+            ctrlKey: true,
+        });
+
+        expect(defined(lastData!.datasets[0]).data.length).toBeLessThan(90);
+        for (const button of screen.getAllByRole('button')) {
+            expect(button).toHaveAttribute('aria-pressed', 'false');
+        }
+        vi.restoreAllMocks();
+    });
+
+    it('shades the last month before today, wherever the window sits', async () => {
+        render(<FitnessPanel trend={pointsOverDays(365)} highlightDays={30} />);
+        await screen.findByTestId('line-chart');
+        expect(lastOptions!.plugins!.fitnessOverlay!.highlightFrom).toBe(60);
+
+        fireEvent.click(screen.getByRole('button', { name: '1M' }));
+        expect(lastOptions!.plugins!.fitnessOverlay!.highlightFrom).toBeNull();
+    });
+
+    it('drops the scrub readout once the window moves', async () => {
+        render(<FitnessPanel trend={pointsOverDays(365)} />);
+        await screen.findByTestId('line-chart');
+        const chart = {
+            options: { plugins: { ...lastOptions!.plugins } },
+            draw: vi.fn(),
+            chartArea: { left: 0, right: 100 },
+        };
+        act(() => {
+            lastOptions!.onHover!({}, [{ index: 5 }], chart);
+        });
+        expect(screen.getByText(/· load \d/)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: '1M' }));
+
+        expect(screen.queryByText(/· load \d/)).not.toBeInTheDocument();
     });
 });
