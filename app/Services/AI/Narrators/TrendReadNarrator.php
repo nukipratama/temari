@@ -11,6 +11,7 @@ use App\Models\AI\AnalysisVersion;
 use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
+use App\Services\AI\Agent\AgentTool;
 use App\Services\AI\Agent\AgentToolbox;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\Agent\Tools\PlanAdherenceTool;
@@ -45,8 +46,8 @@ class TrendReadNarrator
         sentences before it didn't. No restating the title, no generic
         training wisdom ("consistency is key", "trust the process"), no
         summing up what you already said, no announcing what you're about to
-        look at. If you run short, go back to the tools for more of the weeks,
-        never to filler.
+        look at. If you run short, go back to those reads for more of the
+        weeks, never to filler.
 
         SHAPE: the body is 2-3 paragraphs separated by one blank line, 200-250
         words in total. Each paragraph is at least 3 connected sentences and is
@@ -95,8 +96,9 @@ class TrendReadNarrator
         explaining it). Title and body read as one idea at two sizes: the title
         is the takeaway, the body is why.
 
-        DATA: none of the numbers are handed to you up front. Fetch them before
-        you write a word, don't guess or narrate without them:
+        DATA: the numbers are already in your context, each under the name of
+        the read it came from. Read them before you write a word, don't guess
+        or narrate without them:
         - get_trend_range_totals: the six closed weeks ending last Sunday
           (`current`) against the six weeks before them (`comparison`), with
           long-term load at the start and end of the six.
@@ -139,8 +141,9 @@ class TrendReadNarrator
         it). Title and body read as one idea at two sizes: the title is the
         takeaway, the body is why.
 
-        DATA: none of the numbers are handed to you up front. Fetch them before
-        you write a word, don't guess or narrate without them:
+        DATA: the numbers are already in your context, each under the name of
+        the read it came from. Read them before you write a word, don't guess
+        or narrate without them:
         - get_race_outlook: the race, the weeks left, the target time against
           the time their recent running supports, and which way that supported
           time has moved this season.
@@ -237,18 +240,13 @@ class TrendReadNarrator
         $decoded = $this->caller->call(
             kind: 'trend_read',
             systemPrompt: $race instanceof RaceGoal ? self::RACE_SYSTEM_PROMPT : self::SYSTEM_PROMPT,
-            context: [
-                'closed_weeks_through' => $through->toDateString(),
-                ...NarratorContinuity::fields($this->previousReads($user)),
-            ],
+            context: $this->context($user, $race, $through),
             schemaName: 'TemariTrendRead',
             requiredKeys: ['reading', 'title', 'body'],
             options: new ChatCallOptions(
                 temperature: 0.7,
                 userId: $user->id,
                 maxTokens: 2500,
-                toolbox: $this->toolbox($user, $race, $through),
-                maxSteps: 8,
             ),
             propertySchema: $race instanceof RaceGoal ? self::RACE_READING_PROPERTY_SCHEMA : self::READING_PROPERTY_SCHEMA,
         );
@@ -284,15 +282,30 @@ class TrendReadNarrator
         return array_values(array_filter([$row->content, ...$versions], is_string(...)));
     }
 
-    public function toolbox(User $user, ?RaceGoal $race, Carbon $through): AgentToolbox
+    /**
+     * The Sunday the closed weeks end on, every read the trend read takes, and the continuity line.
+     *
+     * @return array<string, mixed>
+     */
+    public function context(User $user, ?RaceGoal $race, Carbon $through): array
+    {
+        return [
+            'closed_weeks_through' => $through->toDateString(),
+            ...new AgentToolbox($this->tools($user, $race, $through))->readings(),
+            ...NarratorContinuity::fields($this->previousReads($user)),
+        ];
+    }
+
+    /** @return list<AgentTool> */
+    private function tools(User $user, ?RaceGoal $race, Carbon $through): array
     {
         $trend = new TrendRangeTool($user, '6w', $this->trainingLoad, $through);
 
         if (! $race instanceof RaceGoal) {
-            return new AgentToolbox([
+            return [
                 $trend,
                 new PlanAdherenceTool($user, $through, TrendReadFingerprint::windowStart($through)),
-            ]);
+            ];
         }
 
         $season = $this->seasons->latest($user->id);
@@ -300,10 +313,10 @@ class TrendReadNarrator
             ? $season->starts_at
             : TrendReadFingerprint::windowStart($through);
 
-        return new AgentToolbox([
+        return [
             new RaceOutlookTool($user, Carbon::today(), $race, $this->racePresenter, $this->supportedHistory),
             $trend,
             new PlanAdherenceTool($user, $through, $buildStart),
-        ]);
+        ];
     }
 }

@@ -24,6 +24,8 @@ code_refs:
 > `/pulse` is `/devtools/pulse` and `/horizon` is `/devtools/horizon`. The gate on them
 > also now skips outside production. Everything this decision says about behaviour stands.
 
+> **2026-12-20 — one fact below is superseded:** a narrator now hands the reads nearly every run calls over in its context and keeps only optional reads as tools, so not every number reaches the model through a tool it chose to call. See [[always-called-reads-are-handed-over]].
+
 ## Context
 
 Narrators used to receive everything they might need as one pre-computed context object — the run-insight prompt alone carried around thirty fields, most of them null on any given run. Letting the model fetch what it decides it needs means it can reach further (history, comparisons) without every prompt paying for every signal.

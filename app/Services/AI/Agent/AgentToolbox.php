@@ -46,6 +46,22 @@ final readonly class AgentToolbox
     }
 
     /**
+     * Every tool's reading keyed by its name, each exactly as a call to it
+     * returns it, for a narrator that hands the reads over in its context.
+     *
+     * @return array<string, mixed>
+     */
+    public function readings(): array
+    {
+        $readings = [];
+        foreach ($this->tools as $tool) {
+            $readings[$tool->name()] = json_decode($this->invoke($tool->name(), ''), true) ?: (object) [];
+        }
+
+        return $readings;
+    }
+
+    /**
      * Run one tool call, returning the JSON string to hand back as the call's
      * output.
      */

@@ -132,13 +132,15 @@ class PostRunSpeechNarrator
         is why, and each claim points at the one reading on the page that
         backs it.
 
-        DATA: the run's numbers aren't handed to you up front. Fetch them
-        yourself through the available tools -- call what you need, and if
-        what comes back suggests another call would give a materially better
-        answer, make it before writing. Don't front-load every tool into one
-        turn out of habit; read results as you go. NEVER make up a number you
-        never fetched. A field missing or null from a tool result means
-        there's no reading for it: it is simply not material for this run.
+        DATA: six reads are already in your context, each under its own name:
+        get_run_summary, get_km_splits, get_hr_zones, get_effort_context,
+        get_recent_baseline and get_weather. The rest are tools: call what you
+        need, and if what comes back suggests another call would give a
+        materially better answer, make it before writing. Don't front-load
+        every tool into one turn out of habit; read results as you go. NEVER
+        make up a number you were not given. A field missing or null from a
+        read means there's no reading for it: it is simply not material for
+        this run.
         Don't mention that something is missing, move on to what IS real.
         - get_run_summary, get_km_splits, get_laps: the run itself, km by km
           and lap by lap.
@@ -201,7 +203,7 @@ class PostRunSpeechNarrator
         sentences before it didn't. No restating the title, no generic
         training wisdom ("consistency is key", "recovery matters too"), no
         summing up what you already said, no announcing what you're about to
-        look at. If you run short, go back to the tools for more of this run,
+        look at. If you run short, go back to the reads for more of this run,
         never to filler. An ordinary run is allowed to be ordinary: say so
         plainly and let the detail carry it.
 
@@ -470,7 +472,7 @@ class PostRunSpeechNarrator
     /** The stored narration: title, body and the claims whose anchors resolve on this run. */
     public function generate(Activity $activity, ActivityDetail $detail, string $mood, ?int $deadlineSeconds = null): string
     {
-        $tools = $this->tools($activity, $detail);
+        $tools = [...$this->seededTools($activity, $detail), ...$this->optionalTools($activity, $detail)];
         $verdict = self::dayVerdict($activity, $detail);
         $context = $this->context($activity, $detail, $mood);
         $facts = null;
@@ -488,7 +490,7 @@ class PostRunSpeechNarrator
                 temperature: 0.8,
                 userId: $activity->user_id,
                 maxTokens: 3500,
-                toolbox: new AgentToolbox($tools),
+                toolbox: $this->toolbox($activity, $detail),
                 validator: function (array $answer) use ($verdict, $factsOnce): ?string {
                     $facts = $factsOnce();
 
@@ -745,7 +747,8 @@ class PostRunSpeechNarrator
     /**
      * The mood this story was asked to carry, the continuity lines the
      * content-filter retry has to be able to strip, the day's judged verdict,
-     * the pacing plan of a race or time-trial day, and the reps of an interval run.
+     * the pacing plan of a race or time-trial day, the reps of an interval run,
+     * and the six reads every story takes.
      *
      * @return array<string, mixed>
      */
@@ -765,6 +768,7 @@ class PostRunSpeechNarrator
             ...($session?->intent_verdict === null ? [] : ['day_verdict' => IntentOutcome::outcome($session->intent_verdict, $session->intent_evidence ?? [])]),
             ...($session instanceof PlannedSession ? self::pacingPlan($session) : []),
             ...self::reps(new LapsTool($activity, $detail)),
+            ...new AgentToolbox($this->seededTools($activity, $detail))->readings(),
         ];
     }
 
@@ -805,31 +809,40 @@ class PostRunSpeechNarrator
     }
 
     /**
-     * The reads this story may pull, each bound to this activity. No past-run
+     * The reads this story may pull when it needs them, each bound to this activity. No past-run
      * comparison: {@see \App\Services\Run\Story\PastYouMatcher::findMatchContext}
      * renders it in code so a narrator that never sees the numbers cannot state
      * them wrongly.
      */
     public function toolbox(Activity $activity, ActivityDetail $detail): AgentToolbox
     {
-        return new AgentToolbox($this->tools($activity, $detail));
+        return new AgentToolbox($this->optionalTools($activity, $detail));
     }
 
     /** @return list<AgentTool> */
-    private function tools(Activity $activity, ActivityDetail $detail): array
+    private function seededTools(Activity $activity, ActivityDetail $detail): array
     {
         $asOf = $detail->start_date_local ?? Carbon::now();
 
         return [
             new RunSummaryTool($activity, $detail),
             new KmSplitsTool($activity, $detail),
-            new LapsTool($activity, $detail),
             new HrZonesTool($activity, $detail),
-            new TerrainTool($activity, $detail),
             new WeatherTool($activity, $detail),
             new EffortContextTool($activity, $detail, $this->relativeEffort),
-            new TrainingLoadTool($activity->user, $asOf, $this->trainingLoad),
             new RecentBaselineTool($activity->user, $asOf, $this->baseline, $activity->id),
+        ];
+    }
+
+    /** @return list<AgentTool> */
+    private function optionalTools(Activity $activity, ActivityDetail $detail): array
+    {
+        $asOf = $detail->start_date_local ?? Carbon::now();
+
+        return [
+            new LapsTool($activity, $detail),
+            new TerrainTool($activity, $detail),
+            new TrainingLoadTool($activity->user, $asOf, $this->trainingLoad),
             new TrainingPacesTool($activity->user, $asOf, $this->vdotEstimator, $this->paceCalculator),
             new PlanContextTool($activity->user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator, $activity->id),
             new PerceivedEffortTool($activity, $detail),

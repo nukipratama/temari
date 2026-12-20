@@ -378,18 +378,20 @@ a run-question limit of 4/min, and a per-run agent budget of 8 steps / 30k token
 
 ## Cost shape
 
-**Every narrator is a tool-calling agent run**: a multi-turn loop, and each turn re-sends the
-whole prefix. That single fact drives everything below.
+**A narrator holding tools is an agent run**: a multi-turn loop, and each turn re-sends the
+whole prefix. That single fact drives everything below. The reads nearly every run takes are handed
+over in the context instead, so a narrator with no tools left is a single request
+([[always-called-reads-are-handed-over]]).
 
-| narrator | tools | max steps | max output | temp | tier key |
-|---|---|---|---|---|---|
-| `RunQuestionNarrator` | up to 12 | default (10) | 1200 | 0.7 | `run_question` |
-| `PostRunSpeechNarrator` | 14 | default (10) | 3500 | 0.8 | `post_run_speech` |
-| `BriefingMascotVoiceNarrator` | 6 | default (10) | 1800 | 0.8 | `briefing_mascot_voice` |
-| `ProfileVoiceNarrator` | 5 | default (10) | 1800 | 0.75 | `profile_voice` |
-| `WeeklyRecapNarrator` | 5 | default (10) | 2500 | 0.7 | `weekly_recap` |
-| `MonthlyRecapNarrator` | 5 | default (10) | 2500 | 0.7 | `monthly_recap` |
-| `TrendReadNarrator` | 2, or 3 with a race | **8** | 2500 | 0.7 | `trend_read` |
+| narrator | tools | handed over | max steps | max output | temp | tier key |
+|---|---|---|---|---|---|---|
+| `RunQuestionNarrator` | up to 12 | 0 | default (10) | 1200 | 0.7 | `run_question` |
+| `PostRunSpeechNarrator` | 8 | 6 | default (10) | 3500 | 0.8 | `post_run_speech` |
+| `BriefingMascotVoiceNarrator` | 0 | 5 | one request | 1800 | 0.8 | `briefing_mascot_voice` |
+| `ProfileVoiceNarrator` | 1 | 4 | default (10) | 1800 | 0.75 | `profile_voice` |
+| `WeeklyRecapNarrator` | 0 | 5 | one request | 2500 | 0.7 | `weekly_recap` |
+| `MonthlyRecapNarrator` | 5 | 0 | default (10) | 2500 | 0.7 | `monthly_recap` |
+| `TrendReadNarrator` | 0 | 2, or 3 with a race | one request | 2500 | 0.7 | `trend_read` |
 
 Every kind has an explicit `llm.narrators.*` entry naming its `smart` or `fast` tier, with no
 default and no env override; an unmapped kind throws ([[narrator-tiers-are-reviewed-config]]).
@@ -416,7 +418,8 @@ shard that prefix across the user base and make the hit rate worse — see the c
 Every tool takes **no arguments**. Each is bound to its subject at PHP construction time — an
 activity, a user, or a specific model row — so no phrasing of a question or a narration can redirect
 a tool at someone else's data. There is no central registry: each narrator assembles its own list
-inline in its `toolbox()` method.
+inline, in its `toolbox()` for the tools it offers and in its `context()` for the reads it hands
+over through `AgentToolbox::readings()`.
 
 ### Bound to one run (`ActivityTool`)
 

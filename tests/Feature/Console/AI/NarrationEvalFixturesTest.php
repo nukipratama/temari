@@ -98,7 +98,7 @@ it('builds the post run briefing against a run logged today', function (): void 
 
     DB::beginTransaction();
     $case = nonNull($fixtures->get('too_hard_easy_today'))->build->__invoke();
-    $ranToday = data_get($case, 'evidence.context.ran_today');
+    $ranToday = data_get($case, 'evidence.ran_today');
     DB::rollBack();
 
     expect($ranToday)->toBeTrue();

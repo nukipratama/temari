@@ -126,3 +126,35 @@ it('keeps a zero and a false, which are data rather than absence', function (): 
 
     expect($toolbox->invoke('get_thing', '{}'))->toBe('{"omitted_km":0,"negative_split":false}');
 });
+
+// ── Readings handed over up front ────────────────────────────────────
+
+it('hands every reading over keyed by its tool name, exactly as a call to that tool returns it', function (): void {
+    $toolbox = new AgentToolbox([
+        fakeAgentTool('get_thing', fn (): array => ['distance_km' => 5.2, 'avg_hr' => null]),
+        fakeAgentTool('get_other', fn (): array => ['zone_pct' => [], 'relative_effort' => ['trimp' => null]]),
+    ]);
+
+    expect($toolbox->readings())->toBe([
+        'get_thing' => json_decode($toolbox->invoke('get_thing', ''), true),
+        'get_other' => json_decode($toolbox->invoke('get_other', ''), true),
+    ])->and($toolbox->readings())->toBe([
+        'get_thing' => ['distance_km' => 5.2],
+        'get_other' => ['zone_pct' => []],
+    ]);
+});
+
+it('hands over a failing read as the error a call would answer', function (): void {
+    Log::spy();
+    $toolbox = new AgentToolbox([fakeAgentTool('get_thing', function (): array {
+        throw new RuntimeException('the database went away');
+    })]);
+
+    expect($toolbox->readings())->toBe(['get_thing' => ['error' => 'this reading is unavailable']]);
+});
+
+it('hands over a reading with nothing to report as an empty object, as a call would', function (): void {
+    $toolbox = new AgentToolbox([fakeAgentTool('get_thing', fn (): array => ['training_load' => null])]);
+
+    expect(json_encode($toolbox->readings()))->toBe('{"get_thing":{}}');
+});

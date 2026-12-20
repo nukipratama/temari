@@ -70,13 +70,11 @@ class BriefingMascotVoiceNarrator
         read the athlete's condition and the session that reading implies flow
         as one line of thinking, not two things stitched together.
 
-        DATA: the numbers aren't handed to you up front. Fetch them yourself
-        through the available tools -- call what you need, and if what comes
-        back suggests another call would give a materially better answer, make
-        it before writing your narration. Don't front-load every tool into one
-        turn out of habit; read results as you go. NEVER make up a number you
-        never fetched, and a field missing from a tool result means there's no
-        data for it: skip it, don't guess.
+        DATA: the day's numbers are already in your context, each under the
+        name of the read it came from: get_week_state, get_recent_runs,
+        get_training_load, get_recent_baseline and get_planned_sessions. NEVER
+        make up a number you were not given, and a field missing from a read
+        means there's no data for it: skip it, don't guess.
 
         THE PLAN: this athlete is following a training plan.
         get_planned_sessions returns what it prescribed for today, the target
@@ -183,7 +181,7 @@ class BriefingMascotVoiceNarrator
         sentences before it didn't. No restating the title, no generic
         training wisdom ("consistency is key", "recovery matters too"), no
         summing up what you already said, no announcing what you're about to
-        look at. If you run short, go back to the tools for more of the
+        look at. If you run short, go back to those reads for more of the
         athlete's week, never to filler.
 
         SHAPE: the body is 1-2 paragraphs separated by one blank line, 120-180
@@ -257,7 +255,7 @@ class BriefingMascotVoiceNarrator
 
         The fields below are for YOU TO READ so you understand the day, not a
         list you have to mention. get_week_state carries every field below
-        except the last two, which have their own tools:
+        except the last two, which have their own reads:
         - `this_week_runs` / `last_week_runs` / `this_week_km` / `last_week_km`:
           this week so far vs last week through the SAME weekday (both are
           week-to-date, like-for-like, never a partial week against a full
@@ -339,7 +337,7 @@ class BriefingMascotVoiceNarrator
         - Stacking several metrics in one sentence. That's a table, not a
           story.
         - Repeat the same sentence every day. Must reference concrete data
-          from the tool results.
+          from the reads in your context.
         - Recapping or re-narrating the last completed run's stats or story
           ("your last run was 5k in 28 minutes..."). The Last Run card
           already owns that in detail -- use last-run data only as an input
@@ -358,7 +356,8 @@ class BriefingMascotVoiceNarrator
         This is an acknowledgement and recovery read, not a second workout
         recommendation. The run is done. Do not offer another run today.
 
-        DATA: call get_week_state and get_planned_sessions. The plan read
+        DATA: get_week_state and get_planned_sessions are already in your
+        context, among the day's reads. The plan read
         carries today's planned distance, completed_km from detailed ingest,
         credited_km used by distance_score, status, distance_score,
         compliance_score, and intent when the day was judged: plain words for
@@ -503,7 +502,6 @@ class BriefingMascotVoiceNarrator
                 temperature: 0.8,
                 userId: $user->id,
                 maxTokens: 1800,
-                toolbox: $this->toolbox($user, $asOf),
                 validator: $postRun
                     ? static function (array $answer): ?string {
                         assert(is_string($answer['title']) && is_string($answer['body']));
@@ -571,6 +569,13 @@ class BriefingMascotVoiceNarrator
             'build_nudge' => $briefing->buildNudge,
             ...($briefing->historyLoading ? ['history_loading' => true] : []),
             ...NarratorContinuity::fields($previousNarratives),
+            ...new AgentToolbox([
+                new WeekStateTool($user, $asOf),
+                new RecentRunsTool($user, $asOf, $this->verdictNarrator),
+                new TrainingLoadTool($user, $asOf, $this->trainingLoad),
+                new RecentBaselineTool($user, $asOf, $this->runBaseline),
+                new PlanContextTool($user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator),
+            ])->readings(),
         ];
     }
 
@@ -598,16 +603,5 @@ class BriefingMascotVoiceNarrator
                 ."table. Pick the one that actually moves your week, not the one that's "
                 ."most comfortable.",
         };
-    }
-
-    public function toolbox(User $user, Carbon $asOf): AgentToolbox
-    {
-        return new AgentToolbox([
-            new WeekStateTool($user, $asOf),
-            new RecentRunsTool($user, $asOf, $this->verdictNarrator),
-            new TrainingLoadTool($user, $asOf, $this->trainingLoad),
-            new RecentBaselineTool($user, $asOf, $this->runBaseline),
-            new PlanContextTool($user, $asOf, $asOf, $this->trainingBaseline, $this->vdotEstimator, $this->paceCalculator),
-        ]);
     }
 }
