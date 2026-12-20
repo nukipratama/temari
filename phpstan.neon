@@ -25,6 +25,6 @@ parameters:
         - tests/
     tmpDir: .phpstan-cache
 
-    # Sail's memory_limit=-1 lets workers grow until OOM-killer hits; cap them.
+    # On a cold cache each worker needs ~710 MB, past the dev container's 512M, so the hook and gate pass --memory-limit=1G.
     parallel:
         maximumNumberOfProcesses: 2

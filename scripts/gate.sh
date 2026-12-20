@@ -259,7 +259,7 @@ else
   step "pint" vendor/bin/pint --test
   step "format:check" npm run format:check
   step "lint" npm run lint
-  step "phpstan" vendor/bin/phpstan analyse
+  step "phpstan" vendor/bin/phpstan analyse --memory-limit=1G
   step "rector" vendor/bin/rector --dry-run
   step "migration safety" migration_safety
   step "build + check:chunks" build_and_check_chunks
