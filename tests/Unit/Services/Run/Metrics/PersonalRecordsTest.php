@@ -448,6 +448,25 @@ it('reports a lock wait that runs out and leaves the committed writes standing',
     $held->release();
 });
 
+it('reports a post-commit walk that throws, leaves the committed writes standing and frees the athlete\'s lock', function (): void {
+    Exceptions::fake();
+    $user = User::factory()->create();
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, false);
+    $walkLock = PersonalRecords::recordWalkLockKey($user->id);
+    DB::listen(static function (QueryExecuted $query) use ($walkLock): void {
+        if (! Cache::lock($walkLock, 1)->get(static fn (): bool => true)) {
+            throw new RuntimeException('Deadlock found when trying to get lock');
+        }
+    });
+
+    DB::transaction(fn () => personalRecords()->storeWholeRunRecords($user));
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0])
+        ->and(cardClaims($user))->toBe([$first->id => false])
+        ->and(Cache::lock($walkLock, 1)->get())->toBeTrue();
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Deadlock found when trying to get lock');
+});
+
 function cardedFiveKm(User $user, string $date, int $secPerKm, bool $prSet): Activity
 {
     [$activity] = wholeRunFixture($user, $date, 5_000, $secPerKm);
