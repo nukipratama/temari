@@ -11,6 +11,7 @@ use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\User;
 use Generator;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -78,9 +79,9 @@ class PersonalRecords
      * Stores on each run the time of its distance record on its own date when
      * that record covers essentially the whole run, the hard efforts
      * {@see ResolveHardEffortsAction} reads, and clears it from every other run.
-     * Inside a transaction it stores them at once for the reads that follow, and
-     * again once the transaction commits, one athlete's walk at a time, since a
-     * run another transaction commits meanwhile is invisible inside this one.
+     * Inside a transaction it stores them at once, and again under the athlete's
+     * lock once the transaction commits, since a run another transaction commits
+     * meanwhile is invisible inside this one.
      */
     public function storeWholeRunRecords(User $user): void
     {
@@ -88,8 +89,14 @@ class PersonalRecords
             $this->writeWholeRunRecords($user);
         }
 
-        DB::afterCommit(fn () => Cache::lock(self::wholeRunRecordsLockKey($user->id), self::WHOLE_RUN_RECORDS_LOCK_SECONDS)
-            ->block(self::WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS, fn () => $this->writeWholeRunRecords($user)));
+        DB::afterCommit(function () use ($user): void {
+            try {
+                Cache::lock(self::wholeRunRecordsLockKey($user->id), self::WHOLE_RUN_RECORDS_LOCK_SECONDS)
+                    ->block(self::WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS, fn () => $this->writeWholeRunRecords($user));
+            } catch (LockTimeoutException $e) {
+                report($e);
+            }
+        });
     }
 
     public static function wholeRunRecordsLockKey(int $userId): string

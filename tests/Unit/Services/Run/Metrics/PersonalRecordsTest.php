@@ -15,6 +15,9 @@ use Illuminate\Support\Carbon;
 use App\Services\Run\Metrics\VdotEstimator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Sleep;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Events\QueryExecuted;
@@ -423,4 +426,19 @@ it('stores whole-run record times again once the enclosing transaction commits, 
 
     expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $later->id => 1_600.0])
         ->and($lockHeldOnWrite)->toBe([false, true]);
+});
+
+it('reports a lock wait that runs out and leaves the committed writes standing', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    Exceptions::fake();
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    $held = Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 60);
+    $held->get();
+
+    DB::transaction(fn () => personalRecords()->storeWholeRunRecords($user));
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
+    Exceptions::assertReported(LockTimeoutException::class);
+    $held->release();
 });
