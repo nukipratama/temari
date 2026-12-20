@@ -15,15 +15,14 @@ code_refs:
   - app/Models/PersonalRecordStep.php
   - app/Services/Run/Metrics/PersonalRecords.php
   - app/Enums/PrCategory.php
-  - resources/js/components/profile/ProgressionCard.tsx
-  - resources/js/components/profile/JourneyChart.tsx
+  - resources/js/components/profile/RecordsCard.tsx
 ---
 
 # Personal records
 
 PRs are detected during ingest and stored in `personal_records`. They have had four homes: a
 standalone `/records` scoreboard (retired), a **Personal Bests** panel on `/trends` (**cut**, because the prototype's Trends screen draws four blocks and a personal-bests table
-is not one of them), **[[profile]]'s progression charts**, and, since 2026-12-20, a `/records`
+is not one of them), **[[profile]]'s progression charts** (replaced by a records card), and, since 2026-12-20, a `/records`
 screen again. The owner brought it back knowingly (#2779): eleven records were stored and only
 four were drawn, as weekly bests rather than the PRs themselves.
 
@@ -74,10 +73,10 @@ from `PersonalRecords::categoryValues`, the same per-run values the steps come f
 sits below the record it trails. Reading only the last 26 weeks keeps that walk bounded
 whatever the athlete's history, and a record not set yet skips it.
 
-[ProfileController](../../app/Http/Controllers/ProfileController.php) still builds
-`progressionByCategory` across 5K / 10K / Half / Marathon for
-[ProgressionCard](../../resources/js/components/profile/ProgressionCard.tsx)'s
-[JourneyChart](../../resources/js/components/profile/JourneyChart.tsx), a weekly-best journey line.
+[[profile]] opens `/records` from its
+[RecordsCard](../../resources/js/components/profile/RecordsCard.tsx): the 5K, 10K, half and
+marathon bests from `personal_records`, each tile opening its record. It replaced the weekly-best
+journey chart.
 
 PR categories cover **1K / 5K / 10K / 15K / Half / Full Marathon** (distance) plus five
 best-effort time windows (pace), declared in [PrCategory](../../app/Enums/PrCategory.php).

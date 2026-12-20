@@ -19,12 +19,10 @@ use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Services\Run\Plan\WeekSessionTypesBuilder;
-use App\Services\Run\ProgressionSeriesBuilder;
 use App\Services\Run\Story\Temari;
 use App\Services\Run\Story\Vibe;
 use App\Services\AI\AnalysisType;
 use Illuminate\Http\Request;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use App\Enums\PrCategory;
 use Inertia\Inertia;
@@ -35,18 +33,15 @@ class ProfileController extends Controller
     /**
      * @var list<PrCategory>
      */
-    private const array PROGRESSION_CATEGORIES = [
+    private const array RECORD_CATEGORIES = [
         PrCategory::Km5,
         PrCategory::Km10,
         PrCategory::HalfMarathon,
         PrCategory::Marathon,
     ];
 
-    private const float RACE_DISTANCE_TOLERANCE = 0.05;
-
     public function __invoke(
         Request $request,
-        ProgressionSeriesBuilder $progressionSeriesBuilder,
         LifetimeStats $lifetimeStats,
         VdotEstimator $vdotEstimator,
         EstimateThresholdAction $thresholdEstimator,
@@ -104,7 +99,7 @@ class ProfileController extends Controller
             ],
             'profileVoice' => fn (): array => $this->resolveProfileVoice($user),
             'mood' => fn (): string => $temari->moodForVibe($vibe->current($user, $today))->value,
-            'progressionByCategory' => Inertia::defer(fn (): array => $this->buildProgressionByCategory($progressionSeriesBuilder, $user, $this->personalRecords($user), $activeRace($user->id))),
+            'records' => fn (): array => $this->records($user),
             'fitness' => Inertia::defer(fn (): ?array => $this->fitness($vdotEstimator, $thresholdEstimator, $trainingPaceCalculator, $weekSessionTypes, $user, $today, $activeRace)),
             'timeInZone' => Inertia::defer(fn (): ?array => $timeInZoneSummary->forUser($user, $today) ?: null),
             'season' => Inertia::defer(fn (): ?array => $seasonPayloadBuilder->profileSeasonPayload($user, $loadSeason(), $today)),
@@ -114,17 +109,6 @@ class ProfileController extends Controller
                 return $season instanceof Season ? $seasonSummaryBuilder->build($user, $season, $today) : null;
             }),
         ]);
-    }
-
-    /**
-     * @return Collection<int, PersonalRecord>
-     */
-    private function personalRecords(User $user): Collection
-    {
-        return PersonalRecord::query()
-            ->where('user_id', $user->id)
-            ->orderBy('category')
-            ->get();
     }
 
     /**
@@ -172,36 +156,20 @@ class ProfileController extends Controller
     }
 
     /**
-     * @param  Collection<int, PersonalRecord>  $records
-     * @return array<string, array{category:string, weeks:array<int,string>, times_sec:array<int,int>, goal_sec:int|null}>
+     * @return list<array{category: string, value_sec: float|null, set_at: string|null}>
      */
-    private function buildProgressionByCategory(ProgressionSeriesBuilder $builder, User $user, Collection $records, ?RaceGoal $race): array
+    private function records(User $user): array
     {
-        $prs = [];
-        foreach (self::PROGRESSION_CATEGORIES as $category) {
-            $pr = $records->first(fn (PersonalRecord $record): bool => $record->category === $category);
-            if ($pr !== null) {
-                $prs[] = $pr;
-            }
-        }
+        $records = PersonalRecord::query()
+            ->where('user_id', $user->id)
+            ->whereIn('category', self::RECORD_CATEGORIES)
+            ->get()
+            ->keyBy(fn (PersonalRecord $record): string => $record->category->value);
 
-        return $builder->buildMany($user, $prs, fn (PersonalRecord $pr): ?int => $this->raceGoalSecFor($race, $pr));
-    }
-
-    /**
-     * The goal line is the user's active race, and only on the one distance
-     * that race is run at. The band matches ProgressionSeriesBuilder's own
-     * tolerance, so a 21.1 km race lines up with the half-marathon series.
-     */
-    private function raceGoalSecFor(?RaceGoal $race, PersonalRecord $pr): ?int
-    {
-        $target = $pr->category->distanceMeters();
-        if (!$race instanceof RaceGoal || $target === null) {
-            return null;
-        }
-
-        return abs($race->distance_m - $target) <= $target * self::RACE_DISTANCE_TOLERANCE
-            ? $race->goal_time_sec
-            : null;
+        return array_map(fn (PrCategory $category): array => [
+            'category' => $category->value,
+            'value_sec' => $records->get($category->value)?->value_sec,
+            'set_at' => $records->get($category->value)?->set_at->toDateString(),
+        ], self::RECORD_CATEGORIES);
     }
 }

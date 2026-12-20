@@ -1,14 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
+import type { ProfileRecord } from '@/components/profile/RecordsCard';
 
 import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Profile from './Profile';
-
-vi.mock('@/components/profile/JourneyChart', () => ({
-    default: () => <div data-testid="journey-chart" />,
-}));
 
 const identity = {
     name: 'Ada Lovelace',
@@ -17,6 +15,13 @@ const identity = {
     member_since: '2024-08-12',
     strava_connected: true,
 };
+
+const records = [
+    { category: '5km', value_sec: 1712, set_at: '2026-04-01' },
+    { category: '10km', value_sec: null, set_at: null },
+    { category: 'half_marathon', value_sec: null, set_at: null },
+    { category: 'marathon', value_sec: null, set_at: null },
+] satisfies ProfileRecord[];
 
 const stats = {
     total_runs: 63,
@@ -37,19 +42,40 @@ describe('Profile', () => {
     it('shows the AI pause banner while generation is paused', () => {
         setMockPage({ auth: { user: makeUser() }, aiPaused: true });
 
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
     });
 
     it('titles the page with exactly one h1', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
     it('renders the eyebrow and the editorial greeting with the first name', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText('Profile')).toBeInTheDocument();
         expect(screen.getByText('Ada,')).toBeInTheDocument();
@@ -57,16 +83,15 @@ describe('Profile', () => {
     });
 
     it('paints identity and lifetime stats while the deferred blocks skeleton', () => {
-        setMockDeferred([
-            'season',
-            'seasonWeeks',
-            'fitness',
-            'timeInZone',
-            'progressionByCategory',
-        ]);
+        setMockDeferred(['season', 'seasonWeeks', 'fitness', 'timeInZone']);
 
         const { container } = render(
-            <Profile mood="easy" identity={identity} stats={stats} />,
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
         );
 
         expect(screen.getByText('Ada,')).toBeInTheDocument();
@@ -89,6 +114,7 @@ describe('Profile', () => {
                 mood="easy"
                 identity={{ ...identity, name: '' }}
                 stats={stats}
+                records={records}
             />,
         );
 
@@ -96,7 +122,14 @@ describe('Profile', () => {
     });
 
     it('renders the lifetime stat tiles in the hero', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText('Total km')).toBeInTheDocument();
         expect(screen.getByText('544.1')).toBeInTheDocument();
@@ -116,6 +149,11 @@ describe('Profile', () => {
                     longest_run_km: 0,
                     has_activity: false,
                 }}
+                records={records.map((record) => ({
+                    ...record,
+                    value_sec: null,
+                    set_at: null,
+                }))}
             />,
         );
 
@@ -125,6 +163,7 @@ describe('Profile', () => {
         expect(screen.queryByText('Total km')).not.toBeInTheDocument();
         expect(screen.queryByText('0.0')).not.toBeInTheDocument();
         expect(screen.queryByText('0.00')).not.toBeInTheDocument();
+        expect(screen.queryByText('Records')).not.toBeInTheDocument();
     });
 
     it('renders the time-in-zone bar when the window has zone time', () => {
@@ -133,6 +172,7 @@ describe('Profile', () => {
                 mood="easy"
                 identity={identity}
                 stats={stats}
+                records={records}
                 timeInZone={{ Z1: 15, Z2: 60, Z3: 25 }}
             />,
         );
@@ -144,19 +184,40 @@ describe('Profile', () => {
     });
 
     it('omits the time-in-zone bar when no run recorded heart rate', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
     });
 
     it('prompts for a race when none is active', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText('got a race coming up?')).toBeInTheDocument();
     });
 
     it('sits the race card in its own lane slot, so the lane divider never restyles its border or padding', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         const card = screen.getByText('got a race coming up?').closest('a')!;
 
@@ -178,13 +239,27 @@ describe('Profile', () => {
             },
         });
 
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText('Jakarta Half Marathon')).toBeInTheDocument();
     });
 
     it('points at Plan when there is no season', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText(/no season yet/)).toBeInTheDocument();
     });
@@ -195,6 +270,7 @@ describe('Profile', () => {
                 mood="easy"
                 identity={identity}
                 stats={stats}
+                records={records}
                 season={{
                     starts_at: '2026-06-12',
                     ends_at: '2026-09-04',
@@ -229,31 +305,34 @@ describe('Profile', () => {
         ).toBeInTheDocument();
     });
 
-    it('renders the progression card when progressionByCategory is provided', async () => {
+    it('shows the records card, its bests opening each record', () => {
         render(
             <Profile
                 mood="easy"
                 identity={identity}
                 stats={stats}
-                progressionByCategory={{
-                    '5km': {
-                        category: '5km',
-                        weeks: ['2026-04-13', '2026-04-20', '2026-04-27'],
-                        times_sec: [1800, 1770, 1751],
-                        activity_ids: [101, 102, 103],
-                        goal_sec: 1740,
-                        progress: null,
-                    },
-                }}
+                records={records}
             />,
         );
 
-        expect(await screen.findByText(/Journey/)).toBeInTheDocument();
-        expect(screen.getByTestId('journey-chart')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'see all' })).toHaveAttribute(
+            'href',
+            '/records',
+        );
+        expect(
+            screen.getByRole('link', { name: /5 km\s*28:32/ }),
+        ).toHaveAttribute('href', '/records/5km');
     });
 
     it('renders no VDOT, threshold or pace-target rail when fitness is absent', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.queryByText('VDOT')).not.toBeInTheDocument();
         expect(screen.queryByText('Threshold')).not.toBeInTheDocument();
@@ -266,6 +345,7 @@ describe('Profile', () => {
                 mood="easy"
                 identity={identity}
                 stats={stats}
+                records={records}
                 fitness={{
                     vdot: 52.3,
                     quality_vdot: 52.3,
@@ -313,7 +393,14 @@ describe('Profile', () => {
             },
         });
 
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.queryByText(/reconnect/i)).not.toBeInTheDocument();
     });
@@ -326,7 +413,14 @@ describe('Profile', () => {
             stravaSync: { state: 'revoked', last_synced_at: null },
         });
 
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(screen.getByText('reconnect').closest('a')).toHaveAttribute(
             'href',
@@ -340,6 +434,7 @@ describe('Profile', () => {
                 mood="easy"
                 identity={identity}
                 stats={stats}
+                records={records}
                 profileVoice={{
                     id: 3,
                     status: 'done',
@@ -359,7 +454,14 @@ describe('Profile', () => {
     });
 
     it('renders no in-page Settings row — the topbar gear replaces it', () => {
-        render(<Profile mood="easy" identity={identity} stats={stats} />);
+        render(
+            <Profile
+                mood="easy"
+                identity={identity}
+                stats={stats}
+                records={records}
+            />,
+        );
 
         expect(
             screen.queryByRole('link', { name: 'Settings' }),
