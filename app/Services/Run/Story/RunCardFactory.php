@@ -23,8 +23,8 @@ class RunCardFactory
     }
 
     /**
-     * $prSet is the chronological verdict from {@see \App\Actions\Run\Story\RecomputeCardClaimsAction};
-     * without it the flag is judged against what is ingested right now.
+     * $prSet is the chronological verdict from {@see \App\Services\Run\Metrics\PersonalRecords}'s
+     * record walk; without it the flag is judged against what is ingested right now.
      */
     public function build(Activity $activity, ActivityDetail $detail, ?bool $prSet = null): RunCard
     {

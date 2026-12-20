@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Re-judges every card's PR flag in date order, then the post-run mood that
  * reads it. A card's claim is only as good as the history loaded when it was
- * minted. The backfill drain now hydrates oldest-first, so a card is judged
- * against its complete past the moment it lands and this rarely has anything
- * to fix; it is the safety net for a run that still arrives out of order —
- * a live run synced mid-drain, or a backdated upload.
+ * minted. Every record write already re-judges the cards once it commits
+ * ({@see PersonalRecords::storeWholeRunRecords()}), except those with an
+ * earlier run still awaiting hydration; this replays them once a drain settles,
+ * under the same lock so it never overwrites a later walk's verdict.
  */
 class RecomputeCardClaimsAction
 {
@@ -32,6 +32,19 @@ class RecomputeCardClaimsAction
      * @return array{cleared: list<int>, earned: list<int>, moods: int}
      */
     public function __invoke(User $user): array
+    {
+        $result = ['cleared' => [], 'earned' => [], 'moods' => 0];
+        $this->personalRecords->underRecordWalkLock($user, function () use ($user, &$result): void {
+            $result = $this->recompute($user);
+        });
+
+        return $result;
+    }
+
+    /**
+     * @return array{cleared: list<int>, earned: list<int>, moods: int}
+     */
+    private function recompute(User $user): array
     {
         return DB::transaction(function () use ($user): array {
             $setters = array_flip($this->personalRecords->recordSettingActivityIds($user));

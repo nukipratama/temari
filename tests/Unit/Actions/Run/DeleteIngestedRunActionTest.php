@@ -10,6 +10,7 @@ use App\Models\AI\Analysis;
 use App\Models\PerformanceEvidence;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
+use App\Models\RunCard;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
@@ -17,6 +18,7 @@ use App\Services\Run\Metrics\WeeklyAggregator;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -33,6 +35,36 @@ function deletableRun(User $user, CarbonInterface $startedAt): Activity
 
     return $activity;
 }
+
+function cardedDeletableRun(User $user, string $date, int $secPerKm, bool $prSet): Activity
+{
+    $activity = Activity::factory()->for($user)->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'distance' => 5_000,
+        'start_date_local' => $date,
+        'stream_summary' => ['per_km' => array_map(static fn (int $km): array => [
+            'km' => $km, 'pace' => sprintf('%d:%02d', intdiv($secPerKm, 60), $secPerKm % 60), 'elapsed_sec' => $secPerKm, 'distance_m' => 1000,
+        ], range(1, 5))],
+    ]);
+    RunCard::factory()->create(['activity_id' => $activity->id, 'pr_set' => $prSet]);
+
+    return $activity;
+}
+
+it('hands a deleted record\'s PR claim to the later run it hid, even one committed while the delete ran', function (): void {
+    $user = User::factory()->create();
+    $first = cardedDeletableRun($user, '2026-01-01 07:00:00', 360, true);
+    $doomed = cardedDeletableRun($user, '2026-02-01 07:00:00', 300, true);
+    $hidden = null;
+
+    DB::transaction(function () use ($user, $doomed, &$hidden): void {
+        app(DeleteIngestedRunAction::class)($doomed);
+        $hidden = cardedDeletableRun($user, '2026-03-01 07:00:00', 330, false);
+    });
+
+    expect(nonNull($first->runCard()->value('pr_set')))->toBeTrue()
+        ->and(nonNull(nonNull($hidden)->runCard()->value('pr_set')))->toBeTrue();
+});
 
 it('deletes the run and heals its week, records, narration and dirty marks', function (): void {
     $user = User::factory()->create();

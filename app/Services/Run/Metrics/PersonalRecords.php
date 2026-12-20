@@ -10,8 +10,14 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\PersonalRecordStep;
+use App\Models\RunCard;
 use App\Models\User;
+use App\Services\Run\Ingest\HydrationBacklog;
+use App\Services\Run\Story\RunCardFactory;
+use App\Services\Run\Story\Temari;
+use Closure;
 use Generator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -21,13 +27,16 @@ use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
 
 class PersonalRecords
 {
-    private const int WHOLE_RUN_RECORDS_LOCK_SECONDS = 30;
+    private const int RECORD_WALK_LOCK_SECONDS = 30;
 
-    private const int WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS = 15;
+    private const int RECORD_WALK_LOCK_WAIT_SECONDS = 15;
 
     public function __construct(
         private readonly ResolveDistanceRecordsAction $distanceRecords,
         private readonly VdotEstimator $vdotEstimator,
+        private readonly RunCardFactory $cardFactory,
+        private readonly Temari $temari,
+        private readonly HydrationBacklog $backlog,
     ) {
     }
 
@@ -83,7 +92,8 @@ class PersonalRecords
      * {@see ResolveHardEffortsAction} reads, and clears it from every other run.
      * Inside a transaction it stores them at once, and again under the athlete's
      * lock once the transaction commits, since a run another transaction commits
-     * meanwhile is invisible inside this one.
+     * meanwhile is invisible inside this one. That second walk also re-judges
+     * every card's PR claim.
      */
     public function storeWholeRunRecords(User $user): void
     {
@@ -91,25 +101,41 @@ class PersonalRecords
             $this->writeWholeRunRecords($user);
         }
 
-        DB::afterCommit(function () use ($user): void {
-            try {
-                Cache::lock(self::wholeRunRecordsLockKey($user->id), self::WHOLE_RUN_RECORDS_LOCK_SECONDS)
-                    ->block(self::WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS, fn () => $this->writeWholeRunRecords($user));
-            } catch (LockTimeoutException $e) {
-                report($e);
-            }
-        });
+        DB::afterCommit(fn () => $this->underRecordWalkLock(
+            $user,
+            fn () => $this->rejudgeCardClaims($user, $this->writeWholeRunRecords($user)),
+        ));
     }
 
-    public static function wholeRunRecordsLockKey(int $userId): string
+    /**
+     * Serializes the athlete's post-commit record walks, so the last one sees
+     * every committed run. A wait that runs out is reported, not thrown: the
+     * caller has committed, and the athlete's next write walks again.
+     */
+    public function underRecordWalkLock(User $user, Closure $walk): void
     {
-        return "whole-run-records:{$userId}";
+        try {
+            Cache::lock(self::recordWalkLockKey($user->id), self::RECORD_WALK_LOCK_SECONDS)
+                ->block(self::RECORD_WALK_LOCK_WAIT_SECONDS, $walk);
+        } catch (LockTimeoutException $e) {
+            report($e);
+        }
     }
 
-    private function writeWholeRunRecords(User $user): void
+    public static function recordWalkLockKey(int $userId): string
     {
+        return "record-walk:{$userId}";
+    }
+
+    /**
+     * @return array<int, bool> whether each run set a record on its own date, keyed by activity id
+     */
+    private function writeWholeRunRecords(User $user): array
+    {
+        $setters = [];
         $changed = [];
         foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
+            $setters[$detail->activity_id] = $records !== [];
             $category = ResolveHardEffortsAction::wholeRunCategory((float) ($detail->distance ?? 0));
             $recordSec = $category instanceof PrCategory ? $records[$category->value] ?? null : null;
             if ($recordSec !== $detail->whole_run_record_sec) {
@@ -120,6 +146,40 @@ class PersonalRecords
         foreach ($changed as $detailId => $recordSec) {
             // Bound as a string at full precision: PDO rounds a float parameter to 14 digits.
             ActivityDetail::query()->whereKey($detailId)->update(['whole_run_record_sec' => $recordSec === null ? null : sprintf('%.17g', $recordSec)]);
+        }
+
+        return $setters;
+    }
+
+    /**
+     * Rebuilds each card whose PR claim disagrees with its run's verdict, and
+     * the mood that reads it. A run with an earlier run still awaiting
+     * hydration has no verdict yet, as at ingest.
+     *
+     * @param  array<int, bool>  $setters
+     */
+    private function rejudgeCardClaims(User $user, array $setters): void
+    {
+        $pendingFrom = $this->backlog->awaitingHydration([$user->id])->min('activity_details.start_date_local');
+
+        $wrong = RunCard::query()
+            ->join('activity_details', 'activity_details.activity_id', '=', 'run_cards.activity_id')
+            ->join('activities', 'activities.id', '=', 'run_cards.activity_id')
+            ->where('activities.user_id', $user->id)
+            ->when($pendingFrom !== null, fn (Builder $query) => $query->where('activity_details.start_date_local', '<=', $pendingFrom))
+            ->get(['run_cards.activity_id', 'run_cards.pr_set'])
+            ->filter(fn (RunCard $card): bool => isset($setters[$card->activity_id]) && $setters[$card->activity_id] !== $card->pr_set)
+            ->pluck('activity_id');
+        if ($wrong->isEmpty()) {
+            return;
+        }
+
+        foreach (Activity::query()->whereKey($wrong)->with('detail')->get() as $activity) {
+            $detail = $activity->detail;
+            if ($detail !== null) {
+                $this->cardFactory->build($activity, $detail, $setters[$activity->id]);
+                $this->temari->refreshPostRunMood($activity, $detail);
+            }
         }
     }
 
