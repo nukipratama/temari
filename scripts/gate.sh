@@ -163,15 +163,17 @@ dependencies_current() {
 # The page-props snapshot is checked by two tests no basename pairs with a
 # controller, so a props change selects them explicitly.
 props_changed() {
-  changed_paths "$1" | grep -qE '^(app/Http/Controllers|app/Http/Resources|database/seeders/Demo|resources/js/types|tests/fixtures/inertia-props)/'
+  changed_paths "$1" | grep -qE '^(app/Http/Controllers/|app/Http/Resources/|app/Http/Middleware/HandleInertiaRequests\.php$|database/seeders/Demo/|resources/js/types/|tests/fixtures/inertia-)'
 }
 
 # A change to a widely imported module selects most of the suite, which is CI's
 # job; the gate runs Vitest only for a narrow selection.
 vitest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
+  props_exclude=""
   if props_changed "$base"; then
     npx vitest run resources/js/types/inertia.test.ts --maxWorkers=1 || return 1
+    props_exclude="--exclude=resources/js/types/inertia.test.ts --passWithNoTests"
   fi
   files=$(npx vitest list "--changed=$base" --filesOnly 2>&1) || { echo "$files"; return 1; }
   count=$(printf '%s\n' "$files" | grep -c '\.test\.tsx\?$' || true)
@@ -183,7 +185,8 @@ vitest_changed() {
     echo "    ${count} Vitest files selected, over ${VITEST_CHANGED_MAX_FILES}; too broad for the gate, CI runs them"
     return 0
   fi
-  npx vitest run "--changed=$base" --maxWorkers=3
+  # shellcheck disable=SC2086
+  npx vitest run "--changed=$base" --maxWorkers=3 $props_exclude
 }
 
 # rector.php's own paths are app/ and tests/, so a changed file outside them is

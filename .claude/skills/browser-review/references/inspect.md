@@ -14,10 +14,6 @@
 - The main session views at most one image per round, as a crop of the changed region or a screenshot at scale 0.5 or below. A full viewport sweep goes to a subagent that reports in text; run a screenshot-reader subagent with `run_in_background: false`.
 - Run the narrowest check that can fail before widening.
 
-### Option images
-
-When the owner picks between UI options, an agent that renders them saves each image as a JPEG of 1600px or less under `/tmp/temari-options/<issue>/<letter>-<surface>-<viewport>-<ground>.jpg` and never shows them or asks for the pick itself. Its report lists every absolute path with a one-line reason per option; a child session sends that list to its parent with SendMessage. The session the owner is talking to sends the files with `SendUserFile` and asks with `AskUserQuestion` using the option letters.
-
 Each run lands in its own batch dir, keyed by date + execution time:
 `storage/app/browser-review/<YYYY-MM-DD>/<HHMMSS>/<viewport>/NN-<page>-{viewport,full}.jpg`. `shoot.mjs`
 clears prior batches at the start, so only the latest sweep is on disk, and prints the resolved dir as
@@ -34,6 +30,10 @@ latter alone still flags a page, since an `overflow-hidden` ancestor can clip a 
 
 > These PNGs are gitignored (`storage/app/.gitignore` ignores `*`) and your IDE may hide gitignored
 > files — they're on disk under `storage/app/browser-review/`, not in a temp dir.
+
+### Option images
+
+For an owner pick between UI options, save each option's image as a JPEG of 1600px or less under `/tmp/temari-options/<issue>/<letter>-<surface>-<viewport>-<ground>.jpg`. A subagent or child session never shows images or asks for the pick itself: its report lists every absolute path with a one-line reason per option, and a child session sends that list to its parent with SendMessage. The session the owner is talking to calls `SendUserFile` on the paths without reading them, then asks with `AskUserQuestion` using the option letters.
 
 ## Inspect (audit-gated)
 
