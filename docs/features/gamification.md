@@ -68,7 +68,7 @@ The result persists to the `run_cards` table via [RunCard](../../app/Models/RunC
 
 ## Personal records
 
-A PR is written by `app/Services/Run/Metrics/PersonalRecords` via `updateOrCreate` into the `personal_records` table — [PersonalRecord](../../app/Models/PersonalRecord.php) holds `category`, `value_sec` and `set_at`. See [[records]].
+A PR is written by `app/Services/Run/Metrics/PersonalRecords` via `updateOrCreate` into the `personal_records` table — [PersonalRecord](../../app/Models/PersonalRecord.php) holds `category`, `value_sec` and `set_at`. Each write also appends a [PersonalRecordStep](../../app/Models/PersonalRecordStep.php), the history the Records screen draws. See [[records]].
 
 ## Accessory unlocks (removed)
 

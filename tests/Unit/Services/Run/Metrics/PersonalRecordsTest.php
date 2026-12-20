@@ -7,6 +7,7 @@ use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
 use App\Models\FitnessAnchor;
 use App\Models\PersonalRecord;
+use App\Models\PersonalRecordStep;
 use App\Models\User;
 use App\Services\Run\Metrics\PaceFormatter;
 use App\Services\Run\Metrics\PersonalRecords;
@@ -441,4 +442,66 @@ it('reports a lock wait that runs out and leaves the committed writes standing',
     expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
     Exceptions::assertReported(LockTimeoutException::class);
     $held->release();
+});
+
+/**
+ * @return list<array{float, int|null, string}>
+ */
+function fiveKmSteps(User $user): array
+{
+    return array_values(PersonalRecordStep::query()
+        ->where('user_id', $user->id)
+        ->where('category', '5km')
+        ->orderBy('set_at')
+        ->get()
+        ->map(fn (PersonalRecordStep $step): array => [$step->value_sec, $step->activity_id, $step->set_at->toDateString()])
+        ->all());
+}
+
+function fiveKmRun(User $user, string $date, int $kmSec): Activity
+{
+    $activity = Activity::factory()->for($user)->create();
+    $detail = ActivityDetail::factory()->for($activity)->create([
+        'distance' => 5000,
+        'start_date_local' => $date.' 07:00:00',
+        'stream_summary' => ['per_km' => evenPerKm(5, $kmSec)],
+    ]);
+    personalRecords()->detectAndStore($activity, $detail);
+
+    return $activity;
+}
+
+it('keeps a step for every run that lowered a record, and none for one that did not', function (): void {
+    $user = User::factory()->create();
+    $first = fiveKmRun($user, '2026-03-01', 360);
+    $faster = fiveKmRun($user, '2026-04-01', 340);
+    fiveKmRun($user, '2026-05-01', 350);
+
+    expect(fiveKmSteps($user))->toBe([
+        [1800.0, $first->id, '2026-03-01'],
+        [1700.0, $faster->id, '2026-04-01'],
+    ]);
+});
+
+it('drops the later steps an older run beats when it arrives out of order', function (): void {
+    $user = User::factory()->create();
+    fiveKmRun($user, '2026-04-01', 350);
+    $older = fiveKmRun($user, '2026-03-01', 340);
+
+    expect(fiveKmSteps($user))->toBe([[1700.0, $older->id, '2026-03-01']]);
+});
+
+it('rebuildForUser rewrites the steps from the surviving runs', function (): void {
+    $user = User::factory()->create();
+    $first = fiveKmRun($user, '2026-03-01', 360);
+    $deleted = fiveKmRun($user, '2026-04-01', 340);
+    $third = fiveKmRun($user, '2026-05-01', 350);
+
+    $deleted->delete();
+    personalRecords()->rebuildForUser($user);
+
+    expect(fiveKmSteps($user))->toBe([
+        [1800.0, $first->id, '2026-03-01'],
+        [1750.0, $third->id, '2026-05-01'],
+    ]);
 });

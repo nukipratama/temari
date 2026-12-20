@@ -9,6 +9,7 @@ use App\Enums\PrCategory;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
+use App\Models\PersonalRecordStep;
 use App\Models\User;
 use Generator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -43,6 +44,7 @@ class PersonalRecords
         $this->storeWholeRunRecords($user);
         $this->vdotEstimator->captureProvisionalAnchor($user);
         PersonalRecord::query()->where('user_id', $user->id)->delete();
+        PersonalRecordStep::query()->where('user_id', $user->id)->delete();
         $this->distanceRecords->forget($user->id);
 
         foreach ($this->chronologically($user) as $activity) {
@@ -251,6 +253,19 @@ class PersonalRecords
                     'set_at' => $setAt,
                 ],
             );
+
+            PersonalRecordStep::query()
+                ->where('user_id', $activity->user_id)
+                ->where('category', $category->value)
+                ->where('set_at', '>', $setAt)
+                ->delete();
+            PersonalRecordStep::query()->create([
+                'user_id' => $activity->user_id,
+                'category' => $category,
+                'value_sec' => $value,
+                'activity_id' => $activity->id,
+                'set_at' => $setAt,
+            ]);
 
             return true;
         });
