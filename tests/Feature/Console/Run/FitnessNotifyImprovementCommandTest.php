@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Notifications\FitnessImprovedNotification;
 use App\Services\Ops\MaintainerAlerter;
 use App\Services\Run\Metrics\PaceFormatter;
+use App\Services\Run\Metrics\PersonalRecords;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\RaceGoalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -223,6 +224,7 @@ function tenKRunAnalysedAt(User $user, string $runAt, int $seconds, string $anal
             range(1, 10),
         )],
     ]);
+    app(PersonalRecords::class)->storeWholeRunRecords($user);
 }
 
 it('notes a rise that matures over a rest week at the Monday sweep', function (): void {

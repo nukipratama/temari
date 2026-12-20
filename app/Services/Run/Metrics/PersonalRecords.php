@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Metrics;
 
+use App\Actions\Run\Metrics\ResolveHardEffortsAction;
 use App\Enums\PrCategory;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\User;
+use Generator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
@@ -28,9 +30,11 @@ class PersonalRecords
      * only ever *lowers* a record, so a deleted run leaves its PR row orphaned
      * (activity_id nulled) with a now-unbeatable time. Dropping every PR and
      * re-detecting chronologically restores the true best of the surviving runs.
+     * Whole-run record times are re-judged first, so the anchor reads them current.
      */
     public function rebuildForUser(User $user): void
     {
+        $this->storeWholeRunRecords($user);
         $this->vdotEstimator->captureProvisionalAnchor($user);
         PersonalRecord::query()->where('user_id', $user->id)->delete();
         $this->distanceRecords->forget($user->id);
@@ -55,26 +59,64 @@ class PersonalRecords
      */
     public function recordSettingActivityIds(User $user): array
     {
-        $best = [];
         $setters = [];
+        foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
+            if ($records !== []) {
+                $setters[] = $detail->activity_id;
+            }
+        }
 
+        return $setters;
+    }
+
+    /**
+     * Stores on each run the time of its distance record on its own date when
+     * that record covers essentially the whole run, the hard efforts
+     * {@see ResolveHardEffortsAction} reads, and clears it from every other run.
+     */
+    public function storeWholeRunRecords(User $user): void
+    {
+        $changed = [];
+        foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
+            $category = ResolveHardEffortsAction::wholeRunCategory((float) ($detail->distance ?? 0));
+            $recordSec = $category instanceof PrCategory ? $records[$category->value] ?? null : null;
+            if ($recordSec !== $detail->whole_run_record_sec) {
+                $changed[$detail->id] = $recordSec;
+            }
+        }
+
+        foreach ($changed as $detailId => $recordSec) {
+            // Bound as a string at full precision: PDO rounds a float parameter to 14 digits.
+            ActivityDetail::query()->whereKey($detailId)->update(['whole_run_record_sec' => $recordSec === null ? null : sprintf('%.17g', $recordSec)]);
+        }
+    }
+
+    /**
+     * Each run with the records it set, judged against every earlier run.
+     *
+     * @return Generator<ActivityDetail, array<string, float>>
+     */
+    private function recordsOnTheirDate(User $user): Generator
+    {
+        $best = [];
         foreach ($this->chronologically($user) as $activity) {
             $detail = $activity->detail;
             if ($detail === null) {
                 continue;
             }
 
+            $records = [];
             foreach ($this->categoryValues($detail) as $category => $value) {
                 if (isset($best[$category]) && $value >= $best[$category]) {
                     continue;
                 }
 
                 $best[$category] = $value;
-                $setters[$activity->id] = $activity->id;
+                $records[$category] = $value;
             }
-        }
 
-        return array_values($setters);
+            yield $detail => $records;
+        }
     }
 
     /**
@@ -99,6 +141,7 @@ class PersonalRecords
     public function detectAndStore(Activity $activity, ActivityDetail $detail): array
     {
         return DB::transaction(function () use ($activity, $detail): array {
+            $this->storeWholeRunRecords($activity->user);
             $this->vdotEstimator->captureProvisionalAnchor($activity->user);
 
             $broken = $this->storeRecords($activity, $detail);

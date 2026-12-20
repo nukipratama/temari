@@ -149,8 +149,11 @@ class ActivityPipeline
             if ($activity->personalRecords()->exists()) {
                 $this->personalRecords->rebuildForUser($activity->user);
                 $newPrCategories = [];
+            } elseif ($deferPrDetection) {
+                $this->personalRecords->storeWholeRunRecords($activity->user);
+                $newPrCategories = [];
             } else {
-                $newPrCategories = $deferPrDetection ? [] : $this->personalRecords->detectAndStore($activity, $detailModel);
+                $newPrCategories = $this->personalRecords->detectAndStore($activity, $detailModel);
             }
 
             // Story layer must run after PR detection — Temari mood reads PR rows.

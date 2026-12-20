@@ -15,6 +15,7 @@ use App\Models\StoryLine;
 use App\Models\User;
 use App\Services\Run\Plan\ClampNarrationContext;
 use App\Models\WeeklySnapshot;
+use App\Services\Run\Metrics\PersonalRecords;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -309,6 +310,7 @@ it('paints Home inside its query budget', function (): void {
             ...($daysAgo === 3 ? ['stream_summary' => ['per_km' => array_fill(0, 10, ['pace' => '6:00', 'elapsed_sec' => 360, 'distance_m' => 1000])]] : []),
         ]);
     }
+    app(PersonalRecords::class)->storeWholeRunRecords($user);
     WeeklySnapshot::factory()->for($user)->create([
         'week_ending' => Carbon::today()->startOfWeek(Carbon::MONDAY)->subDay()->toDateString(),
     ]);

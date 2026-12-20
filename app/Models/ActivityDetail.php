@@ -49,6 +49,7 @@ use Override;
  * @property float|null $average_watts
  * @property float|null $max_speed
  * @property array<string, mixed>|null $stream_summary
+ * @property float|null $whole_run_record_sec
  * @property int|null $weather_temp_c
  * @property int|null $weather_temp_max_c
  * @property int|null $weather_humidity_pct
@@ -287,6 +288,7 @@ class ActivityDetail extends Model
             'average_watts' => 'float',
             'max_speed' => 'float',
             'stream_summary' => 'array',
+            'whole_run_record_sec' => 'float',
             'weather_temp_c' => 'integer',
             'weather_temp_max_c' => 'integer',
             'weather_humidity_pct' => 'integer',

@@ -1346,7 +1346,8 @@ it('lands each card\'s PR flag and mood correctly at ingest when hydrated oldest
     expect($newerCard->pr_set)->toBeFalse()
         ->and($newerCard->special_move)->not->toBe('Personal Best')
         ->and(StoryLine::query()->where('activity_id', $newer->id)->value('mood'))->not->toBe('blazing')
-        ->and(nonNull($olderCard->fresh())->pr_set)->toBeTrue();
+        ->and(nonNull($olderCard->fresh())->pr_set)->toBeTrue()
+        ->and(ActivityDetail::query()->whereNotNull('whole_run_record_sec')->pluck('activity_id')->all())->toBe([$older->id]);
 });
 
 it('defers PR detection for a run hydrated ahead of its older history (the early pass), and restores it once the drain empties', function (): void {
@@ -1380,7 +1381,8 @@ it('defers PR detection for a run hydrated ahead of its older history (the early
     activityPipeline()->ingest($recent);
 
     expect(PersonalRecord::query()->where('user_id', $user->id)->where('category', '5km')->exists())->toBeFalse()
-        ->and(RunCard::query()->where('activity_id', $recent->id)->value('pr_set'))->toBeFalse();
+        ->and(RunCard::query()->where('activity_id', $recent->id)->value('pr_set'))->toBeFalse()
+        ->and(ActivityDetail::query()->where('activity_id', $recent->id)->value('whole_run_record_sec'))->toEqual(1_800.0);
 
     // The older run finishes hydrating: the drain empties, so
     // SettleEarlyNarrationAction rebuilds PRs and replays cards.
@@ -1479,6 +1481,7 @@ it('drains 5+ runs recent-first then oldest-first, settling the replay exactly o
     // re-billing loop across the 5 ingests.
     $personalRecords = $this->mock(PersonalRecords::class);
     $personalRecords->shouldReceive('detectAndStore')->andReturn([]);
+    $personalRecords->shouldReceive('storeWholeRunRecords');
     $personalRecords->shouldReceive('rebuildForUser')->once();
     $this->mock(RecomputeCardClaimsAction::class)
         ->shouldReceive('__invoke')
