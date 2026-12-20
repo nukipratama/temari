@@ -14,7 +14,12 @@ describe('RecordStaircase', () => {
             <RecordStaircase
                 steps={STEPS}
                 form={[
-                    { week: '2026-04-06', value_sec: 3550, activity_id: 21 },
+                    {
+                        week: '2026-04-06',
+                        date: '2026-04-06',
+                        value_sec: 3550,
+                        activity_id: 21,
+                    },
                 ]}
                 goalSec={null}
                 kind="distance"
@@ -49,6 +54,29 @@ describe('RecordStaircase', () => {
         expect(
             Number.parseFloat(screen.getByRole('link').style.left),
         ).toBeCloseTo((6 / 332) * 100);
+    });
+
+    it("places a week's dot on the day its best was run, not on the monday", () => {
+        render(
+            <RecordStaircase
+                steps={[{ ...STEPS[0]!, activity_id: null }]}
+                form={[
+                    {
+                        week: '2026-03-02',
+                        date: '2026-03-04',
+                        value_sec: 3650,
+                        activity_id: 31,
+                    },
+                ]}
+                goalSec={null}
+                kind="distance"
+                today="2026-03-11"
+            />,
+        );
+
+        expect(
+            Number.parseFloat(screen.getByRole('link').style.left),
+        ).toBeCloseTo(((96 + 6) / 332) * 100);
     });
 
     it('leaves a marker whose run is gone without a link', () => {

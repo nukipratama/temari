@@ -66,13 +66,13 @@ served by [RecordsController](../../app/Http/Controllers/RecordsController.php) 
   run newest first, each opening its run. A pace window reads the same in pace per km.
 
 The staircase spans all time, from the first record to today. It steps down at every record,
-because a faster time sits lower. Faint dots behind it are the best of each of the last 26 weeks,
+because a faster time sits lower. Faint dots behind it are the best of each of the last 26 weeks, each on the day it was run,
 and the active race's goal time is a dashed line on the matching distance only. Every marker and
 dot is a link to its run, with a 44px hit area and a "record 58:00, 16 dec 2026" or "week of
 7 dec 2026, best 1:02:30" name. The weekly bests are a deferred prop (`form`) computed on read
 from `PersonalRecords::categoryValues`, the same per-run values the steps come from, so a dot never
 sits below the record it trails. Reading only the last 26 weeks keeps that walk bounded
-whatever the athlete's history.
+whatever the athlete's history, and a record not set yet skips it.
 
 [ProfileController](../../app/Http/Controllers/ProfileController.php) still builds
 `progressionByCategory` across 5K / 10K / Half / Marathon for

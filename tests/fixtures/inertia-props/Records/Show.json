@@ -2,6 +2,7 @@
     "category",
     "form",
     "form[].activity_id",
+    "form[].date",
     "form[].value_sec",
     "form[].week",
     "goal_sec",

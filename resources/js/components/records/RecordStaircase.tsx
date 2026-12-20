@@ -19,6 +19,7 @@ export interface RecordStep {
 
 export interface FormWeek {
     week: string;
+    date: string;
     value_sec: number;
     activity_id: number;
 }
@@ -84,7 +85,7 @@ export default function RecordStaircase({
 
     const formPoints: Point[] = form.map((week) => ({
         key: `form-${week.week}`,
-        x: x(week.week),
+        x: x(week.date),
         y: y(week.value_sec),
         activityId: week.activity_id,
         record: false,

@@ -70,7 +70,7 @@ class RecordsController extends Controller
             'category' => $category->value,
             'steps' => $steps,
             'goal_sec' => $this->raceGoalSec($activeRace($user->id), $category),
-            'form' => Inertia::defer(fn (): array => $this->weeklyBests($user, $category)),
+            'form' => $steps === [] ? [] : Inertia::defer(fn (): array => $this->weeklyBests($user, $category)),
         ]);
     }
 
@@ -78,7 +78,7 @@ class RecordsController extends Controller
      * The best the athlete ran each week of the recent window, measured the way
      * the record itself is, so a week's dot never sits below the record it trails.
      *
-     * @return list<array{week: string, value_sec: float, activity_id: int}>
+     * @return list<array{week: string, date: string, value_sec: float, activity_id: int}>
      */
     private function weeklyBests(User $user, PrCategory $category): array
     {
@@ -98,7 +98,7 @@ class RecordsController extends Controller
             }
             $week = $detail->start_date_local->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
             if (! isset($best[$week]) || $value < $best[$week]['value_sec']) {
-                $best[$week] = ['week' => $week, 'value_sec' => $value, 'activity_id' => $detail->activity_id];
+                $best[$week] = ['week' => $week, 'date' => $detail->start_date_local->toDateString(), 'value_sec' => $value, 'activity_id' => $detail->activity_id];
             }
         }
 
