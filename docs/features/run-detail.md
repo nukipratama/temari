@@ -181,7 +181,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 `effort_vs_usual`, `plan`, `record`, `conditions` or `week_arc`) and returns
 `{title, body, caption, claims}`: a lowercase headline, a 150-220 word body in 2
 connected paragraphs, a share caption in temari's voice (no pronoun for the
-athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
+athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers besides an interval session's rep count and rep distance, and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
 caption prints only on the share card, its stickers and the share sheet
 ([[share-card]]), never on this page. The card renders it as one block: the headline, the body capped
 at prose width with its paragraph breaks kept, then the claims under a dashed

@@ -1691,6 +1691,29 @@ it('PostRunSpeechNarrator leaves a kilometre rep distance free when the caption 
     $client->assertSent(Responses::class, 1);
 });
 
+it('PostRunSpeechNarrator leaves the rep distance free on a session with too many laps for get_laps to list', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $rep = [[400, 120, '5:00'], [400, 118, '4:55'], [400, 122, '5:05']];
+    $shape = [[1000, 420, '7:00']];
+    foreach (range(0, 9) as $index) {
+        $shape[] = $rep[$index % 3];
+        $shape[] = [150, 90, '10:00'];
+    }
+    $shape[array_key_last($shape)] = [800, 400, '8:20'];
+    $d->update(['stream_summary' => ['laps' => array_map(
+        fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1], 'pace' => $lap[2]],
+        $shape,
+        array_keys($shape),
+    )]]);
+    $caption = 'The 10 × 400 m reps ran between 4:55 and 5:05 a km, the quickest in 1:58 and the slowest in 2:02. '
+        .'The rest held near 5:00, with a walk after each. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d->refresh(), 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
 it('PostRunSpeechNarrator re-asks a rep-session caption with seven numbers besides the rep count and rep distance', function (): void {
     ['activity' => $a, 'detail' => $d] = repRunFixture();
     $client = new ClientFake([

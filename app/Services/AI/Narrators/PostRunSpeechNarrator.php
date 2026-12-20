@@ -237,8 +237,9 @@ class PostRunSpeechNarrator
         pace fell apart", "it got away"). At most 6 numbers besides an interval
         session's rep count and rep distance, which are free: the rep pace
         always gets one, and the rest go to whichever of the distance, time or
-        average pace tells this run's story, never all of them by habit. A stats line ("9.0 km in 56:15 (6:15/km).") is a watch
-        screen, not a caption: every number sits in a sentence that says what
+        average pace tells this run's story, never all of them by habit. A
+        stats line ("9.0 km in 56:15 (6:15/km).") is a watch screen, not a
+        caption: every number sits in a sentence that says what
         it meant. No metric jargon (VO2max, TSS, TRIMP, decoupling, load
         scores, zone names like "zone 4" or Z2): say what it meant instead
         ("it cost more than a usual long day", "the effort stayed easy").
@@ -495,7 +496,7 @@ class PostRunSpeechNarrator
 
                     $complaints = array_filter([
                         self::groundingComplaint($answer, $facts, $verdict),
-                        self::captionComplaint($answer['caption'], self::laps($facts)),
+                        self::captionComplaint($answer['caption'], self::laps($facts), is_array($facts['reps'] ?? null) ? $facts['reps'] : []),
                     ]);
 
                     return $complaints === [] ? null : implode("\n", $complaints);
@@ -543,10 +544,13 @@ class PostRunSpeechNarrator
         return is_array($facts['get_laps'] ?? null) ? $facts['get_laps'] : [];
     }
 
-    /** @param  array<string, mixed>  $laps  get_laps' result */
-    private static function captionComplaint(string $caption, array $laps): ?string
+    /**
+     * @param  array<string, mixed>  $laps  get_laps' result
+     * @param  array<mixed>  $reps  the context's reps
+     */
+    private static function captionComplaint(string $caption, array $laps, array $reps): ?string
     {
-        $reasons = [...self::styleReasons($caption, $laps), ...self::repReasons($caption, $laps)];
+        $reasons = [...self::styleReasons($caption, $reps), ...self::repReasons($caption, $laps)];
 
         if ($reasons === []) {
             return null;
@@ -559,10 +563,10 @@ class PostRunSpeechNarrator
     }
 
     /**
-     * @param  array<string, mixed>  $laps  get_laps' result
+     * @param  array<mixed>  $reps  the context's reps
      * @return list<string>
      */
-    private static function styleReasons(string $caption, array $laps): array
+    private static function styleReasons(string $caption, array $reps): array
     {
         $reasons = [];
 
@@ -586,7 +590,7 @@ class PostRunSpeechNarrator
         }
 
         preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption, $found);
-        $numbers = count(self::withoutShape($found[0], $laps));
+        $numbers = count(self::withoutShape($found[0], $reps));
         if ($numbers > self::CAPTION_MAX_NUMBERS) {
             $reasons[] = "it carries {$numbers} numbers";
         }
@@ -629,17 +633,16 @@ class PostRunSpeechNarrator
      * an interval session's rep count and rep distance, each once.
      *
      * @param  list<string>  $numbers
-     * @param  array<string, mixed>  $laps  get_laps' result
+     * @param  array<mixed>  $reps  the context's reps
      * @return list<string>
      */
-    private static function withoutShape(array $numbers, array $laps): array
+    private static function withoutShape(array $numbers, array $reps): array
     {
-        $reps = $laps['rep_count'] ?? null;
-        if (! is_int($reps)) {
+        if (! is_int($reps['count'] ?? null) || ! is_array($reps['each'] ?? null)) {
             return $numbers;
         }
 
-        foreach ([[(string) $reps], self::repDistanceForms(is_array($laps['laps'] ?? null) ? $laps['laps'] : [])] as $forms) {
+        foreach ([[(string) $reps['count']], self::repDistanceForms(array_column($reps['each'], 'distance_m'))] as $forms) {
             $at = array_find_key($numbers, fn (string $number): bool => in_array($number, $forms, true));
             if ($at !== null) {
                 unset($numbers[$at]);
@@ -653,19 +656,12 @@ class PostRunSpeechNarrator
      * The typical rep's distance as a caption would write it: metres, and
      * kilometres too from 1 km up.
      *
-     * @param  array<mixed>  $rows  get_laps' lap rows
+     * @param  array<mixed>  $distances  each rep's distance in metres
      * @return list<string>
      */
-    private static function repDistanceForms(array $rows): array
+    private static function repDistanceForms(array $distances): array
     {
-        $distances = [];
-        foreach (self::repGroups($rows) as $rep) {
-            $distances[] = array_sum(array_map(
-                fn (int $position): float => is_array($rows[$position] ?? null) && is_numeric($rows[$position]['distance_m'] ?? null) ? (float) $rows[$position]['distance_m'] : 0.0,
-                $rep,
-            ));
-        }
-
+        $distances = array_values(array_filter($distances, is_int(...)));
         if ($distances === []) {
             return [];
         }
@@ -680,11 +676,12 @@ class PostRunSpeechNarrator
 
     /**
      * @param  array<mixed>  $rows  get_laps' lap rows
-     * @return list<list<int>>
+     * @return list<string>
      */
-    private static function repGroups(array $rows): array
+    private static function repPaces(array $rows): array
     {
         $seconds = [];
+        $labels = [];
         foreach ($rows as $position => $row) {
             if (! is_array($row)) {
                 continue;
@@ -697,26 +694,14 @@ class PostRunSpeechNarrator
             if ($pace !== null) {
                 $seconds[(int) $position] = $pace;
             }
-        }
 
-        return IntervalDetector::reps($seconds);
-    }
-
-    /**
-     * @param  array<mixed>  $rows  get_laps' lap rows
-     * @return list<string>
-     */
-    private static function repPaces(array $rows): array
-    {
-        $labels = [];
-        foreach ($rows as $position => $row) {
-            if (is_array($row) && is_string($row['pace'] ?? null)) {
+            if (is_string($row['pace'] ?? null)) {
                 $labels[(int) $position] = $row['pace'];
             }
         }
 
         $paces = [];
-        foreach (self::repGroups($rows) as $rep) {
+        foreach (IntervalDetector::reps($seconds) as $rep) {
             foreach ($rep as $position) {
                 if (isset($labels[$position])) {
                     $paces[] = $labels[$position];
