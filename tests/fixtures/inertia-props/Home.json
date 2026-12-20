@@ -134,6 +134,7 @@
     "weekPlan.days[].status",
     "weekPlan.days[].stepping_stone",
     "weekPlan.days[].time_trial",
+    "weekPlan.extra_this_week",
     "weekPlan.hard_bookings",
     "weekPlan.hard_bookings[].date",
     "weekPlan.hard_bookings[].minutes",

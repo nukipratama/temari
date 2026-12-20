@@ -59,7 +59,7 @@ function weekPlanShownReadiness(array $day): array
     return arrayOf(data_get(json_decode($payload, true, flags: JSON_THROW_ON_ERROR), 'effective.readiness_assessment'));
 }
 
-/** @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, days: array<int, array<string, mixed>>} */
+/** @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, days: array<int, array<string, mixed>>} */
 function weekPlanHome(User $user): array
 {
     return nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, Carbon::today()));
@@ -425,6 +425,33 @@ it('counts only training days, so a week off never credits itself', function ():
 
     expect($result['sessions_this_week'])->toBe(2)
         ->and($result['credited_this_week'])->toBe(0);
+
+    Carbon::setTestNow();
+});
+
+it('counts each rest day run anyway as one extra, and a second run on a training day as none', function (): void {
+    Carbon::setTestNow('2026-08-16'); // the Sunday, so the whole week is past
+    $user = User::factory()->create();
+    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
+
+    for ($i = 0; $i < 7; $i++) {
+        PlannedSession::factory()->for($user)->create([
+            'date' => $weekStart->copy()->addDays($i),
+            'phase' => PlanPhase::Taper,
+            'session_type' => in_array($i, [2, 3, 6], true) ? SessionType::Easy : SessionType::Rest,
+        ]);
+    }
+
+    $runs = [[2, 6], [2, 7], [3, 15], [4, 14], [5, 9], [5, 18]];
+    foreach ($runs as [$offset, $hour]) {
+        $activity = Activity::factory()->for($user)->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => $weekStart->copy()->addDays($offset)->setTime($hour, 0),
+            'distance' => 4_000.0,
+        ]);
+    }
+
+    expect(weekPlanHome($user)['extra_this_week'])->toBe(2);
 
     Carbon::setTestNow();
 });
