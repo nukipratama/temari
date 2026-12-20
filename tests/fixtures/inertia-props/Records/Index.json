@@ -1,0 +1,9 @@
+[
+    "groups",
+    "groups[].key",
+    "groups[].records",
+    "groups[].records[].activity_id",
+    "groups[].records[].category",
+    "groups[].records[].set_at",
+    "groups[].records[].value_sec"
+]

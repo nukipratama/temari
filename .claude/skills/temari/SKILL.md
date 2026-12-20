@@ -33,7 +33,7 @@ Backend logic is split by domain under `app/Services/`:
 - **User/** — `UserEraser`, the account-deletion data eraser.
 - **Inertia/** — per-page shared prop builders (`SharedProps`, `AiProps`, `GamificationProps`, `NotificationProps`, `StravaProps`).
 
-Two DB connections: default `mysql` plus a second **`analytics`** schema for metering (e.g. `ai_token_usages`); its migrations live in `database/migrations/analytics/`. Pages live under `resources/js/pages/`, one per prototype screen: `Home` (the Today dashboard — the render name is `Home`, not `Today`), `Plan`, `Race`, `Trends`, `History` with `Activities/{Feed,Calendar}`, `Runs/Show`, `Inbox`, `Profile`, `Settings/Index`, plus `Auth/Login`, `Onboarding/Index`, `Legal/Document` and the operator screens `Narration/Overview` / `Narration/Athlete` / `Devtools` / `Devtools/Design` / `DevtoolsFeedback`. There is no `Collection/` tree — the cards, records and accessories pages were cut by the parity port.
+Two DB connections: default `mysql` plus a second **`analytics`** schema for metering (e.g. `ai_token_usages`); its migrations live in `database/migrations/analytics/`. Pages live under `resources/js/pages/`, one per prototype screen: `Home` (the Today dashboard — the render name is `Home`, not `Today`), `Plan`, `Race`, `Trends`, `History` with `Activities/{Feed,Calendar}`, `Runs/Show`, `Inbox`, `Profile`, `Records/Index` / `Records/Show`, `Settings/Index`, plus `Auth/Login`, `Onboarding/Index`, `Legal/Document` and the operator screens `Narration/Overview` / `Narration/Athlete` / `Devtools` / `Devtools/Design` / `DevtoolsFeedback`. There is no `Collection/` tree — the cards and accessories pages were cut by the parity port.
 
 ## Voice & copy
 

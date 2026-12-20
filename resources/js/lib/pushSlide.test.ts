@@ -399,16 +399,20 @@ describe('pushSlide directions', () => {
             ['/inbox', 'Inbox'],
             ['/profile', 'Profile'],
             ['/settings', 'Settings/Index'],
+            ['/records', 'Records/Index'],
+            ['/records/half_marathon', 'Records/Show'],
         ])('maps %s to %s', (path, component) => {
             expect(screenForPath(path)).toBe(component);
         });
 
-        it.each(['/activities/42/effort', '/activities/x', '/login'])(
-            'knows nothing of %s',
-            (path) => {
-                expect(screenForPath(path)).toBeNull();
-            },
-        );
+        it.each([
+            '/activities/42/effort',
+            '/activities/x',
+            '/records/5km/extra',
+            '/login',
+        ])('knows nothing of %s', (path) => {
+            expect(screenForPath(path)).toBeNull();
+        });
     });
 
     describe('navDirection', () => {
@@ -422,6 +426,9 @@ describe('pushSlide directions', () => {
             ['Inbox', 'Runs/Show'],
             ['Runs/Show', 'Runs/Show'],
             ['Profile', 'Inbox'],
+            ['Profile', 'Records/Index'],
+            ['Records/Index', 'Records/Show'],
+            ['Records/Show', 'Runs/Show'],
         ])('pushes from %s into %s', (from, to) => {
             expect(navDirection(from, to)).toBe('push');
         });
@@ -431,6 +438,8 @@ describe('pushSlide directions', () => {
             ['Inbox', 'Home'],
             ['Profile', 'Home'],
             ['Settings/Index', 'Profile'],
+            ['Records/Index', 'Profile'],
+            ['Records/Show', 'Records/Index'],
         ])('pops from %s back to its back target %s', (from, to) => {
             expect(navDirection(from, to)).toBe('pop');
         });

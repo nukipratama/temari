@@ -29,6 +29,7 @@ use App\Http\Controllers\PlanOverrideController;
 use App\Http\Controllers\RecommendationViewController;
 use App\Http\Controllers\PerceivedEffortController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecordsController;
 use App\Http\Controllers\RaceController;
 use App\Http\Controllers\RaceKeptController;
 use App\Http\Controllers\RaceOutcomeController;
@@ -189,6 +190,8 @@ Route::middleware(['auth', 'onboarded'])->group(function (): void {
         ->name('feedback.store');
 
     Route::get('/profile', ProfileController::class)->name('profile');
+    Route::get('/records', [RecordsController::class, 'index'])->name('records.index');
+    Route::get('/records/{category}', [RecordsController::class, 'show'])->name('records.show');
 
     // The demo account is read-only: block-demo-writes is on every mutating route a
     // demo session can reach, bar logout, account deletion (refused in its controller),

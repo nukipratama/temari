@@ -1,0 +1,14 @@
+[
+    "category",
+    "form",
+    "form[].activity_id",
+    "form[].date",
+    "form[].value_sec",
+    "form[].week",
+    "goal_sec",
+    "steps",
+    "steps[].activity_id",
+    "steps[].gain_sec",
+    "steps[].set_at",
+    "steps[].value_sec"
+]

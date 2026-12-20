@@ -32,10 +32,9 @@ function seedTrendsTrimpDay(User $user, float $trimp): void
     ]);
 }
 
-it('retired /records and /badges outright', function (): void {
+it('retired /badges outright', function (): void {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get('/records')->assertNotFound();
     $this->actingAs($user)->get('/badges')->assertNotFound();
 });
 

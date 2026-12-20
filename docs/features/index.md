@@ -32,7 +32,7 @@ _Pages_
 _Collection_
 - [[cards-collection]] — the Card's reveal + full view (rarities, badges, special moves); browsing/filtering by rarity is inline on [[run-history]]
 - [[share-card]] — the run's share image: one browser renderer, four card styles and six stickers, five run forms, one layout cut to the card
-- [[records]] — PRs, progression chart
+- [[records]] — `/records`, every PR and how it came down
 
 _Systems_
 - [[recaps]] — weekly/monthly/persona narratives across the app

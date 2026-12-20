@@ -612,6 +612,8 @@ it('emits the prop key paths its fixture records', function (string $name, strin
     'History calendar' => ['History.calendar', 'History', fn (User $user): string => route('history', ['view' => 'calendar'])],
     'Trends' => ['Trends', 'Trends', fn (User $user): string => route('trends')],
     'Profile' => ['Profile', 'Profile', fn (User $user): string => route('profile')],
+    'Records' => ['Records/Index', 'Records/Index', fn (User $user): string => route('records.index')],
+    'Record' => ['Records/Show', 'Records/Show', fn (User $user): string => route('records.show', '10km')],
     'Settings' => ['Settings/Index', 'Settings/Index', fn (User $user): string => route('settings')],
     'Race' => ['Race', 'Race', fn (User $user): string => route('race')],
     'Plan' => ['Plan', 'Plan', fn (User $user): string => route('plan')],
