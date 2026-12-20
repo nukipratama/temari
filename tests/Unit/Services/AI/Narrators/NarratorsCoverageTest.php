@@ -542,7 +542,7 @@ it('PostRunSpeechNarrator prompt carries the readings it took over from the run 
         ->and($prompt)->toContain($second);
 })->with([
     'quality-session framing so it stops assuming easy' => ['session_intent', 'QUALITY SESSIONS'],
-    'fetches its own numbers and does not invent the rest' => ['Fetch them yourself', 'NEVER make up'],
+    'names the six reads handed over, fetches the rest and does not invent any' => ['already in your context, each under its own name: get_run_summary, get_km_splits, get_hr_zones, get_effort_context, get_recent_baseline and get_weather', 'NEVER make up'],
     'a lap-structured session is the shape, not messy pacing' => ['STRUCTURED SESSION', 'recovery_sec'],
     'a missing reading is not material' => ['it is simply not material for this run', "Don't mention that something is missing"],
     'claims stay short' => ['text (REQUIRED): the observation, 1-2 sentences', 'NEVER pad'],
@@ -656,17 +656,18 @@ it('PostRunSpeechNarrator truncates prev_opener to the first few words of a long
         ->and(str_word_count(Arr::string($context, 'prev_opener')))->toBeLessThanOrEqual(10);
 });
 
-it('PostRunSpeechNarrator keeps only what no tool can serve in the context', function (): void {
+it('PostRunSpeechNarrator hands its six always-read tools over in the context, beside what no tool can serve', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
 
     $context = postRunNarrator(fakeCaller(speechAnswer()))
         ->context($a, $d->refresh(), 'blazing');
 
     expect(array_keys($context))
-        ->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS]);
+        ->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS, 'get_run_summary', 'get_km_splits', 'get_hr_zones', 'get_weather', 'get_effort_context', 'get_recent_baseline'])
+        ->and(data_get($context, 'get_run_summary.distance_km'))->toEqual(5.0);
 });
 
-it('PostRunSpeechNarrator offers every run reading as a tool bound to this activity', function (): void {
+it('PostRunSpeechNarrator offers only the readings a run sometimes needs as tools bound to this activity', function (): void {
     ['activity' => $a, 'detail' => $d] = postRunFixture();
 
     $names = array_column(
@@ -676,15 +677,9 @@ it('PostRunSpeechNarrator offers every run reading as a tool bound to this activ
     );
 
     expect($names)->toBe([
-        'get_run_summary',
-        'get_km_splits',
         'get_laps',
-        'get_hr_zones',
         'get_terrain',
-        'get_weather',
-        'get_effort_context',
         'get_training_load',
-        'get_recent_baseline',
         'get_training_paces',
         'get_planned_sessions',
         'get_perceived_effort',
@@ -693,12 +688,30 @@ it('PostRunSpeechNarrator offers every run reading as a tool bound to this activ
     ]);
 });
 
-it('BriefingMascotVoiceNarrator reads the day, the 28d baseline and what was prescribed', function (): void {
-    $user = User::factory()->create();
-    $narrator = app(BriefingMascotVoiceNarrator::class);
+it('PostRunSpeechNarrator fact-checks a story against the readings it handed over up front', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    [$caller, $client] = capturingCaller(speechAnswer(body: '5 km at an easy effort this morning.'));
 
-    expect(array_column($narrator->toolbox($user, Carbon::today())->definitions(), 'name'))
+    postRunNarrator($caller)->generate($a, $d, 'easy');
+
+    $client->assertSent(Responses::class, 1);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => ! in_array('get_run_summary', array_column(arrayOf($params['tools']), 'name'), true)
+        && data_get(json_decode((string) $params['input'][1]['content'], true), 'get_run_summary.distance_km') === 5);
+});
+
+it('BriefingMascotVoiceNarrator hands the day, the 28d baseline and what was prescribed over in its context, with no tools', function (): void {
+    $user = User::factory()->create();
+    [$caller, $client] = capturingCaller(briefingAnswer());
+    $narrator = bootMascotNarratorWithCaller($caller);
+
+    $context = $narrator->context($user, Carbon::today());
+    $narrator->generate($user, Carbon::today());
+
+    expect(array_slice(array_keys($context), -5))
         ->toBe(['get_week_state', 'get_recent_runs', 'get_training_load', 'get_recent_baseline', 'get_planned_sessions']);
+    expect(arrayOf($context['get_week_state']))->not->toHaveKey('error');
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => ! array_key_exists('tools', $params)
+        && array_key_exists('get_planned_sessions', arrayOf(json_decode((string) $params['input'][1]['content'], true))));
 });
 
 // The prompt no longer invites stating a past-run comparison; see the
@@ -716,12 +729,14 @@ it('BriefingMascotVoiceNarrator prompt names a race or time-trial day\'s pacing 
     expect($planBlock)->toContain('On a race or time-trial day, pacing_plan is the split strategy the athlete chose: name it in plain words with its first and last km targets, and never list every km.');
 });
 
-it('BriefingMascotVoiceNarrator prompt tells the model to fetch its own numbers and not invent the rest', function (): void {
-    $prompt = narratorPrompt(BriefingMascotVoiceNarrator::class);
+it('BriefingMascotVoiceNarrator prompts point at the reads in their context and forbid inventing the rest', function (string $constant): void {
+    $prompt = Str::squish(narratorConstant(BriefingMascotVoiceNarrator::class, $constant));
 
-    expect($prompt)->toContain('Fetch them yourself')
-        ->and($prompt)->toContain('NEVER make up');
-});
+    expect($prompt)->toContain('already in your context')
+        ->and(Str::lower($prompt))->toContain('never make up')
+        ->and($prompt)->not->toContain('Fetch them yourself')
+        ->and($prompt)->not->toContain('go back to the tools');
+})->with(['SYSTEM_PROMPT', 'POST_RUN_SYSTEM_PROMPT']);
 
 it('BriefingMascotVoiceNarrator offers exactly the readings its prompts describe and commits to one first', function (string $constant, string $schemaConstant, string $count): void {
     $schema = new ReflectionClass(BriefingMascotVoiceNarrator::class)->getConstant($schemaConstant);
@@ -846,7 +861,8 @@ it('WeeklyRecapNarrator asks for reading, title and body, the reading picked fro
 
         return data_get($schema, 'required') === ['reading', 'title', 'body']
             && data_get($schema, 'properties.reading.enum') === ['vs_last_week', 'plan', 'standout_run', 'records', 'long_arc', 'load']
-            && data_get($params, 'max_output_tokens') === 2500;
+            && data_get($params, 'max_output_tokens') === 2500
+            && ! array_key_exists('tools', $params);
     });
 });
 
@@ -863,8 +879,8 @@ it('WeeklyRecapNarrator hands the model the week, its runs, its plan, its record
     $user = User::factory()->create();
     $snap = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-17']);
 
-    expect(array_column(weeklyRecapNarrator(fakeCaller('{}'))->toolbox($snap)->definitions(), 'name'))
-        ->toBe(['get_week_totals', 'get_week_runs', 'get_planned_sessions', 'get_week_records', 'get_trend_range_totals']);
+    expect(array_keys(weeklyRecapNarrator(fakeCaller('{}'))->context($snap)))
+        ->toBe(['get_week_totals', 'get_week_runs', 'get_planned_sessions', 'get_week_records', 'get_trend_range_totals', ...NarratorContinuity::CONTEXT_KEYS]);
 });
 
 it('WeeklyRecapNarrator reads the six-week arc as it stood on the week Sunday, not today', function (): void {
@@ -876,7 +892,7 @@ it('WeeklyRecapNarrator reads the six-week arc as it stood on the week Sunday, n
     ActivityDetail::factory()->for($afterWeek)->create(['start_date_local' => '2026-05-18 07:00:00', 'distance' => 9000.0]);
     $snap = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-17']);
 
-    $arc = json_decode(weeklyRecapNarrator(fakeCaller('{}'))->toolbox($snap)->invoke('get_trend_range_totals', '{}'), true, flags: JSON_THROW_ON_ERROR);
+    $arc = weeklyRecapNarrator(fakeCaller('{}'))->context($snap)['get_trend_range_totals'];
 
     expect(data_get($arc, 'range'))->toBe('6w')
         ->and(data_get($arc, 'current.runs'))->toBe(1)
@@ -1009,10 +1025,10 @@ it('MonthlyRecapNarrator takes the long_arc numbers from get_trend_range_totals 
         ->and($prompt)->not->toContain('a thread to pick up');
 });
 
-it('BriefingMascotVoiceNarrator says its week-state read-only fields have their own tools for the last two', function (): void {
+it('BriefingMascotVoiceNarrator says its week-state read-only fields have their own reads for the last two', function (): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt(BriefingMascotVoiceNarrator::class));
 
-    expect($prompt)->toContain('get_week_state carries every field below except the last two, which have their own tools');
+    expect($prompt)->toContain('get_week_state carries every field below except the last two, which have their own reads');
 });
 
 it('WeekTotalsTool formats a sub-4:00 average pace the same way the app shows it', function (): void {
@@ -1115,7 +1131,7 @@ it('TrendReadNarrator throws on a missing body key', function (): void {
     trendReadNarrator(fakeCaller(json_encode(['reading' => 'volume_arc', 'title' => 'x'], JSON_THROW_ON_ERROR)))->generate(User::factory()->create());
 })->throws(UnavailableException::class);
 
-it('TrendReadNarrator picks the race read from the data: an active race gets the race prompt, readings and tool', function (bool $withRace, string $promptConstant, array $readings, array $tools): void {
+it('TrendReadNarrator picks the race read from the data: an active race gets the race prompt, readings and race outlook, all handed over up front', function (bool $withRace, string $promptConstant, array $readings, array $tools): void {
     /** @var list<string> $readings */
     /** @var list<string> $tools */
     Carbon::setTestNow('2026-08-19 12:00:00');
@@ -1133,11 +1149,12 @@ it('TrendReadNarrator picks the race read from the data: an active race gets the
 
         return data_get($schema, 'required') === ['reading', 'title', 'body']
             && data_get($schema, 'properties.reading.enum') === $readings
-            && array_column(arrayOf(data_get($params, 'tools')), 'name') === $tools
+            && ! array_key_exists('tools', $params)
             && str_contains($system, trim(narratorConstant(TrendReadNarrator::class, $promptConstant)))
             && data_get($params, 'max_output_tokens') === 2500
             && str_contains($system, NarratorContinuity::RULE)
-            && $params['input'][1]['content'] === json_encode(['closed_weeks_through' => '2026-08-16', 'prev_narrative' => null, 'prev_opener' => null, 'recent_openers' => []], JSON_THROW_ON_ERROR);
+            && array_keys(arrayOf(json_decode((string) $params['input'][1]['content'], true))) === ['closed_weeks_through', ...$tools, ...NarratorContinuity::CONTEXT_KEYS]
+            && str_starts_with((string) $params['input'][1]['content'], '{"closed_weeks_through":"2026-08-16"');
     });
     Carbon::setTestNow();
 })->with([
@@ -1156,9 +1173,9 @@ it('TrendReadNarrator reads the six closed weeks ending last Sunday, never the w
     PlannedSession::factory()->for($user)->create(['date' => '2026-07-05']);
     PlannedSession::factory()->for($user)->create(['date' => '2026-08-18']);
 
-    $toolbox = trendReadNarrator(fakeCaller('{}'))->toolbox($user, null, TrendReadFingerprint::closedThrough());
-    $arc = json_decode($toolbox->invoke('get_trend_range_totals', '{}'), true, flags: JSON_THROW_ON_ERROR);
-    $adherence = json_decode($toolbox->invoke('get_plan_adherence', '{}'), true, flags: JSON_THROW_ON_ERROR);
+    $context = trendReadNarrator(fakeCaller('{}'))->context($user, null, TrendReadFingerprint::closedThrough());
+    $arc = $context['get_trend_range_totals'];
+    $adherence = $context['get_plan_adherence'];
 
     expect(data_get($arc, 'range'))->toBe('6w')
         ->and(data_get($arc, 'current.runs'))->toBe(1)
@@ -1177,8 +1194,7 @@ it('TrendReadNarrator reads race adherence across the build its season opened', 
     PlannedSession::factory()->for($user)->create(['date' => '2026-05-04']);
     PlannedSession::factory()->for($user)->create(['date' => '2026-05-03']);
 
-    $toolbox = trendReadNarrator(fakeCaller('{}'))->toolbox($user, $race, TrendReadFingerprint::closedThrough());
-    $adherence = json_decode($toolbox->invoke('get_plan_adherence', '{}'), true, flags: JSON_THROW_ON_ERROR);
+    $adherence = trendReadNarrator(fakeCaller('{}'))->context($user, $race, TrendReadFingerprint::closedThrough())['get_plan_adherence'];
 
     expect(data_get($adherence, 'from'))->toBe('2026-05-04')
         ->and(data_get($adherence, 'prescribed'))->toBe(1);
@@ -1657,7 +1673,7 @@ it('PostRunSpeechNarrator hands a run with no reps no reps key and the same cont
     $context = postRunNarrator(fakeCaller(speechAnswer()))->context($a, $d->refresh(), 'easy');
 
     expect($context)->not->toHaveKey('reps')
-        ->and(array_keys($context))->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS]);
+        ->and(array_keys($context))->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS, 'get_run_summary', 'get_km_splits', 'get_hr_zones', 'get_weather', 'get_effort_context', 'get_recent_baseline']);
 });
 
 it('PostRunSpeechNarrator keeps a rep-session caption whose six numbers come on top of the rep count and rep distance', function (): void {
@@ -1966,14 +1982,6 @@ it('TrendReadNarrator race prompt answers on track for race day without forecast
         ->toContain('dedicated_preparation false')
         ->toContain("never the race's name")
         ->toContain('- "eight weeks out, and the target still asks for more than the running shows."');
-});
-
-it('WeeklyRecapNarrator sends only the continuity line and reads the week', function (): void {
-    $user = User::factory()->create();
-    $snapshot = WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-05-17']);
-
-    expect(array_keys(weeklyRecapNarrator(fakeCaller('{"narrative":"x"}'))->context($snapshot)))
-        ->toBe(NarratorContinuity::CONTEXT_KEYS);
 });
 
 it('MonthlyRecapNarrator sends only the continuity line and reads the month', function (): void {
@@ -2335,6 +2343,20 @@ it('ProfileVoiceNarrator builds context from user stats', function (): void {
         // 07:00 falls in the morning bucket; streak needs no snapshots so 0.
         ->and($context['favorite_time'])->toBe('morning')
         ->and($context['weekly_streak'])->toBe(0);
+});
+
+it('ProfileVoiceNarrator hands its four always-read tools over in the context and keeps the training paces as a tool', function (): void {
+    $user = User::factory()->create();
+    [$caller, $client] = capturingCaller(profileVoiceJson('You have run 6247.5 km.'));
+    $narrator = new ProfileVoiceNarrator($caller, app(VdotEstimator::class), app(TrainingPaceCalculator::class), app(ProgressionSeriesBuilder::class), app(LifetimeStats::class));
+
+    $context = $narrator->context($user);
+    $narrator->generate($user);
+
+    expect(array_keys($context))->toBe(['get_lifetime_stats', 'get_persona_mix', 'get_progression_signal', 'get_plan_adherence'])
+        ->and(array_column($narrator->toolbox($user)->definitions(), 'name'))->toBe(['get_training_paces']);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => array_column(arrayOf($params['tools']), 'name') === ['get_training_paces']
+        && array_keys(arrayOf(json_decode((string) $params['input'][1]['content'], true))) === array_keys($context));
 });
 
 it('ProfileVoiceNarrator reads the weekly streak and the most common run time', function (): void {
@@ -2971,9 +2993,7 @@ it('per-narrator step budgets cover two full read passes and only exist where th
 
     ksort($declared);
 
-    expect($declared)->toBe([
-        'TrendReadNarrator' => 8,
-    ]);
+    expect($declared)->toBe([]);
 });
 
 it('the tier map and the kinds the code sends to the LLM are the same set', function (): void {
@@ -3168,7 +3188,7 @@ it('narrator prompt examples follow the casing rule: sentence case from two sent
     'trend read titles stay lowercase' => [TrendReadNarrator::class, ['- "six weeks bigger than the six before, and the long-term load followed."'], ['"Six weeks bigger']],
 ]);
 
-// These three narrators' prompts must not train the model to front-load every
+// The post-run prompt must not train the model to front-load every
 // tool into one turn; the loop supports more steps, so this is prompt wording,
 // not code.
 it('invites iterative tool follow-up instead of front-loading everything into one turn', function (string $class): void {
@@ -3181,12 +3201,25 @@ it('invites iterative tool follow-up instead of front-loading everything into on
         ->toContain("Don't front-load every tool into one turn out of habit");
 })->with([
     PostRunSpeechNarrator::class => [PostRunSpeechNarrator::class],
-    ProfileVoiceNarrator::class => [ProfileVoiceNarrator::class],
-    BriefingMascotVoiceNarrator::class => [BriefingMascotVoiceNarrator::class],
+]);
+
+it('names every read it hands over in its prompt, so the model reads it there instead of asking for it', function (string $class, array $reads): void {
+    /** @var list<string> $reads */
+    $prompt = preg_replace('/\s+/', ' ', narratorPrompt($class));
+
+    foreach ($reads as $read) {
+        expect($prompt)->toContain($read);
+    }
+    expect($prompt)->toContain('already in your context');
+})->with([
+    PostRunSpeechNarrator::class => [PostRunSpeechNarrator::class, ['get_run_summary', 'get_km_splits', 'get_hr_zones', 'get_weather', 'get_effort_context', 'get_recent_baseline']],
+    ProfileVoiceNarrator::class => [ProfileVoiceNarrator::class, ['get_lifetime_stats', 'get_persona_mix', 'get_progression_signal', 'get_plan_adherence']],
+    BriefingMascotVoiceNarrator::class => [BriefingMascotVoiceNarrator::class, ['get_week_state', 'get_recent_runs', 'get_training_load', 'get_recent_baseline', 'get_planned_sessions']],
+    WeeklyRecapNarrator::class => [WeeklyRecapNarrator::class, ['get_week_totals', 'get_week_runs', 'get_planned_sessions', 'get_week_records', 'get_trend_range_totals']],
 ]);
 
 // The prompt's "Scope"/data list must not read as if the numbers were already
-// given: each of these three names its tool so the model fetches the data.
+// given: a narrator that keeps its data behind a tool names it so the model fetches it.
 it('tells the model to call its tool for data that is never handed to it in context', function (string $class, string $toolName): void {
     $prompt = preg_replace('/\s+/', ' ', narratorPrompt($class));
 
@@ -3194,7 +3227,6 @@ it('tells the model to call its tool for data that is never handed to it in cont
         ->toContain($toolName)
         ->toContain('handed to you up front');
 })->with([
-    'WeeklyRecapNarrator' => [WeeklyRecapNarrator::class, 'get_week_totals'],
     'MonthlyRecapNarrator' => [MonthlyRecapNarrator::class, 'get_month_totals'],
 ]);
 
@@ -3217,10 +3249,7 @@ it('never wires the retired past-you tools into a narrator toolbox', function ()
         postRunNarrator(fakeCaller(speechAnswer()))->toolbox($a, $d)->definitions(),
         'name',
     );
-    $briefingNames = array_column(
-        app(BriefingMascotVoiceNarrator::class)->toolbox($a->user, Carbon::today())->definitions(),
-        'name',
-    );
+    $briefingNames = array_keys(app(BriefingMascotVoiceNarrator::class)->context($a->user, Carbon::today()));
 
     expect($postRunNames)->not->toContain('get_past_you')
         ->and($briefingNames)->not->toContain('get_latest_past_you');
@@ -3280,7 +3309,7 @@ it('PostRunSpeechNarrator reads the previous narrations in two queries', functio
 
     DB::enableQueryLog();
     $narrator->context($a, $detail, 'blazing');
-    $queries = count(DB::getQueryLog());
+    $queries = count(array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains(Arr::string($query, 'query'), 'ai_analyses')));
     DB::disableQueryLog();
 
     expect($queries)->toBeLessThanOrEqual(2);

@@ -39,13 +39,12 @@ class ProfileVoiceNarrator
         numbers are the EVIDENCE. So every number you mention needs to show up as a
         reason the claim is true, not as a standalone fact.
 
-        DATA: the numbers aren't handed to you up front. Fetch them yourself through
-        the available tools -- call what you need, and if what comes back suggests
-        another call would give a materially better answer, make it before writing
-        the profile. Don't front-load every tool into one turn out of habit; read
-        results as you go. NEVER make up a number you never fetched, and a field
-        missing from a tool result means there's no data for it: skip it, don't
-        guess.
+        DATA: get_lifetime_stats, get_persona_mix, get_progression_signal and
+        get_plan_adherence are already in your context, each under its own name.
+        get_training_paces is a tool: call it only when a training pace would
+        reinforce the identity, the garnish rule below. NEVER make up a number
+        you were not given, and a field missing from a read means there's no
+        data for it: skip it, don't guess.
 
         THE SHIFT IS THE SCOREBOARD. This page is a long view, so the comparison
         that matters is recent-them against earlier-them: persona_mix_recent (last 6
@@ -254,25 +253,26 @@ class ProfileVoiceNarrator
     }
 
     /**
-     * Nothing: every number the profile voice speaks is a read.
+     * The four reads every profile takes.
      *
      * @return array<string, mixed>
      */
     public function context(User $user): array
-    {
-        return [];
-    }
-
-    public function toolbox(User $user): AgentToolbox
     {
         $asOf = Carbon::now();
 
         return new AgentToolbox([
             new LifetimeStatsTool($user, $asOf, $this->lifetimeStats),
             new PersonaMixTool($user, $asOf),
-            new TrainingPacesTool($user, $asOf, $this->vdotEstimator, $this->trainingPaceCalculator),
             new ProgressionSignalTool($user, $asOf, $this->progressionSeriesBuilder),
             new PlanAdherenceTool($user, $asOf, null),
+        ])->readings();
+    }
+
+    public function toolbox(User $user): AgentToolbox
+    {
+        return new AgentToolbox([
+            new TrainingPacesTool($user, Carbon::now(), $this->vdotEstimator, $this->trainingPaceCalculator),
         ]);
     }
 }

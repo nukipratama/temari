@@ -3,7 +3,7 @@ title: AI narration internals — context builders & the demo filler
 description: How prompt signals are assembled (context builders) and how copy is produced without the LLM (demo seed + unconfigured env).
 tags: [architecture, ai]
 status: living
-reviewed: 2026-11-09
+reviewed: 2026-12-20
 code_refs:
   - app/Services/AI/Context/ActivityNarrationContext.php
   - app/Services/AI/Agent/AgentToolbox.php
@@ -39,13 +39,13 @@ A narrator's prompt is two halves: a static system prompt plus a per-subject **c
 
 It is shared by the post-run-speech and run Q&A narrators. Each narrator still adds its *own* keys (mood, PR flags, cadence, …) on top; the shared object only owns the cross-narrator signals so those stay identical across prompts. See [[vibe-and-mood]] for the per-narrator mood layer.
 
-### Agent tools — signals the model fetches instead of receiving
+### Agent tools — signals read through a tool, called or handed over
 
-The per-activity narrators no longer take a pre-computed context. Every number reaches the model through a tool it chose to call — see each narrator's `toolbox()` ([PostRunSpeechNarrator](app/Services/AI/Narrators/PostRunSpeechNarrator.php), [RunQuestionNarrator](app/Services/AI/Narrators/RunQuestionNarrator.php)). The tools are thin readers over the same sources the context object used — several wrap `ActivityNarrationContext` — so the signals are the same ones; what changed is that a run with no heart rate or no elevation no longer pays prompt tokens for the nulls.
+The per-activity narrators no longer take a hand-built context object. Every number comes from a tool: either the model calls it, or the narrator calls it up front and hands its reading over in the context under the tool's name, exactly as a call would return it ([AgentToolbox::readings()](app/Services/AI/Agent/AgentToolbox.php)). A narrator hands over the reads nearly every run takes and offers the rest as tools ([[always-called-reads-are-handed-over]]): see each narrator's `context()` and `toolbox()` ([PostRunSpeechNarrator](app/Services/AI/Narrators/PostRunSpeechNarrator.php), [RunQuestionNarrator](app/Services/AI/Narrators/RunQuestionNarrator.php)). The tools are thin readers over the same sources the context object used — several wrap `ActivityNarrationContext` — so the signals are the same ones; what changed is that a run with no heart rate or no elevation no longer pays prompt tokens for the nulls, since a reading drops its null keys either way.
 
 Each tool is bound to its subject at construction and declares an argument-free schema ([ActivityTool](app/Services/AI/Agent/Tools/ActivityTool.php)), which is how cross-user reads are prevented: there is no id to pass. The loop, its ceilings, and why the model gets an error payload rather than a failed block are in [[narration-agents-on-openai-php]].
 
-**What still travels in the context** is whatever no tool could serve: a value the *call itself* carries rather than the database (post-run speech's `mood`, and the day's judged verdict it gates a claim with), plus the continuity line (`NarratorContinuity::fields()`: the previous narration, its opener and the openers of the last five), which stays in the prompt because the content-filter retry has to be able to strip it. The trend read has one row per athlete, so it reads its window from that row: the content it still holds while a regeneration runs, then its `analysis_versions` newest first.
+**Beside the handed-over readings, the context carries** whatever no tool could serve: a value the *call itself* carries rather than the database (post-run speech's `mood`, and the day's judged verdict it gates a claim with), plus the continuity line (`NarratorContinuity::fields()`: the previous narration, its opener and the openers of the last five), which stays in the prompt because the content-filter retry has to be able to strip it. The trend read has one row per athlete, so it reads its window from that row: the content it still holds while a regeneration runs, then its `analysis_versions` newest first.
 
 A toolbox is built per call, so it can be shorter when the subject is thinner, by ingest state: [RunQuestionNarrator](app/Services/AI/Narrators/RunQuestionNarrator.php) drops the splits, laps, zone and terrain reads on a `summary`-state run and keeps the run summary plus the history reads, since the stream pipeline has not run yet. See [[run-qa]].
 
@@ -57,17 +57,17 @@ The four narrators that speak about a *day* rather than a run take the same shap
 
 [WeekStateTool](app/Services/AI/Agent/Tools/WeekStateTool.php) is deliberately **one** tool returning all fifteen `BriefingContext` fields rather than several themed ones. Those fields are produced together by a single query pass, so splitting them would buy nothing but round trips.
 
-The daily greeting keeps its `vibe` in the context, because the *caller* decides which vibe the greeting is for — a tool that recomputed it would be a second source of truth that could disagree. It gains `get_week_state`, so a "you haven't run in a while" greeting can finally tell three days from three weeks.
+The daily greeting keeps its `vibe` in the context, because the *caller* decides which vibe the greeting is for — a tool that recomputed it would be a second source of truth that could disagree. It gains `get_week_state`, so a "you haven't run in a while" greeting can finally tell three days from three weeks. The briefing hands all five of its reads over in its context and offers no tools.
 
 ### The recaps
 
 Weekly and monthly narration held its arithmetic *in the narrator*: month bounds, per-week distance buckets, the mood mix and the fitness arc. That computation moved wholesale into [MonthTotalsTool](app/Services/AI/Agent/Tools/MonthTotalsTool.php) and [WeekTotalsTool](app/Services/AI/Agent/Tools/WeekTotalsTool.php), which is why these narrators lost more lines than they gained.
 
-The period is fixed at construction — a `WeeklySnapshot`, or a `Y-m` string — so a recap can only ever count the period it was asked about. Weekly and monthly send just the continuity line; the trend read sends `closed_weeks_through`, the Sunday its six closed weeks end on, and the continuity line, since everything else it says is fetched by tools.
+The period is fixed at construction — a `WeeklySnapshot`, or a `Y-m` string — so a recap can only ever count the period it was asked about. The monthly recap sends just the continuity line and fetches the rest by tools. The weekly recap and the trend read hand every read over in the context and offer no tools: the weekly its five reads and the continuity line, the trend read `closed_weeks_through` (the Sunday its six closed weeks end on), its two or three reads and the continuity line.
 
 ### The profile narrators
 
-Profile voice completes the set, and sends an **empty context** — unlike the recaps there was not even a continuity line to keep, since it is not chained. Their arithmetic moved with them: lifetime stats and the favourite-time bucket, the persona mood mix with its recent-vs-earlier split, and the progression signal were private methods on the narrators and are tools now. The persona read was a separately billed narrator of its own until it was merged into the profile voice, which now carries [PersonaMixTool](app/Services/AI/Agent/Tools/PersonaMixTool.php) beside its own three.
+Profile voice completes the set. Its context is only its four handed-over reads (lifetime stats, the persona mix, the progression signal and plan adherence), with no continuity line since it is not chained, and `get_training_paces` stays a tool. Their arithmetic moved with them: lifetime stats and the favourite-time bucket, the persona mood mix with its recent-vs-earlier split, and the progression signal were private methods on the narrators and are tools now. The persona read was a separately billed narrator of its own until it was merged into the profile voice, which now carries [PersonaMixTool](app/Services/AI/Agent/Tools/PersonaMixTool.php) beside its own three.
 
 A narrator can also carry a contract the JSON schema cannot express. `StructuredChatCaller` takes an optional `validator` on [ChatCallOptions](app/Services/AI/ChatCallOptions.php): it runs on the decoded answer, and a complaint replays the conversation once with the answer and the complaint appended and tools forbidden, then throws if the rewrite fails too, unless `keepOnSecondRejection` keeps it: the weekly and monthly recaps always do, and the post-run speech when every remaining complaint is caption style ([[the-post-run-speech-keeps-its-rewrite]]). See [StructuredChatCaller](app/Services/AI/StructuredChatCaller.php). The profile voice is the first user — its two evidence slots only bind the prose because a figure check enforces them.
 

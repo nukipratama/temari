@@ -88,14 +88,9 @@ final readonly class NarrationEvalFixtures
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    private static function evidenceOf(array $context, AgentToolbox $toolbox): array
+    private static function evidenceOf(array $context, AgentToolbox $toolbox = new AgentToolbox([])): array
     {
-        $evidence = ['context' => $context];
-        foreach ($toolbox->definitions() as $definition) {
-            $evidence[$definition['name']] = json_decode($toolbox->invoke($definition['name'], '{}'), true) ?? [];
-        }
-
-        return $evidence;
+        return [...$context, ...$toolbox->readings()];
     }
 
     /**
@@ -132,7 +127,7 @@ final readonly class NarrationEvalFixtures
                 $this->plannedSession($demo, $day, $session, 8.0);
                 $this->logRun($demo, $day->copy()->setTime(6, 0), 8.0, $paceSec);
 
-                $evidence = self::evidenceOf($this->briefing->context($demo, $day), $this->briefing->toolbox($demo, $day));
+                $evidence = self::evidenceOf($this->briefing->context($demo, $day));
 
                 return [
                     'generate' => fn (): string => NarrationContent::fromStored($this->briefing->generate($demo, $day))?->plainText() ?? '',

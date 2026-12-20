@@ -8,6 +8,7 @@ use App\Models\AI\Analysis;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
+use App\Services\AI\Agent\AgentTool;
 use App\Services\AI\Agent\AgentToolbox;
 use App\Services\AI\Agent\Tools\PlanContextTool;
 use App\Services\AI\Agent\Tools\TrendRangeTool;
@@ -31,8 +32,9 @@ class WeeklyRecapNarrator
         paragraphs, 200-280 words in total, explaining it). Title and body
         read as one idea at two sizes: the title is the takeaway, the body is why.
 
-        DATA: none of the week's numbers are handed to you up front. Fetch them
-        before you write a word, don't guess or narrate without them:
+        DATA: the week's numbers are already in your context, each under the
+        name of the read it came from. Read them before you write a word,
+        don't guess or narrate without them:
         - get_week_totals: the week's totals and load, plus last week's totals
           to compare against.
         - get_week_runs: every run this week, Monday to Sunday, except runs
@@ -221,7 +223,6 @@ class WeeklyRecapNarrator
                 temperature: 0.7,
                 userId: $snapshot->user_id,
                 maxTokens: 2500,
-                toolbox: $this->toolbox($snapshot),
                 validator: static function (array $answer): ?string {
                     assert(is_string($answer['title']) && is_string($answer['body']));
 
@@ -237,9 +238,10 @@ class WeeklyRecapNarrator
         return new NarrationContent($decoded['title'], $decoded['body'])->toStored();
     }
 
-    public function toolbox(WeeklySnapshot $snapshot): AgentToolbox
+    /** @return list<AgentTool> */
+    private function tools(WeeklySnapshot $snapshot): array
     {
-        return new AgentToolbox([
+        return [
             new WeekTotalsTool($snapshot),
             new WeekRunsTool($snapshot, $this->verdicts),
             new PlanContextTool(
@@ -252,17 +254,20 @@ class WeeklyRecapNarrator
             ),
             new WeekRecordsTool($snapshot),
             new TrendRangeTool($snapshot->user, '6w', $this->trainingLoad, $snapshot->week_ending),
-        ]);
+        ];
     }
 
     /**
-     * Only the continuity line: the week's own numbers are a tool call.
+     * The recap's five reads and the continuity line.
      *
      * @return array<string, mixed>
      */
     public function context(WeeklySnapshot $snapshot): array
     {
-        return NarratorContinuity::fields($this->prevNarratives($snapshot));
+        return [
+            ...new AgentToolbox($this->tools($snapshot))->readings(),
+            ...NarratorContinuity::fields($this->prevNarratives($snapshot)),
+        ];
     }
 
     /**
