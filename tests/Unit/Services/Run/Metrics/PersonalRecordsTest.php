@@ -568,6 +568,49 @@ it('drops the later steps an older run beats when it arrives out of order', func
     expect(fiveKmSteps($user))->toBe([[1700.0, $older->id, '2026-03-01']]);
 });
 
+it('replays a rebuild\'s records once it commits, holding the athlete\'s lock, when a run committed meanwhile changes them', function (): void {
+    $user = User::factory()->create();
+    $first = fiveKmRun($user, '2026-03-01', 360);
+    $unseen = null;
+    $lockHeldOnRecordWrite = [];
+    DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnRecordWrite, $user): void {
+        if (str_starts_with($query->sql, 'insert into `personal_records`')) {
+            $lockHeldOnRecordWrite[] = ! Cache::lock(PersonalRecords::recordWalkLockKey($user->id), 1)->get(static fn (): bool => true);
+        }
+    });
+
+    DB::transaction(function () use ($user, &$unseen): void {
+        personalRecords()->rebuildForUser($user);
+        $unseen = Activity::factory()->for($user)->create();
+        ActivityDetail::factory()->for($unseen)->create([
+            'distance' => 5000,
+            'start_date_local' => '2026-04-01 07:00:00',
+            'stream_summary' => ['per_km' => evenPerKm(5, 340)],
+        ]);
+    });
+
+    expect(fiveKmSteps($user))->toBe([
+        [1800.0, $first->id, '2026-03-01'],
+        [1700.0, nonNull($unseen)->id, '2026-04-01'],
+    ])
+        ->and(PersonalRecord::query()->where('user_id', $user->id)->where('category', '5km')->value('activity_id'))->toBe(nonNull($unseen)->id)
+        ->and(array_values(array_unique($lockHeldOnRecordWrite)))->toBe([false, true]);
+});
+
+it('leaves a rebuild\'s records alone once it commits when no other run changed them', function (): void {
+    $user = User::factory()->create();
+    fiveKmRun($user, '2026-03-01', 360);
+    fiveKmRun($user, '2026-04-01', 340);
+    $rebuiltIds = [];
+
+    DB::transaction(function () use ($user, &$rebuiltIds): void {
+        personalRecords()->rebuildForUser($user);
+        $rebuiltIds = PersonalRecordStep::query()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all();
+    });
+
+    expect(PersonalRecordStep::query()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all())->toBe($rebuiltIds);
+});
+
 it('rebuildForUser rewrites the steps from the surviving runs', function (): void {
     $user = User::factory()->create();
     $first = fiveKmRun($user, '2026-03-01', 360);
