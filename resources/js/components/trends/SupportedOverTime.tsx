@@ -1,9 +1,11 @@
 import type { Chart, Plugin } from 'chart.js';
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
+import ChartRangeChips from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
 import Eyebrow from '@/components/ui/Eyebrow';
+import { useChartZoom } from '@/hooks/useChartZoom';
 import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
@@ -12,6 +14,7 @@ import { formatDurationHMS, formatNaiveMonthDayId } from '@/lib/pace';
 import { raceDistanceLabel } from '@/lib/raceGoal';
 
 const NO_POINTS: ReadonlyArray<SupportedHistoryPoint> = [];
+const MIN_SPAN_DAYS = 7;
 
 export interface SupportedHistoryPoint {
     date: string;
@@ -182,8 +185,9 @@ const CHART_PLUGINS = [supportedLabelsPlugin];
  * "supported over time" follows "vs race day": the supported time at the
  * current race's distance across the season, as a stepped line where faster
  * is up, the target as a dashed reference, and a label wherever the effort it
- * rests on changed. Absent without a race, a supported time, or two days of
- * history.
+ * rests on changed. 1M/3M/all chips, pinch and ctrl + wheel zoom the season
+ * (see useChartZoom); the headline keeps reading the whole season. Absent
+ * without a race, a supported time, or two days of history.
  */
 export default function SupportedOverTime({
     history,
@@ -194,18 +198,44 @@ export default function SupportedOverTime({
     const reducedMotion = useReducedMotion();
     const points = history?.points ?? NO_POINTS;
     const target = history?.target_time_sec ?? 0;
+    const chartRef = useRef<HTMLDivElement>(null);
+    const plotRef = useRef<{ left: number; right: number } | null>(null);
+    const full = useMemo(
+        () => ({ start: 0, end: Math.max(points.length - 1, 1) }),
+        [points.length],
+    );
+    const zoom = useChartZoom({
+        target: chartRef,
+        full,
+        minSpan: MIN_SPAN_DAYS,
+        rememberKey: 'zoom:supported',
+        enabled: history !== null && points.length >= 2,
+        xFraction: (clientX) => {
+            const rect = chartRef.current?.getBoundingClientRect();
+            const width = rect?.width ?? 0;
+            const plot = plotRef.current ?? { left: 0, right: width };
+            return (
+                (clientX - (rect?.left ?? 0) - plot.left) /
+                (plot.right - plot.left || 1)
+            );
+        },
+    });
+    const from =
+        zoom.window.start > full.start ? Math.floor(zoom.window.start) + 1 : 0;
+    const to = Math.floor(zoom.window.end) + 1;
+    const visible = useMemo(() => points.slice(from, to), [points, from, to]);
 
     const data = useMemo(
         () => ({
-            labels: points.map((p) => formatNaiveMonthDayId(p.date)),
+            labels: visible.map((p) => formatNaiveMonthDayId(p.date)),
             datasets: [
                 {
                     label: 'supported',
-                    data: points.map((p) => p.supported_time_sec),
+                    data: visible.map((p) => p.supported_time_sec),
                     borderColor: PALETTE.leaf,
                     backgroundColor: 'transparent',
                     borderWidth: 2,
-                    pointRadius: points.map((p) => (p.new_source ? 3 : 0)),
+                    pointRadius: visible.map((p) => (p.new_source ? 3 : 0)),
                     pointBackgroundColor: PALETTE.leaf,
                     pointBorderColor: ground.pointBorder,
                     stepped: true,
@@ -213,7 +243,7 @@ export default function SupportedOverTime({
                 },
                 {
                     label: 'your target',
-                    data: points.map(() => target),
+                    data: visible.map(() => target),
                     borderColor: ground.secondaryLine,
                     borderDash: [4, 4],
                     borderWidth: 1.5,
@@ -222,13 +252,14 @@ export default function SupportedOverTime({
                 },
             ],
         }),
-        [points, target, ground],
+        [visible, target, ground],
     );
 
-    const steps = useMemo(() => stepLabels(points), [points]);
+    const steps = useMemo(() => stepLabels(visible), [visible]);
     const yStep = useMemo(
-        () => tickStepSec([...points.map((p) => p.supported_time_sec), target]),
-        [points, target],
+        () =>
+            tickStepSec([...visible.map((p) => p.supported_time_sec), target]),
+        [visible, target],
     );
 
     const options = useMemo(
@@ -239,6 +270,12 @@ export default function SupportedOverTime({
                 ? (false as const)
                 : { duration: 900, easing: 'easeOutQuart' as const },
             layout: { padding: { top: 16 } },
+            onHover: (_event: unknown, _elements: unknown, chart: Chart) => {
+                plotRef.current = {
+                    left: chart.chartArea.left,
+                    right: chart.chartArea.right,
+                };
+            },
             plugins: {
                 legend: { display: false },
                 tooltip: { enabled: false },
@@ -291,23 +328,35 @@ export default function SupportedOverTime({
             <Eyebrow as="h2" token="small" tone="ink-2">
                 Supported over time
             </Eyebrow>
-            <p className="mt-3 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
-                <span className="text-stat-sm font-bold text-foreground">
-                    {formatDurationHMS(latest.supported_time_sec)}
-                </span>
-                <span className={cn('text-xs', TONE_CLASS[change.tone])}>
-                    {change.text}
-                </span>
-            </p>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+                <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
+                    <span className="text-stat-sm font-bold text-foreground">
+                        {formatDurationHMS(latest.supported_time_sec)}
+                    </span>
+                    <span className={cn('text-xs', TONE_CLASS[change.tone])}>
+                        {change.text}
+                    </span>
+                </p>
+                <ChartRangeChips
+                    ranges={['1M', '3M']}
+                    full={full}
+                    window={zoom.window}
+                    onChange={zoom.show}
+                />
+            </div>
             <div
+                ref={chartRef}
                 role="img"
-                aria-label={`supported time over ${points.length} days, now ${formatDurationHMS(latest.supported_time_sec)}, against your target of ${formatDurationHMS(target)}.`}
+                aria-label={`supported time over ${visible.length} days, now ${formatDurationHMS(latest.supported_time_sec)}, against your target of ${formatDurationHMS(target)}.`}
                 className="mt-2 h-[9.5rem]"
+                style={{ touchAction: 'pan-y' }}
+                data-no-pull-refresh
             >
                 <DeferredLine
                     data={data}
                     options={options}
                     plugins={CHART_PLUGINS}
+                    updateMode="none"
                 />
             </div>
         </section>

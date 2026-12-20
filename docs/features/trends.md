@@ -127,7 +127,9 @@ to `/race`, with no repeated long-term load.
 supported time at the current race's distance across its season, as a stepped line in leaf with faster
 up, the target as a dashed ink-3 line labelled "your target m:ss", and a headline with the change since
 the first point ("3:15 faster since aug 3" in leaf-ink, "slower" in ember-ink). A step is labelled
-"10K · oct 1" only when the effort under it changed. The points are the daily trend snapshots taken for
+"10K · oct 1" only when the effort under it changed. It zooms like the load chart: 1M and 3M chips when the season
+is longer, plus "all" (the default), and the same pinch and ctrl + scroll; the headline keeps the
+whole season, and the y ticks and step labels follow what is in view. The points are the daily trend snapshots taken for
 the active race from its season's start
 ([SupportedTimeHistory::for()](app/Services/Run/Plan/SupportedTimeHistory.php), which the trend read's
 race tool reads too), which

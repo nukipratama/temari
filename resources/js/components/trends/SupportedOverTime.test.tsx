@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,11 @@ type ChartData = {
 };
 type ChartOptionsLike = {
     scales?: { y?: { reverse?: boolean } };
+    onHover?: (
+        event: unknown,
+        elements: unknown[],
+        chart: { chartArea: { left: number; right: number } },
+    ) => void;
     plugins?: {
         supportedLabels?: {
             steps: Array<{ index: number; text: string }>;
@@ -182,5 +187,74 @@ describe('SupportedOverTime', () => {
         );
 
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it('zooms the season to its last month with the 1M chip, keeping only the step labels in view', async () => {
+        const season = Array.from({ length: 60 }, (_, day) =>
+            point(
+                new Date(Date.UTC(2026, 7, 1 + day)).toISOString().slice(0, 10),
+                3200 - day,
+                { new_source: day === 5 || day === 50 },
+            ),
+        );
+        render(<SupportedOverTime history={history(season)} />);
+        await screen.findByTestId('line-chart');
+        expect(lastData!.datasets[0]!.data).toHaveLength(60);
+        expect(
+            screen.getAllByRole('button').map((button) => button.textContent),
+        ).toEqual(['1M', 'all']);
+
+        fireEvent.click(screen.getByRole('button', { name: '1M' }));
+
+        expect(lastData!.datasets[0]!.data).toHaveLength(30);
+        expect(
+            lastOptions!.plugins!.supportedLabels!.steps.map(
+                (step) => step.index,
+            ),
+        ).toEqual([20]);
+        expect(
+            screen.getByRole('img', { name: /over 30 days/ }),
+        ).toHaveAttribute('data-no-pull-refresh');
+    });
+
+    it('zooms on ctrl + wheel over the plot the chart reports', async () => {
+        vi.spyOn(
+            HTMLElement.prototype,
+            'getBoundingClientRect',
+        ).mockReturnValue(
+            DOMRect.fromRect({ x: 0, y: 0, width: 360, height: 152 }),
+        );
+        const season = Array.from({ length: 60 }, (_, day) =>
+            point(
+                new Date(Date.UTC(2026, 7, 1 + day)).toISOString().slice(0, 10),
+                3200 - day,
+            ),
+        );
+        render(<SupportedOverTime history={history(season)} />);
+        await screen.findByTestId('line-chart');
+        lastOptions!.onHover!({}, [], { chartArea: { left: 40, right: 340 } });
+
+        fireEvent.wheel(screen.getByRole('img', { name: /over 60 days/ }), {
+            deltaY: -100,
+            clientX: 190,
+            ctrlKey: true,
+        });
+
+        expect(lastData!.datasets[0]!.data.length).toBeLessThan(60);
+        vi.restoreAllMocks();
+    });
+
+    it('offers no range chips on a season shorter than a month', async () => {
+        render(
+            <SupportedOverTime
+                history={history([
+                    point('2026-10-01', 3200),
+                    point('2026-10-02', 3100),
+                ])}
+            />,
+        );
+        await screen.findByTestId('line-chart');
+
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 });
