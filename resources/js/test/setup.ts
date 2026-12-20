@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { cleanup, configure } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 
 import { installOverlayHistory } from '@/hooks/useOverlayHistory';
@@ -255,6 +255,7 @@ vi.mock('@inertiajs/react', () => {
             component: mockComponent,
         }),
         useForm: () => formMock,
+        useRemember: <T>(initial: T) => useState(initial),
         router: {
             post: vi.fn(),
             get: vi.fn(),

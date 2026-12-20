@@ -270,6 +270,81 @@ describe('RecordStaircase', () => {
         expect(screen.getByText('today')).toBeInTheDocument();
     });
 
+    it('zooms to the last three months with its chip, dropping the runs before it', () => {
+        renderChart();
+        const chart = screen.getByRole('slider');
+        expect(screen.getByRole('button', { name: 'all' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: '3M' }));
+
+        expect(screen.getByText('3 mar 2026')).toBeInTheDocument();
+        expect(screen.getByText('today')).toBeInTheDocument();
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+        expect(
+            screen.getByText('1 mar 2026 · PR · 1:00:00'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('1 mar 2026')).toBeInTheDocument();
+        expect(screen.queryByText('today')).not.toBeInTheDocument();
+    });
+
+    it('zooms in around the picked run with + and back out with 0', () => {
+        renderChart();
+        const chart = screen.getByRole('slider');
+        fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+
+        fireEvent.keyDown(chart, { key: '+' });
+
+        expect(screen.queryByText('today')).not.toBeInTheDocument();
+        expect(screen.getByText('6 apr 2026 · 59:10')).toBeInTheDocument();
+        for (const button of screen.getAllByRole('button')) {
+            expect(button).toHaveAttribute('aria-pressed', 'false');
+        }
+
+        fireEvent.keyDown(chart, { key: '0' });
+        expect(screen.getByText('1 mar 2026')).toBeInTheDocument();
+        expect(screen.getByText('today')).toBeInTheDocument();
+    });
+
+    it('zooms in around the pointer on ctrl + wheel', () => {
+        mockChartRect();
+        renderChart();
+
+        fireEvent.wheel(screen.getByRole('slider'), {
+            deltaY: -100,
+            clientX: 166,
+            ctrlKey: true,
+        });
+
+        expect(screen.queryByText('1 mar 2026')).not.toBeInTheDocument();
+        expect(screen.queryByText('today')).not.toBeInTheDocument();
+    });
+
+    it('closes the tooltip when a second finger turns the touch into a pinch', () => {
+        mockChartRect();
+        renderChart();
+        const chart = screen.getByRole('slider');
+        fireEvent.pointerDown(chart, {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+
+        fireEvent.pointerDown(
+            screen.getByRole('link', { name: 'open run →' }),
+            { clientX: 140, clientY: 20, pointerId: 2, pointerType: 'touch' },
+        );
+
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        fireEvent.pointerUp(window, { pointerId: 1 });
+        fireEvent.pointerUp(window, { pointerId: 2 });
+    });
+
     it('draws nothing without a record', () => {
         const { container } = renderChart({ steps: [], form: [] });
 
