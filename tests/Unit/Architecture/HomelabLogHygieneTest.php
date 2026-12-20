@@ -20,21 +20,26 @@ function homelabStepRuns(string $workflow): array
     return $runs;
 }
 
-it('masks the backup password in every step that reads it from the host env file', function (string $workflow): void {
+it('masks a password in every step that reads it from the host env file', function (string $workflow, string $key): void {
+    $read = "{$key}=\$(scripts/deploy/host-env.sh {$key})";
     $reads = array_values(array_filter(
         homelabStepRuns($workflow),
-        fn (string $run): bool => str_contains($run, 'DB_BACKUP_PASSWORD=$(scripts/deploy/backup-password.sh)'),
+        fn (string $run): bool => str_contains($run, $read),
     ));
 
     expect($reads)->not->toBeEmpty();
     foreach ($reads as $run) {
-        expect($run)->toContain("DB_BACKUP_PASSWORD=\$(scripts/deploy/backup-password.sh)\necho \"::add-mask::\$DB_BACKUP_PASSWORD\"");
+        expect($run)->toContain("{$read}\necho \"::add-mask::\${$key}\"");
     }
-})->with(['release-deploy.yml', 'data-backup.yml'])->group('structure');
+})->with([
+    ['release-deploy.yml', 'DB_BACKUP_PASSWORD'],
+    ['data-backup.yml', 'DB_BACKUP_PASSWORD'],
+    ['release-deploy.yml', 'DB_MIGRATE_PASSWORD'],
+])->group('structure');
 
 it('masks the throwaway database password before the rehearsal env file is written', function (): void {
     $run = collect(homelabStepRuns('data-restore-dry-run.yml'))
-        ->first(fn (string $run): bool => str_contains($run, 'db_password=$(restore_env DB_PASSWORD)'));
+        ->first(fn (string $run): bool => str_contains($run, 'db_password=$(restore_env DB_MIGRATE_PASSWORD)'));
 
     expect($run)->toBeString();
     assert(is_string($run));

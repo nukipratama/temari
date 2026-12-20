@@ -252,6 +252,18 @@ services:
         reservations:
           cpus: "0.1"
 
+  # One-off artisan as temari_migrate, the only account with DDL rights; the services above
+  # connect as DB_USERNAME, which holds DML only. The profile keeps `up` from starting it:
+  #   $COMPOSE run --rm --no-deps migrator migrate --force
+  migrator:
+    <<: *app-base
+    profiles: [migrate]
+    entrypoint:
+      - "/bin/sh"
+      - "-c"
+      - 'export DB_USERNAME=temari_migrate DB_PASSWORD="$$DB_MIGRATE_PASSWORD"; exec php artisan "$$@"'
+      - "artisan"
+
   mysql:
     # Custom image = stock mysql + mysqlbinlog + the bootstrap baked into initdb (see docker/mysql/
     # Dockerfile), so a fresh volume self-initializes on any machine. No workflow builds

@@ -157,10 +157,19 @@ jobs:
         if: steps.tip.outputs.current == 'true'
         timeout-minutes: 2
         run: |
-          DB_BACKUP_PASSWORD=$(scripts/deploy/backup-password.sh)
+          DB_BACKUP_PASSWORD=$(scripts/deploy/host-env.sh DB_BACKUP_PASSWORD)
           echo "::add-mask::$DB_BACKUP_PASSWORD"
           export DB_BACKUP_PASSWORD
           $COMPOSE exec -T -e DB_BACKUP_PASSWORD mysql sh -s < scripts/deploy/ensure-backup-user.sh
+
+      - name: Ensure the migrate user
+        if: steps.tip.outputs.current == 'true'
+        timeout-minutes: 2
+        run: |
+          DB_MIGRATE_PASSWORD=$(scripts/deploy/host-env.sh DB_MIGRATE_PASSWORD)
+          echo "::add-mask::$DB_MIGRATE_PASSWORD"
+          export DB_MIGRATE_PASSWORD
+          $COMPOSE exec -T -e DB_MIGRATE_PASSWORD mysql sh -s < scripts/deploy/ensure-migrate-user.sh
 
       # MYSQL_PWD (exported inside the container) instead of `-p"$pass"` so the
       # password never lands in the container process table / /proc/*/cmdline.
@@ -170,7 +179,7 @@ jobs:
         run: |
           umask 077
           set -o pipefail
-          DB_BACKUP_PASSWORD=$(scripts/deploy/backup-password.sh)
+          DB_BACKUP_PASSWORD=$(scripts/deploy/host-env.sh DB_BACKUP_PASSWORD)
           echo "::add-mask::$DB_BACKUP_PASSWORD"
           export DB_BACKUP_PASSWORD
           mkdir -p "$BACKUP_DIR"
@@ -195,7 +204,7 @@ jobs:
         timeout-minutes: 5
         run: |
           umask 077
-          DB_BACKUP_PASSWORD=$(scripts/deploy/backup-password.sh)
+          DB_BACKUP_PASSWORD=$(scripts/deploy/host-env.sh DB_BACKUP_PASSWORD)
           echo "::add-mask::$DB_BACKUP_PASSWORD"
           export DB_BACKUP_PASSWORD
           out="$BACKUP_DIR/analytics-pre-deploy-$BACKUP_SUFFIX.sql.gz"
@@ -246,12 +255,12 @@ jobs:
       - name: Migrate (one-shot, on the new image)
         if: steps.tip.outputs.current == 'true'
         timeout-minutes: 10
-        run: $COMPOSE run --rm --no-deps app php artisan migrate --force
+        run: $COMPOSE run --rm --no-deps migrator migrate --force
 
       - name: Migrate analytics schema
         if: steps.tip.outputs.current == 'true'
         timeout-minutes: 10
-        run: $COMPOSE run --rm --no-deps app php artisan migrate --database=analytics --path=database/migrations/analytics --force
+        run: $COMPOSE run --rm --no-deps migrator migrate --database=analytics --path=database/migrations/analytics --force
 
       # Roll app + workers together. /ready proves the app can serve; /up remains
       # the separate whole-stack check and requires Horizon to be running.
