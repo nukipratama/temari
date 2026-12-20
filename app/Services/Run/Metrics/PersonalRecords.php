@@ -12,12 +12,17 @@ use App\Models\PersonalRecord;
 use App\Models\User;
 use Generator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
 
 class PersonalRecords
 {
+    private const int WHOLE_RUN_RECORDS_LOCK_SECONDS = 30;
+
+    private const int WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS = 15;
+
     public function __construct(
         private readonly ResolveDistanceRecordsAction $distanceRecords,
         private readonly VdotEstimator $vdotEstimator,
@@ -73,8 +78,26 @@ class PersonalRecords
      * Stores on each run the time of its distance record on its own date when
      * that record covers essentially the whole run, the hard efforts
      * {@see ResolveHardEffortsAction} reads, and clears it from every other run.
+     * Inside a transaction it stores them at once for the reads that follow, and
+     * again once the transaction commits, one athlete's walk at a time, since a
+     * run another transaction commits meanwhile is invisible inside this one.
      */
     public function storeWholeRunRecords(User $user): void
+    {
+        if (DB::transactionLevel() > 0) {
+            $this->writeWholeRunRecords($user);
+        }
+
+        DB::afterCommit(fn () => Cache::lock(self::wholeRunRecordsLockKey($user->id), self::WHOLE_RUN_RECORDS_LOCK_SECONDS)
+            ->block(self::WHOLE_RUN_RECORDS_LOCK_WAIT_SECONDS, fn () => $this->writeWholeRunRecords($user)));
+    }
+
+    public static function wholeRunRecordsLockKey(int $userId): string
+    {
+        return "whole-run-records:{$userId}";
+    }
+
+    private function writeWholeRunRecords(User $user): void
     {
         $changed = [];
         foreach ($this->recordsOnTheirDate($user) as $detail => $records) {

@@ -15,6 +15,9 @@ use Illuminate\Support\Carbon;
 use App\Services\Run\Metrics\VdotEstimator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\Events\QueryExecuted;
 
 uses(RefreshDatabase::class);
 
@@ -400,4 +403,24 @@ it('stores a record time to the last bit of its float, so the read matches the s
     personalRecords()->storeWholeRunRecords($user);
 
     expect(nonNull($detail->fresh())->whole_run_record_sec)->toBe(RunDistanceTimes::forDetail($detail)['5km']);
+});
+
+it('stores whole-run record times again once the enclosing transaction commits, holding the athlete\'s lock', function (): void {
+    $user = User::factory()->create();
+    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    [$later, $laterDetail] = wholeRunFixture($user, '2026-02-01 07:00:00', 5_000, 340);
+    $lockHeldOnWrite = [];
+    DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnWrite, $user): void {
+        if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'whole_run_record_sec')) {
+            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 1)->get();
+        }
+    });
+
+    DB::transaction(function () use ($user, $laterDetail): void {
+        personalRecords()->storeWholeRunRecords($user);
+        $laterDetail->update(['stream_summary' => ['per_km' => evenPerKm(5, 320)]]);
+    });
+
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $later->id => 1_600.0])
+        ->and($lockHeldOnWrite)->toBe([false, true]);
 });
