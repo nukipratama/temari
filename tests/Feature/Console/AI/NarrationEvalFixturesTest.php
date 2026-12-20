@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\AI\NarrationEvalChecks;
 use App\Console\Commands\AI\NarrationEvalFixtures;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -134,4 +135,28 @@ it('builds the profile voice with the progression direction', function (): void 
 
     expect($fixtures)->toHaveCount(1)
         ->and($fixtures[0]->name)->toBe('progression_direction');
+});
+
+it('lets pace drift and an incidental off the through while catching heart rate and off-pace wording', function (): void {
+    $demo = User::factory()->demo()->create();
+    foreach ([20, 18, 16, 14, 12, 10] as $daysAgo) {
+        evalRun($demo, Carbon::now()->subDays($daysAgo), 2880);
+    }
+    evalRun($demo, Carbon::now()->subDays(5), 2400);
+    $fixtures = collect(app(NarrationEvalFixtures::class)->for($demo, ['post_run_speech']))->keyBy('name');
+
+    DB::beginTransaction();
+    $faster = nonNull((nonNull($fixtures->get('faster_than_past_you'))->build)())['direction'];
+    $noHr = nonNull((nonNull($fixtures->get('no_heart_rate'))->build)())['direction'];
+    DB::rollBack();
+
+    $direction = static fn (string $text, array $known): ?string => NarrationEvalChecks::run($text, [], $known)['direction'];
+
+    expect($direction('you let it drift a touch late, and that is fine.', $noHr))->toBeNull()
+        ->and($direction('your heart rate stayed low.', $noHr))->toContain('heart rate')
+        ->and($direction('cardiac drift crept in.', $noHr))->toContain('cardiac')
+        ->and($direction('faster from the moment you pushed off the line.', $faster))->toBeNull()
+        ->and($direction('faster early, then slower than your usual pace late.', $faster))->toContain('slower than your')
+        ->and($direction('faster early, then well off your usual pace.', $faster))->toContain('off your usual')
+        ->and($direction('faster early, then off the pace late.', $faster))->toContain('off the pace');
 });

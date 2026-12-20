@@ -143,7 +143,7 @@ final readonly class NarrationEvalFixtures
     /** @return list<NarrationEvalFixture> */
     private function speechFixtures(User $demo): array
     {
-        $heartRate = '\b(?:heart rate|HR|bpm|zones?|Z[1-5]|decoupling|drift|cardiac)\b';
+        $heartRate = '\b(?:heart rate|HR|bpm|zones?|Z[1-5]|decoupling|cardiac)\b';
 
         return [
             new NarrationEvalFixture('post_run_speech', 'faster_than_past_you', fn (): ?array => $this->againstBaseline(
@@ -151,7 +151,7 @@ final readonly class NarrationEvalFixtures
                 fastest: true,
                 direction: [
                     'required' => ['faster|quicker|ahead|under|below|beat|sharper'],
-                    'forbidden' => ['slower than (?:your|the|usual|normal)|behind (?:your|the)|off (?:your|the|usual)'],
+                    'forbidden' => ['slower than (?:your|the|usual|normal)|behind (?:your|the)|off (?:your |the )?(?:usual|normal|pace)\b'],
                 ],
             )),
             new NarrationEvalFixture('post_run_speech', 'slower_than_past_you', fn (): ?array => $this->againstBaseline(
