@@ -69,3 +69,28 @@ it('fails the outcome label check on a verdict label', function (): void {
 it('leaves markdown out of the outcome label check', function (): void {
     expect(evalChecks('a **solid** day.')['outcome_labels'])->toBeNull();
 });
+
+it('accepts a pace or duration derived as the difference of two evidence values', function (): void {
+    $evidence = ['run' => ['first_half_pace' => '6:38', 'second_half_pace' => '6:51', 'splits' => ['6:40', '6:41', '6:43']]];
+
+    expect(evalChecks('it faded 0:13 per km, and the splits swung 0:01 then 0:02.', $evidence)['numbers'])->toBeNull();
+});
+
+it('accepts a figure rounded to the nearest ten', function (): void {
+    expect(evalChecks('cadence sat around 160.', ['run' => ['cadence' => 161]])['numbers'])->toBeNull();
+});
+
+it('still fails an invented figure that no difference or rounding explains', function (): void {
+    $evidence = ['run' => ['first_half_pace' => '6:38', 'second_half_pace' => '6:51', 'cadence' => 161, 'distance_km' => 8.0]];
+
+    expect(evalChecks('it faded 0:20 per km.', $evidence)['numbers'])->toContain('0:20')
+        ->and(evalChecks('cadence sat around 175.', $evidence)['numbers'])->toContain('175')
+        ->and(evalChecks('12.4 km today.', $evidence)['numbers'])->toContain('12.4');
+});
+
+it('derives differences from paces and durations only, never from plain numbers', function (): void {
+    $evidence = ['run' => ['cadence' => [158, 171]]];
+
+    expect(evalChecks('it faded 0:13 per km.', $evidence)['numbers'])->toContain('0:13')
+        ->and(evalChecks('cadence climbed 13 steps.', $evidence)['numbers'])->toContain('13');
+});

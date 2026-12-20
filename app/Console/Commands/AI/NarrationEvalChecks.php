@@ -99,7 +99,11 @@ final class NarrationEvalChecks
             return true;
         }
 
-        if (str_contains($token, ':') || substr_count($token, '.') > 1) {
+        if (str_contains($token, ':')) {
+            return ! str_contains($token, '.') && self::isClockDifference($token, $held);
+        }
+
+        if (substr_count($token, '.') > 1) {
             return false;
         }
 
@@ -111,11 +115,29 @@ final class NarrationEvalChecks
                 continue;
             }
             $other = (float) $candidate;
-            if (abs($value - $other) < self::NUMBER_TOLERANCE || ($isWhole && round($other) === $value)) {
+            if (abs($value - $other) < self::NUMBER_TOLERANCE || ($isWhole && in_array($value, [round($other), round($other, -1)], true))) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Plain numbers get no such derivation: the evidence holds so many that their pairwise differences cover almost any figure.
+     *
+     * @param  list<string>  $held
+     */
+    private static function isClockDifference(string $token, array $held): bool
+    {
+        $clocks = array_map(self::seconds(...), array_filter($held, static fn (string $candidate): bool => str_contains($candidate, ':') && ! str_contains($candidate, '.')));
+        $gap = self::seconds($token);
+
+        return array_any($clocks, static fn (int $clock): bool => in_array($clock + $gap, $clocks, true));
+    }
+
+    private static function seconds(string $clock): int
+    {
+        return array_reduce(explode(':', $clock), static fn (int $seconds, string $part): int => $seconds * 60 + (int) $part, 0);
     }
 }
