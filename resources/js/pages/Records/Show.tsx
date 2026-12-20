@@ -172,7 +172,7 @@ function StepRow({
     ) : (
         <Link
             href={`/activities/${step.activity_id}`}
-            className="pressable flex items-center justify-between gap-3 py-3"
+            className="pressable focus-ring flex items-center justify-between gap-3 py-3"
         >
             {body}
         </Link>

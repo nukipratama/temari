@@ -83,7 +83,7 @@ function RecordListRow({ row }: Readonly<{ row: RecordRow }>) {
     return (
         <Link
             href={`/records/${row.category}`}
-            className="pressable flex items-center justify-between gap-3 py-3"
+            className="pressable focus-ring flex items-center justify-between gap-3 py-3"
         >
             <span className="text-sm text-foreground">{meta.label}</span>
             <span className="flex items-center gap-1">
