@@ -1302,6 +1302,32 @@ it('clears a backfill phantom PR, and its mood, once the older faster run it nev
         ->and(RunCard::query()->where('activity_id', $older->id)->value('pr_set'))->toBeTrue();
 });
 
+it('clears a later run\'s PR claim when an older, faster run is ingested late, without the settle replay', function (): void {
+    $this->mock(SettleEarlyNarrationAction::class)->shouldReceive('__invoke');
+    $older = makeActivityWithConnection();
+    $newer = Activity::factory()->for($older->user)->analyzed()->create();
+    ActivityDetail::factory()->for($newer)->create([
+        'start_date_local' => Carbon::parse('2026-09-17 17:39:52'),
+        'distance' => 5000,
+        'stream_summary' => ['per_km' => array_fill(0, 5, ['km' => 1, 'pace' => '7:14', 'elapsed_sec' => 434, 'distance_m' => 1000])],
+    ]);
+    app(PersonalRecords::class)->rebuildForUser($older->user);
+    RunCard::factory()->create(['activity_id' => $newer->id, 'pr_set' => true]);
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response([
+            'name' => 'Tempo 5K', 'start_date_local' => '2025-11-26 06:30:00',
+            'distance' => 5000, 'moving_time' => 1800, 'elapsed_time' => 1800,
+            'splits_metric' => array_fill(0, 5, ['split' => 1, 'distance' => 1000, 'moving_time' => 360, 'elapsed_time' => 360]),
+        ]),
+        'strava.com/api/v3/activities/999/streams*' => Http::response([]),
+    ]);
+
+    activityPipeline()->ingest($older);
+
+    expect(RunCard::query()->where('activity_id', $newer->id)->value('pr_set'))->toBeFalse()
+        ->and(RunCard::query()->where('activity_id', $older->id)->value('pr_set'))->toBeTrue();
+});
+
 it('lands each card\'s PR flag and mood correctly at ingest when hydrated oldest-first, no replay needed', function (): void {
     $user = User::factory()->create();
     StravaConnection::factory()->for($user)->create([

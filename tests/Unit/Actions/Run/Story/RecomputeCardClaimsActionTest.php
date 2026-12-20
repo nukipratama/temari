@@ -9,8 +9,13 @@ use App\Models\ActivityDetail;
 use App\Models\RunCard;
 use App\Models\StoryLine;
 use App\Models\User;
+use App\Services\Run\Metrics\PersonalRecords;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Sleep;
 
 uses(RefreshDatabase::class);
 
@@ -62,4 +67,24 @@ it('keeps a PR earned on its day after a later run beats it, and changes nothing
     expect($action($user))->toBe(['cleared' => [], 'earned' => [], 'moods' => 0])
         ->and($earned->runCard()->value('pr_set'))->toBeTrue()
         ->and($better->runCard()->value('pr_set'))->toBeTrue();
+});
+
+it('re-judges claims only while holding the athlete\'s record-walk lock, reporting a wait that runs out', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    Exceptions::fake();
+    $user = User::factory()->create();
+    claimedRun($user, '2025-11-26 06:00:00', 360, true, Mood::Blazing);
+    $phantom = claimedRun($user, '2026-09-17 17:39:00', 434, true, Mood::Blazing);
+    $held = Cache::lock(PersonalRecords::recordWalkLockKey($user->id), 60);
+    $held->get();
+
+    $action = app(RecomputeCardClaimsAction::class);
+
+    expect($action($user))->toBe(['cleared' => [], 'earned' => [], 'moods' => 0])
+        ->and($phantom->runCard()->value('pr_set'))->toBeTrue();
+    Exceptions::assertReported(LockTimeoutException::class);
+
+    $held->release();
+
+    expect($action($user)['cleared'])->toBe([$phantom->id]);
 });

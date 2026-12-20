@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\Mood;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Models\RunCard;
+use App\Models\StoryLine;
 use App\Models\AI\Analysis;
 use App\Models\FitnessAnchor;
 use App\Models\PersonalRecord;
@@ -416,7 +419,7 @@ it('stores whole-run record times again once the enclosing transaction commits, 
     $lockHeldOnWrite = [];
     DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnWrite, $user): void {
         if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'whole_run_record_sec')) {
-            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 1)->get(static fn (): bool => true);
+            $lockHeldOnWrite[] = ! Cache::lock(PersonalRecords::recordWalkLockKey($user->id), 1)->get(static fn (): bool => true);
         }
     });
 
@@ -433,15 +436,89 @@ it('reports a lock wait that runs out and leaves the committed writes standing',
     Sleep::fake(syncWithCarbon: true);
     Exceptions::fake();
     $user = User::factory()->create();
-    [$first] = wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
-    $held = Cache::lock(PersonalRecords::wholeRunRecordsLockKey($user->id), 60);
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, false);
+    $held = Cache::lock(PersonalRecords::recordWalkLockKey($user->id), 60);
     $held->get();
 
     DB::transaction(fn () => personalRecords()->storeWholeRunRecords($user));
 
-    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0]);
+    expect(wholeRunRecordTimes())->toBe([$first->id => 1_650.0])
+        ->and(cardClaims($user))->toBe([$first->id => false]);
     Exceptions::assertReported(LockTimeoutException::class);
     $held->release();
+});
+
+function cardedFiveKm(User $user, string $date, int $secPerKm, bool $prSet): Activity
+{
+    [$activity] = wholeRunFixture($user, $date, 5_000, $secPerKm);
+    RunCard::factory()->create(['activity_id' => $activity->id, 'pr_set' => $prSet]);
+    StoryLine::factory()->create([
+        'user_id' => $user->id,
+        'activity_id' => $activity->id,
+        'kind' => StoryLine::KIND_POST_RUN,
+        'mood' => $prSet ? Mood::Blazing : Mood::Chill,
+    ]);
+
+    return $activity;
+}
+
+/** @return array<int, bool> */
+function cardClaims(User $user): array
+{
+    return RunCard::query()
+        ->join('activities', 'activities.id', '=', 'run_cards.activity_id')
+        ->where('activities.user_id', $user->id)
+        ->orderBy('run_cards.activity_id')
+        ->get(['run_cards.activity_id', 'run_cards.pr_set'])
+        ->mapWithKeys(static fn (RunCard $card): array => [$card->activity_id => $card->pr_set])
+        ->all();
+}
+
+it('re-judges card PR claims once the enclosing transaction commits, holding the athlete\'s lock', function (): void {
+    $user = User::factory()->create();
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, true);
+    $later = cardedFiveKm($user, '2026-03-01 07:00:00', 320, true);
+    $unseen = null;
+    $lockHeldOnCardWrite = [];
+    DB::listen(static function (QueryExecuted $query) use (&$lockHeldOnCardWrite, $user): void {
+        if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'run_cards')) {
+            $lockHeldOnCardWrite[] = ! Cache::lock(PersonalRecords::recordWalkLockKey($user->id), 1)->get(static fn (): bool => true);
+        }
+    });
+
+    DB::transaction(function () use ($user, &$unseen): void {
+        personalRecords()->storeWholeRunRecords($user);
+        $unseen = cardedFiveKm($user, '2026-02-01 07:00:00', 310, false);
+    });
+
+    expect(cardClaims($user))->toBe([$first->id => true, $later->id => false, nonNull($unseen)->id => true])
+        ->and($later->postRunStoryLine()->value('mood'))->not->toBe(Mood::Blazing)
+        ->and(nonNull($unseen)->postRunStoryLine()->value('mood'))->toBe(Mood::Blazing)
+        ->and($lockHeldOnCardWrite)->toBe([true, true]);
+});
+
+it('leaves a card PR claim alone while an earlier run still awaits hydration', function (): void {
+    $user = User::factory()->create();
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, false);
+    $pending = Activity::factory()->for($user)->stub()->create();
+    ActivityDetail::factory()->for($pending)->create(['start_date_local' => '2026-02-01 07:00:00']);
+    $later = cardedFiveKm($user, '2026-03-01 07:00:00', 400, true);
+
+    personalRecords()->storeWholeRunRecords($user);
+
+    expect(cardClaims($user))->toBe([$first->id => true, $later->id => true]);
+});
+
+it('re-judges card PR claims when a corrected run\'s records are rebuilt', function (): void {
+    $user = User::factory()->create();
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, true);
+    $corrected = cardedFiveKm($user, '2026-02-01 07:00:00', 300, true);
+    $later = cardedFiveKm($user, '2026-03-01 07:00:00', 320, false);
+    nonNull($corrected->detail)->update(['stream_summary' => ['per_km' => evenPerKm(5, 340)]]);
+
+    personalRecords()->rebuildForUser($user);
+
+    expect(cardClaims($user))->toBe([$first->id => true, $corrected->id => false, $later->id => true]);
 });
 
 /**
