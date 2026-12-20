@@ -130,8 +130,9 @@ function buildChart(
  *
  * A tap, drag (touch) or hover (mouse) picks the nearest marker or dot and
  * shows its tooltip, whose "open run" link is the way into the run; arrow
- * keys move between them in date order. `touch-pan-y` keeps vertical page
- * scroll working on mobile.
+ * keys move between them in date order. The link ignores the click of a
+ * press that began on the chart, since the tooltip can open under the
+ * finger. `touch-pan-y` keeps vertical page scroll working on mobile.
  */
 export default function RecordStaircase({
     steps,
@@ -149,6 +150,7 @@ export default function RecordStaircase({
     const chartRef = useRef<HTMLDivElement>(null);
     const tipRef = useRef<HTMLDivElement>(null);
     const draggingRef = useRef(false);
+    const pressedTipRef = useRef(false);
     const [pickedIndex, setPickedIndex] = useState<number | null>(null);
 
     const chart = useMemo(
@@ -215,9 +217,10 @@ export default function RecordStaircase({
     }
 
     function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+        pressedTipRef.current = onTip(event);
         // Pointer capture retargets the click that follows, which would
         // swallow a tap on the tooltip's run link.
-        if (onTip(event)) {
+        if (pressedTipRef.current) {
             return;
         }
         event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -365,6 +368,14 @@ export default function RecordStaircase({
                         {selected.activityId !== null && (
                             <Link
                                 href={`/activities/${selected.activityId}`}
+                                onClick={(event) => {
+                                    if (
+                                        event.detail > 0 &&
+                                        !pressedTipRef.current
+                                    ) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 className="focus-ring-on-sky hit-area ml-1 underline active:opacity-70"
                             >
                                 open run →

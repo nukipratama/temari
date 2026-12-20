@@ -88,6 +88,38 @@ describe('RecordStaircase', () => {
         ).toHaveAttribute('href', '/activities/21');
     });
 
+    it('ignores the click of a tap that opened the tooltip under the finger', () => {
+        mockChartRect();
+        renderChart();
+
+        fireEvent.pointerDown(screen.getByRole('slider'), {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+        const link = screen.getByRole('link', { name: 'open run →' });
+
+        expect(fireEvent.click(link, { detail: 1 })).toBe(false);
+    });
+
+    it('opens the run from a press that starts on the link, or from the keyboard', () => {
+        mockChartRect();
+        renderChart();
+        fireEvent.pointerDown(screen.getByRole('slider'), {
+            clientX: 131,
+            clientY: 47,
+            pointerId: 1,
+            pointerType: 'touch',
+        });
+        const link = screen.getByRole('link', { name: 'open run →' });
+
+        expect(fireEvent.click(link, { detail: 0 })).toBe(true);
+
+        fireEvent.pointerDown(link, { pointerId: 2, pointerType: 'touch' });
+        expect(fireEvent.click(link, { detail: 1 })).toBe(true);
+    });
+
     it('picks the nearest marker on the screen, not the nearest date', () => {
         mockChartRect();
         renderChart({
