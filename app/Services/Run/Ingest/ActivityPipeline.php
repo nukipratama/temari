@@ -39,6 +39,7 @@ use App\Services\Weather\OpenMeteoClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -49,6 +50,8 @@ use Throwable;
 // block the others.
 class ActivityPipeline
 {
+    private const int WHOLE_RUN_RECORDS_LOCK_SECONDS = 30;
+
     public function __construct(
         private readonly StravaClient $client,
         private readonly StreamAnalysis $streamAnalysis,
@@ -149,11 +152,8 @@ class ActivityPipeline
             if ($activity->personalRecords()->exists()) {
                 $this->personalRecords->rebuildForUser($activity->user);
                 $newPrCategories = [];
-            } elseif ($deferPrDetection) {
-                $this->personalRecords->storeWholeRunRecords($activity->user);
-                $newPrCategories = [];
             } else {
-                $newPrCategories = $this->personalRecords->detectAndStore($activity, $detailModel);
+                $newPrCategories = $deferPrDetection ? [] : $this->personalRecords->detectAndStore($activity, $detailModel);
             }
 
             // Story layer must run after PR detection — Temari mood reads PR rows.
@@ -162,9 +162,18 @@ class ActivityPipeline
             ($this->milestoneDetector)($activity, $detailModel, $newPrCategories);
         });
 
+        // Re-walked after commit, one ingest per athlete at a time: a run another ingest commits is invisible inside this one's transaction.
+        Cache::lock(self::wholeRunRecordsLockKey($activity->user_id), self::WHOLE_RUN_RECORDS_LOCK_SECONDS)
+            ->block(self::WHOLE_RUN_RECORDS_LOCK_SECONDS, fn () => $this->personalRecords->storeWholeRunRecords($activity->user));
+
         ($this->settleEarlyNarration)($activity->user, $detailModel->start_date_local);
         $this->dispatchIngestedEvent($activity);
         $this->scheduleLocationResolution($detailModel);
+    }
+
+    public static function wholeRunRecordsLockKey(int $userId): string
+    {
+        return "whole-run-records:{$userId}";
     }
 
     /**

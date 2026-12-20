@@ -37,6 +37,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -116,6 +118,7 @@ it('keeps the cheap record detection path for a resynced run owning no record', 
     $records = $this->mock(PersonalRecords::class);
     $records->shouldReceive('detectAndStore')->once()->withArgs(fn (Activity $run, ActivityDetail $detail): bool => $run->is($activity))->andReturn(['5km']);
     $records->shouldNotReceive('rebuildForUser');
+    $records->shouldReceive('storeWholeRunRecords')->once();
     $this->mock(SettleEarlyNarrationAction::class)->shouldReceive('__invoke')->once();
     $this->mock(DetectActivityMilestonesAction::class)
         ->shouldReceive('__invoke')->once()->withArgs(fn (Activity $run, ActivityDetail $detail, array $categories): bool => $run->is($activity) && $categories === ['5km']);
@@ -1559,4 +1562,26 @@ it('maps every detail payload field onto the detail row', function (): void {
         ->and($detail->summary_polyline)->toBe('abc123')
         ->and($detail->start_lat)->toBe(-6.2)
         ->and($detail->start_lng)->toBe(106.8);
+});
+
+it('stores whole-run record times again once the ingest commits, holding the athlete\'s lock, so a run a concurrent ingest committed is counted', function (): void {
+    $activity = makeActivityWithConnection();
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response([
+            'name' => 'Run', 'start_date_local' => '2026-05-10 06:30:00',
+            'distance' => 5000, 'moving_time' => 1800, 'elapsed_time' => 1800, 'splits_metric' => [], 'map' => null,
+        ]),
+        'strava.com/api/v3/activities/999/streams*' => Http::response([]),
+    ]);
+    $outsideIngest = DB::transactionLevel();
+    $calls = [];
+    $records = Mockery::mock(app(PersonalRecords::class));
+    $records->shouldReceive('storeWholeRunRecords')->andReturnUsing(static function () use (&$calls, $activity): void {
+        $calls[] = ['level' => DB::transactionLevel(), 'locked' => ! Cache::lock(ActivityPipeline::wholeRunRecordsLockKey($activity->user_id), 1)->get()];
+    });
+    $this->instance(PersonalRecords::class, $records);
+
+    activityPipeline()->ingest($activity);
+
+    expect($calls)->toBe([['level' => $outsideIngest, 'locked' => true]]);
 });
