@@ -153,10 +153,26 @@ finish() {
   exit 1
 }
 
+dependencies_current() {
+  npm ls --depth=0 >/dev/null 2>&1 \
+    || { echo "node_modules is out of date with package-lock.json; run ./vendor/bin/sail npm ci"; return 1; }
+  composer install --dry-run --no-interaction --no-scripts 2>&1 | grep -q 'Nothing to install' \
+    || { echo "vendor/ is out of date with composer.lock; run ./vendor/bin/sail composer install"; return 1; }
+}
+
+# The page-props snapshot is checked by two tests no basename pairs with a
+# controller, so a props change selects them explicitly.
+props_changed() {
+  changed_paths "$1" | grep -qE '^(app/Http/Controllers|app/Http/Resources|database/seeders/Demo|resources/js/types|tests/fixtures/inertia-props)/'
+}
+
 # A change to a widely imported module selects most of the suite, which is CI's
 # job; the gate runs Vitest only for a narrow selection.
 vitest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
+  if props_changed "$base"; then
+    npx vitest run resources/js/types/inertia.test.ts --maxWorkers=1 || return 1
+  fi
   files=$(npx vitest list "--changed=$base" --filesOnly 2>&1) || { echo "$files"; return 1; }
   count=$(printf '%s\n' "$files" | grep -c '\.test\.tsx\?$' || true)
   if [ "$count" -eq 0 ]; then
@@ -194,6 +210,9 @@ rector_changed() {
 pest_changed() {
   base=$(sh scripts/vitest-changed-base.sh) || return 1
   tests=$(changed_paths "$base" | sh scripts/changed-tests.sh)
+  if props_changed "$base"; then
+    tests=$(printf '%s\ntests/Unit/Console/Commands/DemoSeedCommandTest.php\n' "$tests" | sed '/^$/d' | sort -u)
+  fi
   if [ -z "$tests" ]; then
     echo "    no changed classes or tests; CI runs the full suite"
     return 0
@@ -214,6 +233,7 @@ build_and_check_chunks() {
 acquire_gate_permits
 
 step "config:clear" php artisan config:clear --ansi
+step "dependencies" dependencies_current
 report
 [ -z "$GATE_FAILED" ] || finish
 
