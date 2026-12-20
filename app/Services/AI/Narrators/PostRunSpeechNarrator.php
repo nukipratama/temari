@@ -187,7 +187,8 @@ class PostRunSpeechNarrator
         not using to tell the reading shouldn't be mentioned at all. The
         claims carry their own figures in value and delta, and those don't
         count against it. The caption has its own ceiling of 6 numbers,
-        counted apart from the title and body.
+        counted apart from the title and body, and an interval session's rep
+        count and rep distance don't count toward it.
 
         WHERE THE LENGTH COMES FROM. 150-220 words is room for material, not
         for more adjectives. Take it from the data:
@@ -233,10 +234,10 @@ class PostRunSpeechNarrator
         lists a record this run set, the first sentence leads with it. Lead
         with what went well: a fade or a slow rep comes after it, stated as a
         fact ("the last two reps slowed to 4:52"), never as a verdict ("the
-        pace fell apart", "it got away"). At most 6 numbers: the shape and the
-        rep pace always get theirs, and the rest go to whichever of the
-        distance, time or average pace tells this run's story, never all of
-        them by habit. A stats line ("9.0 km in 56:15 (6:15/km).") is a watch
+        pace fell apart", "it got away"). At most 6 numbers besides an interval
+        session's rep count and rep distance, which are free: the rep pace
+        always gets one, and the rest go to whichever of the distance, time or
+        average pace tells this run's story, never all of them by habit. A stats line ("9.0 km in 56:15 (6:15/km).") is a watch
         screen, not a caption: every number sits in a sentence that says what
         it meant. No metric jargon (VO2max, TSS, TRIMP, decoupling, load
         scores, zone names like "zone 4" or Z2): say what it meant instead
@@ -545,7 +546,7 @@ class PostRunSpeechNarrator
     /** @param  array<string, mixed>  $laps  get_laps' result */
     private static function captionComplaint(string $caption, array $laps): ?string
     {
-        $reasons = [...self::styleReasons($caption), ...self::repReasons($caption, $laps)];
+        $reasons = [...self::styleReasons($caption, $laps), ...self::repReasons($caption, $laps)];
 
         if ($reasons === []) {
             return null;
@@ -554,11 +555,14 @@ class PostRunSpeechNarrator
         return 'Rewrite the caption: '.implode('; also ', $reasons).'. Write it in your voice as temari, with no pronoun for the athlete, '
             .'as one paragraph of '.self::CAPTION_MIN_SENTENCES.' to '.self::CAPTION_MAX_SENTENCES.' full sentences, each with its own verb, '
             .'and at most '.self::CAPTION_MAX_WORDS.' words, opening on the session\'s shape and what went well, with at most '
-            .self::CAPTION_MAX_NUMBERS.' numbers, no metric names and no heart rate, in sentence case, and change nothing else.';
+            .self::CAPTION_MAX_NUMBERS.' numbers besides an interval session\'s rep count and rep distance, no metric names and no heart rate, in sentence case, and change nothing else.';
     }
 
-    /** @return list<string> */
-    private static function styleReasons(string $caption): array
+    /**
+     * @param  array<string, mixed>  $laps  get_laps' result
+     * @return list<string>
+     */
+    private static function styleReasons(string $caption, array $laps): array
     {
         $reasons = [];
 
@@ -581,7 +585,8 @@ class PostRunSpeechNarrator
             $reasons[] = "it refers to the athlete as \"{$pronoun[0]}\"";
         }
 
-        $numbers = preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption);
+        preg_match_all('/\d+(?:[.:,]\d+)*/u', $caption, $found);
+        $numbers = count(self::withoutShape($found[0], $laps));
         if ($numbers > self::CAPTION_MAX_NUMBERS) {
             $reasons[] = "it carries {$numbers} numbers";
         }
@@ -620,13 +625,66 @@ class PostRunSpeechNarrator
     }
 
     /**
+     * The caption's numbers less the session's shape, which the cap leaves free:
+     * an interval session's rep count and rep distance, each once.
+     *
+     * @param  list<string>  $numbers
+     * @param  array<string, mixed>  $laps  get_laps' result
+     * @return list<string>
+     */
+    private static function withoutShape(array $numbers, array $laps): array
+    {
+        $reps = $laps['rep_count'] ?? null;
+        if (! is_int($reps)) {
+            return $numbers;
+        }
+
+        foreach ([[(string) $reps], self::repDistanceForms(is_array($laps['laps'] ?? null) ? $laps['laps'] : [])] as $forms) {
+            $at = array_find_key($numbers, fn (string $number): bool => in_array($number, $forms, true));
+            if ($at !== null) {
+                unset($numbers[$at]);
+            }
+        }
+
+        return array_values($numbers);
+    }
+
+    /**
+     * The typical rep's distance as a caption would write it: metres, and
+     * kilometres too from 1 km up.
+     *
      * @param  array<mixed>  $rows  get_laps' lap rows
      * @return list<string>
      */
-    private static function repPaces(array $rows): array
+    private static function repDistanceForms(array $rows): array
+    {
+        $distances = [];
+        foreach (self::repGroups($rows) as $rep) {
+            $distances[] = array_sum(array_map(
+                fn (int $position): float => is_array($rows[$position] ?? null) && is_numeric($rows[$position]['distance_m'] ?? null) ? (float) $rows[$position]['distance_m'] : 0.0,
+                $rep,
+            ));
+        }
+
+        if ($distances === []) {
+            return [];
+        }
+
+        sort($distances);
+        $metres = (int) (round($distances[intdiv(count($distances), 2)] / 50) * 50);
+
+        return $metres >= 1000
+            ? [(string) $metres, rtrim(rtrim(number_format($metres / 1000, 1, '.', ''), '0'), '.')]
+            : [(string) $metres];
+    }
+
+    /**
+     * @param  array<mixed>  $rows  get_laps' lap rows
+     * @return list<list<int>>
+     */
+    private static function repGroups(array $rows): array
     {
         $seconds = [];
-        $labels = [];
         foreach ($rows as $position => $row) {
             if (! is_array($row)) {
                 continue;
@@ -639,14 +697,26 @@ class PostRunSpeechNarrator
             if ($pace !== null) {
                 $seconds[(int) $position] = $pace;
             }
+        }
 
-            if (is_string($row['pace'] ?? null)) {
+        return IntervalDetector::reps($seconds);
+    }
+
+    /**
+     * @param  array<mixed>  $rows  get_laps' lap rows
+     * @return list<string>
+     */
+    private static function repPaces(array $rows): array
+    {
+        $labels = [];
+        foreach ($rows as $position => $row) {
+            if (is_array($row) && is_string($row['pace'] ?? null)) {
                 $labels[(int) $position] = $row['pace'];
             }
         }
 
         $paces = [];
-        foreach (IntervalDetector::reps($seconds) as $rep) {
+        foreach (self::repGroups($rows) as $rep) {
             foreach ($rep as $position) {
                 if (isset($labels[$position])) {
                     $paces[] = $labels[$position];

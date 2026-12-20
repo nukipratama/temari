@@ -227,7 +227,7 @@ figures are left to the anchor check. The same re-ask covers a caption over 80
 words or outside 3-4 sentences, one with a sentence that has no verb outside a
 `where` or `which` clause ("Hot air and a little late pop at the end."), one
 that names the athlete with a pronoun ("I", "my", "me", "you", "your", "they",
-"their"), one with more than 6 numbers, one that uses a metric name (TRIMP,
+"their"), one with more than 6 numbers besides an interval session's rep count and rep distance, one that uses a metric name (TRIMP,
 decoupling, VDOT, ACWR, CTL, TSS, VO2max, a zone like Z2 or "zone 4"), or one
 that mentions the heart rate ("heart", "HR", "bpm"). On a run where `get_laps`
 counts reps, it also covers a caption that never names the rep count, or one

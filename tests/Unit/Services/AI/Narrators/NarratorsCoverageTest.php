@@ -259,9 +259,10 @@ it('PostRunSpeechNarrator prompt asks for a caption paragraph in temari\'s voice
         ->toContain('Lead with what went well')
         ->toContain('stated as a fact')
         ->toContain('never as a verdict')
-        ->toContain('At most 6 numbers: the shape and the rep pace always get theirs')
+        ->toContain('At most 6 numbers besides an interval session\'s rep count and rep distance, which are free: the rep pace always gets one')
         ->toContain('no badge, rarity or special-move names')
         ->toContain('The caption has its own ceiling of 6 numbers')
+        ->toContain('an interval session\'s rep count and rep distance don\'t count toward it')
         ->toContain('the first sentence leads with it')
         ->toContain('is a watch screen, not a caption')
         ->toContain('No metric jargon (VO2max, TSS, TRIMP, decoupling')
@@ -1657,6 +1658,52 @@ it('PostRunSpeechNarrator hands a run with no reps no reps key and the same cont
 
     expect($context)->not->toHaveKey('reps')
         ->and(array_keys($context))->toBe(['mood', ...NarratorContinuity::CONTEXT_KEYS]);
+});
+
+it('PostRunSpeechNarrator keeps a rep-session caption whose six numbers come on top of the rep count and rep distance', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $caption = 'The 7 × 400 m reps ran between 4:55 and 5:23 a km, the first in 2:02 and the last in 2:09. '
+        .'The first five held within ten seconds of each other, and the last two slowed to 5:20. '
+        .'With the warm-up and the walks the run came to 5 km.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d, 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator leaves a kilometre rep distance free when the caption writes it in km', function (): void {
+    ['activity' => $a, 'detail' => $d] = postRunFixture();
+    $shape = [
+        [1500, 630, '7:00'], [1000, 270, '4:30'], [200, 120, '10:00'], [1000, 268, '4:28'], [200, 120, '10:00'],
+        [1000, 272, '4:32'], [200, 120, '10:00'], [1000, 275, '4:35'], [500, 240, '8:00'],
+    ];
+    $d->update(['stream_summary' => ['laps' => array_map(
+        fn (array $lap, int $index): array => ['lap' => $index + 1, 'distance_m' => $lap[0], 'elapsed_sec' => $lap[1], 'pace' => $lap[2]],
+        $shape,
+        array_keys($shape),
+    )]]);
+    $caption = 'The 4 × 1 km reps ran between 4:28 and 4:35 a km, the first in 4:30 and the last in 4:35. '
+        .'The middle two held at 4:28 and 4:32, with a walk after each. '
+        .'The pace never drifted far from the first rep.';
+    [$caller, $client] = capturingCaller(speechAnswer(caption: $caption));
+
+    expect(nonNull(NarrationContent::fromStored(postRunNarrator($caller)->generate($a, $d->refresh(), 'easy')))->caption)->toBe($caption);
+    $client->assertSent(Responses::class, 1);
+});
+
+it('PostRunSpeechNarrator re-asks a rep-session caption with seven numbers besides the rep count and rep distance', function (): void {
+    ['activity' => $a, 'detail' => $d] = repRunFixture();
+    $client = new ClientFake([
+        fakeLlmResponse(speechAnswer(caption: 'The 7 × 400 m reps ran between 4:55 and 5:23 a km, the first in 2:02 and the last in 2:09. '
+            .'The first five held near 5:05, and the last two slowed to 5:20. '
+            .'With the warm-up and the walks the run came to 5 km.')),
+        fakeLlmResponse(speechAnswer(caption: 'Seven 400s ran between 4:55 and 5:23 a km.'.POST_RUN_CAPTION_TAIL)),
+    ]);
+
+    postRunNarrator(fakeStructuredCaller($client))->generate($a, $d, 'easy');
+
+    $client->assertSent(Responses::class, 2);
+    $client->assertSent(Responses::class, fn (string $method, array $params): bool => str_contains((string) end($params['input'])['content'], 'Rewrite the caption: it carries 7 numbers'));
 });
 
 it('PostRunSpeechNarrator re-asks a rep-session caption that misses the rep count or the rep pace', function (string $caption, string $complaint): void {
