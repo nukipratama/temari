@@ -105,7 +105,7 @@ class MorningBriefingNotification extends Notification implements ShouldQueue
     private function text(User $notifiable): string
     {
         $briefing = trim(CitationValidator::plainWords((string) $this->briefing->narration()?->plainText()));
-        $weather = app(TodayRunForecast::class)->lineFor($notifiable);
+        $weather = rescue(fn (): ?array => app(TodayRunForecast::class)->lineFor($notifiable));
 
         return $weather === null ? $briefing : "{$weather['line']}\n\n{$briefing}";
     }

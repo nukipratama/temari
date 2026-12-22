@@ -322,3 +322,12 @@ it('keeps the weather line when a long briefing is cut for the push', function (
     expect($payload['body'])->toStartWith("rain likely at 6 am, dry by 8 am\n\neasy 5k today.")
         ->and(mb_strlen($payload['body']))->toBeLessThanOrEqual(PushBody::MAX_CHARS);
 });
+
+it('still sends the briefing on both channels when the weather line cannot be read', function (): void {
+    $user = subscribedUser();
+    $notification = new MorningBriefingNotification(briefingFor($user));
+    $this->mock(TodayRunForecast::class)->shouldReceive('lineFor')->twice()->andThrow(new RuntimeException('cache is down'));
+
+    expect($notification->toTelegram($user)->text)->toContain("Your briefing for today\n\neasy 5k, nothing clever.")
+        ->and($notification->toWebPush($user, $notification)->toArray()['body'])->toBe('easy 5k, nothing clever.');
+});
