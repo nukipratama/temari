@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Settles the race days that past postponements left behind. A race older than its own history has
- * no earlier entry naming the day it left, so there it is any race day no race of the athlete holds.
+ * no earlier entry naming the day it left, so there it is any race day no race of the athlete was still set for.
  * A race postponed on its own day had that day rebuilt as another session, which counts as left too.
  */
 return new class () extends Migration {
@@ -66,7 +66,10 @@ return new class () extends Migration {
             ->when(
                 $leftDate instanceof Carbon,
                 static fn (Builder $query): Builder => $query->where('date', $leftDate?->toDateString()),
-                static fn (Builder $query): Builder => $query->whereNotIn('date', RaceGoal::query()->select('race_date')->where('user_id', $postponement->user_id)),
+                static fn (Builder $query): Builder => $query->whereNotIn('date', RaceGoal::query()
+                    ->select('race_date')
+                    ->where('user_id', $postponement->user_id)
+                    ->where(static fn (Builder $held): Builder => $held->whereNull('completed_at')->orWhereColumn('completed_at', '>=', 'race_date'))),
             )
             ->get();
     }

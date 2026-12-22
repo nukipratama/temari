@@ -131,3 +131,15 @@ it('leaves a session the athlete placed, or one no race was shown for, on the da
 
     expect($row->refresh()->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Tempo, 'race_moved_ran_km' => null]);
 })->with(['placed by the athlete' => true, 'no race shown' => false]);
+
+it('finds the day left by a race older than its own history when an earlier version of it was retired before that day', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-11-29', 'completed_at' => '2026-09-20 10:00:00']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-11-29 18:00:00');
+    $left = gradedRaceDay($user, '2026-11-29');
+
+    runSettleRaceDaysMigration();
+
+    expect($left->refresh()->session_type)->toBe(SessionType::Rest);
+});
