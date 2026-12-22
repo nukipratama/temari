@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+/**
+ * @phpstan-type ForecastHour array{rain_pct: float|null, rain_mm: float|null, feels_c: float|null, usual_feels_c: float|null}
+ */
 class OpenMeteoClient
 {
     private const string FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -24,6 +27,10 @@ class OpenMeteoClient
     private const int FORECAST_PAST_DAYS = 7;
 
     private const float RAIN_THRESHOLD_MM = 0.1;
+
+    private const int USUAL_DAYS = 14;
+
+    private const int USUAL_MIN_DAYS = 7;
 
     private const int SAMPLE_STEP_SECONDS = 900;
 
@@ -61,6 +68,64 @@ class OpenMeteoClient
         int $elapsedSeconds,
     ): ?WeatherSnapshot {
         return $this->fetch($latitude, $longitude, $startedAt, $elapsedSeconds, useArchive: true, useCache: false);
+    }
+
+    /**
+     * The hours of one day still ahead, for a start area rather than a start
+     * point: the forecast grid is kilometres wide, so nothing finer is sent.
+     *
+     * @return array<int, ForecastHour>|null keyed by local hour
+     */
+    public function fetchDayAhead(float $latitude, float $longitude, CarbonImmutable $day): ?array
+    {
+        $payload = $this->payload(self::FORECAST_URL, [
+            'latitude' => number_format($latitude, 2, '.', ''),
+            'longitude' => number_format($longitude, 2, '.', ''),
+            'hourly' => 'precipitation_probability,precipitation,apparent_temperature',
+            'timezone' => 'auto',
+            'past_days' => self::USUAL_DAYS,
+            'forecast_days' => 2,
+        ], $day);
+
+        $hourly = $payload['hourly'] ?? null;
+        if (! is_array($hourly) || ! is_array($hourly['time'] ?? null)) {
+            return null;
+        }
+
+        $hourIndex = array_flip(array_filter($hourly['time'], is_string(...)));
+        if (! isset($hourIndex[$day->format('Y-m-d\T00:00')])) {
+            return null;
+        }
+
+        $feelsLike = $hourly['apparent_temperature'] ?? null;
+        $hours = [];
+        foreach (range(0, 23) as $hour) {
+            $at = $day->setTime($hour, 0);
+            $rainAt = $at->addHour();
+            $hours[$hour] = [
+                'rain_pct' => $this->hourValue($hourly['precipitation_probability'] ?? null, $hourIndex, $rainAt),
+                'rain_mm' => $this->hourValue($hourly['precipitation'] ?? null, $hourIndex, $rainAt),
+                'feels_c' => $this->hourValue($feelsLike, $hourIndex, $at),
+                'usual_feels_c' => $this->usualAt($feelsLike, $hourIndex, $at),
+            ];
+        }
+
+        return $hours;
+    }
+
+    /**
+     * The mean of the same hour over the days before.
+     *
+     * @param  array<string, int>  $hourIndex
+     */
+    private function usualAt(mixed $series, array $hourIndex, CarbonImmutable $at): ?float
+    {
+        $values = array_filter(
+            array_map(fn (int $daysAgo): ?float => $this->hourValue($series, $hourIndex, $at->subDays($daysAgo)), range(1, self::USUAL_DAYS)),
+            static fn (?float $value): bool => $value !== null,
+        );
+
+        return count($values) < self::USUAL_MIN_DAYS ? null : array_sum($values) / count($values);
     }
 
     private function fetch(
@@ -143,16 +208,28 @@ class OpenMeteoClient
         int $elapsedSeconds,
         bool $useArchive,
     ): ?WeatherSnapshot {
+        $payload = $this->payload(
+            $useArchive ? self::ARCHIVE_URL : self::FORECAST_URL,
+            $this->params($latitude, $longitude, $startedAt, $elapsedSeconds, $useArchive),
+            $startedAt,
+        );
+
+        return $this->parse($payload, $startedAt, $elapsedSeconds, $useArchive);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>|null
+     */
+    private function payload(string $url, array $params, CarbonImmutable $at): ?array
+    {
         try {
-            $response = $this->request()->get(
-                $useArchive ? self::ARCHIVE_URL : self::FORECAST_URL,
-                $this->params($latitude, $longitude, $startedAt, $elapsedSeconds, $useArchive),
-            );
+            $response = $this->request()->get($url, $params);
         } catch (ConnectionException $e) {
             throw new OpenMeteoUnavailableException((string) preg_replace('/\?\S*/', '', $e->getMessage()));
         } catch (Throwable $e) {
             Log::warning('open-meteo request failed', [
-                'started_at' => $startedAt->toIso8601String(),
+                'started_at' => $at->toIso8601String(),
                 'error' => preg_replace('/\?\S*/', '', $e->getMessage()),
             ]);
 
@@ -166,7 +243,7 @@ class OpenMeteoClient
         if ($response->failed()) {
             Log::warning('open-meteo request failed', [
                 'status' => $response->status(),
-                'hour' => $startedAt->format('Y-m-d\TH:00'),
+                'hour' => $at->format('Y-m-d\TH:00'),
             ]);
 
             return null;
@@ -175,7 +252,7 @@ class OpenMeteoClient
         /** @var array<string, mixed>|null $payload */
         $payload = $response->json();
 
-        return $this->parse($payload, $startedAt, $elapsedSeconds, $useArchive);
+        return $payload;
     }
 
     /**

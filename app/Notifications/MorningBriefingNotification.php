@@ -15,6 +15,7 @@ use App\Notifications\Messages\TelegramMessage;
 use App\Console\Commands\Notifications\MorningBriefingPushCommand;
 use App\Services\AI\Anchor\CitationValidator;
 use App\Services\Notifications\ChannelRouter;
+use App\Services\Weather\TodayRunForecast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -78,7 +79,7 @@ class MorningBriefingNotification extends Notification implements ShouldQueue
     public function toTelegram(User $notifiable): TelegramMessage
     {
         return new TelegramMessage(
-            text: self::TITLE."\n\n".trim(CitationValidator::plainWords((string) $this->briefing->narration()?->plainText()))."\n\nOpen Temari: ".route('dashboard'),
+            text: self::TITLE."\n\n".$this->text($notifiable)."\n\nOpen Temari: ".route('dashboard'),
             deliveryKey: $this->deliveryKey(),
         );
     }
@@ -97,7 +98,16 @@ class MorningBriefingNotification extends Notification implements ShouldQueue
                 'topic' => 'briefing',
             ]);
 
-        return PushBody::attach($message, CitationValidator::plainWords((string) $this->briefing->narration()?->plainText()));
+        return PushBody::attach($message, $this->text($notifiable));
+    }
+
+    /** The weather line leads, so a push cut to its first sentences still carries it. */
+    private function text(User $notifiable): string
+    {
+        $briefing = trim(CitationValidator::plainWords((string) $this->briefing->narration()?->plainText()));
+        $weather = app(TodayRunForecast::class)->lineFor($notifiable);
+
+        return $weather === null ? $briefing : "{$weather['line']}\n\n{$briefing}";
     }
 
     /** The idempotency key: the briefing row, which is already per athlete per day. */

@@ -288,6 +288,12 @@ export interface RestDayEasePace {
     direction: 'quicker' | 'slower';
 }
 
+/** Home's rain or heat line before a run, see `App\Services\Weather\PreRunWeatherLine`. */
+export interface WeatherLine {
+    kind: 'rain' | 'heat';
+    line: string;
+}
+
 export interface BriefingResult {
     mascotVoice: AnalysisPayload;
     /** No briefing has ever been narrated for this athlete — a pending one says so on the Today card. */

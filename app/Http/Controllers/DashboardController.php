@@ -22,6 +22,7 @@ use App\Services\Run\Story\BriefingResult;
 use App\Services\Run\Story\PastYouTrendBuilder;
 use App\Services\Run\Story\Temari;
 use App\Services\Run\Story\Vibe;
+use App\Services\Weather\TodayRunForecast;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -39,6 +40,7 @@ class DashboardController extends Controller
         ResolveTrailingWeeksAction $trailingWeeks,
         RestDayEasePace $restDayEasePace,
         WeekSizeExplainer $weekSize,
+        TodayRunForecast $runForecast,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -69,6 +71,7 @@ class DashboardController extends Controller
 
                 return $change === null ? null : ['line' => $change['line'], 'facts' => $change['facts']];
             },
+            'weatherLine' => fn (): ?array => $runForecast->lineFor($user),
             'intervalsIcu' => function () use ($user, $today): ?string {
                 $connection = $user->intervalsIcuConnection;
 

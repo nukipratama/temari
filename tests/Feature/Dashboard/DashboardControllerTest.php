@@ -19,7 +19,9 @@ use App\Services\Run\Metrics\PersonalRecords;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -541,3 +543,19 @@ it("ships where today's intervals.icu workout stands", function (Closure $connec
     'only synced yesterday' => [fn (User $user) => IntervalsIcuConnection::factory()->for($user)->create(['synced_on' => '2026-10-13', 'sync_status' => IntervalsIcuSyncStatus::Sent]), null],
     'broken key' => [fn (User $user) => IntervalsIcuConnection::factory()->for($user)->broken()->create(), 'broken'],
 ]);
+
+it('ships the cached weather line without calling Open-Meteo, and null when there is none', function (): void {
+    Http::fake();
+    Carbon::setTestNow('2026-06-03 05:00:00');
+    $user = User::factory()->create();
+    PlannedSession::factory()->for($user)->create(['date' => '2026-06-03', 'session_type' => SessionType::Easy, 'skipped' => false]);
+
+    $this->actingAs($user)->get('/')->assertInertia(fn (Assert $page) => $page->where('weatherLine', null));
+
+    $wet = ['rain_pct' => 90.0, 'rain_mm' => 3.0, 'feels_c' => 31.0, 'usual_feels_c' => 31.0];
+    Cache::put("run-forecast:v1:{$user->id}:2026-06-03", array_fill(0, 24, $wet), 3600);
+
+    $this->actingAs($user)->get('/')->assertInertia(fn (Assert $page) => $page->where('weatherLine', ['kind' => 'rain', 'line' => 'rain likely at 6 am']));
+    Http::assertNothingSent();
+    Carbon::setTestNow();
+});

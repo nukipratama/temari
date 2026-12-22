@@ -3,11 +3,14 @@ title: Weather Integration
 description: How a run's start-time weather (temp / humidity / rain / wind) is fetched from Open-Meteo, cached, stored on the activity detail, and surfaced across run detail, dashboard, and AI narration
 tags: [architecture, weather]
 status: living
-reviewed: 2026-11-02
+reviewed: 2026-12-22
 code_refs:
   - app/Services/Weather/OpenMeteoClient.php
   - app/Services/Weather/WeatherSnapshot.php
   - app/Services/Weather/HeatIndex.php
+  - app/Services/Weather/PreRunWeatherLine.php
+  - app/Services/Weather/TodayRunForecast.php
+  - app/Console/Commands/Weather/RefreshRunForecastsCommand.php
   - app/Exceptions/Weather/OpenMeteoUnavailableException.php
   - app/Services/Run/Ingest/ActivityPipeline.php
   - app/Console/Commands/Weather/BackfillActivityWeatherCommand.php
@@ -21,7 +24,7 @@ code_refs:
 
 # Weather Integration
 
-Every run gets one weather reading taken at its start point and spread over its start-to-finish window: mean and peak temperature, humidity, dew point, apparent ("feels-like") temperature, wind speed/gust/direction, and a rain-detected boolean. The reading is fetched once during [[run-ingest-pipeline|ingest]], frozen onto the activity detail row, and read back everywhere after that — there is no live weather call at render time.
+Every run gets one weather reading taken at its start point and spread over its start-to-finish window: mean and peak temperature, humidity, dew point, apparent ("feels-like") temperature, wind speed/gust/direction, and a rain-detected boolean. The reading is fetched once during [[run-ingest-pipeline|ingest]], frozen onto the activity detail row, and read back everywhere after that — there is no live weather call at render time. The one forward-looking read is the line before a run, below, and it is fetched ahead on a schedule too.
 
 ## The client
 
@@ -45,9 +48,29 @@ It's written during ingest by [ActivityPipeline::lookupWeather](app/Services/Run
 
 **Correct forecast.** Archived runs that land late in the forecast window may have stale data after the archive endpoint stabilises. [`weather:correct-forecast`](app/Console/Commands/Weather/CorrectForecastWeatherCommand.php) runs at 03:15 daily (see [routes/console.php](routes/console.php)) and re-fetches archive-endpoint weather for runs that were ingested within the forecast-window overlap, replacing initial forecast data with settled archive data.
 
+## The line before a run
+
+When rain or unusual heat should change today's run, Home's session and the morning briefing message carry the same one fixed line, such as "rain likely at 6 am, dry by 8 am". There is no message of its own, no LLM call and no narrator input.
+
+**Fetched ahead, read from cache.** `weather:refresh-forecasts` ([RefreshRunForecastsCommand](app/Console/Commands/Weather/RefreshRunForecastsCommand.php)) runs hourly at :50 and calls [`TodayRunForecast::refresh()`](app/Services/Weather/TodayRunForecast.php) for each athlete, demo excluded, whose run is still ahead. It caches the day's 24 hours as primitives until midnight. Home and [MorningBriefingNotification](app/Notifications/MorningBriefingNotification.php) only call [`lineFor()`](app/Services/Weather/TodayRunForecast.php), which never makes a request, so a slow or failed forecast means no line, or the last copy, and never a wait.
+
+**Where and when.** The place is the median start of the last five GPS runs, rounded to two decimals (about a kilometre) in [`fetchDayAhead()`](app/Services/Weather/OpenMeteoClient.php); the forecast grid is kilometres wide, so nothing finer is sent. The hour is the briefing slot (`MorningBriefingPushCommand::slotFor`, so a chosen time first and past starts second) plus its one-hour lead, rounded to the nearest hour.
+
+**Hidden** on a day with no session, a skipped, rest or race day (a race start cannot move and its hour is not known), once today's run is in, once the hours it names have passed, and without a forecast. The demo account gets a fixed example on any day it has a session, even after its daily run, which lands just after midnight.
+
+**Thresholds** live in [PreRunWeatherLine](app/Services/Weather/PreRunWeatherLine.php). Rain needs a high chance and a real amount in the hour of the run. Heat needs a feels-like that is high and also well above the mean of the same hour over the previous 14 days, because feels-like is high here at most running hours. Rain wins over heat, so there is only ever one line. A better hour is named only when it is dry, up to three hours later and no later than 21.
+
+Tested on 2026-12-22 against Open-Meteo's archived forecasts for a central Jakarta point, 2024-12-01 to 2026-12-20, the share of days with a line by usual hour:
+
+| usual hour | 5 | 6 | 7 | 17 | 18 | 19 |
+|---|---|---|---|---|---|---|
+| days with a line | 3.1% | 2.4% | 2.7% | 9.0% | 6.9% | 7.1% |
+
+No morning in that period was hot enough for the heat line. The archive joins the first hours of each forecast run, so a same-day forecast read hours ahead may fire slightly more or less often.
+
 ## What consumes it
 
-All consumers read the stored columns; none call Open-Meteo.
+All other consumers read the stored columns; none call Open-Meteo.
 
 - **[[run-detail]]** — [MapWeatherPanel](resources/js/components/run/MapWeatherPanel.tsx) renders the temp / humidity / wind / location block beside the route map, on both mobile and desktop, with [WeatherRail](resources/js/components/run/WeatherRail.tsx) drawing the mean, feels-like, dew point and (when it stands out) peak on one scale under it, and [VitalsCard](resources/js/components/run/VitalsCard.tsx) reads the server's `ran_hot` flag to explain a hot run's heart-rate drift. The dashboard's last-run weather chip went with the port to the prototype's mini card, which draws no chip (see [[dashboard]]).
 - **[[ai-pipeline|AI narration]]** — temp and rain flow into [ActivityNarrationContext](app/Services/AI/Context/ActivityNarrationContext.php) so Temari's run commentary can mention the conditions.

@@ -504,3 +504,79 @@ it('asks the archive for every local date the run spans', function (): void {
     Http::assertSent(fn ($req): bool => str_contains((string) $req->url(), 'start_date=2026-04-26')
         && str_contains((string) $req->url(), 'end_date=2026-04-27'));
 });
+
+/**
+ * Hourly series from 14 days before 2026-05-11 to the end of the day after it,
+ * dry and at 30 °C apart from the given hours.
+ *
+ * @param  array<string, array<string, float|null>>  $changes  keyed by hour, then by variable
+ * @return array{hourly: array<string, list<mixed>>}
+ */
+function dayAheadPayload(array $changes = []): array
+{
+    $hourly = ['time' => [], 'precipitation_probability' => [], 'precipitation' => [], 'apparent_temperature' => []];
+    $end = CarbonImmutable::parse('2026-05-12 23:00');
+    for ($at = CarbonImmutable::parse('2026-04-27 00:00'); $at->lte($end); $at = $at->addHour()) {
+        $key = $at->format('Y-m-d\TH:00');
+        $hour = [...['precipitation_probability' => 0.0, 'precipitation' => 0.0, 'apparent_temperature' => 30.0], ...($changes[$key] ?? [])];
+        $hourly['time'][] = $key;
+        foreach ($hour as $variable => $value) {
+            $hourly[$variable][] = $value;
+        }
+    }
+
+    return ['hourly' => $hourly];
+}
+
+it('reads the day ahead hour by hour, with rain on the hour it falls in', function (): void {
+    Http::fake(['api.open-meteo.com/*' => Http::response(dayAheadPayload([
+        '2026-05-11T07:00' => ['precipitation_probability' => 80.0, 'precipitation' => 2.4],
+        '2026-05-11T06:00' => ['apparent_temperature' => 37.0],
+        '2026-05-10T06:00' => ['apparent_temperature' => 44.0],
+        '2026-05-12T00:00' => ['precipitation' => 1.5],
+    ]))]);
+
+    $hours = nonNull(new OpenMeteoClient()->fetchDayAhead(-6.2, 106.8, CarbonImmutable::parse('2026-05-11')));
+
+    expect($hours)->toHaveCount(24)
+        ->and($hours[6])->toBe(['rain_pct' => 80.0, 'rain_mm' => 2.4, 'feels_c' => 37.0, 'usual_feels_c' => 31.0])
+        ->and($hours[7])->toBe(['rain_pct' => 0.0, 'rain_mm' => 0.0, 'feels_c' => 30.0, 'usual_feels_c' => 30.0])
+        ->and($hours[23]['rain_mm'])->toBe(1.5);
+});
+
+it('sends only a start area, about a kilometre wide', function (): void {
+    Http::fake(['api.open-meteo.com/*' => Http::response(dayAheadPayload())]);
+
+    new OpenMeteoClient()->fetchDayAhead(-6.123456, 106.987654, CarbonImmutable::parse('2026-05-11'));
+
+    Http::assertSent(fn ($request): bool => $request['latitude'] === '-6.12' && $request['longitude'] === '106.99');
+});
+
+it('gives no usual feels-like without a week of days behind it', function (): void {
+    $changes = [];
+    foreach (range(1, 8) as $daysAgo) {
+        $changes[CarbonImmutable::parse('2026-05-11 06:00')->subDays($daysAgo)->format('Y-m-d\TH:00')] = ['apparent_temperature' => null];
+    }
+    Http::fake(['api.open-meteo.com/*' => Http::response(dayAheadPayload($changes))]);
+
+    $hours = nonNull(new OpenMeteoClient()->fetchDayAhead(-6.2, 106.8, CarbonImmutable::parse('2026-05-11')));
+
+    expect($hours[6]['usual_feels_c'])->toBeNull()
+        ->and($hours[7]['usual_feels_c'])->toBe(30.0);
+});
+
+it('has no day ahead when the response is unusable', function (array|string $body, int $status): void {
+    Http::fake(['api.open-meteo.com/*' => Http::response($body, $status)]);
+
+    expect(new OpenMeteoClient()->fetchDayAhead(-6.2, 106.8, CarbonImmutable::parse('2026-05-11')))->toBeNull();
+})->with([
+    'server error' => ['', 500],
+    'no hourly block' => [['error' => true], 200],
+    'another day' => [['hourly' => ['time' => ['2026-05-13T06:00'], 'apparent_temperature' => [30.0]]], 200],
+]);
+
+it('throws for the day ahead when Open-Meteo is throttling or unreachable', function (): void {
+    Http::fake(['api.open-meteo.com/*' => Http::response('', 429)]);
+
+    new OpenMeteoClient()->fetchDayAhead(-6.2, 106.8, CarbonImmutable::parse('2026-05-11'));
+})->throws(OpenMeteoUnavailableException::class);
