@@ -12,6 +12,7 @@ use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
 use App\Models\User;
+use App\Services\Run\Plan\RecommendationHistory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
@@ -99,3 +100,34 @@ it('leaves the race day of a race that was cancelled, replaced or run', function
     'replaced' => [RaceChangeKind::Replaced, RaceOutcome::Pending],
     'run' => [RaceChangeKind::Outcome, RaceOutcome::Confirmed],
 ]);
+
+it('settles race day when the race was postponed that day and the plan was rebuilt over it', function (bool $hasHistory): void {
+    $user = User::factory()->create();
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    if ($hasHistory) {
+        raceChange($race, RaceChangeKind::Created, '2026-12-06', '2026-10-10 08:00:00');
+    } else {
+        app(RecommendationHistory::class)->record($user->id, '2026-12-06', ['session_type' => 'race'], ['session_type' => 'race', 'distance_km' => 10.0, 'skipped' => false]);
+    }
+    raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-12-06 18:00:00');
+    $rebuilt = PlannedSession::factory()->for($user)->create(['date' => '2026-12-06', 'session_type' => SessionType::Long, 'status' => PlannedSessionStatus::Partial, 'compliance_score' => 50]);
+    leftBehindRun($user, '2026-12-06', 5_000);
+
+    runSettleRaceDaysMigration();
+
+    expect($rebuilt->refresh()->only(['session_type', 'status', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'race_moved_ran_km' => 5.0]);
+})->with(['race with history' => true, 'race older than its history' => false]);
+
+it('leaves a session the athlete placed, or one no race was shown for, on the day a race was postponed', function (bool $pinned): void {
+    $user = User::factory()->create();
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    if ($pinned) {
+        raceChange($race, RaceChangeKind::Created, '2026-12-06', '2026-10-10 08:00:00');
+    }
+    raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-12-06 18:00:00');
+    $row = PlannedSession::factory()->for($user)->create(['date' => '2026-12-06', 'session_type' => SessionType::Tempo, 'pinned' => $pinned]);
+
+    runSettleRaceDaysMigration();
+
+    expect($row->refresh()->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Tempo, 'race_moved_ran_km' => null]);
+})->with(['placed by the athlete' => true, 'no race shown' => false]);

@@ -33,4 +33,4 @@ A postponement revises the race in place and rebuilds the plan from today on. Th
 
 - The day keeps its Taper phase, so [[a-race-moved-past-its-taper-rebuilds-a-week-before-tapering-again]] still counts the weeks tapered, and the resume ceiling, which reads the weekly snapshots, does not move.
 - The season's quality goal stops counting the day. It counts as a completed session or a rest day instead.
-- Days left behind by earlier postponements are settled once by a migration that reads `race_goal_changes`.
+- Days left behind by earlier postponements are settled once by a migration that reads `race_goal_changes`, including a race day the rebuild had already given another session.

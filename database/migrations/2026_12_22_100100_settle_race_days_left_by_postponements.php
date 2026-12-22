@@ -7,6 +7,7 @@ use App\Enums\SessionType;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
+use App\Models\RecommendationRevision;
 use App\Services\Run\Plan\ComplianceScorer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
 /**
  * Settles the race days that past postponements left behind. A race older than its own history has
  * no earlier entry naming the day it left, so there it is any race day no race of the athlete holds.
+ * A race postponed on its own day had that day rebuilt as another session, which counts as left too.
  */
 return new class () extends Migration {
     public function up(): void
@@ -45,10 +47,22 @@ return new class () extends Migration {
     /** @return Collection<int, PlannedSession> */
     private function raceDaysLeftBy(RaceGoalChange $postponement, ?Carbon $leftDate): Collection
     {
+        $movedOn = $postponement->created_at->toDateString();
+
         return PlannedSession::query()
             ->where('user_id', $postponement->user_id)
-            ->where('session_type', SessionType::Race)
-            ->where('date', '<=', $postponement->created_at->toDateString())
+            ->where('date', '<=', $movedOn)
+            ->where(static fn (Builder $query): Builder => $query
+                ->where('session_type', SessionType::Race)
+                ->orWhere(static fn (Builder $query): Builder => $query
+                    ->where('date', $movedOn)
+                    ->where('pinned', false)
+                    ->when(! $leftDate instanceof Carbon, static fn (Builder $query): Builder => $query->whereExists(
+                        RecommendationRevision::query()
+                            ->where('user_id', $postponement->user_id)
+                            ->where('date', $movedOn)
+                            ->where('original->session_type', SessionType::Race->value),
+                    ))))
             ->when(
                 $leftDate instanceof Carbon,
                 static fn (Builder $query): Builder => $query->where('date', $leftDate?->toDateString()),
