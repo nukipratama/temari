@@ -3,21 +3,32 @@
 declare(strict_types=1);
 
 use App\Enums\PlanPhase;
+use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceIntent;
+use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
+use App\Models\RecommendationView;
 use App\Models\Season;
 use App\Models\TrainingPreference;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
+use App\Services\Gamification\SeasonGamificationContext;
+use App\Services\Run\Metrics\TrainingLoad;
+use App\Services\Run\Plan\ComplianceScorer;
+use App\Services\Run\Plan\CurrentWeekKm;
+use App\Services\Run\Plan\PlanInputsGatherer;
 use App\Services\Run\Plan\PlanPageAssembler;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\RaceGoalService;
+use App\Services\Run\Plan\RecommendationHistory;
 use App\Services\Run\Plan\TimeTrial;
 use App\Support\Numeric;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -255,4 +266,169 @@ it('rebuilds the same way when a race is postponed the day after race day, in a 
         ->and(weekPhase($user, '2026-12-07'))->toBe(PlanPhase::Peak)
         ->and(weekPhase($user, '2026-12-14'))->toBe(PlanPhase::Taper)
         ->and(weekKm($user, '2026-12-07'))->toBeGreaterThan(40.0);
+});
+
+function runOnRaceDay(User $user, int $distanceM, string $at = '2026-12-06 07:00:00'): ActivityDetail
+{
+    return ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => $at,
+        'start_date_utc' => $at,
+        'distance' => $distanceM,
+    ]);
+}
+
+function showRaceAdvice(User $user): void
+{
+    $revision = app(RecommendationHistory::class)->record($user->id, '2026-12-06', ['session_type' => 'race'], [
+        'session_type' => 'race', 'distance_km' => 10.0, 'segments' => [], 'paces' => null, 'skipped' => false, 'reason' => null,
+    ]);
+    RecommendationView::query()->create([
+        'recommendation_revision_id' => $revision->id,
+        'observation_id' => (string) Str::uuid(),
+        'shown_at' => '2026-12-06 05:00:00',
+    ]);
+}
+
+function raceDay(User $user): PlannedSession
+{
+    return PlannedSession::query()->where('user_id', $user->id)->whereDate('date', '2026-12-06')->firstOrFail();
+}
+
+function moveRaceTo(User $user, string $raceDate, RaceIntent $intent = RaceIntent::Update): void
+{
+    app(RaceGoalService::class)->submit($user, ['race_date' => $raceDate, 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], $intent);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+}
+
+it('leaves an easy day graded done when a race is postponed on race day after a shorter run', function (): void {
+    $user = athleteThroughTaper();
+    showRaceAdvice($user);
+    runOnRaceDay($user, 5_000);
+    Carbon::setTestNow('2026-12-06 18:00:00');
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect(raceDay($user)->only(['session_type', 'status', 'compliance_score', 'prescribed_km', 'race_distance_m', 'phase']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'compliance_score' => 100, 'prescribed_km' => 5.0, 'race_distance_m' => null, 'phase' => PlanPhase::Taper]);
+
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+    $this->artisan('plan:regrade-season')->assertSuccessful();
+
+    expect(raceDay($user)->only(['session_type', 'status', 'compliance_score', 'prescribed_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'compliance_score' => 100, 'prescribed_km' => 5.0]);
+});
+
+it('leaves a rest day when a race is postponed the day after with no run', function (): void {
+    $user = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+    $graded = raceDay($user);
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect($graded->status)->toBe(PlannedSessionStatus::Missed)
+        ->and(raceDay($user)->only(['session_type', 'status', 'compliance_score', 'ran_anyway']))->toBe(['session_type' => SessionType::Rest, 'status' => PlannedSessionStatus::Done, 'compliance_score' => null, 'ran_anyway' => false]);
+});
+
+it('regrades a race day already graded partial when the race is postponed the day after', function (): void {
+    $user = athleteThroughTaper();
+    showRaceAdvice($user);
+    runOnRaceDay($user, 5_000);
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+    $graded = raceDay($user);
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect($graded->status)->toBe(PlannedSessionStatus::Partial)
+        ->and(raceDay($user)->only(['session_type', 'status', 'compliance_score']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'compliance_score' => 100]);
+});
+
+it('keeps race day a rest day when a race is postponed that morning, until a run lands on it', function (): void {
+    $user = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-06 08:00:00');
+
+    moveRaceTo($user, '2026-12-20');
+    $morning = raceDay($user);
+    runOnRaceDay($user, 4_000, '2026-12-06 09:00:00');
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::today(), Carbon::today());
+    $afterRun = raceDay($user);
+    runOnRaceDay($user, 2_000, '2026-12-06 17:00:00');
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::today(), Carbon::today());
+    $afterSecondRun = raceDay($user);
+    ActivityDetail::query()->whereHas('activity', fn ($query) => $query->where('user_id', $user->id))->whereDate('start_date_local', '2026-12-06')->delete();
+    app(ComplianceScorer::class)->regradeAfterDelete($user, Carbon::today(), Carbon::today());
+
+    expect($morning->only(['session_type', 'status']))->toBe(['session_type' => SessionType::Rest, 'status' => PlannedSessionStatus::Planned])
+        ->and($afterRun->only(['session_type', 'status', 'prescribed_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'prescribed_km' => 4.0])
+        ->and($afterSecondRun->only(['session_type', 'status', 'prescribed_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'prescribed_km' => 6.0])
+        ->and(raceDay($user)->only(['session_type', 'status']))->toBe(['session_type' => SessionType::Rest, 'status' => PlannedSessionStatus::Planned]);
+});
+
+it('leaves race day as it was when the race is replaced or cancelled rather than moved', function (bool $cancel): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, 5_000);
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+
+    if ($cancel) {
+        app(RaceGoalService::class)->cancel($user);
+        app(Periodizer::class)->regenerate($user, Carbon::today());
+    } else {
+        moveRaceTo($user, '2026-12-20', RaceIntent::New);
+    }
+
+    expect(raceDay($user)->only(['session_type', 'race_distance_m', 'status', 'compliance_score']))->toBe(['session_type' => SessionType::Race, 'race_distance_m' => 10_000, 'status' => PlannedSessionStatus::Partial, 'compliance_score' => 50]);
+})->with(['cancelled' => true, 'replaced' => false]);
+
+it('leaves the rest of the week, its total and the pre-taper mean as they were', function (): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, 5_000);
+    Carbon::setTestNow('2026-12-06 18:00:00');
+    RaceGoal::query()->where('user_id', $user->id)->firstOrFail()->update(['race_date' => '2026-12-20']);
+    $unsettled = nonNull(app(CurrentWeekKm::class)->forUser($user, Carbon::today()));
+
+    app(ComplianceScorer::class)->settleMovedRace($user, raceDay($user), Carbon::today());
+    $settled = nonNull(app(CurrentWeekKm::class)->forUser($user, Carbon::today()));
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $inputs = app(PlanInputsGatherer::class)->forUser($user, Carbon::today());
+
+    expect($settled['km_by_date'])->toBe([...$unsettled['km_by_date'], '2026-12-06' => 5.0])
+        ->and($settled['type_by_date']['2026-12-06'])->toBe(SessionType::Easy)
+        ->and($settled['total_km'])->toBe(5.0)
+        ->and($unsettled['total_km'])->toBe(5.0)
+        ->and($inputs->taperWeeksRun)->toBe(2);
+});
+
+it('bounds the weeks after a moved race by the weeks before its taper', function (): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, 5_000);
+
+    postponeOnRaceDayTo($user, '2026-12-20');
+
+    expect(app(PlanInputsGatherer::class)->forUser($user, Carbon::today())->resumeTrailingMeanKm)->toBe(40.0);
+});
+
+it('stops counting a day its race moved away from toward the season\'s quality goal', function (): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, 5_000);
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    $season = Season::query()->where('user_id', $user->id)->firstOrFail();
+    $completed = fn (): int => SeasonGamificationContext::forSeason($user, $season, Carbon::today(), app(TrainingLoad::class))->qualityCompleted;
+    $before = $completed();
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect($before)->toBe(1)->and($completed())->toBe(0);
+});
+
+it('sizes an edited day as its new session, not by the run of the race that moved', function (): void {
+    $user = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-06 08:00:00');
+    moveRaceTo($user, '2026-12-20');
+    $missed = PlannedSession::query()->where('user_id', $user->id)->whereDate('date', '2026-12-03')->firstOrFail();
+
+    $this->actingAs($user)->patch(route('plan.sessions.update', $missed), ['date' => '2026-12-06'])->assertRedirect();
+
+    expect($missed->session_type)->not->toBe(SessionType::Rest)
+        ->and(raceDay($user)->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => $missed->session_type, 'race_moved_ran_km' => null]);
 });

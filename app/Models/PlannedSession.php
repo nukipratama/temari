@@ -55,6 +55,9 @@ use Override;
  * race read back from the goal alone would already be gone by the time anything
  * needed its distance.
  *
+ * `race_moved_ran_km` is set only on a day whose race moved away on or after it: the km run that
+ * day, which is all the day asks for ({@see \App\Services\Run\Plan\ComplianceScorer::settleMovedRace()}).
+ *
  * @property int $id
  * @property int $user_id
  * @property Carbon $date
@@ -67,6 +70,7 @@ use Override;
  * @property array<string, mixed>|null $readiness_assessment
  * @property float|null $volume_multiplier
  * @property int|null $race_distance_m
+ * @property float|null $race_moved_ran_km
  * @property int|null $prescribed_hard_minutes
  * @property PaceBand|null $prescribed_pace_band
  * @property int|null $prescribed_pace_sec_per_km
@@ -95,6 +99,7 @@ use Override;
     'phase',
     'session_type',
     'race_distance_m',
+    'race_moved_ran_km',
     'prescribed_hard_minutes',
     'prescribed_pace_band',
     'prescribed_pace_sec_per_km',
@@ -208,6 +213,7 @@ class PlannedSession extends Model
             'phase' => PlanPhase::class,
             'session_type' => SessionType::class,
             'race_distance_m' => 'integer',
+            'race_moved_ran_km' => 'float',
             'prescribed_hard_minutes' => 'integer',
             'prescribed_pace_band' => PaceBand::class,
             'prescribed_pace_sec_per_km' => 'integer',

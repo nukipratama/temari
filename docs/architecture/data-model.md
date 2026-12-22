@@ -116,7 +116,7 @@ The sections below give every remaining model's relations, by domain.
 
 ## Plan and race (default connection)
 
-- [PlannedSession](app/Models/PlannedSession.php) (`belongsTo` User): one day of the periodized plan, unique on `(user_id, date)`. A make-up move links the emptied day and its new day through `made_up_on` and a `made_up_from_id` column with no relation method. See [[plan-periodizer]].
+- [PlannedSession](app/Models/PlannedSession.php) (`belongsTo` User): one day of the periodized plan, unique on `(user_id, date)`. A make-up move links the emptied day and its new day through `made_up_on` and a `made_up_from_id` column with no relation method. `race_moved_ran_km` marks a day its race moved away from ([[a-moved-race-leaves-an-ordinary-day]]). See [[plan-periodizer]].
 - [Season](app/Models/Season.php): the training arc, `belongsTo` User and (nullable) [RaceGoal](app/Models/RaceGoal.php), `hasMany` [SeasonGoal](app/Models/SeasonGoal.php) as `goals`, and `morphMany` Analysis. Created and cycled by [`SeasonService::ensureCurrent()`](app/Services/Run/Plan/SeasonService.php).
 - [SeasonGoal](app/Models/SeasonGoal.php) (`belongsTo` Season): one of the goals generated at season creation; its progress is resolved live by [SeasonGoalResolver](app/Services/Gamification/SeasonGoalResolver.php), never stored.
 - [PlanAdaptation](app/Models/PlanAdaptation.php) (`belongsTo` User, `morphMany` Analysis): what the periodizer decided about one week and why, unique on `(user_id, week_start)`.

@@ -8,7 +8,9 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Enums\RaceChangeKind;
 use App\Enums\RaceIntent;
 use App\Enums\RaceOutcome;
+use App\Enums\SessionType;
 use App\Jobs\Run\CheckFitnessImprovementJob;
+use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
 use App\Models\User;
@@ -25,8 +27,10 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class RaceGoalService
 {
-    public function __construct(private ResolveActiveRaceAction $activeRace)
-    {
+    public function __construct(
+        private ResolveActiveRaceAction $activeRace,
+        private ComplianceScorer $compliance,
+    ) {
     }
 
     /**
@@ -125,7 +129,8 @@ final readonly class RaceGoalService
             ]);
         }
 
-        $dateChanged = ! $race->race_date->isSameDay(Carbon::parse($attributes['race_date']));
+        $previousDate = $race->race_date;
+        $dateChanged = ! $previousDate->isSameDay(Carbon::parse($attributes['race_date']));
         $targetChanged = $attributes['goal_time_sec'] !== $race->goal_time_sec;
 
         $race->fill([
@@ -144,8 +149,24 @@ final readonly class RaceGoalService
         if ($dateChanged || $targetChanged) {
             $this->record($race, $dateChanged ? RaceChangeKind::Postponed : RaceChangeKind::Revised);
         }
+        if ($dateChanged && ! $previousDate->isFuture()) {
+            $this->settleDayLeftBehind($race->user, $previousDate);
+        }
 
         return $race;
+    }
+
+    private function settleDayLeftBehind(User $user, Carbon $date): void
+    {
+        $row = PlannedSession::query()
+            ->where('user_id', $user->id)
+            ->where('date', $date->toDateString())
+            ->where('session_type', SessionType::Race)
+            ->lockForUpdate()
+            ->first();
+        if ($row !== null) {
+            $this->compliance->settleMovedRace($user, $row, Carbon::today());
+        }
     }
 
     /**

@@ -103,13 +103,14 @@ final class PlanRenderer
 
     /**
      * The week's Easy-day count, which {@see SegmentGenerator::coreKmFor()} shares the week's easy
-     * volume across; shared so every caller sizes the week's Easy days alike.
+     * volume across; shared so every caller sizes the week's Easy days alike. A day its race moved
+     * away from carries its own distance, so it takes no share.
      *
      * @param  Collection<int, PlannedSession>  $weekSessions
      */
     public static function easyDayCount(Collection $weekSessions): int
     {
-        return $weekSessions->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Easy)->count();
+        return $weekSessions->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Easy && $s->race_moved_ran_km === null)->count();
     }
 
     /**
@@ -135,7 +136,7 @@ final class PlanRenderer
         $plannedKmByDate = [];
         foreach ($sessions as $s) {
             $weekKey = $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-            $plannedKmByDate[$s->date->toDateString()] = SegmentGenerator::coreKmFor(
+            $plannedKmByDate[$s->date->toDateString()] = $s->race_moved_ran_km ?? SegmentGenerator::coreKmFor(
                 $s->session_type,
                 $easyDaysByWeek->get($weekKey, 0),
                 $longRunBaselineKm,
@@ -498,7 +499,7 @@ final class PlanRenderer
         // The plain, unredistributed ask — what Home's widget shows. Exposed so
         // the Plan page can say why `distance_km` moved, rather than the two
         // screens just disagreeing with no explanation.
-        $askedKm = SegmentGenerator::coreKmFor($s->session_type, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $s->fall_off_tilt, IntensityPrescription::fromSession($s), $easyFloorKm, $s->phase);
+        $askedKm = $s->race_moved_ran_km ?? SegmentGenerator::coreKmFor($s->session_type, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $s->fall_off_tilt, IntensityPrescription::fromSession($s), $easyFloorKm, $s->phase);
         $effective = EffectiveSession::of($s, $askedKm);
         /** @var list<string> $recordedReasons */
         $recordedReasons = $s->readiness_assessment['reasons'] ?? $readinessReasons;
@@ -904,6 +905,10 @@ final class PlanRenderer
         float $longRunProgressionCapKm,
         ?float $easyFloorKm,
     ): array {
+        if ($session->race_moved_ran_km !== null) {
+            return SegmentGenerator::forCoreKm($sessionType, $phase, null, $session->race_moved_ran_km, $paces);
+        }
+
         $prescription = IntensityPrescription::fromSession($session);
         if ($sessionType === SessionType::Easy && IntensityPrescription::isEasyQualityDay($session, $session->session_type)) {
             $km = SegmentGenerator::coreKmFor($session->session_type, $easyDays, $longRunKm, $multiplier, $longRunCapKm, $raceDistanceM, $longRunProgressionCapKm, $session->fall_off_tilt) * $volumeScale;

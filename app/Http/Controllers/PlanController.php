@@ -216,10 +216,10 @@ class PlanController extends Controller
         $fromWorkout = $from->only(PlannedSession::WORKOUT_TRANSFER_FIELDS);
         $toWorkout = $to->only(PlannedSession::WORKOUT_TRANSFER_FIELDS);
 
-        $clampReset = ['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null];
+        $dayReset = ['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null, 'race_moved_ran_km' => null];
 
-        $to->update([...$fromWorkout, ...$clampReset, 'pinned' => true]);
-        $from->update([...$toWorkout, ...$clampReset, 'pinned' => true]);
+        $to->update([...$fromWorkout, ...$dayReset, 'pinned' => true]);
+        $from->update([...$toWorkout, ...$dayReset, 'pinned' => true]);
     }
 
     /**
