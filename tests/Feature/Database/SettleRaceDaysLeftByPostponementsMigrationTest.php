@@ -71,7 +71,7 @@ it('settles every day a race was postponed away from, with or without a run', fu
 it('finds the day left by a race older than its own history, and only that day', function (): void {
     $user = User::factory()->create();
     RaceGoal::factory()->for($user)->create(['race_date' => '2026-08-30', 'completed_at' => '2026-08-31 00:04:00']);
-    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27', 'created_at' => '2026-09-20 10:00:00']);
     raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-11-29 18:00:00');
     $raced = gradedRaceDay($user, '2026-08-30');
     $left = gradedRaceDay($user, '2026-11-29');
@@ -103,7 +103,7 @@ it('leaves the race day of a race that was cancelled, replaced or run', function
 
 it('settles race day when the race was postponed that day and the plan was rebuilt over it', function (bool $hasHistory): void {
     $user = User::factory()->create();
-    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27', 'created_at' => '2026-09-20 10:00:00']);
     if ($hasHistory) {
         raceChange($race, RaceChangeKind::Created, '2026-12-06', '2026-10-10 08:00:00');
     } else {
@@ -120,7 +120,7 @@ it('settles race day when the race was postponed that day and the plan was rebui
 
 it('leaves a session the athlete placed, or one no race was shown for, on the day a race was postponed', function (bool $pinned): void {
     $user = User::factory()->create();
-    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27', 'created_at' => '2026-09-20 10:00:00']);
     if ($pinned) {
         raceChange($race, RaceChangeKind::Created, '2026-12-06', '2026-10-10 08:00:00');
     }
@@ -132,10 +132,24 @@ it('leaves a session the athlete placed, or one no race was shown for, on the da
     expect($row->refresh()->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Tempo, 'race_moved_ran_km' => null]);
 })->with(['placed by the athlete' => true, 'no race shown' => false]);
 
+it('leaves a race day from before a race without history was created', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-09-13', 'completed_at' => '2026-09-01 10:00:00']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27', 'created_at' => '2026-09-20 10:00:00']);
+    raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-11-29 18:00:00');
+    $calledOff = gradedRaceDay($user, '2026-09-13');
+    $movedByHand = gradedRaceDay($user, '2026-08-29');
+
+    runSettleRaceDaysMigration();
+
+    expect($calledOff->refresh()->session_type)->toBe(SessionType::Race)
+        ->and($movedByHand->refresh()->session_type)->toBe(SessionType::Race);
+});
+
 it('finds the day left by a race older than its own history when an earlier version of it was retired before that day', function (): void {
     $user = User::factory()->create();
     RaceGoal::factory()->for($user)->create(['race_date' => '2026-11-29', 'completed_at' => '2026-09-20 10:00:00']);
-    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27']);
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-27', 'created_at' => '2026-09-20 10:00:00']);
     raceChange($race, RaceChangeKind::Postponed, '2026-12-27', '2026-11-29 18:00:00');
     $left = gradedRaceDay($user, '2026-11-29');
 
