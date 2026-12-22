@@ -72,6 +72,7 @@ const NON_BILLING = [
     'notifications:prune-push-subscriptions' => 'deletes unseen push subscriptions, makes no provider or LLM calls',
     'geo:backfill-locations' => 'free Nominatim lookup, no LLM and no Strava call',
     'weather:correct-forecast' => 'free Open-Meteo lookup, no LLM and no Strava call',
+    'weather:refresh-forecasts' => 'free Open-Meteo lookup, no LLM and no Strava call; notDemo() on the scan',
     'weather:backfill' => 'free Open-Meteo lookup, no LLM and no Strava call',
     'streak:settle' => 'reads weekly snapshots and writes rest-token rows, no LLM and no Strava call',
     'trend:snapshot-daily' => 'free local computation (VdotEstimator + StreamSummary), no LLM and no Strava call',

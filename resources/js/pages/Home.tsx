@@ -4,6 +4,7 @@ import type {
     BriefingResult,
     PastYouTrend,
     RestDayEasePace,
+    WeatherLine,
     WeekPlan,
     WeeklySnapshot,
     WeekSize,
@@ -43,6 +44,7 @@ interface HomeProps {
     pendingRaceOutcome?: PendingRaceOutcome | null;
     pendingTimeTrial?: PendingTimeTrial | null;
     intervalsIcu?: TodayIntervalsIcu | null;
+    weatherLine?: WeatherLine | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export default function Home({
     pendingRaceOutcome = null,
     pendingTimeTrial = null,
     intervalsIcu = null,
+    weatherLine = null,
 }: Readonly<HomeProps>) {
     const todayIso = useTodayIso();
     const todayPlan =
@@ -92,6 +95,7 @@ export default function Home({
                             today={todayPlan}
                             restDayEasePace={restDayEasePace}
                             intervalsIcu={intervalsIcu}
+                            weatherLine={weatherLine}
                             budgetNote={
                                 weekPlan === null
                                     ? null

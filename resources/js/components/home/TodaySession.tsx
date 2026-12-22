@@ -1,9 +1,11 @@
 import { router } from '@inertiajs/react';
+import { CloudRain, Thermometer } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type {
     BriefingResult,
     RestDayEasePace,
+    WeatherLine,
     WeekPlanDay,
 } from '@/types/inertia';
 
@@ -19,6 +21,7 @@ import MascotWatermark from '@/components/temari/MascotWatermark';
 import { type MascotPose, writingPose } from '@/components/temari/TemariMascot';
 import DownloadNotice from '@/components/ui/DownloadNotice';
 import Eyebrow from '@/components/ui/Eyebrow';
+import { Icon } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
 import { useRecommendationView } from '@/hooks/useRecommendationView';
 import { showToast } from '@/hooks/useToast';
@@ -118,11 +121,13 @@ function TodayPrescription({
     restDayEasePace,
     intervalsIcu,
     budgetNote,
+    weatherLine,
 }: Readonly<{
     day: WeekPlanDay;
     restDayEasePace: RestDayEasePace | null;
     intervalsIcu: TodayIntervalsIcu | null;
     budgetNote: string | null;
+    weatherLine: WeatherLine | null;
 }>) {
     const judged = judgedDayResult(day);
     const pace = judged === null ? targetLabel(day) : null;
@@ -168,6 +173,21 @@ function TodayPrescription({
                 </p>
                 {sync !== null && <IntervalsIcuChip status={sync} />}
             </div>
+            {weatherLine !== null && (
+                <p className="mt-1 flex items-center gap-1.5 text-xs leading-relaxed text-foreground">
+                    <Icon
+                        icon={
+                            weatherLine.kind === 'rain'
+                                ? CloudRain
+                                : Thermometer
+                        }
+                        width={14}
+                        aria-hidden="true"
+                        className="shrink-0 text-icon-accent"
+                    />
+                    {weatherLine.line}
+                </p>
+            )}
             {day.session_type === 'rest' && restDayEasePace !== null && (
                 <p className="mt-1 text-xs leading-relaxed text-text-2">
                     your easy runs after a rest day go{' '}
@@ -327,6 +347,7 @@ export default function TodaySession({
     restDayEasePace = null,
     intervalsIcu = null,
     budgetNote = null,
+    weatherLine = null,
     drawnAnchors = new Set<string>(),
 }: Readonly<{
     briefing: BriefingResult;
@@ -338,6 +359,8 @@ export default function TodaySession({
     intervalsIcu?: TodayIntervalsIcu | null;
     /** From {@link hardBudgetNote}: the week's hard minutes are nearly gone. */
     budgetNote?: string | null;
+    /** Today's rain or heat, only when it should change the run. */
+    weatherLine?: WeatherLine | null;
     /** From {@link drawnHomeAnchors} — which citations this page can honour. */
     drawnAnchors?: ReadonlySet<string>;
 }>) {
@@ -375,6 +398,7 @@ export default function TodaySession({
                         restDayEasePace={restDayEasePace}
                         intervalsIcu={intervalsIcu}
                         budgetNote={budgetNote}
+                        weatherLine={weatherLine}
                     />
                 ))}
             {today?.override?.kind === 'readiness_ease' && (

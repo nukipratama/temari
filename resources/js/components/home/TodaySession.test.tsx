@@ -1089,4 +1089,33 @@ describe('TodaySession', () => {
 
         expect(screen.queryByText(/easy means easy/)).not.toBeInTheDocument();
     });
+
+    it.each([
+        ['rain', 'rain likely at 6 am, dry by 8 am', 'CloudRain'],
+        ['heat', 'unusually hot at 5 pm', 'Thermometer'],
+    ] as const)('puts a %s line under the session', (kind, line, icon) => {
+        render(
+            <TodaySession
+                briefing={briefing('fine.')}
+                today={day()}
+                weatherLine={{ kind, line }}
+            />,
+        );
+
+        expect(
+            screen.getByText(line).querySelector(`[data-icon="${icon}"]`),
+        ).toBeInTheDocument();
+    });
+
+    it('drops the weather line with the session once the day is skipped', () => {
+        render(
+            <TodaySession
+                briefing={briefing('fine.')}
+                today={day({ skipped: true })}
+                weatherLine={{ kind: 'rain', line: 'rain likely at 6 am' }}
+            />,
+        );
+
+        expect(screen.queryByText(/rain likely/)).not.toBeInTheDocument();
+    });
 });

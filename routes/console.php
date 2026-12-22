@@ -206,6 +206,12 @@ Schedule::command('weather:correct-forecast')->dailyAt('03:15')->withoutOverlapp
 // endpoint automatically. Demo excluded. Free HTTP, no LLM.
 Schedule::command('weather:backfill')->dailyAt('03:30')->withoutOverlapping(55);
 
+// Hourly at :50, ahead of the quarter-hour briefing ticks: cache today's hourly
+// forecast for each athlete with a run still ahead, so Home and the morning
+// briefing never wait on Open-Meteo. Demo excluded (notDemo() on the user scan).
+// Free HTTP, no LLM; a miss leaves the last copy, or no weather line.
+Schedule::command('weather:refresh-forecasts')->hourlyAt(50)->withoutOverlapping(30);
+
 // Saturday 18:00: nudge a user whose weekly streak is live but has no run yet
 // this week, while there's still time to save it before Sunday's week-close
 // breaks it. Demo excluded (checked inside the command); the streak_reminders
