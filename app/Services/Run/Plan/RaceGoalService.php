@@ -10,10 +10,12 @@ use App\Enums\RaceIntent;
 use App\Enums\RaceOutcome;
 use App\Enums\SessionType;
 use App\Jobs\Run\CheckFitnessImprovementJob;
+use App\Models\InboxNotification;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
 use App\Models\User;
+use App\Notifications\RaceOutcomeNotification;
 use App\Support\SharedPropCacheKey;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,9 +29,13 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class RaceGoalService
 {
+    /** How long after race day a new date still moves the race, see `docs/decisions/a-new-date-within-a-week-reopens-a-closed-race.md`. */
+    private const int REOPEN_DAYS = 7;
+
     public function __construct(
         private ResolveActiveRaceAction $activeRace,
         private ComplianceScorer $compliance,
+        private SeasonService $seasons,
     ) {
     }
 
@@ -40,7 +46,7 @@ final readonly class RaceGoalService
     {
         $previousId = null;
         $race = DB::transaction(function () use ($user, $attributes, $intent, &$previousId): RaceGoal {
-            $active = $this->lockedActive($user);
+            $active = $this->lockedActive($user) ?? $this->raceToReopen($user, $attributes, $intent);
             $previousId = $active?->id;
 
             return match (true) {
@@ -93,6 +99,28 @@ final readonly class RaceGoalService
         return $race;
     }
 
+    /** The athlete's latest race while a new date would still move it: its day has passed and no result is recorded. */
+    public function reopenable(User $user): ?RaceGoal
+    {
+        $race = RaceGoal::query()->where('user_id', $user->id)->latest('id')->first();
+
+        return $race?->completed_at !== null
+            && $race->outcome === RaceOutcome::Pending
+            && $race->race_date->gte(Carbon::today()->subDays(self::REOPEN_DAYS))
+                ? $race
+                : null;
+    }
+
+    /**
+     * @param  RaceAttributes  $attributes
+     */
+    private function raceToReopen(User $user, array $attributes, RaceIntent $intent): ?RaceGoal
+    {
+        $race = $intent === RaceIntent::Update ? $this->reopenable($user) : null;
+
+        return $race?->distance_m === $attributes['distance_m'] ? $race : null;
+    }
+
     private function lockedActive(User $user): ?RaceGoal
     {
         User::query()->whereKey($user->id)->lockForUpdate()->first();
@@ -130,6 +158,7 @@ final readonly class RaceGoalService
         }
 
         $previousDate = $race->race_date;
+        $previousAsk = RaceOutcomeNotification::dedupeKeyFor($race);
         $dateChanged = ! $previousDate->isSameDay(Carbon::parse($attributes['race_date']));
         $targetChanged = $attributes['goal_time_sec'] !== $race->goal_time_sec;
 
@@ -137,6 +166,7 @@ final readonly class RaceGoalService
             'race_date' => $attributes['race_date'],
             'goal_time_sec' => $attributes['goal_time_sec'],
             'name' => $attributes['name'] ?? null,
+            'completed_at' => null,
         ]);
         if (! $race->isDirty()) {
             return $race;
@@ -151,6 +181,10 @@ final readonly class RaceGoalService
         }
         if ($dateChanged && ! $previousDate->isFuture()) {
             $this->settleDayLeftBehind($race->user, $previousDate);
+        }
+        if ($dateChanged && $previousDate->lt(Carbon::today())) {
+            $this->seasons->resumeFor($race);
+            InboxNotification::query()->where('user_id', $race->user_id)->where('dedupe_key', $previousAsk)->first()?->markRead();
         }
 
         return $race;

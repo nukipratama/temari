@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\RaceOutcome;
+use App\Enums\SessionType;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
 use App\Models\PlannedSession;
@@ -321,4 +323,33 @@ it('has no longest run or later race to tell without a race', function (): void 
         ->assertSuccessful()
         ->assertJsonPath('props.longest_run', null)
         ->assertJsonPath('props.later_race', null);
+});
+
+it('offers the race that just closed to the form until its result is recorded', function (): void {
+    $user = User::factory()->create();
+    $race = RaceGoal::factory()->for($user)->completed()->create([
+        'race_date' => now()->subDay()->toDateString(), 'distance_m' => 10_000, 'goal_time_sec' => 3_000, 'name' => 'Jakarta 10K', 'outcome' => RaceOutcome::Pending,
+    ]);
+    $closedRace = fn (): mixed => $this->actingAs($user)
+        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'closed_race'))
+        ->assertSuccessful()->json('props.closed_race');
+    $offered = $closedRace();
+
+    $race->update(['outcome' => RaceOutcome::DidNotRun]);
+
+    expect($offered)->toBe(['distance_m' => 10_000, 'goal_time_sec' => 3_000, 'name' => 'Jakarta 10K'])
+        ->and($closedRace())->toBeNull();
+});
+
+it('rebuilds the plan when a just-closed race is given a new date', function (): void {
+    $user = User::factory()->create();
+    $race = RaceGoal::factory()->for($user)->completed()->create([
+        'race_date' => now()->subDay()->toDateString(), 'distance_m' => 10_000, 'goal_time_sec' => 3_000, 'name' => 'Jakarta 10K', 'outcome' => RaceOutcome::Pending,
+    ]);
+    $newDate = now()->addWeeks(3)->toDateString();
+
+    $this->actingAs($user)->post('/race', racePayload(['race_date' => $newDate]))->assertRedirect();
+
+    expect(RaceGoal::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$race->id])
+        ->and(PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Race)->pluck('date')->map->toDateString()->all())->toBe([$newDate]);
 });

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Enums\NotificationKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceIntent;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Models\InboxNotification;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\RecommendationView;
@@ -258,7 +260,7 @@ it('keeps a three-week taper when a race is postponed one week from inside its t
         ->and(weekPhase($user, '2026-12-07'))->toBe(PlanPhase::Taper);
 });
 
-it('rebuilds the same way when a race is postponed the day after race day, in a new season', function (): void {
+it('rebuilds the same way, in the same season, when a race is postponed the day after race day', function (): void {
     $user = athleteThroughTaper();
     Carbon::setTestNow('2026-12-07 08:00:00');
     WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-12-06', 'runs' => 3, 'distance_km' => 15.0]);
@@ -266,7 +268,7 @@ it('rebuilds the same way when a race is postponed the day after race day, in a 
     app(RaceGoalService::class)->submit($user, ['race_date' => '2026-12-20', 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], RaceIntent::Update);
     app(Periodizer::class)->regenerate($user, Carbon::today());
 
-    expect(Season::query()->where('user_id', $user->id)->count())->toBe(2)
+    expect(Season::query()->where('user_id', $user->id)->pluck('ends_at')->map->toDateString()->all())->toBe(['2026-12-20'])
         ->and(weekPhase($user, '2026-12-07'))->toBe(PlanPhase::Peak)
         ->and(weekPhase($user, '2026-12-14'))->toBe(PlanPhase::Taper)
         ->and(weekKm($user, '2026-12-07'))->toBeGreaterThan(40.0);
@@ -456,4 +458,72 @@ it('keeps the rest day a race leaves while a rebuild that read the old race is a
 
     expect($moved)->toBeTrue()
         ->and(raceDay($user)->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Rest, 'race_moved_ran_km' => 0.0]);
+});
+
+it('moves the same race in the same season when its new date comes after the nightly close and rebuild', function (string $enteredAt): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, 5_000);
+    $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
+    $season = Season::query()->where('user_id', $user->id)->firstOrFail();
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    WeeklySnapshot::factory()->for($user)->create(['week_ending' => '2026-12-06', 'runs' => 3, 'distance_km' => 15.0]);
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    $afterClose = Season::query()->where('user_id', $user->id)->orderBy('starts_at')->pluck('race_goal_id')->all();
+    $settled = $season->refresh()->record_settled_at;
+    Carbon::setTestNow($enteredAt);
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect($afterClose)->toBe([$race->id, null])
+        ->and($settled)->not->toBeNull()
+        ->and(RaceGoal::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$race->id])
+        ->and($race->refresh()->completed_at)->toBeNull()
+        ->and(Season::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$season->id])
+        ->and($season->refresh()->only(['process_pct', 'performance_state', 'record_settled_at']))->toBe(['process_pct' => null, 'performance_state' => null, 'record_settled_at' => null])
+        ->and($season->ends_at->toDateString())->toBe('2026-12-20')
+        ->and(raceDay($user)->only(['session_type', 'status', 'prescribed_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'prescribed_km' => 5.0])
+        ->and(weekPhase($user, '2026-12-14'))->toBe(PlanPhase::Taper)
+        ->and(PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Race)->pluck('date')->map->toDateString()->all())->toBe(['2026-12-20']);
+})->with(['the morning after' => '2026-12-07 08:00:00', 'midweek' => '2026-12-09 19:00:00']);
+
+it('plans the week after a reopened race as it plans one moved on race day', function (): void {
+    $onRaceDay = athleteThroughTaper();
+    postponeOnRaceDayTo($onRaceDay, '2026-12-20');
+    $week = static fn (User $user): array => PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', ['2026-12-07', '2026-12-20'])->orderBy('date')->get()
+        ->map(static fn (PlannedSession $session): array => $session->only(['phase', 'session_type', 'volume_multiplier', 'prescribed_hard_minutes']))->all();
+
+    $afterClose = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    WeeklySnapshot::factory()->for($afterClose)->create(['week_ending' => '2026-12-06', 'runs' => 3, 'distance_km' => 15.0]);
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    app(Periodizer::class)->regenerate($afterClose, Carbon::today());
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    moveRaceTo($afterClose, '2026-12-20');
+
+    expect($week($afterClose))->toBe($week($onRaceDay));
+});
+
+it('asks how a reopened race went again only after its new date', function (): void {
+    $user = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    Carbon::setTestNow('2026-12-07 09:00:00');
+    $this->artisan('race:ask-outcome')->expectsOutputToContain('Asked 1 users')->assertSuccessful();
+    $unreadBefore = InboxNotification::unreadCountFor($user->id);
+
+    Carbon::setTestNow('2026-12-07 12:00:00');
+    moveRaceTo($user, '2026-12-20');
+    $unreadAfter = InboxNotification::query()->where('user_id', $user->id)->where('kind', NotificationKind::RaceOutcome)->unread()->count();
+    Carbon::setTestNow('2026-12-08 09:00:00');
+    $this->artisan('race:ask-outcome')->expectsOutputToContain('Asked 0 users')->assertSuccessful();
+    Carbon::setTestNow('2026-12-21 00:04:00');
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    Carbon::setTestNow('2026-12-21 09:00:00');
+    $this->artisan('race:ask-outcome')->expectsOutputToContain('Asked 1 users')->assertSuccessful();
+
+    expect($unreadBefore)->toBeGreaterThan(0)
+        ->and($unreadAfter)->toBe(0)
+        ->and(InboxNotification::query()->where('user_id', $user->id)->where('kind', NotificationKind::RaceOutcome)->unread()->count())->toBe(1);
 });

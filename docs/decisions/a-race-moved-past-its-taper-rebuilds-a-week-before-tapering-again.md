@@ -10,6 +10,8 @@ code_refs:
   - app/Services/Run/Plan/PlanInputs.php
 ---
 
+> **Partly superseded, 2026-12-23, by [[a-new-date-within-a-week-reopens-a-closed-race]]:** a race postponed the day after race day keeps its season instead of starting a new one.
+
 # A race moved past its taper rebuilds a week before tapering again
 
 **Status:** Accepted (2026-12-07). Partly supersedes [[a-race-block-tapers-two-weeks-and-recovers-in-peak]] (rule 1, for a race moved after its taper) and [[a-race-event-keeps-its-season]] (the window the resume ceiling reads).

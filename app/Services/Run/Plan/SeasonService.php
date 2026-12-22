@@ -232,6 +232,29 @@ final readonly class SeasonService
         return $season;
     }
 
+    /** Carries a race's season on to the race's new date, in place of the one without a race that opened once it had ended. */
+    public function resumeFor(RaceGoal $race): void
+    {
+        $season = Season::query()->where('race_goal_id', $race->id)->orderByDesc('starts_at')->first();
+        if ($season === null) {
+            return;
+        }
+
+        Season::query()
+            ->where('user_id', $race->user_id)
+            ->whereNull('race_goal_id')
+            ->where('starts_at', '>', $season->starts_at->toDateString())
+            ->get()
+            ->each->delete();
+
+        $season->update([
+            'ends_at' => $race->race_date->toDateString(),
+            'process_pct' => null,
+            'performance_state' => null,
+            'record_settled_at' => null,
+        ]);
+    }
+
     /**
      * Sets the current season's sessions, quality and rest-day targets to
      * {@see self::PLANNED_GOAL_PERCENT} of its planned rows of each kind, and

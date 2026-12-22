@@ -3,7 +3,7 @@ title: Race — goal race and Riegel projection
 description: The first user-authored object in the app — a race the user is training for and a fitted-Riegel finish-time projection
 tags: [feature, run]
 status: living
-reviewed: 2026-12-18
+reviewed: 2026-12-23
 code_refs:
   - app/Models/RaceGoal.php
   - app/Http/Controllers/RaceController.php
@@ -35,7 +35,7 @@ code_refs:
 
 # Race — goal race and Riegel projection
 
-The first genuinely user-authored object in the app: a race the user is training for, entered on [Race.tsx](resources/js/pages/Race.tsx) at `/race` and served by [RaceController](app/Http/Controllers/RaceController.php). The page paints its heading, the plan link and (through the eager `has_race` flag) the no-race state at once; `race`, `projection`, `pacing`, `longest_run` and `past_races` are `Inertia::defer()` closures that arrive in one follow-up request, and the slower `later_race` in its own, behind [RaceSkeleton](resources/js/components/race/RaceSkeleton.tsx), so the ambition assessment, the Riegel projection and the outcome matcher stay off the first response.
+The first genuinely user-authored object in the app: a race the user is training for, entered on [Race.tsx](resources/js/pages/Race.tsx) at `/race` and served by [RaceController](app/Http/Controllers/RaceController.php). The page paints its heading, the plan link and (through the eager `has_race` flag) the no-race state at once; `race`, `projection`, `pacing`, `longest_run`, `closed_race` and `past_races` are `Inertia::defer()` closures that arrive in one follow-up request, and the slower `later_race` in its own, behind [RaceSkeleton](resources/js/components/race/RaceSkeleton.tsx), so the ambition assessment, the Riegel projection and the outcome matcher stay off the first response.
 
 ## Naming: "Race", not "Goal"
 
@@ -43,7 +43,7 @@ A `GoalResolver` already meant something else entirely when this feature landed:
 
 ## Schema: one active race, history retained
 
-`race_goals` has no `unique(user_id, ...)` constraint — that shape only fits "at-most-one-ever" (like `personal_records`' `unique(user_id, category)`), not "at-most-one-active-but-keep-history". Instead, a nullable `completed_at` marks a row inactive, and "one active per user" is enforced at the application layer by [RaceGoalService](../../app/Services/Run/Plan/RaceGoalService.php), under the athlete's row lock. The row is the event: with a race active the form submits an explicit `intent`. `update` (the default) revises that row in place, so a new target or a postponed date keeps the race and its season; `new` retires it and inserts another, which starts a new season. Every creation, revision, postponement, replacement, cancellation and outcome appends a [RaceGoalChange](../../app/Models/RaceGoalChange.php) row, so past dates and targets stay on record ([[a-race-event-keeps-its-season]]).
+`race_goals` has no `unique(user_id, ...)` constraint — that shape only fits "at-most-one-ever" (like `personal_records`' `unique(user_id, category)`), not "at-most-one-active-but-keep-history". Instead, a nullable `completed_at` marks a row inactive, and "one active per user" is enforced at the application layer by [RaceGoalService](../../app/Services/Run/Plan/RaceGoalService.php), under the athlete's row lock. The row is the event: with a race active the form submits an explicit `intent`. `update` (the default) revises that row in place, so a new target or a postponed date keeps the race and its season; `new` retires it and inserts another, which starts a new season. Every creation, revision, postponement, replacement, cancellation and outcome appends a [RaceGoalChange](../../app/Models/RaceGoalChange.php) row, so past dates and targets stay on record ([[a-race-event-keeps-its-season]]). For seven days after race day the closed race can still be moved: the deferred `closed_race` prop gives it to the form, which asks for the same `intent`, and `update` reopens it while its outcome is pending ([[a-new-date-within-a-week-reopens-a-closed-race]]).
 
 ## Outcome, ambition and support
 

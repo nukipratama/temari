@@ -15,6 +15,8 @@ code_refs:
 
 > **Partly superseded, 2026-12-07, by [[a-race-moved-past-its-taper-rebuilds-a-week-before-tapering-again]]:** the resume ceiling's trailing mean leaves out the weeks already tapered.
 
+> **Partly superseded, 2026-12-23, by [[a-new-date-within-a-week-reopens-a-closed-race]]:** with no active race, an `update` moves a race that closed within the last week, and the intent decides whether it does.
+
 # A race event keeps its season until it is replaced
 
 **Status:** Accepted (2026-10-01). Supersedes the "resubmitting the form supersedes the active race" behaviour described in [[race-projection]] and in `RaceController::store()`'s earlier docblock.

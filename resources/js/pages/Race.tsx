@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
+    ClosedRace,
     LaterRace,
     LongestRunShortfall,
     PastRace,
@@ -43,6 +44,8 @@ interface RaceProps {
     longest_run?: LongestRunShortfall | null;
     /** Undefined until it loads, after the rest; null when there is none to offer. */
     later_race?: LaterRace | null;
+    /** The race that just closed, while a new date still moves it. */
+    closed_race?: ClosedRace | null;
     past_races?: PastRace[];
 }
 
@@ -62,6 +65,7 @@ export default function Race({
     pacing = null,
     longest_run: longestRun = null,
     later_race: laterRace,
+    closed_race: closedRace = null,
     past_races: pastRaces = [],
 }: Readonly<RaceProps>) {
     const [editing, setEditing] = useState(false);
@@ -89,6 +93,7 @@ export default function Race({
                 { preserveScroll: true, only },
             ),
         );
+    const editable = closedRace ? { ...closedRace, race_date: '' } : race;
     const asksForLaterRace = laterRace === null && !race?.date_kept;
 
     return (
@@ -235,12 +240,12 @@ export default function Race({
                 <div id={FORM_ID}>
                     {editing && (
                         <RaceGoalForm
-                            key={offer?.id}
+                            key={offer?.id ?? (closedRace ? 'closed' : 'open')}
                             asked
                             onDownloadFailed={() => setEditing(false)}
                             prefill={offer?.prefill}
-                            hasRace={hasRace}
-                            race={race}
+                            hasRace={hasRace || closedRace !== null}
+                            race={editable}
                             projection={projection}
                             onSaved={() => setEditing(false)}
                             className="mt-3"

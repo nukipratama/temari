@@ -82,7 +82,10 @@ hype in it.
 each race for its date the same way through its own `outcome_asked_for_date` column
 ([claim](../../app/Console/Commands/Run/RaceOutcomeAskCommand.php)).
 A passed date is not participation, so the copy is neutral and says nothing is counted until the
-athlete answers. The demo account and athletes with the master switch off are never asked.
+athlete answers. When the race moves to a new date the unread row for the old one is marked read, an
+ask still on its way is dropped, and the new date is asked about in its turn
+([[a-new-date-within-a-week-reopens-a-closed-race]]). The demo account and athletes with the master
+switch off are never asked.
 
 **`strava_disconnected` and `intervals_icu_disconnected` are the kinds the master switch does not govern.** Until it notified, the
 only surface that admitted a dead grant was the empty-runs hero, a screen an athlete with runs on
