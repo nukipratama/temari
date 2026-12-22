@@ -49,6 +49,7 @@ interface RaceGoalFormProps {
         distance_m: number;
         goal_time_sec: number;
         name: string | null;
+        ran?: boolean;
     } | null;
     projection: RaceProjection | null;
     prefill?: RacePrefill;
@@ -78,20 +79,24 @@ export default function RaceGoalForm({
     onSaved,
     className,
 }: Readonly<RaceGoalFormProps>) {
+    const startsNew = race?.ran === true && prefill === undefined;
+    const initial = startsNew ? null : race;
     const [raceDate, setRaceDate] = useState(
-        prefill?.race_date ?? race?.race_date ?? '',
+        prefill?.race_date ?? initial?.race_date ?? '',
     );
     const [distanceKm, setDistanceKm] = useState(
-        race ? race.distance_m / 1_000 : 10,
+        initial ? initial.distance_m / 1_000 : 10,
     );
     const [time, setTime] = useState(() =>
-        race
-            ? durationFromSec(prefill?.goal_time_sec ?? race.goal_time_sec)
+        initial
+            ? durationFromSec(prefill?.goal_time_sec ?? initial.goal_time_sec)
             : { hours: 0, minutes: 50, seconds: 0 },
     );
-    const [name, setName] = useState(race?.name ?? '');
+    const [name, setName] = useState(initial?.name ?? '');
     const [processing, setProcessing] = useState(false);
-    const [intent, setIntent] = useState<RaceIntent>('update');
+    const [intent, setIntent] = useState<RaceIntent>(
+        startsNew ? 'new' : 'update',
+    );
     const [confirming, setConfirming] = useState(false);
     const today = useTodayIso();
     const errors = useSharedProps().errors ?? {};

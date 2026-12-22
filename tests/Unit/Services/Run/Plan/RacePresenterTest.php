@@ -158,3 +158,10 @@ it('has nothing to say about the longest run without a season', function (): voi
     expect(racePresenter()->longestRun($race->user, $race))->toBeNull()
         ->and(racePresenter()->laterRace($race->user, $race))->toBeNull();
 });
+
+it('says whether the race still open has been run', function (float $distance, bool $ran): void {
+    $race = RaceGoal::factory()->create(['race_date' => Carbon::today()->toDateString(), 'distance_m' => 10_000]);
+    ActivityDetail::factory()->for(Activity::factory()->for($race->user)->analyzed()->create())->create(['start_date_local' => Carbon::today()->setTime(7, 0)->toDateTimeString(), 'distance' => $distance]);
+
+    expect(racePresenter()->present($race->user, $race)['ran'])->toBe($ran);
+})->with([[10_050.0, true], [5_000.0, false]]);

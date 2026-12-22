@@ -36,6 +36,7 @@ final readonly class RaceGoalService
         private ResolveActiveRaceAction $activeRace,
         private ComplianceScorer $compliance,
         private SeasonService $seasons,
+        private RaceOutcomeMatcher $matcher,
     ) {
     }
 
@@ -99,7 +100,7 @@ final readonly class RaceGoalService
         return $race;
     }
 
-    /** The athlete's latest race while a new date would still move it: its day has passed and no result is recorded. */
+    /** The athlete's latest race while a new date would still move it: its day has passed, no run matches it and no result is recorded. */
     public function reopenable(User $user): ?RaceGoal
     {
         $race = RaceGoal::query()->where('user_id', $user->id)->latest('id')->first();
@@ -107,6 +108,7 @@ final readonly class RaceGoalService
         return $race?->completed_at !== null
             && $race->outcome === RaceOutcome::Pending
             && $race->race_date->gte(Carbon::today()->subDays(self::REOPEN_DAYS))
+            && ! $this->matcher->wasRun($race)
                 ? $race
                 : null;
     }

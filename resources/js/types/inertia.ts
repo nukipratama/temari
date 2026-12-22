@@ -147,6 +147,8 @@ export interface RaceDetails extends ActiveRace {
     /** The athlete chose to keep this race day after the app offered another. */
     date_kept: boolean;
     race_week: boolean;
+    /** Race day has come and a run on it matches the distance. */
+    ran: boolean;
 }
 
 /** The longest run before race day, served only when it falls short of the race. */

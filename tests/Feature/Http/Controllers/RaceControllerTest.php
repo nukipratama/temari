@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Enums\RaceOutcome;
 use App\Enums\SessionType;
+use App\Models\Activity;
+use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
 use App\Models\PlannedSession;
@@ -351,4 +353,12 @@ it('rebuilds the plan when a just-closed race is given a new date', function ():
 
     expect(RaceGoal::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$race->id])
         ->and(PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Race)->pluck('date')->map->toDateString()->all())->toBe([$newDate]);
+});
+
+it('offers no closed race to the form when it was run', function (): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->completed()->create(['race_date' => now()->subDay()->toDateString(), 'distance_m' => 10_000, 'outcome' => RaceOutcome::Pending]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => now()->subDay()->setTime(7, 0)->toDateTimeString(), 'distance' => 10_050]);
+
+    expect($this->actingAs($user)->get('/race')->assertSuccessful()->inertiaProps('closed_race'))->toBeNull();
 });

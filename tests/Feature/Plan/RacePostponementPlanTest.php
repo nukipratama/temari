@@ -6,6 +6,7 @@ use App\Enums\NotificationKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\RaceIntent;
+use App\Enums\RaceOutcome;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -524,6 +525,44 @@ it('plans the week after a reopened race as it plans one moved on race day', fun
     moveRaceTo($afterClose, '2026-12-20');
 
     expect($week($afterClose))->toBe($week($onRaceDay));
+});
+
+it('starts a new race after one that was run, keeping its result to answer and its race day', function (int $distanceM): void {
+    $user = athleteThroughTaper();
+    runOnRaceDay($user, $distanceM);
+    $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
+    $season = Season::query()->where('user_id', $user->id)->firstOrFail();
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    $this->artisan('plan:score-compliance')->assertSuccessful();
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    Carbon::setTestNow('2026-12-07 08:00:00');
+
+    moveRaceTo($user, '2026-12-27');
+    Carbon::setTestNow('2026-12-07 09:00:00');
+
+    $this->artisan('race:ask-outcome')->expectsOutputToContain('Asked 1 users')->assertSuccessful();
+    expect(RaceGoal::query()->where('user_id', $user->id)->active()->pluck('id')->all())->not->toContain($race->id)->toHaveCount(1)
+        ->and($race->refresh()->outcome)->toBe(RaceOutcome::Pending)
+        ->and($race->race_date->toDateString())->toBe('2026-12-06')
+        ->and($season->refresh()->ends_at->toDateString())->toBe('2026-12-06')
+        ->and(raceDay($user)->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Race, 'race_moved_ran_km' => null]);
+})->with(['the full distance' => 10_000, 'the short end of the tolerance' => 9_000]);
+
+it('leaves an easy day and the race on its new date when a race-length run syncs after the move', function (): void {
+    $user = athleteThroughTaper();
+    $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    Carbon::setTestNow('2026-12-07 08:00:00');
+    moveRaceTo($user, '2026-12-20');
+
+    runOnRaceDay($user, 10_000);
+    app(ComplianceScorer::class)->creditIfEarned($user, Carbon::parse('2026-12-06'), Carbon::today());
+
+    expect(raceDay($user)->only(['session_type', 'status', 'prescribed_km']))->toBe(['session_type' => SessionType::Easy, 'status' => PlannedSessionStatus::Done, 'prescribed_km' => 10.0])
+        ->and($race->refresh()->only(['completed_at', 'outcome']))->toBe(['completed_at' => null, 'outcome' => RaceOutcome::Pending])
+        ->and($race->race_date->toDateString())->toBe('2026-12-20');
 });
 
 it('asks how a reopened race went again only after its new date', function (): void {

@@ -478,6 +478,51 @@ describe('RaceGoalForm', () => {
         });
     });
 
+    it('starts on a blank new race once the current one was run, still offering to update it', () => {
+        render(
+            <RaceGoalForm
+                hasRace
+                race={{ ...RACE, ran: true }}
+                projection={null}
+                onSaved={() => {}}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'add a new race' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByLabelText('Race day')).toHaveValue('');
+        expect(screen.getByLabelText('Name (optional)')).toHaveValue('');
+        expect(screen.getByRole('button', { name: '5K' })).toBeEnabled();
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'update this race' }),
+        );
+        expect(screen.getByLabelText('Name (optional)')).toHaveValue(
+            'Jakarta 10K',
+        );
+        expect(
+            screen.getByRole('button', { name: 'update race' }),
+        ).toBeInTheDocument();
+    });
+
+    it('updates a race that was run when an offer on the page opened the form', () => {
+        render(
+            <RaceGoalForm
+                hasRace
+                race={{ ...RACE, ran: true }}
+                projection={null}
+                prefill={{ race_date: '2027-01-10' }}
+                onSaved={() => {}}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'update this race' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByLabelText('Race day')).toHaveValue('2027-01-10');
+    });
+
     it('starts a blank new race on "add a new race" and posts that intent', async () => {
         render(
             <RaceGoalForm

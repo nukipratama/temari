@@ -50,6 +50,7 @@ const RACE: RaceDetails = {
     target_kept: false,
     date_kept: false,
     race_week: false,
+    ran: false,
 };
 
 const UNSUPPORTED_RACE: RaceDetails = {

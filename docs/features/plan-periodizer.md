@@ -132,7 +132,7 @@ Both modes materialize up to `Periodizer::HORIZON_WEEKS` (12) weeks of rows; a r
 
 A `Race` row carries its own `race_distance_m` ([PlannedSession](app/Models/PlannedSession.php)) rather than reading the goal back at render time: `plan:close-finished-races` retires the `RaceGoal` at 00:04, *before* `plan:score-compliance` grades the day, so the goal is already gone by the time anything needs the distance. That distance is what [SegmentGenerator::coreKmFor()](app/Services/Run/Plan/SegmentGenerator.php) sizes the day from — the one session sized from outside the athlete's own training, and the one the volume redistributor never scales. A race goal or pinned prescription does not establish readiness: its stored workout stays fixed, while today's safety advice may still show beside it. Manually moving a Race workout transfers its stored distance with the workout; the calendar date changes, but the canonical RaceGoal.race_date does not.
 
-A race that moves away from a day that is today or past leaves an easy day of the distance run on it, or a rest day, held in `race_moved_ran_km` ([[a-moved-race-leaves-an-ordinary-day]]). A race moved up to seven days after its day keeps its season, even once the nightly close has retired it ([[a-new-date-within-a-week-reopens-a-closed-race]]).
+A race that moves away from a day that is today or past leaves an easy day of the distance run on it, or a rest day, held in `race_moved_ran_km` ([[a-moved-race-leaves-an-ordinary-day]]). A race moved up to seven days after its day keeps its season, even once the nightly close has retired it; a retired race that a run matches is not moved ([[a-new-date-within-a-week-reopens-a-closed-race]]).
 
 ## Shared session-structure logic
 

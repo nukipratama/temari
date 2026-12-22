@@ -48,6 +48,7 @@
     "race.name",
     "race.race_date",
     "race.race_week",
+    "race.ran",
     "race.support",
     "race.support.dedicated_preparation",
     "race.support.limitation",

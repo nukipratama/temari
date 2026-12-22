@@ -17,6 +17,11 @@ use Illuminate\Support\Collection;
  */
 final readonly class RaceOutcomeMatcher
 {
+    public function wasRun(RaceGoal $race): bool
+    {
+        return ! $race->race_date->isFuture() && $this->candidates($race)->isNotEmpty();
+    }
+
     /**
      * @return Collection<int, Candidate>
      */
