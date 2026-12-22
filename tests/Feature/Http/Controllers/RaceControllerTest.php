@@ -325,14 +325,13 @@ it('has no longest run or later race to tell without a race', function (): void 
         ->assertJsonPath('props.later_race', null);
 });
 
-it('offers the race that just closed to the form until its result is recorded', function (): void {
+it('offers the race that just closed to the form on first paint until its result is recorded', function (): void {
     $user = User::factory()->create();
     $race = RaceGoal::factory()->for($user)->completed()->create([
         'race_date' => now()->subDay()->toDateString(), 'distance_m' => 10_000, 'goal_time_sec' => 3_000, 'name' => 'Jakarta 10K', 'outcome' => RaceOutcome::Pending,
     ]);
     $closedRace = fn (): mixed => $this->actingAs($user)
-        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'closed_race'))
-        ->assertSuccessful()->json('props.closed_race');
+        ->get('/race')->assertSuccessful()->inertiaProps('closed_race');
     $offered = $closedRace();
 
     $race->update(['outcome' => RaceOutcome::DidNotRun]);
