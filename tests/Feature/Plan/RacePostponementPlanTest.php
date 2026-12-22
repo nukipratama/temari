@@ -26,8 +26,12 @@ use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\RecommendationHistory;
 use App\Services\Run\Plan\TimeTrial;
 use App\Support\Numeric;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -431,4 +435,25 @@ it('sizes an edited day as its new session, not by the run of the race that move
 
     expect($missed->session_type)->not->toBe(SessionType::Rest)
         ->and(raceDay($user)->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => $missed->session_type, 'race_moved_ran_km' => null]);
+});
+
+it('keeps the rest day a race leaves while a rebuild that read the old race is about to write', function (): void {
+    $user = athleteThroughTaper();
+    Carbon::setTestNow('2026-12-06 08:00:00');
+    $gathered = false;
+    $moved = false;
+    DB::listen(function (QueryExecuted $query) use (&$gathered): void {
+        $gathered = $gathered || str_contains($query->sql, 'plan_adaptations');
+    });
+    Event::listen(function (TransactionBeginning $event) use (&$gathered, &$moved, $user): void {
+        if ($gathered && ! $moved) {
+            $moved = true;
+            app(RaceGoalService::class)->submit($user, ['race_date' => '2026-12-20', 'distance_m' => 10_000, 'goal_time_sec' => 3000, 'name' => null], RaceIntent::Update);
+        }
+    });
+
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+
+    expect($moved)->toBeTrue()
+        ->and(raceDay($user)->only(['session_type', 'race_moved_ran_km']))->toBe(['session_type' => SessionType::Rest, 'race_moved_ran_km' => 0.0]);
 });
