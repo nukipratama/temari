@@ -183,7 +183,7 @@ final readonly class RaceGoalService
             $this->settleDayLeftBehind($race->user, $previousDate);
         }
         if ($dateChanged && $previousDate->lt(Carbon::today())) {
-            $this->seasons->resumeFor($race);
+            $this->seasons->resumeFor($race, $previousDate);
             InboxNotification::query()->where('user_id', $race->user_id)->where('dedupe_key', $previousAsk)->first()?->markRead();
         }
 

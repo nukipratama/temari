@@ -26,6 +26,7 @@ use App\Services\Run\Plan\PlanPageAssembler;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\RecommendationHistory;
+use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\TimeTrial;
 use App\Support\Numeric;
 use Illuminate\Database\Events\QueryExecuted;
@@ -487,6 +488,26 @@ it('moves the same race in the same season when its new date comes after the nig
         ->and(weekPhase($user, '2026-12-14'))->toBe(PlanPhase::Taper)
         ->and(PlannedSession::query()->where('user_id', $user->id)->where('session_type', SessionType::Race)->pluck('date')->map->toDateString()->all())->toBe(['2026-12-20']);
 })->with(['the morning after' => '2026-12-07 08:00:00', 'midweek' => '2026-12-09 19:00:00']);
+
+it('carries on the season a race was trained in, not one a page load opened after race day', function (): void {
+    $user = athleteThroughTaper();
+    $season = Season::query()->where('user_id', $user->id)->firstOrFail();
+    Carbon::setTestNow('2026-12-07 00:02:00');
+    app(SeasonService::class)->ensureCurrent($user, Carbon::today());
+    Carbon::setTestNow('2026-12-07 00:04:00');
+    $this->artisan('plan:close-finished-races')->assertSuccessful();
+    app()->forgetScopedInstances();
+    Carbon::setTestNow('2026-12-08 08:00:00');
+    app(SeasonService::class)->ensureCurrent($user, Carbon::today());
+    $opened = Season::query()->where('user_id', $user->id)->orderBy('starts_at')->pluck('race_goal_id')->all();
+
+    moveRaceTo($user, '2026-12-20');
+
+    expect($opened)->toBe([$season->race_goal_id, $season->race_goal_id, null])
+        ->and(Season::query()->where('user_id', $user->id)->pluck('id')->all())->toBe([$season->id])
+        ->and($season->refresh()->ends_at->toDateString())->toBe('2026-12-20')
+        ->and($season->record_settled_at)->toBeNull();
+});
 
 it('plans the week after a reopened race as it plans one moved on race day', function (): void {
     $onRaceDay = athleteThroughTaper();

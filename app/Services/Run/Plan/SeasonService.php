@@ -19,6 +19,7 @@ use App\Services\Run\Ingest\HydrationBacklog;
 use App\Services\Gamification\SeasonGamificationContext;
 use App\Services\Gamification\SeasonRecordBuilder;
 use App\Support\Numeric;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -232,18 +233,22 @@ final readonly class SeasonService
         return $season;
     }
 
-    /** Carries a race's season on to the race's new date, in place of the one without a race that opened once it had ended. */
-    public function resumeFor(RaceGoal $race): void
+    /** Carries the season a race was trained in on to the race's new date, in place of any that opened after the date it left. */
+    public function resumeFor(RaceGoal $race, Carbon $previousDate): void
     {
-        $season = Season::query()->where('race_goal_id', $race->id)->orderByDesc('starts_at')->first();
+        $season = Season::query()
+            ->where('race_goal_id', $race->id)
+            ->where('starts_at', '<=', $previousDate->toDateString())
+            ->orderByDesc('starts_at')
+            ->first();
         if ($season === null) {
             return;
         }
 
         Season::query()
             ->where('user_id', $race->user_id)
-            ->whereNull('race_goal_id')
-            ->where('starts_at', '>', $season->starts_at->toDateString())
+            ->where(fn (Builder $query): Builder => $query->whereNull('race_goal_id')->orWhere('race_goal_id', $race->id))
+            ->where('starts_at', '>', $previousDate->toDateString())
             ->get()
             ->each->delete();
 
