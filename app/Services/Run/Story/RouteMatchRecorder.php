@@ -23,6 +23,8 @@ class RouteMatchRecorder
 {
     private const int INSERT_CHUNK = 500;
 
+    private const int DEADLOCK_ATTEMPTS = 3;
+
     /** Idempotent, and pairs in both directions of time, since history is ingested out of order. */
     public function record(Activity $activity): void
     {
@@ -44,26 +46,24 @@ class RouteMatchRecorder
                 ->orWhere('earlier_activity_id', $activity->id)
                 ->delete();
             $this->insert($pairs);
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     public function rebuildForUser(User $user): void
     {
         $runs = $this->routedRuns($user->id);
 
-        $pairs = [];
-        foreach ($runs as $i => $run) {
-            foreach (array_slice($runs, $i + 1) as $other) {
-                $pairs[] = $this->pair($run, $other);
-            }
-        }
-
-        DB::transaction(function () use ($user, $pairs): void {
+        DB::transaction(function () use ($user, $runs): void {
             DB::table('route_matches')
                 ->whereIn('activity_id', Activity::query()->withStubs()->where('user_id', $user->id)->select('id'))
                 ->delete();
-            $this->insert($pairs);
-        });
+            foreach ($runs as $i => $run) {
+                $this->insert(array_map(
+                    fn (array $other): ?array => $this->pair($run, $other),
+                    array_slice($runs, $i + 1),
+                ));
+            }
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /**

@@ -73,11 +73,12 @@ it('converges when a run is recorded again, and drops pairs its new route breaks
     $user = User::factory()->create();
     $first = routedRun($user, '2026-03-01 06:00:00');
     $second = routedRun($user, '2026-03-08 06:00:00');
+    $third = routedRun($user, '2026-03-15 06:00:00');
     $recorder = app(RouteMatchRecorder::class);
 
     $recorder->record($second);
     $recorder->record($second);
-    expect(routePairs())->toBe([[$second->id, $first->id]]);
+    expect(routePairs())->toBe([[$second->id, $first->id], [$third->id, $second->id]]);
 
     nonNull($second->detail)->update(['summary_polyline' => null]);
     $recorder->record($second);
