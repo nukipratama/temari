@@ -14,9 +14,10 @@ use Illuminate\Support\Arr;
  * The session a day actually asks for, read off persisted state alone: a
  * recorded eased distance is an easy run of that distance, a recorded pace
  * ease keeps the stored type and distance
- * but runs at the easy band's slow end, and anything else is the stored
- * session. The scorer, the renderer, the week totals and the narrator tools
- * all read this one rule. See `docs/decisions/the-eased-session-leads.md`.
+ * but runs at the easy band's slow end, a day its race moved away from asks
+ * for the distance run on it, and anything else is the stored session. The
+ * scorer, the renderer, the week totals and the narrator tools all read this
+ * one rule. See `docs/decisions/the-eased-session-leads.md`.
  */
 final readonly class EffectiveSession
 {
@@ -39,6 +40,10 @@ final readonly class EffectiveSession
 
     public static function of(PlannedSession $session, float $storedCoreKm): self
     {
+        if ($session->race_moved_ran_km !== null) {
+            return new self($session->session_type, $session->race_moved_ran_km);
+        }
+
         if ($session->clamped_km !== null) {
             /** @var array{hard_minutes: int, original_hard_minutes: int, pace_band: string, pace_sec_per_km: int|null}|null $dose */
             $dose = Arr::get($session->readiness_assessment ?? [], 'adjustment.quality_dose');

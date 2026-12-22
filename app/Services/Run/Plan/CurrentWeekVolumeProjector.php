@@ -97,8 +97,8 @@ final readonly class CurrentWeekVolumeProjector
 
     private function runsEasy(PlannedSession $session): bool
     {
-        return $session->session_type === SessionType::Easy
-            || IntensityPrescription::isEasyQualityDay($session, $session->session_type);
+        return $session->race_moved_ran_km === null
+            && ($session->session_type === SessionType::Easy || IntensityPrescription::isEasyQualityDay($session, $session->session_type));
     }
 
     /** @param array<string, array{meters: float}> $activityByDate */

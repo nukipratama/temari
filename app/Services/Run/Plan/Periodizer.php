@@ -675,7 +675,7 @@ final readonly class Periodizer
             ->get([
                 'id', 'date', 'pinned', 'status', 'session_type', 'prescribed_hard_minutes', 'prescribed_pace_band',
                 'clamped_km', 'eased_pace_sec_per_km', 'readiness_assessment', 'prescribed_pace_sec_per_km', 'prescription_race_context', 'intent_evidence',
-                'pacing_position',
+                'pacing_position', 'race_moved_ran_km',
             ]);
     }
 
@@ -685,7 +685,7 @@ final readonly class Periodizer
         foreach ($sessions as $session) {
             $date = $session->date->toDateString();
             if (($session->pinned && ! isset($inputs->pinnedDates[$date]))
-                || ($session->status !== PlannedSessionStatus::Planned && ! isset($inputs->settledDates[$date]))) {
+                || (($session->race_moved_ran_km !== null || $session->status !== PlannedSessionStatus::Planned) && ! isset($inputs->settledDates[$date]))) {
                 return true;
             }
 

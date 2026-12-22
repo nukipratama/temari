@@ -413,9 +413,9 @@ final readonly class PlanInputsGatherer
     private function fixedPlanDaysIn(User $user, Carbon $weekStart, Carbon $today, Carbon $to, array $baseline, ?array $paces): array
     {
         $sessions = ($this->plannedSessions)($user->id, $weekStart->toDateString(), $to->toDateString());
-        $rows = $sessions->filter(static fn (PlannedSession $session): bool => $session->pinned || $session->skipped || $session->status !== PlannedSessionStatus::Planned || $session->date->lt($today));
+        $rows = $sessions->filter(static fn (PlannedSession $session): bool => $session->pinned || $session->skipped || $session->race_moved_ran_km !== null || $session->status !== PlannedSessionStatus::Planned || $session->date->lt($today));
         $easyDaysByWeek = $sessions
-            ->filter(static fn (PlannedSession $session): bool => $session->session_type === SessionType::Easy)
+            ->filter(static fn (PlannedSession $session): bool => $session->session_type === SessionType::Easy && $session->race_moved_ran_km === null)
             ->countBy(static fn (PlannedSession $session): string => $session->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
 
         $pinned = [];
@@ -423,7 +423,7 @@ final readonly class PlanInputsGatherer
         $fixed = [];
         foreach ($rows as $row) {
             $date = $row->date->toDateString();
-            if ($row->skipped || in_array($row->status, [PlannedSessionStatus::Skip, PlannedSessionStatus::Missed], true) || ($row->date->lt($today) && $row->status === PlannedSessionStatus::Planned)) {
+            if ($row->skipped || in_array($row->status, [PlannedSessionStatus::Skip, PlannedSessionStatus::Missed], true) || (($row->race_moved_ran_km !== null || $row->date->lt($today)) && $row->status === PlannedSessionStatus::Planned)) {
                 if (! $row->date->lt($today)) {
                     $settled[$date] = true;
                     if ($row->pinned) {

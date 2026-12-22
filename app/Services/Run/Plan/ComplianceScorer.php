@@ -103,7 +103,7 @@ final readonly class ComplianceScorer
             if ($row->made_up_from_id !== null && ! self::madeUpSessionShownFirst($row, $runsByDate[$date] ?? [], $shownByActivity)) {
                 $declaredAfterRunDates[$date] = true;
             }
-            $recommendation = $anchor === null || $row->made_up_on !== null || isset($declaredAfterRunDates[$date]) ? null : ($shownByActivity[$anchor->id] ?? null);
+            $recommendation = $anchor === null || $row->race_moved_ran_km !== null || $row->made_up_on !== null || isset($declaredAfterRunDates[$date]) ? null : ($shownByActivity[$anchor->id] ?? null);
             if ($recommendation !== null && isset($overriddenAt[$date]) && $recommendation->getRawOriginal('shown_at') < $overriddenAt[$date]) {
                 $recommendation = null;
             }
@@ -446,6 +446,11 @@ final readonly class ComplianceScorer
         if ($row === null) {
             return;
         }
+        if ($row->race_moved_ran_km !== null) {
+            $this->settleMovedRace($user, $row, $today);
+
+            return;
+        }
 
         $verdict = $this->verdictsFor($user, Collection::wrap([$row]), $today)[$date->toDateString()] ?? null;
         if ($verdict === null) {
@@ -480,11 +485,39 @@ final readonly class ComplianceScorer
         if ($row === null || $row->status === PlannedSessionStatus::Skip) {
             return;
         }
+        if ($row->race_moved_ran_km !== null) {
+            $this->settleMovedRace($user, $row, $today);
+
+            return;
+        }
 
         $verdict = $this->verdictsFor($user, Collection::wrap([$row]), $today)[$date->toDateString()] ?? null;
         if ($verdict !== null) {
             self::applyVerdict($row, $verdict);
         }
+    }
+
+    /**
+     * Turns a day its race moved away from into an easy day of the km run on it, or a rest day when
+     * nothing was run, and grades it as that. Runs again whenever the day's runs change. See
+     * `docs/decisions/a-moved-race-leaves-an-ordinary-day.md`.
+     */
+    public function settleMovedRace(User $user, PlannedSession $row, Carbon $today): void
+    {
+        $ranKm = $this->sessionMatcher->activityByDate($user, $row->date, $row->date)[$row->date->toDateString()]['km'] ?? 0.0;
+
+        $row->fill([
+            'session_type' => $ranKm > 0.0 ? SessionType::Easy : SessionType::Rest,
+            'race_distance_m' => null,
+            'race_moved_ran_km' => $ranKm,
+            'skipped' => false,
+            'clamped_km' => null,
+            'eased_pace_sec_per_km' => null,
+            'readiness_assessment' => null,
+            'status' => PlannedSessionStatus::Planned,
+        ]);
+        $verdict = SessionMatcher::scoreFor($ranKm, $ranKm, $row->date->lt($today), false);
+        self::applyVerdict($row, [...$verdict, 'distance_score' => $verdict['score'], 'prescribed_km' => $ranKm, 'unfloored_km' => $ranKm]);
     }
 
     /**
