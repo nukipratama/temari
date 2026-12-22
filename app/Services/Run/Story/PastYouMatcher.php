@@ -264,22 +264,8 @@ class PastYouMatcher
             return null;
         }
 
-        if ($this->paceBand($past->paceSecPerKm) !== $this->paceBand($current->paceSecPerKm)) {
-            return null;
-        }
-
         $distanceGap = abs($current->distanceM - $past->distanceM);
-        if ($distanceGap > self::DISTANCE_TOLERANCE_M) {
-            return null;
-        }
-
-        if ($current->plannedSessionType instanceof SessionType
-            && $past->plannedSessionType instanceof SessionType
-            && $current->plannedSessionType !== $past->plannedSessionType) {
-            return null;
-        }
-
-        if (! $this->temperaturesMatch($current->weatherTempC, $past->weatherTempC)) {
+        if ($distanceGap > self::DISTANCE_TOLERANCE_M || ! $this->isSameKindOfRun($current, $past)) {
             return null;
         }
 
@@ -288,11 +274,7 @@ class PastYouMatcher
         $currentElevation = $current->elevationPerKm();
         $pastElevation = $past->elevationPerKm();
         if ($currentElevation !== null && $pastElevation !== null) {
-            $elevationGap = abs($currentElevation - $pastElevation);
-            if ($elevationGap > self::ELEVATION_TOLERANCE_M_PER_KM) {
-                return null;
-            }
-            $axes[] = [self::WEIGHT_ELEVATION, 1.0 - $elevationGap / self::ELEVATION_TOLERANCE_M_PER_KM];
+            $axes[] = [self::WEIGHT_ELEVATION, 1.0 - abs($currentElevation - $pastElevation) / self::ELEVATION_TOLERANCE_M_PER_KM];
         }
 
         $axes[] = [self::WEIGHT_TIME_OF_DAY, 1.0 - $this->timeOfDayGap($current, $past) / (12 * 60)];
@@ -306,6 +288,25 @@ class PastYouMatcher
         }
 
         return $weighted / $totalWeight;
+    }
+
+    /**
+     * The hard rules that make a pace gap mean something, whatever the two runs' dates and distances.
+     * A reading either run lacks never rejects the pair.
+     */
+    public function isSameKindOfRun(ComparableRun $current, ComparableRun $past): bool
+    {
+        $currentElevation = $current->elevationPerKm();
+        $pastElevation = $past->elevationPerKm();
+
+        return $this->paceBand($past->paceSecPerKm) === $this->paceBand($current->paceSecPerKm)
+            && (! $current->plannedSessionType instanceof SessionType
+                || ! $past->plannedSessionType instanceof SessionType
+                || $current->plannedSessionType === $past->plannedSessionType)
+            && $this->temperaturesMatch($current->weatherTempC, $past->weatherTempC)
+            && ($currentElevation === null
+                || $pastElevation === null
+                || abs($currentElevation - $pastElevation) <= self::ELEVATION_TOLERANCE_M_PER_KM);
     }
 
     /** Minutes apart on the clock, wrapping midnight, so 23:30 and 00:30 read as an hour. */

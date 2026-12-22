@@ -45,6 +45,7 @@ use App\Services\Run\Metrics\WeeklyAggregator;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\TrainingBaseline;
 use App\Services\Run\Plan\WeekPlanBuilder;
+use App\Services\Run\Story\RouteMatchRecorder;
 use App\Services\Run\Story\RunCardFactory;
 use App\Services\Run\Story\Temari;
 use App\Services\Run\Story\Vibe;
@@ -81,13 +82,15 @@ class DemoRunSeeder
         private readonly Periodizer $periodizer,
         private readonly TrainingBaseline $trainingBaseline,
         private readonly TrendSnapshotWriter $trendSnapshots,
+        private readonly RouteMatchRecorder $routeMatches,
         private readonly PolylineEncoder $polylineEncoder = new PolylineEncoder(),
     ) {
     }
 
-    private function demoPolyline(int $distanceM, int $seed, DemoLocation $location): string
+    /** One loop per spot and whole kilometre, so runs from the same place repeat a route. */
+    private function demoPolyline(int $distanceM, DemoLocation $location): string
     {
-        $rng = new Randomizer(new Mt19937($seed));
+        $rng = new Randomizer(new Mt19937((int) abs(crc32($location->name.':'.intdiv($distanceM, 1000)))));
 
         $lat = $location->lat;
         $lng = $location->lng;
@@ -146,6 +149,8 @@ class DemoRunSeeder
             // demo:daily-refresh scheduler keeps it current from here on.
             $this->seedOne($user, $this->modestBlueprintFor(Carbon::today()));
             $count++;
+
+            $this->routeMatches->rebuildForUser($user);
 
             $log('Rebuilding weekly snapshots...');
             $weeks = $this->weeklyAggregator->rebuildFor($user);
@@ -217,6 +222,7 @@ class DemoRunSeeder
             } else {
                 $log('Rest day, refreshing narration only.');
             }
+            $this->routeMatches->rebuildForUser($user);
 
             // CTL is cumulative, so roll the new run forward into every later
             // week's snapshot, then refresh today's greeting + briefing narration.
@@ -842,7 +848,7 @@ class DemoRunSeeder
             'splits_metric' => $splits,
             'laps' => $laps,
             'summary_polyline' => $blueprint->hasGps
-                ? $this->demoPolyline($blueprint->distanceM, $blueprint->seed(), $location)
+                ? $this->demoPolyline($blueprint->distanceM, $location)
                 : null,
             'start_lat' => $blueprint->hasGps ? $location->lat : null,
             'start_lng' => $blueprint->hasGps ? $location->lng : null,

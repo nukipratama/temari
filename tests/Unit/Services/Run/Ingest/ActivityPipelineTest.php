@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Events\ActivityIngested;
 use App\Jobs\Geo\ResolveActivityLocationJob;
+use App\Jobs\Run\MatchRouteJob;
 use App\Actions\Gamification\DetectActivityMilestonesAction;
 use App\Actions\Run\Story\RecomputeCardClaimsAction;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
@@ -1044,6 +1045,22 @@ it('dispatches ResolveActivityLocationJob when the activity has start coords', f
 
     $detail = ActivityDetail::query()->where('activity_id', $activity->id)->firstOrFail();
     Bus::assertDispatched(fn (ResolveActivityLocationJob $job): bool => $job->activityDetailId === $detail->id);
+});
+
+it('queues the route match apart from the ingest itself', function (): void {
+    $activity = makeActivityWithConnection();
+
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response([
+            'name' => 'Morning Run', 'start_date_local' => '2026-05-10 06:30:00',
+            'distance' => 5000, 'moving_time' => 1800, 'elapsed_time' => 1800, 'splits_metric' => [],
+        ]),
+        'strava.com/api/v3/activities/999/streams*' => Http::response([]),
+    ]);
+
+    activityPipeline()->ingest($activity);
+
+    Bus::assertDispatched(fn (MatchRouteJob $job): bool => $job->activityId === $activity->id);
 });
 
 it('does NOT dispatch ResolveActivityLocationJob when the activity has no coords', function (): void {

@@ -23,6 +23,7 @@ use App\Services\Run\Story\Card\CardFacts;
 use App\Services\Run\Story\CardPresenter;
 use App\Services\Run\Story\PastYouDuelBuilder;
 use App\Services\Run\Story\PastYouMatcher;
+use App\Services\Run\Story\SameRouteBuilder;
 use App\Services\Run\Story\Temari;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -83,7 +84,7 @@ class RunController extends Controller
 
     private const array UNREAD_PER_KM_KEYS = ['distance_m', 'elapsed_sec', 'high_hr_sec_by_gap_pace'];
 
-    public function show(Request $request, Activity $activity, PastYouMatcher $matcher, CardPresenter $cards, DetailHydrator $hydrator, PastYouDuelBuilder $duelBuilder, PrBibResolver $prBib, RunHardMinutes $hardMinutes): Response
+    public function show(Request $request, Activity $activity, PastYouMatcher $matcher, CardPresenter $cards, DetailHydrator $hydrator, PastYouDuelBuilder $duelBuilder, PrBibResolver $prBib, RunHardMinutes $hardMinutes, SameRouteBuilder $sameRoute): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -173,6 +174,7 @@ class RunController extends Controller
 
                 return $match;
             },
+            'sameRoute' => fn (): ?array => $sameRoute->build($activity),
             'prBib' => fn (): ?array => $prBib->resolve($activity, $detail),
             'hardMinutes' => fn (): ?array => $hardMinutes->for($user, $detail),
             'pacingReview' => fn (): ?array => PacingReview::for($user, $detail),
