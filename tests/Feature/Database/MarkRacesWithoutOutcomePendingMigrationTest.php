@@ -46,3 +46,16 @@ it('marks only races without an outcome dated from the day outcomes were added',
     'confirmed' => ['2026-11-29', RaceOutcome::Confirmed, RaceOutcome::Confirmed],
     'cancelled' => ['2027-03-06', RaceOutcome::Cancelled, RaceOutcome::Cancelled],
 ]);
+
+it('tells a race retired before its day from one closed on or after it', function (string $completedAt, ?RaceOutcome $after): void {
+    $race = RaceGoal::factory()->create(['race_date' => '2026-11-29', 'completed_at' => $completedAt, 'outcome' => null]);
+
+    runMarkRacesWithoutOutcomePendingMigration();
+
+    expect($race->refresh()->outcome)->toBe($after);
+})->with([
+    'replaced or called off earlier' => ['2026-09-20 10:00:00', null],
+    'the evening before' => ['2026-11-28 23:59:59', null],
+    'on race day' => ['2026-11-29 00:00:00', RaceOutcome::Pending],
+    'closed the morning after' => ['2026-11-30 00:10:00', RaceOutcome::Pending],
+]);
