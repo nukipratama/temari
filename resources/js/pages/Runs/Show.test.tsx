@@ -158,6 +158,7 @@ function renderShow(
             moodFallback="chill"
             isChainHead
             pastYou={null}
+            sameRoute={null}
             prBib={null}
             hardMinutes={null}
             pacingReview={null}
@@ -269,6 +270,21 @@ describe('Runs/Show', () => {
         ).not.toBeInTheDocument();
         expect(screen.queryByText('The breakdown')).not.toBeInTheDocument();
         expect(screen.queryByText('Splits per km')).not.toBeInTheDocument();
+    });
+
+    it('passes the same-route line to the map slab', () => {
+        renderShow({
+            detail: { ...detail, weather_temp_c: 27 },
+            sameRoute: {
+                visit: 2,
+                fastest: null,
+                latest: { activity_id: 7, pace_sec_per_km: 400 },
+            },
+        });
+
+        expect(
+            screen.getByRole('link', { name: 'last similar run 6:40/km' }),
+        ).toBeInTheDocument();
     });
 
     it('slots the past-you card between the hero and the narration', () => {

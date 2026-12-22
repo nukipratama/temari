@@ -12,8 +12,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reads a run against the athlete's own earlier runs on the same route: the first, the fastest and
- * the latest of those {@see PastYouMatcher::isSameKindOfRun()} calls comparable.
+ * Reads a run against the athlete's own earlier runs on the same route: every visit is
+ * counted, and the fastest and latest come from those {@see PastYouMatcher::isSameKindOfRun()} calls comparable.
  */
 class SameRouteBuilder
 {
@@ -22,7 +22,9 @@ class SameRouteBuilder
     }
 
     /**
-     * @return array{visit: int, runs: list<array{roles: list<string>, activity_id: int, date: string, pace_sec_per_km: float, average_heartrate: float|null}>}|null
+     * `fastest` is null when the latest comparable run is also the fastest.
+     *
+     * @return array{visit: int, fastest: array{activity_id: int, pace_sec_per_km: float}|null, latest: array{activity_id: int, pace_sec_per_km: float}}|null
      */
     public function build(Activity $activity): ?array
     {
@@ -50,29 +52,24 @@ class SameRouteBuilder
             return null;
         }
 
-        $picks = [
-            'first' => $comparable[0],
-            'best' => array_reduce(
-                $comparable,
-                static fn (ComparableRun $best, ComparableRun $run): ComparableRun => $run->paceSecPerKm < $best->paceSecPerKm ? $run : $best,
-                $comparable[0],
-            ),
-            'latest' => $comparable[count($comparable) - 1],
+        $latest = $comparable[count($comparable) - 1];
+        $fastest = array_reduce(
+            $comparable,
+            static fn (ComparableRun $best, ComparableRun $run): ComparableRun => $run->paceSecPerKm < $best->paceSecPerKm ? $run : $best,
+            $latest,
+        );
+
+        return [
+            'visit' => count($runs) + 1,
+            'fastest' => $fastest === $latest ? null : self::pace($fastest),
+            'latest' => self::pace($latest),
         ];
+    }
 
-        $rows = [];
-        foreach ($picks as $role => $run) {
-            $rows[$run->activityId] ??= [
-                'roles' => [],
-                'activity_id' => $run->activityId,
-                'date' => $run->startedAt->toDateString(),
-                'pace_sec_per_km' => round($run->paceSecPerKm, 1),
-                'average_heartrate' => $run->averageHeartrate === null ? null : round($run->averageHeartrate, 1),
-            ];
-            $rows[$run->activityId]['roles'][] = $role;
-        }
-
-        return ['visit' => count($runs) + 1, 'runs' => array_values($rows)];
+    /** @return array{activity_id: int, pace_sec_per_km: float} */
+    private static function pace(ComparableRun $run): array
+    {
+        return ['activity_id' => $run->activityId, 'pace_sec_per_km' => round($run->paceSecPerKm, 1)];
     }
 
     /**

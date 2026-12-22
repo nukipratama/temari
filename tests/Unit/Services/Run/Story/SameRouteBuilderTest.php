@@ -41,33 +41,33 @@ it('shows nothing for a run whose route is new', function (): void {
     expect(app(SameRouteBuilder::class)->build(routeVisit(User::factory()->create(), '2026-03-15', 420)))->toBeNull();
 });
 
-it('picks the first, the fastest and the latest earlier run', function (): void {
+it('picks the fastest and the latest earlier run', function (): void {
     $user = User::factory()->create();
-    $first = routeVisit($user, '2026-01-01', 440);
     $slower = routeVisit($user, '2026-01-10', 445);
-    $best = routeVisit($user, '2026-02-01', 400, ['average_heartrate' => null]);
+    $best = routeVisit($user, '2026-02-01', 400);
     $latest = routeVisit($user, '2026-03-10', 430);
     $current = routeVisit($user, '2026-03-15', 420);
-    onRoute($current, $first, $slower, $best, $latest);
+    onRoute($current, $slower, $best, $latest);
 
-    expect(app(SameRouteBuilder::class)->build($current))->toBe(['visit' => 5, 'runs' => [
-        ['roles' => ['first'], 'activity_id' => $first->id, 'date' => '2026-01-01', 'pace_sec_per_km' => 440.0, 'average_heartrate' => 150.0],
-        ['roles' => ['best'], 'activity_id' => $best->id, 'date' => '2026-02-01', 'pace_sec_per_km' => 400.0, 'average_heartrate' => null],
-        ['roles' => ['latest'], 'activity_id' => $latest->id, 'date' => '2026-03-10', 'pace_sec_per_km' => 430.0, 'average_heartrate' => 150.0],
-    ]]);
+    expect(app(SameRouteBuilder::class)->build($current))->toBe([
+        'visit' => 4,
+        'fastest' => ['activity_id' => $best->id, 'pace_sec_per_km' => 400.0],
+        'latest' => ['activity_id' => $latest->id, 'pace_sec_per_km' => 430.0],
+    ]);
 });
 
-it('names one run once when it fills more than one role', function (): void {
+it('names the latest run alone when it is also the fastest', function (): void {
     $user = User::factory()->create();
-    $only = routeVisit($user, '2026-03-10', 430);
+    $slower = routeVisit($user, '2026-01-10', 445);
+    $latest = routeVisit($user, '2026-03-10', 430);
     $current = routeVisit($user, '2026-03-15', 420);
-    onRoute($current, $only);
+    onRoute($current, $slower, $latest);
 
-    $route = nonNull(app(SameRouteBuilder::class)->build($current));
-
-    expect($route['visit'])->toBe(2)
-        ->and($route['runs'])->toHaveCount(1)
-        ->and(data_get($route, 'runs.0.roles'))->toBe(['first', 'best', 'latest']);
+    expect(app(SameRouteBuilder::class)->build($current))->toBe([
+        'visit' => 3,
+        'fastest' => null,
+        'latest' => ['activity_id' => $latest->id, 'pace_sec_per_km' => 430.0],
+    ]);
 });
 
 it('counts every visit but compares only runs of the same kind', function (array $unfair): void {
@@ -81,7 +81,8 @@ it('counts every visit but compares only runs of the same kind', function (array
     $route = nonNull(app(SameRouteBuilder::class)->build($current));
 
     expect($route['visit'])->toBe(3)
-        ->and(array_column($route['runs'], 'activity_id'))->toBe([$fair->id]);
+        ->and($route['fastest'])->toBeNull()
+        ->and($route['latest']['activity_id'])->toBe($fair->id);
 })->with([
     'a faster pace band' => [['elapsed_time' => 1_700]],
     'a much hotter day' => [['weather_temp_c' => 32]],

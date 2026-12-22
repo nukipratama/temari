@@ -45,6 +45,11 @@ within 3°C when both runs have it, and matching planned session types when both
 runs map to one). A run maps to its date's non-rest planned session only when it
 is the only run that date. Missing intent falls back to the pace-band rule.
 
+The rules that don't depend on dates or distance (pace band, session type,
+temperature, elevation) are
+[isSameKindOfRun()](app/Services/Run/Story/PastYouMatcher.php), which the run
+page's same-route comparison shares; see [[run-detail]].
+
 A pair must score at least 0.6 on the similarity axes: distance, elevation, time
 of day and season. The same score ranks the candidates that pass, so selection
 stays blind to the outcome. An axis neither run can answer is dropped and the

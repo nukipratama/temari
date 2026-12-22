@@ -2,6 +2,7 @@ import { Navigation, Wind } from 'lucide-react';
 
 import type { ActivityDetail } from '@/types/inertia';
 
+import SameRouteLine, { type SameRoute } from '@/components/run/SameRouteLine';
 import DownloadNotice from '@/components/ui/DownloadNotice';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
@@ -18,8 +19,13 @@ const WeatherRail = lazyIsland(() => import('@/components/run/WeatherRail'));
  */
 export default function MapWeatherPanel({
     detail,
+    sameRoute = null,
     className,
-}: Readonly<{ detail: ActivityDetail; className?: string }>) {
+}: Readonly<{
+    detail: ActivityDetail;
+    sameRoute?: SameRoute | null;
+    className?: string;
+}>) {
     const temp = detail.weather_temp_c;
     const humidity = detail.weather_humidity_pct;
     const location = detail.location_name;
@@ -58,6 +64,7 @@ export default function MapWeatherPanel({
                     distanceKm={formatKm(detail.distance)}
                 />
             )}
+            {sameRoute !== null && <SameRouteLine route={sameRoute} />}
             {hasConditions && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                     {temp != null && (

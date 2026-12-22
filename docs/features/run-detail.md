@@ -18,12 +18,17 @@ code_refs:
   - resources/js/hooks/useRunQuestions.ts
   - resources/js/components/run/RunLenses.tsx
   - resources/js/components/run/MapWeatherPanel.tsx
+  - resources/js/components/run/SameRouteLine.tsx
   - resources/js/components/run/WeatherRail.tsx
   - resources/js/components/run/VitalsCard.tsx
   - resources/js/components/run/SplitsChart.tsx
   - resources/js/components/run/HardMinuteHeatLine.tsx
   - app/Services/Run/Metrics/RunHardMinutes.php
   - app/Services/Run/Plan/PacingReview.php
+  - app/Services/Run/Story/SameRouteBuilder.php
+  - app/Services/Run/Story/RouteMatchRecorder.php
+  - app/Services/Geo/RouteShape.php
+  - app/Jobs/Run/MatchRouteJob.php
   - app/Services/Run/Metrics/RunDistanceTimes.php
   - resources/js/components/run/PacingReview.tsx
   - resources/js/components/pacing/PacingReviewStrip.tsx
@@ -169,6 +174,42 @@ contrast reads as progress, while the home screen's trend verdict runs off the
 same matcher but picks the most *comparable* run instead. Both selections, and
 the verdict's outcomes, are [[past-you-engine]]. No match means no card at all,
 not an empty state.
+
+## Same route
+
+When a run repeats a route, [SameRouteLine](../../resources/js/components/run/SameRouteLine.tsx)
+adds one line between the map and the conditions: "8th time on this route", counting
+every run there, and "similar runs: fastest 6:32/km · last 6:35/km", each pace linking
+to its run. The paces name their scope because a quicker tempo on the same route is
+left out of them. It states facts and gives no verdict: Past You stays the page's one
+comparison with a better-or-worse reading, and picks by distance and effort wherever
+the run was. When the last similar run is also the fastest, only it is named.
+
+**What counts as the same route.** [RouteShape](../../app/Services/Geo/RouteShape.php)
+turns `summary_polyline` into the set of 0.0005° grid cells it crosses, filling in
+between its points. Two runs share a route when each covers at least 80% of the
+other's cells, a cell also matching any of its eight neighbours (roughly 50 to
+100 m of GPS drift), and their distances are within 15%. Direction is ignored: a
+loop run the other way round is the same ground and the same climb, and a one-way
+route run back uphill is still kept out of the comparison by the climb rule below.
+Laps of one track match other sessions of about the same distance there. A
+polyline of fewer than five cells, a treadmill's scribble, has no route.
+
+**Matched at ingest, never on a page load.** After a run is ingested,
+[MatchRouteJob](../../app/Jobs/Run/MatchRouteJob.php) has
+[RouteMatchRecorder](../../app/Services/Run/Story/RouteMatchRecorder.php) compare it
+with the athlete's other runs of about that distance and store each match in
+`route_matches`, once per pair, from the later run to the earlier one. Runs land
+out of order, so it pairs in both directions of time, and recording a run again
+replaces its pairs. Two uploads of one run overlap in time and are not a repeat.
+Both columns cascade off `activities`, so a deleted run leaves the matches with it.
+
+**What is compared.** [SameRouteBuilder](../../app/Services/Run/Story/SameRouteBuilder.php)
+counts every visit, then compares only with earlier ones that pass
+`PastYouMatcher::isSameKindOfRun()`: pace band, planned session type, temperature
+and climb, the same rules Past You uses, without its 21-day gap or 500 m window,
+since the last visit is worth seeing however recent it was. With no comparable
+visit there is nothing on the page. See [[past-you-engine]].
 
 ## What Temari says — headline, story and claims
 

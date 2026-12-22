@@ -415,6 +415,31 @@ it('carries the viewed run\'s effort on the past-you match', function (): void {
             ->where('pastYou.effort', 'easy'));
 });
 
+it('compares the run with an earlier one on the same route', function (): void {
+    $user = User::factory()->create();
+    [$past, $activity] = array_map(static function (int $daysAgo) use ($user): Activity {
+        $run = Activity::factory()->for($user)->analyzed()->create();
+        ActivityDetail::factory()->for($run)->create([
+            'distance' => 5_000,
+            'elapsed_time' => 2_100,
+            'start_date_local' => Carbon::today()->subDays($daysAgo),
+            'total_elevation_gain' => 20,
+            'weather_temp_c' => 25,
+        ]);
+
+        return $run;
+    }, [7, 0]);
+    DB::table('route_matches')->insert(['activity_id' => $activity->id, 'earlier_activity_id' => $past->id]);
+
+    $this->actingAs($user)->get("/activities/{$activity->id}")
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sameRoute.visit', 2)
+            ->where('sameRoute.latest.activity_id', $past->id));
+    $this->actingAs($user)->get("/activities/{$past->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('sameRoute', null));
+});
+
 it('builds the km-by-km duel once both runs have splits', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
