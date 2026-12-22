@@ -153,3 +153,19 @@ it('keeps trimming an easy day once it becomes today', function (bool $pinned, b
     'unpinned' => [false, true],
     'pinned' => [true, false],
 ]);
+
+it('trims the days ahead by what is left once a day its race moved away from is counted whole', function (): void {
+    Carbon::setTestNow('2026-08-15 18:00:00');
+    $user = User::factory()->create();
+    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
+    PlannedSession::factory()->for($user)->create(['date' => $weekStart, 'session_type' => SessionType::Easy, 'phase' => PlanPhase::Taper]);
+    $moved = PlannedSession::factory()->for($user)->create(['date' => Carbon::today(), 'session_type' => SessionType::Easy, 'phase' => PlanPhase::Taper, 'race_moved_ran_km' => 10.0]);
+    PlannedSession::factory()->for($user)->create(['date' => $weekStart->copy()->addDays(6), 'session_type' => SessionType::Easy, 'phase' => PlanPhase::Taper]);
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->create())->create(['start_date_local' => $weekStart->copy()->setTime(6, 0), 'distance' => 6_500.0]);
+    $sessions = PlannedSession::query()->where('user_id', $user->id)->orderBy('date')->get();
+
+    $projection = app(CurrentWeekVolumeProjector::class)->project($user, $sessions, $weekStart, Carbon::today(), 10.0, 1.0, INF, INF, PlanRenderer::easyDayCount($sessions), null, $moved, null);
+
+    expect(array_keys($projection['scale_by_date']))->toBe(['2026-08-16'])
+        ->and(round($projection['scale_by_date']['2026-08-16'], 2))->toBe(round(4.1 / 5.3, 2));
+});

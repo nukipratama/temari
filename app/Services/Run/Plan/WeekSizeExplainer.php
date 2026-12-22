@@ -379,7 +379,7 @@ final readonly class WeekSizeExplainer
      */
     private static function kmOf(SessionType $type, Collection $week, array $baseline, float $multiplier): ?float
     {
-        $day = $week->first(static fn (PlannedSession $session): bool => $session->session_type === $type);
+        $day = $week->first(static fn (PlannedSession $session): bool => $session->session_type === $type && $session->race_moved_ran_km === null);
 
         return $day === null ? null : SegmentGenerator::coreKmFor(
             $type,

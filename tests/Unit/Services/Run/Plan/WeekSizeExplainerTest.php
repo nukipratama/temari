@@ -370,3 +370,11 @@ it('gives no step in a week whose volume the athlete sees no move in', function 
     'the season opened this week' => [['starts_at' => WEEK_SIZE_MONDAY], PlanPhase::Build, 14.0],
     'a volume floor filled in late' => [['anchor_weekly_volume_km' => 20.0, 'volume_floor_km' => 24.0], PlanPhase::Build, 14.0],
 ]);
+
+it('does not size the week by a day its race moved away from', function (): void {
+    $season = weekSizeSeason(['anchor_weekly_volume_km' => 8.0], longestKm: 5.6);
+    weekSizeWeek($season, PlanPhase::Build, days: [SessionType::Rest, SessionType::Rest, SessionType::Easy, SessionType::Rest, SessionType::Rest, SessionType::Rest, SessionType::Rest]);
+    PlannedSession::query()->where('user_id', $season->user_id)->where('session_type', SessionType::Easy)->update(['race_moved_ran_km' => 9.0]);
+
+    expect(weekSizeOf($season)['facts'])->not->toHaveKey('shortest easy run');
+});
