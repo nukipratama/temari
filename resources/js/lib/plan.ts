@@ -145,7 +145,7 @@ export const VERDICT_MEANING: Record<string, string> = {
 };
 
 /**
- * Day status as a glyph, never a colour: the day panel's headline reads its icon from here.
+ * Day status as a glyph, never a colour: the day's result line reads its icon from here.
  * `planned`/`hot` carry no entry — an upcoming day shows no glyph, and `hot`
  * is `overreached` read for intent rather than a status of its own.
  */
@@ -163,7 +163,7 @@ export function ranHot(day: PlanDay): boolean {
 }
 
 /**
- * The status glyph the day panel shows, per {@see STATUS_GLYPH}. A rest day
+ * The status glyph the day's result line shows, per {@see STATUS_GLYPH}. A rest day
  * kept as rest shows no glyph at all — its dashed effort edge already says
  * "rest" — and a day excused before the scorer has run is still `planned`
  * server-side, so `skipped` is checked ahead of `status`.

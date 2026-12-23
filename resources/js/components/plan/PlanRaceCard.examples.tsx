@@ -30,7 +30,7 @@ const CANDIDATE = {
 export default {
     name: 'PlanRaceCard',
     description:
-        'The race on Plan, louder as race day nears: a quiet countdown, a citrus race week, a lime race-day hero, then an inline confirm once it has passed. Renders nothing with no race or once the result is recorded (the season card owns those).',
+        'The race that leads the season card: its name, the days left and the goal, with the goal pace from race week, then an inline confirm once it has passed. Renders nothing with no race or once the result is recorded (the season card owns those).',
     usage: `<PlanRaceCard card={raceCard} supportedTimeSec={raceSupportedTimeSec} candidate={raceOutcomeCandidate} />`,
     states: [
         {

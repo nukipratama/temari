@@ -887,6 +887,18 @@ describe('DayDetail', () => {
         expect(screen.getByText(/not in one run/)).toBeInTheDocument();
     });
 
+    it('keeps the safety advice on a pinned day', () => {
+        renderDetail({
+            date: TODAY,
+            pinned: true,
+            advice_note: 'rest is the advice after the pain you reported.',
+        });
+
+        expect(
+            screen.getByText('rest is the advice after the pain you reported.'),
+        ).toBeInTheDocument();
+    });
+
     it('shows no advice line on a day nothing eased', () => {
         renderDetail();
 
@@ -1064,6 +1076,7 @@ describe('DayDetail override', () => {
             screen.queryByRole('button', { name: 'ease it again' }),
         ).not.toBeInTheDocument();
     });
+
     it('shows a dropped day from monday as the same easy line, with the full reason behind why and its bring-back left to the hero', () => {
         renderDetail({
             session_type: 'easy',

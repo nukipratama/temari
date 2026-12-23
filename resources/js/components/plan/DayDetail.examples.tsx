@@ -68,7 +68,6 @@ export default {
                         date: '2026-11-25',
                         distance_km: 3.7,
                         asked_km: 3.7,
-
                         pending_drop: {
                             session_type: 'interval',
                             time_trial: true,
@@ -87,7 +86,6 @@ export default {
                         date: '2026-11-25',
                         distance_km: 3.7,
                         asked_km: 3.7,
-
                         pending_drop: {
                             session_type: 'interval',
                             time_trial: true,

@@ -51,7 +51,7 @@ export function ranKm(day: WeekPlanDay): number | null {
     return day.actual_km !== null && day.actual_km > 0 ? day.actual_km : null;
 }
 
-export type DayHero = Omit<TodayHero, 'week'>;
+type DayHero = Omit<TodayHero, 'week'>;
 
 function raceHero(
     race: NonNullable<WeekPlan['race_today']>,
