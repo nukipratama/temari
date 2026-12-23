@@ -48,6 +48,7 @@ describe('planHero', () => {
             tone,
             eyebrow: 'Thu, jun 18 · next up',
             figure: '8.0',
+            unit: 'km',
         });
     });
 
@@ -71,12 +72,34 @@ describe('planHero', () => {
         );
     });
 
+    it('gives a word or a goal time no unit', () => {
+        expect(hero({ session_type: 'rest', distance_km: 0 }).unit).toBe(
+            undefined,
+        );
+        expect(hero({ skipped: true }).unit).toBe(undefined);
+        expect(hero({ date: RACE.race_date }, { raceCard: RACE }).unit).toBe(
+            undefined,
+        );
+    });
+
+    it('says why today was eased in place of the session line', () => {
+        const voice = 'hard sessions have landed close together.';
+        const eased_from = { session_type: 'tempo', distance_km: null, voice };
+
+        expect(
+            hero({ date: TODAY, session_type: 'rest', eased_from }).voice,
+        ).toBe(voice);
+        expect(hero({ date: '2026-06-18', eased_from }).voice).toBe(
+            'slow enough to talk.',
+        );
+    });
+
     it('puts safety advice before any line about the session', () => {
         const advice_note = 'rest is the advice after the pain you reported.';
 
-        expect(hero({ session_type: 'interval', advice_note }).voice).toBe(
-            advice_note,
-        );
+        expect(
+            hero({ date: TODAY, session_type: 'interval', advice_note }).voice,
+        ).toBe(advice_note);
     });
 
     it('shows a skipped day as rest, with what was planned', () => {
@@ -94,8 +117,8 @@ describe('planHero', () => {
                 session_type: 'tempo',
                 status: 'missed',
             }).facts,
-        ).toContain('km planned');
-        expect(hero().facts).toContain('km to run');
+        ).toContain('planned');
+        expect(hero().facts).toContain('to run');
     });
 
     it('invites a move only while a missed day can still take one', () => {

@@ -59,7 +59,7 @@ export default function SeasonTimeline({
     weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
-    /** The day selected earlier in this tab session. */
+    /** The day the page opens on when no link asked for one. */
     selectedDay?: string | null;
     /** Something about the whole plan, said right under the hero. */
     notice?: ReactNode;

@@ -3,7 +3,12 @@ import type { PlanRaceCard } from '@/types/inertia';
 
 import { type HeroTone } from '@/lib/effort';
 import { formatKm, formatNaiveMonthDayId } from '@/lib/pace';
-import { dayVerdict, sessionLabel, weekdayLabel } from '@/lib/plan';
+import {
+    dayVerdict,
+    safetyAdvice,
+    sessionLabel,
+    weekdayLabel,
+} from '@/lib/plan';
 import { dayHero, ranKm } from '@/lib/todayHero';
 
 export interface PlanHero {
@@ -11,6 +16,7 @@ export interface PlanHero {
     /** Which day it is and where it stands: "Thu, dec 24 · next up". */
     eyebrow: string;
     figure: string;
+    unit?: string;
     facts: string[];
     voice: string | null;
 }
@@ -97,7 +103,7 @@ export function planHero(
         .filter((part) => part !== null)
         .join(' · ');
     const voice =
-        day.advice_note ??
+        safetyAdvice(day, today) ??
         (isToday && nextDate === null
             ? 'nothing left to run this week.'
             : dayVoice(day, today));
@@ -117,11 +123,11 @@ export function planHero(
         };
     }
 
-    const { tone, figure, facts } = dayHero(
+    const { tone, figure, unit, facts } = dayHero(
         day,
         race,
         day.date < today ? 'planned' : 'to run',
     );
 
-    return { tone, eyebrow, figure, facts, voice };
+    return { tone, eyebrow, figure, unit, facts, voice };
 }

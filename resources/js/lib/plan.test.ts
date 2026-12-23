@@ -29,6 +29,7 @@ import {
     planEditLanded,
     judgedDayResult,
     paceEaseDelta,
+    safetyAdvice,
     paceLabel,
     raceLongPaceLabel,
     sessionHint,
@@ -630,6 +631,54 @@ describe('paceLabel', () => {
         expect(paceLabel(planDay({ session_type: 'rest', segments: [] }))).toBe(
             null,
         );
+    });
+});
+
+describe('safetyAdvice', () => {
+    const TODAY = '2026-06-17';
+    const eased = {
+        date: TODAY,
+        session_type: 'rest',
+        eased_from: { session_type: 'tempo', distance_km: 7, voice: null },
+    };
+
+    it.each([
+        ['a note on a day kept as written', { advice_note: 'rest.' }, 'rest.'],
+        [
+            'an eased session',
+            {
+                eased_from: {
+                    session_type: 'tempo',
+                    distance_km: null,
+                    voice: 'eased.',
+                },
+            },
+            'eased.',
+        ],
+        [
+            'an eased pace',
+            { pace_eased_from: { pace_sec_per_km: 300, voice: 'slower.' } },
+            'slower.',
+        ],
+        ['nothing', {}, null],
+    ])('reads %s', (_, overrides, advice) => {
+        expect(
+            safetyAdvice(planDay({ date: TODAY, ...overrides }), TODAY),
+        ).toBe(advice);
+    });
+
+    it('still advises a day eased to rest that came without a reason', () => {
+        expect(safetyAdvice(planDay(eased), TODAY)).toBe(
+            'rest today, the session can wait.',
+        );
+    });
+
+    it('has none for another day, a skipped one or one already run', () => {
+        const day = planDay(eased);
+
+        expect(safetyAdvice(day, '2026-06-16')).toBeNull();
+        expect(safetyAdvice({ ...day, skipped: true }, TODAY)).toBeNull();
+        expect(safetyAdvice({ ...day, actual_km: 4 }, TODAY)).toBeNull();
     });
 });
 

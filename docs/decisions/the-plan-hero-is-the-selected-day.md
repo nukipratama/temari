@@ -22,7 +22,7 @@ Plan printed 108 numbers over 3.4 phone screens. The next session sat under a ra
 
 ## Decision
 
-- **The hero is one day.** It opens on the next session, or the day `/plan?day=` asked for. Tapping a bar switches the hero, in that day's effort colour, with its move and skip on it. There is no second panel under the bars.
+- **The hero is one day.** It opens on the next session, or the day `/plan?day=` asked for. A day picked earlier in the tab comes back, except while today carries advice to rest or ease: then Plan opens on today, and that advice is the hero's line. Tapping a bar switches the hero, in that day's effort colour, with its move and skip on it. There is no second panel under the bars.
 - **The hero says the verdict in words**, "missed", "skipped" or "partial", since [[week-bars-carry-no-status-mark]].
 - **Three things about the week stay in the open:** its total, one line for the days the plan changed, and the hard-minute bar, only at or over the cap.
 - **"Why this week" holds the rest:** hard minutes, week size, tally, forecast gap, the plan's note and next week.

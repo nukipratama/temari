@@ -368,6 +368,38 @@ describe('Plan', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
+    describe('with safety advice on today', () => {
+        const advice = 'rest is the advice after the pain you reported.';
+        const advised = () =>
+            renderPlan({
+                weeks: BASE_PROPS.weeks.map((week) => ({
+                    ...week,
+                    days: [
+                        day({ id: 3, date: '2026-06-17', advice_note: advice }),
+                        ...week.days,
+                    ],
+                })),
+            });
+
+        it('opens on today over a day picked earlier in the tab', () => {
+            rememberPlanSelectedDay('2026-06-19');
+
+            advised();
+
+            expect(screen.getByRole('tabpanel')).toHaveTextContent(advice);
+        });
+
+        it('still opens the day a link asked for', () => {
+            window.history.replaceState({}, '', '/plan?day=2026-06-19');
+
+            advised();
+
+            expect(screen.getByRole('tabpanel')).toHaveTextContent(
+                'Fri, jun 19',
+            );
+        });
+    });
+
     it('opens the asked-for day at the top, with nothing to scroll to', () => {
         const scrollIntoView = vi.fn();
         Element.prototype.scrollIntoView = scrollIntoView;

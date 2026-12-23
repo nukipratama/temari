@@ -200,6 +200,22 @@ export function stillToRun(day: PlanDay, today: string): boolean {
     );
 }
 
+/** Why today's session should be eased or left, while it is still unrun; null when nothing is advised. */
+export function safetyAdvice(day: PlanDay, today: string): string | null {
+    if (day.date !== today || day.skipped || (day.actual_km ?? 0) > 0) {
+        return null;
+    }
+
+    return (
+        day.advice_note ??
+        day.eased_from?.voice ??
+        day.pace_eased_from?.voice ??
+        (day.eased_from !== null && day.session_type === 'rest'
+            ? 'rest today, the session can wait.'
+            : null)
+    );
+}
+
 /**
  * A run of days as one adherence figure: the mean of whatever compliance
  * scores exist, capping each day at 100 before averaging so a single big

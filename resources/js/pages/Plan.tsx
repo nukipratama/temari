@@ -30,7 +30,12 @@ import { showToast } from '@/hooks/useToast';
 import { appLayout } from '@/layouts/appLayout';
 import { readPlanSelectedDay } from '@/lib/navigationMemory';
 import { useTodayIso } from '@/lib/pace';
-import { planEditLanded, weekdayLabel, withSessionSkipped } from '@/lib/plan';
+import {
+    planEditLanded,
+    safetyAdvice,
+    weekdayLabel,
+    withSessionSkipped,
+} from '@/lib/plan';
 
 interface SeasonSummary {
     starts_at: string;
@@ -117,7 +122,11 @@ export default function Plan({
 }: Readonly<PlanProps>) {
     const today = useTodayIso();
     const [focusDay] = useState(requestedDay);
-    const selectedDay = focusDay ?? readPlanSelectedDay();
+    const advisedToday = weeks.some((week) =>
+        week.days.some((day) => safetyAdvice(day, today) !== null),
+    );
+    const selectedDay =
+        focusDay ?? (advisedToday ? today : readPlanSelectedDay());
 
     const [pastWeeks, setPastWeeks] = useState<PlanWeek[]>([]);
 

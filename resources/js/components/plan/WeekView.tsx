@@ -118,8 +118,8 @@ function WeekTarget({
 /**
  * One week of the plan, led by one of its days: that day as the page's hero,
  * then the week's total, its seven bars, and the lines that explain it. Opens
- * on the day `/plan?day=` asked for or the day selected earlier in this tab
- * session when either falls in this week, else the next session to run, else
+ * on the day `/plan?day=` asked for or the one the page selects (today while it
+ * carries advice, else the day picked earlier in this tab session) when either falls in this week, else the next session to run, else
  * today, else the week's first session. Picking a bar switches the hero.
  */
 export default function WeekView({
@@ -162,7 +162,7 @@ export default function WeekView({
     weekSize?: WeekSize | null;
     /** The day the visitor arrived asking for, from `/plan?day=`. */
     focusDay?: string | null;
-    /** The day selected earlier in this tab session. */
+    /** The day the page opens on when no link asked for one. */
     selectedDay?: string | null;
     /** Something about the whole plan, said right under the hero. */
     notice?: ReactNode;
