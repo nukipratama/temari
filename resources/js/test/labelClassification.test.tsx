@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDetail } from '@/types/inertia';
 
 import HardMinuteWallet from '@/components/plan/HardMinuteWallet';
-import PlanHeading from '@/components/plan/PlanHeading';
 import VitalsCard from '@/components/run/VitalsCard';
 import { Stat } from '@/components/ui/StatTile';
 
@@ -37,12 +36,6 @@ function expectCaption(text: string) {
 }
 
 describe('label classification', () => {
-    it('sets a page eyebrow in sans, through the Eyebrow component', () => {
-        render(<PlanHeading action={null} />);
-
-        expectTitle('Plan');
-    });
-
     it('sets a block title that used a raw utility in sans', () => {
         render(
             <HardMinuteWallet

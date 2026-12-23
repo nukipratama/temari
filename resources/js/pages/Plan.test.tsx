@@ -213,10 +213,10 @@ describe('Plan', () => {
         ).toBeInTheDocument();
     });
 
-    it('leads with the eyebrow, headline and a one-line race summary', () => {
+    it('leads with the headline, once, and a one-line race summary', () => {
         renderPlan();
 
-        expect(screen.getByText('Plan')).toBeInTheDocument();
+        expect(screen.queryByText('Plan')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
             /the weeks\s*ahead\./i,
         );

@@ -150,7 +150,6 @@ describe('Race', () => {
 
         const headings = [
             'plan',
-            'Race',
             'your race.',
             'your target',
             'supported',
@@ -488,9 +487,11 @@ describe('Race', () => {
 
         const back = screen.getByRole('link', { name: 'plan' });
         expect(back).toHaveAttribute('href', '/plan');
-        expect(back.compareDocumentPosition(screen.getByText('Race'))).toBe(
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        );
+        expect(
+            back.compareDocumentPosition(
+                screen.getByRole('heading', { level: 1 }),
+            ),
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(screen.getAllByRole('link', { name: 'plan' })).toHaveLength(1);
         expect(screen.queryByText('race goal')).not.toBeInTheDocument();
     });
@@ -536,14 +537,12 @@ describe('Race', () => {
         expect(screen.queryByText(/^Fitness/i)).not.toBeInTheDocument();
     });
 
-    it('draws Temari only as the duel card watermark when a race is set', () => {
+    it('draws no Temari when a race is set', () => {
         const { container } = render(
             <Race has_race race={RACE} projection={PROJECTION} />,
         );
 
-        const mascots = container.querySelectorAll('svg[data-mascot]');
-        expect(mascots).toHaveLength(1);
-        expect(mascots[0]).toHaveAttribute('width', '200');
+        expect(container.querySelector('svg[data-mascot]')).toBeNull();
     });
 
     it('draws no Temari when no race is set', () => {

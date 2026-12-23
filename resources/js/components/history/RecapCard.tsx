@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 
-import type { AnalysisPayload, Mood } from '@/types/inertia';
+import type { AnalysisPayload } from '@/types/inertia';
 
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
-import MascotWatermark from '@/components/temari/MascotWatermark';
-import { writingPose } from '@/components/temari/TemariMascot';
 import { cn } from '@/lib/cn';
 import { renderBold } from '@/lib/richText';
 
 interface RecapCardProps {
-    mood: Mood | null;
     analysis: AnalysisPayload;
     /**
      * Rule-based prose shown while the LLM narration hasn't filled the block.
@@ -33,13 +30,11 @@ interface RecapCardProps {
 const DEFAULT_RELOAD_PROPS = ['weeklySnapshots', 'historicalSnapshots'];
 
 /**
- * Temari's narrative recap for a week or a month: Temari posed to the period's
- * mood, as a watermark behind a single column holding the period's chips, then the narration. Shared shape for the Feed's
- * weekly recap and the Calendar's monthly recap so both read as the same
- * feature at two grains.
+ * Temari's narrative recap for a week or a month: the period's chips, then the
+ * narration. Shared shape for the Feed's weekly recap and the Calendar's monthly
+ * recap so both read as the same feature at two grains.
  */
 export default function RecapCard({
-    mood,
     analysis,
     fallback,
     awaitingSchedule = false,
@@ -50,17 +45,14 @@ export default function RecapCard({
     size = 'week',
     className,
 }: Readonly<RecapCardProps>) {
-    const pose = writingPose(mood ?? 'neutral', analysis);
-
     return (
         <div
             className={cn(
-                'relative isolate overflow-hidden rounded-md border border-border-strong bg-card shadow-e1',
+                'rounded-md border border-border-strong bg-card shadow-e1',
                 size === 'week' ? 'p-3' : 'p-3.5',
                 className,
             )}
         >
-            <MascotWatermark pose={pose} className="-right-14 -bottom-15" />
             <div className="min-w-0 [&_p]:max-w-prose">
                 {chips && (
                     <div

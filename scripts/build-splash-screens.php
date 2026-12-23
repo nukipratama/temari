@@ -19,7 +19,7 @@ $mark = (string) file_get_contents(__DIR__.'/../resources/brand/logo/temari-mark
 /** @var array<string, array{background: string, base: string}> Ground slug => background matching --color-background, plus the base-stroke colour that reads on it. */
 $grounds = [
     'dark' => ['background' => '#0B1017', 'base' => '#F1F5F8'],  // sky-deep, cream strokes
-    'light' => ['background' => '#F1F5F8', 'base' => '#171F28'], // cream, sky strokes
+    'light' => ['background' => '#E9EFF4', 'base' => '#171F28'], // the light page ground, sky strokes
 ];
 
 /** @var array<int, array{int, int}> Portrait device pixel sizes. */

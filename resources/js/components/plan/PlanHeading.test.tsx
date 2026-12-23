@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import PlanHeading from './PlanHeading';
 
 describe('PlanHeading', () => {
-    it('names the page and titles the weeks ahead', () => {
+    it("titles the weeks ahead without repeating the tab's name", () => {
         render(<PlanHeading action={null} />);
 
-        expect(screen.getByText('Plan')).toBeInTheDocument();
+        expect(screen.queryByText('Plan')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
             'the weeks ahead.',
         );

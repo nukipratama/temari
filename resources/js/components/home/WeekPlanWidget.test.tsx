@@ -228,29 +228,6 @@ describe('WeekPlanWidget', () => {
         expect(screen.getByText('—')).toBeInTheDocument();
     });
 
-    it('renders a day glyph icon by session type, not by status', () => {
-        const days = MON_TO_SUN.map((date, i) =>
-            day({
-                date,
-                session_type:
-                    ['tempo', 'easy', 'long', 'rest'][i % 4] ?? 'easy',
-            }),
-        );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
-
-        expect(
-            container.querySelector('[data-icon="Flame"]'),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[data-icon="Feather"]'),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[data-icon="Bed"]'),
-        ).toBeInTheDocument();
-    });
-
     it('tells overreached apart from a plain done day by glyph, never by color', () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
@@ -336,7 +313,6 @@ describe('WeekPlanWidget', () => {
         );
 
         expect(screen.getByText('9.4')).toBeInTheDocument();
-        expect(screen.getByText('of 8.0')).toBeInTheDocument();
         expect(screen.getAllByText('8.0')).toHaveLength(6);
         expect(
             screen.getByRole('link', { name: /ran 9\.4 km/ }),
@@ -388,9 +364,7 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('5.0')).toBeInTheDocument();
-        expect(screen.getByText('of 9.1')).toBeInTheDocument();
         expect(screen.queryByText('5k')).not.toBeInTheDocument();
-        expect(screen.queryByText('of 9.1k')).not.toBeInTheDocument();
     });
 
     it('links each day into the plan at that day', () => {
@@ -420,7 +394,7 @@ describe('WeekPlanWidget', () => {
         expect(tiles?.contains(screen.getByText('trimp'))).toBe(true);
     });
 
-    it("colors each day cell's edge by its session-type effort", () => {
+    it("colors each day's bar by its session-type effort", () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
                 date,
@@ -432,11 +406,13 @@ describe('WeekPlanWidget', () => {
             <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
         );
 
-        expect(container.querySelector('.border-citrus')).not.toBeNull();
-        expect(container.querySelector('.border-leaf')).not.toBeNull();
-        expect(
-            container.querySelector('.border-dashed.border-border'),
-        ).not.toBeNull();
+        const fills = [...container.querySelectorAll('[data-bar]')].map(
+            (bar) => bar.firstElementChild?.className ?? bar.className,
+        );
+        expect(fills[0]).toContain('bg-citrus');
+        expect(fills[1]).toContain('bg-leaf');
+        expect(fills[2]).toContain('bg-border');
+        expect(fills[3]).toContain('bg-citrus');
     });
 
     it('renders one cell per day and rings today', () => {

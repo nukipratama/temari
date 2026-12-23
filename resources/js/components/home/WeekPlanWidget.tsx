@@ -8,7 +8,11 @@ import type {
     WeekSize,
 } from '@/types/inertia';
 
-import { DAY_CELL_CLASS, DayCellBody } from '@/components/plan/DayCell';
+import {
+    DAY_CELL_CLASS,
+    DayCellBody,
+    weekBarScaleKm,
+} from '@/components/plan/DayCell';
 import { ChangeRow } from '@/components/plan/DeltaPair';
 import WeekSizeLine from '@/components/plan/WeekSizeLine';
 import Chip from '@/components/ui/Chip';
@@ -65,7 +69,13 @@ function DayCell({
     day,
     isToday,
     hasElapsed,
-}: Readonly<{ day: WeekPlanDay; isToday: boolean; hasElapsed: boolean }>) {
+    scaleKm,
+}: Readonly<{
+    day: WeekPlanDay;
+    isToday: boolean;
+    hasElapsed: boolean;
+    scaleKm: number;
+}>) {
     return (
         <li title={dayDetail(day)}>
             <Link
@@ -77,7 +87,11 @@ function DayCell({
                     isToday && 'ring-[1.5px] ring-inset ring-icon-accent',
                 )}
             >
-                <DayCellBody day={day} hasElapsed={hasElapsed} />
+                <DayCellBody
+                    day={day}
+                    hasElapsed={hasElapsed}
+                    scaleKm={scaleKm}
+                />
             </Link>
         </li>
     );
@@ -85,8 +99,8 @@ function DayCell({
 
 /**
  * "This week's plan" — the week at a glance: phase badge, the week's actual km
- * against its planned km, credited sessions and TRIMP as tiles, a seven-day
- * grid, and a link into Plan. Plan fields are exactly
+ * against its planned km, credited sessions and TRIMP as tiles, seven day
+ * bars, and a link into Plan. Plan fields are exactly
  * `CurrentWeekPlanBuilder::forUser()`'s shape, the same computation Plan's own
  * week rows use; the actuals are the week's `WeeklySnapshot`.
  */
@@ -101,6 +115,7 @@ export default function WeekPlanWidget({
     weekSize?: WeekSize | null;
 }>) {
     const todayIso = useTodayIso();
+    const scaleKm = weekBarScaleKm(weekPlan.days);
     const actualKm = snapshot?.distance_km ?? 0;
     const actualTweened = useCountUp(actualKm);
     const plannedTweened = useCountUp(weekPlan.planned_km_this_week);
@@ -172,6 +187,7 @@ export default function WeekPlanWidget({
                         day={day}
                         isToday={day.date === todayIso}
                         hasElapsed={day.date <= todayIso}
+                        scaleKm={scaleKm}
                     />
                 ))}
             </ul>

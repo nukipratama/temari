@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 
 import type { Effort, Mood, Rarity } from '@/types/inertia';
 
-import { dominantMood as pickDominantMood } from '@/lib/mood';
 import { RARITY_ORDER } from '@/lib/runcard';
 
 /** One run's own detail, for the multi-run day sheet. */
@@ -45,20 +44,6 @@ export interface WeekRow {
     totalTrimp: number | null;
     /** The week's rarest earned card, across all seven days. */
     rarity: Rarity | null;
-}
-
-/**
- * The mood Temari wears on the month's recap: the most frequent run mood among
- * the viewed month's own days (padding days from adjacent months are
- * excluded). Null when the month has no runs, letting the card fall back to a
- * neutral pose.
- */
-export function dominantMoodOf(
-    cells: ReadonlyArray<CalendarCell>,
-): Mood | null {
-    return pickDominantMood(
-        cells.filter((cell) => cell.is_current_month).map((cell) => cell.mood),
-    );
 }
 
 /**
@@ -125,12 +110,10 @@ interface CalendarDataProps {
 
 export function useCalendar({ cells, month, todayMonth }: CalendarDataProps) {
     const weeks = useMemo<WeekRow[]>(() => chunkIntoWeeks(cells), [cells]);
-    const dominantMood = useMemo(() => dominantMoodOf(cells), [cells]);
     const isCurrentMonth = month === todayMonth;
 
     return {
         weeks,
-        dominantMood,
         isCurrentMonth,
     };
 }

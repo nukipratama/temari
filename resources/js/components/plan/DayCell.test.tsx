@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { PlanDay } from '@/lib/plan';
 
-import { DayCellBody } from './DayCell';
+import { defined } from '@/test/defined';
+
+import { DayCellBody, weekBarScaleKm } from './DayCell';
 
 function day(overrides: Partial<PlanDay> = {}): PlanDay {
     return {
@@ -50,116 +52,131 @@ function day(overrides: Partial<PlanDay> = {}): PlanDay {
     };
 }
 
-describe('DayCellBody', () => {
-    it("colors the session-type icon by the day's effort: easy leaf, steady citrus, hard ember", () => {
-        const { rerender, container } = render(
-            <DayCellBody
-                day={day({ session_type: 'easy' })}
-                hasElapsed={false}
-            />,
-        );
-        expect(container.querySelector('[data-icon="Feather"]')).toHaveClass(
-            'text-leaf-ink',
-        );
+function bars(container: HTMLElement) {
+    return {
+        day: container.querySelector<HTMLElement>('[data-bar="day"]'),
+        ran: container.querySelector<HTMLElement>('[data-bar="ran"]'),
+        rest: container.querySelector<HTMLElement>('[data-bar="rest"]'),
+    };
+}
 
-        rerender(
-            <DayCellBody
-                day={day({ session_type: 'tempo' })}
-                hasElapsed={false}
-            />,
-        );
-        expect(container.querySelector('[data-icon="Flame"]')).toHaveClass(
-            'text-citrus-ink',
-        );
-
-        rerender(
-            <DayCellBody
-                day={day({ session_type: 'interval' })}
-                hasElapsed={false}
-            />,
-        );
-        expect(container.querySelector('[data-icon="Flame"]')).toHaveClass(
-            'text-ember-ink',
-        );
-
-        rerender(
-            <DayCellBody
-                day={day({ session_type: 'rest' })}
-                hasElapsed={false}
-            />,
-        );
-        expect(container.querySelector('[data-icon="Bed"]')).toHaveClass(
-            'text-foreground',
-        );
+describe('weekBarScaleKm', () => {
+    it("is the week's longest day, planned or run, ignoring what a rest day would ask", () => {
+        expect(
+            weekBarScaleKm([
+                day({ distance_km: 6 }),
+                day({ distance_km: 5, actual_km: 12.4 }),
+                day({ session_type: 'rest', distance_km: 20 }),
+            ]),
+        ).toBe(12.4);
+        expect(weekBarScaleKm([])).toBe(0);
     });
+});
 
-    it('shows the status glyph in the top-right corner', () => {
+describe('DayCellBody', () => {
+    it.each([
+        ['easy', 'bg-leaf'],
+        ['tempo', 'bg-citrus'],
+        ['interval', 'bg-ember'],
+    ])('draws a %s day in its effort color', (session_type, fill) => {
         const { container } = render(
             <DayCellBody
-                day={day({ status: 'done', actual_km: 6 })}
-                hasElapsed
+                day={day({ session_type })}
+                hasElapsed={false}
+                scaleKm={10}
             />,
         );
 
-        const glyph = container.querySelector('[data-icon="Check"]');
-        expect(glyph).not.toBeNull();
-        expect(glyph).toHaveClass('absolute', 'top-1', 'right-1');
+        expect(bars(container).day?.firstElementChild).toHaveClass(fill);
     });
 
-    it("shows an elapsed day's actual km bold, and the planned figure below as 'of X', not clipped", () => {
+    it("sizes the bar against the week's longest day, with a floor for a short one", () => {
+        const { container, rerender } = render(
+            <DayCellBody
+                day={day({ distance_km: 6 })}
+                hasElapsed={false}
+                scaleKm={12}
+            />,
+        );
+        expect(bars(container).day).toHaveStyle({ height: '50%' });
+
+        rerender(
+            <DayCellBody
+                day={day({ distance_km: 0.5 })}
+                hasElapsed={false}
+                scaleKm={12}
+            />,
+        );
+        expect(bars(container).day).toHaveStyle({ height: '12%' });
+    });
+
+    it('prints what was run in bold and fills the bar only that far', () => {
+        const { container } = render(
+            <DayCellBody
+                day={day({ status: 'partial', actual_km: 3, prescribed_km: 6 })}
+                hasElapsed
+                scaleKm={6}
+            />,
+        );
+
+        expect(screen.getByText('3.0')).toHaveClass('font-extrabold');
+        expect(bars(container).ran).toHaveStyle({ height: '50%' });
+    });
+
+    it('fills the whole bar when more was run than planned', () => {
+        const { container } = render(
+            <DayCellBody
+                day={day({ actual_km: 9, prescribed_km: 6 })}
+                hasElapsed
+                scaleKm={9}
+            />,
+        );
+
+        expect(bars(container).day).toHaveStyle({ height: '100%' });
+        expect(bars(container).ran).toHaveStyle({ height: '100%' });
+    });
+
+    it('prefers the prescribed km over the redistributed distance', () => {
         render(
             <DayCellBody
-                day={day({ status: 'done', actual_km: 5, prescribed_km: 6 })}
+                day={day({ distance_km: 9, prescribed_km: 6 })}
                 hasElapsed
+                scaleKm={9}
             />,
         );
 
-        expect(screen.getByText('5.0')).toBeInTheDocument();
-        expect(screen.getByText('of 6.0')).toBeInTheDocument();
+        expect(screen.getByText('6.0')).toBeInTheDocument();
     });
 
-    it('renders the planned line as "of X" from 360px and as "/X" below it', () => {
-        render(
+    it('leaves a day still ahead faint, with its planned km and no glyph', () => {
+        const { container } = render(
             <DayCellBody
-                day={day({ status: 'done', actual_km: 5, prescribed_km: 6 })}
-                hasElapsed
+                day={day({ distance_km: 8, actual_km: 8 })}
+                hasElapsed={false}
+                scaleKm={8}
             />,
         );
 
-        expect(screen.getByText('of 6.0')).toHaveClass('max-[359px]:hidden');
-        expect(screen.getByText('/6.0')).toHaveClass(
-            'hidden',
-            'max-[359px]:inline',
-        );
+        expect(screen.getByText('8.0')).not.toHaveClass('font-extrabold');
+        expect(bars(container).ran).toBeNull();
+        expect(container.querySelector('[data-icon]')).toBeNull();
     });
 
-    it('prefers the prescribed km over the (possibly redistributed) distance for the planned figure', () => {
-        render(
+    it('draws a rest day as a flat line with no number', () => {
+        const { container } = render(
             <DayCellBody
-                day={day({
-                    status: 'done',
-                    actual_km: 5,
-                    distance_km: 9,
-                    prescribed_km: 6,
-                })}
+                day={day({ session_type: 'rest' })}
                 hasElapsed
+                scaleKm={8}
             />,
         );
 
-        expect(screen.getByText('of 6.0')).toBeInTheDocument();
+        expect(defined(bars(container).rest)).toHaveClass('h-1');
+        expect(container).toHaveTextContent(/^Mon$/i);
     });
 
-    it('shows a still-ahead day as its planned km, with no glyph and no "of" line', () => {
-        render(
-            <DayCellBody day={day({ distance_km: 8 })} hasElapsed={false} />,
-        );
-
-        expect(screen.getByText('8.0')).toBeInTheDocument();
-        expect(screen.queryByText(/^of /)).not.toBeInTheDocument();
-    });
-
-    it('shows a rest day as "rest", with no "of" line even once run anyway', () => {
-        render(
+    it('draws a run on a rest day as a neutral bar, since the plan gave it no effort', () => {
+        const { container } = render(
             <DayCellBody
                 day={day({
                     session_type: 'rest',
@@ -168,57 +185,27 @@ describe('DayCellBody', () => {
                     actual_km: 4.2,
                 })}
                 hasElapsed
+                scaleKm={8.4}
             />,
         );
 
         expect(screen.getByText('4.2')).toBeInTheDocument();
-        expect(screen.queryByText(/^of /)).not.toBeInTheDocument();
+        expect(bars(container).day).toHaveStyle({ height: '50%' });
+        expect(bars(container).ran).toHaveStyle({ height: '100%' });
+        expect(bars(container).ran).toHaveClass('bg-text-3');
     });
 
-    it('prints the bare figure with no " km" suffix on both the ran and the planned line', () => {
-        const { container, rerender } = render(
+    it('shows the status glyph beside the weekday', () => {
+        const { container } = render(
             <DayCellBody
-                day={day({ status: 'done', actual_km: 10.1 })}
+                day={day({ status: 'missed' })}
                 hasElapsed
-            />,
-        );
-
-        expect(container).not.toHaveTextContent(/km/);
-        expect(screen.getByText('10.1')).toBeInTheDocument();
-
-        rerender(
-            <DayCellBody day={day({ distance_km: 21.1 })} hasElapsed={false} />,
-        );
-
-        expect(container).not.toHaveTextContent(/km/);
-        expect(screen.getByText('21.1')).toBeInTheDocument();
-        expect(container).not.toHaveTextContent(/of/);
-    });
-
-    it('draws the effort bar square and full-width along the bottom, never rounded', () => {
-        const { container } = render(
-            <DayCellBody
-                day={day({ session_type: 'tempo' })}
-                hasElapsed={false}
-            />,
-        );
-
-        const bar = container.querySelector('.border-citrus');
-        expect(bar).not.toBeNull();
-        expect(bar).toHaveClass('absolute', 'inset-x-0', '-bottom-[3px]');
-        expect(bar?.className).not.toMatch(/rounded/);
-    });
-
-    it('dashes the rest edge bar rather than coloring it', () => {
-        const { container } = render(
-            <DayCellBody
-                day={day({ session_type: 'rest' })}
-                hasElapsed={false}
+                scaleKm={6}
             />,
         );
 
         expect(
-            container.querySelector('.border-dashed.border-border'),
-        ).not.toBeNull();
+            container.querySelector('[data-icon="X"]')?.parentElement,
+        ).toHaveTextContent(/^Mon$/i);
     });
 });

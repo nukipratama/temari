@@ -118,7 +118,7 @@ describe('RaceDuel', () => {
     });
 
     it('explains an unknown comparison and the honest limit for long goals', () => {
-        const { container } = renderDuel(
+        renderDuel(
             {
                 state: 'unknown',
                 supported_time_sec: null,
@@ -140,10 +140,6 @@ describe('RaceDuel', () => {
                 'beyond the marathon, the plan keeps general aerobic training.',
             ),
         ).toBeInTheDocument();
-        expect(container.querySelector('svg[data-mascot]')).toHaveAttribute(
-            'data-mascot',
-            'neutral',
-        );
     });
 
     it('says there are not enough recent results when nothing supports a time yet', () => {
@@ -159,16 +155,12 @@ describe('RaceDuel', () => {
         ).toBeInTheDocument();
     });
 
-    it('poses the watermark from the gap and carries the race line', () => {
-        const { container } = renderDuel({
+    it('carries the race line', () => {
+        renderDuel({
             state: 'unsupported',
             supported_time_sec: 3_300,
         });
 
-        expect(container.querySelector('svg[data-mascot]')).toHaveAttribute(
-            'data-mascot',
-            'gassed',
-        );
         expect(screen.getByText('Jakarta 10K')).toBeInTheDocument();
         expect(screen.getByText(/· 10 days to go/)).toBeInTheDocument();
     });

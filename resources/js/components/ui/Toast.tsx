@@ -40,7 +40,7 @@ export function ToastMessage({
 /**
  * The shell's one toast, for actions that would otherwise say nothing back.
  * The live region stays mounted so a screen reader hears each new message;
- * above the nav it clears the pill's own safe-area offset plus its height.
+ * above the nav it clears the tab bar's height plus the safe area.
  */
 export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
     const toast = useToast();
@@ -52,7 +52,7 @@ export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
             className={cn(
                 'pointer-events-none fixed inset-x-0 z-40 flex justify-center pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))]',
                 aboveNav
-                    ? 'bottom-[calc(max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))+4rem)]'
+                    ? 'bottom-[calc(env(safe-area-inset-bottom)+5rem)]'
                     : 'bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]',
             )}
         >

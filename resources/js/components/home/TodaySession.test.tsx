@@ -102,54 +102,6 @@ function expectSession(km: string, line: string) {
 }
 
 describe('TodaySession', () => {
-    it("thinks in the corner while today's read is being written", () => {
-        const { container } = render(
-            <TodaySession briefing={briefing('', 'processing')} />,
-        );
-
-        expect(
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('data-mascot'),
-        ).toBe('thinking');
-    });
-
-    it('draws Temari as a watermark, posed to the daily mood, with nothing reserving room beside the eyebrow', () => {
-        const { container } = render(
-            <TodaySession briefing={briefing('Easy 6k.')} />,
-        );
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('blazing');
-        expect(mascot?.getAttribute('width')).toBe('200');
-        expect(screen.queryByTestId('mascot-peek-clearance')).toBeNull();
-    });
-
-    it('poses sleepy on a planned rest day regardless of the daily mood', () => {
-        const { container } = render(
-            <TodaySession
-                briefing={briefing('Easy 6k.')}
-                today={day({
-                    session_type: 'rest',
-                    distance_km: 0,
-                    segments: [],
-                })}
-            />,
-        );
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('sleepy');
-    });
-
-    it('keeps the daily mood pose when there is no plan or the day is not rest', () => {
-        const { container } = render(
-            <TodaySession briefing={briefing('Easy 6k.')} today={day()} />,
-        );
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('blazing');
-    });
-
     it('leads an easy day with its heart-rate cap and keeps the pace as a hint', () => {
         render(
             <TodaySession

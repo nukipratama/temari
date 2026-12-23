@@ -1,5 +1,4 @@
 import type {
-    Mood,
     RaceAmbition,
     RaceAmbitionState,
     RaceSupport,
@@ -112,22 +111,6 @@ export function goalGap(
         verdict,
         label: `${formatDurationHMS(Math.abs(gapSec))} ${verdict}`,
     };
-}
-
-/** Temari's pose for how far the projection trails the goal, as a share of the goal time. */
-export function goalGapPose(goalSec: number, predictedSec: number): Mood {
-    const behindRatio = (predictedSec - goalSec) / goalSec;
-    if (behindRatio <= 0.01) {
-        return 'blazing';
-    }
-    if (behindRatio <= 0.03) {
-        return 'easy';
-    }
-    if (behindRatio <= 0.08) {
-        return 'wobbly';
-    }
-
-    return 'gassed';
 }
 
 const STATE_LABEL: Record<Exclude<RaceAmbitionState, 'unknown'>, string> = {

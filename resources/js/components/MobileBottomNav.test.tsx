@@ -65,6 +65,13 @@ function tap(label: string, href: string) {
     return visit;
 }
 
+function pillOf(label: string): HTMLElement {
+    return screen
+        .getByText(label)
+        .closest('a')!
+        .querySelector<HTMLElement>('[data-tab-pill]')!;
+}
+
 describe('MobileBottomNav', () => {
     let untrack: () => void;
 
@@ -197,33 +204,17 @@ describe('MobileBottomNav', () => {
         });
     });
 
-    // The floating pill grows and gets a lime gradient fill for the active
-    // tab (per the prototype's AppBottomNav); inactive tabs stay a plain
-    // muted tone rather than the old bar's on-sky treatment.
-    it('grows and tints the active tab, leaving inactive tabs muted', () => {
+    it('pills the active icon in lime and names every tab, active or not', () => {
         setMockPage({}, '/history', 'History');
         render(<MobileBottomNav />);
-        expect(screen.getByText('History').closest('a')).toHaveClass(
-            'text-icon-accent',
-            'grow-[1.6]',
-        );
-        expect(screen.getByText('Today').closest('a')).toHaveClass(
-            'text-text-3',
-        );
-        expect(screen.getByText('Today').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
-    });
+        expect(pillOf('History')).toHaveClass('bg-horizon', 'text-sky');
+        expect(screen.getByText('History')).toHaveClass('text-foreground');
 
-    it('sizes the active and idle tab icons in rem', () => {
-        setMockPage({}, '/history', 'History');
-        render(<MobileBottomNav />);
-        expect(
-            screen.getByText('History').closest('a')?.querySelector('svg'),
-        ).toHaveClass('size-5');
-        expect(
-            screen.getByText('Today').closest('a')?.querySelector('svg'),
-        ).toHaveClass('size-4.5');
+        for (const label of ['Today', 'Plan', 'Trends']) {
+            expect(pillOf(label)).not.toHaveClass('bg-horizon');
+            expect(screen.getByText(label)).toBeVisible();
+            expect(screen.getByText(label)).toHaveClass('text-text-2');
+        }
     });
 
     it('scrolls to top instead of navigating when the active tab is tapped', () => {
@@ -384,13 +375,8 @@ describe('MobileBottomNav', () => {
 
         tap('Today', '/');
 
-        expect(screen.getByText('Today').closest('a')).toHaveClass(
-            'grow-[1.6]',
-            'text-icon-accent',
-        );
-        expect(screen.getByText('History').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
+        expect(pillOf('Today')).toHaveClass('bg-horizon');
+        expect(pillOf('History')).not.toHaveClass('bg-horizon');
     });
 
     // The highlight is optimistic; `aria-current` is not, so a screen reader is
@@ -417,12 +403,8 @@ describe('MobileBottomNav', () => {
         const visit = tap('Today', '/');
         fireFinish(visit);
 
-        expect(screen.getByText('History').closest('a')).toHaveClass(
-            'grow-[1.6]',
-        );
-        expect(screen.getByText('Today').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
+        expect(pillOf('History')).toHaveClass('bg-horizon');
+        expect(pillOf('Today')).not.toHaveClass('bg-horizon');
     });
 
     it('keeps the second tap highlighted when the first tap is interrupted', () => {
@@ -439,19 +421,13 @@ describe('MobileBottomNav', () => {
             fireStart(second);
         });
 
-        expect(screen.getByText('Plan').closest('a')).toHaveClass('grow-[1.6]');
-        expect(screen.getByText('History').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
+        expect(pillOf('Plan')).toHaveClass('bg-horizon');
+        expect(pillOf('History')).not.toHaveClass('bg-horizon');
 
         fireFinish(second);
 
-        expect(screen.getByText('History').closest('a')).toHaveClass(
-            'grow-[1.6]',
-        );
-        expect(screen.getByText('Plan').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
+        expect(pillOf('History')).toHaveClass('bg-horizon');
+        expect(pillOf('Plan')).not.toHaveClass('bg-horizon');
     });
 
     it('lights nothing new when a tap is not followed by its visit', () => {
@@ -460,9 +436,7 @@ describe('MobileBottomNav', () => {
 
         fireEvent.click(screen.getByText('Today').closest('a')!);
 
-        expect(screen.getByText('Today').closest('a')).not.toHaveClass(
-            'grow-[1.6]',
-        );
+        expect(pillOf('Today')).not.toHaveClass('bg-horizon');
     });
 
     // The bell in the top bar is the labelled, actionable control; this is a
@@ -477,6 +451,13 @@ describe('MobileBottomNav', () => {
         expect(dot).not.toHaveTextContent('3');
     });
 
+    it('keeps the unread dot visible on the lime pill', () => {
+        setMockPage({ unreadNotifications: 3 }, '/', 'Home');
+        render(<MobileBottomNav />);
+
+        expect(screen.getByTestId('unread-dot')).toHaveClass('bg-sky');
+    });
+
     it('leaves the tabs undotted when nothing is unread', () => {
         setMockPage({ unreadNotifications: 0 }, '/history', 'History');
         render(<MobileBottomNav />);
@@ -484,17 +465,18 @@ describe('MobileBottomNav', () => {
         expect(screen.queryByTestId('unread-dot')).not.toBeInTheDocument();
     });
 
-    it('keeps the pill clear of a landscape notch on both sides', () => {
+    it('keeps the bar clear of a landscape notch and the home indicator', () => {
         setMockPage({}, '/', 'Home');
         const { container } = render(<MobileBottomNav />);
 
         expect(container.firstElementChild).toHaveClass(
             'pl-[max(0.875rem,env(safe-area-inset-left))]',
             'pr-[max(0.875rem,env(safe-area-inset-right))]',
+            'pb-[env(safe-area-inset-bottom)]',
         );
     });
 
-    it('centres the pill on the content column rather than spanning the viewport', () => {
+    it('centres the tabs on the content column rather than spanning the viewport', () => {
         setMockPage({}, '/', 'Home');
         render(<MobileBottomNav />);
         expect(screen.getByRole('navigation')).toHaveClass(
@@ -506,8 +488,6 @@ describe('MobileBottomNav', () => {
     it('tracks the content column at its wide step too', () => {
         setMockPage({}, '/', 'Home');
         render(<MobileBottomNav />);
-        // A pill narrower than the content above it reads as misaligned; 1040 is
-        // still a bounded column.
         expect(screen.getByRole('navigation')).toHaveClass(
             'min-[1280px]:max-w-column-wide',
         );
@@ -560,7 +540,7 @@ describe('MobileBottomNav while a phone pushes or pops', () => {
         startFrom('Runs/Show', '/history');
 
         const history = screen.getByText('History').closest('a')!;
-        expect(history).toHaveClass('grow-[1.6]');
+        expect(pillOf('History')).toHaveClass('bg-horizon');
         expect(history).not.toHaveAttribute('aria-current');
     });
 });

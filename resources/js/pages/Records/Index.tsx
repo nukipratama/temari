@@ -34,7 +34,7 @@ export default function RecordsIndex({
             <Head title="Records" />
             <PageContainer>
                 <header className="mb-8">
-                    <PageHero eyebrow="Records" size="quote-lg" italic>
+                    <PageHero size="quote-lg" italic>
                         every best, <br />
                         <em className="italic text-horizon-ink">
                             and how it came down.

@@ -39,11 +39,11 @@ describe('Toaster', () => {
         expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
-    it('sits above the nav pill and its safe-area offset when the nav shows', () => {
+    it('sits above the tab bar and its safe-area offset when the nav shows', () => {
         render(<Toaster aboveNav />);
 
         expect(screen.getByRole('status')).toHaveClass(
-            'bottom-[calc(max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))+4rem)]',
+            'bottom-[calc(env(safe-area-inset-bottom)+5rem)]',
         );
     });
 

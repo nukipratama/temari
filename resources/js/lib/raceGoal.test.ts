@@ -7,7 +7,6 @@ import {
     ambitiousGoalWarning,
     earliestRaceDate,
     goalGap,
-    goalGapPose,
     goalTimeError,
     impossiblePaceWarning,
     MAX_GOAL_TIME_SEC,
@@ -140,24 +139,6 @@ describe('goalGap', () => {
     it('carries hours on a gap past the hour', () => {
         expect(goalGap(10_000, 13_723).label).toBe('1:02:03 behind');
     });
-});
-
-describe('goalGapPose', () => {
-    it.each([
-        [9_000, 'blazing'],
-        [10_000, 'blazing'],
-        [10_100, 'blazing'],
-        [10_101, 'easy'],
-        [10_300, 'easy'],
-        [10_301, 'wobbly'],
-        [10_800, 'wobbly'],
-        [10_801, 'gassed'],
-    ] as const)(
-        'poses a %i projection against a 10000 goal as %s',
-        (predicted, pose) => {
-            expect(goalGapPose(10_000, predicted)).toBe(pose);
-        },
-    );
 });
 
 describe('ambitionNote', () => {

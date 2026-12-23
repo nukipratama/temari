@@ -5,7 +5,7 @@ import type { HeroStat } from '@/components/profile/ProfileHero';
 import type { ProfileSeason } from '@/components/profile/SeasonCard';
 import type { TimeInZone } from '@/components/profile/TimeInZoneBar';
 import type { SeasonSummaryWeek } from '@/lib/plan';
-import type { AnalysisPayload, Mood } from '@/types/inertia';
+import type { AnalysisPayload } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
 import PaceTargetsCard, {
@@ -19,7 +19,6 @@ import RecordsCard, {
     type ProfileRecord,
 } from '@/components/profile/RecordsCard';
 import SeasonCard from '@/components/profile/SeasonCard';
-import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
 import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
@@ -60,7 +59,6 @@ interface ProfileProps {
     identity: IdentityPayload;
     stats: StatsPayload;
     profileVoice?: AnalysisPayload;
-    mood: Mood;
     records: ProfileRecord[];
     fitness?: FitnessPayload | null;
     timeInZone?: TimeInZone | null;
@@ -72,7 +70,6 @@ export default function Profile({
     identity,
     stats,
     profileVoice,
-    mood,
     records,
     fitness,
     timeInZone,
@@ -125,10 +122,7 @@ export default function Profile({
             <Head title="Profile" />
             <AiOutageBanner />
             <PageContainer>
-                <Eyebrow token="hero" tone="ink-2">
-                    Profile
-                </Eyebrow>
-                <header className="mt-2 mb-5 flex items-start justify-between gap-3">
+                <header className="mb-5 flex items-start justify-between gap-3">
                     <PageHero size="quote-lg" italic>
                         {firstName ? `${firstName},` : 'runner,'}
                         <br />
@@ -144,7 +138,6 @@ export default function Profile({
 
                 <LaneStack className="mt-6">
                     <ProfileHero
-                        mood={mood}
                         firstRunAt={identity.first_run_at}
                         voice={profileVoice}
                         timeInZone={timeInZone}

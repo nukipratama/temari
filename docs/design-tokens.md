@@ -203,8 +203,8 @@ Settings.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `background` / `foreground` | cream / ink | sky-deep / cream | Page ground and its text |
-| `card` / `card-foreground` | surface-card / ink | sky / cream | The default card |
+| `background` / `foreground` | `#e9eff4`, a step darker than cream / ink | sky-deep / cream | Page ground and its text |
+| `card` / `card-foreground` | `#f8fbfe`, a step lighter than cream / ink | sky / cream | The default card |
 | `popover` / `popover-foreground` | surface-elev / ink | sky-2 / cream | Floating UI |
 | `primary` / `primary-foreground` | horizon / ink | horizon / ink | The app's CTA identity, unchanged across grounds |
 | `secondary`, `muted`, `accent` (+ `-foreground`) | surface-sunken / ink or ink-3 | sky-2 / cream or ink-on-sky | Secondary surfaces and de-emphasised text |
@@ -326,7 +326,7 @@ Four warm-tinted steps. Warm, not neutral: a grey shadow on a cream ground reads
 
 | Step | Token | Surface | Use |
 |---|---|---|---|
-| Resting | `shadow-e1` | `surface-card` / `surface-warm` | Cards in the normal document flow |
+| Resting | `shadow-e1` | `surface-card` / `surface-warm` | Controls and older panels that sit in the document flow; `Card` itself is flat |
 | Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, toasts, tooltips |
 | Sheet | `shadow-e3` | `surface-elev` / `cream` | Bottom sheets, large detached panels |
 | Modal | `shadow-e4` | `cream` / `sky-deep` | Full modals (share card, card mount) |
@@ -342,20 +342,17 @@ Tailwind's default `shadow-*` scale is not used and is rejected by the source gu
 `surface-elev` is reserved for the floating step — never a resting card (that is `surface-card` /
 `surface-warm`). Pair each step with its matching surface rather than mixing tiers.
 
-The resting step ships inside `Card` ([card.tsx](../resources/js/components/ui/card.tsx)), so
-every card carries it already — do not re-apply `shadow-e1` at a call site. Elevation
-applies once per stack: a tile nested inside a card stays flat, because the card it sits in already
-carries the resting step.
+`Card` ([card.tsx](../resources/js/components/ui/card.tsx)) carries no elevation and no border: it
+reads by its fill against the page ground. Do not add `shadow-e1` to one at a call site.
 
 ### Fixed overlay and fill tokens
 
-Three more tokens hold one value on both grounds, so they sit outside the ground-reactive layer.
+Two more tokens hold one value on both grounds, so they sit outside the ground-reactive layer.
 
 | Token | Value | Use |
 |---|---|---|
 | `--scrim` | `rgba(0, 0, 0, 0.5)` | Modal backdrop behind the share-card sheet and the Temari nudge dialog, read as `var(--scrim)`: no `bg-*` utility, so it stays outside the literal-hex colour guard |
 | `on-fill` | `#ffffff` | The switch thumb and the skip link label on `leaf-deep` (6.07:1): a mark on a saturated fill, never on paper. Not for text on `leaf` (4.02:1, under the 4.5:1 guard) |
-| `shadow-glow` | `0 2px 10px -2px rgba(173, 224, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25)` | The active bottom-nav tab's lime glow |
 
 ## Motion
 
@@ -480,14 +477,13 @@ className={cn(pillButtonVariants({ tone, size }), className)}
 ```
 
 **There is one card**, `Card` in [card.tsx](../resources/js/components/ui/card.tsx), and MASTER.md
-limits where it goes: page sections are split by lane dividers, not wrapped in cards, and nothing
-nests inside one. It is a single surface — `bg-card` on a `border` edge at `rounded-panel` with
-`shadow-e1` — in two tones:
+says where it goes: soft cards sit under a page's colour hero, and nothing nests inside one. It is a
+single surface — `bg-card` at `rounded-panel`, with no border and no shadow — in two tones:
 
 | Tone | What it is |
 |---|---|
 | `default` | The card. Every resting surface in the app. |
-| `empty` | The card standing in for content that is not there yet. The prototype gives empty states no distinct treatment at all, so the invented dashed edge and 40%-opacity fill went; it keeps only a heavier `border-strong` edge to stay distinguishable from a resting card. |
+| `empty` | The card standing in for content that is not there yet, on a dashed `border-strong` edge. |
 
 The `sky`, `onSky` and `narration` tones of the retired `cardVariants` had no product caller and
 went with it, as did `LegacyCard` and `LinkCard`: a card that is a link or a list item

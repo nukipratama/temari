@@ -26,8 +26,7 @@ Use the **semantic token families, never raw Tailwind colors** like `lime-500`:
 never a `dark:` utility (`bg-card`, not `bg-cream dark:bg-sky`) — the token layer has one
 definition site, is classified fixed-vs-reactive by `grounds.json` so the audit scores it against
 the right grounds, and cannot drift into a raw palette shade. A difference that is **not** a colour
-value — an opacity, a ring width, a whole property — may use `dark:`, because no token can hold it;
-[MascotWatermark.tsx](../../../../resources/js/components/temari/MascotWatermark.tsx)'s `dark:opacity-20` is the canonical case. `dark:` is wired to `data-theme`, not
+value — an opacity, a ring width, a whole property — may use `dark:`, because no token can hold it. `dark:` is wired to `data-theme`, not
 `prefers-color-scheme`. See [tokens-flip-colour-dark-variant-flips-the-rest](../../../../docs/decisions/tokens-flip-colour-dark-variant-flips-the-rest.md).
 
 **Two grounds, since F2.** `[data-theme="dark"]` on `<html>` inverts Sky and Cream — Sky becomes

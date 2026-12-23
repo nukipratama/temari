@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 
 import type { TimeInZone } from '@/components/profile/TimeInZoneBar';
-import type { AnalysisPayload, Mood } from '@/types/inertia';
+import type { AnalysisPayload } from '@/types/inertia';
 
 import TimeInZoneBar from '@/components/profile/TimeInZoneBar';
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
-import MascotWatermark from '@/components/temari/MascotWatermark';
-import { writingPose } from '@/components/temari/TemariMascot';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { type IconComponent } from '@/components/ui/Icon';
 import MonoDigits from '@/components/ui/MonoDigits';
@@ -54,20 +52,18 @@ function ProfileVoice({ text }: Readonly<{ text: string }>) {
 }
 
 /**
- * "What Temari says about you": Temari posed to today's vibe, her read on
- * the athlete, and the lifetime numbers behind it. Modeled on Today's
+ * "What Temari says about you": her read on the athlete, and the lifetime
+ * numbers behind it. Modeled on Today's
  * session section (`TodaySession.tsx`) rather than drawn as a bordered
  * card — no ring, no panel toning.
  */
 export default function ProfileHero({
-    mood,
     firstRunAt,
     voice,
     timeInZone,
     stats,
     action,
 }: Readonly<{
-    mood: Mood;
     firstRunAt: string | null;
     voice?: AnalysisPayload;
     timeInZone: TimeInZone | null | undefined;
@@ -75,12 +71,7 @@ export default function ProfileHero({
     action?: ReactNode;
 }>) {
     return (
-        <section className="relative isolate overflow-hidden">
-            <MascotWatermark
-                pose={writingPose(mood, voice)}
-                className="-top-20 -right-14"
-            />
-
+        <section>
             <Eyebrow as="h2" token="micro" tone="horizon-ink">
                 What temari says about you
                 {firstRunAt && (

@@ -55,7 +55,7 @@ The bridge between the two systems is `moodForVibe` ([`Temari::moodForVibe()`](.
 
 ## How the vibe is consumed
 
-- **Mascot pose.** A run `Mood` picks Temari's pose on run surfaces (RunHero, RunLenses, [RecapCard](../../resources/js/components/history/RecapCard.tsx)). On Today and Profile the daily vibe does, collapsed onto a mood by `moodForVibe` below: Today reads `briefing.mood`, Profile its own `mood` prop. See [[temari-mascot]].
+- **Mascot pose.** A run `Mood` picks Temari's pose on run surfaces (RunLenses). See [[temari-mascot]].
 - **Vibe bar.** Gone. It surfaced as text in `VitalBars`' "Vibe" row on `/trends`, until that component was deleted along with the range toggle it belonged to (see [[trends]]). `BriefingResult` no longer carries `vibeLabel`/`vibeEmoji` (nor does [Vibe](../../app/Services/Run/Story/Vibe.php) expose `label()`/`emoji()`/`LABELS`/`EMOJI` any more) — nothing rendered them once the bar was gone. The vibe itself still feeds `moodForVibe` below, but `BriefingResult` sends only the resulting `mood`, not the vibe key.
 - **LLM tone.** [BriefingComposer::compose](../../app/Services/Run/Story/BriefingComposer.php) resolves the vibe only to derive the briefing's mood; it does not hand the vibe to the narrator. [BriefingMascotVoiceNarrator](../../app/Services/AI/Narrators/BriefingMascotVoiceNarrator.php) calls `Vibe::current` itself, and the vibe *key* is a context field it keys its tone to: the mascot voice keys its register to the vibe band — energetic for `pumped`/`fresh`/`bouncy`, gentle for `worn_down`/`cooked`, coaxing for `hibernating`. The pipeline itself is documented in [[ai-pipeline]].
 

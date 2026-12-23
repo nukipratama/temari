@@ -151,7 +151,7 @@ shells also carry `env(safe-area-inset-left/right)` on their outermost box
 [BareShell.tsx](resources/js/layouts/BareShell.tsx)) — one place rather than on
 each gutter, since the top bar and `PageContainer` sit inside it and inherit the
 inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so its
-track pads itself. `<main>`'s clearance for that nav adds
+bar pads itself on all three edges. `<main>`'s clearance for that nav adds
 `env(safe-area-inset-bottom)` to its 7rem, so the last row of content clears the
 home indicator the way the no-nav branch beside it already did.
 
@@ -250,7 +250,7 @@ taken, and three changes target the client side instead:
 
 - **Boot shell.** For a signed-in athlete,
   [boot-shell.blade.php](resources/views/partials/boot-shell.blade.php) paints the
-  top bar, nav pill and a few content blocks as skeletons straight from the HTML,
+  top bar, tab bar and a few content blocks as skeletons straight from the HTML,
   so the launch image hands off to something app-shaped instead of a bare ground.
   `body:has(#app > *) #boot-shell` in `app.css` hides it the moment React renders.
   It is generic rather than Today's skeleton because a home-screen shortcut can open
@@ -289,10 +289,9 @@ wordmark or back button on the left, Strava/bell/avatar on the right), each
 carrying its own `bg-muted` backing. The *floating* half is gone — see
 above; the bar is in normal flow and scrolls away, which is what stopped content
 passing under the iOS status bar. `AppShell`
-no longer reserves clearance for it at all. `MobileBottomNav` keeps the floating
-treatment — a `rounded-full` pill inset from the screen edges rather than a
-full-width bar flush to them — because the bottom of the screen has no status
-bar to collide with.
+no longer reserves clearance for it at all. `MobileBottomNav` is a full-width bar
+flush to the bottom edge, on the page's own ground, with all four tabs named and
+a lime pill behind the active icon.
 
 ## Edge-swipe back
 
