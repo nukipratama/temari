@@ -85,7 +85,7 @@ Each *(row)* is a [FoldCard](../../resources/js/components/ui/FoldCard.tsx), clo
 arrival. The rows a claim can point into are `findable`: their content stays in the
 document, hidden, so the browser's find-in-page and
 [`revealAnchor()`](../../resources/js/lib/anchors.ts) open the row they land in. The map
-and the Q&A panel mount only when opened, so Leaflet and the question thread load on demand.
+and the Q&A panel mount when first opened and stay mounted, so Leaflet and the question thread load on demand.
 
 **While `awaitingDetail` is true** the page renders the hero (with a dotted ring), the
 notice, the effort score and the footer only: everything else reads from splits, zones
@@ -234,7 +234,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 connected paragraphs, a share caption in temari's voice (no pronoun for the
 athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers besides an interval session's rep count and rep distance, and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
 caption prints only on the share card, its stickers and the share sheet
-([[share-card]]), never on this page. Opened, the card renders the whole body, capped at prose width with its paragraph breaks kept, then the claims under a hairline behind their own `details` toggle (`AnalysisStatus` `renderDetails`). `RunController` sends the claims beside the `title` and `content`
+([[share-card]]), never on this page. Opened, the card renders the whole body, capped at prose width with its paragraph breaks kept, then the claims under a hairline (`AnalysisStatus` `renderDetails`). `RunController` sends the claims beside the `title` and `content`
 (body) every narration payload carries. Each claim is `{anchor, text, value?,
 delta?}`, with its value and delta as chips and a control that opens the row
 holding the reading it names and scrolls to it.
@@ -376,7 +376,7 @@ A run on a race day or an aimed time-trial day carries a `pacingReview` prop, a 
 [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx) shows the watch's own
 laps as side-scrolling cards, the fastest picked out. A watch that laps every km would
 only repeat the splits, so [`lapsMatchSplits()`](../../resources/js/lib/splits.ts) drops
-the section when every lap ends on a km and holds the same pace; an interval run keeps it.
+the section when every lap is a km at its split's pace, a short last lap aside; an interval run keeps it.
 
 The page then closes with a static provenance footer — "Synced from Strava",
 the sync instant, and the run's own `strava_external_id`.
