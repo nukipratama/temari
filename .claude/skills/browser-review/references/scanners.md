@@ -5,7 +5,7 @@
 `/devtools/design` scores *token pairings* declared in `grounds.json`. That answers "is this pair
 readable", not "is anything on screen unreadable" — a token can be perfectly specified and still be
 applied to the wrong surface. `contrast.mjs` scores what the browser actually painted: every element
-with its own text node, its background resolved by walking ancestors, against the WCAG minimum for
+with its own text node, its background resolved by walking the ancestors whose box it overlaps, against the WCAG minimum for
 its computed font size and weight.
 
 Run it once per ground, because the two disagree — three real bugs shipped
