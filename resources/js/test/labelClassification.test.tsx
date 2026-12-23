@@ -22,12 +22,6 @@ const detail: ActivityDetail = {
     trimp_edwards: 70,
 };
 
-function expectTitle(text: string) {
-    const className = screen.getByText(text).className;
-    expect(className).toMatch(TITLE);
-    expect(className).not.toMatch(CAPTION);
-}
-
 function expectCaption(text: string) {
     const className = screen.getByText(text).className;
     expect(className).toMatch(CAPTION);
@@ -35,10 +29,9 @@ function expectCaption(text: string) {
 }
 
 describe('label classification', () => {
-    it('splits one card by meaning, a title above its figures and captions beside them', () => {
+    it('sets the labels beside the figures of a card as captions', () => {
         render(<VitalsCard detail={detail} summary={{}} />);
 
-        expectTitle('Vitals');
         expectCaption('Heart rate');
         expectCaption('avg bpm');
     });

@@ -74,7 +74,9 @@ Three faces, one job each. No fourth face.
 - **Section headings are sans** and sentence case, never Fraunces.
 - A voice line is at most two lines of what Temari says. Anything longer is prose, and prose is sans.
 - **Hero number:** each section leads with **one** large number. Its unit and target sit beside it at
-  label size: `32.3 / 27.9 km`. Every other number in the section is a plain stat line beneath it;
+  label size: `32.3 / 27.9 km`. In a page's hero the unit is `EffortHero`'s `unit`, on the figure's
+  baseline in `.type-title`: `5.0 km`, never in the side text (`5.0` beside "km in 39:10"). A word or
+  a clock time has no unit. Every other number in the section is a plain stat line beneath it;
   tiles are for secondary numbers only, and only once two or more sit side by side (see Stat tiles).
 - A number never wraps. If a hero number and its target do not fit one line at 375px, drop the
   target to its own label line rather than shrinking the number.
@@ -124,9 +126,13 @@ component instead of hand-rolling a near copy.
 | Missed session | today's own color, the missed one as a row inside with "move it" | today's |
 | No plan | dark, neutral face | this week's km, with a "set up a plan" button |
 | No runs | dark, sleepy face | none, with a "sync now" button |
+| One run | its effort color, the run's name on top (`heading`) | distance in km, then time, pace, heart rate |
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
   has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
+- `run/RunRing` takes its place on the run page (`gauge`): one arc per km around the route, a faster km
+  thicker, one unbroken ring past 12 km. It uses the same `RING_STROKES`, so every ring on a block
+  color keeps its contrast. The run's place captions it, since where a run happened is a highlight.
 - Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
   actions on it. A skipped day is dark, like rest.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
@@ -138,6 +144,9 @@ component instead of hand-rolling a near copy.
   rebuilt keeps `ui/LaneStack` and its dashed dividers; do not mix the two on one page.
 - A section opens with a sentence-case sans title, then its number or voice line, then detail.
 - **No card inside a card.**
+- Detail most visits skip is a `ui/FoldCard`: one row with a title and a line of detail, closed on
+  arrival, opened by a tap. The row states a fact, not just a label. `findable` keeps its content in
+  the document for find-in-page and in-page links.
 
 ### Stat tiles
 

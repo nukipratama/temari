@@ -62,8 +62,8 @@ export default function DayHero({
                     {...hero}
                     gauge={false}
                     className="min-h-76 min-[900px]:min-h-64"
-                    eyebrow={
-                        <div className="flex items-center justify-between gap-3">
+                    heading={
+                        <div className="type-body flex items-center justify-between gap-3 font-bold">
                             <span>{eyebrow}</span>
                             <FlagWrong
                                 key={day.id}

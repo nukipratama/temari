@@ -25,10 +25,13 @@ export interface TodayHero {
     week: number | null;
     pose: MascotPose;
     figure: string;
+    unit?: string;
     facts: string[];
 }
 
 const km = (value: number): string => value.toFixed(1);
+
+const distance = (value: number) => ({ figure: km(value), unit: 'km' });
 
 const present = (parts: ReadonlyArray<string | null>): string[] =>
     parts.filter((part): part is string => part !== null);
@@ -64,10 +67,10 @@ function raceHero(
         return {
             ...base,
             day: share(ran, race.distance_km),
-            figure: km(ran),
+            ...distance(ran),
             facts: present([
                 race.name ?? 'race day',
-                'km run',
+                'run',
                 goal === null ? null : `goal ${formatRaceTime(goal)}`,
             ]),
         };
@@ -76,18 +79,20 @@ function raceHero(
     return {
         ...base,
         day: 0,
-        figure: goal === null ? km(race.distance_km) : formatRaceTime(goal),
+        ...(goal === null
+            ? distance(race.distance_km)
+            : { figure: formatRaceTime(goal) }),
         facts: present([
             race.name,
             'race day',
             goal === null
-                ? 'km to race'
+                ? 'to race'
                 : `${formatPace(goal / race.distance_km)}/km`,
         ]),
     };
 }
 
-function sessionHero(day: WeekPlanDay, unrunUnit: string): DayHero {
+function sessionHero(day: WeekPlanDay, unrun: string): DayHero {
     const ran = ranKm(day);
     const tone = sessionTypeEffort(day.session_type);
 
@@ -96,8 +101,9 @@ function sessionHero(day: WeekPlanDay, unrunUnit: string): DayHero {
             tone,
             day: null,
             pose: 'sleepy',
-            figure: ran === null ? 'rest' : km(ran),
-            facts: ran === null ? [] : ['rest day', 'km run anyway'],
+            ...(ran === null
+                ? { figure: 'rest', facts: [] }
+                : { ...distance(ran), facts: ['rest day', 'run anyway'] }),
         };
     }
 
@@ -108,17 +114,17 @@ function sessionHero(day: WeekPlanDay, unrunUnit: string): DayHero {
         tone,
         day: share(ran ?? 0, askedKm),
         pose: day.status === 'done' ? 'blazing' : 'neutral',
-        figure: km(ran ?? askedKm),
+        ...distance(ran ?? askedKm),
         facts: present(
             ran === null
                 ? [
                       heroSessionName(day),
-                      unrunUnit,
+                      unrun,
                       targetLabel(day, { brief: true }),
                   ]
                 : [
                       heroSessionName(day),
-                      `of ${km(askedKm)} km`,
+                      `of ${km(askedKm)}\u00a0km`,
                       pace === null ? null : `${formatPace(pace)}/km`,
                   ],
         ),
@@ -129,11 +135,9 @@ function sessionHero(day: WeekPlanDay, unrunUnit: string): DayHero {
 export function dayHero(
     day: WeekPlanDay,
     race: WeekPlan['race_today'],
-    unrunUnit = 'km to run',
+    unrun = 'to run',
 ): DayHero {
-    return race === null
-        ? sessionHero(day, unrunUnit)
-        : raceHero(race, ranKm(day));
+    return race === null ? sessionHero(day, unrun) : raceHero(race, ranKm(day));
 }
 
 /** What Home opens with today: the color, the rings, the one figure and what stands beside it. */
@@ -151,9 +155,9 @@ export function todayHero(
             day: null,
             week: null,
             pose: 'neutral',
-            figure: km(weekKm),
+            ...distance(weekKm),
             facts: [
-                'km this week',
+                'this week',
                 `${runs} ${runs === 1 ? 'run' : 'runs'}`,
                 'no plan yet',
             ],
@@ -172,8 +176,8 @@ export function todayHero(
             day: null,
             week,
             pose: 'neutral',
-            figure: km(weekKm),
-            facts: ['km this week', 'nothing planned today'],
+            ...distance(weekKm),
+            facts: ['this week', 'nothing planned today'],
         };
     }
     if (today.skipped) {

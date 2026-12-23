@@ -147,13 +147,11 @@ export default function WeatherRail({
     feels,
     dew,
     peak,
-    className,
 }: Readonly<{
     avg: number;
     feels: number | null;
     dew: number | null;
     peak: number | null;
-    className?: string;
 }>) {
     const { markers, low, high } = railMarkers({ avg, feels, dew, peak });
     if (markers.length < 2) {
@@ -175,7 +173,6 @@ export default function WeatherRail({
                 'px-5',
                 outerRow(true) ? 'pt-10' : 'pt-6',
                 outerRow(false) ? 'pb-10' : 'pb-6',
-                className,
             )}
             data-weather-rail
         >

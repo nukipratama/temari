@@ -1,28 +1,14 @@
-import type { ReactNode } from 'react';
-
-import {
-    Flame,
-    HeartPulse,
-    Share2,
-    Timer,
-    TrendingUp,
-    Zap,
-} from 'lucide-react';
+import { MapPin, Share2 } from 'lucide-react';
 
 import type { ActivityDetail, Mood } from '@/types/inertia';
 
-import MapWeatherPanel from '@/components/run/MapWeatherPanel';
 import PrBibStamp, { type PrBib } from '@/components/run/PrBibStamp';
-import { type SameRoute } from '@/components/run/SameRouteLine';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { Icon, IconComponent } from '@/components/ui/Icon';
-import MoodChip from '@/components/ui/MoodChip';
-import StatTile from '@/components/ui/StatTile';
-import { useCountUp } from '@/hooks/useCountUp';
-import { cn } from '@/lib/cn';
-import { EFFORT_STRIPE_CLASS } from '@/lib/effort';
-import { formatPace, formatShortDateTimeId } from '@/lib/pace';
-import { revealDelay } from '@/lib/styles';
+import RunRing from '@/components/run/RunRing';
+import EffortHero from '@/components/temari/EffortHero';
+import { Icon } from '@/components/ui/Icon';
+import { splitLocationLines } from '@/lib/location';
+import { MOOD_LABEL } from '@/lib/mood';
+import { formatKm, formatPace, formatShortDateTimeId } from '@/lib/pace';
 
 interface RunHeroProps {
     detail: ActivityDetail;
@@ -31,201 +17,109 @@ interface RunHeroProps {
     duration: string;
     paceSec: number | null;
     hr: number | null;
-    trimp: number | null;
+    /** The splits are still being fetched, so the ring has nothing to draw yet. */
+    awaitingDetail?: boolean;
     /** Opens the share-card popup. Omitted when this run has no card to share. */
     onShare?: () => void;
     /** Non-null on every view of a run that holds a tracked record. */
     prBib?: PrBib | null;
-    sameRoute?: SameRoute | null;
-    /** Sits beside the mood chip, e.g. the saved effort score. */
-    effort?: ReactNode;
 }
 
-function display(
-    raw: number | null,
-    tweened: number,
-    format: (n: number) => string,
-): string {
-    return raw != null ? format(tweened) : '—';
-}
-
-/**
- * The run's headline panel: who/when/what, then the distance as the one big
- * number with duration and pace beside it, three supporting readings, and the
- * route + conditions slab. Mirrors the prototype's `HeroPanel` stat hierarchy —
- * one headline stat, not a six-tile grid of equals.
- */
+/** The run in one look: its name, a ring of its kms around the route, where it happened, then distance, time, pace and heart rate. */
 export default function RunHero({
     detail,
     mood,
     duration,
     paceSec,
     hr,
-    trimp,
+    awaitingDetail = false,
     onShare,
     prBib = null,
-    sameRoute = null,
-    effort = null,
 }: Readonly<RunHeroProps>) {
-    const distanceKm = useCountUp(
-        detail.distance != null ? detail.distance / 1000 : 0,
-    );
-    const paceCount = useCountUp(paceSec ?? 0);
-    const hrCount = useCountUp(hr ?? 0);
-    const trimpCount = useCountUp(trimp ?? 0);
-    const elevationCount = useCountUp(detail.total_elevation_gain ?? 0);
-
-    const rounded = (n: number) => `${Math.round(n)}`;
-    const secondary = [
-        {
-            label: 'HR',
-            icon: HeartPulse,
-            value: display(hr, hrCount, rounded),
-            unit: 'bpm',
-        },
-        {
-            label: 'TRIMP',
-            icon: Flame,
-            value: display(trimp, trimpCount, rounded),
-            unit: null,
-        },
-        {
-            label: 'ELEV',
-            icon: TrendingUp,
-            value: display(
-                detail.total_elevation_gain ?? null,
-                elevationCount,
-                rounded,
-            ),
-            unit: 'm',
-        },
-    ];
+    const tone = detail.effort ?? 'unknown';
 
     return (
-        <section
-            className={cn(
-                'pl-3',
-                EFFORT_STRIPE_CLASS[detail.effort ?? 'unknown'],
-            )}
-        >
-            <header
-                data-run-morph={detail.activity_id}
-                className="flex items-start gap-3.5"
-            >
-                <div className="min-w-0 flex-1">
-                    <Eyebrow kind="caption" token="micro" tone="ink-2">
-                        {formatShortDateTimeId(detail.start_date_local)}
-                    </Eyebrow>
-                    <h1 className="mt-1 font-serif text-quote-lg italic text-foreground">
-                        {detail.name ?? 'run'}
-                    </h1>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                        <MoodChip mood={mood} />
-                        {effort}
+        <EffortHero
+            tone={tone}
+            heading={
+                <header
+                    data-run-morph={detail.activity_id}
+                    className="mb-3 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-start gap-2 text-center"
+                >
+                    <div className="col-start-2">
+                        <h1 className="type-body font-bold text-balance break-words">
+                            {detail.name ?? 'run'}
+                        </h1>
+                        <p className="type-label">
+                            {formatShortDateTimeId(detail.start_date_local)} ·{' '}
+                            {MOOD_LABEL[mood]}
+                        </p>
                     </div>
-                    {prBib !== null && (
-                        <PrBibStamp bib={prBib} className="mt-1.5" />
-                    )}
-                </div>
-                {onShare && (
-                    <button
-                        type="button"
-                        onClick={onShare}
-                        className="focus-ring pressable inline-flex flex-none items-center gap-1.5 rounded-full border border-border-strong px-3 py-1.5 text-label-micro text-text-2 transition hover:text-foreground"
-                    >
-                        <Icon
-                            icon={Share2}
-                            width={12}
-                            height={12}
-                            aria-hidden
-                        />
-                        Share
-                    </button>
-                )}
-            </header>
-
-            <div>
-                <div className="mt-4 flex items-end justify-between gap-3">
-                    <div className="reveal" style={revealDelay(0)}>
-                        <div className="flex items-baseline gap-1">
-                            <b className="text-stat">
-                                {display(detail.distance, distanceKm, (n) =>
-                                    n.toFixed(2),
-                                )}
-                            </b>
-                            <span className="text-meta">km</span>
-                        </div>
-                        <Eyebrow
-                            kind="caption"
-                            token="micro"
-                            tone="ink-3"
-                            className="mt-1"
+                    {onShare && (
+                        <button
+                            type="button"
+                            onClick={onShare}
+                            aria-label="Share"
+                            className="pressable focus-ring-on-sky -mt-2.5 inline-flex size-11 items-center justify-center rounded-full"
                         >
-                            DISTANCE
-                        </Eyebrow>
-                    </div>
-                    <div className="flex flex-col items-end gap-1.5 pb-0.5">
-                        <SupportingStat
-                            icon={Timer}
-                            label="DURATION"
-                            value={duration}
-                        />
-                        <SupportingStat
-                            icon={Zap}
-                            label="PACE"
-                            value={`${display(paceSec, paceCount, formatPace)}/km`}
-                        />
-                    </div>
-                </div>
-
-                <div className="mt-3.5 grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">
-                    {secondary.map((stat, index) => (
-                        <StatTile
-                            key={stat.label}
-                            style={revealDelay(index + 1)}
-                            className="reveal"
-                            icon={stat.icon}
-                            label={stat.label}
-                            value={stat.value}
-                            delta={
-                                stat.unit && (
-                                    <span className="text-label-micro text-text-2">
-                                        {stat.unit}
-                                    </span>
-                                )
-                            }
-                        />
-                    ))}
-                </div>
-            </div>
-
-            <MapWeatherPanel
-                detail={detail}
-                sameRoute={sameRoute}
-                className="mt-4"
-            />
-        </section>
+                            <Icon
+                                icon={Share2}
+                                width={20}
+                                height={20}
+                                aria-hidden
+                            />
+                        </button>
+                    )}
+                </header>
+            }
+            gauge={
+                <>
+                    <RunRing
+                        tone={tone}
+                        rows={detail.stream_summary?.per_km ?? []}
+                        partial={detail.stream_summary?.partial_split ?? null}
+                        polyline={detail.summary_polyline ?? null}
+                        pose={mood}
+                        waiting={awaitingDetail}
+                        className="mx-auto"
+                    />
+                    {detail.location_name && (
+                        <RunPlace location={detail.location_name} />
+                    )}
+                </>
+            }
+            figure={formatKm(detail.distance, 1)}
+            unit="km"
+            facts={[
+                duration,
+                ...(paceSec === null ? [] : [`${formatPace(paceSec)}/km`]),
+                ...(hr === null ? [] : [`${hr} bpm`]),
+            ]}
+            action={prBib !== null && <PrBibStamp bib={prBib} />}
+        />
     );
 }
 
-function SupportingStat({
-    icon,
-    label,
-    value,
-}: Readonly<{ icon: IconComponent; label: string; value: string }>) {
+/** Where the run happened, as the caption of its route. */
+function RunPlace({ location }: Readonly<{ location: string }>) {
+    const [place, region] = splitLocationLines(location);
+
     return (
-        <div className="flex items-center gap-1.5">
-            <span className="sr-only">{label}</span>
-            <span className="text-sm font-bold tabular-nums text-foreground">
-                {value}
-            </span>
-            <Icon
-                icon={icon}
-                width={12}
-                height={12}
-                aria-hidden
-                className="flex-none text-icon-accent"
-            />
+        <div
+            data-run-place
+            className="mt-3 text-center text-balance break-words"
+        >
+            <p className="type-body font-bold">
+                <Icon
+                    icon={MapPin}
+                    width={14}
+                    height={14}
+                    aria-hidden
+                    className="mr-1 inline align-[-0.125em]"
+                />
+                {place}
+            </p>
+            {region && <p className="type-label">{region}</p>}
         </div>
     );
 }

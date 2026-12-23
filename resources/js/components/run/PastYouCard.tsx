@@ -3,10 +3,11 @@ import { ArrowRight } from 'lucide-react';
 
 import type { Effort } from '@/types/inertia';
 
+import TemariMascot from '@/components/temari/TemariMascot';
 import Eyebrow from '@/components/ui/Eyebrow';
+import FoldCard from '@/components/ui/FoldCard';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
-import { EFFORT_STRIPE_CLASS } from '@/lib/effort';
 import { formatDuration } from '@/lib/pace';
 import { activityUrl } from '@/lib/routes';
 
@@ -35,7 +36,7 @@ export interface PastYouMatch {
     past_km: number;
     past_activity_id: number;
     past_name: string | null;
-    /** The viewed run's own effort — this row's leading-edge stripe, per MASTER.md. */
+    /** The viewed run's own effort. */
     effort: Effort;
     /** UI-only km-by-km duel; null until both runs' splits are hydrated. */
     duel: PastYouDuel | null;
@@ -66,9 +67,9 @@ function relationTone(relation: Relation, betterWhen: Relation): string {
 }
 
 /**
- * "You vs past you": its own lane section directly under the hero, leading with
- * the pace delta and linking to the run it is measured against. No match means
- * no section, not an empty state.
+ * You against past you on one row: the pace gap, lime when this run was the
+ * better one, and the run it is measured against. A tap opens the rest, km by
+ * km. No match means no row, not an empty state.
  *
  * The wording is built from the `relation` words
  * {@see PastYouMatcher::findMatchContext} already computes; this component never
@@ -76,53 +77,36 @@ function relationTone(relation: Relation, betterWhen: Relation): string {
  */
 export default function PastYouCard({
     match,
-    className,
-}: Readonly<{ match: PastYouMatch | null; className?: string }>) {
+}: Readonly<{ match: PastYouMatch | null }>) {
     if (match === null) {
         return null;
     }
 
     const { pace, hr, time } = match;
-    const evenPace = pace.relation === 'same';
+    const won = pace.relation === 'faster' && match.direction === 'better';
 
     return (
-        <section
-            className={cn('pl-3', EFFORT_STRIPE_CLASS[match.effort], className)}
+        <FoldCard
+            title={
+                pace.relation === 'same'
+                    ? 'dead even'
+                    : `${Math.round(pace.seconds_per_km)} sec/km ${pace.relation}`
+            }
+            detail={`than the same ${match.past_km.toFixed(1)} km, ${match.days_ago} days ago`}
+            tone={won ? 'horizon' : 'default'}
+            mark={
+                won && (
+                    <TemariMascot
+                        pose="blazing"
+                        size={44}
+                        faceOnly
+                        color="currentColor"
+                    />
+                )
+            }
+            findable
         >
-            <Eyebrow as="h2" token="small" tone="ink-2">
-                You vs past you
-            </Eyebrow>
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 font-bold leading-tight tabular-nums text-icon-accent">
-                {evenPace ? (
-                    <span className="text-stat-sm text-foreground">
-                        dead even
-                    </span>
-                ) : (
-                    <>
-                        <span className="text-stat-sm">
-                            {Math.round(pace.seconds_per_km)}
-                        </span>
-                        <span className="font-sans text-quote-sm font-semibold text-text-2">
-                            sec/km {pace.relation}
-                        </span>
-                    </>
-                )}
-            </p>
-            <p className="mt-1 font-sans text-xs leading-relaxed text-text-2">
-                than the same {match.past_km.toFixed(1)} km, {match.days_ago}{' '}
-                days ago
-                {match.past_name != null && ` · ${match.past_name}`}
-            </p>
-
-            <Link
-                href={activityUrl({ activity_id: match.past_activity_id })}
-                className="pressable focus-ring hit-area mt-2 inline-flex items-center gap-1 rounded-xs font-sans text-xs font-bold text-icon-accent"
-            >
-                view that run
-                <Icon icon={ArrowRight} width={12} height={12} aria-hidden />
-            </Link>
-
-            <dl className="mt-4 grid grid-cols-2 gap-3">
+            <dl className="grid grid-cols-2 gap-3">
                 {hr !== null && (
                     <Delta
                         label="heart rate"
@@ -146,13 +130,21 @@ export default function PastYouCard({
             </dl>
 
             {match.duel !== null && <DuelSection duel={match.duel} />}
-        </section>
+
+            <Link
+                href={activityUrl({ activity_id: match.past_activity_id })}
+                className="type-label pressable focus-ring hit-area mt-4 inline-flex items-center gap-1 rounded-xs text-icon-accent"
+            >
+                view {match.past_name ?? 'that run'}
+                <Icon icon={ArrowRight} width={14} height={14} aria-hidden />
+            </Link>
+        </FoldCard>
     );
 }
 
 function DuelSection({ duel }: Readonly<{ duel: PastYouDuel }>) {
     return (
-        <div className="mt-4 border-t border-dashed border-border pt-3">
+        <div className="mt-4 border-t border-border pt-3">
             <Eyebrow as="h3" token="small" tone="ink-2">
                 Km by km
             </Eyebrow>

@@ -145,7 +145,7 @@ ceiling.
 ## The panel
 
 [AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx) renders this on
-the run page, directly under the promoted Past You band ([[run-detail]]).
+the run page, behind the last row, "ask about this run" ([[run-detail]]).
 Because answers land later, it is not a request/response form:
 [useRunQuestions](../../resources/js/hooks/useRunQuestions.ts) appends the
 `201` row in its `queued` state, polls `index()` while anything is unsettled,

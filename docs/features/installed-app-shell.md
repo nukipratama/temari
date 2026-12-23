@@ -446,7 +446,7 @@ same `start` listener takes the view transition off the visit, after every
 inside the slide's live new frame if the slide is still running. A cancelled or failed
 visit skips the slide and hands the page back the way a tab skeleton does. A
 History row's morph is dropped for that push.
-`RunShowSkeleton` holds the effort picker's space unless the tapped History row
+`RunShowSkeleton` holds the effort picker's space under the splits unless the tapped History row
 says the run already has a saved effort: the feed ships that as
 `has_perceived_effort`, never the score, and the row carries it as
 `data-effort-saved` for the chunk to read on the tap.

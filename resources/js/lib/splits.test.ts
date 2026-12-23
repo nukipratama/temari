@@ -5,6 +5,7 @@ import type { StreamSummaryPerKm } from '@/types/inertia';
 import {
     FULL_SPREAD_SEC,
     computeBarWidth,
+    lapsMatchSplits,
     paceScale,
     paceSecOf,
 } from './splits';
@@ -114,6 +115,17 @@ describe('computeBarWidth', () => {
         );
     });
 
+    it.each([
+        ['slower than the slowest', FASTEST_SEC + 300, FASTEST_SEC + 30],
+        ['faster than the fastest', FASTEST_SEC - 60, FASTEST_SEC],
+    ])('holds a pace %s km at the end of the band', (_, sec, end) => {
+        const slowest = FASTEST_SEC + FULL_SPREAD_SEC;
+
+        expect(computeBarWidth(sec, FASTEST_SEC, slowest)).toBe(
+            computeBarWidth(end, FASTEST_SEC, slowest),
+        );
+    });
+
     it('scales the swing down proportionally when the spread is under FULL_SPREAD_SEC', () => {
         const tightSpreadSec = 2;
         const slowest = FASTEST_SEC + tightSpreadSec;
@@ -123,5 +135,61 @@ describe('computeBarWidth', () => {
         expect(computeBarWidth(slowest, FASTEST_SEC, slowest)).toBe(
             FASTEST_WIDTH_PCT - compressedSwing,
         );
+    });
+});
+
+describe('lapsMatchSplits', () => {
+    const kms = [{ pace: '6:00' }, { pace: '5:50' }];
+    const lap = (lapNo: number, distance_m: number, pace: string) => ({
+        lap: lapNo,
+        distance_m,
+        elapsed_sec: 360,
+        pace,
+    });
+
+    it('matches the watch splitting every km, with or without a short last lap', () => {
+        const grid = [lap(1, 1000, '6:00'), lap(2, 998, '5:50')];
+
+        expect(lapsMatchSplits(grid, kms)).toBe(true);
+        expect(lapsMatchSplits([...grid, lap(3, 420, '5:40')], kms)).toBe(true);
+    });
+
+    it('counts a last lap a few metres short of a km as that km', () => {
+        expect(
+            lapsMatchSplits([lap(1, 1000, '6:00'), lap(2, 962, '5:50')], kms),
+        ).toBe(true);
+    });
+
+    it('keeps interval laps, even when they come out as many as the kms', () => {
+        expect(
+            lapsMatchSplits([lap(1, 800, '6:00'), lap(2, 400, '5:50')], kms),
+        ).toBe(false);
+        expect(
+            lapsMatchSplits([lap(1, 1400, '6:00'), lap(2, 600, '5:50')], kms),
+        ).toBe(false);
+    });
+
+    it('keeps laps that read a different pace from the split beside them', () => {
+        expect(
+            lapsMatchSplits([lap(1, 1000, '6:00'), lap(2, 1000, '5:20')], kms),
+        ).toBe(false);
+    });
+
+    it('keeps laps when a km is missing from either side', () => {
+        expect(lapsMatchSplits([lap(1, 1000, '6:00')], kms)).toBe(false);
+        expect(
+            lapsMatchSplits(
+                [
+                    lap(1, 1000, '6:00'),
+                    lap(2, 1000, '5:50'),
+                    lap(3, 1000, '5:40'),
+                ],
+                kms,
+            ),
+        ).toBe(false);
+    });
+
+    it('matches nothing without laps', () => {
+        expect(lapsMatchSplits([], kms)).toBe(false);
     });
 });

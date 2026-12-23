@@ -120,7 +120,7 @@ export function planHero(
     const { tone, figure, facts } = dayHero(
         day,
         race,
-        day.date < today ? 'km planned' : 'km to run',
+        day.date < today ? 'planned' : 'to run',
     );
 
     return { tone, eyebrow, figure, facts, voice };

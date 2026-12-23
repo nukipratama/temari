@@ -11,6 +11,7 @@ export default {
     day={ranKm / plannedKm}
     week={weekKm / weekPlannedKm}
     figure="3.6"
+    unit="km"
     facts={['easy day', 'of 4.3 km', '6:59/km']}
     voice={line}
 />`,
@@ -24,6 +25,7 @@ export default {
                     week={0.38}
                     pose="blazing"
                     figure="3.6"
+                    unit="km"
                     facts={['easy day', 'of 4.3 km', '6:59/km']}
                     voice="done, and it stayed easy. rest up for tomorrow."
                 />
@@ -37,7 +39,8 @@ export default {
                     day={0}
                     week={0.38}
                     figure="7.0"
-                    facts={['tempo day', 'km to run', '4 km at 5:49']}
+                    unit="km"
+                    facts={['tempo day', 'to run', '4 km at 5:49']}
                     voice="settle in first. the pace comes to you."
                 />
             ),
@@ -50,7 +53,8 @@ export default {
                     day={0}
                     week={0.27}
                     figure="8.0"
-                    facts={['interval day', 'km to run', '5 × 1 km at 5:17']}
+                    unit="km"
+                    facts={['interval day', 'to run', '5 × 1 km at 5:17']}
                     voice="the one that counts this week. start slower than you want to."
                 />
             ),
@@ -91,7 +95,8 @@ export default {
                     day={0}
                     week={0.4}
                     figure="4.0"
-                    facts={['easy day', 'km to run', '6:59/km']}
+                    unit="km"
+                    facts={['easy day', 'to run', '6:59/km']}
                     voice="yesterday's tempo is still open. today stays easy either way."
                     row={{
                         label: 'missed: tempo, 7.0 km',
@@ -107,9 +112,14 @@ export default {
                 <EffortHero
                     tone="easy"
                     gauge={false}
-                    eyebrow="Sat, dec 26 · next up"
+                    heading={
+                        <p className="type-body font-bold">
+                            Sat, dec 26 · next up
+                        </p>
+                    }
                     figure="5.0"
-                    facts={['easy day', 'km to run', '6:59/km']}
+                    unit="km"
+                    facts={['easy day', 'to run', '6:59/km']}
                     voice="slow enough to talk."
                 />
             ),
@@ -122,7 +132,8 @@ export default {
                     day={null}
                     week={null}
                     figure="13.8"
-                    facts={['km this week', '3 runs', 'no plan yet']}
+                    unit="km"
+                    facts={['this week', '3 runs', 'no plan yet']}
                     voice="set one up and i'll lay out the weeks ahead."
                     action={
                         <PillButton tone="horizon">set up a plan</PillButton>

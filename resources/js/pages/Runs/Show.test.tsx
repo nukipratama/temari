@@ -176,6 +176,38 @@ function precedes(first: string, second: string): boolean {
     );
 }
 
+const WON_MATCH = {
+    days_ago: 30,
+    pace: { seconds_per_km: 10, relation: 'faster' },
+    time: { seconds: 24, relation: 'faster' },
+    hr: { bpm: 3, relation: 'lower' },
+    direction: 'better',
+    past_km: 10,
+    past_activity_id: 99,
+    past_name: null,
+    effort: 'easy',
+    duel: null,
+} as const;
+
+function openRow(name: RegExp): void {
+    fireEvent.click(screen.getByRole('button', { name }));
+}
+
+function withLaps(...laps: Array<[distance_m: number, pace: string]>) {
+    return {
+        ...detail,
+        stream_summary: {
+            ...detail.stream_summary,
+            laps: laps.map(([distance_m, pace], i) => ({
+                lap: i + 1,
+                distance_m,
+                elapsed_sec: 360,
+                pace,
+            })),
+        },
+    };
+}
+
 describe('Runs/Show', () => {
     it('shows the AI pause banner while generation is paused', () => {
         renderShow({}, { aiPaused: true });
@@ -202,19 +234,58 @@ describe('Runs/Show', () => {
         });
     });
 
-    it('renders the prototype section list in order', () => {
-        renderShow();
-        expect(screen.getByText('Activity')).toBeInTheDocument();
-        expect(screen.getByText('What temari says')).toBeInTheDocument();
-        expect(screen.getByText('Ask about this run')).toBeInTheDocument();
-        expect(screen.getByText('The breakdown')).toBeInTheDocument();
-        expect(screen.getByText('Vitals')).toBeInTheDocument();
-        expect(screen.getByText('Splits per km')).toBeInTheDocument();
+    it('leads with the run, then past you, the splits and the rating, then the rows', () => {
+        renderShow({ pastYou: WON_MATCH });
 
-        expect(precedes('What temari says', 'Ask about this run')).toBe(true);
-        expect(precedes('Ask about this run', 'The breakdown')).toBe(true);
-        expect(precedes('The breakdown', 'Vitals')).toBe(true);
-        expect(precedes('Vitals', 'Splits per km')).toBe(true);
+        const order = [
+            'Morning Run',
+            '10 sec/km faster',
+            'splits',
+            'Gut check',
+            'what temari says',
+            'vitals',
+            'weather',
+            'ask about this run',
+        ];
+        order.slice(1).forEach((label, i) => {
+            expect(precedes(defined(order[i]), label)).toBe(true);
+        });
+    });
+
+    it('keeps every row closed on arrival', () => {
+        renderShow({ pastYou: WON_MATCH });
+
+        const rows = screen.getAllByRole('button', { expanded: false });
+        expect(rows.map((row) => row.textContent)).toEqual([
+            '10 sec/km faster than the same 10.0 km, 30 days ago',
+            'read more',
+            'what temari says the story of this run',
+            'vitals average 150, max 175 bpm',
+            'weather 32°C · Senayan',
+            'ask about this run temari answers from its numbers',
+        ]);
+        expect(
+            screen.queryByRole('button', { expanded: true }),
+        ).not.toBeInTheDocument();
+    });
+
+    it('opens the row a claim points into', () => {
+        const scrollIntoView = vi.fn();
+        vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(
+            scrollIntoView,
+        );
+        renderShow();
+        expect(screen.getByText('Decoupling')).not.toBeVisible();
+
+        openRow(/^what temari says/);
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Show decoupling on this page',
+            }),
+        );
+
+        expect(screen.getByText('Decoupling')).toBeVisible();
+        expect(scrollIntoView).toHaveBeenCalled();
     });
 
     it('renders the run in the hero, with its as-recorded date and time', () => {
@@ -222,12 +293,12 @@ describe('Runs/Show', () => {
         expect(
             screen.getByRole('heading', { name: 'Morning Run' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('10 may 2026 · 07:00')).toBeInTheDocument();
+        expect(screen.getByText(/^10 may 2026 · 07:00/)).toBeInTheDocument();
     });
 
     it('uses the backend moodFallback when there is no post-run story line', () => {
         renderShow({ storyLine: null, moodFallback: 'wobbly' });
-        expect(screen.getByText('wobbly')).toBeInTheDocument();
+        expect(screen.getByText(/· wobbly$/)).toBeInTheDocument();
     });
 
     it('says nothing about hydration when the run is already detailed', () => {
@@ -242,34 +313,18 @@ describe('Runs/Show', () => {
         ).toBeInTheDocument();
     });
 
-    it('withholds everything below the hero until the deeper fetch lands', () => {
-        renderShow({
+    it('shows the hero, the notice and the rating alone until the deeper fetch lands', () => {
+        const { container } = renderShow({
             awaitingDetail: true,
-            pastYou: {
-                days_ago: 30,
-                pace: { seconds_per_km: 10, relation: 'faster' },
-                time: { seconds: 24, relation: 'faster' },
-                hr: { bpm: 3, relation: 'lower' },
-                direction: 'better',
-                past_km: 10,
-                past_activity_id: 99,
-                past_name: null,
-                effort: 'easy',
-                duel: null,
-            },
+            pastYou: WON_MATCH,
         });
-        // The hero and the provenance footer still render; the rest would only
-        // be empty panels until the splits/zones/effort arrive.
+
         expect(
             screen.getByRole('heading', { name: 'Morning Run' }),
         ).toBeInTheDocument();
-        expect(screen.queryByText('You vs past you')).not.toBeInTheDocument();
-        expect(screen.queryByText('What temari says')).not.toBeInTheDocument();
-        expect(
-            screen.queryByText('Ask about this run'),
-        ).not.toBeInTheDocument();
-        expect(screen.queryByText('The breakdown')).not.toBeInTheDocument();
-        expect(screen.queryByText('Splits per km')).not.toBeInTheDocument();
+        expect(container.querySelector('[data-ring="waiting"]')).not.toBeNull();
+        expect(screen.getByRole('slider')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     });
 
     it('passes the same-route line to the map slab', () => {
@@ -282,33 +337,15 @@ describe('Runs/Show', () => {
             },
         });
 
+        openRow(/^weather/);
         expect(
             screen.getByRole('link', { name: 'last similar run 6:40/km' }),
         ).toBeInTheDocument();
     });
 
-    it('slots the past-you card between the hero and the narration', () => {
-        renderShow({
-            pastYou: {
-                days_ago: 30,
-                pace: { seconds_per_km: 10, relation: 'faster' },
-                time: { seconds: 24, relation: 'faster' },
-                hr: { bpm: 3, relation: 'lower' },
-                direction: 'better',
-                past_km: 10,
-                past_activity_id: 99,
-                past_name: null,
-                effort: 'easy',
-                duel: null,
-            },
-        });
-        expect(screen.getByText('You vs past you')).toBeInTheDocument();
-        expect(precedes('You vs past you', 'What temari says')).toBe(true);
-    });
-
-    it('omits the past-you card entirely when there is no match', () => {
+    it('omits the past-you row entirely when there is no match', () => {
         renderShow({ pastYou: null });
-        expect(screen.queryByText('You vs past you')).not.toBeInTheDocument();
+        expect(screen.queryByText(/than the same/)).not.toBeInTheDocument();
     });
 
     it('feeds the narration card both analysis rows', () => {
@@ -320,29 +357,29 @@ describe('Runs/Show', () => {
         expect(screen.getByText('+3.2%')).toBeInTheDocument();
     });
 
-    it('asks how hard an unscored run felt at the top, before the hero', () => {
+    it('asks how hard an unscored run felt in the open, below the hero', () => {
         renderShow({ detail: { ...detail, perceived_effort: null } });
+
         expect(
             screen.getByRole('slider', {
                 name: "forget the watch. how'd that one feel?",
             }),
-        ).toBeInTheDocument();
+        ).toBeVisible();
         expect(screen.queryByText(/\/10$/)).not.toBeInTheDocument();
-        expect(precedes('Gut check', 'Activity')).toBe(true);
-        expect(precedes('Gut check', 'Morning Run')).toBe(true);
+        expect(precedes('Morning Run', 'Gut check')).toBe(true);
     });
 
-    it('collapses a saved score to a chip in the hero that reopens the picker', () => {
+    it('collapses a saved score to one row that reopens the picker', () => {
         renderShow({ detail: { ...detail, perceived_effort: 7 } });
 
-        const chip = screen.getByText('7/10');
-        expect(chip.closest('header')).not.toBeNull();
-        expect(chip.parentElement).toHaveTextContent('7/10 · very hard');
+        const row = screen.getByRole('button', {
+            name: /change effort score/,
+        });
+        expect(row).toHaveTextContent('how it felt7/10 · very hard');
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
 
-        fireEvent.click(
-            screen.getByRole('button', { name: /change effort score/ }),
-        );
+        fireEvent.click(row);
+
         expect(
             screen.getByRole('slider', {
                 name: "forget the watch. how'd that one feel?",
@@ -353,6 +390,7 @@ describe('Runs/Show', () => {
 
     it('offers the per-run ask panel', () => {
         renderShow();
+        openRow(/^ask about this run/);
         expect(
             screen.getByPlaceholderText('ask about this run'),
         ).toBeInTheDocument();
@@ -367,47 +405,29 @@ describe('Runs/Show', () => {
                 ingest_state: 'summary',
             },
         });
+        openRow(/^ask about this run/);
         expect(
             screen.getByText(/no splits,\s+zones or terrain yet/),
         ).toBeInTheDocument();
     });
 
-    it('stacks the laps carousel under the splits chart', () => {
-        const withLaps = {
-            ...detail,
-            stream_summary: {
-                ...detail.stream_summary,
-                laps: [
-                    {
-                        lap: 1,
-                        distance_m: 1000,
-                        elapsed_sec: 360,
-                        pace: '6:00',
-                    },
-                    { lap: 2, distance_m: 647, elapsed_sec: 233, pace: '6:00' },
-                ],
-            },
-        };
-        renderShow({ detail: withLaps });
-        expect(precedes('Splits per km', 'Laps')).toBe(true);
+    it('keeps interval laps, under the splits', () => {
+        renderShow({ detail: withLaps([800, '5:00'], [400, '7:10']) });
+
+        expect(precedes('splits', 'laps')).toBe(true);
     });
 
-    it('puts the pacing review under the splits chart and above the laps', () => {
+    it('drops laps that only repeat the km splits', () => {
         renderShow({
-            detail: {
-                ...detail,
-                stream_summary: {
-                    ...detail.stream_summary,
-                    laps: [
-                        {
-                            lap: 1,
-                            distance_m: 1000,
-                            elapsed_sec: 360,
-                            pace: '6:00',
-                        },
-                    ],
-                },
-            },
+            detail: withLaps([1000, '6:00'], [1000, '5:45'], [647, '5:50']),
+        });
+
+        expect(screen.getByText('splits')).toBeInTheDocument();
+        expect(screen.queryByText('laps')).not.toBeInTheDocument();
+    });
+
+    it('puts the pacing review on a row under the splits', () => {
+        renderShow({
             pacingReview: {
                 position: -1,
                 splits: [
@@ -421,26 +441,26 @@ describe('Runs/Show', () => {
             },
         });
 
+        openRow(/^pacing plan vs run/);
         expect(
             screen.getByRole('listitem', {
                 name: 'km 1: planned 6:08, ran 6:01, −7 s ahead',
             }),
         ).toBeInTheDocument();
-        expect(precedes('Splits per km', 'Pacing plan vs run')).toBe(true);
-        expect(precedes('Pacing plan vs run', 'Laps')).toBe(true);
+        expect(precedes('splits', 'pacing plan vs run')).toBe(true);
     });
 
     it('draws no pacing review for a run with no plan', () => {
         renderShow();
         expect(
-            screen.queryByText('Pacing plan vs run'),
+            screen.queryByText('pacing plan vs run'),
         ).not.toBeInTheDocument();
     });
 
     it('omits the laps section when the run carries no laps', () => {
         renderShow();
-        expect(screen.getByText('Splits per km')).toBeInTheDocument();
-        expect(screen.queryByText('Laps')).not.toBeInTheDocument();
+        expect(screen.getByText('splits')).toBeInTheDocument();
+        expect(screen.queryByText('laps')).not.toBeInTheDocument();
     });
 
     it('omits the splits section when the run has neither full kms nor a partial', () => {
@@ -456,7 +476,7 @@ describe('Runs/Show', () => {
             },
             detail: noSplits,
         });
-        expect(screen.queryByText('Splits per km')).not.toBeInTheDocument();
+        expect(screen.queryByText('splits')).not.toBeInTheDocument();
     });
 
     it('still renders the splits chart for a sub-1km run that has only a partial', () => {
@@ -468,10 +488,10 @@ describe('Runs/Show', () => {
                 },
             },
         });
-        expect(screen.getByText('Splits per km')).toBeInTheDocument();
+        expect(screen.getByText('splits')).toBeInTheDocument();
     });
 
-    it('falls back to the vitals empty panel when the run recorded nothing', () => {
+    it('says so on the vitals row when the run recorded nothing', () => {
         const bare = {
             ...detail,
             stream_summary: null,
@@ -492,12 +512,13 @@ describe('Runs/Show', () => {
         expect(
             screen.getByText(/technical detail hasn't been read yet/),
         ).toBeInTheDocument();
+        expect(screen.getByText('climb and distance')).toBeInTheDocument();
     });
 
     it('mounts the map + conditions slab with the run detail', () => {
         renderShow();
-        expect(screen.getByText(/32°/)).toBeInTheDocument();
-        expect(screen.getByText('Senayan')).toBeInTheDocument();
+        openRow(/^weather/);
+        expect(screen.getByTitle('Senayan, Jakarta Pusat')).toBeInTheDocument();
     });
 
     it('opens the share popup from the hero when the run has a card', async () => {
@@ -597,6 +618,7 @@ describe('Runs/Show', () => {
         });
 
         expect(screen.getByText('0 hard min')).toBeInTheDocument();
+        openRow(/^read more$/);
         expect(
             await screen.findByText(
                 'by HR alone 31.5 · 33° feels-like · dew point 24° · counted as easy',
