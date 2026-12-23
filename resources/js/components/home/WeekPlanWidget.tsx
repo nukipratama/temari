@@ -35,7 +35,8 @@ const kmFigure = (km: number | null): string =>
 /** Native-tooltip + accessible detail for a day cell: status, the 0-100
  *  compliance score when one exists, and whether a rest day got run anyway. */
 function dayDetail(day: WeekPlanDay): string {
-    const status = ranHot(day) ? 'hot' : day.status;
+    const verdict = ranHot(day) ? 'hot' : day.status;
+    const status = day.skipped ? 'skip' : verdict;
     const parts = [STATUS_LABEL[status] ?? status];
     if (day.session_type !== 'rest') {
         parts.push(`planned ${kmFigure(day.distance_km)} km`);
@@ -54,13 +55,11 @@ function dayDetail(day: WeekPlanDay): string {
 
 function DayCell({
     day,
-    isToday,
-    hasElapsed,
+    today,
     scaleKm,
 }: Readonly<{
     day: WeekPlanDay;
-    isToday: boolean;
-    hasElapsed: boolean;
+    today: string;
     scaleKm: number;
 }>) {
     return (
@@ -71,14 +70,11 @@ function DayCell({
                 className={cn(
                     'pressable',
                     DAY_CELL_CLASS,
-                    isToday && 'ring-[1.5px] ring-inset ring-icon-accent',
+                    day.date === today &&
+                        'ring-[1.5px] ring-inset ring-icon-accent',
                 )}
             >
-                <DayCellBody
-                    day={day}
-                    hasElapsed={hasElapsed}
-                    scaleKm={scaleKm}
-                />
+                <DayCellBody day={day} today={today} scaleKm={scaleKm} />
             </Link>
         </li>
     );
@@ -142,8 +138,7 @@ export default function WeekPlanWidget({
                     <DayCell
                         key={day.date}
                         day={day}
-                        isToday={day.date === todayIso}
-                        hasElapsed={day.date <= todayIso}
+                        today={todayIso}
                         scaleKm={scaleKm}
                     />
                 ))}

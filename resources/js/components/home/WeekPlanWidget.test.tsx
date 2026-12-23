@@ -86,7 +86,7 @@ describe('WeekPlanWidget', () => {
         expect(screen.getByText('eased')).toBeInTheDocument();
     });
 
-    it('tells overreached apart from a plain done day by glyph, never by color', () => {
+    it('tells overreached apart from a plain done day in its name', () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
                 date,
@@ -94,17 +94,24 @@ describe('WeekPlanWidget', () => {
                 compliance_score: i === 0 ? 154 : 100,
             }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(
-            container.querySelector(
-                '[title^="overreached"] [data-icon="ArrowUp"]',
-            ),
+            screen.getByRole('link', { name: /^Mon · overreached/ }),
         ).toBeInTheDocument();
         expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^Tue · done/ }),
+        ).toBeInTheDocument();
+    });
+
+    it('names a day skipped before it passed as skipped, not upcoming', () => {
+        const days = MON_TO_SUN.map((date) =>
+            day({ date, skipped: date === TODAY }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^Wed · skipped/ }),
         ).toBeInTheDocument();
     });
 
@@ -120,13 +127,11 @@ describe('WeekPlanWidget', () => {
                   })
                 : day({ date }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('4.2')).toBeInTheDocument();
         expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^Tue · done/ }),
         ).toBeInTheDocument();
     });
 
@@ -153,17 +158,12 @@ describe('WeekPlanWidget', () => {
                 ? day({ date, status: 'done', actual_km: 9.4 })
                 : day({ date }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('9.4')).toBeInTheDocument();
-        expect(screen.getAllByText('8.0')).toHaveLength(6);
+        expect(screen.getAllByText('8.0')).toHaveLength(5);
         expect(
-            screen.getByRole('link', { name: /ran 9\.4 km/ }),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^Mon · done · .*ran 9\.4 km/ }),
         ).toBeInTheDocument();
     });
 
@@ -219,6 +219,7 @@ describe('WeekPlanWidget', () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
                 date,
+                actual_km: i < 2 ? 8 : null,
                 session_type:
                     ['tempo', 'easy', 'rest', 'long'][i % 4] ?? 'easy',
             }),
@@ -227,9 +228,11 @@ describe('WeekPlanWidget', () => {
             <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
         );
 
-        const fills = [...container.querySelectorAll('[data-bar]')].map(
-            (bar) => bar.firstElementChild?.className ?? bar.className,
-        );
+        const fills = [
+            ...container.querySelectorAll(
+                'li [data-bar="day"], li [data-bar="rest"]',
+            ),
+        ].map((bar) => bar.firstElementChild?.className ?? bar.className);
         expect(fills[0]).toContain('bg-citrus');
         expect(fills[1]).toContain('bg-leaf');
         expect(fills[2]).toContain('bg-border');

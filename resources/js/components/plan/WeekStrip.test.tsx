@@ -161,16 +161,13 @@ describe('WeekStrip', () => {
         expect(tabs[1]).toHaveAttribute('aria-label', 'Tue, 3.0 km, done');
     });
 
-    it('names a short run partial, and shows its glyph rather than the word', () => {
+    it('names a short run partial, in the label only', () => {
         const { tabs } = renderStrip({
             days: [day({ status: 'partial', actual_km: 4, prescribed_km: 6 })],
         });
 
         expect(tabs[0]).toHaveAttribute('aria-label', 'Mon, 4.0 km, partial');
-        expect(
-            defined(tabs[0]).querySelector('[data-icon="CircleDashed"]'),
-        ).not.toBe(null);
-        expect(tabs[0]).not.toHaveTextContent('short');
+        expect(tabs[0]).toHaveTextContent(/^4\.0Mon$/);
     });
 
     it('exposes the selection as one selected tab controlling the panel', () => {
@@ -225,7 +222,7 @@ describe('WeekStrip', () => {
 
     it('shows a still-ahead session type as its bar color, not a word, with the full word kept in the label', () => {
         const { tabs } = renderStrip({
-            days: [day({ session_type: 'interval', status: 'planned' })],
+            days: [day({ date: TODAY, session_type: 'interval' })],
         });
 
         expect(
@@ -302,7 +299,7 @@ describe('WeekStrip', () => {
         );
     });
 
-    it('tells overreached apart from a plain done day in its label, matching the glyph shown', () => {
+    it('tells overreached apart from a plain done day in its label', () => {
         const { tabs } = renderStrip({
             days: [day({ status: 'overreached', actual_km: 12 })],
         });
@@ -311,20 +308,14 @@ describe('WeekStrip', () => {
             'aria-label',
             expect.stringContaining('overreached'),
         );
-        expect(
-            defined(tabs[0]).querySelector('[data-icon="ArrowUp"]'),
-        ).not.toBe(null);
     });
 
-    it('shows a skipped day as its glyph, not the word, with the word kept in the label', () => {
+    it('names a skipped day in the label only', () => {
         const { tabs } = renderStrip({
             days: [day({ skipped: true })],
         });
 
-        expect(defined(tabs[0]).querySelector('[data-icon="Minus"]')).not.toBe(
-            null,
-        );
-        expect(tabs[0]).not.toHaveTextContent('skip');
+        expect(tabs[0]).toHaveTextContent(/^Mon$/);
         expect(tabs[0]).toHaveAttribute(
             'aria-label',
             expect.stringContaining('skipped'),
@@ -347,7 +338,7 @@ describe('WeekStrip', () => {
                     distance_km: 5,
                     actual_km: 5,
                 }),
-                day({ id: 2, date: '2026-06-16', distance_km: 10 }),
+                day({ id: 2, date: TODAY, distance_km: 10 }),
             ],
         });
 
