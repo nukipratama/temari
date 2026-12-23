@@ -14,6 +14,7 @@ use App\Enums\PlannedSessionStatus;
 use App\Enums\PrescriptionReason;
 use App\Enums\SegmentKey;
 use App\Enums\SessionType;
+use App\Events\PlanSettled;
 use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Models\Feedback;
 use App\Models\PlanAdaptation;
@@ -88,6 +89,7 @@ final readonly class Periodizer
         $this->withRegenerationLock($user, function () use ($user, $today): void {
             $this->regenerateWithinLock($user, $today);
         }, $lockWaitSeconds);
+        PlanSettled::dispatch($user->id);
     }
 
     public function regenerateWithinLock(User $user, ?Carbon $today = null): void
@@ -97,7 +99,7 @@ final readonly class Periodizer
 
     public function regenerateIfChanged(User $user, ?Carbon $today = null): bool
     {
-        return $this->withRegenerationLock($user, function () use ($user, $today): bool {
+        $changed = $this->withRegenerationLock($user, function () use ($user, $today): bool {
             $today ??= Carbon::today();
             $baseline = $this->planChangeNotice->baseline($user, $today);
             $changed = $this->reconcileOrPersist($user, $today);
@@ -106,6 +108,9 @@ final readonly class Periodizer
 
             return $changed;
         });
+        PlanSettled::dispatch($user->id);
+
+        return $changed;
     }
 
     private function reconcileOrPersist(User $user, Carbon $today): bool

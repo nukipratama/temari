@@ -13,6 +13,7 @@ use App\Services\Run\Metrics\SessionIntent;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Plan\PlannedSessionTypes;
 use App\Enums\Mood;
+use App\Enums\SessionType;
 
 /**
  * A stable hash over the run data that materially drives its per-run narration, used to decide
@@ -57,6 +58,12 @@ final class MaterialFingerprint
             'adherence' => self::roundedAdherence($adherence),
             'race' => $race,
         ]);
+    }
+
+    /** The session and km a day's plan shows, the part of a briefing Home prints beside it. */
+    public static function forBriefing(SessionType $sessionType, float $km): string
+    {
+        return self::digest(['session_type' => $sessionType->value, 'km' => round($km, 1)]);
     }
 
     /**

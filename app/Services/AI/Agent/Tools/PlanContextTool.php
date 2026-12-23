@@ -33,10 +33,10 @@ use Illuminate\Support\Carbon;
  * What the periodizer prescribed over a span, and how the athlete did against it. Bound to the span
  * the calling block is about.
  *
- * `prescribed_km` is written by {@see \App\Services\Run\Plan\ComplianceScorer} the morning after a
- * day passes, so it is null for today and every future day: today and the rest of the current week
- * take the session and km the page shows, from {@see CurrentWeekKm}, and later days fall back to
- * the unredistributed core distance.
+ * `prescribed_km` is written by {@see \App\Services\Run\Plan\ComplianceScorer} when a day is
+ * graded, so it is null for every future day and for today until a run earns it: today and the rest
+ * of the current week take the session and km the page shows, from {@see CurrentWeekKm}, and later
+ * days fall back to the unredistributed core distance.
  */
 final class PlanContextTool extends UserTool
 {
