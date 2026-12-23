@@ -137,7 +137,7 @@ describe('PastYouCard', () => {
 
     it('omits the heart-rate delta when either run had no HR', () => {
         render(<PastYouCard match={match({ hr: null })} />);
-        expect(screen.queryByText('Heart rate')).not.toBeInTheDocument();
+        expect(screen.queryByText('heart rate')).not.toBeInTheDocument();
     });
 
     it('shows what the pace gap was worth over the whole distance', () => {

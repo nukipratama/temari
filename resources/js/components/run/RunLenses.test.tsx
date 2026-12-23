@@ -251,7 +251,7 @@ describe('RunLenses', () => {
         };
         const { container } = renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.queryByText('What stood out')).not.toBeInTheDocument();
-        expect(container.querySelector('.border-dashed')).toBeNull();
+        expect(container.querySelector('.border-t')).toBeNull();
         expect(screen.getByText("This run's story")).toBeInTheDocument();
     });
 

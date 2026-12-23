@@ -271,6 +271,17 @@ describe('AnalysisStatus', () => {
         ).toBeTruthy();
     });
 
+    it('draws no details while the block is not done', () => {
+        render(
+            <AnalysisStatus
+                analysis={payload({ status: 'pending' })}
+                renderDetails={() => <p data-testid="details">claims</p>}
+            />,
+        );
+
+        expect(screen.queryByTestId('details')).toBeNull();
+    });
+
     it('renders only the body when the payload has no title', () => {
         const { container } = render(
             <AnalysisStatus
