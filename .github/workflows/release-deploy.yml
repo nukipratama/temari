@@ -253,6 +253,7 @@ jobs:
           fi
 
       - name: Migrate (one-shot, on the new image)
+        id: migrate
         if: steps.tip.outputs.current == 'true'
         timeout-minutes: 10
         run: $COMPOSE run --rm --no-deps migrator migrate --force
@@ -268,6 +269,7 @@ jobs:
       # the healthcheck's dependency graph, so it rolls after the deploy is green
       # (below), the same way `scheduler` does.
       - name: Roll app + workers onto the new image
+        id: roll
         if: steps.tip.outputs.current == 'true'
         run: $COMPOSE up -d --no-deps app horizon
 
@@ -344,36 +346,64 @@ jobs:
           fi
 
       - name: Roll back on failure
+        id: rollback
         if: failure() && steps.tip.outputs.current == 'true'
         timeout-minutes: 15
+        env:
+          MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
+          ROLL_OUTCOME: ${{ steps.roll.outcome }}
         run: |
+          reached() { [ -n "$1" ] && [ "$1" != "skipped" ]; }
+          healthy() { scripts/deploy/poll-health.sh http://127.0.0.1:7001/up; }
+          lift_deploy_maintenance() {
+            [ "${DEPLOY_ENABLED_MAINTENANCE:-false}" != "true" ] || $COMPOSE exec -T app php artisan up
+          }
+          note() {
+            echo "$1"
+            echo "note=$1" >> "$GITHUB_OUTPUT"
+          }
+
           $COMPOSE start scheduler horizon pulse || true
 
           # App rollback is safe only when no migration ran this deploy.
-          if [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; then
+          if reached "$MIGRATE_OUTCOME" && [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; then
             echo "::error::Deploy failed on the migration path — not auto-rolling back and leaving maintenance active. Recover with the commands in the job summary."
             scripts/deploy/print-recovery-commands.sh | tee -a "$GITHUB_STEP_SUMMARY"
+            note "Migrations had started, so nothing was rolled back. Athletes see the maintenance page. Follow the recovery steps in the run summary."
+          elif ! reached "$ROLL_OUTCOME"; then
+            # The app container was never replaced, so its image is the live one, whatever :latest now names.
+            live=$($COMPOSE ps -q app)
+            [ -z "$live" ] || docker tag "$(docker inspect --format '{{.Image}}' "$live")" temari/app:latest
+            if lift_deploy_maintenance && healthy; then
+              note "It stopped before the new version went live. Athletes are not affected. Fix the failed step, then re-run it."
+            else
+              note "It stopped before the new version went live, but prod's health check is failing. Athletes may be affected. Check prod now."
+            fi
           elif docker image inspect temari/app:previous >/dev/null 2>&1; then
             docker tag temari/app:previous temari/app:latest
             $COMPOSE up -d --no-deps app horizon pulse scheduler
             $COMPOSE exec -T app php artisan optimize
             $COMPOSE exec -T app php artisan horizon:terminate || true
-            scripts/deploy/poll-health.sh http://127.0.0.1:7001/up \
-              && echo "Rolled back to :previous and healthy." \
-              || echo "::warning::Rolled back to :previous but /up still failing — likely an infra fault, not the image."
+            if healthy; then
+              note "Prod rolled back to the previous version and is healthy. Athletes may have seen a short interruption. Fix the cause before the next deploy."
+            else
+              note "Prod rolled back to the previous version, but its health check still fails, so the cause may not be the new version. Athletes may be affected. Check prod now."
+            fi
           else
-            echo "::warning::No :previous image to roll back to. App left on the failed image."
+            note "There was no previous version to roll back to, so prod is still on the failed one. Athletes may be affected. Check prod now."
           fi
 
       - name: Record the failure note for the alert
         id: failure_note
         if: failure()
+        env:
+          NOTE: ${{ steps.rollback.outputs.note }}
+          ROLLBACK_OUTCOME: ${{ steps.rollback.outcome }}
         run: |
-          if [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; then
-            echo "note=migrations ran, manual recovery needed" >> "$GITHUB_OUTPUT"
-          else
-            echo "note=auto-rolled-back to :previous" >> "$GITHUB_OUTPUT"
+          if [ -z "$NOTE" ] && [ "$ROLLBACK_OUTCOME" = "skipped" ]; then
+            NOTE="It stopped before it reached prod. Athletes are not affected. Re-run it."
           fi
+          echo "note=${NOTE:-The automatic rollback did not finish. Athletes may be affected. Check prod now.}" >> "$GITHUB_OUTPUT"
 
       - name: Prune old temari images
         # Prune by TAG reference, never by image id: after a deploy the old image
@@ -404,7 +434,9 @@ jobs:
     if: always() && (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled')
     uses: ./.github/workflows/_alert.yml
     with:
-      message: Deploy ${{ github.event.workflow_run.head_sha }} ${{ needs.deploy.result == 'cancelled' && 'was cancelled' || 'failed' }} on the homelab runner (${{ needs.deploy.outputs.failure_note || (needs.deploy.result == 'cancelled' && 're-run it' || 'possibly before any step ran') }}).
+      message: >-
+        Deploy of "${{ github.event.workflow_run.display_title }}" (${{ github.event.workflow_run.head_sha }})
+        ${{ needs.deploy.result == 'cancelled' && 'was cancelled. If it had not started, athletes are not affected: re-run it. If it had, check that the app is up.' || format('failed. {0}', needs.deploy.outputs.failure_note || 'The runner stopped before it could report. Check that the app is up.') }}
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_MAINTAINER_CHAT_ID: ${{ secrets.TELEGRAM_MAINTAINER_CHAT_ID }}

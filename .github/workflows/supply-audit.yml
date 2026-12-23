@@ -68,7 +68,7 @@ jobs:
     if: always() && (needs.composer-audit.result == 'failure' || needs.npm-audit.result == 'failure' || inputs.test_alert == true)
     uses: ./.github/workflows/_alert.yml
     with:
-      message: ${{ inputs.test_alert && 'temari supply audit test message, the alert path works.' || format('Nightly dependency audit failed (composer audit {0}, npm audit {1}).', needs.composer-audit.result, needs.npm-audit.result) }}
+      message: ${{ inputs.test_alert && 'temari supply audit test message, the alert path works.' || format('Nightly dependency audit failed (composer audit {0}, npm audit {1}). Nothing changed for athletes. Update the packages the run lists.', needs.composer-audit.result, needs.npm-audit.result) }}
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_MAINTAINER_CHAT_ID: ${{ secrets.TELEGRAM_MAINTAINER_CHAT_ID }}

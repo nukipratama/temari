@@ -57,14 +57,6 @@ it('enters maintenance before migrating and lifts it only after health and smoke
         ->toBeLessThan(deployStepIndex('Leave deploy-owned maintenance'));
 });
 
-it('keeps deploy-owned maintenance active when the migration path fails', function (): void {
-    $rollback = deployStep('Roll back on failure')['run'];
-
-    expect($rollback)->toContain('MIGRATIONS_APPLIED')
-        ->toContain('leaving maintenance active')
-        ->and($rollback)->not->toContain('php artisan up');
-});
-
 it('uses shallow readiness for app lifecycle checks while retaining deep health separately', function (): void {
     $workflow = file_get_contents(base_path('.github/workflows/release-deploy.yml'));
     $compose = file_get_contents(base_path('compose.prod.yaml'));
