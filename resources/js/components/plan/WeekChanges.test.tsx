@@ -124,6 +124,32 @@ describe('WeekChanges', () => {
         ).toBeInTheDocument();
     });
 
+    it('counts a session that only lost hard minutes, and opens to why', () => {
+        const voice =
+            'keep the tempo intent with 12 hard minutes instead of 20.';
+        render(
+            <WeekChanges
+                days={[
+                    {
+                        ...unchanged,
+                        session_type: 'tempo',
+                        eased_from: {
+                            session_type: 'tempo',
+                            distance_km: null,
+                            voice,
+                        },
+                    },
+                ]}
+                onSelect={vi.fn()}
+            />,
+        );
+        const line = screen.getByRole('button');
+        expect(line).toHaveTextContent('mon, tempo → lighter tempo');
+
+        fireEvent.click(line);
+        expect(screen.getByText(voice)).toBeInTheDocument();
+    });
+
     it("counts next week's session already set to run easy", () => {
         render(
             <WeekChanges

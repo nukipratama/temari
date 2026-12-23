@@ -22,7 +22,7 @@ interface Change {
 
 type ChangedDay = Change & { day: EditablePlanDay };
 
-/** The day's leading change: a lost session first, then its type, its distance and its pace. */
+/** The day's leading change: a lost session first, then its type, its distance, its pace and its hard minutes. */
 function changeOf(day: EditablePlanDay): Change | null {
     const {
         droppedDelta,
@@ -66,6 +66,11 @@ function changeOf(day: EditablePlanDay): Change | null {
     }
     if (paceDelta) {
         return { ...paceDelta, why: day.pace_eased_from?.voice ?? null };
+    }
+    if (day.eased_from) {
+        const session = sessionLabel(day);
+
+        return { from: session, to: `lighter ${session}`, why: easedVoice };
     }
 
     return weekFitDelta
