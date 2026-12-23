@@ -99,7 +99,7 @@ jobs:
     if: always() && needs.disk.result == 'failure'
     uses: ./.github/workflows/_alert.yml
     with:
-      message: The binlog disk-headroom check failed on the homelab runner, so the next 7 days of binlogs plus a nightly dump may not fit, or no recent binlog exists for point-in-time recovery.
+      message: The homelab disk check failed, so the next 7 days of binlogs plus a nightly dump may not fit, or no recent binlog exists for point-in-time recovery. Athletes are not affected yet. The run says why; free up disk or check mysql's binlogs.
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_MAINTAINER_CHAT_ID: ${{ secrets.TELEGRAM_MAINTAINER_CHAT_ID }}

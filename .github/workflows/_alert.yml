@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       message:
-        description: 'alert text; the run URL is appended'
+        description: 'what broke, whether athletes are affected and what to do next; full commit shas are shortened and the run URL is appended'
         type: string
         required: true
     secrets:
@@ -33,6 +33,8 @@ jobs:
             echo "TELEGRAM_BOT_TOKEN / TELEGRAM_MAINTAINER_CHAT_ID not set, skipping the push."
             exit 0
           fi
+
+          MESSAGE=$(printf '%s' "$MESSAGE" | sed -E 's/([0-9a-f]{7})[0-9a-f]{33}/\1/g')
 
           curl -sS --fail-with-body --max-time 30 \
             "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
