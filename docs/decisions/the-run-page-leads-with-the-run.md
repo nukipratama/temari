@@ -21,7 +21,7 @@ The page opened on the effort picker, then drew every section at full height, ab
 
 ## Decision
 
-- **The hero is the run.** One arc per km around the route, then distance, time, pace and heart rate. Past 12 km the ring is unbroken.
+- **The hero is the run.** One arc per km around the route, captioned with where the run happened, then distance, time, pace and heart rate. Past 12 km the ring is unbroken.
 - **Then past you, the splits and the rating**, in the open. The rating stays visible because an unrated run is the one thing the page asks for.
 - **The rest is a row each**, closed on arrival: Temari's read, vitals and zones, map and weather, ask, and the pacing review on a race or trial day. Each row states a fact, so the closed page still informs.
 - **Laps show only when they add something.** Laps that end on every km at the splits' pace are dropped; an interval run keeps them.

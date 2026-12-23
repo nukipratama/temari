@@ -11,6 +11,7 @@ code_refs:
   - resources/js/components/run/RunRing.tsx
   - resources/js/components/ui/FoldCard.tsx
   - resources/js/lib/splits.ts
+  - resources/js/lib/location.ts
   - resources/js/lib/anchors.ts
   - resources/js/components/run/PrBibStamp.tsx
   - app/Services/Run/Metrics/PrBibResolver.php
@@ -68,7 +69,7 @@ a visit from any other pushed screen falls back to History.
 What a reader wants first is in the open; the rest is one row each until tapped
 ([[the-run-page-leads-with-the-run]]). A slice that adds a section adds it here too:
 
-1. [RunHero](../../resources/js/components/run/RunHero.tsx): name, date and mood, the ring, distance, time, pace, heart rate
+1. [RunHero](../../resources/js/components/run/RunHero.tsx): name, date and mood, the ring with the place under it, distance, time, pace, heart rate
 2. the paused-AI banner, then [RunHydratingNotice](../../resources/js/components/run/RunHydratingNotice.tsx) while the deeper fetch is still in flight
 3. [PastYouCard](../../resources/js/components/run/PastYouCard.tsx), when there is a match *(row)*
 4. [SplitsChart](../../resources/js/components/run/SplitsChart.tsx)
@@ -105,7 +106,8 @@ and effort that have not landed.
 [EffortHero](../../resources/js/components/temari/EffortHero.tsx) block with the run's
 effort color: the name, the as-recorded date and time with the mood as a word, the ring,
 the distance to one decimal with its "km" beside it as the big figure, then time, pace and average heart rate.
-A figure the run did not record is left out. Load and climb sit with the vitals, as does
+The run's place captions the ring, its region on a second line; a run with no place
+has no caption. A figure the run did not record is left out. Load and climb sit with the vitals, as does
 the exact distance.
 
 [RunRing](../../resources/js/components/run/RunRing.tsx) draws one arc per km, a faster km

@@ -1,4 +1,4 @@
-import { Share2 } from 'lucide-react';
+import { MapPin, Share2 } from 'lucide-react';
 
 import type { ActivityDetail, Mood } from '@/types/inertia';
 
@@ -6,6 +6,7 @@ import PrBibStamp, { type PrBib } from '@/components/run/PrBibStamp';
 import RunRing from '@/components/run/RunRing';
 import EffortHero from '@/components/temari/EffortHero';
 import { Icon } from '@/components/ui/Icon';
+import { splitLocationLines } from '@/lib/location';
 import { MOOD_LABEL } from '@/lib/mood';
 import { formatKm, formatPace, formatShortDateTimeId } from '@/lib/pace';
 
@@ -24,7 +25,7 @@ interface RunHeroProps {
     prBib?: PrBib | null;
 }
 
-/** The run in one look: its name, a ring of its kms around the route, then distance, time, pace and heart rate. */
+/** The run in one look: its name, a ring of its kms around the route, where it happened, then distance, time, pace and heart rate. */
 export default function RunHero({
     detail,
     mood,
@@ -72,15 +73,20 @@ export default function RunHero({
                 </header>
             }
             gauge={
-                <RunRing
-                    tone={tone}
-                    rows={detail.stream_summary?.per_km ?? []}
-                    partial={detail.stream_summary?.partial_split ?? null}
-                    polyline={detail.summary_polyline ?? null}
-                    pose={mood}
-                    waiting={awaitingDetail}
-                    className="mx-auto"
-                />
+                <>
+                    <RunRing
+                        tone={tone}
+                        rows={detail.stream_summary?.per_km ?? []}
+                        partial={detail.stream_summary?.partial_split ?? null}
+                        polyline={detail.summary_polyline ?? null}
+                        pose={mood}
+                        waiting={awaitingDetail}
+                        className="mx-auto"
+                    />
+                    {detail.location_name && (
+                        <RunPlace location={detail.location_name} />
+                    )}
+                </>
             }
             figure={formatKm(detail.distance, 1)}
             unit="km"
@@ -91,5 +97,29 @@ export default function RunHero({
             ]}
             action={prBib !== null && <PrBibStamp bib={prBib} />}
         />
+    );
+}
+
+/** Where the run happened, as the caption of its route. */
+function RunPlace({ location }: Readonly<{ location: string }>) {
+    const [place, region] = splitLocationLines(location);
+
+    return (
+        <div
+            data-run-place
+            className="mt-3 text-center text-balance break-words"
+        >
+            <p className="type-body font-bold">
+                <Icon
+                    icon={MapPin}
+                    width={14}
+                    height={14}
+                    aria-hidden
+                    className="mr-1 inline align-[-0.125em]"
+                />
+                {place}
+            </p>
+            {region && <p className="type-label">{region}</p>}
+        </div>
     );
 }

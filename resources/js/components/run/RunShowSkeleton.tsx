@@ -17,7 +17,7 @@ export default function RunShowSkeleton({
                 <EffortHero
                     tone="unknown"
                     heading={<div className="h-13" />}
-                    action={<div className="h-20" />}
+                    action={<div className="h-32" />}
                 />
             </div>
             <AiOutageBanner />

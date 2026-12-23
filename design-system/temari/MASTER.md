@@ -132,7 +132,7 @@ component instead of hand-rolling a near copy.
   has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
 - `run/RunRing` takes its place on the run page (`gauge`): one arc per km around the route, a faster km
   thicker, one unbroken ring past 12 km. It uses the same `RING_STROKES`, so every ring on a block
-  color keeps its contrast.
+  color keeps its contrast. The run's place captions it, since where a run happened is a highlight.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
   phone, in the column from 900px.
 

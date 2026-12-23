@@ -74,6 +74,36 @@ describe('RunHero', () => {
         ).toEqual(['48:32', '4:39/km', '152 bpm']);
     });
 
+    it('captions the ring with where the run happened, the region under the place', () => {
+        const { container } = renderHero(
+            {},
+            {
+                location_name:
+                    'Gelora Bung Karno, Jakarta Pusat, DKI Jakarta, Indonesia',
+            },
+        );
+
+        const place = screen.getByText('Gelora Bung Karno, Jakarta Pusat');
+        expect(screen.getByText('DKI Jakarta, Indonesia')).toBeInTheDocument();
+
+        const ring = container.querySelector('[data-ring]')!;
+        const figure = container.querySelector('.type-hero')!;
+        expect(
+            ring.compareDocumentPosition(place) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+            place.compareDocumentPosition(figure) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('draws no place for a run without one', () => {
+        const { container } = renderHero({}, { location_name: null });
+
+        expect(container.querySelector('[data-run-place]')).toBeNull();
+    });
+
     it('leaves out what the run never recorded', () => {
         renderHero({ paceSec: null, hr: null });
 
