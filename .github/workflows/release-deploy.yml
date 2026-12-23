@@ -379,7 +379,6 @@ jobs:
           [ "$QUIESCE_OUTCOME" != "cancelled" ] || $COMPOSE stop scheduler horizon || true
           $COMPOSE start scheduler horizon pulse || true
 
-          # App rollback is safe only when no migration ran this deploy.
           if reached "$LIFT_OUTCOME"; then
             if ! lift_deploy_maintenance; then
               note "The new version is live, but maintenance could not be turned off. Athletes may still see the maintenance page. Check prod now, then turn maintenance off."
@@ -389,6 +388,7 @@ jobs:
               note "The new version is live, but its health check is failing. Athletes may be affected. Check prod now."
             fi
           elif migrated; then
+            # App rollback is safe only when no migration ran this deploy.
             echo "::error::Deploy failed on the migration path — not auto-rolling back and leaving maintenance active. Recover with the commands in the job summary."
             scripts/deploy/print-recovery-commands.sh | tee -a "$GITHUB_STEP_SUMMARY"
             note "Migrations had started, so nothing was rolled back. Athletes may still see the maintenance page. Follow the recovery steps in the run summary."

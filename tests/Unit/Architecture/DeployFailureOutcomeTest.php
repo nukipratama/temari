@@ -20,7 +20,7 @@ function workflowStepScript(string $workflow, string $job, string $step): string
  * @param  array<string, string>  $env
  * @return array{note: string, calls: string, summary: string}
  */
-function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false, bool $liftFails = false): array
+function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false, bool $liftFails = false, bool $tagFails = false): array
 {
     $dir = sys_get_temp_dir().'/deploy-failure-'.uniqid();
     File::ensureDirectoryExists("{$dir}/bin");
@@ -34,6 +34,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
           *"ps -q app") echo app-container ;;
           "inspect --format {{.Image}} app-container") echo sha256:live ;;
           "image inspect temari/app:previous"*) [ "$HAS_PREVIOUS" = true ] ;;
+          "tag "*) [ "$TAG_FAILS" = false ] ;;
           *"up -d"*) [ "$ROLLBACK_DIES" = false ] ;;
           *"artisan up") [ "$LIFT_FAILS" = false ] ;;
         esac
@@ -51,6 +52,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
         'HAS_PREVIOUS' => $hasPrevious ? 'true' : 'false',
         'ROLLBACK_DIES' => $rollbackDies ? 'true' : 'false',
         'LIFT_FAILS' => $liftFails ? 'true' : 'false',
+        'TAG_FAILS' => $tagFails ? 'true' : 'false',
         'COMPOSE' => 'docker compose -f compose.prod.yaml',
         'GITHUB_REPOSITORY' => 'owner/repo',
         'GITHUB_STEP_SUMMARY' => "{$dir}/summary",
@@ -226,6 +228,26 @@ it('points :latest back at the live image before waiting on the workers', functi
 
     expect(strpos($calls, 'docker tag sha256:live temari/app:latest'))->toBeInt()
         ->toBeLessThan((int) strpos($calls, 'stop scheduler horizon'));
+})->group('structure');
+
+it('restarts the workers even when :latest could not be pointed back', function (): void {
+    $result = failDeploy(['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'], tagFails: true);
+
+    expect($result['calls'])->toContain('start scheduler horizon pulse')
+        ->and($result['note'])->toContain('before the new version went live');
+})->group('structure');
+
+it('says so when the retried lift on the last step fails too', function (): void {
+    $note = failDeploy([
+        'MIGRATIONS_APPLIED' => 'true',
+        'MIGRATE_OUTCOME' => 'success',
+        'ROLL_OUTCOME' => 'success',
+        'LIFT_OUTCOME' => 'failure',
+        'DEPLOY_ENABLED_MAINTENANCE' => 'true',
+    ], liftFails: true)['note'];
+
+    expect($note)->toContain('The new version is live, but maintenance could not be turned off')
+        ->and($note)->not->toContain('not affected');
 })->group('structure');
 
 it('lets an interrupted worker stop finish before starting the workers again', function (): void {
