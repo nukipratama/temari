@@ -3,7 +3,7 @@ title: Installed app shell
 description: What makes Temari feel native once it is on the iOS Home Screen — edge-to-edge status bar, launch image, top bar with back button, touch feel, install and shortcuts
 tags: [feature, pwa]
 status: living
-reviewed: 2026-10-31
+reviewed: 2026-12-23
 code_refs:
   - resources/views/app.blade.php
   - public/manifest.webmanifest
@@ -99,14 +99,14 @@ not by another theory but by a control: the same stylesheet, at the same
 viewport and the same emulated inset, renders the strip sharp in headless
 Chromium, and the blur is present on device even with nothing behind the chips.
 
-### The strip is not recoverable, so nothing textured goes in it
+### The strip was not recoverable before iOS 27.3, so nothing textured goes in it
 
-The blur is iOS's own and there is no opting out. `black-translucent` stopped
+The blur was iOS's own and there was no opting out. `black-translucent` stopped
 being honoured, `black` only lightened the material, and `default` changed
 nothing — all three were tried on fresh installs from both Safari and Chrome.
-It is a known WebKit regression in standalone PWAs with no published workaround;
+It was a known WebKit regression in standalone PWAs with no published workaround;
 the community technique (a fixed overlay above the viewport carrying a
-`backdrop-filter`) is itself broken, its author noting that "the fixed overlay
+`backdrop-filter`) was itself broken, its author noting that "the fixed overlay
 positioned outside the viewport no longer renders under the status bar".
 
 What works is not fighting the effect but removing what it feeds on. The blur
@@ -121,6 +121,11 @@ background — which blurs to flat background.
 the spacing. The bar shares `PageContainer`'s column rather than running
 full-bleed, because in flow it sits directly above the content and chips pinned
 to the screen edges of a 2560px display would read as belonging to nothing.
+
+**iOS 27.3 no longer draws the blur.** From iOS 26 to 27.2 an opaque 16px bar in
+`app.blade.php` covered the strip. On 2026-12-23 it was hidden on an iPhone
+running 27.3, the top edge stayed clear on both grounds, and it was removed. An
+iPhone on an older iOS shows the blur again until it updates.
 
 `StatusBarScrim` is gone for good. It covered only `env(safe-area-inset-top)`,
 and across three attempts it never once demonstrably painted on device.
@@ -455,11 +460,6 @@ the history state is encrypted. A traversal the browser already animated
 (`hasUAVisualTransition`) passes straight through.
 
 Under reduced motion the skeleton still appears on the tap, with no slide.
-
-The iOS status-bar tint bar in [app.blade.php](resources/views/app.blade.php)
-carries its own `view-transition-name`, so the slide moves the page under it
-rather than moving it with the page. Sliding it opened a gap at the top edge,
-and iOS kept its blur on after the slide ended.
 
 This is not the keyed-transition approach that was removed. That attempt keyed `<main>` and animated the
 new subtree up from opacity 0, which needs the old page gone before the new one
