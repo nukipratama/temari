@@ -518,7 +518,7 @@ describe('Runs/Show', () => {
     it('mounts the map + conditions slab with the run detail', () => {
         renderShow();
         openRow(/^weather/);
-        expect(screen.getByTitle('Senayan')).toBeInTheDocument();
+        expect(screen.getByTitle('Senayan, Jakarta Pusat')).toBeInTheDocument();
     });
 
     it('opens the share popup from the hero when the run has a card', async () => {

@@ -84,6 +84,9 @@ describe('RunHero', () => {
         );
 
         const place = screen.getByText('Gelora Bung Karno, Jakarta Pusat');
+        expect(container.querySelector('[data-run-place]')).toContainElement(
+            place,
+        );
         expect(screen.getByText('DKI Jakarta, Indonesia')).toBeInTheDocument();
 
         const ring = container.querySelector('[data-ring]')!;
