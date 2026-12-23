@@ -148,7 +148,7 @@ describe('VitalsCard', () => {
         ).not.toBeNull();
     });
 
-    it('falls back to the empty panel when the run recorded nothing', () => {
+    it('says so when the run recorded nothing', () => {
         renderCard(
             {},
             {

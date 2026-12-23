@@ -174,7 +174,7 @@ export default function RunsShow({
                             title={zonePct ? 'vitals and zones' : 'vitals'}
                             detail={
                                 hr === null
-                                    ? 'cadence, climb and load'
+                                    ? 'climb and distance'
                                     : heartRateFact(hr, detail.max_heartrate)
                             }
                             findable

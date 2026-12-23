@@ -491,7 +491,7 @@ describe('Runs/Show', () => {
         expect(screen.getByText('splits')).toBeInTheDocument();
     });
 
-    it('falls back to the vitals empty panel when the run recorded nothing', () => {
+    it('says so on the vitals row when the run recorded nothing', () => {
         const bare = {
             ...detail,
             stream_summary: null,
@@ -512,6 +512,7 @@ describe('Runs/Show', () => {
         expect(
             screen.getByText(/technical detail hasn't been read yet/),
         ).toBeInTheDocument();
+        expect(screen.getByText('climb and distance')).toBeInTheDocument();
     });
 
     it('mounts the map + conditions slab with the run detail', () => {
