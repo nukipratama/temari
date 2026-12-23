@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 
+import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import { formatNaiveIdDate } from '@/lib/pace';
 
@@ -18,22 +19,22 @@ export default function RaceOutcomePrompt({
     race,
 }: Readonly<{ race: PendingRaceOutcome }>) {
     return (
-        <section>
-            <p className="text-base font-semibold text-foreground">
+        <Card render={<section />}>
+            <p className="type-title text-balance">
                 how did {race.name ?? 'your race'} go?
             </p>
-            <p className="mt-1 mb-2.5 text-xs leading-relaxed text-text-2">
+            <p className="type-body mt-1.5 mb-3 text-text-2">
                 {formatNaiveIdDate(race.race_date)} has passed. confirm the run
                 or enter your time, so recovery follows the race you ran. until
                 then nothing counts as a miss.
             </p>
             <Link
                 href="/race"
-                className="focus-ring pressable inline-flex items-center gap-1 rounded-xs text-[0.71875rem] font-bold text-icon-accent"
+                className="focus-ring pressable inline-flex items-center gap-1 type-label rounded-xs text-icon-accent"
             >
                 tell temari
-                <Icon icon={ArrowRight} width={12} height={12} aria-hidden />
+                <Icon icon={ArrowRight} width={14} height={14} aria-hidden />
             </Link>
-        </section>
+        </Card>
     );
 }

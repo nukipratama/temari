@@ -332,3 +332,22 @@ it('reads a move from a past day, or onto a day a run landed on, as a make-up', 
     'today onto a rest day still ahead' => ['2026-08-12', '2026-08-13', [], false],
     'ahead onto a rest day still ahead' => ['2026-08-14', '2026-08-15', [], false],
 ]);
+
+it("names yesterday's missed session while it still has a day to move to", function (): void {
+    $rows = editRulesWeek();
+
+    expect(SessionEditRules::movableYesterday($rows, ['2026-08-11' => PlannedSessionStatus::Missed], [], Carbon::today()))
+        ->toBe('2026-08-11');
+});
+
+it('names no missed session to move', function (array $types, PlannedSessionStatus $status, string $today): void {
+    /** @var array<string, SessionType> $types */
+    expect(SessionEditRules::movableYesterday(editRulesWeek($types), ['2026-08-11' => $status, '2026-08-09' => $status], [], Carbon::parse($today)))
+        ->toBeNull();
+})->with([
+    'yesterday was run' => [[], PlannedSessionStatus::Done, EDIT_RULES_TODAY],
+    'yesterday was short' => [[], PlannedSessionStatus::Partial, EDIT_RULES_TODAY],
+    'missed two days ago' => [[], PlannedSessionStatus::Missed, '2026-08-13'],
+    'last week, seen on Monday' => [['2026-08-09' => SessionType::Easy], PlannedSessionStatus::Missed, '2026-08-10'],
+    'no rest day left' => [['2026-08-13' => SessionType::Easy, '2026-08-15' => SessionType::Easy], PlannedSessionStatus::Missed, EDIT_RULES_TODAY],
+]);

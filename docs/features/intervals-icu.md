@@ -16,7 +16,7 @@ code_refs:
   - app/Services/Run/Plan/RecommendationHistory.php
   - app/Jobs/IntervalsIcu/SyncIntervalsIcuWorkoutJob.php
   - app/Console/Commands/IntervalsIcu/SyncCommand.php
-  - resources/js/components/home/IntervalsIcuStatus.tsx
+  - resources/js/lib/intervalsIcu.ts
   - app/Livewire/Pulse/IntervalsIcuHealth.php
 ---
 
@@ -71,7 +71,7 @@ Measured against a throwaway account on 2026-10-20 by posting the same workout t
 
 Workouts from earlier days stay on the calendar, and temari never touches events the athlete made. A 401/403 marks the connection broken (`broken_at`), stops its syncs, and sends `IntervalsIcuDisconnectedNotification` once; reconnecting clears it. Any other failure sets the day's status to unreachable and the next tick tries again.
 
-`sync_status` (`IntervalsIcuSyncStatus`) drives the chip beside the session on Today (`IntervalsIcuStatus.tsx`): green "on intervals.icu" when sent, and a warning "not sent" with a reason line when there is no threshold heart rate, intervals.icu is unreachable, or the key is broken. Rest days show no chip. The `IntervalsIcuHealth` Pulse card counts working and broken connections, today's statuses, and the sends, updates, removals, failures and broken keys recorded under `intervals_icu_sync`.
+`sync_status` (`IntervalsIcuSyncStatus`) is what Today says about the send: a sent workout is a quiet line behind `read more`, and one that did not go out says why in the open under the hero (`intervalsIcuProblem()` in [intervalsIcu.ts](resources/js/lib/intervalsIcu.ts)): no threshold heart rate, intervals.icu unreachable, or a broken key. Rest days say nothing. The `IntervalsIcuHealth` Pulse card counts working and broken connections, today's statuses, and the sends, updates, removals, failures and broken keys recorded under `intervals_icu_sync`.
 
 ## Privacy
 

@@ -35,6 +35,17 @@ describe('StravaSyncButton', () => {
         expect(button).not.toHaveClass('border-cream-deep');
     });
 
+    it.each([
+        ['ready', 'sync now'],
+        ['disconnected', 'connect Strava'],
+    ] as const)('fills the %s pill in lime on a hero', (state, label) => {
+        render(<StravaSyncButton state={state} tone="horizon" />);
+
+        expect(screen.getByText(label).closest('a, button')).toHaveClass(
+            'bg-horizon',
+        );
+    });
+
     it('posts to /strava/sync when ready and clicked', () => {
         vi.mocked(router.post).mockReset();
         render(<StravaSyncButton state="ready" />);

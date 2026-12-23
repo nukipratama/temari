@@ -175,7 +175,7 @@ describe('sub-11px rem font-size', () => {
         const names = (relativePath: string) =>
             rulesFor(relativePath).map((r) => r.name);
 
-        expect(names('resources/js/components/home/NoPlanCard.tsx')).toContain(
+        expect(names('resources/js/components/home/PastYouCard.tsx')).toContain(
             'sub-11px rem font-size',
         );
         expect(names('resources/js/components/card/Card.tsx')).toEqual(

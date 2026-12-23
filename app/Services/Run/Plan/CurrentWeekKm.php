@@ -24,7 +24,8 @@ use LogicException;
 
 /**
  * The current week as the plan asks for it from today: the km each day shows,
- * after any ease, clamp or redistribution, and the week total, which counts
+ * after any ease, clamp or redistribution, or the km it was graded against
+ * once it has been, and the week total, which counts
  * the credited km of every past day, today's credited km once a run is
  * recorded or else its shown km, and the shown km of every later day. Home,
  * Plan's header and the narrator's planned sessions all read it. See
@@ -183,7 +184,7 @@ final readonly class CurrentWeekKm
                 $s->date->isSameDay($today) ? $briefingContext->readinessAssessment : null,
                 $baselineData['easy_floor_km'],
             );
-            $kmByDate[$date] = $shown['distance_km'];
+            $kmByDate[$date] = $s->prescribed_km === null ? $shown['distance_km'] : round($s->prescribed_km, 1);
             $typeByDate[$date] = $shown['session_type'];
 
             $creditedKm = $s->date->isAfter($today) ? null : PlanRenderer::creditedKmOf($s, $weekProjection['activity_by_date'][$date] ?? null);

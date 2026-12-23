@@ -11,7 +11,12 @@ import type {
 
 import { defined } from '@/test/defined';
 
-import { evidenceRows, verdictHeadline, verdictSupport } from './verdict';
+import {
+    evidenceRows,
+    verdictHeadline,
+    verdictScore,
+    verdictSupport,
+} from './verdict';
 
 function run(
     activityId: number,
@@ -440,9 +445,9 @@ describe('verdictHeadline', () => {
 });
 
 describe('verdictSupport', () => {
-    it('backs the call with the aggregate and how many pairs it came from', () => {
+    it('backs the call with the averages', () => {
         expect(verdictSupport(trend())).toBe(
-            '3 of 4 matched runs better, 1 flat; average pace was 10.0 s/km faster, average HR was 5.0 bpm lower.',
+            'average pace was 10.0 s/km faster, average HR was 5.0 bpm lower.',
         );
     });
 
@@ -452,140 +457,70 @@ describe('verdictSupport', () => {
                 trend({
                     verdict: 'slipped',
                     mean_pace_delta_sec: -9.2,
-                    comparisons: [
-                        comparison({ direction: 'worse', paceDelta: -12 }),
-                        comparison({
-                            direction: 'worse',
-                            activityId: 3,
-                            paceDelta: -12,
-                        }),
-                        comparison({
-                            direction: 'worse',
-                            activityId: 4,
-                            paceDelta: -12,
-                        }),
-                        comparison({
-                            direction: 'flat',
-                            activityId: 5,
-                            paceDelta: -1,
-                            hrDelta: 0,
-                        }),
-                    ],
+                    mean_hr_delta_bpm: 3,
                 }),
             ),
         ).toBe(
-            '3 of 4 matched runs worse, 1 flat; average pace was 9.2 s/km slower, average HR was 5.0 bpm lower.',
+            'average pace was 9.2 s/km slower, average HR was 3.0 bpm higher.',
         );
     });
 
-    it('reports both averages whichever metric carried the verdict', () => {
-        expect(
-            verdictSupport(
-                trend({
-                    comparisons: [
-                        comparison({ paceDelta: 1, hrDelta: -6 }),
-                        comparison({
-                            activityId: 3,
-                            paceDelta: 1,
-                            hrDelta: -6,
-                        }),
-                        comparison({
-                            activityId: 4,
-                            paceDelta: 1,
-                            hrDelta: -6,
-                        }),
-                        comparison({
-                            direction: 'flat',
-                            activityId: 5,
-                            paceDelta: 1,
-                            hrDelta: -1,
-                        }),
-                    ],
-                    mean_pace_delta_sec: 1,
-                    mean_hr_delta_bpm: -5.4,
-                }),
-            ),
-        ).toBe(
-            '3 of 4 matched runs better, 1 flat; average pace was 1.0 s/km faster, average HR was 5.4 bpm lower.',
+    it('explains why a split window is still a plateau', () => {
+        expect(verdictSupport(trend({ verdict: 'plateaued' }))).toBe(
+            'no clear shift across the window.',
         );
     });
 
-    it('describes a plateau as a band, not a number', () => {
+    it('adds nothing to a mixed score, or to one with no averages', () => {
+        expect(verdictSupport(trend({ verdict: 'mixed' }))).toBeNull();
         expect(
             verdictSupport(
-                trend({
-                    verdict: 'plateaued',
-                    comparisons: [
-                        comparison(),
-                        comparison({ activityId: 3 }),
-                        comparison({
-                            direction: 'flat',
-                            activityId: 4,
-                            paceDelta: 1,
-                            hrDelta: 0,
-                        }),
-                        comparison({
-                            direction: 'flat',
-                            activityId: 5,
-                            paceDelta: 1,
-                            hrDelta: 0,
-                        }),
-                    ],
-                }),
+                trend({ mean_pace_delta_sec: null, mean_hr_delta_bpm: null }),
             ),
-        ).toBe(
-            '2 of 4 matched runs better, 2 flat; no clear shift across the window.',
-        );
+        ).toBeNull();
     });
 
-    it('states the better and worse split when evidence is mixed', () => {
-        expect(
-            verdictSupport(
-                trend({
-                    verdict: 'mixed',
-                    comparison_count: 3,
-                    comparisons: [
-                        comparison(),
-                        comparison({ activityId: 3 }),
-                        comparison({ direction: 'worse', activityId: 4 }),
-                    ],
-                }),
-            ),
-        ).toBe('2 better, 1 worse across 3 matched runs.');
-    });
-
-    it('tells the runner what would earn a verdict', () => {
-        expect(
-            verdictSupport(
-                trend({ verdict: 'not_enough_history', comparison_count: 0 }),
-            ),
-        ).toBe("run something twice and i'll tell you exactly what changed.");
-
-        expect(
-            verdictSupport(
-                trend({ verdict: 'not_enough_history', comparison_count: 1 }),
-            ),
-        ).toBe("one more comparable run and i'll call it.");
-
-        expect(
+    it('says what is missing when there is no call to make', () => {
+        const waiting = (count: number) =>
             verdictSupport(
                 trend({
                     verdict: 'not_enough_history',
-                    comparison_count: 2,
-                    comparisons: [comparison(), comparison({ activityId: 3 })],
+                    comparison_count: count,
                 }),
-            ),
-        ).toBe("one more comparable run and i'll call the trend.");
+            );
+
+        expect(waiting(0)).toBe(
+            "run something twice and i'll tell you exactly what changed.",
+        );
+        expect(waiting(1)).toBe("one more comparable run and i'll call it.");
+        expect(waiting(2)).toBe(
+            "one more comparable run and i'll call the trend.",
+        );
+    });
+});
+
+describe('verdictScore', () => {
+    const better = comparison();
+    const worse = comparison({ direction: 'worse' });
+    const flat = comparison({ direction: 'flat' });
+
+    it.each([
+        ['improving', [better, better, flat], '2 of 3 better'],
+        ['slipped', [worse, worse, better], '2 of 3 worse'],
+        ['mixed', [better, better, worse, flat], '2 better, 1 worse'],
+        ['plateaued', [flat, flat, better], '2 of 3 holding'],
+        ['plateaued', [better, worse], 'holding steady'],
+    ] as const)('counts a %s window', (verdict, comparisons, score) => {
+        expect(
+            verdictScore(trend({ verdict, comparisons: [...comparisons] })),
+        ).toBe(score);
     });
 
-    it('omits the aggregate when the window shipped no mean', () => {
+    it('says there is no trend yet in place of a score', () => {
         expect(
-            verdictSupport(
-                trend({
-                    mean_pace_delta_sec: null,
-                    mean_hr_delta_bpm: null,
-                }),
+            verdictScore(
+                trend({ verdict: 'not_enough_history', comparison_count: 1 }),
             ),
-        ).toBe('3 of 4 matched runs better, 1 flat.');
+        ).toBe('one match so far. not a trend yet.');
     });
 });

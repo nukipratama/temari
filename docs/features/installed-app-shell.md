@@ -288,7 +288,10 @@ What used to be a single translucent bar is a row of separate pill chips (the
 wordmark or back button on the left, Strava/bell/avatar on the right), each
 carrying its own `bg-muted` backing. The *floating* half is gone — see
 above; the bar is in normal flow and scrolls away, which is what stopped content
-passing under the iOS status bar. `AppShell`
+passing under the iOS status bar. A page that opens on a color block wraps it in
+`.page-hero` ([app.css](../../resources/css/app.css)), which on a phone pulls the
+block up behind the bar and the status bar, with the chips drawn over it; from
+900px the block sits in the column under the bar. `AppShell`
 no longer reserves clearance for it at all. `MobileBottomNav` is a full-width bar
 flush to the bottom edge, on the page's own ground, with all four tabs named and
 a lime pill behind the active icon.
@@ -363,8 +366,8 @@ its page's real static header and reuses the fallbacks that page shows while
 its deferred props load (`TrendsSkeleton`, `PlanSkeleton`, `HistorySkeleton`,
 `RaceSkeleton`, `TodaySkeleton` under `resources/js/components/`), so the first
 response causes no jump. Today has no deferred fallback, so its shapes
-approximate the three sections and shift by roughly the length of that day's
-narration; Plan's weeks arrive with its first response, so `PlanSkeleton`
+approximate the hero, the week and one card, and the hero waits in the dark tone
+until the day's color is known; Plan's weeks arrive with its first response, so `PlanSkeleton`
 approximates them the same way. A tap on the current tab never shows one, except on a sub-page
 such as Race, where it leaves for the tab's root (Race lights Plan, so a Plan
 tap there shows `PlanSkeleton`).

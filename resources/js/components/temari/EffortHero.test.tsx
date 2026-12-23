@@ -73,6 +73,14 @@ describe('EffortHero', () => {
         expect(screen.getByRole('link')).toHaveClass('text-sky');
     });
 
+    it('leaves no gap where Temari has nothing to say', () => {
+        const { container } = render(
+            <EffortHero tone="easy" day={0} week={0} figure="4.0" />,
+        );
+
+        expect(container.querySelector('.type-voice')).toBeNull();
+    });
+
     it('draws the action under the voice line', () => {
         render(
             <EffortHero

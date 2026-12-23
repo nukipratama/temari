@@ -225,7 +225,8 @@ function improvingHeadline(trend: PastYouTrend, since: MatchedSince): string {
     });
 }
 
-export function verdictSupport(trend: PastYouTrend): string {
+/** What the score does not say: the averages behind a call, or what is still missing for one. */
+export function verdictSupport(trend: PastYouTrend): string | null {
     if (trend.verdict === 'not_enough_history') {
         if (trend.comparison_count === 0) {
             return "run something twice and i'll tell you exactly what changed.";
@@ -236,14 +237,12 @@ export function verdictSupport(trend: PastYouTrend): string {
         return "one more comparable run and i'll call the trend.";
     }
 
-    const split = comparisonSplit(trend);
-
     if (trend.verdict === 'mixed') {
-        return `${split}.`;
+        return null;
     }
 
     if (trend.verdict === 'plateaued') {
-        return `${split}; no clear shift across the window.`;
+        return 'no clear shift across the window.';
     }
 
     const facts: string[] = [];
@@ -260,28 +259,29 @@ export function verdictSupport(trend: PastYouTrend): string {
         );
     }
 
-    return facts.length === 0 ? `${split}.` : `${split}; ${facts.join(', ')}.`;
+    return facts.length === 0 ? null : `${facts.join(', ')}.`;
 }
 
-function comparisonSplit(trend: PastYouTrend): string {
-    const better = trend.comparisons.filter(
-        (comparison) => comparison.direction === 'better',
-    ).length;
-    const worse = trend.comparisons.filter(
-        (comparison) => comparison.direction === 'worse',
-    ).length;
-    const flat = trend.comparisons.length - better - worse;
+/** The verdict as a count of matched runs, for the one line Home shows before a tap. */
+export function verdictScore(trend: PastYouTrend): string {
     const count = trend.comparisons.length;
+    const going = (direction: TrendDirection) =>
+        trend.comparisons.filter(
+            (comparison) => comparison.direction === direction,
+        ).length;
 
-    if (better > 0 && worse > 0) {
-        return `${better} better, ${worse} worse${flat > 0 ? `, ${flat} flat` : ''} across ${count} matched runs`;
+    switch (trend.verdict) {
+        case 'improving':
+            return `${going('better')} of ${count} better`;
+        case 'slipped':
+            return `${going('worse')} of ${count} worse`;
+        case 'mixed':
+            return `${going('better')} better, ${going('worse')} worse`;
+        case 'plateaued':
+            return going('flat') > 0
+                ? `${going('flat')} of ${count} holding`
+                : 'holding steady';
+        case 'not_enough_history':
+            return verdictHeadline(trend);
     }
-    if (better > 0) {
-        return `${better} of ${count} matched runs better${flat > 0 ? `, ${flat} flat` : ''}`;
-    }
-    if (worse > 0) {
-        return `${worse} of ${count} matched runs worse${flat > 0 ? `, ${flat} flat` : ''}`;
-    }
-
-    return `${count} matched runs held flat`;
 }

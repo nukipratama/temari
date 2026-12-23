@@ -28,7 +28,7 @@ final readonly class CurrentWeekPlanBuilder
     }
 
     /**
-     * @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, days: array<int, array<string, mixed>>}|null
+     * @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>}|null
      */
     public function forUser(User $user, Carbon $today): ?array
     {
@@ -113,6 +113,10 @@ final readonly class CurrentWeekPlanBuilder
                 array_keys($bookings),
                 $bookings,
             ),
+            'missed_yesterday' => SessionEditRules::movableYesterday($currentWeekSessions, $resolvedStatuses, $ranDates, $today),
+            'race_today' => $race !== null && $race->race_date->isSameDay($today)
+                ? ['name' => $race->name, 'distance_km' => $race->distance_m / 1000.0, 'goal_time_sec' => $race->goal_time_sec]
+                : null,
             'days' => $days,
         ];
     }

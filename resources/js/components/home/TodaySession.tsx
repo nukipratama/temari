@@ -1,300 +1,94 @@
-import { router } from '@inertiajs/react';
-import { CloudRain, Thermometer } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Link, router } from '@inertiajs/react';
+import { useId, useRef, useState } from 'react';
 
 import type {
+    AnalysisPayload,
     BriefingResult,
     RestDayEasePace,
     WeatherLine,
+    WeekPlan,
     WeekPlanDay,
+    WeeklySnapshot,
 } from '@/types/inertia';
 
-import {
-    intervalsIcuReason,
-    IntervalsIcuChip,
-    type TodayIntervalsIcu,
-} from '@/components/home/IntervalsIcuStatus';
-import { AskedRanResult, ChangeRow } from '@/components/plan/DeltaPair';
+import AiOutageBanner from '@/components/AiOutageBanner';
+import TodayNotes from '@/components/home/TodayNotes';
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import { renderNarration } from '@/components/temari/Citation';
-import DownloadNotice from '@/components/ui/DownloadNotice';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { Icon } from '@/components/ui/Icon';
+import EffortHero from '@/components/temari/EffortHero';
+import FoldToggle from '@/components/temari/FoldToggle';
+import { Card } from '@/components/ui/card';
+import PageContainer from '@/components/ui/PageContainer';
 import PillButton from '@/components/ui/PillButton';
+import { useAnalysisTrigger } from '@/hooks/useAnalysisTrigger';
 import { useRecommendationView } from '@/hooks/useRecommendationView';
+import { useSharedProps } from '@/hooks/useSharedProps';
 import { showToast } from '@/hooks/useToast';
-import { cn } from '@/lib/cn';
-import { lazyIsland } from '@/lib/lazyIsland';
-import { formatPace } from '@/lib/pace';
-import {
-    easedFromDelta,
-    judgedDayResult,
-    paceEaseDelta,
-    planEditLanded,
-    sessionHint,
-    sessionLabel,
-    sessionShape,
-    targetLabel,
-} from '@/lib/plan';
-import { stripEdgeQuotes } from '@/lib/richText';
+import { drawnHomeAnchors } from '@/lib/anchors';
+import { type TodayIntervalsIcu } from '@/lib/intervalsIcu';
+import { useTodayIso } from '@/lib/pace';
+import { hardBudgetNote, planEditLanded } from '@/lib/plan';
+import { leadingSentences, stripEdgeQuotes } from '@/lib/richText';
+import { missedRow, sessionDetails, todayHero } from '@/lib/todayHero';
+import { pillButtonVariants } from '@/lib/variants';
 
-const QualityOverrideAction = lazyIsland(
-    () => import('@/components/plan/QualityOverrideAction'),
-);
+const RELOAD_PROPS = ['briefing'];
+const NO_ANCHORS: ReadonlySet<string> = new Set();
 
-/**
- * Paragraph breaks when the narrator honoured them, otherwise the opening
- * sentence. A decimal never ends a sentence, so requiring whitespace after the
- * stop keeps "25.5 km" intact.
- */
-function leadAndBody(text: string): readonly [string, string] {
-    const paragraphs = text
-        .split(/\n\n+/)
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-    const [first = '', ...rest] = paragraphs;
-    if (rest.length > 0) {
-        return [first, rest.join(' ')];
-    }
-
-    const sentence = /^(.+?[.!?])\s+(.*)$/s.exec(first);
-    const lead = sentence?.[1];
-    const body = sentence?.[2];
-
-    return lead !== undefined && body !== undefined
-        ? [lead, body]
-        : [first, ''];
+interface BriefingLine {
+    /** The one line the hero speaks; null while Temari has nothing to say. */
+    line: string | null;
+    /** The rest of a finished read, for the opened view. */
+    rest: string;
 }
 
-/**
- * Temari's read on today. A headlined briefing arrives with its title already
- * drawn by AnalysisStatus, so the text is the story alone; an older plain-text
- * one is split into the line that leads and the rest.
- */
-function SessionVoice({
-    text,
-    titled,
-    drawnAnchors,
-}: Readonly<{
-    text: string;
-    titled: boolean;
-    drawnAnchors: ReadonlySet<string>;
-}>) {
-    if (titled) {
-        return (
-            <p className="narration">{renderNarration(text, drawnAnchors)}</p>
+/** A headlined briefing speaks its title; an older plain one its opening sentence. */
+function splitBriefing(voice: AnalysisPayload): BriefingLine {
+    const text = (voice.content ?? '').trim();
+    if (voice.title) {
+        return { line: voice.title, rest: text };
+    }
+    const lead = leadingSentences(text, 1);
+
+    return {
+        line: stripEdgeQuotes(lead) || null,
+        rest: text.slice(lead.length).trim(),
+    };
+}
+
+function useBriefingLine({ mascotVoice, firstRead }: BriefingResult) {
+    const { status, pollingRetired, paused } = useAnalysisTrigger(
+        mascotVoice,
+        RELOAD_PROPS,
+    );
+    const { aiPauseRetriesFailed = false } = useSharedProps();
+    const waiting = (line: string | null): BriefingLine => ({ line, rest: '' });
+
+    if (status === 'done') {
+        return splitBriefing(mascotVoice);
+    }
+    if (status === 'failed') {
+        return waiting(
+            paused && aiPauseRetriesFailed
+                ? 'this will be written once temari is back.'
+                : 'temari is taking a moment. try again shortly.',
+        );
+    }
+    if (firstRead) {
+        return waiting('temari is reading your first week…');
+    }
+    if (status === 'queued' || status === 'processing') {
+        return waiting(
+            pollingRetired
+                ? 'still processing, check back in a bit.'
+                : "temari's thinking it over…",
         );
     }
 
-    const [lead, body] = leadAndBody(text);
-
-    if (lead === '') {
-        return null;
-    }
-
-    return (
-        <>
-            <p className="font-serif text-headline-sm text-foreground italic">
-                {renderNarration(stripEdgeQuotes(lead), drawnAnchors)}
-            </p>
-            {body !== '' && (
-                <p className="narration-dense mt-2.5">
-                    {renderNarration(body, drawnAnchors)}
-                </p>
-            )}
-        </>
-    );
+    return waiting(null);
 }
 
-/**
- * What today asks for, above the voice describing it: the session, its
- * distance and the pace it is run at. A recorded ease is the session itself,
- * with what it replaced and why beneath it; a step-down that was never
- * recorded stays a marked modification beside the prescription. See
- * `docs/decisions/the-eased-session-leads.md`.
- */
-function TodayPrescription({
-    day,
-    restDayEasePace,
-    intervalsIcu,
-    budgetNote,
-    weatherLine,
-}: Readonly<{
-    day: WeekPlanDay;
-    restDayEasePace: RestDayEasePace | null;
-    intervalsIcu: TodayIntervalsIcu | null;
-    budgetNote: string | null;
-    weatherLine: WeatherLine | null;
-}>) {
-    const judged = judgedDayResult(day);
-    const pace = judged === null ? targetLabel(day) : null;
-    const sessionDelta = day.eased_from
-        ? easedFromDelta(day.eased_from, day)
-        : null;
-    const paceDelta = day.pace_eased_from
-        ? paceEaseDelta(day.pace_eased_from, day)
-        : null;
-    const heroKm = day.session_type !== 'rest' && judged === null;
-    const ranUnjudged = heroKm && day.actual_km !== null;
-    const parts = [sessionLabel(day)];
-    if (heroKm && pace !== null) {
-        parts.push(pace);
-    }
-    const shape = judged === null ? sessionShape(day.segments) : null;
-    const purpose = judged === null ? day.purpose : null;
-    const hint = judged === null ? sessionHint(day) : null;
-    const doseWhy = judged === null ? day.prescription_why : null;
-    const sync = day.session_type === 'rest' ? null : intervalsIcu;
-    const syncReason = sync === null ? null : intervalsIcuReason(sync);
-
-    return (
-        <div id="anchor-session-today" className="mt-2">
-            {heroKm && (
-                <p className="flex flex-wrap items-baseline gap-x-1.5">
-                    <span className="text-stat">
-                        {ranUnjudged ? day.actual_km : day.distance_km}
-                    </span>
-                    <span className="text-meta">
-                        {ranUnjudged ? `/ ${day.distance_km} km planned` : 'km'}
-                    </span>
-                </p>
-            )}
-            <div
-                className={cn(
-                    'flex flex-wrap items-center gap-x-2 gap-y-1',
-                    heroKm && 'mt-1',
-                )}
-            >
-                <p className="text-sm font-semibold text-foreground">
-                    {parts.join(' · ')}
-                </p>
-                {sync !== null && <IntervalsIcuChip status={sync} />}
-            </div>
-            {weatherLine !== null && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs leading-relaxed text-foreground">
-                    <Icon
-                        icon={
-                            weatherLine.kind === 'rain'
-                                ? CloudRain
-                                : Thermometer
-                        }
-                        width={14}
-                        aria-hidden="true"
-                        className="shrink-0 text-icon-accent"
-                    />
-                    {weatherLine.line}
-                </p>
-            )}
-            {day.session_type === 'rest' && restDayEasePace !== null && (
-                <p className="mt-1 text-xs leading-relaxed text-text-2">
-                    your easy runs after a rest day go{' '}
-                    <span className="text-foreground tabular-nums">
-                        {`${formatPace(restDayEasePace.deltaSecPerKm)}/km`}
-                    </span>{' '}
-                    {restDayEasePace.direction}
-                </p>
-            )}
-            {shape && (
-                <p className="mt-1 text-xs leading-relaxed text-text-2">
-                    {shape}
-                </p>
-            )}
-            {purpose && (
-                <p className="mt-1.5 text-xs leading-relaxed text-foreground">
-                    {purpose}
-                    {doseWhy && (
-                        <span className="text-text-2 italic"> {doseWhy}</span>
-                    )}
-                </p>
-            )}
-            {hint && (
-                <p className="mt-1 text-xs leading-relaxed text-text-2">
-                    {hint}
-                </p>
-            )}
-            {syncReason && (
-                <p className="mt-1 text-xs leading-relaxed text-text-2">
-                    {syncReason}
-                </p>
-            )}
-            {judged !== null && (
-                <AskedRanResult
-                    askedKm={judged.askedKm}
-                    asked={judged.asked}
-                    ranKm={judged.ranKm}
-                    ran={judged.ran}
-                />
-            )}
-            {day.result_note && (
-                <p className="mt-1.5 text-xs leading-relaxed text-text-2">
-                    {day.result_note}
-                </p>
-            )}
-            {sessionDelta && (
-                <div className="mt-2 border-l-2 border-border-strong pl-3">
-                    {sessionDelta.typeFrom !== null && (
-                        <ChangeRow
-                            label="type"
-                            from={sessionDelta.typeFrom}
-                            to={sessionDelta.typeTo}
-                            direction="neutral"
-                            tag="eased"
-                        />
-                    )}
-                    {sessionDelta.distanceFrom !== null && (
-                        <ChangeRow
-                            className={
-                                sessionDelta.typeFrom !== null
-                                    ? 'mt-1.5'
-                                    : undefined
-                            }
-                            label="km"
-                            from={sessionDelta.distanceFrom}
-                            to={sessionDelta.distanceTo}
-                            direction={sessionDelta.direction}
-                            tag="eased"
-                        />
-                    )}
-                    {day.eased_from?.voice !== null && (
-                        <p className="mt-1 text-sm leading-relaxed text-text-2">
-                            {day.eased_from?.voice}
-                        </p>
-                    )}
-                </div>
-            )}
-            {paceDelta && (
-                <div className="mt-2 border-l-2 border-border-strong pl-3">
-                    <ChangeRow
-                        label="pace"
-                        from={paceDelta.from}
-                        to={paceDelta.to}
-                        direction="neutral"
-                        tag="eased"
-                    />
-                    {day.pace_eased_from?.voice !== null && (
-                        <p className="mt-1 text-sm leading-relaxed text-text-2">
-                            {day.pace_eased_from?.voice}
-                        </p>
-                    )}
-                </div>
-            )}
-            {day.advice_note !== null && (
-                <p className="mt-2 border-l-2 border-border-strong pl-3 text-sm leading-relaxed text-text-2">
-                    {day.advice_note}
-                </p>
-            )}
-            {budgetNote !== null && (
-                <p className="mt-2 border-l-2 border-border-strong pl-3 text-sm leading-relaxed text-text-2">
-                    {budgetNote}
-                </p>
-            )}
-        </div>
-    );
-}
-
-/** Today excused before it ran, shown in place of its prescription. */
-function SkippedToday({ day }: Readonly<{ day: WeekPlanDay }>) {
+function RestoreButton({ day }: Readonly<{ day: WeekPlanDay }>) {
     const [processing, setProcessing] = useState(false);
 
     const restore = () => {
@@ -315,113 +109,142 @@ function SkippedToday({ day }: Readonly<{ day: WeekPlanDay }>) {
     };
 
     return (
-        <div className="mt-2">
-            <p className="text-base font-semibold text-foreground">
-                skipped today
-            </p>
-            <p className="mt-1 mb-2.5 text-xs leading-relaxed text-text-2">
-                it won&apos;t be scored or count against your week.
-            </p>
-            <PillButton
-                tone="horizon"
-                size="sm"
-                disabled={processing}
-                onClick={restore}
-            >
-                restore
-            </PillButton>
-        </div>
+        <PillButton tone="horizon" disabled={processing} onClick={restore}>
+            restore
+        </PillButton>
     );
 }
 
 /**
- * The whole of today: the session the plan asks for with its pace and any
- * readiness step-down, then Temari's read on it.
+ * The whole of today: the hero with the session and Temari's line, what the
+ * day changes in the open beneath it, and her full read with the session's
+ * detail behind `read more`.
  */
 export default function TodaySession({
     briefing,
-    today = null,
+    weekPlan = null,
+    snapshot = null,
     restDayEasePace = null,
     intervalsIcu = null,
-    budgetNote = null,
     weatherLine = null,
-    drawnAnchors = new Set<string>(),
 }: Readonly<{
     briefing: BriefingResult;
-    /** Today's row of `weekPlan.days`, null when no plan covers today. */
-    today?: WeekPlanDay | null;
-    /** Deferred; only ever set alongside a rest-day `today`. */
+    weekPlan?: WeekPlan | null;
+    snapshot?: WeeklySnapshot | null;
+    /** Deferred; only ever set on a planned rest day. */
     restDayEasePace?: RestDayEasePace | null;
     /** Null when intervals.icu is not connected or has not seen today yet. */
     intervalsIcu?: TodayIntervalsIcu | null;
-    /** From {@link hardBudgetNote}: the week's hard minutes are nearly gone. */
-    budgetNote?: string | null;
     /** Today's rain or heat, only when it should change the run. */
     weatherLine?: WeatherLine | null;
-    /** From {@link drawnHomeAnchors} — which citations this page can honour. */
-    drawnAnchors?: ReadonlySet<string>;
 }>) {
-    const voice = briefing.mascotVoice;
-    const titled = (voice.title ?? '') !== '';
+    const todayIso = useTodayIso();
+    const today = weekPlan?.days.find((day) => day.date === todayIso) ?? null;
+    const skipped = today?.skipped === true;
+    const read = useBriefingLine(briefing);
+    const [open, setOpen] = useState(false);
+    const detailsId = useId();
     const recommendationRef = useRef<HTMLElement>(null);
     useRecommendationView(recommendationRef, today?.recommendation_token);
-    const skipped = today?.skipped === true;
-    const showsVoice =
-        !skipped &&
-        (briefing.firstRead ||
-            (voice.status !== 'pending' &&
-                !(voice.status === 'done' && voice.content === null)));
+
+    let voice = read.line && renderNarration(read.line, NO_ANCHORS);
+    let fullRead: AnalysisPayload = {
+        ...briefing.mascotVoice,
+        title: null,
+        content: read.rest,
+    };
+    if (skipped) {
+        voice = "skipped today. it won't be scored or count against your week.";
+        fullRead = { ...fullRead, content: '' };
+    } else if (weekPlan === null) {
+        voice = "set one up and i'll lay out the weeks ahead.";
+        fullRead = briefing.mascotVoice;
+    }
+
+    const session =
+        today === null || skipped ? [] : sessionDetails(today, restDayEasePace);
+    if (intervalsIcu === 'sent' && today !== null && !skipped) {
+        session.push('sent to intervals.icu.');
+    }
+    const hasRead = fullRead.status === 'done' && Boolean(fullRead.content);
+    const hasDetails = hasRead || session.length > 0;
+    const hasAction = weekPlan === null || skipped || hasDetails;
 
     return (
         <section ref={recommendationRef}>
-            <Eyebrow as="h2" token="micro" className="text-icon-accent">
-                Today
-            </Eyebrow>
-            {today !== null &&
-                (skipped ? (
-                    <SkippedToday day={today} />
-                ) : (
-                    <TodayPrescription
-                        day={today}
-                        restDayEasePace={restDayEasePace}
-                        intervalsIcu={intervalsIcu}
-                        budgetNote={budgetNote}
-                        weatherLine={weatherLine}
-                    />
-                ))}
-            {today?.override?.kind === 'readiness_ease' && (
-                <QualityOverrideAction
-                    missing={(state) => (
-                        <DownloadNotice
-                            what="your options for today"
-                            {...state}
-                            inline
-                            className="mt-2"
-                        />
-                    )}
-                    sessionId={today.id}
-                    override={today.override}
+            <div id="anchor-session-today" className="page-hero">
+                <EffortHero
+                    {...todayHero(weekPlan, today, snapshot)}
+                    voice={voice}
+                    row={missedRow(weekPlan)}
+                    action={
+                        hasAction && (
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                                {weekPlan === null && (
+                                    <Link
+                                        href="/plan"
+                                        className={pillButtonVariants({
+                                            tone: 'horizon',
+                                        })}
+                                    >
+                                        set up a plan
+                                    </Link>
+                                )}
+                                {skipped && <RestoreButton day={today} />}
+                                {hasDetails && (
+                                    <FoldToggle
+                                        expanded={open}
+                                        onClick={() => setOpen((was) => !was)}
+                                        controls={detailsId}
+                                        className="hit-area focus-ring-on-sky text-current"
+                                    />
+                                )}
+                            </div>
+                        )
+                    }
                 />
-            )}
-            {showsVoice && (
-                <div className={cn('mt-3', titled && '[&_p]:max-w-prose')}>
-                    <AnalysisStatus
-                        analysis={voice}
-                        inertiaReloadProps={['briefing']}
-                        allowReanalyze={false}
-                        foldAfterSentences={titled ? 1 : 2}
-                        awaitingSchedule={briefing.firstRead}
-                        awaitingScheduleLabel="temari is reading your first week…"
-                        renderContent={(text) => (
-                            <SessionVoice
-                                text={text}
-                                titled={titled}
-                                drawnAnchors={drawnAnchors}
+            </div>
+            <AiOutageBanner />
+            <PageContainer className="flex flex-col gap-4 pb-0 empty:hidden">
+                {hasDetails && open && (
+                    <Card id={detailsId} className="flex flex-col gap-4">
+                        {session.length > 0 && (
+                            <ul className="type-body flex flex-col gap-1">
+                                {session.map((line) => (
+                                    <li key={line}>{line}</li>
+                                ))}
+                            </ul>
+                        )}
+                        {hasRead && (
+                            <AnalysisStatus
+                                analysis={fullRead}
+                                allowReanalyze={false}
+                                renderContent={(text) => (
+                                    <p className="narration max-w-prose">
+                                        {renderNarration(
+                                            text,
+                                            drawnHomeAnchors(
+                                                weekPlan,
+                                                todayIso,
+                                            ),
+                                        )}
+                                    </p>
+                                )}
                             />
                         )}
+                    </Card>
+                )}
+                {today !== null && !skipped && (
+                    <TodayNotes
+                        day={today}
+                        weatherLine={weatherLine}
+                        budgetNote={
+                            weekPlan && hardBudgetNote(weekPlan, todayIso)
+                        }
+                        intervalsIcu={intervalsIcu}
                     />
-                </div>
-            )}
+                )}
+            </PageContainer>
         </section>
     );
 }

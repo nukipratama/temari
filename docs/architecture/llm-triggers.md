@@ -14,6 +14,7 @@ code_refs:
   - app/Http/Middleware/SetDefaultNarrationOrigin.php
   - app/Services/AI/TemariPersona.php
   - app/Listeners/DispatchPostRunAnalysis.php
+  - app/Listeners/RebriefOnPlanSettled.php
   - app/Http/Controllers/Api/AnalysisController.php
   - app/Http/Controllers/Api/RunQuestionController.php
   - app/Services/AI/SelfHealer.php
@@ -127,8 +128,8 @@ reusing `AnalysisService::requestBriefing()`, the same upsert the kickoff and `a
 | the onboarding wizard is submitted | [`RequestTodaysBriefing::atSignup()`](../../app/Actions/AI/RequestTodaysBriefing.php) from [OnboardingController::store](../../app/Http/Controllers/OnboardingController.php) | user | one `BriefingMascotVoice` for today — one mini call per new athlete, never a second row |
 | the first-connect backfill lands | [`RequestTodaysBriefing::afterBackfill()`](../../app/Actions/AI/RequestTodaysBriefing.php) from [KickoffRecapsJob](../../app/Jobs/AI/KickoffRecapsJob.php) | ingest | the same row, invalidated, so a briefing narrated against an empty history is re-read once — at most one re-run per athlete per day |
 
-The second exists because `BriefingMascotVoice` stamps no `MaterialFingerprint`: a plain request
-leaves a Done row alone, so without `invalidate: true` the first briefing would keep whatever it said
+The second exists because a plain request never reads the briefing's fingerprint, which covers only
+the day's plan: it leaves a Done row alone, so without `invalidate: true` the first briefing would keep whatever it said
 about an account with no runs in it. The demo account reaches neither as an LLM call — both route
 through `shouldServeRuleBased()` to the filler, per [[demo-triggers-served-rule-based]].
 
@@ -219,6 +220,19 @@ history gate below, so a long-connected athlete sees no change. `WeeklyRecap` an
 `MonthlyRecap` rows are **staged `Pending` and not narrated here** — the scheduled commands above
 narrate them once the window closes, which is why a pending recap row is not a backlog. See
 [[deferred-recap-windowing]].
+
+**A plan that moves today re-briefs it.** A late run from earlier in the week, the daily grading, a
+deleted run or a replan can change today's session or km after the briefing was written, and Home
+prints both figures side by side. `Periodizer` fires
+[`PlanSettled`](../../app/Events/PlanSettled.php) after every regeneration and reconciliation, and
+[`RebriefOnPlanSettled`](../../app/Listeners/RebriefOnPlanSettled.php) (debounced 60 s per athlete)
+re-requests today's `BriefingMascotVoice` through `AnalysisService::rebriefAfterPlanEdit()`, only
+when [`BriefingFingerprint`](../../app/Services/AI/BriefingFingerprint.php) (the session type and km
+Home shows) differs from the one stamped when it was narrated. A rule-based briefing is left as it
+is, including one that replaced a narrated briefing and still carries its stamp, as is one still
+waiting for the early-pass replay, and one whose day the plan no longer covers. Taking or undoing
+an override fires nothing ([[an-athlete-can-override-an-eased-quality-session]]), and neither does a
+recalibration after a zone change, which spends no LLM tokens ([[plan-periodizer]]).
 
 ### 3. User-initiated
 

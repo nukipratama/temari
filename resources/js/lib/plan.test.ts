@@ -1332,6 +1332,27 @@ describe('targetLabel with pace ranges', () => {
         ).toBe('7:12/km (6:33–7:32)');
     });
 
+    it('leaves ranges, approximate distances and the cap beside a block out of the brief form', () => {
+        const brief = (day: Parameters<typeof planDay>[0]) =>
+            targetLabel(planDay(day), { brief: true });
+        const work = block('main', 349, range(332, 359));
+
+        expect(
+            brief({ segments: [block('main', 432, range(393, 452), 'easy')] }),
+        ).toBe('7:12/km');
+        expect(brief({ session_type: 'tempo', segments: [work] })).toBe(
+            '7 min at 5:49/km',
+        );
+        expect(
+            brief({
+                session_type: 'long',
+                hr_cap_bpm: 150,
+                segments: [work],
+            }),
+        ).toBe('1.2 km at 5:49/km');
+        expect(brief({ hr_cap_bpm: 150, segments: [] })).toBe('under 150 bpm');
+    });
+
     it('puts the window beside the pace of repeated work blocks', () => {
         const recovery = block('recovery', 432, range(393, 452), 'easy');
         expect(

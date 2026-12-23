@@ -329,6 +329,9 @@
        column or they visibly drift out of alignment with it. */
     --container-column: 760px;
     --container-column-wide: 54rem;
+
+    /* MobileTopBar's height, which a page's hero reaches up behind. */
+    --top-bar: calc(max(1rem, env(safe-area-inset-top)) + 2.75rem);
 }
 
 /* One type step, at the same 1280px the content column widens at. Everything
@@ -817,6 +820,37 @@ body:has(#app > *) #boot-shell {
     .full-bleed {
         width: 100vw;
         margin-inline: calc(50% - 50vw);
+    }
+
+    /* The slot a page's opening EffortHero sits in: the content column, and on a
+       phone the full width up behind the top bar, unless a shell banner sits
+       between them. */
+    .page-hero {
+        width: 100%;
+        margin-inline: auto;
+        padding-top: 1rem;
+    }
+    @media (width >= 900px) {
+        .page-hero {
+            max-width: var(--container-column);
+            padding-inline: 1.5rem;
+        }
+    }
+    @media (width >= 1280px) {
+        .page-hero {
+            max-width: var(--container-column-wide);
+        }
+    }
+    @media (width < 900px) {
+        main:first-child .page-hero {
+            margin-top: calc(-1 * var(--top-bar));
+            padding-top: 0;
+        }
+        main:first-child .page-hero > [data-tone] {
+            padding-top: calc(var(--top-bar) + 1rem);
+            border-start-start-radius: 0;
+            border-start-end-radius: 0;
+        }
     }
 }
 

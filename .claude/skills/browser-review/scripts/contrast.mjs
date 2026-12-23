@@ -16,14 +16,25 @@ const AUDIT = `(() => {
   // tile or video behind the text. Scoring those against an ancestor's colour
   // invents a failure that is not on screen, so they are skipped instead.
   const bgOf = (el) => {
+    const box = el.getBoundingClientRect();
+    // A box paints only behind what it overlaps, except the root and body, which fill the canvas.
+    const isBehind = (node) => {
+      if (node === document.body || node === document.documentElement) return true;
+      const b = node.getBoundingClientRect();
+      return b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top;
+    };
     const stack = [];
     let node = el;
     while (node) {
-      const cs = getComputedStyle(node);
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       const cls = node.className?.toString?.() ?? '';
       if (/leaflet/.test(cls)) return null;
       if (node.querySelector && node.querySelector(':scope > img, :scope > canvas, :scope > video')) return null;
+      if (!isBehind(node)) {
+        node = node.parentElement;
+        continue;
+      }
+      const cs = getComputedStyle(node);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       const c = rgb(cs.backgroundColor);
       if (c && c.a > 0) {
         if (c.a === 1) return stack.reverse().reduce((out, layer) => over(layer, out), c.c);
