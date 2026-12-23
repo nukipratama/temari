@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ScheduleHeartbeatCommand;
 use App\Http\Middleware\BlockDemoWrites;
 use App\Http\Middleware\EnforceMaintenanceMode;
 use App\Http\Middleware\EnsureDevtoolsAccess;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,6 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: static function (): void {
             Route::get('/ready', static fn () => response()->json(['status' => 'ready']));
+            Route::get('/up/scheduler', static function () {
+                try {
+                    ScheduleHeartbeatCommand::freshAge();
+                } catch (RuntimeException) {
+                    return response()->json(['status' => 'failing'], Response::HTTP_SERVICE_UNAVAILABLE);
+                }
+
+                return response()->json(['status' => 'ok']);
+            });
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

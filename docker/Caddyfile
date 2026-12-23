@@ -40,9 +40,9 @@
 		max_size 1MB
 	}
 
-	# Cloudflare stamps every tunnelled request with Cf-Connecting-Ip, so this keeps the deep /up check to the deploy and rollback polls on 127.0.0.1.
+	# Cloudflare stamps every tunnelled request with Cf-Connecting-Ip, so this keeps /up and /up/scheduler to probes on the host. Laravel also routes them with a trailing slash or behind a .php script name.
 	@tunnelledHealth {
-		path /up
+		path_regexp (?i)^(/[^/]+\.php)?/up(/|$)
 		header Cf-Connecting-Ip *
 	}
 	handle @tunnelledHealth {

@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -54,29 +55,35 @@ class ScheduleHeartbeatCommand extends Command
     private function assertFresh(): int
     {
         try {
-            $stamp = Redis::connection('default')->get(self::KEY);
-        } catch (Throwable $e) {
-            $this->error('scheduler heartbeat UNKNOWN: redis unreachable ('.$e->getMessage().')');
+            $this->line('scheduler heartbeat OK: '.self::freshAge().'s old');
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        if (! is_string($stamp) || $stamp === '') {
-            $this->error('scheduler heartbeat MISSING: no beat in the last '.self::KEY_TTL_SECONDS.'s');
+        return self::SUCCESS;
+    }
 
-            return self::FAILURE;
+    /** @throws RuntimeException when the heartbeat is unreadable, missing or stale */
+    public static function freshAge(): int
+    {
+        try {
+            $stamp = Redis::connection('default')->get(self::KEY);
+        } catch (Throwable $e) {
+            throw new RuntimeException('scheduler heartbeat UNKNOWN: redis unreachable ('.$e->getMessage().')', previous: $e);
+        }
+
+        if (! is_string($stamp) || $stamp === '') {
+            throw new RuntimeException('scheduler heartbeat MISSING: no beat in the last '.self::KEY_TTL_SECONDS.'s');
         }
 
         $age = Carbon::now()->getTimestamp() - (int) $stamp;
 
         if ($age > self::STALE_AFTER_SECONDS) {
-            $this->error('scheduler heartbeat STALE: '.$age.'s old (max '.self::STALE_AFTER_SECONDS.'s)');
-
-            return self::FAILURE;
+            throw new RuntimeException('scheduler heartbeat STALE: '.$age.'s old (max '.self::STALE_AFTER_SECONDS.'s)');
         }
 
-        $this->line('scheduler heartbeat OK: '.$age.'s old');
-
-        return self::SUCCESS;
+        return $age;
     }
 }
