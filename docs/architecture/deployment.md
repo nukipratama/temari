@@ -235,6 +235,7 @@ A failed or cancelled deploy **recovers itself where it safely can**. The `Roll 
 | before the roll, no migration started | points `:latest` back at the image the `app` container runs, lifts maintenance if this deploy turned it on, polls `/up` | athletes are not affected |
 | after the roll, no migration pending | re-tags `:previous` → `:latest`, rolls the containers back, runs `artisan optimize`, polls `/up` | prod rolled back and is healthy |
 | either of the above, but `/up` still fails, maintenance can't be lifted, there is no `:previous`, or the step itself dies | leaves the state as it is | check prod now |
+| on its last step, lifting maintenance | keeps the new version, lifts maintenance again, polls `/up` | the new version is live and healthy |
 | once pending migrations started | rolls nothing back, keeps maintenance on, prints the recovery commands | follow the recovery steps |
 
 GitHub ends all clean-up 5 minutes after a cancel, so a slower recovery is cut off and the alert asks for a check of prod. A cancel while the workers were stopping first waits for that stop, because Docker finishes it even though its client is gone.

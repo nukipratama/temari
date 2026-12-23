@@ -204,6 +204,30 @@ it('recovers a cancelled deploy by how far it got', function (array $outcomes, s
     ],
 ])->group('structure');
 
+it('keeps the new version when only the last step of the deploy stopped', function (string $migrationsApplied): void {
+    $finished = [
+        'MIGRATIONS_APPLIED' => $migrationsApplied,
+        'MIGRATE_OUTCOME' => 'success',
+        'ROLL_OUTCOME' => 'success',
+        'LIFT_OUTCOME' => 'cancelled',
+        'DEPLOY_ENABLED_MAINTENANCE' => $migrationsApplied,
+    ];
+    $result = failDeploy($finished);
+
+    expect($result['note'])->toContain('The new version is live and healthy')
+        ->and($result['summary'])->not->toContain('restore-db.sh')
+        ->and($result['calls'])->not->toContain('docker tag')
+        ->and(str_contains($result['calls'], 'php artisan up'))->toBe($migrationsApplied === 'true')
+        ->and(failDeploy($finished, healthy: false)['note'])->toContain('Check prod now');
+})->with(['true', 'false'])->group('structure');
+
+it('points :latest back at the live image before waiting on the workers', function (): void {
+    $calls = failDeploy(['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped', 'QUIESCE_OUTCOME' => 'cancelled'])['calls'];
+
+    expect(strpos($calls, 'docker tag sha256:live temari/app:latest'))->toBeInt()
+        ->toBeLessThan((int) strpos($calls, 'stop scheduler horizon'));
+})->group('structure');
+
 it('lets an interrupted worker stop finish before starting the workers again', function (): void {
     $stopped = ['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'];
     $interrupted = failDeploy($stopped + ['QUIESCE_OUTCOME' => 'cancelled'])['calls'];
@@ -233,7 +257,9 @@ it('feeds the rollback and note steps the outcomes they branch on', function ():
             'QUIESCE_OUTCOME' => '${{ steps.quiesce.outcome }}',
             'MIGRATE_OUTCOME' => '${{ steps.migrate.outcome }}',
             'ROLL_OUTCOME' => '${{ steps.roll.outcome }}',
+            'LIFT_OUTCOME' => '${{ steps.lift.outcome }}',
         ])
+        ->and(data_get($steps->firstWhere('name', 'Leave deploy-owned maintenance'), 'id'))->toBe('lift')
         ->and(data_get($steps->firstWhere('id', 'failure_note'), 'env'))->toBe([
             'NOTE' => '${{ steps.rollback.outputs.note }}',
             'ROLLBACK_OUTCOME' => '${{ steps.rollback.outcome }}',

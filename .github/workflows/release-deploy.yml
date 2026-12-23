@@ -338,6 +338,7 @@ jobs:
         run: $COMPOSE up -d --no-deps pulse
 
       - name: Leave deploy-owned maintenance
+        id: lift
         if: steps.tip.outputs.current == 'true'
         run: |
           if [ "$DEPLOY_ENABLED_MAINTENANCE" = "true" ]; then
@@ -354,8 +355,10 @@ jobs:
           QUIESCE_OUTCOME: ${{ steps.quiesce.outcome }}
           MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
           ROLL_OUTCOME: ${{ steps.roll.outcome }}
+          LIFT_OUTCOME: ${{ steps.lift.outcome }}
         run: |
           reached() { [ -n "$1" ] && [ "$1" != "skipped" ]; }
+          migrated() { reached "$MIGRATE_OUTCOME" && [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; }
           healthy() { scripts/deploy/poll-health.sh http://127.0.0.1:7001/up; }
           lift_deploy_maintenance() {
             [ "${DEPLOY_ENABLED_MAINTENANCE:-false}" != "true" ] || $COMPOSE exec -T app php artisan up
@@ -365,19 +368,31 @@ jobs:
             echo "note=$1" >> "$GITHUB_OUTPUT"
           }
 
+          if ! migrated && ! reached "$ROLL_OUTCOME"; then
+            # The app container was never replaced, so its image is the live one, whatever :latest now names.
+            live=$($COMPOSE ps -q app || true)
+            [ -z "$live" ] || docker tag "$(docker inspect --format '{{.Image}}' "$live")" temari/app:latest \
+              || echo "::warning::Could not point temari/app:latest back at the live image."
+          fi
+
           # Docker finishes a stop whose client was cancelled, so a start sent before then would be undone.
           [ "$QUIESCE_OUTCOME" != "cancelled" ] || $COMPOSE stop scheduler horizon || true
           $COMPOSE start scheduler horizon pulse || true
 
           # App rollback is safe only when no migration ran this deploy.
-          if reached "$MIGRATE_OUTCOME" && [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; then
+          if reached "$LIFT_OUTCOME"; then
+            if ! lift_deploy_maintenance; then
+              note "The new version is live, but maintenance could not be turned off. Athletes may still see the maintenance page. Check prod now, then turn maintenance off."
+            elif healthy; then
+              note "The new version is live and healthy; only the last step of the deploy stopped. Athletes are not affected. Nothing needs re-running."
+            else
+              note "The new version is live, but its health check is failing. Athletes may be affected. Check prod now."
+            fi
+          elif migrated; then
             echo "::error::Deploy failed on the migration path — not auto-rolling back and leaving maintenance active. Recover with the commands in the job summary."
             scripts/deploy/print-recovery-commands.sh | tee -a "$GITHUB_STEP_SUMMARY"
             note "Migrations had started, so nothing was rolled back. Athletes may still see the maintenance page. Follow the recovery steps in the run summary."
           elif ! reached "$ROLL_OUTCOME"; then
-            # The app container was never replaced, so its image is the live one, whatever :latest now names.
-            live=$($COMPOSE ps -q app)
-            [ -z "$live" ] || docker tag "$(docker inspect --format '{{.Image}}' "$live")" temari/app:latest
             if ! lift_deploy_maintenance; then
               note "It stopped before the new version went live, but maintenance could not be turned off. Athletes may still see the maintenance page. Check prod now, then turn maintenance off."
             elif healthy; then
