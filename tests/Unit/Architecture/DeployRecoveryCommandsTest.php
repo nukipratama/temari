@@ -30,6 +30,7 @@ it('prints the restore, rollback and maintenance commands for the dumps this dep
     ]);
 
     expect($output)->toContain('sudo docker compose -f compose.prod.yaml stop scheduler horizon')
+        ->toContain('label=com.docker.compose.service=migrator')
         ->toContain("sudo ./scripts/restore-db.sh {$dir}/pre-deploy-abc-1.sql.gz")
         ->toContain("sudo ./scripts/restore-db.sh {$dir}/analytics-pre-deploy-abc-1.sql.gz")
         ->toContain("gh workflow run release-rollback.yml --repo owner/repo -f sha={$sha}")

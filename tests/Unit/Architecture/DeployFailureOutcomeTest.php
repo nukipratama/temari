@@ -181,13 +181,56 @@ it('reports a deploy that stopped before its rollback could apply', function ():
     unlink($dir);
 })->group('structure');
 
+it('recovers a cancelled deploy by how far it got', function (array $outcomes, string $reason, string $call): void {
+    $result = failDeploy($outcomes);
+
+    expect($result['note'])->toContain($reason)
+        ->and($result['calls'])->toContain($call);
+})->with([
+    'before the roll' => [
+        ['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'],
+        'before the new version went live',
+        'docker tag sha256:live temari/app:latest',
+    ],
+    'during the roll' => [
+        ['MIGRATIONS_APPLIED' => 'false', 'MIGRATE_OUTCOME' => 'success', 'ROLL_OUTCOME' => 'cancelled'],
+        'rolled back to the previous version',
+        'up -d --no-deps app horizon pulse scheduler',
+    ],
+    'during a migration' => [
+        ['MIGRATIONS_APPLIED' => 'true', 'MIGRATE_OUTCOME' => 'cancelled', 'ROLL_OUTCOME' => 'skipped'],
+        'Migrations had started',
+        'start scheduler horizon pulse',
+    ],
+])->group('structure');
+
+it('lets an interrupted worker stop finish before starting the workers again', function (): void {
+    $stopped = ['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'];
+    $interrupted = failDeploy($stopped + ['QUIESCE_OUTCOME' => 'cancelled'])['calls'];
+
+    expect(strpos($interrupted, 'stop scheduler horizon'))->toBeInt()
+        ->toBeLessThan((int) strpos($interrupted, 'start scheduler horizon pulse'))
+        ->and(failDeploy($stopped + ['QUIESCE_OUTCOME' => 'success'])['calls'])->not->toContain('stop scheduler horizon');
+})->group('structure');
+
+it('runs the recovery on a cancel or job timeout and reports its result', function (): void {
+    $jobs = data_get(Yaml::parseFile(base_path('.github/workflows/release-deploy.yml')), 'jobs');
+    $steps = collect(arrayOf(data_get($jobs, 'deploy.steps')));
+
+    expect(data_get($steps->firstWhere('id', 'rollback'), 'if'))->toBe("(failure() || cancelled()) && steps.tip.outputs.current == 'true'")
+        ->and(data_get($steps->firstWhere('id', 'failure_note'), 'if'))->toBe('failure() || cancelled()')
+        ->and(data_get($jobs, 'notify.with.message'))->toContain("format('was cancelled. {0}', needs.deploy.outputs.failure_note ||");
+})->group('structure');
+
 it('feeds the rollback and note steps the outcomes they branch on', function (): void {
     $job = data_get(Yaml::parseFile(base_path('.github/workflows/release-deploy.yml')), 'jobs.deploy');
     $steps = collect(arrayOf(data_get($job, 'steps')));
 
     expect(data_get($steps->firstWhere('name', 'Migrate (one-shot, on the new image)'), 'id'))->toBe('migrate')
         ->and(data_get($steps->firstWhere('name', 'Roll app + workers onto the new image'), 'id'))->toBe('roll')
+        ->and(data_get($steps->firstWhere('name', 'Quiesce scheduler + horizon before the roll'), 'id'))->toBe('quiesce')
         ->and(data_get($steps->firstWhere('id', 'rollback'), 'env'))->toBe([
+            'QUIESCE_OUTCOME' => '${{ steps.quiesce.outcome }}',
             'MIGRATE_OUTCOME' => '${{ steps.migrate.outcome }}',
             'ROLL_OUTCOME' => '${{ steps.roll.outcome }}',
         ])
