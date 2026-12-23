@@ -112,7 +112,7 @@ export default function Inbox({
                                 <button
                                     type="button"
                                     onClick={markAllRead}
-                                    className="pressable focus-ring hit-area shrink-0 rounded-xs font-mono text-xs font-semibold text-text-3 transition hover:text-foreground"
+                                    className="pressable focus-ring hit-area shrink-0 rounded-xs text-xs font-semibold text-text-3 transition hover:text-foreground"
                                 >
                                     mark all read
                                 </button>

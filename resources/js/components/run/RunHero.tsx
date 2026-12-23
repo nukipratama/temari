@@ -216,7 +216,7 @@ function SupportingStat({
     return (
         <div className="flex items-center gap-1.5">
             <span className="sr-only">{label}</span>
-            <span className="font-mono text-sm font-bold tabular-nums text-foreground">
+            <span className="text-sm font-bold tabular-nums text-foreground">
                 {value}
             </span>
             <Icon

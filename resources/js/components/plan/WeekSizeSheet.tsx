@@ -29,7 +29,7 @@ export default function WeekSizeSheet({
                         <dt className="text-label-micro text-text-2">
                             {fact.label}
                         </dt>
-                        <dd className="font-mono text-sm font-semibold text-foreground">
+                        <dd className="text-sm font-semibold text-foreground tabular-nums">
                             {fact.value}
                         </dd>
                         <dd className="mt-0.5 w-full text-xs leading-relaxed text-text-2">

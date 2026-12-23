@@ -80,7 +80,7 @@ function RunListRow({
                 >
                     {name}
                 </span>
-                <span className="flex-none font-mono text-xs leading-[1.2] font-bold text-foreground tabular-nums">
+                <span className="flex-none text-xs leading-[1.2] font-bold text-foreground tabular-nums">
                     · {km} km
                 </span>
                 {runCard && (
@@ -93,7 +93,7 @@ function RunListRow({
                     />
                 )}
             </div>
-            <div className="mt-1.25 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 font-mono">
+            <div className="mt-1.25 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 tabular-nums">
                 <span
                     className={cn(
                         'text-xs leading-[1.2] font-extrabold',
@@ -118,7 +118,7 @@ function RunListRow({
                     </>
                 )}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 font-mono tabular-nums">
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 tabular-nums">
                 <b className="text-xs leading-[1.2] font-extrabold text-foreground">
                     {formatDurationHMS(detail.elapsed_time)}
                 </b>

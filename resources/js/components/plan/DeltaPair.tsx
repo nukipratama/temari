@@ -55,7 +55,7 @@ export function DeltaPair({
 }
 
 /**
- * The one mono tag a delta line may carry — only where the numbers alone
+ * The one tag a delta line may carry — only where the numbers alone
  * don't say why (`eased`, `trimmed`, `topped up`). At most one per line.
  */
 export function DeltaTag({ children }: Readonly<{ children: string }>) {

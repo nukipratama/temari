@@ -51,7 +51,7 @@ export default function LapsCarousel({
                                     'ring-[1.5px] ring-inset ring-icon-accent',
                             )}
                         >
-                            <div className="mt-2 flex items-center gap-2.5 font-mono text-xs tabular-nums text-text-2">
+                            <div className="mt-2 flex items-center gap-2.5 text-xs tabular-nums text-text-2">
                                 <span>♡ {lap.avg_hr ?? '—'}</span>
                                 <span className="flex items-center gap-1">
                                     <Icon

@@ -52,7 +52,7 @@ export default function NarrationRow({
                     {row.kind}
                 </span>
                 {row.discriminator !== null && (
-                    <span className="font-mono text-xs text-text-3">
+                    <span className="text-xs text-text-3 tabular-nums">
                         {row.discriminator}
                     </span>
                 )}
@@ -68,12 +68,12 @@ export default function NarrationRow({
                         {row.flag.reason !== null ? `: ${row.flag.reason}` : ''}
                     </Chip>
                 )}
-                <span className="ml-auto font-mono text-xs tabular-nums text-text-3">
+                <span className="ml-auto text-xs tabular-nums text-text-3">
                     {formatTimestamp(row.generated_at)}
                 </span>
             </div>
 
-            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 font-mono text-xs tabular-nums text-text-3">
+            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums text-text-3">
                 <Stat label="cost" value={formatCost(row.cost, currency)} />
                 <Stat
                     label="tokens"

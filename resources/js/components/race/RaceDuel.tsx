@@ -40,8 +40,7 @@ const SUPPORTED_TONE: Record<GoalGapVerdict, string> = {
     on: 'text-foreground',
 };
 
-const TIME =
-    'mt-1 font-mono text-headline-xs font-extrabold break-all tabular-nums';
+const TIME = 'mt-1 text-headline-xs font-extrabold break-all tabular-nums';
 
 /** The race's target facing the time recent runs support, with the gap and the ambition band in words. */
 export default function RaceDuel({
@@ -80,7 +79,7 @@ export default function RaceDuel({
                     <Chip
                         tone={GAP_PILL[tone]}
                         size="md"
-                        className="mb-0.5 font-mono tabular-nums"
+                        className="mb-0.5 tabular-nums"
                     >
                         {gap.label}
                     </Chip>
@@ -108,7 +107,7 @@ export default function RaceDuel({
                 {ambitionNote(ambition, support)}
             </p>
 
-            <p className="mt-4 font-mono text-xs tabular-nums text-text-2">
+            <p className="mt-4 text-xs tabular-nums text-text-2">
                 <span className="font-sans text-sm font-semibold text-foreground">
                     {race.name ?? 'your race'}
                 </span>

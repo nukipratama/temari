@@ -89,7 +89,7 @@ function Cell({
             <span className="block text-foreground">
                 {formatCost(cost, currency)}
             </span>
-            <span className="block font-mono text-xs text-text-3">
+            <span className="block text-xs text-text-3 tabular-nums">
                 {fmt(calls)} calls
             </span>
         </td>

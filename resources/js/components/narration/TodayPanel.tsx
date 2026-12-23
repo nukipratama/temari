@@ -51,13 +51,13 @@ export default function TodayPanel({
                     </span>
                     <div
                         className={cn(
-                            'mt-1 font-mono text-display-xs font-bold tabular-nums',
+                            'mt-1 text-display-xs font-bold tabular-nums',
                             paused ? 'text-ember-ink' : 'text-foreground',
                         )}
                     >
                         {formatCost(todayCost, currency)}
                     </div>
-                    <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
+                    <p className="mt-1 text-xs text-text-2 tabular-nums">
                         {fmt(tokens.total)} tokens · {fmt(tokens.cached)} cached
                     </p>
                     {paused && (
@@ -65,7 +65,7 @@ export default function TodayPanel({
                             <p className="mt-3 text-sm font-bold text-ember-ink">
                                 paused: tokengate budget spent
                             </p>
-                            <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
+                            <p className="mt-1 text-xs text-text-2 tabular-nums">
                                 since {formatTimestamp(gatewayPausedAt)}
                             </p>
                         </>
@@ -136,11 +136,11 @@ function Fact({
     return (
         <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-label-micro text-text-3">{label}</span>
-            <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+            <span className="text-sm font-bold text-foreground tabular-nums">
                 {value}
             </span>
             {sub !== undefined && (
-                <span className="font-mono text-[0.6875rem] text-text-3 tabular-nums">
+                <span className="text-[0.6875rem] text-text-3 tabular-nums">
                     {sub}
                 </span>
             )}

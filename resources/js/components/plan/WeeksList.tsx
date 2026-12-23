@@ -81,7 +81,7 @@ export default function WeeksList({
                         </span>
                     )}
                 </span>
-                <span className="flex-none text-right font-mono text-xs tabular-nums text-text-2">
+                <span className="flex-none text-right text-xs tabular-nums text-text-2">
                     <WeekKm week={week} forecast={forecast} />
                     {week.adherence_pct !== null && (
                         <span className="block">{week.adherence_pct}%</span>

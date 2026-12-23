@@ -41,7 +41,7 @@ export default function RecordsCard({
                                     <span className="text-label-micro text-text-3">
                                         {meta.label}
                                     </span>
-                                    <span className="mt-1 block font-mono text-stat-tile-fit text-text-3 md:text-stat-tile">
+                                    <span className="mt-1 block text-stat-tile-fit text-text-3 md:text-stat-tile">
                                         not yet
                                     </span>
                                     <span className="mt-1 block text-xs text-text-3">
@@ -56,7 +56,7 @@ export default function RecordsCard({
                                     <span className="text-label-micro text-text-3">
                                         {meta.label}
                                     </span>
-                                    <span className="mt-1 block font-mono text-stat-tile-fit font-bold whitespace-nowrap tabular-nums text-foreground md:text-stat-tile">
+                                    <span className="mt-1 block text-stat-tile-fit font-bold whitespace-nowrap tabular-nums text-foreground md:text-stat-tile">
                                         {formatRecord(
                                             record.value_sec,
                                             meta.kind,

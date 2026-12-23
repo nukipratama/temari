@@ -117,7 +117,7 @@ function ResultPending({
             ) : (
                 <>
                     {candidate && (
-                        <p className="mt-1 font-mono text-sm text-foreground tabular-nums">
+                        <p className="mt-1 text-sm text-foreground tabular-nums">
                             {`${candidate.name ?? 'run'} · ${formatKm(candidate.distance_m, 1)} km · ${formatRaceTime(candidate.elapsed_time_sec)}`}
                         </p>
                     )}
@@ -221,12 +221,10 @@ export default function PlanRaceCard({
                 <p className="mt-2 font-serif text-quote-lg text-sky italic">
                     go get your {goal}.
                 </p>
-                <p className="mt-1 font-mono text-xs text-sky-2 tabular-nums">
+                <p className="mt-1 text-xs text-sky-2 tabular-nums">
                     {goalPace(card)}
                 </p>
-                <p className="font-mono text-xs text-sky-2">
-                    start easy, finish strong
-                </p>
+                <p className="text-xs text-sky-2">start easy, finish strong</p>
             </Link>
         );
     }
@@ -245,10 +243,10 @@ export default function PlanRaceCard({
                         ? 'race in 7 days'
                         : `race ${weekday(card.race_date)}`}
                 </Eyebrow>
-                <p className="mt-1 font-mono text-sm text-foreground tabular-nums">
+                <p className="mt-1 text-sm text-foreground tabular-nums">
                     {distance} {goal} · pace {goalPace(card)}
                 </p>
-                <p className="font-mono text-xs text-text-2">stay fresh</p>
+                <p className="text-xs text-text-2">stay fresh</p>
             </RaceLinkCard>
         );
     }
@@ -259,7 +257,7 @@ export default function PlanRaceCard({
                 race · {formatNaiveMonthDayId(card.race_date)} ·{' '}
                 {countdown(card, today)}
             </Eyebrow>
-            <p className="mt-1 font-mono text-sm text-foreground tabular-nums">
+            <p className="mt-1 text-sm text-foreground tabular-nums">
                 {distance} {goal}
                 {supportedTimeSec != null && (
                     <>

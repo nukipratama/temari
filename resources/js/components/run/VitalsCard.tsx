@@ -154,7 +154,7 @@ export default function VitalsCard({
                     </Eyebrow>
                     <div className="flex items-end justify-between gap-3">
                         <div>
-                            <b className="font-mono text-stat-sm font-bold tabular-nums tracking-[-0.02em] text-foreground">
+                            <b className="text-stat-sm font-bold tabular-nums tracking-[-0.02em] text-foreground">
                                 {avgHr}
                             </b>
                             <span className="ml-1 text-label-micro text-text-2">
@@ -163,7 +163,7 @@ export default function VitalsCard({
                         </div>
                         {maxHr !== null && (
                             <div>
-                                <b className="font-mono text-base font-bold tabular-nums text-foreground">
+                                <b className="text-base font-bold tabular-nums text-foreground">
                                     {maxHr}
                                 </b>
                                 <span className="ml-1 text-label-micro text-text-3">
@@ -232,7 +232,7 @@ function Decoupling({
                 </Eyebrow>
                 <b
                     className={cn(
-                        'font-mono text-sm font-bold tabular-nums',
+                        'text-sm font-bold tabular-nums',
                         note.warn ? 'text-ember-ink' : 'text-icon-accent',
                     )}
                 >

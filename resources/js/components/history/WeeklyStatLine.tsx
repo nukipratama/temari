@@ -50,7 +50,7 @@ function buildMetrics(snapshot: WeeklySnapshotWithRecap): StatMetric[] {
 }
 
 /**
- * The week's numbers as one tappable mono line, shown under a week's narration
+ * The week's numbers as one tappable line, shown under a week's narration
  * and shared by the feed's week section and the calendar's week-row disclosure.
  * Tapping a metric word reveals a plain explanation inline; a metric past its
  * alarm threshold opens by default with a deterministic, rule-based read.

@@ -121,14 +121,11 @@ export default function EmptyRunsState() {
                                 <div className="text-xs font-semibold text-foreground">
                                     {title}
                                 </div>
-                                <div className="mt-0.5 font-mono text-[0.6875rem] text-text-3">
+                                <div className="mt-0.5 text-[0.6875rem] text-text-3">
                                     {desc}
                                 </div>
                             </div>
-                            <span
-                                aria-hidden
-                                className="font-mono text-sm text-text-3"
-                            >
+                            <span aria-hidden className="text-sm text-text-3">
                                 ›
                             </span>
                         </Link>

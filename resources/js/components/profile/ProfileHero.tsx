@@ -7,7 +7,6 @@ import TimeInZoneBar from '@/components/profile/TimeInZoneBar';
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { type IconComponent } from '@/components/ui/Icon';
-import MonoDigits from '@/components/ui/MonoDigits';
 import Skeleton from '@/components/ui/Skeleton';
 import StatTile from '@/components/ui/StatTile';
 import { formatShortDateId } from '@/lib/pace';
@@ -79,9 +78,7 @@ export default function ProfileHero({
                         {' '}
                         · est.{' '}
                         <span className="capitalize">
-                            <MonoDigits>
-                                {formatShortDateId(firstRunAt)}
-                            </MonoDigits>
+                            {formatShortDateId(firstRunAt)}
                         </span>
                     </>
                 )}

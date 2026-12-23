@@ -19,7 +19,7 @@
                 <path class="stroke-foreground" d="M50 36 A14 14 0 0 1 62.12 57"/>
             </g>
         </svg>
-        <p class="mt-8 font-mono text-xs font-semibold uppercase tracking-wider text-text-3">maintenance</p>
+        <p class="mt-8 text-xs font-semibold uppercase tracking-wider text-text-3">maintenance</p>
         <h1 class="mt-3 font-serif italic text-display-lg text-foreground">back in a bit</h1>
         <p class="mt-3 max-w-sm text-sm leading-relaxed text-text-2">
             temari's getting some work done. your runs are safe on Strava and will show up here once i'm back.

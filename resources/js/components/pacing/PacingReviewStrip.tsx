@@ -60,20 +60,20 @@ export default function PacingReviewStrip({
                                 {end}
                             </span>
                             <span
-                                className="font-mono text-xs text-text-2 tabular-nums"
+                                className="text-xs text-text-2 tabular-nums"
                                 aria-hidden
                             >
                                 {formatDurationHMS(split.planned_sec)}
                             </span>
                             <span
-                                className="font-mono text-xs font-semibold text-foreground tabular-nums"
+                                className="text-xs font-semibold text-foreground tabular-nums"
                                 aria-hidden
                             >
                                 {formatDurationHMS(split.actual_sec)}
                             </span>
                             <span
                                 className={cn(
-                                    'font-mono text-xs font-bold tabular-nums',
+                                    'text-xs font-bold tabular-nums',
                                     difference < 0 && 'text-leaf-ink',
                                     difference > 0 && 'text-ember-ink',
                                     difference === 0 && 'text-text-3',

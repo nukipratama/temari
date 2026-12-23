@@ -46,7 +46,7 @@ export function Stat({
                 <span
                     className={cn(
                         VALUE_SIZE[size],
-                        'font-mono font-bold whitespace-nowrap tabular-nums text-foreground',
+                        'font-bold whitespace-nowrap tabular-nums text-foreground',
                     )}
                 >
                     {value}
@@ -82,7 +82,7 @@ export function StatDelta({
     const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±';
 
     return (
-        <span className={cn('font-mono text-xs font-bold tabular-nums', tone)}>
+        <span className={cn('text-xs font-bold tabular-nums', tone)}>
             {sign}
             {Math.abs(rounded)}
             {unit}

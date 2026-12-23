@@ -195,7 +195,7 @@ export default function PaceTargetsCard({
                                 >
                                     {rung.label}
                                 </span>
-                                <b className="font-mono text-display-xs font-bold tabular-nums text-foreground">
+                                <b className="text-display-xs font-bold tabular-nums text-foreground">
                                     {formatPace(paces[rung.key])}
                                 </b>
                             </div>

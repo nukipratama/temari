@@ -111,7 +111,7 @@ export const inputVariants = cva(
     },
 );
 
-/** Eyebrow's type tier: `title` is a sentence-case sans section label (`.text-eyebrow-*`), `caption` a mono caps data caption (`.text-label-*`). */
+/** Eyebrow's type tier: `title` is a sentence-case sans section label (`.text-eyebrow-*`), `caption` a caps data caption (`.text-label-*`). */
 export const eyebrowVariantMap = {
     kind: {
         title: '',

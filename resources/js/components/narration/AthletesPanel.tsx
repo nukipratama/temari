@@ -56,7 +56,7 @@ export default function AthletesPanel({
 
                     {gone.length > 0 && (
                         <details className="border-t border-dashed border-border-strong pt-2.5 pb-2">
-                            <summary className="pressable cursor-pointer font-mono text-xs text-text-3">
+                            <summary className="pressable cursor-pointer text-xs text-text-3 tabular-nums">
                                 {gone.length} deleted account
                                 {gone.length === 1 ? '' : 's'} ·{' '}
                                 {formatCost(
@@ -80,11 +80,11 @@ export default function AthletesPanel({
                                                 row.user_id,
                                             )}
                                         </span>
-                                        <span className="font-mono tabular-nums">
+                                        <span className="tabular-nums">
                                             30d{' '}
                                             {formatCost(row.last30, currency)}
                                         </span>
-                                        <span className="font-mono tabular-nums">
+                                        <span className="tabular-nums">
                                             {fmt(row.calls)} calls
                                         </span>
                                         <span>
@@ -136,7 +136,7 @@ function AthleteRowView({
                 <span className="text-label-micro text-text-3">
                     today / their ceiling
                 </span>
-                <div className="mt-0.5 whitespace-nowrap font-mono text-sm text-foreground tabular-nums">
+                <div className="mt-0.5 whitespace-nowrap text-sm text-foreground tabular-nums">
                     {formatCost(row.today, currency)}
                     <span className="text-text-3"> of </span>
                     <span>
@@ -180,7 +180,7 @@ function Fact({ label, value }: Readonly<{ label: string; value: string }>) {
     return (
         <div>
             <span className="text-label-micro text-text-3">{label}</span>
-            <div className="mt-0.5 font-mono text-sm text-foreground tabular-nums">
+            <div className="mt-0.5 text-sm text-foreground tabular-nums">
                 {value}
             </div>
         </div>

@@ -14,7 +14,7 @@ export default function ConsistencyLine({
     return (
         <p
             className={cn(
-                'text-center font-mono text-xs tabular-nums text-text-2',
+                'text-center text-xs tabular-nums text-text-2',
                 className,
             )}
         >

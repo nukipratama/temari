@@ -5,8 +5,8 @@ Pewter: cold near-white paper, near-black structure, lime accent. Tokens are dec
 emitted value; [build-tokens.mjs](../../../../resources/brand/build-tokens.mjs) owns the colour
 *derivation* rules behind it (the fill/text split and the per-ground `-ink` tiers), not the radius,
 spacing, elevation or type scales. Full reference (colors, type scale, fonts, radius, elevation,
-spacing) in [docs/design-tokens.md](../../../../docs/design-tokens.md). Composition (lane-divided
-sections, no nested cards, effort colors on run rows, which face speaks) is owned by
+spacing) in [docs/design-tokens.md](../../../../docs/design-tokens.md). Composition (the colour hero,
+soft cards, effort colors on run rows, which face speaks) is owned by
 [design-system/temari/MASTER.md](../../../../design-system/temari/MASTER.md).
 Follow it for any screen work.
 Use the **semantic token families, never raw Tailwind colors** like `lime-500`:
@@ -83,7 +83,7 @@ There are **six tones**, defined once in [`pillButtonVariants`](../../../../reso
 - `sky` (the default) is ground-reactive: `bg-foreground` → `text-background` (16:1 light, 17:1 dark), so it is a near-black pill on light and a cream pill on dark; hover drops the fill to 85%.
 - `ghost` → transparent with an `ink`-tinted hairline; `outline` → `bg-card` with a `border` edge and `text-text-2`.
 - `danger` → `bg-ember-deep` under `text-cream`, for a destructive confirmation (a `-deep` fill carries cream, never a label).
-- `muted` → `bg-muted` under `text-foreground`, at size `xs` (32px, mono label) for the compact action pill.
+- `muted` → `bg-muted` under `text-foreground`, at size `xs` (32px, caps label) for the compact action pill.
 - Never put white text on `horizon`/`citrus`/`cream` (all too light).
 
 ### Gradient primitives
@@ -114,14 +114,11 @@ Three families (self-hosted via
 [fonts.css](../../../../resources/css/fonts.css)): **Fraunces** italic is
 `font-serif` (page titles and Temari's one- or two-line voice lines; multi-sentence narrator prose is sans; renamed from
 `font-display` in F3 to match the prototype's own token name); **Plus Jakarta Sans** is `font-sans`, the default
-family for body/UI/buttons and for sentence-case section labels (`Eyebrow`, `.text-eyebrow-*`);
-**JetBrains Mono** is `font-mono`, for *numbers, stats and uppercase data captions* (chips,
-stat-tile / card captions beside a figure, nav, timestamps). Oswald
-(`font-collectible`) is retired: the Card uses the same stack as everything else. Because `font-sans` is Tailwind's default, every uppercase data caption must carry an
-**explicit `font-mono`** (or the `.text-label-micro` / `.text-label-small` utilities) or it falls back to
-the sans. Keep `tabular-nums` on numeric / stat displays, and set digits inside a sans label in
-mono (`MonoDigits`; `Eyebrow` does it itself). A call site is a title (sans) or a caption (mono)
-by meaning, not by whether it uses `Eyebrow`; `<Eyebrow kind="caption">` is the mono form.
+family for everything read, **numbers included**; **JetBrains Mono** is `font-mono`, for code in the
+catalogue, the wordmark, the share-card prints and the operator's Pulse cards only. Keep `tabular-nums` on numeric / stat
+displays. New UI uses the six `.type-*` styles (`hero`, `figure`, `title`, `voice`, `body`, `label`);
+the roles below stay on pages not yet rebuilt. A call site is a title (sentence case) or a caption
+(caps, `<Eyebrow kind="caption">`) by meaning.
 The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headline-*`,
 `text-quote-*`), each bundling its own line-height + letter-spacing, so one utility lands the full spec.
 
@@ -134,11 +131,11 @@ The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headli
 | Narrator prose | `.narration` (`font-sans text-[14px] leading-[1.45] text-foreground`) |
 | Narrator prose, compact | `.narration-dense` (`font-sans text-[12px] leading-[1.45] text-foreground`) |
 | Section label / eyebrow | `.text-eyebrow-small text-text-2` (sans, sentence case) |
-| Sub-label (KPI/table cap) | `font-mono text-xs font-semibold uppercase tracking-wider text-text-3` |
+| Sub-label (KPI/table cap) | `.text-label-micro text-text-3` |
 | Body paragraph | `font-sans text-sm leading-relaxed text-foreground` |
 | Caption / supporting | `text-sm text-text-2 leading-relaxed` |
 | Meta / timestamp | `text-xs text-text-3` |
-| KPI / big stat value | `.text-stat` (mono, `tabular-nums`); larger hero numbers stay `font-mono` at a display-tier size; avoid one-off `text-[NNpx]` |
+| KPI / big stat value | `.text-stat`, or `.type-figure` / `.type-hero` in new UI; avoid one-off `text-[NNpx]` |
 
 ### Section spacing rhythm
 

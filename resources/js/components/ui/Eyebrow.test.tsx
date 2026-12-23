@@ -25,7 +25,7 @@ describe('Eyebrow', () => {
         ['small', 'text-label-small'],
         ['hero', 'text-label-hero'],
     ] as const)(
-        'renders kind="caption" token="%s" as a mono caps caption',
+        'renders kind="caption" token="%s" as a caps caption',
         (token, expected) => {
             render(
                 <Eyebrow kind="caption" token={token}>
@@ -37,29 +37,6 @@ describe('Eyebrow', () => {
             expect(el.className).not.toContain('text-eyebrow-');
         },
     );
-
-    it('sets digits in mono inside a section label', () => {
-        const { container } = render(
-            <Eyebrow token="small">Season · week 4 of 13</Eyebrow>,
-        );
-
-        expect(
-            Array.from(container.querySelectorAll('.font-mono')).map(
-                (el) => el.textContent,
-            ),
-        ).toEqual(['4', '13']);
-    });
-
-    it('leaves a caption as plain text, since the caption face is already mono', () => {
-        const { container } = render(
-            <Eyebrow kind="caption" token="micro">
-                Week 4
-            </Eyebrow>,
-        );
-
-        expect(container.querySelector('.font-mono')).toBeNull();
-        expect(screen.getByText('Week 4')).toBeInTheDocument();
-    });
 
     it.each(['div', 'span', 'h3', 'dt', 'footer'] as const)(
         'renders as="%s"',

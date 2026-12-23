@@ -150,7 +150,7 @@ export default function InboxRow({
                         <button
                             type="button"
                             onClick={() => setShowAbsolute((prev) => !prev)}
-                            className="pressable hit-area z-20 shrink-0 font-mono text-xs tabular-nums text-text-3"
+                            className="pressable hit-area z-20 shrink-0 text-xs tabular-nums text-text-3"
                         >
                             <time
                                 dateTime={item.created_at ?? undefined}
@@ -172,7 +172,7 @@ export default function InboxRow({
                             {stats.map((stat) => (
                                 <span
                                     key={stat.label}
-                                    className="inline-flex items-baseline gap-1 rounded-sm bg-secondary px-2 py-1 font-mono text-xs font-bold tabular-nums text-foreground"
+                                    className="inline-flex items-baseline gap-1 rounded-sm bg-secondary px-2 py-1 text-xs font-bold tabular-nums text-foreground"
                                 >
                                     {stat.value}
                                     <span className="text-label-micro text-text-3">

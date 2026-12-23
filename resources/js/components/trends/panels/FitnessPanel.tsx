@@ -363,12 +363,12 @@ export default function FitnessPanel({
         <div className={className}>
             <div className="flex items-baseline justify-between gap-2">
                 {activePoint ? (
-                    <p className="min-w-0 truncate font-mono text-sm font-semibold tabular-nums text-foreground">
+                    <p className="min-w-0 truncate text-sm font-semibold tabular-nums text-foreground">
                         {formatNaiveMonthDayId(activePoint.date)} · load{' '}
                         {Math.round(activePoint.ctl)}
                     </p>
                 ) : (
-                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono tabular-nums text-foreground">
+                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums text-foreground">
                         <span className="text-stat-sm font-bold">
                             {Math.round(latest.ctl)}
                         </span>

@@ -103,7 +103,7 @@ export default function CalendarGrid({
                                 <span className="text-meta leading-none whitespace-nowrap">
                                     week {week.weekNumber}
                                 </span>
-                                <span className="font-mono text-sm leading-none font-bold tabular-nums text-foreground">
+                                <span className="text-sm leading-none font-bold tabular-nums text-foreground">
                                     {kmLabel(week.totalKm)}
                                 </span>
                                 <span className="text-meta leading-none whitespace-nowrap">

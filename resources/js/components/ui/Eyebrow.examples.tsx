@@ -9,7 +9,7 @@ type EyebrowProps = ComponentProps<typeof Eyebrow>;
 export default {
     name: 'Eyebrow',
     description:
-        'The sans sentence-case label a section opens with. Section headings are eyebrows, never serif. kind="caption" is the mono caps data caption beside a figure.',
+        'The sans sentence-case label a section opens with. Section headings are eyebrows, never serif. kind="caption" is the caps data caption beside a figure.',
     usage: `<Eyebrow token="small" tone="ink-2" as="h2">
     This week
 </Eyebrow>

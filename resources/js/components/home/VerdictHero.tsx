@@ -18,7 +18,7 @@ const TONE: Record<JudgedVerdict, string> = {
 };
 
 /**
- * The prototype's "you vs past you" block: a mono eyebrow, the call itself as
+ * The prototype's "you vs past you" block: an eyebrow, the call itself as
  * a serif accent headline, and the aggregate that backs it. The matched pairs
  * it was computed from render beneath it as evidence.
  */

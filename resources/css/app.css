@@ -23,9 +23,9 @@
    references it. /devtools/design reads the token set back out of the live
    stylesheet, and a pruned variable would read as a missing token there. */
 @theme static {
-    /* Three families, each with one job: Fraunces italic for display/voice,
-       Plus Jakarta Sans for prose/UI, JetBrains Mono for telemetry only
-       (numbers, stats, uppercase metadata labels). Faces are self-hosted and
+    /* Three families, each with one job: Plus Jakarta Sans for everything read,
+       numbers included, Fraunces italic for Temari's voice, JetBrains Mono for
+       code, the wordmark and the share-card prints. Faces are self-hosted and
        declared in fonts.css. */
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
@@ -923,13 +923,13 @@ body:has(#app > *) #boot-shell {
     }
     /* ─── Typography role utilities ──────────────────────────────────
        Each role bundles font + size + color so call sites name a role
-       instead of hardcoding. The rule they encode: mono = numbers +
-       uppercase data captions, sans (default) = prose + section
-       labels, Fraunces italic = display + headlines. Mirror in
-       docs/design-tokens.md. */
+       instead of hardcoding. The rule they encode: sans = everything
+       read, numbers included, Fraunces italic = Temari's voice, mono =
+       code and the wordmark. Mirror in docs/design-tokens.md. */
 
     /* The six text styles. Numbers are sans with tabular figures; the serif
-       is Temari's voice only. */
+       is Temari's voice only. The older `text-*` roles below stay until the
+       pages that use them move onto these. */
     .type-hero {
         @apply font-sans text-[clamp(4.5rem,24vw,6rem)] leading-[0.86] font-extrabold tracking-[-0.055em] tabular-nums;
     }
@@ -951,27 +951,27 @@ body:has(#app > *) #boot-shell {
 
     /* Uppercase data caption — micro tier (11px). */
     .text-label-micro {
-        @apply font-mono text-[0.6875rem] font-bold uppercase tracking-[0.12em];
+        @apply font-sans text-[0.6875rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
     /* Uppercase data caption — small tier (12px). */
     .text-label-small {
-        @apply font-mono text-[0.75rem] font-bold uppercase tracking-[0.14em];
+        @apply font-sans text-[0.75rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
-    /* Uppercase data caption — hero tier (11px, wide tracking). */
+    /* Uppercase data caption — hero tier (11px). */
     .text-label-hero {
-        @apply font-mono text-[0.6875rem] font-bold uppercase tracking-[0.18em];
+        @apply font-sans text-[0.6875rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
     /* Sentence-case section label — micro tier (12px). */
     .text-eyebrow-micro {
-        @apply font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em];
+        @apply font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em] tabular-nums;
     }
     /* Sentence-case section label — small tier (14px). */
     .text-eyebrow-small {
-        @apply font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em];
+        @apply font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em] tabular-nums;
     }
     /* Sentence-case section label — hero tier (13px). */
     .text-eyebrow-hero {
-        @apply font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em];
+        @apply font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em] tabular-nums;
     }
     /* Narrator / body sentences. */
     .text-prose {
@@ -979,15 +979,15 @@ body:has(#app > *) #boot-shell {
     }
     /* KPI / PR number — the big tabular figure. */
     .text-stat {
-        @apply font-mono text-stat font-bold tabular-nums tracking-[-0.02em] text-foreground;
+        @apply font-sans text-stat font-bold tabular-nums tracking-[-0.02em] text-foreground;
     }
     /* Smaller stat figure (compact tiles). */
     .text-stat-sm {
-        @apply font-mono text-2xl font-bold tabular-nums tracking-[-0.02em] text-foreground;
+        @apply font-sans text-2xl font-bold tabular-nums tracking-[-0.02em] text-foreground;
     }
     /* Date / timestamp / footnote — metadata, non-uppercase. */
     .text-meta {
-        @apply font-mono text-[0.6875rem] tracking-[0.04em] text-text-3;
+        @apply font-sans text-[0.6875rem] tracking-[0.01em] text-text-3 tabular-nums;
     }
     /* Narrator prose — the reading register for LLM and rule-based output. */
     .narration {

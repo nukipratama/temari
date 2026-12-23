@@ -855,7 +855,7 @@ describe('TodaySession', () => {
         expect(
             screen.getByText(/your easy runs after a rest day go/),
         ).toBeInTheDocument();
-        expect(screen.getByText('0:12/km')).toHaveClass('font-mono');
+        expect(screen.getByText('0:12/km')).toHaveClass('tabular-nums');
         expect(container).toHaveTextContent(
             'your easy runs after a rest day go 0:12/km quicker',
         );

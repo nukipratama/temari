@@ -69,7 +69,7 @@ export default function MapWeatherPanel({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                     {temp != null && (
                         <div>
-                            <b className="font-mono text-lg font-bold leading-none tabular-nums text-foreground">
+                            <b className="text-lg font-bold leading-none tabular-nums text-foreground">
                                 {Math.round(temp)}°
                                 <span className="text-xs">C</span>
                             </b>
