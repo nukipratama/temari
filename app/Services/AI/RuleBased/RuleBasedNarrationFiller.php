@@ -21,6 +21,7 @@ use App\Services\Run\Metrics\DistanceFormatter;
 use App\Services\Run\Metrics\RelativeEffort;
 use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
+use App\Services\Run\Plan\CurrentWeekKm;
 use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Plan\IntentOutcome;
 use App\Services\Run\Plan\PlanRenderer;
@@ -62,6 +63,7 @@ final readonly class RuleBasedNarrationFiller
     public function __construct(
         private TrainingBaseline $trainingBaseline,
         private ResolveRunBaselineAction $runBaseline,
+        private CurrentWeekKm $currentWeekKm,
     ) {
     }
 
@@ -150,6 +152,9 @@ final readonly class RuleBasedNarrationFiller
             ->where('date', $date)
             ->first();
         $plannedKm = $planned?->prescribed_km;
+        if ($plannedKm === null && $planned?->date->isToday() === true) {
+            $plannedKm = $this->currentWeekKm->forUser($planned->user, $planned->date)['km_by_date'][$date] ?? null;
+        }
         if ($planned !== null && $plannedKm === null) {
             $baseline = $this->trainingBaseline->forUser($planned->user, $planned->date);
             $plannedKm = EffectiveSession::of(
