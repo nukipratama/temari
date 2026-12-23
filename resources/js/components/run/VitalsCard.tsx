@@ -9,7 +9,6 @@ import {
 
 import type { ActivityDetail, StreamSummary } from '@/types/inertia';
 
-import EmptyPanel from '@/components/ui/EmptyPanel';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { type IconComponent } from '@/components/ui/Icon';
 import StatTile from '@/components/ui/StatTile';
@@ -162,7 +161,9 @@ export default function VitalsCard({
     return (
         <section>
             {unread && (
-                <EmptyPanel title="technical detail hasn't been read yet." />
+                <p className="type-body text-text-2">
+                    technical detail hasn&apos;t been read yet.
+                </p>
             )}
             {avgHr !== null && (
                 <>

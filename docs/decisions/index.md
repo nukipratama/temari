@@ -81,7 +81,6 @@ _Plan_
 - [[plan-page-leads-with-this-week]] — the Plan page leads with this week as a labelled day strip and a day panel under a one-line season band, replacing the prototype-parity nested timeline *(season-voice part superseded by [[the-season-has-no-narrated-read]])* *(rest-day-only move superseded by [[a-manual-edit-may-stack-hard-days-with-a-warning]])* *(day tiles and lead superseded by [[plan-leads-with-the-next-session-over-distance-bars]])*
 - [[plan-leads-with-the-next-session-over-distance-bars]] — Plan opens on the next session as a colour hero, and the week is bars whose height is distance and whose colour is effort *(status glyph and two-tone past days superseded by [[week-bars-carry-no-status-mark]])*
 - [[week-bars-carry-no-status-mark]] — a day in the week bars shows no status mark; a past day not run is a hollow bar, and only today is two-tone
-- [[the-run-page-leads-with-the-run]] — the run page opens on the ring of its kms and four figures, then past you, splits and the rating; everything else is a row until tapped
 - [[race-page-leads-with-goal-vs-projection]] — the Race page leads with one duel card, the goal against the projected finish with the gap in words, a straight range bar and a watermark posed from the gap, replacing the race card, the arc gauge and the schedule tabs *(superseded by [[the-race-page-sets-the-target-beside-supported-time]])*
 - [[the-plan-follows-the-coaching]] — a race build gets scheduled recovery weeks, quality stays off the long run's flanks, the single quality slot follows projected race duration rather than distance, and the threshold block progresses by phase
 - [[guide-paces-follow-the-vdot-race-equivalents]] — every guide pace comes from the athlete's own VDOT race model: marathon at its race equivalent, threshold at a one-hour effort, interval at an eleven-minute effort, easy at the calculator's E-band midpoint
@@ -221,6 +220,7 @@ _Design_
 - [[system-is-the-default-ground]] — with no explicit Settings choice the ground follows `prefers-color-scheme`, and a missing key resolves the same way a stored `system` does
 - [[ink-grounds-derived-not-listed]] — the `-ink` tier is derived and audited against grounds read from the stylesheet and the components, and an unclassified background fails the build
 - [[tokens-flip-colour-dark-variant-flips-the-rest]] — a ground difference in a colour value is a semantic token; opacity, ring width and whole-property differences may use `dark:`, now wired to `data-theme` rather than the OS setting
+- [[the-run-page-leads-with-the-run]] — the run page opens on the ring of its kms and four figures, then past you, splits and the rating; everything else is a row until tapped
 
 _Audit_
 - [[2026-09-30-audit-considered-and-rejected]] — stream compression, push transport, Azure Batch, model downshifts, queue topology, TypeScript 7 *(superseded by [[2026-12-19-typescript-7]])*, MySQL 9.7, Valkey, Node 25, an off-host backup copy and happy-dom were measured and declined or deferred, each with a revisit trigger
