@@ -46,6 +46,8 @@ it('attempt starts the window and returns true when not already active', functio
 });
 
 it('attempt returns false and leaves the window untouched when already active', function (): void {
+    $this->freezeTime();
+
     $cooldown = new Cooldown('probe');
     $cooldown->start();
     $remainingBefore = $cooldown->remaining();
@@ -87,6 +89,8 @@ it('keeps the AI re-narration guard longest, since it is the one that costs mone
 });
 
 it('remainingMany reports exactly what remaining() reports for each key', function (): void {
+    $this->freezeTime();
+
     $started = new Cooldown('batch-a', 900);
     $started->start();
     new Cooldown('batch-b', 60)->start();

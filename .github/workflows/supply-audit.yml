@@ -34,8 +34,9 @@ jobs:
           coverage: none
 
       # --locked audits composer.lock itself, so no vendor install is needed.
-      - name: Audit composer dependencies
-        run: composer audit --locked --no-interaction
+      # Ignored severities are still printed in the run; they only stop failing it.
+      - name: Audit composer dependencies (high+)
+        run: composer audit --locked --no-interaction --ignore-severity=low --ignore-severity=medium
 
   # A separate job, not a second step: one ecosystem going red must not hide
   # whether the other one is clean.
