@@ -6,6 +6,7 @@ import SameRouteLine, { type SameRoute } from '@/components/run/SameRouteLine';
 import DownloadNotice from '@/components/ui/DownloadNotice';
 import FoldCard from '@/components/ui/FoldCard';
 import { Icon } from '@/components/ui/Icon';
+import { cn } from '@/lib/cn';
 import { lazyIsland } from '@/lib/lazyIsland';
 import { formatKm } from '@/lib/pace';
 
@@ -69,20 +70,30 @@ export default function MapWeatherPanel({
                 )}
                 {sameRoute !== null && <SameRouteLine route={sameRoute} />}
                 {hasConditions && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                        {temp != null && (
-                            <div>
-                                <b className="text-lg font-bold leading-none tabular-nums text-foreground">
-                                    {Math.round(temp)}°
-                                    <span className="text-xs">C</span>
-                                </b>
-                                {humidity != null && (
-                                    <span className="mt-1 block whitespace-nowrap font-sans text-xs text-text-2">
-                                        {Math.round(humidity)}% humidity
-                                    </span>
-                                )}
-                            </div>
-                        )}
+                    <div className="flex flex-col gap-2 px-4 py-3">
+                        <div className="flex items-start justify-between gap-4">
+                            {temp != null && (
+                                <div className="flex-none">
+                                    <b className="text-lg font-bold leading-none tabular-nums text-foreground">
+                                        {Math.round(temp)}°
+                                        <span className="text-xs">C</span>
+                                    </b>
+                                    {humidity != null && (
+                                        <span className="mt-1 block whitespace-nowrap font-sans text-xs text-text-2">
+                                            {Math.round(humidity)}% humidity
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                            {location != null && (
+                                <Place
+                                    location={location}
+                                    className={
+                                        temp != null ? 'text-right' : undefined
+                                    }
+                                />
+                            )}
+                        </div>
                         {windSpeed != null && (
                             <div className="flex items-center gap-1 whitespace-nowrap font-sans text-xs text-text-2">
                                 <Icon
@@ -114,7 +125,7 @@ export default function MapWeatherPanel({
                                 fallback={
                                     (feels != null || dew != null) && (
                                         <div
-                                            className="h-[3.375rem] w-full sm:order-last"
+                                            className="h-[3.375rem] w-full"
                                             aria-hidden
                                         />
                                     )
@@ -123,36 +134,33 @@ export default function MapWeatherPanel({
                                 feels={feels}
                                 dew={dew}
                                 peak={detail.weather_temp_max_c ?? null}
-                                className="w-full sm:order-last"
+                                className="w-full"
                             />
-                        )}
-                        {location != null && (
-                            <div
-                                className="w-full max-w-full border-t border-border-strong pt-2 text-left sm:ml-auto sm:w-auto sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3 sm:text-right"
-                                title={location}
-                            >
-                                {(() => {
-                                    const [place, region] =
-                                        splitLocationLines(location);
-                                    return (
-                                        <>
-                                            <b className="block truncate font-sans text-xs font-bold text-foreground">
-                                                {place}
-                                            </b>
-                                            {region && (
-                                                <span className="block truncate font-sans text-xs text-text-2">
-                                                    {region}
-                                                </span>
-                                            )}
-                                        </>
-                                    );
-                                })()}
-                            </div>
                         )}
                     </div>
                 )}
             </div>
         </FoldCard>
+    );
+}
+
+function Place({
+    location,
+    className,
+}: Readonly<{ location: string; className?: string }>) {
+    const [place, region] = splitLocationLines(location);
+
+    return (
+        <div className={cn('min-w-0 flex-1', className)} title={location}>
+            <b className="line-clamp-3 font-sans text-xs font-bold break-words text-foreground">
+                {place}
+            </b>
+            {region && (
+                <span className="line-clamp-3 font-sans text-xs break-words text-text-2">
+                    {region}
+                </span>
+            )}
+        </div>
     );
 }
 

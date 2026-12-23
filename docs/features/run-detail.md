@@ -104,7 +104,7 @@ and effort that have not landed.
 [RunHero](../../resources/js/components/run/RunHero.tsx) fills the shared
 [EffortHero](../../resources/js/components/temari/EffortHero.tsx) block with the run's
 effort color: the name, the as-recorded date and time with the mood as a word, the ring,
-the distance to one decimal as the big figure, then time, pace and average heart rate.
+the distance to one decimal with its "km" beside it as the big figure, then time, pace and average heart rate.
 A figure the run did not record is left out. Load and climb sit with the vitals, as does
 the exact distance.
 
@@ -149,6 +149,9 @@ tap-to-activate overlay button — Leaflet's drag handler otherwise captures a
 touch-scroll swipe as a pan gesture, trapping the page mid-scroll on mobile;
 one tap dismisses the overlay and enables full drag/zoom, the same pattern
 Google Maps embeds use.
+
+The place sits across from the temperature, right-aligned, with the wind below them, so a long
+name has room to wrap to three lines before it is cut. With no temperature it takes the row alone.
 
 Under the conditions, [WeatherRail](../../resources/js/components/run/WeatherRail.tsx)
 puts the run's air on one °C scale fitted to that run: the average temperature,

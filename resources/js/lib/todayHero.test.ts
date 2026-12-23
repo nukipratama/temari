@@ -34,14 +34,15 @@ describe('todayHero', () => {
             week: 0.5,
             pose: 'neutral',
             figure: '8.0',
-            facts: ['easy day', 'km to run', '6:00/km'],
+            unit: 'km',
+            facts: ['easy day', 'to run', '6:00/km'],
         });
     });
 
     it('gives the work of a hard day without its range or approximate distance', () => {
         expect(heroFor(makeTempoDay()).facts).toEqual([
             'tempo day',
-            'km to run',
+            'to run',
             '20 min at 5:00/km',
         ]);
         expect(heroFor({ session_type: 'interval' }).tone).toBe('hard');
@@ -81,7 +82,8 @@ describe('todayHero', () => {
             day: 0.75,
             pose: 'blazing',
             figure: '4.5',
-            facts: ['easy day', 'of 6.0 km', '6:20/km'],
+            unit: 'km',
+            facts: ['easy day', 'of 6.0\u00a0km', '6:20/km'],
         });
     });
 
@@ -89,7 +91,7 @@ describe('todayHero', () => {
         const hero = heroFor({ actual_km: 6 });
 
         expect(hero.day).toBe(0.75);
-        expect(hero.facts).toEqual(['easy day', 'of 8.0 km']);
+        expect(hero.facts).toEqual(['easy day', 'of 8.0\u00a0km']);
     });
 
     it('rests in the dark color with the week beside it', () => {
@@ -106,7 +108,8 @@ describe('todayHero', () => {
     it('shows the distance of a rest day that got run anyway', () => {
         expect(heroFor(makeRestDay({ actual_km: 4.2 }))).toMatchObject({
             figure: '4.2',
-            facts: ['rest day', 'km run anyway'],
+            unit: 'km',
+            facts: ['rest day', 'run anyway'],
         });
     });
 
@@ -145,7 +148,8 @@ describe('todayHero', () => {
                 ),
             ).toMatchObject({
                 figure: '21.1',
-                facts: ['Jakarta Half', 'race day', 'km to race'],
+                unit: 'km',
+                facts: ['Jakarta Half', 'race day', 'to race'],
             });
         });
 
@@ -172,7 +176,8 @@ describe('todayHero', () => {
                 tone: 'race',
                 day: 1,
                 figure: '21.1',
-                facts: ['Jakarta Half', 'km run', 'goal 1:45:00'],
+                unit: 'km',
+                facts: ['Jakarta Half', 'run', 'goal 1:45:00'],
             });
         });
     });
@@ -184,14 +189,16 @@ describe('todayHero', () => {
             week: null,
             pose: 'neutral',
             figure: '16.0',
-            facts: ['km this week', '3 runs', 'no plan yet'],
+            unit: 'km',
+            facts: ['this week', '3 runs', 'no plan yet'],
         });
         expect(
             todayHero(null, null, { ...weekSnapshot, runs: 1 }).facts,
         ).toContain('1 run');
         expect(todayHero(null, null, null)).toMatchObject({
             figure: '0.0',
-            facts: ['km this week', '0 runs', 'no plan yet'],
+            unit: 'km',
+            facts: ['this week', '0 runs', 'no plan yet'],
         });
     });
 
@@ -199,12 +206,27 @@ describe('todayHero', () => {
         expect(todayHero(makeWeekPlan(), null, weekSnapshot)).toMatchObject({
             week: 0.5,
             figure: '16.0',
-            facts: ['km this week', 'nothing planned today'],
+            unit: 'km',
+            facts: ['this week', 'nothing planned today'],
         });
     });
 
     it('has no week to fill when the week plans no distance', () => {
         expect(heroFor({}, { planned_km_this_week: 0 }).week).toBeNull();
+    });
+
+    it('gives a word and a goal time no unit', () => {
+        const race_today = {
+            name: null,
+            distance_km: 21.1,
+            goal_time_sec: 6_300,
+        };
+
+        expect(heroFor(makeRestDay()).unit).toBeUndefined();
+        expect(heroFor(makeTempoDay({ skipped: true })).unit).toBeUndefined();
+        expect(
+            heroFor({ session_type: 'race' }, { race_today }).unit,
+        ).toBeUndefined();
     });
 });
 

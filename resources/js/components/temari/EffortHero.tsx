@@ -41,6 +41,8 @@ interface EffortHeroProps {
     gauge?: ReactNode;
     /** The one big number, or a word on a day without one. */
     figure?: string;
+    /** What a figure that is a measure counts, such as "km"; it never moves into the facts. */
+    unit?: string;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
     /** Temari's line; left out while she has nothing to say yet. */
@@ -61,6 +63,7 @@ export default function EffortHero({
     pose,
     gauge,
     figure,
+    unit,
     facts = [],
     voice,
     row,
@@ -87,10 +90,15 @@ export default function EffortHero({
                 />
             )}
             {figure !== undefined && (
-                <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                    <p className="type-hero">{figure}</p>
+                <div className="mt-5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                    <p className="type-hero flex-none whitespace-nowrap">
+                        {figure}
+                        {unit && (
+                            <span className="type-title ml-1"> {unit}</span>
+                        )}
+                    </p>
                     {facts.length > 0 && (
-                        <ul className="type-body min-w-0 flex-1 basis-24 text-right font-bold break-words">
+                        <ul className="type-body min-w-0 flex-1 basis-18 text-right font-bold break-words">
                             {facts.map((fact) => (
                                 <li key={fact}>{fact}</li>
                             ))}

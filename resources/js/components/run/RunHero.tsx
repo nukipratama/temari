@@ -83,8 +83,9 @@ export default function RunHero({
                 />
             }
             figure={formatKm(detail.distance, 1)}
+            unit="km"
             facts={[
-                `km in ${duration}`,
+                duration,
                 ...(paceSec === null ? [] : [`${formatPace(paceSec)}/km`]),
                 ...(hr === null ? [] : [`${hr} bpm`]),
             ]}

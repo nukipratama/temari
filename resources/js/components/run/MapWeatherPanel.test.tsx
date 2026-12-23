@@ -193,8 +193,8 @@ describe('MapWeatherPanel', () => {
         expect(screen.getByText(/11 km\/h/)).toHaveClass('whitespace-nowrap');
     });
 
-    it('lets the weather row wrap and titles the place with its full name', () => {
-        const { container } = renderOpen(
+    it('titles the place with its full name', () => {
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     location_name:
@@ -202,31 +202,54 @@ describe('MapWeatherPanel', () => {
                 })}
             />,
         );
-        expect(container.querySelector('[data-map-weather] > div')).toHaveClass(
-            'flex-wrap',
-        );
         expect(
             screen.getByTitle('Alun-alun Kidul, Yogyakarta, DIY, Indonesia'),
         ).toBeInTheDocument();
     });
 
-    it('gives the place its own top-ruled row on phones and a left-ruled cell beside the weather from sm up', () => {
+    it('sets the place across from the temperature, right-aligned at every width, with the wind below', () => {
+        renderOpen(
+            <MapWeatherPanel
+                detail={detail({
+                    location_name: 'Senayan, Jakarta',
+                    weather_wind_speed_kmh: 11,
+                })}
+            />,
+        );
+
+        const place = screen.getByTitle('Senayan, Jakarta');
+        expect(place).toHaveClass('text-right', 'min-w-0', 'flex-1');
+        expect(place.className).not.toMatch(/border|sm:/);
+
+        const topRow = place.parentElement;
+        expect(topRow).toContainElement(screen.getByText(/80% humidity/));
+        expect(topRow).not.toContainElement(screen.getByText(/11 km\/h/));
+    });
+
+    it('wraps a long place name before it cuts it', () => {
         renderOpen(
             <MapWeatherPanel
                 detail={detail({ location_name: 'Senayan, Jakarta' })}
             />,
         );
 
-        expect(screen.getByTitle('Senayan, Jakarta')).toHaveClass(
-            'w-full',
-            'border-t',
-            'text-left',
-            'sm:w-auto',
-            'sm:ml-auto',
-            'sm:border-t-0',
-            'sm:border-l',
-            'sm:text-right',
+        expect(screen.getByText('Senayan')).toHaveClass('line-clamp-3');
+        expect(screen.getByText('Senayan')).not.toHaveClass('truncate');
+    });
+
+    it('gives the place the row alone when there is no temperature', () => {
+        renderOpen(
+            <MapWeatherPanel
+                detail={detail({
+                    location_name: 'Senayan, Jakarta',
+                    weather_temp_c: null,
+                })}
+            />,
         );
+
+        const place = screen.getByTitle('Senayan, Jakarta');
+        expect(place).not.toHaveClass('text-right');
+        expect(place.parentElement?.children).toHaveLength(1);
     });
 
     it("draws the weather rail from the run's feels-like, dew point and peak", async () => {
@@ -244,7 +267,7 @@ describe('MapWeatherPanel', () => {
             await screen.findByRole('img', {
                 name: 'average 29°C, felt like 34°C, dew point 23°C, peak 33°C',
             }),
-        ).toHaveClass('w-full', 'sm:order-last');
+        ).toHaveClass('w-full');
     });
 
     it('keeps the old layout on a run read before the new readings existed', () => {

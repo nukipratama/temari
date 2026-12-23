@@ -67,10 +67,11 @@ describe('RunHero', () => {
     it('makes distance the one big number, with time, pace and heart rate beside it', () => {
         renderHero();
 
+        expect(screen.getByText('10.4')).toHaveTextContent('10.4 km');
         expect(screen.getByText('10.4')).toHaveClass('type-hero');
         expect(
             screen.getAllByRole('listitem').map((li) => li.textContent),
-        ).toEqual(['km in 48:32', '4:39/km', '152 bpm']);
+        ).toEqual(['48:32', '4:39/km', '152 bpm']);
     });
 
     it('leaves out what the run never recorded', () => {
@@ -78,7 +79,7 @@ describe('RunHero', () => {
 
         expect(
             screen.getAllByRole('listitem').map((li) => li.textContent),
-        ).toEqual(['km in 48:32']);
+        ).toEqual(['48:32']);
     });
 
     it.each([

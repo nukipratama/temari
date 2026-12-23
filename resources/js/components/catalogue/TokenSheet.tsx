@@ -19,8 +19,10 @@ import {
 const CARD_TONES = ['default', 'empty'] as const;
 const CARD_PADDINGS = ['panel', 'card', 'hero'] as const;
 
-const TYPE_SPECIMENS: ReadonlyArray<[string, string, string]> = [
-    ['type-hero', 'type-hero', '8.2'],
+const TYPE_SPECIMENS: ReadonlyArray<
+    [label: string, classes: string, sample: string, unit?: string]
+> = [
+    ['type-hero', 'type-hero', '8.2', 'km'],
     ['type-figure', 'type-figure', '33 sec'],
     ['type-title', 'type-title', '13.8 km this week'],
     ['type-voice', 'type-voice', 'rest up for tomorrow.'],
@@ -265,9 +267,14 @@ export default function TokenSheet() {
                 note="Three families: Plus Jakarta Sans for everything read, numbers included, Fraunces italic for page titles and Temari's voice, JetBrains Mono for code, the wordmark and the share-card prints."
             >
                 <div className="flex flex-col gap-4">
-                    {TYPE_SPECIMENS.map(([label, classes, sample]) => (
+                    {TYPE_SPECIMENS.map(([label, classes, sample, unit]) => (
                         <div key={label}>
-                            <div className={classes}>{sample}</div>
+                            <div className={classes}>
+                                {sample}
+                                {unit && (
+                                    <span className="type-title"> {unit}</span>
+                                )}
+                            </div>
                             <div className="mt-1 text-meta">
                                 {label} · {classes}
                             </div>
