@@ -71,6 +71,14 @@ describe('planHero', () => {
         );
     });
 
+    it('puts safety advice before any line about the session', () => {
+        const advice_note = 'rest is the advice after the pain you reported.';
+
+        expect(hero({ session_type: 'interval', advice_note }).voice).toBe(
+            advice_note,
+        );
+    });
+
     it('shows a skipped day as rest, with what was planned', () => {
         expect(hero({ session_type: 'tempo', skipped: true })).toMatchObject({
             tone: 'rest',

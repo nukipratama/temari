@@ -97,9 +97,10 @@ export function planHero(
         .filter((part) => part !== null)
         .join(' · ');
     const voice =
-        isToday && nextDate === null
+        day.advice_note ??
+        (isToday && nextDate === null
             ? 'nothing left to run this week.'
-            : dayVoice(day, today);
+            : dayVoice(day, today));
 
     if (verdict === 'skipped' && ranKm(day) === null) {
         const askedKm = day.prescribed_km ?? day.distance_km;

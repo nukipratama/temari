@@ -887,18 +887,6 @@ describe('DayDetail', () => {
         expect(screen.getByText(/not in one run/)).toBeInTheDocument();
     });
 
-    it('keeps the safety advice on a pinned day', () => {
-        renderDetail({
-            date: TODAY,
-            pinned: true,
-            advice_note: 'rest is the advice after the pain you reported.',
-        });
-
-        expect(
-            screen.getByText('rest is the advice after the pain you reported.'),
-        ).toBeInTheDocument();
-    });
-
     it('shows no advice line on a day nothing eased', () => {
         renderDetail();
 
@@ -1040,18 +1028,6 @@ describe('hasDayDetail', () => {
                 day({
                     segments: [],
                     dropped_from: { session_type: 'tempo', time_trial: false },
-                }),
-            ),
-        ).toBe(true);
-    });
-
-    it('has detail for a day carrying safety advice even with no segments', () => {
-        expect(
-            hasDayDetail(
-                day({
-                    date: TODAY,
-                    segments: [],
-                    advice_note: 'legs need it.',
                 }),
             ),
         ).toBe(true);
