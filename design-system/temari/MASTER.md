@@ -35,16 +35,18 @@ leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../
 |------|-------|-------|
 | CTA | `bg-horizon` + `text-sky` | Never white or `text-foreground` on lime |
 | Page | `bg-background` | |
-| Stat tile | `bg-secondary` | The only filled block inside a section |
-| Divider | `border-border`, dashed | The lane line |
+| Stat tile | `bg-secondary` | A filled block inside a section |
+| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest and empty days, lime on race day |
+| Card | `bg-card` | Soft: no border, no shadow |
+| Divider | `border-border`, dashed | The lane line on pages not yet rebuilt |
 | Focus | `.focus-ring` / `.focus-ring-on-sky` | |
 
 ### Effort colors
 
-Every run row and plan tile carries its **effort**, and color means effort everywhere it marks a run.
+Every hero, run row and plan bar carries its **effort**, and color means effort everywhere it marks a run.
 
-| Effort | Source | Stripe / tile |
-|--------|--------|---------------|
+| Effort | Source | Stripe / bar |
+|--------|--------|--------------|
 | easy | `SessionType::Easy` | `leaf` |
 | steady | `SessionType::Long`, `SessionType::Tempo` | `citrus` |
 | hard | `SessionType::Interval`, `SessionType::Race` | `ember` |
@@ -52,7 +54,9 @@ Every run row and plan tile carries its **effort**, and color means effort every
 | unknown | no plan match and no heart rate | `border`, solid |
 
 A run's effort is its matched planned session's type. An unplanned run is classified from its
-heart-rate zones (#1266). The fill carries the color; any label beside it uses the `-ink` member.
+heart-rate zones (#1266). The fill carries the color; any label beside it uses the `-ink` member. A
+block or bar with text **on** it uses the deeper block fill instead: cream on the plain green bar is
+3.7:1. Text on a block is cream or `sky`, never lime.
 
 ### Typography
 
@@ -74,6 +78,8 @@ Three faces, one job each. No fourth face.
   only, and only once two or more of them sit side by side (see Stat tiles).
 - A number never wraps. If a hero number and its target do not fit one line at 375px, drop the
   target to its own label line rather than shrinking the number.
+- **One title per page.** No eyebrow repeats the page's name above its headline; an eyebrow there
+  carries a fact ("History · 81 activities") or is left out.
 
 ### Spacing
 
@@ -106,20 +112,34 @@ component instead of hand-rolling a near copy.
 
 ## Component Specs
 
+### Colour hero
+
+`temari/EffortHero` opens a page: the ring gauge, one figure, up to three facts, Temari's line.
+
+| Day | Block | Figure |
+|-----|-------|--------|
+| Session | its effort color | km run, or km to run |
+| Rest | dark, sleepy face, dotted day ring | the word "rest" |
+| Race day | lime, the only lime block | goal time |
+| Missed session | today's own color, the missed one as a row inside with "move it" | today's |
+| No plan | dark, neutral face | this week's km, with a "set up a plan" button |
+| No runs | dark, sleepy face | none, with a "sync now" button |
+
+- `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
+  has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
+- One hero per page, at the top.
+
 ### Sections
 
-- A page is a column of **sections separated by lane dividers** (`border-t border-dashed border-border`),
-  not a stack of bordered cards. `ui/LaneStack` draws them on a slot around each lane, so a card that
-  sits in a lane keeps its own outline and padding.
-- A section opens with a sentence-case sans eyebrow (`.text-eyebrow-small`), then its hero number or
-  voice line, then detail. The eyebrow is plain, with no trailing line: the lane divider does the
-  separating.
-- **No card inside a card.** Nothing is nested inside a bordered surface.
+- Below the hero, a page is a column of **soft cards** (`ui/card`) on the page ground. A page not yet
+  rebuilt keeps `ui/LaneStack` and its dashed dividers; do not mix the two on one page.
+- A section opens with a sentence-case sans title, then its number or voice line, then detail.
+- **No card inside a card.**
 
 ### Stat tiles
 
 - Two or more side-by-side numbers go in tiles: `bg-secondary`, `rounded-sm`, no border, no shadow.
-- A tile holds one eyebrow and one number. Tiles are the only filled blocks inside a section.
+- A tile holds one eyebrow and one number.
 - The icon and label sit on top and the number reads first, big, below them: `ui/StatTile` sets it
   at `text-stat-tile-fit` (up to 24px on a phone, never wider than its tile) and
   `md:text-stat-tile` (30px from tablet up). A unit sits beside the number at label size and drops
@@ -137,8 +157,11 @@ component instead of hand-rolling a near copy.
 
 ### Plan week strip
 
-- Tiles take the effort color of the day's session.
-- Day status is a glyph, never a color: lucide `Check` = done, `X` = missed, a dot = today.
+- Seven bars (`plan/DayCell`), shared by Home and Plan: height is the day's km against the week's
+  longest day, color is effort. What was run is solid; what is planned, or was left over, is faint.
+- One km above the bar, what was run once the day has passed. A rest day is a flat line with no number.
+- Day status is a glyph beside the weekday, never a color: lucide `Check` = done, `X` = missed. Today
+  carries a lime ring.
 
 ### Calendar cells
 
@@ -166,6 +189,14 @@ component instead of hand-rolling a near copy.
 ### Lists
 
 Notification and settings lists are flat rows or lanes, never a card per item.
+### Bottom nav
+
+Four tabs on the page ground, every one named, with a lime pill behind the active icon.
+
+### Temari
+
+She is the gauge in the hero, or a small mark beside her own line. Never a watermark behind text.
+
 
 ### Floating UI
 
@@ -176,27 +207,29 @@ Popovers, sheets and modals keep `surface-elev` + `shadow-e2`…`e4`
 
 ## Style Guidelines
 
-**Keywords:** editorial, telemetry, race bib, lane lines, quiet surfaces, one loud number
+**Keywords:** one loud block, one loud number, soft cards, editorial voice
 
-- Whitespace and dashed lanes do the structuring; boxes are the exception.
-- Lime is scarce: the CTA, the active nav item, "earned" states, and the today marker only.
+- The hero carries the color; what follows stays quiet.
+- Lime is scarce: the CTA, the active nav item, "earned" states, the today marker, the day's progress
+  ring and race day's hero.
 - Two atmospherics are sanctioned: the Login hero's sky→horizon glow, and the soft
   lime halo behind Temari on Onboarding's "you're connected" step, an earned moment.
 - The share card art is exempt from these rules (see the card-art exemption in design-tokens.md).
 
 ### Page Pattern
 
-1. Page title (Fraunces italic) or the Today voice line
-2. Sections, each: eyebrow → hero number or voice line → tiles / rows
-3. Lane divider between sections
-4. Bottom nav
+1. The colour hero, or one page title (Fraunces italic) on a page without a day to show
+2. Soft cards, each: title → number or voice line → tiles / rows
+3. Bottom nav
 
 ---
 
 ## Anti-Patterns (Do NOT Use)
 
 - ❌ A card nested inside a card
-- ❌ A bordered card per section
+- ❌ An outline or shadow on a resting card
+- ❌ Temari behind text
+- ❌ A page name repeated above its headline
 - ❌ Color as the only verdict or status signal
 - ❌ Effort colors used for anything other than effort
 - ❌ Sans or serif numbers
@@ -221,10 +254,10 @@ Before delivering any UI code, verify:
 
 - [ ] Checked on light **and** dark
 - [ ] A new or changed reusable component has its `*.examples.tsx` up to date
-- [ ] Sections split by lane dividers; no nested cards
+- [ ] One hero or title at the top; soft cards below; no nested cards
 - [ ] Every number in mono with `tabular-nums`; no number wraps at 375px
 - [ ] Serif only on voice lines and page titles
-- [ ] Every run row / plan tile shows its effort; verdicts and statuses are words or glyphs
+- [ ] Every run row / plan bar shows its effort; verdicts and statuses are words or glyphs
 - [ ] At most one `horizon` CTA in view
 - [ ] `-ink` tokens for colored text; contrast guards pass (`composer gate`)
 - [ ] Focus rings visible; `prefers-reduced-motion` respected

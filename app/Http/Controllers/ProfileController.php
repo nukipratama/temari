@@ -19,8 +19,6 @@ use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\SeasonService;
 use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Services\Run\Plan\WeekSessionTypesBuilder;
-use App\Services\Run\Story\Temari;
-use App\Services\Run\Story\Vibe;
 use App\Services\AI\AnalysisType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -52,8 +50,6 @@ class ProfileController extends Controller
         SeasonSummaryBuilder $seasonSummaryBuilder,
         ResolveActiveRaceAction $activeRace,
         WeekSessionTypesBuilder $weekSessionTypes,
-        Vibe $vibe,
-        Temari $temari,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -98,7 +94,6 @@ class ProfileController extends Controller
                 'has_activity' => $loadLifetime()['has_activity'],
             ],
             'profileVoice' => fn (): array => $this->resolveProfileVoice($user),
-            'mood' => fn (): string => $temari->moodForVibe($vibe->current($user, $today))->value,
             'records' => fn (): array => $this->records($user),
             'fitness' => Inertia::defer(fn (): ?array => $this->fitness($vdotEstimator, $thresholdEstimator, $trainingPaceCalculator, $weekSessionTypes, $user, $today, $activeRace)),
             'timeInZone' => Inertia::defer(fn (): ?array => $timeInZoneSummary->forUser($user, $today) ?: null),

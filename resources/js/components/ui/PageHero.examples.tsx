@@ -21,7 +21,11 @@ export default {
         {
             name: 'voice register',
             render: () => (
-                <PageHero eyebrow="History" size="quote-lg" italic>
+                <PageHero
+                    eyebrow="History · 81 activities"
+                    size="quote-lg"
+                    italic
+                >
                     every run
                     <br />
                     <em className="text-horizon-ink">has a story.</em>

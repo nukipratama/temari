@@ -95,9 +95,9 @@ prototype's own structure, only the two most recent run-bearing weeks render up
 front. "Load older weeks" is a **real page**, not a reveal: it is an Inertia
 visit carrying `?weeks=` two higher, and the server ships exactly that many week
 sections. Each [WeekSection](../../resources/js/components/history/WeekSection.tsx)
-renders a plain mono meta line (runs / km / TRIMP), then the week's
-[RecapCard](../../resources/js/components/history/RecapCard.tsx) (mood-ringed
-Temari, narration, a tappable `WeeklyStatLine` — drift/decoupling and the
+renders a plain meta line (runs / km / TRIMP), then the week's
+[RecapCard](../../resources/js/components/history/RecapCard.tsx) (narration,
+a tappable `WeeklyStatLine` — drift/decoupling and the
 load balance word), then the runs via
 [RunListRow](../../resources/js/components/run/RunListRow.tsx) (the title, km and
 card sparkle own the first line; the date and time sit at the right of the
@@ -210,8 +210,7 @@ and the multi-run sheet's header, not for the bar's colour anymore.
 Week rows total the **whole** Mon–Sun week, padding days included, because the
 row sits beside that week's own ISO-week recap and would otherwise contradict
 the sentence next to it. The month also carries a `monthlyRecap`, rendered
-through the same `RecapCard` used by the Feed — Temari wears the month's
-**dominant run mood** (`dominantMoodOf`) — and a `lifetime` eyebrow (a
+through the same `RecapCard` used by the Feed, and a `lifetime` eyebrow (a
 separate, all-time stat, not the viewed month's). `RecapCard`'s `fallback`
 prop is omitted here: there is no rule-based fallback for monthly recaps.
 

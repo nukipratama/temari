@@ -45,10 +45,7 @@ export const EFFORT_ICON_CLASS: Record<Effort, string> = {
 /**
  * A plan day's effort, read off its `session_type` (design-system/temari/MASTER.md
  * § Effort colors: easy → leaf, long/tempo → citrus, interval/race → ember,
- * rest stays achromatic). The one place session type maps to an effort — the
- * week strip and plan-widget day cells feed this into
- * {@link EFFORT_STRIPE_CLASS}/{@link EFFORT_EDGE_CLASS} rather than keeping a
- * second color table of their own.
+ * rest stays achromatic). The one place session type maps to an effort.
  */
 export function sessionTypeEffort(sessionType: string): Effort {
     switch (sessionType) {
@@ -66,3 +63,25 @@ export function sessionTypeEffort(sessionType: string): Effort {
             return 'unknown';
     }
 }
+
+/** What a hero can be painted in: an effort, or race day, the one day in lime. */
+export type HeroTone = Effort | 'race';
+
+/** A tone as a solid block that carries text, with a label color that clears AA on it. */
+export const EFFORT_BLOCK_CLASS: Record<HeroTone, string> = {
+    easy: 'bg-leaf-deep text-cream',
+    steady: 'bg-citrus text-sky',
+    hard: 'bg-ember-deep text-cream',
+    rest: 'bg-sky-2 text-cream',
+    unknown: 'bg-sky-2 text-cream',
+    race: 'bg-horizon text-sky',
+};
+
+/** An effort as a bar with no text on it. */
+export const EFFORT_BAR_CLASS: Record<Effort, string> = {
+    easy: 'bg-leaf',
+    steady: 'bg-citrus',
+    hard: 'bg-ember',
+    rest: 'bg-text-3',
+    unknown: 'bg-text-3',
+};

@@ -4,7 +4,11 @@ import { useRef } from 'react';
 
 import type { PlanDay } from '@/lib/plan';
 
-import { DAY_CELL_CLASS, DayCellBody } from '@/components/plan/DayCell';
+import {
+    DAY_CELL_CLASS,
+    DayCellBody,
+    weekBarScaleKm,
+} from '@/components/plan/DayCell';
 import { cn } from '@/lib/cn';
 import { formatKm } from '@/lib/pace';
 import { workLabel, weekdayLabel } from '@/lib/plan';
@@ -62,8 +66,8 @@ function tileKm(day: PlanDay): string | null {
 }
 
 /**
- * The week as seven labelled tiles, Monday to Sunday: the weekday, the km
- * (what was run, else what is asked) and one word for how the day stands.
+ * The week as seven bars, Monday to Sunday: the km (what was run, else what is
+ * asked), the weekday, and one word for how the day stands in the tab's name.
  * A tab list: arrow keys, Home and End move the selection, which the caller
  * owns and shows in the panel the tiles control.
  */
@@ -83,6 +87,7 @@ export default function WeekStrip({
     panelId: string;
 }>) {
     const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+    const scaleKm = weekBarScaleKm(days);
 
     const onKeyDown = (event: KeyboardEvent, index: number) => {
         const target = (
@@ -151,7 +156,11 @@ export default function WeekStrip({
                                 'ring-[1.5px] ring-inset ring-icon-accent',
                         )}
                     >
-                        <DayCellBody day={day} hasElapsed={day.date <= today} />
+                        <DayCellBody
+                            day={day}
+                            hasElapsed={day.date <= today}
+                            scaleKm={scaleKm}
+                        />
                     </button>
                 );
             })}

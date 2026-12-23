@@ -214,6 +214,8 @@ interface TemariMascotProps {
     drawIn?: boolean;
     /** Just the face, cropped to fill the box, for a slot another ring already frames. */
     faceOnly?: boolean;
+    /** The face's colour. Pass `currentColor` on a fixed-colour block. */
+    color?: string;
     className?: string;
 }
 
@@ -226,6 +228,7 @@ export default function TemariMascot({
     size = 48,
     drawIn = false,
     faceOnly = false,
+    color = 'var(--color-foreground)',
     className,
 }: Readonly<TemariMascotProps>) {
     const spec = POSES[pose];
@@ -296,7 +299,7 @@ export default function TemariMascot({
                 </g>
             )}
             <g
-                color="var(--color-foreground)"
+                color={color}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={eyesOnly ? 4.5 : 3.2}

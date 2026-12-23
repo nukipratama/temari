@@ -6,7 +6,6 @@ import RunListRow, { type RunNote } from '@/components/run/RunListRow';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { useCountUp } from '@/hooks/useCountUp';
 import { formStatusLabel } from '@/lib/formStatus';
-import { dominantMood } from '@/lib/mood';
 import { type WeekBucket } from '@/pages/Activities/weekBuckets';
 
 import RecapCard from './RecapCard';
@@ -43,10 +42,6 @@ const WeekSection = memo(function WeekSection({
     const countedTotalKm = useCountUp(totalKm);
     const countedTrimp = useCountUp(weekTrimp ?? 0);
 
-    const weekMood = dominantMood(
-        bucket.runs.map((activity) => moods[activity.id] ?? null),
-    );
-
     return (
         <div>
             <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 px-0.5">
@@ -70,7 +65,6 @@ const WeekSection = memo(function WeekSection({
 
             {snapshot && (
                 <RecapCard
-                    mood={weekMood}
                     analysis={snapshot.recap_analysis}
                     fallback={ruleBasedFallback(snapshot)}
                     awaitingSchedule={snapshot.is_current_week}

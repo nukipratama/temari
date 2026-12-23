@@ -1,34 +1,25 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { Card, type CardPadding, type CardTone } from './card';
+import { Card, type CardPadding } from './card';
 
 describe('Card', () => {
-    it('renders the default tone on the panel corner with a hairline edge and resting elevation', () => {
+    it('renders the default tone on the panel corner with no edge or shadow', () => {
         render(<Card>Body</Card>);
         const card = screen.getByText('Body');
         expect(card).toHaveAttribute('data-slot', 'card');
         expect(card).toHaveAttribute('data-tone', 'default');
-        expect(card).toHaveClass(
-            'rounded-panel',
-            'border',
-            'border-border',
-            'bg-card',
-            'shadow-e1',
-            'pad-card',
-        );
+        expect(card).toHaveClass('rounded-panel', 'bg-card', 'pad-card');
+        expect(card.className).not.toMatch(/\b(border|shadow)/);
     });
 
-    it.each([
-        ['default', 'border-border'],
-        ['empty', 'border-border-strong'],
-    ] satisfies [CardTone, string][])(
-        'renders tone %s with its edge class',
-        (tone, expected) => {
-            render(<Card tone={tone}>x</Card>);
-            expect(screen.getByText('x')).toHaveClass(expected);
-        },
-    );
+    it('dashes the edge of an empty card', () => {
+        render(<Card tone="empty">x</Card>);
+        expect(screen.getByText('x')).toHaveClass(
+            'border-dashed',
+            'border-border-strong',
+        );
+    });
 
     it.each([
         ['panel', 'pad-panel'],

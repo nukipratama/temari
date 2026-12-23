@@ -105,7 +105,9 @@ describe('WeekStrip', () => {
             'Sat, 6.0 km, skipped',
             'Sun, 14.0 km, long',
         ]);
-        expect(tabs[3]).toHaveTextContent('rest');
+        expect(
+            defined(tabs[3]).querySelector('[data-bar="rest"]'),
+        ).toBeInTheDocument();
     });
 
     it('marks today, a missed day, a done day, rest and a planned day apart', () => {
@@ -221,14 +223,14 @@ describe('WeekStrip', () => {
         expect(onSelect).not.toHaveBeenCalled();
     });
 
-    it('shows a still-ahead session type as its icon in the effort color, not a word, with the full word kept in the label', () => {
+    it('shows a still-ahead session type as its bar color, not a word, with the full word kept in the label', () => {
         const { tabs } = renderStrip({
             days: [day({ session_type: 'interval', status: 'planned' })],
         });
 
         expect(
-            defined(tabs[0]).querySelector('[data-icon="Flame"]'),
-        ).toHaveClass('text-ember-ink');
+            defined(tabs[0]).querySelector('[data-bar="day"] .bg-ember'),
+        ).toBeInTheDocument();
         expect(tabs[0]).not.toHaveTextContent('interval');
         expect(tabs[0]).toHaveAttribute(
             'aria-label',
@@ -336,17 +338,25 @@ describe('WeekStrip', () => {
         expect(defined(tabs[0]).className).not.toContain('bg-card');
     });
 
-    it("colors every tile's edge by its session-type effort, not by status", () => {
+    it("colors every bar by its session-type effort, not by status, against the week's longest day", () => {
         const { tabs } = renderStrip({
             days: [
-                day({ session_type: 'tempo', status: 'done' }),
-                day({ id: 2, date: '2026-06-16', session_type: 'rest' }),
+                day({
+                    session_type: 'tempo',
+                    status: 'done',
+                    distance_km: 5,
+                    actual_km: 5,
+                }),
+                day({ id: 2, date: '2026-06-16', distance_km: 10 }),
             ],
         });
 
-        expect(defined(tabs[0]).querySelector('.border-citrus')).not.toBeNull();
-        expect(
-            defined(tabs[1]).querySelector('.border-dashed.border-border'),
-        ).not.toBeNull();
+        const [tempo, easy] = tabs.map((tab) =>
+            defined(tab.querySelector('[data-bar="day"]')),
+        );
+        expect(defined(tempo).querySelector('.bg-citrus')).not.toBeNull();
+        expect(tempo).toHaveStyle({ height: '50%' });
+        expect(defined(easy).querySelector('.bg-leaf')).not.toBeNull();
+        expect(easy).toHaveStyle({ height: '100%' });
     });
 });

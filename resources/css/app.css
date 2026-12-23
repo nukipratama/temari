@@ -214,9 +214,9 @@
        Semantic slots (shadcn `base-luma` vocabulary) mapped onto Pewter:
        primary/ring follow the app's own identity (horizon is the CTA colour,
        leaf is the focus-ring colour per .focus-ring below). */
-    --color-background: #f1f5f8; /* cream */
+    --color-background: #e9eff4; /* between cream and cream-deep, so a card reads on it */
     --color-foreground: #16181b; /* ink */
-    --color-card: #f1f5f8; /* surface-card */
+    --color-card: #f8fbfe; /* surface-elev */
     --color-card-foreground: #16181b;
     --color-popover: #f8fbfe; /* surface-elev */
     --color-popover-foreground: #16181b;
@@ -302,12 +302,10 @@
     --radius-panel: 26px;
     --shadow-panel: 0 4px 6px -1px rgba(23, 31, 40, 0.11), 0 2px 4px -2px rgba(23, 31, 40, 0.08);
 
-    /* Fixed on both grounds: the modal backdrop, the mark on a saturated fill
-       (switch thumb, skip link label) and the active bottom-nav tab's glow. */
+    /* Fixed on both grounds: the modal backdrop and the mark on a saturated fill
+       (switch thumb, skip link label). */
     --scrim: rgba(0, 0, 0, 0.5);
     --color-on-fill: #ffffff;
-    --shadow-glow:
-        0 2px 10px -2px rgba(173, 224, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 
     /* ─── Elevation ────────────────────────────────────────────────────
        Warm-tinted, never neutral: a grey shadow on a cream ground reads
@@ -327,7 +325,7 @@
        pages still use. 760px is the prototype's own container-query value and
        holds from 900px; `-wide` is ours. It is 54rem, not px, so the column
        keeps its proportion to the text at each type step (about 1037px at
-       19.2px, 1166px at 21.6px). The nav pill and the banners have to track the
+       19.2px, 1166px at 21.6px). The tab bar and the banners have to track the
        column or they visibly drift out of alignment with it. */
     --container-column: 760px;
     --container-column-wide: 54rem;
@@ -929,6 +927,27 @@ body:has(#app > *) #boot-shell {
        uppercase data captions, sans (default) = prose + section
        labels, Fraunces italic = display + headlines. Mirror in
        docs/design-tokens.md. */
+
+    /* The six text styles. Numbers are sans with tabular figures; the serif
+       is Temari's voice only. */
+    .type-hero {
+        @apply font-sans text-[clamp(4.5rem,24vw,6rem)] leading-[0.86] font-extrabold tracking-[-0.055em] tabular-nums;
+    }
+    .type-figure {
+        @apply font-sans text-[2rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums;
+    }
+    .type-title {
+        @apply font-sans text-[1.375rem] leading-[1.15] font-extrabold tracking-[-0.025em] tabular-nums;
+    }
+    .type-voice {
+        @apply font-serif text-[1.4375rem] leading-[1.24] font-semibold tracking-[-0.01em] italic;
+    }
+    .type-body {
+        @apply font-sans text-[0.9375rem] leading-[1.45] font-medium tabular-nums;
+    }
+    .type-label {
+        @apply font-sans text-[0.8125rem] leading-[1.35] font-semibold tabular-nums;
+    }
 
     /* Uppercase data caption — micro tier (11px). */
     .text-label-micro {

@@ -42,42 +42,21 @@ describe('Profile', () => {
     it('shows the AI pause banner while generation is paused', () => {
         setMockPage({ auth: { user: makeUser() }, aiPaused: true });
 
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
     });
 
     it('titles the page with exactly one h1', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('renders the eyebrow and the editorial greeting with the first name', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+    it('titles the page with the greeting alone, with the first name', () => {
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.getByText('Profile')).toBeInTheDocument();
+        expect(screen.queryByText('Profile')).not.toBeInTheDocument();
         expect(screen.getByText('Ada,')).toBeInTheDocument();
         expect(screen.getByText('your story.')).toBeInTheDocument();
     });
@@ -86,12 +65,7 @@ describe('Profile', () => {
         setMockDeferred(['season', 'seasonWeeks', 'fitness', 'timeInZone']);
 
         const { container } = render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
+            <Profile identity={identity} stats={stats} records={records} />,
         );
 
         expect(screen.getByText('Ada,')).toBeInTheDocument();
@@ -111,7 +85,6 @@ describe('Profile', () => {
 
         render(
             <Profile
-                mood="easy"
                 identity={{ ...identity, name: '' }}
                 stats={stats}
                 records={records}
@@ -122,14 +95,7 @@ describe('Profile', () => {
     });
 
     it('renders the lifetime stat tiles in the hero', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText('Total km')).toBeInTheDocument();
         expect(screen.getByText('544.1')).toBeInTheDocument();
@@ -141,7 +107,6 @@ describe('Profile', () => {
     it('shows an empty state instead of zeros for a brand-new athlete with no activity', () => {
         render(
             <Profile
-                mood="easy"
                 identity={{ ...identity, first_run_at: null }}
                 stats={{
                     total_runs: 0,
@@ -169,7 +134,6 @@ describe('Profile', () => {
     it('renders the time-in-zone bar when the window has zone time', () => {
         render(
             <Profile
-                mood="easy"
                 identity={identity}
                 stats={stats}
                 records={records}
@@ -184,40 +148,19 @@ describe('Profile', () => {
     });
 
     it('omits the time-in-zone bar when no run recorded heart rate', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
     });
 
     it('prompts for a race when none is active', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText('got a race coming up?')).toBeInTheDocument();
     });
 
     it('sits the race card in its own lane slot, so the lane divider never restyles its border or padding', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         const card = screen.getByText('got a race coming up?').closest('a')!;
 
@@ -239,27 +182,13 @@ describe('Profile', () => {
             },
         });
 
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText('Jakarta Half Marathon')).toBeInTheDocument();
     });
 
     it('points at Plan when there is no season', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText(/no season yet/)).toBeInTheDocument();
     });
@@ -267,7 +196,6 @@ describe('Profile', () => {
     it('renders the season card when a season exists', () => {
         render(
             <Profile
-                mood="easy"
                 identity={identity}
                 stats={stats}
                 records={records}
@@ -306,14 +234,7 @@ describe('Profile', () => {
     });
 
     it('shows the records card, its bests opening each record', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByRole('link', { name: 'see all' })).toHaveAttribute(
             'href',
@@ -325,14 +246,7 @@ describe('Profile', () => {
     });
 
     it('renders no VDOT, threshold or pace-target rail when fitness is absent', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.queryByText('VDOT')).not.toBeInTheDocument();
         expect(screen.queryByText('Threshold')).not.toBeInTheDocument();
@@ -342,7 +256,6 @@ describe('Profile', () => {
     it('renders VDOT, threshold and the pace ladder when fitness is provided', async () => {
         render(
             <Profile
-                mood="easy"
                 identity={identity}
                 stats={stats}
                 records={records}
@@ -393,14 +306,7 @@ describe('Profile', () => {
             },
         });
 
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.queryByText(/reconnect/i)).not.toBeInTheDocument();
     });
@@ -413,14 +319,7 @@ describe('Profile', () => {
             stravaSync: { state: 'revoked', last_synced_at: null },
         });
 
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(screen.getByText('reconnect').closest('a')).toHaveAttribute(
             'href',
@@ -431,7 +330,6 @@ describe('Profile', () => {
     it('renders the profile voice quote when profileVoice is provided', () => {
         render(
             <Profile
-                mood="easy"
                 identity={identity}
                 stats={stats}
                 records={records}
@@ -454,14 +352,7 @@ describe('Profile', () => {
     });
 
     it('renders no in-page Settings row — the topbar gear replaces it', () => {
-        render(
-            <Profile
-                mood="easy"
-                identity={identity}
-                stats={stats}
-                records={records}
-            />,
-        );
+        render(<Profile identity={identity} stats={stats} records={records} />);
 
         expect(
             screen.queryByRole('link', { name: 'Settings' }),

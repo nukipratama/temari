@@ -52,31 +52,6 @@ export const MOOD_ORDER: ReadonlyArray<Mood> = [
     'chill',
 ];
 
-/**
- * The most frequent mood among a set of runs, ties broken by MOOD_ORDER
- * (best-day → rest-day) so the pick is deterministic. Null moods (a run with
- * no post-run story line yet) don't count. Null when nothing scores.
- */
-export function dominantMood(moods: ReadonlyArray<Mood | null>): Mood | null {
-    const counts = new Map<Mood, number>();
-    for (const mood of moods) {
-        if (mood === null) continue;
-        counts.set(mood, (counts.get(mood) ?? 0) + 1);
-    }
-
-    let dominant: Mood | null = null;
-    let topCount = 0;
-    for (const mood of MOOD_ORDER) {
-        const count = counts.get(mood) ?? 0;
-        if (count > topCount) {
-            topCount = count;
-            dominant = mood;
-        }
-    }
-
-    return dominant;
-}
-
 export function moodSigilColor(mood: Mood): string {
     switch (mood) {
         case 'blazing':

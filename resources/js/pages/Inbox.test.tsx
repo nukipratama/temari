@@ -132,12 +132,12 @@ describe('Inbox', () => {
         ).toBeInTheDocument();
     });
 
-    it('flattens the eyebrow when nothing is unread', () => {
+    it('shows no eyebrow when nothing is unread', () => {
         setMockPage({ unreadNotifications: 0 }, '/inbox');
 
         renderInbox([item({ read_at: '2026-08-13T08:00:00+07:00' })]);
 
-        expect(screen.getByText('Inbox')).toBeInTheDocument();
+        expect(screen.queryByText(/^Inbox/)).not.toBeInTheDocument();
     });
 
     it('offers mark all read only when something is unread', () => {

@@ -20,7 +20,7 @@ export default function RaceCard({
         return (
             <Card
                 render={<Link href="/race" />}
-                className="pressable focus-ring flex items-center justify-between gap-2.5 transition hover:border-horizon/60"
+                className="pressable focus-ring flex items-center justify-between gap-2.5 transition hover:bg-muted"
             >
                 <span className="flex items-center gap-2 text-sm font-bold text-foreground">
                     <Icon icon={Flag} width={15} height={15} aria-hidden />
@@ -38,7 +38,7 @@ export default function RaceCard({
     return (
         <Card
             render={<Link href="/race" />}
-            className="pressable focus-ring flex items-center gap-3 transition hover:border-horizon/60"
+            className="pressable focus-ring flex items-center gap-3 transition hover:bg-muted"
         >
             <Icon
                 icon={Flag}

@@ -1,6 +1,5 @@
 import type { RaceAmbition, RaceSupport } from '@/types/inertia';
 
-import MascotWatermark from '@/components/temari/MascotWatermark';
 import Chip, { type ChipTone } from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { cn } from '@/lib/cn';
@@ -14,7 +13,6 @@ import {
     ambitionNote,
     type GoalGapVerdict,
     goalGap,
-    goalGapPose,
     supportedBasisLine,
     supportedEyebrow,
 } from '@/lib/raceGoal';
@@ -68,11 +66,7 @@ export default function RaceDuel({
     const basisLine = supportedBasisLine(ambition);
 
     return (
-        <section className={cn('relative isolate overflow-hidden', className)}>
-            <MascotWatermark
-                pose={banded ? goalGapPose(goalSec, supportedSec) : 'neutral'}
-                className="-right-14 -bottom-15"
-            />
+        <section className={className}>
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
                 <div className="min-w-0">
                     <Eyebrow kind="caption" token="micro" tone="ink-2">

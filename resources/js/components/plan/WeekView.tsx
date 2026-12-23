@@ -113,7 +113,7 @@ function WeekFigure({
 
 /**
  * One week laid out open: its header, how it has gone so far, the week's
- * adaptation note in full, a strip of seven day tiles and, below it, the
+ * adaptation note in full, the week as seven bars and, below it, the
  * selected day's panel. Opens on the day `/plan?day=` asked for or the day
  * selected earlier in this tab session when either falls in this week, else
  * today, else the first session still to run, else the first day.

@@ -25,7 +25,6 @@ function renderHero(
 ) {
     return render(
         <ProfileHero
-            mood="easy"
             firstRunAt="2026-06-12"
             timeInZone={null}
             stats={STATS}
@@ -35,28 +34,6 @@ function renderHero(
 }
 
 describe('ProfileHero', () => {
-    it('draws Temari as the panel watermark, posed to the daily mood', () => {
-        const { container } = renderHero({ mood: 'gassed' });
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('gassed');
-        expect(mascot?.getAttribute('width')).toBe('200');
-    });
-
-    it('bleeds the watermark off the top-right corner at every width', () => {
-        const { container } = renderHero();
-        const classes =
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('class')
-                ?.split(/\s+/) ?? [];
-
-        expect(classes).toEqual(
-            expect.arrayContaining(['-top-20', '-right-14']),
-        );
-        expect(classes.filter((c) => c.startsWith('min-['))).toEqual([]);
-    });
-
     it('renders the eyebrow with the merged est. date and every stat tile', () => {
         renderHero();
 
@@ -93,28 +70,6 @@ describe('ProfileHero', () => {
 
         expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
         expect(container.querySelector('.skeleton')).not.toBeNull();
-    });
-
-    it('thinks in the corner while the voice is being written', () => {
-        const { container } = renderHero({
-            mood: 'easy',
-            voice: {
-                id: 3,
-                status: 'queued',
-                content: null,
-                title: null,
-                type: 'profile_voice',
-                subject_type: 'profile_voice_user',
-                subject_id: 1,
-                discriminator: '2026-W24',
-            },
-        });
-
-        expect(
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('data-mascot'),
-        ).toBe('thinking');
     });
 
     it('renders the narration quote when a done analysis is passed', () => {

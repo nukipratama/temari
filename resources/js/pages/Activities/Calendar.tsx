@@ -36,7 +36,7 @@ const EffortLegend = tapIsland(
     () => import('@/components/history/EffortLegend'),
 );
 
-export { dominantMoodOf, type CalendarCell } from './useCalendar';
+export { type CalendarCell } from './useCalendar';
 
 /** The monthly recap payload plus the chain-head flag the controller adds. */
 export type MonthlyRecap = AnalysisPayload & {
@@ -84,7 +84,7 @@ export default function Calendar({
     weeklySnapshots = [],
     monthlyRecap,
 }: Readonly<CalendarProps>) {
-    const { weeks, dominantMood, isCurrentMonth } = useCalendar({
+    const { weeks, isCurrentMonth } = useCalendar({
         cells,
         month,
         todayMonth,
@@ -139,7 +139,6 @@ export default function Calendar({
                         {() =>
                             monthlyRecap && (
                                 <RecapCard
-                                    mood={dominantMood}
                                     analysis={monthlyRecap}
                                     awaitingSchedule={isCurrentMonth}
                                     awaitingScheduleLabel="this month's recap isn't ready yet."

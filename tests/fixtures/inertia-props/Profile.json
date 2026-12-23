@@ -33,7 +33,6 @@
     "identity.member_since",
     "identity.name",
     "identity.strava_connected",
-    "mood",
     "profileVoice",
     "profileVoice.attempts",
     "profileVoice.content",

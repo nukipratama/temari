@@ -31,48 +31,9 @@ beforeEach(() => {
 });
 
 describe('RecapCard', () => {
-    it('carries its own watermark, posed to its mood', () => {
-        const { container } = render(
-            <RecapCard mood="gassed" analysis={analysis()} />,
-        );
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('gassed');
-        expect(mascot?.getAttribute('width')).toBe('200');
-        expect(mascot?.getAttribute('class')).toContain('-bottom-15');
-    });
-
-    it('thinks while its recap is being written', () => {
-        const { container } = render(
-            <RecapCard
-                mood="easy"
-                analysis={analysis({ status: 'processing', content: null })}
-            />,
-        );
-
-        expect(
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('data-mascot'),
-        ).toBe('thinking');
-    });
-
-    it('falls back to the neutral pose when the period has no mood', () => {
-        const { container } = render(
-            <RecapCard mood={null} analysis={analysis()} />,
-        );
-
-        expect(
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('data-mascot'),
-        ).toBe('neutral');
-    });
-
     it('renders the done narration and any chips passed in', () => {
         render(
             <RecapCard
-                mood="blazing"
                 analysis={analysis()}
                 fallback="fallback copy"
                 chips={<span>fatigue moderate</span>}
@@ -87,7 +48,6 @@ describe('RecapCard', () => {
     it('shows the fallback copy while the narration is not done', () => {
         render(
             <RecapCard
-                mood="easy"
                 analysis={analysis({ status: 'pending', content: null })}
                 fallback="You ran 3x this week."
             />,
@@ -99,7 +59,6 @@ describe('RecapCard', () => {
     it('puts the chips on one wrapping row above the narration', () => {
         render(
             <RecapCard
-                mood="blazing"
                 analysis={analysis()}
                 chips={<span>fatigue moderate</span>}
             />,
@@ -115,12 +74,7 @@ describe('RecapCard', () => {
     });
 
     it('renders no secondary row when there is nothing honest to put in it', () => {
-        render(
-            <RecapCard
-                mood="blazing"
-                analysis={analysis({ type: 'monthly_recap' })}
-            />,
-        );
+        render(<RecapCard analysis={analysis({ type: 'monthly_recap' })} />);
 
         expect(screen.queryByTestId('recap-secondary')).not.toBeInTheDocument();
     });
@@ -138,7 +92,6 @@ describe('RecapCard', () => {
         ].join('\n\n');
         const { container } = render(
             <RecapCard
-                mood="easy"
                 analysis={analysis({
                     title: 'the long run held a lighter week together.',
                     content: body,
@@ -173,7 +126,6 @@ describe('RecapCard', () => {
         stubNarrationLayout(200);
         render(
             <RecapCard
-                mood="easy"
                 analysis={analysis({
                     title: 'the long run held a lighter week together.',
                     content: 'First beat of the week.\n\nSecond beat.',

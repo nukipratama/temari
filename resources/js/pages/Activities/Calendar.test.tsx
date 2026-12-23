@@ -8,11 +8,7 @@ import { labelText } from '@/test/labelText';
 import { preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
-import Calendar, {
-    dominantMoodOf,
-    type CalendarCell,
-    type MonthlyRecap,
-} from './Calendar';
+import Calendar, { type CalendarCell, type MonthlyRecap } from './Calendar';
 
 preloadIslands(
     () => import('@/components/history/DayRunsSheet'),
@@ -503,25 +499,5 @@ describe('calendar', () => {
             render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
             expect(screen.queryByText(/May was full/)).not.toBeInTheDocument();
         });
-    });
-});
-
-describe('dominantMoodOf', () => {
-    it("picks the most frequent run mood among the month's own days", () => {
-        const cells = cellsFor([
-            { date: '2026-05-01', day: 1, mood: 'blazing' },
-            { date: '2026-05-02', day: 2, mood: 'chill' },
-            { date: '2026-05-03', day: 3, mood: 'chill' },
-            { date: '2026-05-04', day: 4, mood: null },
-        ]);
-        expect(dominantMoodOf(cells)).toBe('chill');
-    });
-
-    it('returns null when the month has no runs', () => {
-        const cells = cellsFor([
-            { date: '2026-05-01', day: 1 },
-            { date: '2026-05-02', day: 2 },
-        ]);
-        expect(dominantMoodOf(cells)).toBeNull();
     });
 });

@@ -16,17 +16,15 @@ beforeEach(() => {
 });
 
 describe('EmptyPanel', () => {
-    it('renders the title inside a solid card, as the prototype draws it', () => {
+    it('renders the title inside a dashed card', () => {
         const { container } = render(
             <EmptyPanel title="No data yet" className="" />,
         );
         expect(screen.getByText('No data yet')).toBeInTheDocument();
-        expect(container.firstElementChild).toHaveClass('border-border-strong');
-        expect(container.firstElementChild).toHaveClass('shadow-e1');
-        // The prototype draws no dashed border anywhere; its empty cards are
-        // ordinary cards on the heavier border.
-        expect(container.firstElementChild).not.toHaveClass('border-dashed');
-        expect(container.firstElementChild).not.toHaveClass('border-2');
+        expect(container.firstElementChild).toHaveClass(
+            'border-dashed',
+            'border-border-strong',
+        );
     });
 
     it('lets a caller override the panel padding via className', () => {

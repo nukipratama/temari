@@ -17,8 +17,6 @@ import {
 import { AskedRanResult, ChangeRow } from '@/components/plan/DeltaPair';
 import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import { renderNarration } from '@/components/temari/Citation';
-import MascotWatermark from '@/components/temari/MascotWatermark';
-import { type MascotPose, writingPose } from '@/components/temari/TemariMascot';
 import DownloadNotice from '@/components/ui/DownloadNotice';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
@@ -337,9 +335,8 @@ function SkippedToday({ day }: Readonly<{ day: WeekPlanDay }>) {
 }
 
 /**
- * The prototype's today message card, carrying the whole of today: Temari as
- * a watermark posed to today's vibe, the "today" eyebrow, the session the plan
- * asks for with its pace and any readiness step-down, then Temari's read on it.
+ * The whole of today: the session the plan asks for with its pace and any
+ * readiness step-down, then Temari's read on it.
  */
 export default function TodaySession({
     briefing,
@@ -374,18 +371,9 @@ export default function TodaySession({
         (briefing.firstRead ||
             (voice.status !== 'pending' &&
                 !(voice.status === 'done' && voice.content === null)));
-    const pose: MascotPose =
-        today?.session_type === 'rest' ? 'sleepy' : briefing.mood;
 
     return (
-        <section
-            ref={recommendationRef}
-            className="relative isolate overflow-hidden"
-        >
-            <MascotWatermark
-                pose={writingPose(pose, voice)}
-                className="-top-18 -right-14"
-            />
+        <section ref={recommendationRef}>
             <Eyebrow as="h2" token="micro" className="text-icon-accent">
                 Today
             </Eyebrow>

@@ -162,7 +162,6 @@ describe('Settings', () => {
     // title.
     it('opens with the editorial header rather than a bare title', () => {
         render(<Settings />);
-        expect(screen.getAllByText('Settings').length).toBeGreaterThan(0);
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
             'tune it your way.',
         );

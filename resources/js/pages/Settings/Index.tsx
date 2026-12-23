@@ -101,7 +101,7 @@ export default function Settings({
             <Head title="Settings" />
             <PageContainer>
                 <header className="mb-8 flex flex-col gap-5">
-                    <PageHero eyebrow="Settings" size="quote-lg" italic>
+                    <PageHero size="quote-lg" italic>
                         tune it <br />
                         <em className="italic text-horizon-ink">your way.</em>
                     </PageHero>

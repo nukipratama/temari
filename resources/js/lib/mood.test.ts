@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Mood } from '@/types/inertia';
 
-import { dominantMood, MOOD_ORDER, moodSigilColor } from './mood';
+import { MOOD_ORDER, moodSigilColor } from './mood';
 
 const ALL_MOODS: Mood[] = [
     'blazing',
@@ -20,19 +20,6 @@ describe('mood', () => {
             expect([...MOOD_ORDER].sort(byName)).toEqual(
                 [...ALL_MOODS].sort(byName),
             );
-        });
-    });
-
-    describe('dominantMood', () => {
-        it('picks the most frequent mood, ties broken by MOOD_ORDER', () => {
-            expect(dominantMood(['chill', 'blazing', 'chill', null])).toBe(
-                'chill',
-            );
-        });
-
-        it('is null when nothing scores', () => {
-            expect(dominantMood([null, null])).toBeNull();
-            expect(dominantMood([])).toBeNull();
         });
     });
 

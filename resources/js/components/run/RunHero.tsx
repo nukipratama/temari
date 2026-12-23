@@ -14,7 +14,6 @@ import type { ActivityDetail, Mood } from '@/types/inertia';
 import MapWeatherPanel from '@/components/run/MapWeatherPanel';
 import PrBibStamp, { type PrBib } from '@/components/run/PrBibStamp';
 import { type SameRoute } from '@/components/run/SameRouteLine';
-import MascotWatermark from '@/components/temari/MascotWatermark';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import MoodChip from '@/components/ui/MoodChip';
@@ -105,11 +104,10 @@ export default function RunHero({
     return (
         <section
             className={cn(
-                'relative isolate overflow-hidden pl-3',
+                'pl-3',
                 EFFORT_STRIPE_CLASS[detail.effort ?? 'unknown'],
             )}
         >
-            <MascotWatermark pose={mood} className="-top-3 -right-14" />
             <header
                 data-run-morph={detail.activity_id}
                 className="flex items-start gap-3.5"

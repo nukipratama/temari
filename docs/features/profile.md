@@ -13,7 +13,6 @@ code_refs:
   - resources/js/components/profile/SeasonCard.tsx
   - resources/js/components/profile/PaceTargetsCard.tsx
   - resources/js/components/profile/RecordsCard.tsx
-  - resources/js/components/temari/MascotWatermark.tsx
   - resources/js/components/UserAvatarLink.tsx
   - app/Services/Run/Metrics/TimeInZoneSummary.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -46,7 +45,7 @@ The Profile page (`/profile`) is the runner's about-me: who they are, how Temari
 
 ## Identity + What Temari says about you
 
-A "Profile" eyebrow sits over a "{firstName}, / *your story.*" headline with the athlete's avatar circle beside it. Below, [ProfileHero](resources/js/components/profile/ProfileHero.tsx) has Temari as a watermark ([MascotWatermark](resources/js/components/temari/MascotWatermark.tsx)), posed to the daily vibe through the `mood` prop, beside **"★ What Temari says about you"** — the AI profile voice (`profileVoice`), rendered through [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx) in the `.narration` prose register. An "Est. {date}" line carries the first-run date at every width; a "With Temari since" block is revealed to its right only above 900px (the prototype's one visibility-toggled element). Strava status (`identity.strava_connected`) shows as a "Reconnect" action when revoked.
+The page opens on a "{firstName}, / *your story.*" headline with the athlete's avatar circle beside it. Below, [ProfileHero](resources/js/components/profile/ProfileHero.tsx) opens with **"★ What Temari says about you"** — the AI profile voice (`profileVoice`), rendered through [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx) in the `.narration` prose register. An "Est. {date}" line carries the first-run date at every width; a "With Temari since" block is revealed to its right only above 900px (the prototype's one visibility-toggled element). Strava status (`identity.strava_connected`) shows as a "Reconnect" action when revoked.
 
 The panel is **card-toned with a horizon halo**, not a sky-gradient panel — the prototype's own `bg-card` hero was matched, as on activity detail.
 
@@ -62,7 +61,7 @@ Sharing History's cache means the totals can trail a just-ingested run by up to 
 
 ## Fitness — VDOT, threshold pace & training paces
 
-When the runner has a VDOT-eligible PR, the hero stat row grows two more tiles (**VDOT**, **Threshold**) and [PaceTargetsCard](resources/js/components/profile/PaceTargetsCard.tsx) renders below the season card as a **ladder**, slowest rung first: **easy**, **long run** (marathon pace, named by the session that uses it), **tempo**, **interval**, each one a lowercase label, the pace-per-km in big mono via `formatPace`, a hint, and a thin bar. The bar places the pace between the slowest and the fastest of the four, floored at `MIN_FILL` so the slowest rung is still a bar rather than an empty track, and every bar fills to the same width when all four paces are identical.
+When the runner has a VDOT-eligible PR, the hero stat row grows two more tiles (**VDOT**, **Threshold**) and [PaceTargetsCard](resources/js/components/profile/PaceTargetsCard.tsx) renders below the season card as a **ladder**, slowest rung first: **easy**, **long run** (marathon pace, named by the session that uses it), **tempo**, **interval**, each one a lowercase label, the pace-per-km set large via `formatPace`, a hint, and a thin bar. The bar places the pace between the slowest and the fastest of the four, floored at `MIN_FILL` so the slowest rung is still a bar rather than an empty track, and every bar fills to the same width when all four paces are identical.
 
 The ladder replaced a horizontal rail whose four labels had to be measured against the live rail width and pushed apart when two paces crowded each other — a `ResizeObserver` plus a `document.fonts.ready` remeasure, and a `layoutPaceLabels` collision pass in a `lib/paceRail` module. Stacking the rungs vertically gives each label a row of its own, so all of that measuring went away with the rail (and the module with it): four numbers you would use on a run, not a chart.
 

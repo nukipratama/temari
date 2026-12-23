@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\Mood;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\AI\Analysis;
@@ -18,7 +17,6 @@ use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\LifetimeStats;
 use App\Services\Run\Plan\SeasonService;
-use App\Services\Run\Story\Vibe;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -61,7 +59,7 @@ it('renders Profile with computed identity + hero stats', function (): void {
             ->where('identity.strava_connected', true));
 });
 
-it('paints a fresh athlete\'s identity, empty stats, chill pose and voice while the heavy blocks stay deferred', function (): void {
+it('paints a fresh athlete\'s identity, empty stats and voice while the heavy blocks stay deferred', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->get('/profile')
@@ -72,11 +70,9 @@ it('paints a fresh athlete\'s identity, empty stats, chill pose and voice while 
             ->where('stats.total_runs', 0)
             ->where('stats.longest_run_km', 0)
             ->where('stats.has_activity', false)
-            ->where('mood', Mood::Chill->value)
             ->has('identity')
             ->has('stats')
             ->has('profileVoice')
-            ->has('mood')
             ->missing('fitness')
             ->missing('timeInZone')
             ->missing('season')
@@ -95,17 +91,6 @@ it('never ensures or mutates a season of its own', function (): void {
 
     expect(Season::query()->where('user_id', $user->id)->count())->toBe(1);
     Carbon::setTestNow();
-});
-
-it('poses the hero to the daily vibe, collapsed onto a run mood', function (): void {
-    $user = User::factory()->create();
-    $this->mock(Vibe::class)->shouldReceive('current')->andReturn(Vibe::PUMPED);
-
-    $this->actingAs($user)->get('/profile')
-        ->assertSuccessful()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Profile')
-            ->where('mood', Mood::Blazing->value));
 });
 
 it('includes training_paces derived from VDOT when the user has a qualifying PR', function (): void {

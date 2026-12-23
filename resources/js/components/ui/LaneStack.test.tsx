@@ -26,7 +26,7 @@ describe('LaneStack', () => {
         expect(screen.getByText('one').parentElement).toBe(stack.children[0]);
     });
 
-    it('leaves a card lane its own border and padding', () => {
+    it('leaves a card lane its own padding, with no divider on the card', () => {
         render(
             <LaneStack>
                 <section>hero</section>
@@ -36,7 +36,7 @@ describe('LaneStack', () => {
         const card = screen.getByText('race');
 
         expect(card.parentElement).toHaveAttribute('data-slot', 'lane');
-        expect(card).toHaveClass('border', 'border-border', 'pad-card');
+        expect(card).toHaveClass('border-border', 'pad-card');
         expect(card.className).not.toMatch(/dashed|py-6|pt-6/);
     });
 

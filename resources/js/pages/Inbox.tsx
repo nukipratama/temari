@@ -104,13 +104,11 @@ export default function Inbox({
             <PageContainer>
                 <PageHero
                     eyebrow={
-                        <div className="mb-3.5 flex items-baseline justify-between gap-3">
-                            <Eyebrow token="hero" tone="ink-2">
-                                {unread > 0
-                                    ? `Inbox · ${unread} unread`
-                                    : 'Inbox'}
-                            </Eyebrow>
-                            {unread > 0 && (
+                        unread > 0 && (
+                            <div className="mb-3.5 flex items-baseline justify-between gap-3">
+                                <Eyebrow token="hero" tone="ink-2">
+                                    {`Inbox · ${unread} unread`}
+                                </Eyebrow>
                                 <button
                                     type="button"
                                     onClick={markAllRead}
@@ -118,8 +116,8 @@ export default function Inbox({
                                 >
                                     mark all read
                                 </button>
-                            )}
-                        </div>
+                            </div>
+                        )
                     }
                     size="quote-lg"
                     italic

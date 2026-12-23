@@ -35,7 +35,7 @@ describe('CHART_GROUND', () => {
     });
 
     it('gives point markers a cutout ring matching the card colour per ground', () => {
-        expect(CHART_GROUND.light.pointBorder).toBe('#f1f5f8'); // = card on light
+        expect(CHART_GROUND.light.pointBorder).toBe('#f8fbfe'); // = card on light
         expect(CHART_GROUND.dark.pointBorder).toBe('#171f28'); // = card on dark
     });
 
