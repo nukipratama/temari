@@ -11,7 +11,7 @@ Parallel work splits by dependency:
 
 **Layers.** One reviewable concern per layer, each with its own issue and `Closes #n`; work executed directly in-session may use one issue per stack instead, with lower layers saying `Part of #n` and only the top layer carrying `Closes #n`. Order:
 foundation first (a new primitive, plus any sign-off gallery), then one surface group per layer,
-cleanup and docs last. Each PR body opens with `Part of stack #N: A → B → this`. Build the next
+cleanup and docs last. Each PR body's first line carries `Part of stack #N: A → B → this` beside its `Closes` or `Part of`. Build the next
 layer without waiting for review, stopping only at gates agreed during planning or at a fork. A fix
 found while the stack is open goes to the owner as a choice, next layer or a separate PR off `main`,
 recommending the stack for related work and `main` for unrelated bugs.
