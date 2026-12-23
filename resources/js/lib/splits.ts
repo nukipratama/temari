@@ -46,7 +46,7 @@ export function computeBarWidth(
     // 40→90 swing that contradicts the "pacing was very consistent" narration above it.
     const spread = slowest - fastest;
     const amplitude = Math.min(spread / FULL_SPREAD_SEC, 1) * 50;
-    const t = (slowest - sec) / spread; // 0 (slowest) .. 1 (fastest)
+    const t = Math.min(Math.max((slowest - sec) / spread, 0), 1);
     return Math.round(90 - (1 - t) * amplitude);
 }
 

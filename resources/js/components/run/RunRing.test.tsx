@@ -65,6 +65,17 @@ describe('RunRing', () => {
         expect(arcs).toHaveLength(4);
     });
 
+    it('keeps a walked part-km as thick as the slowest km', () => {
+        const { arcs } = renderRing({
+            rows: kms('5:00', '5:30'),
+            partial: { distance_m: 400, pace: '10:00' },
+        });
+
+        expect(arcs[2]?.getAttribute('stroke-width')).toBe(
+            arcs[1]?.getAttribute('stroke-width'),
+        );
+    });
+
     it('still draws an arc for a run shorter than a km', () => {
         const { arcs } = renderRing({
             rows: [],

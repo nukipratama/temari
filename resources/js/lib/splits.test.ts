@@ -115,6 +115,17 @@ describe('computeBarWidth', () => {
         );
     });
 
+    it.each([
+        ['slower than the slowest', FASTEST_SEC + 300, FASTEST_SEC + 30],
+        ['faster than the fastest', FASTEST_SEC - 60, FASTEST_SEC],
+    ])('holds a pace %s km at the end of the band', (_, sec, end) => {
+        const slowest = FASTEST_SEC + FULL_SPREAD_SEC;
+
+        expect(computeBarWidth(sec, FASTEST_SEC, slowest)).toBe(
+            computeBarWidth(end, FASTEST_SEC, slowest),
+        );
+    });
+
     it('scales the swing down proportionally when the spread is under FULL_SPREAD_SEC', () => {
         const tightSpreadSec = 2;
         const slowest = FASTEST_SEC + tightSpreadSec;
