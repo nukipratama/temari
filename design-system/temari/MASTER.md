@@ -158,10 +158,14 @@ component instead of hand-rolling a near copy.
 ### Plan week strip
 
 - Seven bars (`plan/DayCell`), shared by Home and Plan: height is the day's km against the week's
-  longest day, color is effort. What was run is solid; what is planned, or was left over, is faint.
-- One km above the bar, what was run once the day has passed. A rest day is a flat line with no number.
-- Day status is a glyph beside the weekday, never a color: lucide `Check` = done, `X` = missed. Today
-  carries a lime ring.
+  longest day, color is effort. What was run is solid; what is planned is faint. Only today shows
+  both, for what is left.
+- One km above the bar: what was run, or what is planned from today on. A rest day is a flat line
+  with no number.
+- A past day that was not run, missed or skipped, is a hollow dashed bar at its planned height with
+  no number. A day cut short is as tall as what was run.
+- No status mark on the strip. The day's accessible name says its status in words. Today carries a
+  lime ring.
 
 ### Calendar cells
 

@@ -12,6 +12,8 @@ code_refs:
 
 # Plan leads with the next session, over distance bars
 
+> **Partly superseded (2026-12-24) by [[week-bars-carry-no-status-mark]]:** the status glyph, and the two-tone bar on past days.
+
 Partly supersedes [[plan-page-leads-with-this-week]], which rejected both a leading session and bars sized by km.
 
 ## Context

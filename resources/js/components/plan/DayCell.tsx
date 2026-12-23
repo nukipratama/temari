@@ -1,10 +1,9 @@
 import type { PlanDay } from '@/lib/plan';
 
-import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { EFFORT_BAR_CLASS, sessionTypeEffort } from '@/lib/effort';
 import { formatKm } from '@/lib/pace';
-import { dayStatusGlyph, weekdayLabel } from '@/lib/plan';
+import { weekdayLabel } from '@/lib/plan';
 
 const kmFigure = (km: number | null): string =>
     formatKm(km === null ? null : km * 1000, 1);
@@ -16,9 +15,6 @@ export const DAY_CELL_CLASS =
 
 const plannedKm = (day: PlanDay): number =>
     day.session_type === 'rest' ? 0 : (day.prescribed_km ?? day.distance_km);
-
-const ranKm = (day: PlanDay, hasElapsed: boolean): number | null =>
-    hasElapsed ? day.actual_km : null;
 
 /** The km a full-height bar stands for: the week's longest day, planned or run. */
 export function weekBarScaleKm(days: ReadonlyArray<PlanDay>): number {
@@ -35,19 +31,21 @@ function barHeight(km: number, scaleKm: number): string {
 /**
  * One day of the week bars on Today and Plan: the km above a bar as tall as the
  * day's distance against the week's longest, in the session's effort color, then
- * the weekday with its status glyph. What was run is solid; what is planned, or
- * was left over, is faint. The interactive wrapper (a `Link` on Today, a tab
- * `button` on Plan) names the day in words and owns the ring.
+ * the weekday. What was run is solid and what is planned is faint, so only today
+ * can show both; a past day that was not run is a hollow bar with no number. The
+ * interactive wrapper (a `Link` on Today, a tab `button` on Plan) names the day
+ * and its status in words and owns the ring.
  */
 export function DayCellBody({
     day,
-    hasElapsed,
+    today,
     scaleKm,
-}: Readonly<{ day: PlanDay; hasElapsed: boolean; scaleKm: number }>) {
-    const glyph = dayStatusGlyph(day);
+}: Readonly<{ day: PlanDay; today: string; scaleKm: number }>) {
+    const isPast = day.date < today;
     const planned = plannedKm(day);
-    const ran = ranKm(day, hasElapsed);
-    const barKm = Math.max(planned, ran ?? 0);
+    const ran = day.date <= today && day.actual_km !== 0 ? day.actual_km : null;
+    const barKm = isPast ? (ran ?? planned) : Math.max(planned, ran ?? 0);
+    const isMissed = isPast && ran === null;
     const fill = EFFORT_BAR_CLASS[sessionTypeEffort(day.session_type)];
 
     return (
@@ -68,48 +66,51 @@ export function DayCellBody({
                                     : 'font-extrabold text-foreground',
                             )}
                         >
-                            {kmFigure(ran ?? planned)}
+                            {isMissed ? '\u00a0' : kmFigure(ran ?? planned)}
                         </span>
                         <span className="flex min-h-0 w-full flex-1 items-end">
-                            <span
-                                data-bar="day"
-                                className="relative w-full overflow-hidden rounded-sm"
-                                style={{ height: barHeight(barKm, scaleKm) }}
-                            >
+                            {isMissed ? (
                                 <span
-                                    className={cn(
-                                        'absolute inset-0 opacity-38',
-                                        fill,
-                                    )}
+                                    data-bar="missed"
+                                    className="w-full rounded-sm border-[1.5px] border-dashed border-text-3"
+                                    style={{
+                                        height: barHeight(barKm, scaleKm),
+                                    }}
                                 />
-                                {ran !== null && (
+                            ) : (
+                                <span
+                                    data-bar="day"
+                                    className="relative w-full overflow-hidden rounded-sm"
+                                    style={{
+                                        height: barHeight(barKm, scaleKm),
+                                    }}
+                                >
                                     <span
-                                        data-bar="ran"
                                         className={cn(
-                                            'absolute inset-x-0 bottom-0',
+                                            'absolute inset-0 opacity-38',
                                             fill,
                                         )}
-                                        style={{
-                                            height: `${(ran / barKm) * 100}%`,
-                                        }}
                                     />
-                                )}
-                            </span>
+                                    {ran !== null && (
+                                        <span
+                                            data-bar="ran"
+                                            className={cn(
+                                                'absolute inset-x-0 bottom-0',
+                                                fill,
+                                            )}
+                                            style={{
+                                                height: `${(ran / barKm) * 100}%`,
+                                            }}
+                                        />
+                                    )}
+                                </span>
+                            )}
                         </span>
                     </>
                 )}
             </span>
-            <span className="type-label inline-flex items-center gap-0.5 text-text-2">
+            <span className="type-label text-text-2">
                 {weekdayLabel(day.date)}
-                {glyph !== null && (
-                    <Icon
-                        icon={glyph}
-                        width={10}
-                        height={10}
-                        className="flex-none text-foreground"
-                        aria-hidden
-                    />
-                )}
             </span>
         </>
     );

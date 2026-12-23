@@ -158,7 +158,7 @@ export default function WeekStrip({
                     >
                         <DayCellBody
                             day={day}
-                            hasElapsed={day.date <= today}
+                            today={today}
                             scaleKm={scaleKm}
                         />
                     </button>
