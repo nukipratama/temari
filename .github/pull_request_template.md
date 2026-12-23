@@ -1,5 +1,6 @@
 Closes #
 <!-- Same line, when it applies: Part of #<epic> · Part of stack #N: A → B → this · Targets `<branch>`.
+A lower stack layer sharing the stack's issue writes `Part of #<n>` in place of `Closes #<n>`.
 Then, only when it applies, one warning:
 > [!WARNING]
 > Changes stored data / raises LLM cost / touches security / a plain revert does not undo it: <what, in one sentence>. -->
@@ -23,7 +24,7 @@ UI change: the phone before/after image on light and on dark goes here, plus the
 
 ## Needs your eye
 
-<!-- Decisions the agent made, and anything that differs from the issue. Write "Nothing." when there are none. -->
+<!-- Decisions the agent made, and anything that differs from the issue. With none, replace the table with "Nothing." -->
 
 | # | Choice | Why |
 |---|---|---|
@@ -31,7 +32,7 @@ UI change: the phone before/after image on light and on dark goes here, plus the
 
 ## Checked
 
-<!-- Results, not commands. Anything not checked goes last, in bold. -->
+<!-- Results, not commands. Anything not checked goes last, in bold; with nothing unchecked, delete the bold row. -->
 
 | Check | Result |
 |---|---|

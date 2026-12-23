@@ -14,17 +14,17 @@ Every pull request is a reviewer handoff, not just a change list. Its body is [.
 
 - **Commands for each step:** the exact commands behind "You need to do".
 - **More screenshots:** desktop and the other sizes, with the matrix of touched surfaces verified on both grounds, a ≥1280px viewport included.
-- **Files and how it works:** the affected files and subsystems, including migrations, jobs, queues, backfills and external-service effects, and the exact verification commands.
+- **Files and how it works:** the settled decision or acceptance criteria the PR implements, the affected files and subsystems, including migrations, jobs, queues, backfills and external-service effects, and the exact verification commands.
 - **How to try it:** fixtures, flags, routes or focused tests that reproduce the behavior.
 - **Risk and undo:** rollout, privacy, failure, rollback and follow-up notes, including demo-data exclusions where relevant.
 
-`gh pr edit <n> --attach '<file>#<alt>'` uploads screenshots without a browser; it appends them at the end unless the body already references the file's path, so reference each one where it belongs.
+`gh pr edit <n> --attach '<file>#<alt>'` uploads screenshots without a browser; it appends them at the end unless the body already references the file's path, so reference each one where it belongs. Give a video no `#<alt>`: it fails the whole upload.
 
-Use `Closes #<n>` in the PR body, keep issue/PR text free of secrets and identifying athlete data, and update the same sections when later pushes change scope or verification. The repository is public: describe athlete ids, emails, hostnames and per-athlete costs rather than pasting them.
+Use `Closes #<n>` in the PR body (a lower [stack](stacked-prs.md) layer sharing one issue says `Part of #<n>`), keep issue/PR text free of secrets and identifying athlete data, and update the same sections when later pushes change scope or verification. The repository is public: describe athlete ids, emails, hostnames and per-athlete costs rather than pasting them.
 
 **Security fixes.** Public issues, PRs, commits and code comments describe a security fix by what it changes. They never say that production is currently exposed, or until which version, and never weigh a mitigation's gaps. Exposure windows and mitigation trade-offs go in a draft security advisory.
 
-**Drafting.** Copy the template to `.planning/pr-<n>.md`, fill it in there, change it with Edit, and send it with `gh pr create|edit --body-file`; never patch a body in place with perl or sed.
+**Drafting.** Copy the template to `.planning/pr-<n>.md`, fill it in there, change it with Edit, and send it with `gh pr create|edit --body-file`; never patch a body in place with perl or sed. After an upload, copy the live body (`gh pr view <n> --json body -q .body`) back into the draft before the next edit, or the uploaded links are lost.
 
 **CI.** A check blocks merging only when its job is in `ci.yml` under `ci-gate`'s `needs`, directly or inside a reusable workflow such a job calls; a standalone workflow is advisory.
 
