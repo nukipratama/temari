@@ -99,14 +99,14 @@ not by another theory but by a control: the same stylesheet, at the same
 viewport and the same emulated inset, renders the strip sharp in headless
 Chromium, and the blur is present on device even with nothing behind the chips.
 
-### The strip is not recoverable, so nothing textured goes in it
+### The strip was not recoverable before iOS 27.3, so nothing textured goes in it
 
-The blur is iOS's own and there is no opting out. `black-translucent` stopped
+The blur was iOS's own and there was no opting out. `black-translucent` stopped
 being honoured, `black` only lightened the material, and `default` changed
 nothing — all three were tried on fresh installs from both Safari and Chrome.
-It is a known WebKit regression in standalone PWAs with no published workaround;
+It was a known WebKit regression in standalone PWAs with no published workaround;
 the community technique (a fixed overlay above the viewport carrying a
-`backdrop-filter`) is itself broken, its author noting that "the fixed overlay
+`backdrop-filter`) was itself broken, its author noting that "the fixed overlay
 positioned outside the viewport no longer renders under the status bar".
 
 What works is not fighting the effect but removing what it feeds on. The blur
