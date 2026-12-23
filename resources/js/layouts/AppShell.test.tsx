@@ -586,6 +586,7 @@ describe('AppShell pushed-screen skeleton', () => {
         pushVisit(pageVisit('/activities/12'));
 
         expect(document.querySelector('.page-hero')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'today' })).toBeNull();
         expect(screen.getByText('current page')).not.toBeVisible();
         expect(document.getElementById('main-content')).toHaveAttribute(
             'aria-busy',

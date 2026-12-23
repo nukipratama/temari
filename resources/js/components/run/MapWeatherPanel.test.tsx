@@ -222,7 +222,10 @@ describe('MapWeatherPanel', () => {
         expect(place.className).not.toMatch(/border|sm:/);
 
         const topRow = place.parentElement;
-        expect(topRow).toContainElement(screen.getByText(/80% humidity/));
+        expect(topRow?.firstElementChild).toContainElement(
+            screen.getByText(/80% humidity/),
+        );
+        expect(topRow?.lastElementChild).toBe(place);
         expect(topRow).not.toContainElement(screen.getByText(/11 km\/h/));
     });
 
@@ -267,7 +270,7 @@ describe('MapWeatherPanel', () => {
             await screen.findByRole('img', {
                 name: 'average 29°C, felt like 34°C, dew point 23°C, peak 33°C',
             }),
-        ).toHaveClass('w-full');
+        ).toBeInTheDocument();
     });
 
     it('keeps the old layout on a run read before the new readings existed', () => {

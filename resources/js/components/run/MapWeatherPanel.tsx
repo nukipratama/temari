@@ -125,7 +125,7 @@ export default function MapWeatherPanel({
                                 fallback={
                                     (feels != null || dew != null) && (
                                         <div
-                                            className="h-[3.375rem] w-full"
+                                            className="h-[3.375rem]"
                                             aria-hidden
                                         />
                                     )
@@ -134,7 +134,6 @@ export default function MapWeatherPanel({
                                 feels={feels}
                                 dew={dew}
                                 peak={detail.weather_temp_max_c ?? null}
-                                className="w-full"
                             />
                         )}
                     </div>
