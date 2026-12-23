@@ -887,12 +887,6 @@ describe('DayDetail', () => {
         expect(screen.getByText(/not in one run/)).toBeInTheDocument();
     });
 
-    it('shows no advice line on a day nothing eased', () => {
-        renderDetail();
-
-        expect(screen.queryByText('eased today')).not.toBeInTheDocument();
-    });
-
     it('states both recorded facts on a day the plan has judged, one side per line: what it asked for, and what was run', () => {
         renderDetail({ prescribed_km: 6, actual_km: 5, distance_km: 8 });
 

@@ -282,9 +282,8 @@ function DayResult({ day }: Readonly<{ day: PlanDay }>) {
 
 /**
  * Everything a day holds beyond its hero: how it went, the eased-value change
- * rows, what the session is for, the readiness step-down beside the standing
- * prescription, credit and heat notes, the segment graph, a race or trial
- * day's pacing and what was actually run.
+ * rows, what the session is for, credit and result notes, the segment graph,
+ * a race or trial day's pacing and what was actually run.
  */
 export default function DayDetail({ day }: Readonly<{ day: EditablePlanDay }>) {
     const [whyOpen, setWhyOpen] = useState(false);
