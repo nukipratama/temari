@@ -26,7 +26,7 @@ class RaceController extends Controller
 {
     private const int PAST_RACES_SHOWN = 5;
 
-    public function index(Request $request, RiegelProjector $projector, RacePresenter $presenter): Response
+    public function index(Request $request, RiegelProjector $projector, RacePresenter $presenter, RaceGoalService $races): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -35,6 +35,7 @@ class RaceController extends Controller
 
         return Inertia::render('Race', [
             'has_race' => $race !== null,
+            'closed_race' => $race === null ? $races->reopenable($user)?->only(['distance_m', 'goal_time_sec', 'name']) : null,
             'race' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->present($user, $race)),
             'projection' => Inertia::defer(fn (): ?array => $race === null ? null : $projector->project($user, (float) $race->distance_m)),
             'pacing' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->pacing($race)),
@@ -63,9 +64,10 @@ class RaceController extends Controller
     }
 
     /**
-     * With a race already active the request carries an explicit intent:
-     * `update` (the default) revises that event and keeps its season, `new`
-     * starts a new event and so a new season. See {@see RaceGoalService}.
+     * With a race already active, or one that just closed, the request carries
+     * an explicit intent: `update` (the default) revises that event and keeps
+     * its season, `new` starts a new event and so a new season. See
+     * {@see RaceGoalService}.
      */
     public function store(
         StoreRaceGoalRequest $request,

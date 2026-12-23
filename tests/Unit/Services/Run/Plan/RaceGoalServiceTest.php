@@ -224,3 +224,66 @@ it('does not re-check fitness for a revision, which keeps the distance', functio
 
     expect($queue->pushed(CheckFitnessImprovementJob::class))->toHaveCount(0);
 });
+
+/** @param  array<string, mixed>  $overrides */
+function closedRace(User $user, array $overrides = []): RaceGoal
+{
+    return RaceGoal::factory()->for($user)->completed()->create([
+        'race_date' => Carbon::today()->subDay()->toDateString(),
+        'outcome' => RaceOutcome::Pending,
+        ...$overrides,
+    ]);
+}
+
+it('reopens a race closed after its day when a new date is entered within a week', function (int $daysAgo): void {
+    $user = User::factory()->create();
+    $race = closedRace($user, ['race_date' => Carbon::today()->subDays($daysAgo)->toDateString()]);
+    $queue = Queue::fake();
+
+    $moved = raceGoalService()->submit($user, submission(), RaceIntent::Update);
+
+    expect($moved->id)->toBe($race->id)
+        ->and($moved->refresh()->completed_at)->toBeNull()
+        ->and($moved->race_date->toDateString())->toBe(submission()['race_date'])
+        ->and($moved->changes->pluck('kind')->all())->toBe([RaceChangeKind::Postponed])
+        ->and($queue->pushed(CheckFitnessImprovementJob::class))->toHaveCount(0);
+})->with([1, 7]);
+
+it('starts a new race rather than reopening one that should stay closed', function (array $closed, array $submitted, RaceIntent $intent): void {
+    $user = User::factory()->create();
+    $race = closedRace($user, $closed);
+    $date = $race->race_date->toDateString();
+
+    $new = raceGoalService()->submit($user, submission($submitted), $intent);
+
+    expect($new->id)->not->toBe($race->id)
+        ->and($race->refresh()->completed_at)->not->toBeNull()
+        ->and($race->race_date->toDateString())->toBe($date);
+})->with([
+    'confirmed' => [['outcome' => RaceOutcome::Confirmed], [], RaceIntent::Update],
+    'not run' => [['outcome' => RaceOutcome::DidNotRun], [], RaceIntent::Update],
+    'cancelled' => [['outcome' => RaceOutcome::Cancelled], [], RaceIntent::Update],
+    'older than a week' => [['race_date' => '2026-09-27'], [], RaceIntent::Update],
+    'a different distance' => [[], ['distance_m' => 21_097], RaceIntent::Update],
+    'an explicit new race' => [[], [], RaceIntent::New],
+]);
+
+it('never reopens a replaced race once the one after it is gone', function (): void {
+    $user = User::factory()->create();
+    $replaced = RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->subDay()->toDateString(), 'outcome' => RaceOutcome::Pending]);
+    raceGoalService()->submit($user, submission(), RaceIntent::New);
+    raceGoalService()->cancel($user);
+
+    $next = raceGoalService()->submit($user, submission(), RaceIntent::Update);
+
+    expect($next->id)->not->toBe($replaced->id)
+        ->and($replaced->refresh()->completed_at)->not->toBeNull();
+});
+
+it('never reopens another athlete\'s race', function (): void {
+    $other = closedRace(User::factory()->create());
+
+    raceGoalService()->submit(User::factory()->create(), submission(), RaceIntent::Update);
+
+    expect($other->refresh()->completed_at)->not->toBeNull();
+});

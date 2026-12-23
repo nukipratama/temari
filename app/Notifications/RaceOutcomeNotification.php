@@ -17,6 +17,7 @@ use App\Services\Run\Metrics\DistanceFormatter;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Carbon;
 use NotificationChannels\WebPush\WebPushMessage;
 
 /**
@@ -29,7 +30,9 @@ class RaceOutcomeNotification extends Notification implements ShouldQueue
 {
     use AppendsUnreadBadge;
     use Queueable;
-    use RechecksRouteAtDelivery;
+    use RechecksRouteAtDelivery {
+        shouldSend as private routeAllows;
+    }
 
     public int $tries = 3;
 
@@ -45,6 +48,11 @@ class RaceOutcomeNotification extends Notification implements ShouldQueue
     public static function dedupeKeyFor(RaceGoal $race): string
     {
         return 'race_outcome:'.$race->id.':'.$race->race_date->toDateString();
+    }
+
+    public function shouldSend(User $notifiable, string $channel): bool
+    {
+        return $this->race->race_date->lt(Carbon::today()) && $this->routeAllows($notifiable, $channel);
     }
 
     /**

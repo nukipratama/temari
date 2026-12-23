@@ -8,6 +8,7 @@ use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\Run\Plan\RaceOutcomeMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
@@ -75,3 +76,17 @@ it('shapes a candidate with the figures the athlete confirms', function (): void
         'started_at' => '2026-10-04 07:00:00',
     ]);
 });
+
+it('counts a race as run only once its day has come and a run matches it', function (string $raceDate, float $distance, bool $ran): void {
+    Carbon::setTestNow('2026-10-04 18:00:00');
+    $user = User::factory()->create();
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => 10_000]);
+    runOn($user, '2026-10-04 07:00:00', $distance);
+
+    expect(raceOutcomeMatcher()->wasRun($race))->toBe($ran);
+    Carbon::setTestNow();
+})->with([
+    'a matching run on race day' => ['2026-10-04', 10_040.0, true],
+    'a clearly shorter run' => ['2026-10-04', 8_900.0, false],
+    'a race still ahead' => ['2026-10-05', 10_040.0, false],
+]);

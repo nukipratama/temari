@@ -72,3 +72,16 @@ it('carries the same copy on telegram and web push', function (): void {
     expect($notification->toTelegram($user)->text)->toContain('How did your race go?')->toContain(route('race'))
         ->and($notification->toWebPush($user, $notification))->toBeInstanceOf(WebPushMessage::class);
 });
+
+it('is dropped on every channel when the race has moved by the time it is delivered', function (): void {
+    $user = User::factory()->create();
+    $race = pastRace($user);
+    $notification = new RaceOutcomeNotification($race);
+    $before = $notification->shouldSend($user, InAppChannel::class);
+
+    $race->update(['race_date' => '2026-10-18']);
+
+    expect($before)->toBeTrue()
+        ->and($notification->shouldSend($user, InAppChannel::class))->toBeFalse()
+        ->and($notification->shouldSend($user, IdempotentWebPushChannel::class))->toBeFalse();
+});

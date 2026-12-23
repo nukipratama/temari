@@ -29,7 +29,7 @@ final readonly class RacePresenter
     }
 
     /**
-     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, target_kept: bool, date_kept: bool, race_week: bool, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
+     * @return array{id: int, race_date: string, distance_m: int, goal_time_sec: int, name: string|null, target_kept: bool, date_kept: bool, race_week: bool, ran: bool, ambition: array<string, mixed>, support: array{mode: string, dedicated_preparation: bool, limitation: string|null}, history: list<array{kind: string, race_date: string|null, goal_time_sec: int|null, recorded_at: string}>}
      */
     public function present(User $user, RaceGoal $race): array
     {
@@ -44,6 +44,7 @@ final readonly class RacePresenter
             'target_kept' => $race->target_kept_at !== null,
             'date_kept' => $race->date_kept_at !== null,
             'race_week' => $race->inRaceWeek(Carbon::today()),
+            'ran' => $this->matcher->wasRun($race),
             'ambition' => $this->ambition->assess($user, $race)->toArray(),
             'support' => [
                 'mode' => $support->value,

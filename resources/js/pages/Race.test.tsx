@@ -50,6 +50,7 @@ const RACE: RaceDetails = {
     target_kept: false,
     date_kept: false,
     race_week: false,
+    ran: false,
 };
 
 const UNSUPPORTED_RACE: RaceDetails = {
@@ -403,6 +404,51 @@ describe('Race', () => {
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(toggle).toHaveAttribute('aria-controls', 'race-goal-form');
         expect(await screen.findByText('Set your race')).toBeInTheDocument();
+    });
+
+    it('offers to move the race that just closed, asking for its new day, or to add a new one', async () => {
+        render(
+            <Race
+                has_race={false}
+                closed_race={{
+                    distance_m: 21_100,
+                    goal_time_sec: 6_600,
+                    name: 'Jakarta Half',
+                }}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'set a race' }));
+        const day = await screen.findByLabelText<HTMLInputElement>('Race day');
+        expect(day.value).toBe('');
+        expect(
+            screen.getByRole('button', { name: 'update this race' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByLabelText('Name (optional)')).toHaveValue(
+            'Jakarta Half',
+        );
+
+        fireEvent.change(day, { target: { value: '2099-12-20' } });
+        fireEvent.click(screen.getByRole('button', { name: 'update race' }));
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'save and replan' }),
+        );
+        expect(router.post).toHaveBeenLastCalledWith(
+            '/race',
+            {
+                race_date: '2099-12-20',
+                distance_m: 21_100,
+                goal_time_sec: 6_600,
+                name: 'Jakarta Half',
+                intent: 'update',
+            },
+            expect.anything(),
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'add a new race' }));
+        expect(
+            screen.getByRole('button', { name: 'add race' }),
+        ).toBeInTheDocument();
     });
 
     it('keeps the goal form collapsed until "edit race" opens it', async () => {
