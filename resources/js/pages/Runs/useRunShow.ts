@@ -53,8 +53,6 @@ export function useRunShow({
         detail.average_heartrate != null
             ? Math.round(detail.average_heartrate)
             : null;
-    const trimp =
-        detail.trimp_edwards != null ? Math.round(detail.trimp_edwards) : null;
     const cardProps = useMemo(() => cardPropsFromDetail(detail), [detail]);
     const cardBadges = useMemo(() => (card?.badges ?? []).slice(0, 3), [card]);
     const cadence = avgCadenceFromDetail(detail);
@@ -83,7 +81,6 @@ export function useRunShow({
         pace,
         paceSec,
         hr,
-        trimp,
         cardProps,
         cardBadges,
         cadence,

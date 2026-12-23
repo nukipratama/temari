@@ -1,4 +1,4 @@
-import { LoaderCircle, MessageCircle, Send } from 'lucide-react';
+import { LoaderCircle, Send } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -33,7 +33,6 @@ interface AskAboutRunProps {
      * answer is smaller. Said out loud rather than silently answering thinner.
      */
     summaryOnly?: boolean;
-    className?: string;
 }
 
 /**
@@ -45,7 +44,6 @@ interface AskAboutRunProps {
 export default function AskAboutRun({
     activityId,
     summaryOnly = false,
-    className,
 }: Readonly<AskAboutRunProps>) {
     const {
         questions,
@@ -85,15 +83,9 @@ export default function AskAboutRun({
     };
 
     return (
-        <section className={className}>
-            <div className="flex items-center gap-1.5">
-                <Icon icon={MessageCircle} width={12} height={12} aria-hidden />
-                <Eyebrow token="small" tone="icon-accent" as="h2">
-                    Ask about this run
-                </Eyebrow>
-            </div>
+        <div>
             {loaded && questions.length === 0 && (
-                <p className="narration mt-2">
+                <p className="narration">
                     the numbers are up there. ask me why.
                 </p>
             )}
@@ -209,7 +201,7 @@ export default function AskAboutRun({
                     {ERROR_COPY[error]}
                 </p>
             )}
-        </section>
+        </div>
     );
 }
 

@@ -250,7 +250,7 @@ that, and its dark value is now the vivid `#ade047`.
 ground — `#d7ecdf` is `mood-easy` at ~15% over cream — so on Sky it is that same fill at 15% over
 `sky-deep`, via `tintOnDark()`. Its `mood-*-ink` partner is then derived against that cell as well
 as the three Sky surfaces, because the cell is the ground the label most often lands on. Leaving the
-pastel behind is what put a pale-green pill on near-black in `RunHero`.
+pastel behind is what once put a pale-green pill on near-black.
 
 **Season-phase identity colours** live in TypeScript, not in the token layer. The
 prototype's `PHASE_COLOR` literals were promoted into four CSS colour tokens, but the periodization display went
@@ -321,7 +321,7 @@ Section rhythm (unchanged): major section → next major `mt-10`; subsection →
 | `rounded-2xl` | 18px | shadcn/prototype primitives — a separate keyword vocabulary, not a continuation of the ladder above |
 | `rounded-3xl` | 22px | shadcn/prototype primitives |
 | `rounded-4xl` | 26px | shadcn/prototype primitives — lands on the same corner as `rounded-panel`, independently |
-| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`ProfileHero`, `RunHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
+| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`ProfileHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
 
 These replace Tailwind's values for the **named steps** above. They do not cover the whole
 namespace: bare `rounded` is not a step and would compile to Tailwind's 0.25rem (4px, under the

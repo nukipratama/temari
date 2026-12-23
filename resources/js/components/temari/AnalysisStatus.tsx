@@ -27,7 +27,7 @@ import {
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { cn } from '@/lib/cn';
 import { formatDurationHMS, formatRelativeId } from '@/lib/pace';
-import { leadingSentences, renderBold } from '@/lib/richText';
+import { renderBold } from '@/lib/richText';
 
 import FlagWrong from './FlagWrong';
 import UnavailableNote from './UnavailableNote';
@@ -113,12 +113,7 @@ interface Props {
      * lines, faded out, behind a `read more` toggle. Every mount starts collapsed.
      */
     collapsible?: boolean;
-    /**
-     * Shows only the headline and the first N sentences of the body, the rest
-     * behind the same `read more` toggle. Every mount starts folded.
-     */
-    foldAfterSentences?: number;
-    /** Drawn under the meta row once the block is done, outside the fold. */
+    /** Drawn under the meta row once the block is done, outside the clamp. */
     renderDetails?: () => ReactNode;
 }
 
@@ -262,7 +257,6 @@ export default function AnalysisStatus({
     isChainHead = false,
     thinkingMark = false,
     collapsible = false,
-    foldAfterSentences,
     renderDetails,
 }: Readonly<Props>) {
     const {
@@ -291,17 +285,9 @@ export default function AnalysisStatus({
     const storyId = useId();
     const [expanded, setExpanded] = useState(false);
     const { ref: bodyRef, clamp } = useClamp(collapsible, content ?? '');
-    const lead =
-        foldAfterSentences === undefined
-            ? ''
-            : leadingSentences(content ?? '', foldAfterSentences);
-    const folds =
-        foldAfterSentences !== undefined &&
-        lead.length < (content ?? '').trim().length;
 
     if (effectiveStatus === 'done' && content !== null) {
         const cooling = cooldownRemaining > 0;
-        const shown = folds && !expanded ? lead : content;
         const generatedAt = analysis.generated_at ?? null;
         const staleZones = hasStaleZones(
             analysis.is_zone_dependent,
@@ -361,8 +347,8 @@ export default function AnalysisStatus({
                     >
                         <div ref={bodyRef}>
                             {renderContent
-                                ? renderContent(shown)
-                                : renderBold(shown)}
+                                ? renderContent(content)
+                                : renderBold(content)}
                         </div>
                     </div>
                 </div>
@@ -372,11 +358,10 @@ export default function AnalysisStatus({
                     staleZones && <StaleZonesBadge />
                 )}
                 {(clamp !== null ||
-                    folds ||
                     generatedAt !== null ||
                     analysis.id !== null) && (
                     <div className="flex items-center gap-3">
-                        {(clamp !== null || folds) && (
+                        {clamp !== null && (
                             <FoldToggle
                                 expanded={expanded}
                                 onClick={() => setExpanded((open) => !open)}

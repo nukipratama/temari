@@ -74,12 +74,11 @@ describe('useRunShow', () => {
         expect(result.current.mood).toBe('wobbly');
     });
 
-    it('formats km, pace, hr, and trimp from the detail', () => {
+    it('formats km, pace and hr from the detail', () => {
         const { result } = renderHook(() => useRunShow(hookProps()));
         expect(result.current.km).toBe('10.00');
         expect(result.current.pace).not.toBe('—');
         expect(result.current.hr).toBe(150);
-        expect(result.current.trimp).toBe(70);
     });
 
     it('derives split data from the stream summary', () => {

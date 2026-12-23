@@ -2,7 +2,6 @@ import { Footprints, Zap } from 'lucide-react';
 
 import type { StreamSummaryLap } from '@/types/inertia';
 
-import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
 import StatTile from '@/components/ui/StatTile';
 import { SCROLL_FADE_MASK, useScrollFade } from '@/hooks/useScrollFade';
@@ -24,9 +23,7 @@ export default function LapsCarousel({
 
     return (
         <section className={className}>
-            <Eyebrow as="h2" token="small" tone="ink-2" className="mb-2 px-0.5">
-                Laps
-            </Eyebrow>
+            <h2 className="type-title mb-3">laps</h2>
             <ul
                 ref={setRail}
                 style={{

@@ -31,12 +31,18 @@ export interface HeroRow {
 
 interface EffortHeroProps {
     tone: HeroTone;
+    /** What the block is about, above the gauge, where the figure alone does not say. */
+    heading?: ReactNode;
     /** Shares of today's and this week's distance, 0 to 1; null when there is none to fill. */
-    day: number | null;
-    week: number | null;
+    day?: number | null;
+    week?: number | null;
     pose?: MascotPose;
+    /** Drawn in place of the day and week rings. */
+    gauge?: ReactNode;
     /** The one big number, or a word on a day without one. */
     figure?: string;
+    /** What a figure that is a measure counts, such as "km"; it never moves into the facts. */
+    unit?: string;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
     /** Temari's line; left out while she has nothing to say yet. */
@@ -51,10 +57,13 @@ interface EffortHeroProps {
 /** The block a page opens with: the day's color, Temari as the gauge, one big figure and her line. */
 export default function EffortHero({
     tone,
-    day,
-    week,
+    heading,
+    day = null,
+    week = null,
     pose,
+    gauge,
     figure,
+    unit,
     facts = [],
     voice,
     row,
@@ -70,18 +79,26 @@ export default function EffortHero({
                 className,
             )}
         >
-            <RingGauge
-                tone={tone}
-                day={day}
-                week={week}
-                pose={pose}
-                className="mx-auto"
-            />
+            {heading}
+            {gauge ?? (
+                <RingGauge
+                    tone={tone}
+                    day={day}
+                    week={week}
+                    pose={pose}
+                    className="mx-auto"
+                />
+            )}
             {figure !== undefined && (
-                <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                    <p className="type-hero">{figure}</p>
+                <div className="mt-5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                    <p className="type-hero flex-none whitespace-nowrap">
+                        {figure}
+                        {unit && (
+                            <span className="type-title ml-1"> {unit}</span>
+                        )}
+                    </p>
                     {facts.length > 0 && (
-                        <ul className="type-body min-w-0 flex-1 basis-24 text-right font-bold break-words">
+                        <ul className="type-body min-w-0 flex-1 basis-18 text-right font-bold break-words">
                             {facts.map((fact) => (
                                 <li key={fact}>{fact}</li>
                             ))}

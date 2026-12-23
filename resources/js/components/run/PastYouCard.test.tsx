@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import PastYouCard, { type PastYouMatch } from './PastYouCard';
@@ -41,22 +41,41 @@ describe('PastYouCard', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it("colors the section's leading-edge stripe by the viewed run's effort", () => {
-        const { container } = render(
-            <PastYouCard match={match({ effort: 'hard' })} />,
-        );
-        expect(container.firstChild).toHaveClass('border-l-ember');
+    it('puts the pace gap and the run it beat on one row, the rest behind a tap', () => {
+        render(<PastYouCard match={match({ duel: duel() })} />);
+
+        const row = screen.getByRole('button', {
+            name: '47 sec/km faster than the same 10.4 km, 21 days ago',
+        });
+        expect(screen.getByText('Km by km')).not.toBeVisible();
+
+        fireEvent.click(row);
+
+        expect(screen.getByText('Km by km')).toBeVisible();
     });
 
-    it('leads with the pace delta and names the run it beat', () => {
-        render(<PastYouCard match={match()} />);
-        expect(screen.getByText('You vs past you')).toBeInTheDocument();
-        expect(screen.getByText('47')).toBeInTheDocument();
-        expect(screen.getByText('sec/km faster')).toBeInTheDocument();
-        expect(
-            screen.getByText(/the same 10.4 km, 21 days ago · Morning easy/),
-        ).toBeInTheDocument();
-    });
+    it.each([
+        ['faster and better', 'faster', 'better', true],
+        ['faster at a higher effort', 'faster', 'worse', false],
+        ['slower', 'slower', 'worse', false],
+        ['level', 'same', 'flat', false],
+    ] as const)(
+        'keeps lime for a run that won: %s',
+        (_, relation, direction, lime) => {
+            render(
+                <PastYouCard
+                    match={match({
+                        pace: { seconds_per_km: 12, relation },
+                        direction,
+                    })}
+                />,
+            );
+
+            expect(
+                screen.getByRole('button').classList.contains('bg-horizon'),
+            ).toBe(lime);
+        },
+    );
 
     it('says slower purely from the relation word, never a recomputed sign', () => {
         render(
@@ -67,8 +86,7 @@ describe('PastYouCard', () => {
                 })}
             />,
         );
-        expect(screen.getByText('12')).toBeInTheDocument();
-        expect(screen.getByText('sec/km slower')).toBeInTheDocument();
+        expect(screen.getByText('12 sec/km slower')).toBeInTheDocument();
     });
 
     it('reads "Dead even" for a same-pace relation', () => {
@@ -83,12 +101,16 @@ describe('PastYouCard', () => {
         expect(screen.queryByText(/sec\/km/)).not.toBeInTheDocument();
     });
 
-    it('links to the matched run', () => {
-        render(<PastYouCard match={match()} />);
+    it('links to the matched run by name', () => {
+        const { rerender } = render(<PastYouCard match={match()} />);
+        fireEvent.click(screen.getByRole('button'));
+
         expect(
-            screen.getByRole('link', { name: /view that run/ }),
+            screen.getByRole('link', { name: 'view Morning easy' }),
         ).toHaveAttribute('href', '/activities/42');
-        expect(screen.getByRole('link', { name: /view that run/ })).toHaveClass(
+
+        rerender(<PastYouCard match={match({ past_name: null })} />);
+        expect(screen.getByRole('link', { name: 'view that run' })).toHaveClass(
             'hit-area',
         );
     });
@@ -115,7 +137,7 @@ describe('PastYouCard', () => {
 
     it('omits the heart-rate delta when either run had no HR', () => {
         render(<PastYouCard match={match({ hr: null })} />);
-        expect(screen.queryByText('Heart rate')).not.toBeInTheDocument();
+        expect(screen.queryByText('heart rate')).not.toBeInTheDocument();
     });
 
     it('shows what the pace gap was worth over the whole distance', () => {
@@ -153,7 +175,7 @@ describe('PastYouCard', () => {
                 })}
             />,
         );
-        expect(screen.getByText('sec/km slower')).toBeInTheDocument();
+        expect(screen.getByText('13 sec/km slower')).toBeInTheDocument();
         expect(screen.getByText('16 bpm lower')).toHaveClass('text-leaf-ink');
     });
 
@@ -168,8 +190,7 @@ describe('PastYouCard', () => {
                 })}
             />,
         );
-        expect(screen.getByText('43')).toBeInTheDocument();
-        expect(screen.getByText('sec/km slower')).toBeInTheDocument();
+        expect(screen.getByText('43 sec/km slower')).toBeInTheDocument();
         expect(screen.getByText('16 bpm lower')).toHaveClass('text-leaf-ink');
     });
 

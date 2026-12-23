@@ -51,10 +51,9 @@ describe('label classification', () => {
         expectTitle('Hard min this week');
     });
 
-    it('splits one card by meaning, a title above its figures and captions beside them', () => {
+    it('sets the labels beside the figures of a card as captions', () => {
         render(<VitalsCard detail={detail} summary={{}} />);
 
-        expectTitle('Vitals');
         expectCaption('Heart rate');
         expectCaption('avg bpm');
     });

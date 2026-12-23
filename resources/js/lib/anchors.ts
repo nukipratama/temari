@@ -163,7 +163,16 @@ export function drawnHomeAnchors(
     return new Set(covered ? ['session:today'] : []);
 }
 
-/** Scroll the anchored element into view and mark it briefly. */
+/** Opens the closed `findable` FoldCard an element sits in, the way the browser's own find does. */
+function openFold(element: HTMLElement): void {
+    const panel = element.closest('[hidden]');
+    if (panel !== null) {
+        panel.dispatchEvent(new Event('beforematch'));
+        panel.removeAttribute('hidden');
+    }
+}
+
+/** Open the row the anchored element is folded into, scroll to it and mark it briefly. */
 export function revealAnchor(anchor: string): void {
     const id = anchorElementId(anchor);
     const element = id === null ? null : document.getElementById(id);
@@ -171,6 +180,7 @@ export function revealAnchor(anchor: string): void {
         return;
     }
 
+    openFold(element);
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
     element.dataset.anchorHit = 'true';
     window.setTimeout(() => {

@@ -14,7 +14,7 @@ describe('EffortHero', () => {
                 {...base}
                 tone="hard"
                 figure="8.0"
-                facts={['interval day', 'km to run']}
+                facts={['interval day', 'to run']}
             />,
         );
 
@@ -24,8 +24,35 @@ describe('EffortHero', () => {
         expect(screen.getByText('8.0')).toHaveClass('type-hero');
         expect(
             screen.getAllByRole('listitem').map((li) => li.textContent),
-        ).toEqual(['interval day', 'km to run']);
+        ).toEqual(['interval day', 'to run']);
         expect(screen.getByText('keep it easy.')).toHaveClass('type-voice');
+    });
+
+    it('keeps the unit beside the figure, smaller, as one unbroken phrase', () => {
+        const { container } = render(
+            <EffortHero
+                {...base}
+                tone="easy"
+                figure="21.1"
+                unit="km"
+                facts={['2:47:24', '7:56/km', '159 bpm']}
+            />,
+        );
+
+        const figure = defined(container.querySelector('.type-hero'));
+        expect(figure.textContent).toBe('21.1 km');
+        expect(figure).toHaveClass('whitespace-nowrap', 'flex-none');
+        expect(screen.getByText('km')).toHaveClass('type-title');
+    });
+
+    it('prints a word or a time without a unit', () => {
+        const { container } = render(
+            <EffortHero {...base} tone="race" figure="56:15" />,
+        );
+
+        expect(container.querySelector('.type-hero')?.textContent).toBe(
+            '56:15',
+        );
     });
 
     it('keeps lime for race day, with dark text on it', () => {
@@ -93,5 +120,23 @@ describe('EffortHero', () => {
         expect(
             screen.getByRole('button', { name: 'sync now' }),
         ).toBeInTheDocument();
+    });
+
+    it('takes another gauge in place of the day and week rings, under a heading', () => {
+        const { container } = render(
+            <EffortHero
+                tone="easy"
+                heading={<h1>yesterday shakeout</h1>}
+                gauge={<div data-testid="run-ring" />}
+                figure="5.0"
+            />,
+        );
+
+        const ring = screen.getByTestId('run-ring');
+        expect(container.querySelector('[data-ring]')).toBeNull();
+        expect(
+            screen.getByRole('heading').compareDocumentPosition(ring) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
     });
 });
