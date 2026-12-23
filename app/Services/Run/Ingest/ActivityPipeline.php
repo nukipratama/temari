@@ -13,6 +13,7 @@ use App\Enums\StravaReadPriority;
 use App\Enums\StravaReadSource;
 use App\Events\ActivityIngested;
 use App\Jobs\Geo\ResolveActivityLocationJob;
+use App\Jobs\Run\MatchRouteJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\ActivityStream;
@@ -165,6 +166,7 @@ class ActivityPipeline
         ($this->settleEarlyNarration)($activity->user, $detailModel->start_date_local);
         $this->dispatchIngestedEvent($activity);
         $this->scheduleLocationResolution($detailModel);
+        MatchRouteJob::dispatch($activity->id)->afterCommit();
     }
 
     /**

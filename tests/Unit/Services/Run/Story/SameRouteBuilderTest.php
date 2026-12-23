@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\SessionType;
+use App\Models\Activity;
+use App\Models\ActivityDetail;
+use App\Models\PlannedSession;
+use App\Models\User;
+use App\Services\Run\Story\SameRouteBuilder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+
+uses(RefreshDatabase::class);
+
+/** @param  array<string, mixed>  $overrides */
+function routeVisit(User $user, string $date, int $paceSec, array $overrides = []): Activity
+{
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create([
+        'start_date_local' => $date.' 06:00:00',
+        'distance' => 5_000,
+        'elapsed_time' => $paceSec * 5,
+        'average_heartrate' => 150,
+        'total_elevation_gain' => 20,
+        'weather_temp_c' => 26,
+        ...$overrides,
+    ]);
+
+    return $activity;
+}
+
+function onRoute(Activity $current, Activity ...$earlier): void
+{
+    foreach ($earlier as $run) {
+        DB::table('route_matches')->insert(['activity_id' => $current->id, 'earlier_activity_id' => $run->id]);
+    }
+}
+
+it('shows nothing for a run whose route is new', function (): void {
+    expect(app(SameRouteBuilder::class)->build(routeVisit(User::factory()->create(), '2026-03-15', 420)))->toBeNull();
+});
+
+it('picks the fastest and the latest earlier run', function (): void {
+    $user = User::factory()->create();
+    $slower = routeVisit($user, '2026-01-10', 445);
+    $best = routeVisit($user, '2026-02-01', 400);
+    $latest = routeVisit($user, '2026-03-10', 430);
+    $current = routeVisit($user, '2026-03-15', 420);
+    onRoute($current, $slower, $best, $latest);
+
+    expect(app(SameRouteBuilder::class)->build($current))->toBe([
+        'visit' => 4,
+        'fastest' => ['activity_id' => $best->id, 'pace_sec_per_km' => 400.0],
+        'latest' => ['activity_id' => $latest->id, 'pace_sec_per_km' => 430.0],
+    ]);
+});
+
+it('names the latest run alone when it is also the fastest', function (): void {
+    $user = User::factory()->create();
+    $slower = routeVisit($user, '2026-01-10', 445);
+    $latest = routeVisit($user, '2026-03-10', 430);
+    $current = routeVisit($user, '2026-03-15', 420);
+    onRoute($current, $slower, $latest);
+
+    expect(app(SameRouteBuilder::class)->build($current))->toBe([
+        'visit' => 3,
+        'fastest' => null,
+        'latest' => ['activity_id' => $latest->id, 'pace_sec_per_km' => 430.0],
+    ]);
+});
+
+it('counts every visit but compares only runs of the same kind', function (array $unfair): void {
+    $user = User::factory()->create();
+    /** @var array<string, mixed> $unfair */
+    $other = routeVisit($user, '2026-02-01', 430, $unfair);
+    $fair = routeVisit($user, '2026-03-10', 430);
+    $current = routeVisit($user, '2026-03-15', 420);
+    onRoute($current, $other, $fair);
+
+    $route = nonNull(app(SameRouteBuilder::class)->build($current));
+
+    expect($route['visit'])->toBe(3)
+        ->and($route['fastest'])->toBeNull()
+        ->and($route['latest']['activity_id'])->toBe($fair->id);
+})->with([
+    'a faster pace band' => [['elapsed_time' => 1_700]],
+    'a much hotter day' => [['weather_temp_c' => 32]],
+    'far more climbing' => [['total_elevation_gain' => 200]],
+]);
+
+it('does not compare two runs planned as different sessions', function (): void {
+    $user = User::factory()->create();
+    $past = routeVisit($user, '2026-03-10', 430);
+    $current = routeVisit($user, '2026-03-15', 420);
+    onRoute($current, $past);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-03-10', 'session_type' => SessionType::Tempo]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-03-15', 'session_type' => SessionType::Easy]);
+
+    expect(app(SameRouteBuilder::class)->build($current))->toBeNull();
+});
+
+it('reads no other athlete\'s run even through a stray match', function (): void {
+    $current = routeVisit(User::factory()->create(), '2026-03-15', 420);
+    onRoute($current, routeVisit(User::factory()->create(), '2026-03-10', 430));
+
+    expect(app(SameRouteBuilder::class)->build($current))->toBeNull();
+});

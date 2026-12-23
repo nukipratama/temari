@@ -23,6 +23,7 @@ import { type PrBib } from '@/components/run/PrBibStamp';
 import RunHero from '@/components/run/RunHero';
 import RunHydratingNotice from '@/components/run/RunHydratingNotice';
 import RunLenses from '@/components/run/RunLenses';
+import { type SameRoute } from '@/components/run/SameRouteLine';
 import SplitsChart from '@/components/run/SplitsChart';
 import VitalsCard from '@/components/run/VitalsCard';
 import Eyebrow from '@/components/ui/Eyebrow';
@@ -54,6 +55,7 @@ interface ShowProps {
     /** This run is the head of the per-activity narration chain (latest run). */
     isChainHead: boolean;
     pastYou: PastYouMatch | null;
+    sameRoute: SameRoute | null;
     prBib: PrBib | null;
     hardMinutes: RunHardMinutes | null;
     pacingReview: RunPacingReview | null;
@@ -70,6 +72,7 @@ export default function RunsShow({
     moodFallback,
     isChainHead,
     pastYou,
+    sameRoute,
     prBib,
     hardMinutes,
     pacingReview,
@@ -138,6 +141,7 @@ export default function RunsShow({
                             shareData ? () => setShareOpen(true) : undefined
                         }
                         prBib={prBib}
+                        sameRoute={sameRoute}
                         effort={
                             effortSaved && (
                                 <EffortSaved

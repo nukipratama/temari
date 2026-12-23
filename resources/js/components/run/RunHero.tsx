@@ -13,6 +13,7 @@ import type { ActivityDetail, Mood } from '@/types/inertia';
 
 import MapWeatherPanel from '@/components/run/MapWeatherPanel';
 import PrBibStamp, { type PrBib } from '@/components/run/PrBibStamp';
+import { type SameRoute } from '@/components/run/SameRouteLine';
 import MascotWatermark from '@/components/temari/MascotWatermark';
 import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, IconComponent } from '@/components/ui/Icon';
@@ -36,6 +37,7 @@ interface RunHeroProps {
     onShare?: () => void;
     /** Non-null on every view of a run that holds a tracked record. */
     prBib?: PrBib | null;
+    sameRoute?: SameRoute | null;
     /** Sits beside the mood chip, e.g. the saved effort score. */
     effort?: ReactNode;
 }
@@ -63,6 +65,7 @@ export default function RunHero({
     trimp,
     onShare,
     prBib = null,
+    sameRoute = null,
     effort = null,
 }: Readonly<RunHeroProps>) {
     const distanceKm = useCountUp(
@@ -198,7 +201,11 @@ export default function RunHero({
                 </div>
             </div>
 
-            <MapWeatherPanel detail={detail} className="mt-4" />
+            <MapWeatherPanel
+                detail={detail}
+                sameRoute={sameRoute}
+                className="mt-4"
+            />
         </section>
     );
 }
