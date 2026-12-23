@@ -1,22 +1,12 @@
 import { Link } from '@inertiajs/react';
-import {
-    ArrowRight,
-    ArrowRightLeft,
-    Ellipsis,
-    RotateCcw,
-    SkipForward,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 
-import type { EditablePlanDay, MoveWarning, PlanDay } from '@/lib/plan';
+import type { EditablePlanDay, PlanDay } from '@/lib/plan';
 
 import PacingSetter from '@/components/pacing/PacingSetter';
 import PacingSplits from '@/components/pacing/PacingSplits';
-import {
-    AskedRanResult,
-    ChangeRow,
-    DeltaTag,
-} from '@/components/plan/DeltaPair';
+import { AskedRanResult, ChangeRow } from '@/components/plan/DeltaPair';
 import QualityOverrideAction, {
     WhyLink,
     WhyNote,
@@ -27,6 +17,7 @@ import { cn } from '@/lib/cn';
 import { formatDurationHMS, parseNaiveLocalDate } from '@/lib/pace';
 import {
     dayStatusGlyph,
+    dayVerdict,
     deltaDirection,
     easedFromDelta,
     fallOffTiltWhy,
@@ -34,16 +25,12 @@ import {
     judgedDayResult,
     paceEaseDelta,
     raceLongPaceLabel,
-    ranHot,
     sessionHint,
-    SESSION_TYPE_ICON,
     SESSION_TYPE_LABEL,
     sessionLabel,
     TIME_TRIAL_LABEL,
     UNAIMED_TRIAL_LABEL,
-    STATUS_LABEL,
-    STATUS_MEANING,
-    targetLabel,
+    VERDICT_MEANING,
     workLabel,
     volumeAdjustedFrom,
     weekdayLabel,
@@ -130,7 +117,7 @@ export const DROPPED_WHY =
 
 type DroppedSession = NonNullable<PlanDay['dropped_from']>;
 
-function droppedLabel(dropped: DroppedSession): string {
+export function droppedLabel(dropped: DroppedSession): string {
     if (dropped.time_trial) {
         return dropped.baseline ? UNAIMED_TRIAL_LABEL : TIME_TRIAL_LABEL;
     }
@@ -139,7 +126,7 @@ function droppedLabel(dropped: DroppedSession): string {
 }
 
 /** Why next week's day runs easy, and whether its session can come back once the week starts. */
-function pendingDropReason(
+export function pendingDropReason(
     drop: NonNullable<EditablePlanDay['pending_drop']>,
     date: string,
 ): string {
@@ -204,7 +191,7 @@ function dayPoint(day: PlanDay) {
  * nothing logged, no note and no clamp has nothing to show; a future
  * day with a session type but no segments yet (no VDOT to size them) is the
  * same case. A changed day always has detail: the full old -> new pairs live
- * only there, never in the headline.
+ * only there, never in the hero.
  */
 export function hasDayDetail(day: EditablePlanDay): boolean {
     const {
@@ -216,9 +203,9 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         weekFitDelta,
     } = dayChanges(day);
     const { purpose, doseWhy, tiltWhy, hint } = dayPoint(day);
-    const { move, skip, restore } = day.actions;
 
     return (
+        dayRan(day) ||
         day.segments.some((s) => (s.minutes ?? 0) > 0) ||
         day.pending_drop !== null ||
         droppedDelta !== null ||
@@ -239,49 +226,37 @@ export function hasDayDetail(day: EditablePlanDay): boolean {
         Boolean(day.result_note) ||
         day.activities.length > 0 ||
         day.override !== null ||
-        day.pacing !== null ||
-        move ||
-        skip ||
-        restore
+        day.pacing !== null
     );
 }
 
-/**
- * A day in one glance: its session, what it asked (and, once judged, what
- * was run), small change tags, and the verdict. Tags never carry the old
- * value or an arrow; those live in {@see DayDetail}'s labelled rows.
- */
-export function DayHeadline({ day }: Readonly<{ day: PlanDay }>) {
-    const judged = judgedDayResult(day);
-    const pace = judged === null ? targetLabel(day) : null;
-    const isRest = day.session_type === 'rest';
-    const { budgetDelta, hardDayDelta, sessionDelta, paceDelta, weekFitDelta } =
-        dayChanges(day);
-    // A day excused before it passes is still `planned` server-side until
-    // plan:score-compliance runs the next morning; the headline says "skipped" now.
-    let status: string = day.skipped ? 'skip' : day.status;
-    const glyph = dayStatusGlyph(day);
-    if (status === 'overreached' && ranHot(day)) {
-        status = 'hot';
+/** Whether the day has a result to state: a judged session, or a rest day run anyway. */
+function dayRan(day: PlanDay): boolean {
+    return day.session_type === 'rest'
+        ? day.ran_anyway
+        : judgedDayResult(day) !== null || dayVerdict(day) !== null;
+}
+
+/** How a day went: what it asked beside what was run, then its verdict and score. */
+function DayResult({ day }: Readonly<{ day: PlanDay }>) {
+    if (!dayRan(day)) {
+        return null;
+    }
+    if (day.session_type === 'rest') {
+        return (
+            <p className="mb-3 text-xs font-semibold text-leaf-ink">
+                ran anyway · {daySummary(day)}
+            </p>
+        );
     }
 
-    const tags = Array.from(
-        new Set(
-            [
-                budgetDelta !== null ? 'budget full' : null,
-                hardDayDelta !== null ? 'two hard days' : null,
-                sessionDelta !== null || paceDelta !== null ? 'eased' : null,
-                weekFitDelta?.tag ?? null,
-            ].filter((tag): tag is string => tag !== null),
-        ),
-    );
+    const judged = judgedDayResult(day);
+    const verdict = dayVerdict(day);
+    const glyph = dayStatusGlyph(day);
 
     return (
-        <span className="block min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-foreground">
-                {sessionLabel(day)}
-            </span>
-            {!isRest && judged !== null && (
+        <div className="mb-3">
+            {judged !== null && (
                 <AskedRanResult
                     askedKm={judged.askedKm}
                     asked={judged.asked}
@@ -289,63 +264,30 @@ export function DayHeadline({ day }: Readonly<{ day: PlanDay }>) {
                     ran={judged.ran}
                 />
             )}
-            {!isRest && judged === null && (
-                <span className="mt-0.5 block text-xs text-text-2">
-                    {day.distance_km} km
-                    {pace !== null && ` · ${pace}`}
-                </span>
-            )}
-            {tags.length > 0 && (
-                <span className="mt-0.5 flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
-                        <DeltaTag key={tag}>{tag}</DeltaTag>
-                    ))}
-                </span>
-            )}
-            {isRest && day.ran_anyway && (
-                <span className="mt-0.5 block text-xs font-semibold text-leaf-ink">
-                    ran anyway · {daySummary(day)}
-                </span>
-            )}
-            {!isRest && STATUS_LABEL[status] && (
-                <span
-                    title={STATUS_MEANING[status]}
+            {verdict !== null && (
+                <p
+                    title={VERDICT_MEANING[verdict]}
                     className="mt-1 flex items-center gap-1 text-label-micro text-text-2"
                 >
                     {glyph !== null && (
                         <Icon icon={glyph} className="size-3" aria-hidden />
                     )}
-                    {STATUS_LABEL[status]}
+                    {verdict}
                     {day.compliance_score != null &&
                         ` · ${complianceLabel(day)}`}
-                </span>
+                </p>
             )}
-        </span>
+        </div>
     );
 }
 
 /**
- * Everything a day holds beyond its headline: the eased-value change rows,
- * what the session is for, the readiness step-down
- * beside the standing prescription, credit and heat notes, the segment
- * graph, a race or trial day's pacing, what was actually run and the Move, Skip and restore actions
- * `SessionEditRules` allows.
+ * Everything a day holds beyond its hero: how it went, the eased-value change
+ * rows, what the session is for, the readiness step-down beside the standing
+ * prescription, credit and heat notes, the segment graph, a race or trial
+ * day's pacing and what was actually run.
  */
-export default function DayDetail({
-    day,
-    weekDays,
-    onMove,
-    onSkip,
-    onUnskip,
-}: Readonly<{
-    day: EditablePlanDay;
-    weekDays: PlanDay[];
-    onMove: (toDate: string) => void;
-    onSkip: () => void;
-    onUnskip: () => void;
-}>) {
-    const [picking, setPicking] = useState(false);
-    const [moreOpen, setMoreOpen] = useState(false);
+export default function DayDetail({ day }: Readonly<{ day: EditablePlanDay }>) {
     const [whyOpen, setWhyOpen] = useState(false);
 
     const {
@@ -393,7 +335,6 @@ export default function DayDetail({
           ? null
           : DROPPED_WHY;
     const { purpose, doseWhy, tiltWhy, hint } = dayPoint(day);
-    const { move: canMove, skip: canSkip, restore: canUnskip } = day.actions;
     const showsPoint =
         purpose !== null ||
         doseWhy !== null ||
@@ -402,6 +343,7 @@ export default function DayDetail({
 
     return (
         <>
+            <DayResult day={day} />
             {replaced && (
                 <>
                     <p className="text-xs text-text-2">
@@ -519,6 +461,7 @@ export default function DayDetail({
                     sessionId={day.id}
                     override={day.override}
                     whyOpen={linkedRow !== null ? whyOpen : undefined}
+                    withButton={false}
                 />
             )}
             {showsPoint && (
@@ -598,158 +541,6 @@ export default function DayDetail({
                 </div>
             )}
             {day.activities.length > 0 && <RunList runs={day.activities} />}
-            {(canMove || canSkip || canUnskip) && (
-                <div className="mt-3">
-                    {picking ? (
-                        <>
-                            <div className="grid grid-cols-7 gap-1.5">
-                                {weekDays.map((target) => {
-                                    const valid = day.move_targets.includes(
-                                        target.date,
-                                    );
-                                    const swaps =
-                                        valid && target.session_type !== 'rest';
-                                    const swapIcon = swaps
-                                        ? SESSION_TYPE_ICON[target.session_type]
-                                        : undefined;
-                                    const warned =
-                                        valid &&
-                                        target.date in day.move_warnings;
-                                    return (
-                                        <button
-                                            key={target.date}
-                                            type="button"
-                                            disabled={!valid}
-                                            title={
-                                                valid
-                                                    ? moveTargetLabel(
-                                                          target,
-                                                          swaps,
-                                                          day.move_warnings[
-                                                              target.date
-                                                          ],
-                                                      )
-                                                    : undefined
-                                            }
-                                            onClick={() => {
-                                                onMove(target.date);
-                                                setPicking(false);
-                                            }}
-                                            className={cn(
-                                                'pressable focus-ring flex aspect-square flex-col items-center justify-center gap-0.5 rounded-sm border text-xs font-semibold text-foreground',
-                                                warned
-                                                    ? 'border-citrus'
-                                                    : 'border-border-strong',
-                                                !valid && 'opacity-40',
-                                            )}
-                                        >
-                                            {weekdayLabel(target.date)}
-                                            {swapIcon && (
-                                                <Icon
-                                                    icon={swapIcon}
-                                                    className="size-3 text-text-3"
-                                                    aria-hidden
-                                                />
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {Object.entries(day.move_warnings).map(
-                                ([date, warning]) => (
-                                    <p
-                                        key={date}
-                                        className="mt-1.5 text-label-micro text-citrus-ink"
-                                    >
-                                        {weekdayLabel(date).toLowerCase()} ·{' '}
-                                        {besideLabel(warning)}
-                                    </p>
-                                ),
-                            )}
-                        </>
-                    ) : (
-                        <div className="flex flex-wrap items-center gap-3">
-                            {(canMove || canSkip) && (
-                                <button
-                                    type="button"
-                                    aria-label="more actions"
-                                    aria-expanded={moreOpen}
-                                    onClick={() => setMoreOpen((open) => !open)}
-                                    className="pressable focus-ring grid size-7 place-items-center rounded-full border border-border text-text-2"
-                                >
-                                    <Icon
-                                        icon={Ellipsis}
-                                        className="size-4"
-                                        aria-hidden
-                                    />
-                                </button>
-                            )}
-                            {canMove && moreOpen && (
-                                <button
-                                    type="button"
-                                    onClick={() => setPicking(true)}
-                                    className="pressable focus-ring flex items-center gap-1.5 text-label-micro text-horizon-ink"
-                                >
-                                    <Icon
-                                        icon={ArrowRightLeft}
-                                        className="size-3"
-                                        aria-hidden
-                                    />
-                                    move
-                                </button>
-                            )}
-                            {canSkip && moreOpen && (
-                                <button
-                                    type="button"
-                                    onClick={onSkip}
-                                    className="pressable focus-ring flex items-center gap-1.5 text-label-micro text-horizon-ink"
-                                >
-                                    <Icon
-                                        icon={SkipForward}
-                                        className="size-3"
-                                        aria-hidden
-                                    />
-                                    skip
-                                </button>
-                            )}
-                            {canUnskip && (
-                                <div className="w-full">
-                                    <button
-                                        type="button"
-                                        onClick={onUnskip}
-                                        className="pressable focus-ring flex items-center gap-1.5 text-label-micro text-horizon-ink"
-                                    >
-                                        <Icon
-                                            icon={RotateCcw}
-                                            className="size-3"
-                                            aria-hidden
-                                        />
-                                        restore
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            )}
         </>
     );
-}
-
-function besideLabel(warning: Readonly<MoveWarning>): string {
-    return `beside ${weekdayLabel(warning.beside).toLowerCase()}'s ${SESSION_TYPE_LABEL[warning.session_type] ?? warning.session_type}`;
-}
-
-function moveTargetLabel(
-    target: PlanDay,
-    swaps: boolean,
-    warning: Readonly<MoveWarning> | undefined,
-): string {
-    const action = swaps
-        ? `swap with ${weekdayLabel(target.date).toLowerCase()}'s ${SESSION_TYPE_LABEL[target.session_type] ?? target.session_type}`
-        : `move to ${weekdayLabel(target.date).toLowerCase()}`;
-
-    return warning === undefined
-        ? action
-        : `${action}, ${besideLabel(warning)}`;
 }

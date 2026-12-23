@@ -18,14 +18,13 @@ import type {
 } from '@/types/inertia';
 
 import AddRacePrompt from '@/components/plan/AddRacePrompt';
-import PlanHeading from '@/components/plan/PlanHeading';
-import PlanRaceCard from '@/components/plan/PlanRaceCard';
+import PlanRaceCard, { leadsWithRace } from '@/components/plan/PlanRaceCard';
 import RegenerateButton from '@/components/plan/RegenerateButton';
 import SeasonHeaderCard from '@/components/plan/SeasonHeaderCard';
 import SeasonTimeline from '@/components/plan/SeasonTimeline';
-import EmptyPanel from '@/components/ui/EmptyPanel';
+import EffortHero from '@/components/temari/EffortHero';
+import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
-import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
 import { showToast } from '@/hooks/useToast';
 import { appLayout } from '@/layouts/appLayout';
@@ -46,6 +45,8 @@ interface PlanAdaptation {
     headline: string;
     detail: string;
     deload: boolean;
+    /** False on a week the plan left as written. */
+    changed: boolean;
 }
 
 interface PlanProps {
@@ -223,95 +224,101 @@ export default function Plan({
             },
         );
 
+    const hasPlan = weeks.length > 0 && season !== null;
+    const recheckNotice = planRecalibration?.pending && (
+        <Card
+            role="status"
+            padding="panel"
+            className="flex items-start gap-2 text-sm"
+        >
+            <Icon
+                icon={RefreshCw}
+                className="mt-0.5 size-4 flex-none text-horizon-ink"
+                aria-hidden
+            />
+            <div>
+                <p className="font-semibold">rechecking your plan</p>
+                <p className="mt-0.5 leading-relaxed text-text-2">
+                    the current plan stays in place while your latest HR zones
+                    are applied.
+                </p>
+            </div>
+        </Card>
+    );
+    const goalRace = leadsWithRace(raceCard) && (
+        <PlanRaceCard
+            card={raceCard}
+            supportedTimeSec={raceSupportedTimeSec}
+            candidate={raceOutcomeCandidate}
+            longestRun={longestRun}
+        />
+    );
+
     return (
         <>
             <Head title="Plan" />
+            <h1 className="sr-only">plan</h1>
+            {hasPlan ? (
+                <SeasonTimeline
+                    weeks={seasonSummary}
+                    forecast={forecast ?? null}
+                    detailByWeekStart={detailByWeekStart}
+                    today={today}
+                    raceDate={race?.race_date ?? null}
+                    raceCard={raceCard}
+                    weekFocus={adaptation?.changed ? adaptation : null}
+                    nextWeek={nextWeek}
+                    weekSize={weekSize}
+                    focusDay={focusDay}
+                    selectedDay={selectedDay}
+                    notice={recheckNotice}
+                    onMove={moveSession}
+                    onSkip={skipSession}
+                    onUnskip={unskipSession}
+                    onLoadWeek={loadPastWeek}
+                >
+                    <SeasonHeaderCard
+                        weekIndex={season.week_index}
+                        totalWeeks={season.total_weeks}
+                        adherencePct={seasonAdherencePct}
+                        weeks={seasonSummary}
+                        raceCard={raceCard}
+                        race={goalRace}
+                        underReadyLine={season.under_ready_line}
+                    />
+                </SeasonTimeline>
+            ) : (
+                <>
+                    <div className="page-hero">
+                        <EffortHero
+                            tone="rest"
+                            voice="no plan yet, regenerate and i'll lay out the weeks ahead."
+                            action={
+                                <RegenerateButton
+                                    primary
+                                    cooldownSeconds={regenerateCooldownSeconds}
+                                />
+                            }
+                        />
+                    </div>
+                    <PageContainer className="flex flex-col gap-4 pb-0">
+                        {recheckNotice}
+                        <Card>{goalRace || <AddRacePrompt />}</Card>
+                    </PageContainer>
+                </>
+            )}
             <PageContainer>
-                <PlanHeading
-                    action={
+                <div className="flex items-center justify-between gap-3">
+                    <p className="type-label text-text-2">
+                        {sessionsPerWeek} sessions a week
+                    </p>
+                    {hasPlan && (
                         <RegenerateButton
                             cooldownSeconds={regenerateCooldownSeconds}
                         />
-                    }
-                />
-                <p className="mt-1 mb-4 text-xs text-text-2">
-                    {sessionsPerWeek} sessions a week
-                </p>
-
-                <PlanRaceCard
-                    card={raceCard}
-                    today={today}
-                    supportedTimeSec={raceSupportedTimeSec}
-                    candidate={raceOutcomeCandidate}
-                    longestRun={longestRun}
-                    className="mb-4"
-                />
-
-                {planRecalibration?.pending && (
-                    <div
-                        role="status"
-                        className="mb-4 flex items-start gap-2 rounded-md border border-border-strong bg-muted pad-panel"
-                    >
-                        <Icon
-                            icon={RefreshCw}
-                            className="mt-0.5 size-3.5 flex-none text-horizon-ink"
-                            aria-hidden
-                        />
-                        <div>
-                            <p className="text-xs font-semibold text-foreground">
-                                rechecking your plan
-                            </p>
-                            <p className="mt-0.5 text-xs leading-relaxed text-text-2">
-                                the current plan stays in place while your
-                                latest HR zones are applied.
-                            </p>
-                        </div>
-                    </div>
-                )}
-
-                {weeks.length === 0 || season === null ? (
-                    <>
-                        <EmptyPanel
-                            face
-                            title="no plan yet."
-                            body="hit regenerate and temari will lay out the weeks ahead."
-                            className="mt-6"
-                        />
-                        {(raceCard === null ||
-                            raceCard.state === 'result_recorded') && (
-                            <AddRacePrompt className="mt-4" />
-                        )}
-                    </>
-                ) : (
-                    <LaneStack className="mt-6">
-                        <SeasonHeaderCard
-                            weekIndex={season.week_index}
-                            totalWeeks={season.total_weeks}
-                            adherencePct={seasonAdherencePct}
-                            weeks={seasonSummary}
-                            raceCard={raceCard}
-                            underReadyLine={season.under_ready_line}
-                        />
-                        <SeasonTimeline
-                            weeks={seasonSummary}
-                            forecast={forecast ?? null}
-                            detailByWeekStart={detailByWeekStart}
-                            today={today}
-                            raceDate={race?.race_date ?? null}
-                            weekFocus={adaptation}
-                            nextWeek={nextWeek}
-                            weekSize={weekSize}
-                            focusDay={focusDay}
-                            selectedDay={selectedDay}
-                            onMove={moveSession}
-                            onSkip={skipSession}
-                            onUnskip={unskipSession}
-                            onLoadWeek={loadPastWeek}
-                        />
-                    </LaneStack>
-                )}
-
-                <footer className="mt-8 border-t border-border pt-3 text-xs text-text-3">
+                    )}
+                </div>
+                <footer className="mt-4 border-t border-border pt-3 text-xs text-text-3">
                     {disclaimerLine}{' '}
                     <Link
                         href="/training-disclaimer"

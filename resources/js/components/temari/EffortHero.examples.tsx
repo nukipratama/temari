@@ -102,6 +102,19 @@ export default {
             ),
         },
         {
+            name: 'without the ring',
+            render: () => (
+                <EffortHero
+                    tone="easy"
+                    gauge={false}
+                    eyebrow="Sat, dec 26 · next up"
+                    figure="5.0"
+                    facts={['easy day', 'km to run', '6:59/km']}
+                    voice="slow enough to talk."
+                />
+            ),
+        },
+        {
             name: 'no plan',
             render: () => (
                 <EffortHero

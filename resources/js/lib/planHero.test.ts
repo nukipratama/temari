@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+
+import type { EditablePlanDay } from '@/lib/plan';
+import type { PlanRaceCard } from '@/types/inertia';
+
+import { editablePlanDay } from '@/components/catalogue/fixtures';
+
+import { planHero } from './planHero';
+
+const TODAY = '2026-06-17';
+
+const RACE: PlanRaceCard = {
+    state: 'ahead',
+    race_id: 1,
+    race_date: '2026-06-21',
+    distance_m: 10_000,
+    goal_time_sec: 3_600,
+    name: 'City 10K',
+    days_to_race: 4,
+    finish_time_sec: null,
+};
+
+function hero(
+    overrides: Partial<EditablePlanDay> = {},
+    context: Partial<Parameters<typeof planHero>[1]> = {},
+) {
+    return planHero(
+        editablePlanDay({
+            date: '2026-06-18',
+            status: 'planned',
+            distance_km: 8,
+            prescribed_km: null,
+            actual_km: null,
+            ...overrides,
+        }),
+        { today: TODAY, raceCard: null, nextDate: '2026-06-18', ...context },
+    );
+}
+
+describe('planHero', () => {
+    it.each([
+        ['easy', 'easy'],
+        ['long', 'steady'],
+        ['tempo', 'steady'],
+        ['interval', 'hard'],
+    ])("paints a %s day in its effort's tone", (session_type, tone) => {
+        expect(hero({ session_type })).toMatchObject({
+            tone,
+            eyebrow: 'Thu, jun 18 · next up',
+            figure: '8.0',
+        });
+    });
+
+    it('names today, and only the next session as next up', () => {
+        expect(hero({ date: TODAY }, { nextDate: TODAY }).eyebrow).toBe(
+            'Wed, jun 17 · today',
+        );
+        expect(hero({ date: '2026-06-19' }).eyebrow).toBe('Fri, jun 19');
+    });
+
+    it.each([
+        ['done', { status: 'done' }],
+        ['missed', { status: 'missed' }],
+        ['partial', { status: 'partial' }],
+        ['overreached', { status: 'overreached' }],
+        ['ran hot', { status: 'overreached', ran_hot: true }],
+        ['skipped', { skipped: true }],
+    ] as const)('says %s in words', (word, overrides) => {
+        expect(hero({ date: '2026-06-16', ...overrides }).eyebrow).toBe(
+            `Tue, jun 16 · ${word}`,
+        );
+    });
+
+    it('shows a skipped day as rest, with what was planned', () => {
+        expect(hero({ session_type: 'tempo', skipped: true })).toMatchObject({
+            tone: 'rest',
+            figure: 'rest',
+            facts: ['tempo', '8.0 km planned'],
+        });
+    });
+
+    it('counts a day that has gone by as planned, not to run', () => {
+        expect(
+            hero({
+                date: '2026-06-16',
+                session_type: 'tempo',
+                status: 'missed',
+            }).facts,
+        ).toContain('km planned');
+        expect(hero().facts).toContain('km to run');
+    });
+
+    it('invites a move only while a missed day can still take one', () => {
+        const missed = { date: '2026-06-16', status: 'missed' } as const;
+
+        expect(
+            hero({
+                ...missed,
+                actions: { move: true, skip: false, restore: false },
+            }).voice,
+        ).toBe('you can still move it.');
+        expect(hero(missed).voice).toBe('not run, on to the next one.');
+    });
+
+    it('draws a rest day dark, and says when its session was made up', () => {
+        const rest = { session_type: 'rest', distance_km: 0 };
+
+        expect(hero(rest)).toMatchObject({
+            tone: 'rest',
+            figure: 'rest',
+            voice: 'rest is part of the plan.',
+        });
+        expect(hero({ ...rest, made_up_on: '2026-06-19' }).voice).toBe(
+            'made up on Fri.',
+        );
+    });
+
+    it('draws race day in lime with the goal time', () => {
+        expect(
+            hero(
+                { date: '2026-06-21', session_type: 'race' },
+                { raceCard: RACE },
+            ),
+        ).toMatchObject({ tone: 'race', figure: '60:00' });
+    });
+
+    it('closes a week with nothing left to run on today', () => {
+        expect(hero({ date: TODAY }, { nextDate: null }).voice).toBe(
+            'nothing left to run this week.',
+        );
+    });
+});

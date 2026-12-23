@@ -47,11 +47,11 @@ function heroSessionName(day: WeekPlanDay): string {
         : label;
 }
 
-function ranKm(day: WeekPlanDay): number | null {
+export function ranKm(day: WeekPlanDay): number | null {
     return day.actual_km !== null && day.actual_km > 0 ? day.actual_km : null;
 }
 
-type DayHero = Omit<TodayHero, 'week'>;
+export type DayHero = Omit<TodayHero, 'week'>;
 
 function raceHero(
     race: NonNullable<WeekPlan['race_today']>,
@@ -87,7 +87,7 @@ function raceHero(
     };
 }
 
-function sessionHero(day: WeekPlanDay): DayHero {
+function sessionHero(day: WeekPlanDay, unrunUnit: string): DayHero {
     const ran = ranKm(day);
     const tone = sessionTypeEffort(day.session_type);
 
@@ -113,7 +113,7 @@ function sessionHero(day: WeekPlanDay): DayHero {
             ran === null
                 ? [
                       heroSessionName(day),
-                      'km to run',
+                      unrunUnit,
                       targetLabel(day, { brief: true }),
                   ]
                 : [
@@ -123,6 +123,17 @@ function sessionHero(day: WeekPlanDay): DayHero {
                   ],
         ),
     };
+}
+
+/** One day of the plan as a hero: race day in lime, any other day by its session. */
+export function dayHero(
+    day: WeekPlanDay,
+    race: WeekPlan['race_today'],
+    unrunUnit = 'km to run',
+): DayHero {
+    return race === null
+        ? sessionHero(day, unrunUnit)
+        : raceHero(race, ranKm(day));
 }
 
 /** What Home opens with today: the color, the rings, the one figure and what stands beside it. */
@@ -176,10 +187,7 @@ export function todayHero(
         };
     }
 
-    const hero =
-        weekPlan.race_today === null
-            ? sessionHero(today)
-            : raceHero(weekPlan.race_today, ranKm(today));
+    const hero = dayHero(today, weekPlan.race_today);
 
     return {
         ...hero,

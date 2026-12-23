@@ -72,6 +72,18 @@ describe('RegenerateButton', () => {
         ).toBeEnabled();
     });
 
+    it('says regenerate in words, in lime only while it is the one call to action', () => {
+        const { rerender } = render(
+            <RegenerateButton cooldownSeconds={null} />,
+        );
+        const button = screen.getByRole('button', { name: 'regenerate' });
+        expect(button).toHaveTextContent('regenerate');
+        expect(button).not.toHaveClass('bg-horizon');
+
+        rerender(<RegenerateButton primary cooldownSeconds={null} />);
+        expect(button).toHaveClass('bg-horizon');
+    });
+
     it('counts the cooldown down and frees the button at zero', () => {
         vi.useFakeTimers();
         try {

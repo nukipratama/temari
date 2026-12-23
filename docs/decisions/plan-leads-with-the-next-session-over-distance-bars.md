@@ -14,6 +14,8 @@ code_refs:
 
 > **Partly superseded (2026-12-24) by [[week-bars-carry-no-status-mark]]:** the status glyph, and the two-tone bar on past days.
 
+> **Partly superseded (2026-12-24) by [[the-plan-hero-is-the-selected-day]]:** the day panel is gone, and the weeks list is folded.
+
 Partly supersedes [[plan-page-leads-with-this-week]], which rejected both a leading session and bars sized by km.
 
 ## Context

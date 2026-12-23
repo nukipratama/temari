@@ -6,6 +6,7 @@ import Skeleton, {
     SkeletonProse,
     SkeletonRows,
     SkeletonStats,
+    SkeletonWeekBars,
 } from './Skeleton';
 
 describe('Skeleton', () => {
@@ -62,5 +63,13 @@ describe('SkeletonRows', () => {
     it('repeats a row per requested item', () => {
         const { container } = render(<SkeletonRows count={4} />);
         expect(container.querySelectorAll('.skeleton')).toHaveLength(4);
+    });
+});
+
+describe('SkeletonWeekBars', () => {
+    it('holds a total over seven bars, announced as loading', () => {
+        const { container } = render(<SkeletonWeekBars />);
+        expect(screen.getByRole('status')).toHaveAccessibleName('Loading');
+        expect(container.querySelectorAll('.skeleton')).toHaveLength(8);
     });
 });

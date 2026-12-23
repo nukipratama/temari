@@ -101,16 +101,6 @@ export function nextPhaseOf(
     return null;
 }
 
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
-
-/** Whole weeks from the week starting `weekStartIso` to the week the race date falls in; 0 in race week. */
-export function weeksToRace(weekStartIso: string, raceDateIso: string): number {
-    return Math.round(
-        (mondayOf(raceDateIso).getTime() - mondayOf(weekStartIso).getTime()) /
-            MS_PER_WEEK,
-    );
-}
-
 /** "1 week", "8 weeks". */
 export function weeksLabel(count: number): string {
     return `${count} ${count === 1 ? 'week' : 'weeks'}`;
@@ -143,15 +133,15 @@ export const STATUS_LABEL: Record<string, string> = {
     skip: 'skipped',
 };
 
-/** What each verdict means: a day is graded on its distance and on the session's intent. */
-export const STATUS_MEANING: Record<string, string> = {
+/** What each verdict of {@link dayVerdict} means: a day is graded on its distance and on the session's intent. */
+export const VERDICT_MEANING: Record<string, string> = {
     done: 'ran the distance and the session it asked for',
     partial:
         'short on the distance, or the run missed what the session was for',
     missed: 'no run, or too little to count',
     overreached: 'well past the distance',
-    hot: 'ran harder than the session asked',
-    skip: 'excused, not graded',
+    'ran hot': 'ran harder than the session asked',
+    skipped: 'excused, not graded',
 };
 
 /**
@@ -186,6 +176,28 @@ export function dayStatusGlyph(day: PlanDay): IconComponent | null {
         return STATUS_GLYPH.skip ?? null;
     }
     return STATUS_GLYPH[day.status] ?? null;
+}
+
+/** The one word a day's verdict reads as; null on a rest day or one not judged yet. */
+export function dayVerdict(day: PlanDay): string | null {
+    if (day.session_type === 'rest') {
+        return null;
+    }
+    if (day.skipped) {
+        return 'skipped';
+    }
+
+    return STATUS_LABEL[ranHot(day) ? 'hot' : day.status] ?? null;
+}
+
+/** Whether a day still asks for a run: a session from today on, not excused and not credited yet. */
+export function stillToRun(day: PlanDay, today: string): boolean {
+    return (
+        day.date >= today &&
+        day.session_type !== 'rest' &&
+        day.status === 'planned' &&
+        !day.skipped
+    );
 }
 
 /**
@@ -822,7 +834,7 @@ export function weekdayLabel(iso: string): string {
 /** Below this much headroom over the booked sessions, Today names what the budget still has to cover. */
 const HARD_BUDGET_HEADROOM_MINUTES = 10;
 
-function listed(items: string[]): string {
+export function listed(items: string[]): string {
     return items.length < 2
         ? (items[0] ?? '')
         : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;

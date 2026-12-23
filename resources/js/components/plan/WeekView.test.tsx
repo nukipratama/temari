@@ -19,14 +19,6 @@ import { defined } from '@/test/defined';
 
 import WeekView from './WeekView';
 
-/** Move and skip sit behind the day panel's "more actions" overflow. */
-function openMoreActions() {
-    const more = screen.queryByRole('button', { name: 'more actions' });
-    if (more?.getAttribute('aria-expanded') === 'false') {
-        fireEvent.click(more);
-    }
-}
-
 vi.mock('@/lib/http', () => ({
     getJson: vi.fn().mockResolvedValue({ ok: false }),
     postJson: vi.fn().mockResolvedValue({ ok: true }),
@@ -171,6 +163,16 @@ function renderWeek(overrides: Partial<Parameters<typeof WeekView>[0]> = {}) {
     };
 }
 
+const hero = () => screen.getByRole('tabpanel');
+const openWhy = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'why this week' }));
+const UNDER_CAP = {
+    cap_minutes: 60,
+    spent_minutes: 29,
+    booked_minutes: 15,
+    left_minutes: 16,
+};
+
 const selectedTab = () =>
     screen
         .getAllByRole('tab')
@@ -182,26 +184,32 @@ describe('WeekView', () => {
         clearNavigationMemory();
     });
 
-    it('opens with the hard-minute wallet when the week carries one, and not otherwise', () => {
-        const { rerender } = renderWeek();
-        expect(
-            screen.queryByText('Hard min this week'),
-        ).not.toBeInTheDocument();
+    it.each([
+        [16, false],
+        [0, true],
+        [-6, true],
+    ])(
+        'warns about hard minutes in the open only at or over the cap: %i left',
+        (left_minutes, warned) => {
+            renderWeek({ hardBudget: { ...UNDER_CAP, left_minutes } });
+            expect(screen.queryByText(/^hard minutes:/) !== null).toBe(warned);
 
-        rerender({
-            hardBudget: {
-                cap_minutes: 60,
-                spent_minutes: 29,
-                booked_minutes: 15,
-                left_minutes: 16,
-            },
-        });
+            openWhy();
+            expect(screen.getAllByText(/^hard minutes:/)).toHaveLength(1);
+            expect(screen.getByText('29 hard min run')).toBeInTheDocument();
+        },
+    );
 
-        expect(screen.getByText('Hard min this week')).toBeInTheDocument();
+    it('says nothing about hard minutes on a week that carries no cap', () => {
+        renderWeek();
+        openWhy();
+
+        expect(screen.queryByText(/hard min/)).not.toBeInTheDocument();
     });
 
     it('shows what this week does to next week only when something is at stake', () => {
         const { rerender } = renderWeek();
+        openWhy();
         expect(
             screen.queryByRole('region', { name: 'next week, as of now' }),
         ).not.toBeInTheDocument();
@@ -227,13 +235,18 @@ describe('WeekView', () => {
         ).toHaveTextContent(/tempo\s*→\s*easy/);
     });
 
-    it('heads the week with its number, dates, target, sessions and adherence', () => {
+    it("heads the week with its total against its target, and keeps the rest behind 'why this week'", () => {
         renderWeek();
 
-        expect(screen.getByText('Week 3')).toBeInTheDocument();
-        expect(screen.getByText('jun 15–21')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+            '12.0 km this week',
+        );
+        expect(screen.getByText('of 30.4 · base')).toBeInTheDocument();
+        expect(screen.queryByText(/5 sessions/)).not.toBeInTheDocument();
+
+        openWhy();
         expect(
-            screen.getByText('30.4 km target · 5 sessions · 50%'),
+            screen.getByText(/week 3, jun 15–21 · 5 sessions · 50%/),
         ).toBeInTheDocument();
     });
 
@@ -241,15 +254,16 @@ describe('WeekView', () => {
         const { rerender } = renderWeek({
             week: summaryWeek({ type: 'lookahead' }),
         });
-        expect(screen.queryByText(/km target|forecast/)).toBeNull();
+        expect(screen.queryByText(/km/, { selector: 'h2' })).toBeNull();
         expect(document.querySelector('.skeleton')?.tagName).toBe('SPAN');
 
         rerender({
             forecast: [{ week_start: summaryWeek().week_start, km: 33.2 }],
         });
 
-        expect(screen.getByText(/^forecast 33\.2 km/)).toBeInTheDocument();
-        expect(screen.queryByText(/km target/)).toBeNull();
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+            '33.2 km forecast',
+        );
     });
 
     it.each([
@@ -263,9 +277,10 @@ describe('WeekView', () => {
                 days: [day({ distance_km: 6 })],
                 forecast: [{ week_start: summaryWeek().week_start, km }],
             });
+            openWhy();
 
             expect(
-                screen.queryByText(/the days below are sized from/) !== null,
+                screen.queryByText(/the days above are sized from/) !== null,
             ).toBe(shown);
         },
     );
@@ -276,7 +291,7 @@ describe('WeekView', () => {
         });
 
         expect(screen.getByText('26.9')).toBeInTheDocument();
-        expect(screen.getByText('24.6 km target')).toBeInTheDocument();
+        expect(screen.getByText('24.6')).toBeInTheDocument();
     });
 
     it('marks a deload week and the race week in words', () => {
@@ -285,15 +300,16 @@ describe('WeekView', () => {
             raceDate: '2026-06-21',
         });
 
-        expect(screen.getByText('deload week')).toBeInTheDocument();
-        expect(screen.getByText('race week')).toBeInTheDocument();
+        expect(
+            screen.getByText('of 30.4 · deload · race week'),
+        ).toBeInTheDocument();
     });
 
     it('marks a plain week not at all', () => {
         renderWeek({ raceDate: '2026-07-05' });
 
-        expect(screen.queryByText('deload week')).not.toBeInTheDocument();
-        expect(screen.queryByText('race week')).not.toBeInTheDocument();
+        expect(screen.queryByText(/deload/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/race week/)).not.toBeInTheDocument();
     });
 
     it('offers the way back only when given one', () => {
@@ -316,20 +332,22 @@ describe('WeekView', () => {
 
     it('says how another week went without calling it so far', () => {
         renderWeek({ week: summaryWeek({ type: 'history' }) });
+        openWhy();
 
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+            '12.0 km run',
+        );
         expect(screen.getByText('1 done · 1 missed')).toBeInTheDocument();
     });
 
-    it('opens on today', () => {
+    it('opens on the next session to run', () => {
         renderWeek();
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
             'Wed, 6.0 km, easy, today',
         );
-        expect(screen.getByRole('tabpanel')).toHaveTextContent(
-            'Wed · jun 17 · today',
-        );
+        expect(hero()).toHaveTextContent('Wed, jun 17 · today');
     });
 
     it('opens on the first session still to run when the week holds no today', () => {
@@ -341,7 +359,7 @@ describe('WeekView', () => {
         );
     });
 
-    it('falls back to the first day when nothing is left to run', () => {
+    it('falls back to the first session of another week with nothing left to run', () => {
         renderWeek({
             days: [defined(WEEK[0]), defined(WEEK[4])],
             today: '2026-06-22',
@@ -370,8 +388,12 @@ describe('WeekView', () => {
         );
     });
 
-    it('swaps the panel to the tile picked', () => {
+    it('switches the hero to the bar picked, in its own effort', () => {
         renderWeek();
+        expect(hero().querySelector('[data-tone]')).toHaveAttribute(
+            'data-tone',
+            'easy',
+        );
         fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
 
         const panel = screen.getByRole('tabpanel');
@@ -379,8 +401,12 @@ describe('WeekView', () => {
             'aria-label',
             'Thu, 8.0 km, tempo',
         );
-        expect(panel).toHaveTextContent('Thu · jun 18');
-        expect(panel).toHaveTextContent('tempo');
+        expect(panel).toHaveTextContent('Thu, jun 18');
+        expect(panel).toHaveTextContent('tempo day');
+        expect(panel.querySelector('[data-tone]')).toHaveAttribute(
+            'data-tone',
+            'steady',
+        );
         expect(panel).toHaveAttribute('aria-labelledby', selectedTab()!.id);
         expect(selectedTab()).toHaveAttribute('aria-controls', panel.id);
     });
@@ -400,7 +426,18 @@ describe('WeekView', () => {
         expect(selectedTab()).toHaveAttribute('aria-label', before);
     });
 
-    it('opens on the day /plan?day= asked for and scrolls the panel into view', () => {
+    it('switches the hero from the keyboard', () => {
+        renderWeek();
+        const today = selectedTab()!;
+        today.focus();
+        fireEvent.keyDown(today, { key: 'ArrowRight' });
+
+        expect(selectedTab()).toHaveAccessibleName('Thu, 8.0 km, tempo');
+        expect(selectedTab()).toHaveFocus();
+        expect(hero()).toHaveTextContent('tempo day');
+    });
+
+    it('opens on the day /plan?day= asked for, already at the top of the page', () => {
         const scrollIntoView = vi.fn();
         Element.prototype.scrollIntoView = scrollIntoView;
 
@@ -410,7 +447,45 @@ describe('WeekView', () => {
             'aria-label',
             'Tue, 7.0 km, missed',
         );
-        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+        expect(hero()).toHaveTextContent('Tue, jun 16 · missed');
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['missed', { status: 'missed' }],
+        ['skipped', { skipped: true }],
+        ['partial', { status: 'partial' }],
+    ] as const)(
+        'says %s in the hero, since the bar carries no mark',
+        (word, overrides) => {
+            renderWeek({
+                days: [day({ date: '2026-06-16', ...overrides })],
+                focusDay: '2026-06-16',
+            });
+
+            expect(hero()).toHaveTextContent(word);
+        },
+    );
+
+    it('stays on today with a rest hero once nothing is left to run', () => {
+        renderWeek({
+            days: [
+                defined(WEEK[0]),
+                day({
+                    id: 3,
+                    date: TODAY,
+                    session_type: 'rest',
+                    segments: [],
+                    distance_km: 0,
+                }),
+            ],
+        });
+
+        expect(hero()).toHaveTextContent('nothing left to run this week.');
+        expect(hero().querySelector('[data-tone]')).toHaveAttribute(
+            'data-tone',
+            'rest',
+        );
     });
 
     it('restores a saved selected day without changing the scroll position', () => {
@@ -448,6 +523,7 @@ describe('WeekView', () => {
 
     it('says how the week has gone so far', () => {
         renderWeek();
+        openWhy();
 
         expect(
             screen.getByText('1 done · 1 missed so far'),
@@ -460,6 +536,7 @@ describe('WeekView', () => {
                 d.session_type === 'rest' ? { ...d, status: 'done' } : d,
             ),
         });
+        openWhy();
 
         expect(
             screen.getByText('1 done · 1 missed so far'),
@@ -468,11 +545,12 @@ describe('WeekView', () => {
 
     it('says nothing about progress before any day is graded', () => {
         renderWeek({ days: [defined(WEEK[2]), defined(WEEK[3])] });
+        openWhy();
 
         expect(screen.queryByText(/so far/)).not.toBeInTheDocument();
     });
 
-    it('shows the adaptation note in full above the strip', () => {
+    it("keeps the adaptation note behind 'why this week'", () => {
         renderWeek({
             focus: {
                 headline: 'Holding the line.',
@@ -480,15 +558,14 @@ describe('WeekView', () => {
             },
         });
 
-        const note = screen.getByText('Holding the line.');
+        expect(screen.queryByText('Holding the line.')).toBeNull();
+
+        openWhy();
+        expect(screen.getByText('Holding the line.')).toBeVisible();
         expect(screen.getByText('Volume stays put this week.')).toBeVisible();
-        expect(
-            note.compareDocumentPosition(screen.getByRole('tablist')) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
     });
 
-    it("lists a dropped session in the week's changes and opens its day with the bring-back", () => {
+    it("lists a dropped session in the week's changes and shows its day with the bring-back", () => {
         renderWeek({
             focus: {
                 headline: 'one less quality session',
@@ -514,15 +591,14 @@ describe('WeekView', () => {
             ),
         });
 
-        const change = screen.getByRole('button', {
-            name: /thu.*tempo.*easy.*can bring back/i,
-        });
-        fireEvent.click(change);
+        const line = screen.getByRole('button', { name: /1 day changed/ });
+        expect(line).toHaveTextContent('thu, tempo → easy · can bring back');
+        fireEvent.click(line);
+        fireEvent.click(screen.getByRole('button', { name: /^thu/ }));
 
-        const panel = screen.getByRole('tabpanel');
-        expect(panel).toHaveTextContent(/in place of your tempo\./);
+        expect(hero()).toHaveTextContent('Thu, jun 18');
         expect(
-            within(panel).getByRole('button', {
+            within(hero()).getByRole('button', {
                 name: "bring back thursday's tempo",
             }),
         ).toBeVisible();
@@ -550,20 +626,21 @@ describe('WeekView', () => {
             ),
         });
 
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: /thu.*tempo.*easy.*can't bring back.*2 weeks before race week/i,
-            }),
-        );
+        fireEvent.click(screen.getByRole('button', { name: /1 day changed/ }));
+        const rule = "can't bring back: 2 weeks before race week";
+        expect(screen.getByText(rule)).toBeVisible();
 
-        expect(screen.getByRole('tabpanel')).toHaveTextContent(
-            "can't bring back: 2 weeks before race week",
+        fireEvent.click(screen.getByRole('button', { name: /^thu/ }));
+        fireEvent.click(
+            within(hero()).getByRole('button', { name: /full session/ }),
         );
+        expect(hero()).toHaveTextContent(rule);
     });
 
     it("shows the run's asked and ran result and its activity link", () => {
         renderWeek({ focusDay: '2026-06-15' });
 
+        fireEvent.click(screen.getByRole('button', { name: /full session/ }));
         const panel = screen.getByRole('tabpanel');
         expect(panel).toHaveTextContent(/asked 6 km/);
         expect(panel).toHaveTextContent(/ran 6 km/);
@@ -575,7 +652,6 @@ describe('WeekView', () => {
     it('skips the selected session through the caller', () => {
         const { onSkip } = renderWeek();
         fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^skip$/i }));
 
         expect(onSkip).toHaveBeenCalledWith(WEEK[3]);
@@ -600,7 +676,6 @@ describe('WeekView', () => {
     it('moves the selected session onto one of its move targets', () => {
         const { onMove } = renderWeek();
         fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
 
         expect(screen.getByRole('button', { name: 'Wed' })).toBeDisabled();
@@ -617,7 +692,6 @@ describe('WeekView', () => {
         const onMove = vi.fn((_day, _toDate, onMoved: () => void) => onMoved());
         renderWeek({ onMove });
         fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
         fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
 
@@ -630,7 +704,6 @@ describe('WeekView', () => {
     it('leaves the selection where it was until the move lands', () => {
         renderWeek();
         fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
         fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
 
@@ -734,10 +807,13 @@ describe('WeekView', () => {
         });
     });
 
-    it('draws neither strip nor panel for a week with no days', () => {
+    it('says so in the hero for a week with no days', () => {
         renderWeek({ days: [] });
 
         expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
         expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+        expect(
+            screen.getByText('no days laid out for this week.'),
+        ).toBeInTheDocument();
     });
 });

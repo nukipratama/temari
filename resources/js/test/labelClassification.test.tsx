@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActivityDetail } from '@/types/inertia';
 
-import HardMinuteWallet from '@/components/plan/HardMinuteWallet';
 import VitalsCard from '@/components/run/VitalsCard';
 import { Stat } from '@/components/ui/StatTile';
 
@@ -36,21 +35,6 @@ function expectCaption(text: string) {
 }
 
 describe('label classification', () => {
-    it('sets a block title that used a raw utility in sans', () => {
-        render(
-            <HardMinuteWallet
-                budget={{
-                    cap_minutes: 60,
-                    spent_minutes: 29,
-                    booked_minutes: 15,
-                    left_minutes: 16,
-                }}
-            />,
-        );
-
-        expectTitle('Hard min this week');
-    });
-
     it('splits one card by meaning, a title above its figures and captions beside them', () => {
         render(<VitalsCard detail={detail} summary={{}} />);
 

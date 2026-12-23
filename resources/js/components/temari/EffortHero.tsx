@@ -32,9 +32,13 @@ export interface HeroRow {
 interface EffortHeroProps {
     tone: HeroTone;
     /** Shares of today's and this week's distance, 0 to 1; null when there is none to fill. */
-    day: number | null;
-    week: number | null;
+    day?: number | null;
+    week?: number | null;
     pose?: MascotPose;
+    /** False on a page whose figure leads by itself. */
+    gauge?: boolean;
+    /** The line above the figure, such as which day this is. */
+    eyebrow?: ReactNode;
     /** The one big number, or a word on a day without one. */
     figure?: string;
     /** Up to three short lines beside the figure. */
@@ -51,9 +55,11 @@ interface EffortHeroProps {
 /** The block a page opens with: the day's color, Temari as the gauge, one big figure and her line. */
 export default function EffortHero({
     tone,
-    day,
-    week,
+    day = null,
+    week = null,
     pose,
+    gauge = true,
+    eyebrow,
     figure,
     facts = [],
     voice,
@@ -70,13 +76,16 @@ export default function EffortHero({
                 className,
             )}
         >
-            <RingGauge
-                tone={tone}
-                day={day}
-                week={week}
-                pose={pose}
-                className="mx-auto"
-            />
+            {gauge && (
+                <RingGauge
+                    tone={tone}
+                    day={day}
+                    week={week}
+                    pose={pose}
+                    className="mx-auto"
+                />
+            )}
+            {eyebrow && <div className="type-body font-bold">{eyebrow}</div>}
             {figure !== undefined && (
                 <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                     <p className="type-hero">{figure}</p>

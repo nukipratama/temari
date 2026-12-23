@@ -81,3 +81,27 @@ export function SkeletonRows({
         </Shape>
     );
 }
+
+const WEEK_BARS = [
+    ['mon', 'h-10'],
+    ['tue', 'h-12'],
+    ['wed', 'h-10'],
+    ['thu', 'h-14'],
+    ['fri', 'h-1'],
+    ['sat', 'h-10'],
+    ['sun', 'h-20'],
+] as const;
+
+/** A week's total over its seven day bars, as Today and Plan draw them. */
+export function SkeletonWeekBars() {
+    return (
+        <Shape>
+            <Skeleton className="h-6 w-44" />
+            <div className="mt-3 grid h-32 grid-cols-7 items-end gap-1">
+                {WEEK_BARS.map(([day, height]) => (
+                    <Skeleton key={day} className={cn('rounded-sm', height)} />
+                ))}
+            </div>
+        </Shape>
+    );
+}

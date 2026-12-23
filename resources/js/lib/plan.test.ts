@@ -12,6 +12,7 @@ import type {
 
 import {
     dayStatusGlyph,
+    dayVerdict,
     SESSION_TYPE_ICON,
     SESSION_TYPE_LABEL,
     STATUS_GLYPH,
@@ -33,12 +34,13 @@ import {
     sessionHint,
     sessionLabel,
     sessionShape,
+    stillToRun,
     targetLabel,
     TIME_TRIAL_HINT,
+    VERDICT_MEANING,
     volumeAdjustedFrom,
     weekdayLabel,
     weeksLabel,
-    weeksToRace,
     withSessionSkipped,
     workLabel,
 } from './plan';
@@ -323,20 +325,6 @@ describe('nextPhaseOf', () => {
 
     it('is null when no week is current', () => {
         expect(nextPhaseOf([week({ type: 'history' })])).toBeNull();
-    });
-});
-
-describe('weeksToRace', () => {
-    it('counts the calendar weeks from the current week to the race week', () => {
-        expect(weeksToRace('2026-06-22', '2026-08-17')).toBe(8);
-    });
-
-    it('is 0 when the race falls in the current week', () => {
-        expect(weeksToRace('2026-06-22', '2026-06-28')).toBe(0);
-    });
-
-    it('counts from the week start, not the day, across a month boundary', () => {
-        expect(weeksToRace('2026-06-29', '2026-07-12')).toBe(1);
     });
 });
 
@@ -823,6 +811,49 @@ describe('dayStatusGlyph', () => {
     ] as const)('maps status %s to its glyph', (status, glyph) => {
         expect(dayStatusGlyph(planDay({ status }))).toBe(glyph);
     });
+});
+
+describe('dayVerdict', () => {
+    it.each([
+        [{ status: 'planned' }, null],
+        [{ status: 'done' }, 'done'],
+        [{ status: 'missed' }, 'missed'],
+        [{ status: 'partial' }, 'partial'],
+        [{ status: 'overreached' }, 'overreached'],
+        [{ status: 'overreached', ran_hot: true }, 'ran hot'],
+        [{ status: 'missed', skipped: true }, 'skipped'],
+        [{ status: 'done', session_type: 'rest' }, null],
+    ] as const)('reads %o as %s', (overrides, verdict) => {
+        expect(dayVerdict(planDay(overrides))).toBe(verdict);
+        if (verdict !== null) {
+            expect(VERDICT_MEANING).toHaveProperty([verdict]);
+        }
+    });
+});
+
+describe('stillToRun', () => {
+    it.each([
+        ['a planned session today', { date: '2026-06-17' }, true],
+        ['a planned session ahead', { date: '2026-06-19' }, true],
+        ['a planned session behind', { date: '2026-06-16' }, false],
+        ['a rest day', { date: '2026-06-19', session_type: 'rest' }, false],
+        ['a skipped session', { date: '2026-06-19', skipped: true }, false],
+        [
+            'a session already run',
+            { date: '2026-06-17', status: 'done' },
+            false,
+        ],
+    ] as const)(
+        'says whether %s still asks for a run',
+        (_a, overrides, left) => {
+            expect(
+                stillToRun(
+                    planDay({ status: 'planned', ...overrides }),
+                    '2026-06-17',
+                ),
+            ).toBe(left);
+        },
+    );
 });
 
 describe('fallOffTiltWhy', () => {

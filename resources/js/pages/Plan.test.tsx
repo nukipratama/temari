@@ -12,18 +12,9 @@ import {
     rememberPlanSelectedDay,
 } from '@/lib/navigationMemory';
 import { defined } from '@/test/defined';
-import { labelText } from '@/test/labelText';
 import { setMockPage } from '@/test/setup';
 
 import Plan from './Plan';
-
-/** Move and skip sit behind the day panel's "more actions" overflow. */
-function openMoreActions() {
-    const more = screen.queryByRole('button', { name: 'more actions' });
-    if (more?.getAttribute('aria-expanded') === 'false') {
-        fireEvent.click(more);
-    }
-}
 
 vi.mock('@/hooks/useToast', () => ({ showToast: vi.fn() }));
 
@@ -44,6 +35,7 @@ vi.mock('@/components/plan/PlanRaceCard', async (importOriginal) => {
         await importOriginal<typeof import('@/components/plan/PlanRaceCard')>();
 
     return {
+        ...original,
         default: (props: ComponentProps<typeof original.default>) => {
             raceCardRenders();
 
@@ -207,18 +199,17 @@ describe('Plan', () => {
 
         renderPlan();
 
-        openMoreActions();
         expect(
             screen.getByRole('button', { name: /^skip$/i }),
         ).toBeInTheDocument();
     });
 
-    it('leads with the headline, once, and a one-line race summary', () => {
+    it('names the page for a screen reader, and offers a race when none is set', () => {
         renderPlan();
 
         expect(screen.queryByText('Plan')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            /the weeks\s*ahead\./i,
+            'plan',
         );
         expect(screen.getByText('5 sessions a week')).toBeInTheDocument();
         expect(screen.queryByText(/no race set/i)).not.toBeInTheDocument();
@@ -234,7 +225,7 @@ describe('Plan', () => {
         const { container } = renderPlan();
 
         expect(
-            screen.getByRole('list', { name: 'season weeks' }),
+            screen.getByRole('button', { name: /^season weeks/ }),
         ).toBeInTheDocument();
         expect(screen.getByRole('tablist')).toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton')).toHaveLength(0);
@@ -271,7 +262,7 @@ describe('Plan', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('puts the race card above the season card, with the supported time once it loads', () => {
+    it('leads the season card with the race, with the supported time once it loads', () => {
         const raceCard = {
             state: 'ahead' as const,
             race_id: 3,
@@ -287,13 +278,11 @@ describe('Plan', () => {
             raceCard,
         });
 
-        const card = screen.getByRole('link', { name: /race · oct 12/i });
+        const card = screen.getByRole('link', { name: /jakarta half/i });
         expect(card).toHaveAttribute('href', '/race');
         expect(card).not.toHaveTextContent('supported');
         expect(
-            card.compareDocumentPosition(
-                screen.getByText(labelText(/^Season · week 1\b/)),
-            ),
+            card.compareDocumentPosition(screen.getByText(/week 1 of 12/)),
         ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(
             screen.queryByRole('link', { name: '+ add a race' }),
@@ -308,8 +297,8 @@ describe('Plan', () => {
             />,
         );
         expect(
-            screen.getByRole('link', { name: /race · oct 12/i }),
-        ).toHaveTextContent('half marathon 2:00:00 vs supported 2:04:10');
+            screen.getByRole('link', { name: /jakarta half/i }),
+        ).toHaveTextContent('goal 2:00:00 · supported 2:04:10');
     });
 
     it('carries no schedule / race-goal tab switch', () => {
@@ -320,13 +309,13 @@ describe('Plan', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('renders the season header card above the week and the weeks list', () => {
+    it('places the season under the week, with every week behind one tap', () => {
         renderPlan();
 
         expect(
-            screen.getByText(labelText('Season · week 1 of 12')),
+            screen.getByText(/week 1 of 12.*82% adherence/),
         ).toBeInTheDocument();
-        expect(screen.getByText('82%')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^season weeks/ }));
         expect(
             screen.getByRole('list', { name: 'season weeks' }),
         ).toBeInTheDocument();
@@ -379,14 +368,15 @@ describe('Plan', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('scrolls to the day the home week card asked for', () => {
+    it('opens the asked-for day at the top, with nothing to scroll to', () => {
         const scrollIntoView = vi.fn();
         Element.prototype.scrollIntoView = scrollIntoView;
         window.history.replaceState({}, '', '/plan?day=2026-06-19');
 
         renderPlan();
 
-        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+        expect(screen.getByRole('tabpanel')).toHaveTextContent('Fri, jun 19');
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('reads as usual when the day asked for is not a date', () => {
@@ -440,7 +430,6 @@ describe('Plan', () => {
 
     it('skips a session through the sessions endpoint', () => {
         renderPlan();
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^skip$/i }));
 
         expect(router.patch).toHaveBeenCalledWith(
@@ -481,7 +470,6 @@ describe('Plan', () => {
 
     it('moves a session onto the day picked from the weekday grid', () => {
         renderPlan();
-        openMoreActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
         fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
 
@@ -512,11 +500,9 @@ describe('Plan', () => {
             },
         ];
         const skip = () => {
-            openMoreActions();
             fireEvent.click(screen.getByRole('button', { name: /^skip$/i }));
         };
         const move = () => {
-            openMoreActions();
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
             fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
         };
@@ -594,7 +580,6 @@ describe('Plan', () => {
         it('selects the day a session moved to once the move lands', () => {
             settlePatch('onSuccess');
             renderPlan();
-            openMoreActions();
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
             fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
 
@@ -628,7 +613,6 @@ describe('Plan', () => {
         it('names the weekday a session moved to once the move lands', () => {
             settlePatch('onSuccess');
             renderPlan();
-            openMoreActions();
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
             fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
 
@@ -638,7 +622,6 @@ describe('Plan', () => {
         it('says skipped once the skip lands', () => {
             settlePatch('onSuccess');
             renderPlan();
-            openMoreActions();
             fireEvent.click(screen.getByRole('button', { name: /^skip$/i }));
 
             expect(showToast).toHaveBeenCalledExactlyOnceWith('skipped');
@@ -657,7 +640,6 @@ describe('Plan', () => {
                 'move',
                 () => {
                     renderPlan();
-                    openMoreActions();
                     fireEvent.click(
                         screen.getByRole('button', { name: /^move$/i }),
                     );
@@ -670,7 +652,6 @@ describe('Plan', () => {
                 'skip',
                 () => {
                     renderPlan();
-                    openMoreActions();
                     fireEvent.click(
                         screen.getByRole('button', { name: /^skip$/i }),
                     );
@@ -708,7 +689,6 @@ describe('Plan', () => {
                     },
                 );
                 renderPlan();
-                openMoreActions();
                 fireEvent.click(
                     screen.getByRole('button', { name: /^skip$/i }),
                 );
@@ -756,6 +736,7 @@ describe('Plan', () => {
             ],
         });
 
+        fireEvent.click(screen.getByRole('button', { name: /^season weeks/ }));
         fireEvent.click(screen.getByRole('button', { name: /Week 1/ }));
 
         expect(router.reload).toHaveBeenCalledWith(
@@ -788,7 +769,10 @@ describe('Plan', () => {
     it('falls back to the empty state before a plan exists', () => {
         renderPlan({ weeks: [] });
 
-        expect(screen.getByText('no plan yet.')).toBeInTheDocument();
+        expect(screen.getByText(/^no plan yet/)).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'regenerate' }),
+        ).toBeInTheDocument();
         expect(screen.queryByText(/^week 1 of 12/)).toBeNull();
     });
 
@@ -833,4 +817,29 @@ describe('Plan', () => {
             screen.getByRole('link', { name: /the full disclaimer/i }),
         ).toHaveClass('hit-area');
     });
+
+    it.each([
+        [true, 1],
+        [false, 0],
+    ])(
+        "shows the plan's note on the week only when it changed something: %s",
+        (changed, shown) => {
+            renderPlan({
+                adaptation: {
+                    reason: 'steady',
+                    headline: 'on plan, nothing to change',
+                    detail: 'keep going.',
+                    deload: false,
+                    changed,
+                },
+            });
+            fireEvent.click(
+                screen.getByRole('button', { name: 'why this week' }),
+            );
+
+            expect(
+                screen.queryAllByText('on plan, nothing to change'),
+            ).toHaveLength(shown);
+        },
+    );
 });

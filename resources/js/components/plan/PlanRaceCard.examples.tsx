@@ -31,28 +31,23 @@ export default {
     name: 'PlanRaceCard',
     description:
         'The race on Plan, louder as race day nears: a quiet countdown, a citrus race week, a lime race-day hero, then an inline confirm once it has passed. Renders nothing with no race or once the result is recorded (the season card owns those).',
-    usage: `<PlanRaceCard card={raceCard} today={today} supportedTimeSec={raceSupportedTimeSec} candidate={raceOutcomeCandidate} />`,
+    usage: `<PlanRaceCard card={raceCard} supportedTimeSec={raceSupportedTimeSec} candidate={raceOutcomeCandidate} />`,
     states: [
         {
             name: 'race ahead',
             render: () => (
-                <PlanRaceCard
-                    card={card({})}
-                    today={TODAY}
-                    supportedTimeSec={3730}
-                />
+                <PlanRaceCard card={card({})} supportedTimeSec={3730} />
             ),
         },
         {
             name: 'race ahead, supported time loading',
-            render: () => <PlanRaceCard card={card({})} today={TODAY} />,
+            render: () => <PlanRaceCard card={card({})} />,
         },
         {
             name: 'race ahead, longest run short of it',
             render: () => (
                 <PlanRaceCard
                     card={card({})}
-                    today={TODAY}
                     supportedTimeSec={3730}
                     longestRun={{ km: 7.7, tapering: false }}
                 />
@@ -67,7 +62,6 @@ export default {
                         race_date: '2026-10-17',
                         days_to_race: 6,
                     })}
-                    today={TODAY}
                 />
             ),
         },
@@ -80,7 +74,6 @@ export default {
                         race_date: TODAY,
                         days_to_race: 0,
                     })}
-                    today={TODAY}
                 />
             ),
         },
@@ -93,7 +86,6 @@ export default {
                         race_date: '2026-10-04',
                         days_to_race: null,
                     })}
-                    today={TODAY}
                     candidate={CANDIDATE}
                 />
             ),
@@ -107,7 +99,6 @@ export default {
                         race_date: '2026-10-04',
                         days_to_race: null,
                     })}
-                    today={TODAY}
                     candidate={null}
                 />
             ),

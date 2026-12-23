@@ -127,6 +127,8 @@ component instead of hand-rolling a near copy.
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
   has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
+- Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
+  actions on it. A skipped day is dark, like rest.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
   phone, in the column from 900px.
 
