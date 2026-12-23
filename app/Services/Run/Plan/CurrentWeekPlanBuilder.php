@@ -115,7 +115,7 @@ final readonly class CurrentWeekPlanBuilder
             ),
             'missed_yesterday' => SessionEditRules::movableYesterday($currentWeekSessions, $resolvedStatuses, $ranDates, $today),
             'race_today' => $race !== null && $race->race_date->isSameDay($today)
-                ? ['name' => $race->name, 'distance_km' => round($race->distance_m / 1000, 1), 'goal_time_sec' => $race->goal_time_sec]
+                ? ['name' => $race->name, 'distance_km' => $race->distance_m / 1000.0, 'goal_time_sec' => $race->goal_time_sec]
                 : null,
             'days' => $days,
         ];

@@ -963,16 +963,17 @@ it("ships yesterday's session as movable only when it was missed", function (Pla
     'done' => [PlannedSessionStatus::Done, null],
 ]);
 
-it('names the race and its goal on race day only', function (string $raceDate, ?array $expected): void {
+it('names the race and its goal on race day only', function (string $raceDate, int $distanceM, ?array $expected): void {
     Carbon::setTestNow('2026-08-12 09:00:00');
     $user = User::factory()->create();
     seedWeekOfSessions($user, Carbon::today()->startOfWeek(Carbon::MONDAY));
-    RaceGoal::factory()->for($user)->create(['name' => 'City 10K', 'race_date' => $raceDate, 'distance_m' => 10_000, 'goal_time_sec' => 3_375]);
+    RaceGoal::factory()->for($user)->create(['name' => 'City 10K', 'race_date' => $raceDate, 'distance_m' => $distanceM, 'goal_time_sec' => 3_375]);
 
     expect(weekPlanHome($user)['race_today'])->toBe($expected);
 
     Carbon::setTestNow();
 })->with([
-    'today' => ['2026-08-12', ['name' => 'City 10K', 'distance_km' => 10.0, 'goal_time_sec' => 3_375]],
-    'later this week' => ['2026-08-15', null],
+    'today' => ['2026-08-12', 10_000, ['name' => 'City 10K', 'distance_km' => 10.0, 'goal_time_sec' => 3_375]],
+    'today, over a distance one decimal cannot hold' => ['2026-08-12', 1_609, ['name' => 'City 10K', 'distance_km' => 1.609, 'goal_time_sec' => 3_375]],
+    'later this week' => ['2026-08-15', 10_000, null],
 ]);
