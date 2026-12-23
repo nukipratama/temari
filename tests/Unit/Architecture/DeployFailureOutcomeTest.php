@@ -20,7 +20,7 @@ function workflowStepScript(string $workflow, string $job, string $step): string
  * @param  array<string, string>  $env
  * @return array{note: string, calls: string, summary: string}
  */
-function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false, bool $liftFails = false): array
+function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false, bool $liftFails = false, bool $tagFails = false): array
 {
     $dir = sys_get_temp_dir().'/deploy-failure-'.uniqid();
     File::ensureDirectoryExists("{$dir}/bin");
@@ -34,6 +34,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
           *"ps -q app") echo app-container ;;
           "inspect --format {{.Image}} app-container") echo sha256:live ;;
           "image inspect temari/app:previous"*) [ "$HAS_PREVIOUS" = true ] ;;
+          "tag "*) [ "$TAG_FAILS" = false ] ;;
           *"up -d"*) [ "$ROLLBACK_DIES" = false ] ;;
           *"artisan up") [ "$LIFT_FAILS" = false ] ;;
         esac
@@ -51,6 +52,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
         'HAS_PREVIOUS' => $hasPrevious ? 'true' : 'false',
         'ROLLBACK_DIES' => $rollbackDies ? 'true' : 'false',
         'LIFT_FAILS' => $liftFails ? 'true' : 'false',
+        'TAG_FAILS' => $tagFails ? 'true' : 'false',
         'COMPOSE' => 'docker compose -f compose.prod.yaml',
         'GITHUB_REPOSITORY' => 'owner/repo',
         'GITHUB_STEP_SUMMARY' => "{$dir}/summary",
@@ -157,12 +159,12 @@ it('prints the database recovery steps only once migrations started', function (
     ]);
 
     expect($result['note'])->toContain('Migrations had started')
-        ->toContain('maintenance page')
+        ->toContain('may still see the maintenance page')
         ->and($result['summary'])->toContain('restore-db.sh')
         ->and($result['calls'])->not->toContain('php artisan up')
         ->and($result['calls'])->not->toContain('docker tag')
         ->and($result['calls'])->not->toContain('up -d');
-})->with(['success', 'failure'])->group('structure');
+})->with(['success', 'failure', 'cancelled'])->group('structure');
 
 it('reports a deploy that stopped before its rollback could apply', function (): void {
     $dir = sys_get_temp_dir().'/deploy-note-'.uniqid();
@@ -181,16 +183,105 @@ it('reports a deploy that stopped before its rollback could apply', function ():
     unlink($dir);
 })->group('structure');
 
+it('recovers a cancelled deploy by how far it got', function (array $outcomes, string $reason, string $call): void {
+    $result = failDeploy($outcomes);
+
+    expect($result['note'])->toContain($reason)
+        ->and($result['calls'])->toContain($call);
+})->with([
+    'before the roll' => [
+        ['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'],
+        'before the new version went live',
+        'docker tag sha256:live temari/app:latest',
+    ],
+    'during the roll' => [
+        ['MIGRATIONS_APPLIED' => 'false', 'MIGRATE_OUTCOME' => 'success', 'ROLL_OUTCOME' => 'cancelled'],
+        'rolled back to the previous version',
+        'up -d --no-deps app horizon pulse scheduler',
+    ],
+    'during a migration' => [
+        ['MIGRATIONS_APPLIED' => 'true', 'MIGRATE_OUTCOME' => 'cancelled', 'ROLL_OUTCOME' => 'skipped'],
+        'Migrations had started',
+        'start scheduler horizon pulse',
+    ],
+])->group('structure');
+
+it('keeps the new version when only the last step of the deploy stopped', function (string $migrationsApplied): void {
+    $finished = [
+        'MIGRATIONS_APPLIED' => $migrationsApplied,
+        'MIGRATE_OUTCOME' => 'success',
+        'ROLL_OUTCOME' => 'success',
+        'LIFT_OUTCOME' => 'cancelled',
+        'DEPLOY_ENABLED_MAINTENANCE' => $migrationsApplied,
+    ];
+    $result = failDeploy($finished);
+
+    expect($result['note'])->toContain('The new version is live and healthy')
+        ->and($result['summary'])->not->toContain('restore-db.sh')
+        ->and($result['calls'])->not->toContain('docker tag')
+        ->and(str_contains($result['calls'], 'php artisan up'))->toBe($migrationsApplied === 'true')
+        ->and(failDeploy($finished, healthy: false)['note'])->toContain('Check prod now');
+})->with(['true', 'false'])->group('structure');
+
+it('points :latest back at the live image before waiting on the workers', function (): void {
+    $calls = failDeploy(['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped', 'QUIESCE_OUTCOME' => 'cancelled'])['calls'];
+
+    expect(strpos($calls, 'docker tag sha256:live temari/app:latest'))->toBeInt()
+        ->toBeLessThan((int) strpos($calls, 'stop scheduler horizon'));
+})->group('structure');
+
+it('restarts the workers even when :latest could not be pointed back', function (): void {
+    $result = failDeploy(['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'], tagFails: true);
+
+    expect($result['calls'])->toContain('start scheduler horizon pulse')
+        ->and($result['note'])->toContain('before the new version went live');
+})->group('structure');
+
+it('says so when the retried lift on the last step fails too', function (): void {
+    $note = failDeploy([
+        'MIGRATIONS_APPLIED' => 'true',
+        'MIGRATE_OUTCOME' => 'success',
+        'ROLL_OUTCOME' => 'success',
+        'LIFT_OUTCOME' => 'failure',
+        'DEPLOY_ENABLED_MAINTENANCE' => 'true',
+    ], liftFails: true)['note'];
+
+    expect($note)->toContain('The new version is live, but maintenance could not be turned off')
+        ->and($note)->not->toContain('not affected');
+})->group('structure');
+
+it('lets an interrupted worker stop finish before starting the workers again', function (): void {
+    $stopped = ['MIGRATE_OUTCOME' => 'skipped', 'ROLL_OUTCOME' => 'skipped'];
+    $interrupted = failDeploy($stopped + ['QUIESCE_OUTCOME' => 'cancelled'])['calls'];
+
+    expect(strpos($interrupted, 'stop scheduler horizon'))->toBeInt()
+        ->toBeLessThan((int) strpos($interrupted, 'start scheduler horizon pulse'))
+        ->and(failDeploy($stopped + ['QUIESCE_OUTCOME' => 'success'])['calls'])->not->toContain('stop scheduler horizon');
+})->group('structure');
+
+it('runs the recovery on a cancel or job timeout and reports its result', function (): void {
+    $jobs = data_get(Yaml::parseFile(base_path('.github/workflows/release-deploy.yml')), 'jobs');
+    $steps = collect(arrayOf(data_get($jobs, 'deploy.steps')));
+
+    expect(data_get($steps->firstWhere('id', 'rollback'), 'if'))->toBe("(failure() || cancelled()) && steps.tip.outputs.current == 'true'")
+        ->and(data_get($steps->firstWhere('id', 'failure_note'), 'if'))->toBe('failure() || cancelled()')
+        ->and(data_get($jobs, 'notify.with.message'))->toContain("format('was cancelled. {0}', needs.deploy.outputs.failure_note ||");
+})->group('structure');
+
 it('feeds the rollback and note steps the outcomes they branch on', function (): void {
     $job = data_get(Yaml::parseFile(base_path('.github/workflows/release-deploy.yml')), 'jobs.deploy');
     $steps = collect(arrayOf(data_get($job, 'steps')));
 
     expect(data_get($steps->firstWhere('name', 'Migrate (one-shot, on the new image)'), 'id'))->toBe('migrate')
         ->and(data_get($steps->firstWhere('name', 'Roll app + workers onto the new image'), 'id'))->toBe('roll')
+        ->and(data_get($steps->firstWhere('name', 'Quiesce scheduler + horizon before the roll'), 'id'))->toBe('quiesce')
         ->and(data_get($steps->firstWhere('id', 'rollback'), 'env'))->toBe([
+            'QUIESCE_OUTCOME' => '${{ steps.quiesce.outcome }}',
             'MIGRATE_OUTCOME' => '${{ steps.migrate.outcome }}',
             'ROLL_OUTCOME' => '${{ steps.roll.outcome }}',
+            'LIFT_OUTCOME' => '${{ steps.lift.outcome }}',
         ])
+        ->and(data_get($steps->firstWhere('name', 'Leave deploy-owned maintenance'), 'id'))->toBe('lift')
         ->and(data_get($steps->firstWhere('id', 'failure_note'), 'env'))->toBe([
             'NOTE' => '${{ steps.rollback.outputs.note }}',
             'ROLLBACK_OUTCOME' => '${{ steps.rollback.outcome }}',

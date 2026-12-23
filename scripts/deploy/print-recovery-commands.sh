@@ -17,6 +17,7 @@ echo
 echo '```bash'
 echo "# 1. Stop the writers."
 echo "$compose stop scheduler horizon"
+echo "sudo docker ps -q --filter label=com.docker.compose.project=temari-prod --filter label=com.docker.compose.service=migrator | xargs -r sudo docker stop"
 echo "# 2. Restore the dumps taken just before this deploy's migrations."
 if [ -e "$app_dump" ]; then
   echo "sudo ./scripts/restore-db.sh $app_dump"
