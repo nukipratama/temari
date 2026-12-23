@@ -585,7 +585,7 @@ describe('AppShell pushed-screen skeleton', () => {
 
         pushVisit(pageVisit('/activities/12'));
 
-        expect(screen.getByText('Activity')).toBeInTheDocument();
+        expect(document.querySelector('.page-hero')).toBeInTheDocument();
         expect(screen.getByText('current page')).not.toBeVisible();
         expect(document.getElementById('main-content')).toHaveAttribute(
             'aria-busy',
@@ -663,7 +663,7 @@ describe('AppShell pushed-screen skeleton', () => {
         endVisit(visit);
 
         expect(screen.getByText('current page')).toBeVisible();
-        expect(screen.queryByText('Activity')).toBeNull();
+        expect(document.querySelector('.page-hero')).toBeNull();
         expect(
             screen.getByRole('navigation', { name: 'Primary' }),
         ).toBeInTheDocument();
