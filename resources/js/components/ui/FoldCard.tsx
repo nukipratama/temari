@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
 
 import { Card } from '@/components/ui/card';
 import {
@@ -23,7 +24,7 @@ interface FoldCardProps {
     tone?: 'default' | 'horizon';
     /**
      * Keep the closed body on the page, so find-in-page and `revealAnchor` can
-     * open it. Off, the body mounts on the first tap.
+     * open it. Off, the body mounts on the first tap and stays mounted.
      */
     findable?: boolean;
     children: ReactNode;
@@ -40,10 +41,11 @@ export default function FoldCard({
     children,
 }: Readonly<FoldCardProps>) {
     const earned = tone === 'horizon';
+    const [opened, setOpened] = useState(false);
 
     return (
         <Card padding="none">
-            <Collapsible>
+            <Collapsible onOpenChange={(open) => open && setOpened(true)}>
                 <h2>
                     <CollapsibleTrigger
                         className={cn(
@@ -81,7 +83,10 @@ export default function FoldCard({
                         />
                     </CollapsibleTrigger>
                 </h2>
-                <CollapsibleContent hiddenUntilFound={findable}>
+                <CollapsibleContent
+                    keepMounted={opened}
+                    hiddenUntilFound={findable}
+                >
                     <div
                         className={cn(
                             'px-(--pad-card) pb-(--pad-card)',

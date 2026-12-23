@@ -26,6 +26,25 @@ describe('FoldCard', () => {
         expect(screen.getByText('the map')).toBeVisible();
     });
 
+    it('keeps what was typed in the body when the row is closed and opened again', () => {
+        render(
+            <FoldCard title="ask">
+                <input aria-label="question" />
+            </FoldCard>,
+        );
+        const toggle = screen.getByRole('button');
+
+        fireEvent.click(toggle);
+        fireEvent.change(screen.getByLabelText('question'), {
+            target: { value: 'why so slow' },
+        });
+        fireEvent.click(toggle);
+        expect(screen.getByLabelText('question')).not.toBeVisible();
+        fireEvent.click(toggle);
+
+        expect(screen.getByLabelText('question')).toHaveValue('why so slow');
+    });
+
     it('keeps a findable body on the page while closed, and opens when the browser finds it', () => {
         render(
             <FoldCard title="Vitals" findable>
