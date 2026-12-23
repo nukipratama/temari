@@ -163,6 +163,26 @@ describe('VitalsCard', () => {
         ).toBeInTheDocument();
     });
 
+    it('keeps the climb and exact distance of a run with nothing else recorded', () => {
+        renderCard(
+            {},
+            {
+                distance: 10420,
+                total_elevation_gain: 62.4,
+                average_heartrate: null,
+                max_heartrate: null,
+                average_cadence: null,
+                trimp_edwards: null,
+            },
+        );
+
+        expect(
+            screen.getByText(/technical detail hasn't been read yet/),
+        ).toBeInTheDocument();
+        expect(screen.getByText('62')).toBeInTheDocument();
+        expect(screen.getByText('10.42')).toBeInTheDocument();
+    });
+
     it('carries the readings the hero leaves out: load, climb and the exact distance', () => {
         renderCard({}, { distance: 10420, total_elevation_gain: 62.4 });
 

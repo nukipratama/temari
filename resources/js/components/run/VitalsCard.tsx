@@ -140,14 +140,7 @@ export default function VitalsCard({
         });
     }
 
-    if (avgHr === null && tiles.length === 0 && decoupling === null) {
-        return (
-            <EmptyPanel
-                as="section"
-                title="technical detail hasn't been read yet."
-            />
-        );
-    }
+    const unread = avgHr === null && tiles.length === 0 && decoupling === null;
 
     if (detail.total_elevation_gain != null) {
         tiles.push({
@@ -168,6 +161,9 @@ export default function VitalsCard({
 
     return (
         <section>
+            {unread && (
+                <EmptyPanel title="technical detail hasn't been read yet." />
+            )}
             {avgHr !== null && (
                 <>
                     <Eyebrow
@@ -218,7 +214,7 @@ export default function VitalsCard({
                 <div
                     className={cn(
                         'grid grid-cols-2 gap-2 min-[360px]:grid-cols-3',
-                        avgHr !== null && 'mt-4',
+                        (unread || avgHr !== null) && 'mt-4',
                     )}
                 >
                     {tiles.map((tile) => (
