@@ -267,7 +267,7 @@ Cleanup steps use `continue-on-error`, so only the headroom check can fail the j
 
 ## Uptime monitoring
 
-Docker restarts a container only when its process exits, so an `unhealthy` `scheduler` or `horizon` keeps running until someone acts, and every in-app alarm for a stuck scheduler runs inside the scheduler. homeward, the owner's monitoring stack on the same host, watches from outside: every 2 minutes it probes `/up`, `/up/scheduler` and the public login page, and alerts the owner over Telegram about 5 to 7 minutes after a probe starts failing. It restarts nothing; the owner does that by hand. An outbound ping from homeward to an outside service covers the host itself going down.
+Docker restarts a container only when its process exits, so an `unhealthy` `scheduler` or `horizon` keeps running until someone acts, and every in-app alarm for a stuck scheduler runs inside the scheduler. homeward, the owner's monitoring stack on the same host, watches from outside: every 2 minutes it probes `/up`, `/up/scheduler` and the public login page, and alerts the owner over Telegram about 5 to 7 minutes after a probe starts failing. The scheduler alert fires only while `/up` passes, so an app outage does not also send that one. homeward restarts nothing; the owner does that by hand. An outbound ping from homeward to an outside service covers the host itself going down.
 
 ## Nightly dependency audit alert
 
