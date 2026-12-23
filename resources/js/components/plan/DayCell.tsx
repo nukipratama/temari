@@ -43,7 +43,7 @@ export function DayCellBody({
 }: Readonly<{ day: PlanDay; today: string; scaleKm: number }>) {
     const isPast = day.date < today;
     const planned = plannedKm(day);
-    const ran = day.date <= today ? day.actual_km : null;
+    const ran = day.date <= today && day.actual_km !== 0 ? day.actual_km : null;
     const barKm = isPast ? (ran ?? planned) : Math.max(planned, ran ?? 0);
     const isMissed = isPast && ran === null;
     const fill = EFFORT_BAR_CLASS[sessionTypeEffort(day.session_type)];

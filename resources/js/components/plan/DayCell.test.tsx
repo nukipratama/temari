@@ -128,6 +128,7 @@ describe('DayCellBody', () => {
     it.each([
         ['missed', { status: 'missed' as const }],
         ['skipped', { status: 'skip' as const, skipped: true }],
+        ['zero-distance', { status: 'missed' as const, actual_km: 0 }],
     ])(
         'draws a past %s day as a hollow bar at its planned height, with no number',
         (_, overrides) => {
