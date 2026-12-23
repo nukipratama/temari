@@ -65,6 +65,27 @@ final class SessionEditRules
             && in_array($status, [PlannedSessionStatus::Planned, PlannedSessionStatus::Missed], true);
     }
 
+    /**
+     * Yesterday, when its session was missed and the week still holds a day to
+     * move it to; null otherwise.
+     *
+     * @param  Collection<int, PlannedSession>  $rows  the current week
+     * @param  array<string, PlannedSessionStatus>  $statuses  keyed by Y-m-d
+     * @param  list<string>  $ranDates
+     */
+    public static function movableYesterday(Collection $rows, array $statuses, array $ranDates, Carbon $today): ?string
+    {
+        $yesterday = $today->copy()->subDay()->toDateString();
+        $session = $rows->first(static fn (PlannedSession $row): bool => $row->date->toDateString() === $yesterday);
+
+        return $session !== null
+            && ($statuses[$yesterday] ?? null) === PlannedSessionStatus::Missed
+            && self::canMoveFrom($session, PlannedSessionStatus::Missed, $today)
+            && self::moveTargets($session, $rows, $ranDates, $today) !== []
+            ? $yesterday
+            : null;
+    }
+
     public static function canToggleSkip(PlannedSession $day, PlannedSessionStatus $status, Carbon $today): bool
     {
         return $day->session_type !== SessionType::Rest

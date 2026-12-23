@@ -23,7 +23,7 @@ const ROW_CLASS: Record<HeroTone, string> = {
     race: ON_LIGHT_ROW,
 };
 
-interface HeroRow {
+export interface HeroRow {
     label: string;
     action: string;
     href: string;
@@ -39,8 +39,8 @@ interface EffortHeroProps {
     figure?: string;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
-    /** Temari's line. */
-    voice: ReactNode;
+    /** Temari's line; left out while she has nothing to say yet. */
+    voice?: ReactNode;
     /** Something still open from another day, such as a missed session. */
     row?: HeroRow;
     /** The button that moves an empty state forward. */
@@ -81,7 +81,7 @@ export default function EffortHero({
                 <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                     <p className="type-hero">{figure}</p>
                     {facts.length > 0 && (
-                        <ul className="type-body ml-auto text-right font-bold">
+                        <ul className="type-body min-w-0 flex-1 basis-24 text-right font-bold break-words">
                             {facts.map((fact) => (
                                 <li key={fact}>{fact}</li>
                             ))}
@@ -89,7 +89,7 @@ export default function EffortHero({
                     )}
                 </div>
             )}
-            <p className="type-voice mt-4 text-pretty">{voice}</p>
+            {voice && <p className="type-voice mt-4 text-pretty">{voice}</p>}
             {row && (
                 <Link
                     href={row.href}

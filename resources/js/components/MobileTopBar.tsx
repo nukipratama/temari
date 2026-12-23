@@ -35,7 +35,8 @@ const PUSHED_WITH_BELL: ReadonlySet<string> = new Set([
  * The app's top bar: the wordmark or a back chevron on the left, the bell and
  * avatar on the right, each in its own pill.
  *
- * In normal flow, not `fixed`, so page content never scrolls underneath it. It
+ * In normal flow, not `fixed`, so page content never scrolls underneath it; it
+ * is raised so a page's `.page-hero` can paint up behind it. It
  * shares PageContainer's column so the chips do not pin to the screen edges at
  * desktop widths; `max()` keeps the row clear of the notch.
  */
@@ -66,7 +67,7 @@ export default function MobileTopBar() {
     return (
         <header
             data-testid="mobile-top-bar"
-            className="mx-auto flex w-full min-[900px]:max-w-column items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] min-[900px]:px-6 min-[1280px]:max-w-column-wide"
+            className="relative z-10 mx-auto flex w-full min-[900px]:max-w-column items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] min-[900px]:px-6 min-[1280px]:max-w-column-wide"
         >
             {back ? (
                 // Real href, not history.back(): a deep link can open this cold with nothing behind it.
@@ -116,7 +117,7 @@ export default function MobileTopBar() {
                         </span>
                     )}
                 {user && back === null && (
-                    <span className={CHIP}>
+                    <span className={cn(CHIP, 'overflow-visible')}>
                         <UserAvatarLink
                             name={user.name}
                             avatarUrl={user.avatar_url}

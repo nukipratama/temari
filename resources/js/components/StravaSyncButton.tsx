@@ -17,6 +17,8 @@ const SyncDemoBlockedModal = tapIsland(
 
 interface StravaSyncButtonProps {
     state: StravaSyncState;
+    /** Default 'outline'; 'horizon' on a hero's color block. */
+    tone?: 'outline' | 'horizon';
     /** Extra classes (e.g. a top margin) merged onto the rendered control. */
     className?: string;
 }
@@ -33,6 +35,7 @@ interface StravaSyncButtonProps {
  */
 export default function StravaSyncButton({
     state,
+    tone = 'outline',
     className,
 }: Readonly<StravaSyncButtonProps>) {
     const [pending, setPending] = useState(false);
@@ -44,7 +47,7 @@ export default function StravaSyncButton({
             <a
                 href="/auth/strava/redirect"
                 className={cn(
-                    pillButtonVariants({ tone: 'outline', size: 'md' }),
+                    pillButtonVariants({ tone, size: 'md' }),
                     className,
                 )}
             >
@@ -74,7 +77,7 @@ export default function StravaSyncButton({
                     }
                     disabled={pending}
                     className={cn(
-                        pillButtonVariants({ tone: 'outline', size: 'md' }),
+                        pillButtonVariants({ tone, size: 'md' }),
                         className,
                     )}
                 >
@@ -83,7 +86,10 @@ export default function StravaSyncButton({
                         width={16}
                         height={16}
                         aria-hidden
-                        className={cn('text-text-3', pending && 'animate-spin')}
+                        className={cn(
+                            tone === 'outline' && 'text-text-3',
+                            pending && 'animate-spin',
+                        )}
                     />
                     {pending ? 'syncing…' : 'sync now'}
                 </button>

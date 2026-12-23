@@ -10,12 +10,16 @@ describe('Banner', () => {
         const gutter = container.firstElementChild as HTMLElement;
         const frame = gutter.firstElementChild as HTMLElement;
 
-        expect(gutter).toHaveClass('px-4', 'pt-4', 'min-[900px]:px-6');
-        expect(frame).toHaveClass(
+        expect(gutter).toHaveClass(
             'mx-auto',
-            'flex',
+            'px-4',
+            'pt-4',
             'min-[900px]:max-w-column',
+            'min-[900px]:px-6',
             'min-[1280px]:max-w-column-wide',
+        );
+        expect(frame).toHaveClass(
+            'flex',
             'rounded-lg',
             'border',
             'px-4',

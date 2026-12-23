@@ -852,6 +852,14 @@ export interface WeekPlan {
     /** Null before the week's cap is locked. */
     hard_budget: HardBudget | null;
     hard_bookings: HardBooking[];
+    /** Yesterday's date while its missed session can still move within the week. */
+    missed_yesterday: string | null;
+    /** The race run today; null on every other day. */
+    race_today: {
+        name: string | null;
+        distance_km: number;
+        goal_time_sec: number | null;
+    } | null;
     days: WeekPlanDay[];
 }
 

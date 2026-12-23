@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
+import { Card } from '@/components/ui/card';
 import PillButton from '@/components/ui/PillButton';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { parseNaiveLocalDate } from '@/lib/pace';
@@ -51,11 +52,11 @@ export default function TimeTrialPrompt({
     };
 
     return (
-        <section aria-label="time trial check">
-            <p className="text-base font-semibold text-foreground">
+        <Card render={<section aria-label="time trial check" />}>
+            <p className="type-title text-balance">
                 was {day}&apos;s {distance} your all-out trial?
             </p>
-            <p className="mt-1 mb-2.5 text-xs leading-relaxed text-text-2">
+            <p className="type-body mt-1.5 mb-3 text-text-2">
                 it was not quick enough to count on its own. if it was all-out,
                 it counts as fitness evidence and your paces follow it.
             </p>
@@ -82,6 +83,6 @@ export default function TimeTrialPrompt({
                 onClose={() => setDemoBlocked(false)}
                 {...TIME_TRIAL_DEMO_BLOCKED}
             />
-        </section>
+        </Card>
     );
 }

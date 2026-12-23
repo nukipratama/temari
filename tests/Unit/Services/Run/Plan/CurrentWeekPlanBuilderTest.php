@@ -59,7 +59,7 @@ function weekPlanShownReadiness(array $day): array
     return arrayOf(data_get(json_decode($payload, true, flags: JSON_THROW_ON_ERROR), 'effective.readiness_assessment'));
 }
 
-/** @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, days: array<int, array<string, mixed>>} */
+/** @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>} */
 function weekPlanHome(User $user): array
 {
     return nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, Carbon::today()));
@@ -947,3 +947,32 @@ it('carries the week\'s hard-minute wallet and what each day ahead has booked fr
 
     Carbon::setTestNow();
 });
+
+it("ships yesterday's session as movable only when it was missed", function (PlannedSessionStatus $status, ?string $expected): void {
+    Carbon::setTestNow('2026-08-12 09:00:00'); // a Wednesday
+    $user = User::factory()->create();
+    seedWeekOfSessions($user, Carbon::today()->startOfWeek(Carbon::MONDAY));
+    PlannedSession::query()->where('user_id', $user->id)->where('date', '2026-08-14')->update(['session_type' => SessionType::Rest]);
+    PlannedSession::query()->where('user_id', $user->id)->where('date', '2026-08-11')->update(['status' => $status]);
+
+    expect(weekPlanHome($user)['missed_yesterday'])->toBe($expected);
+
+    Carbon::setTestNow();
+})->with([
+    'missed' => [PlannedSessionStatus::Missed, '2026-08-11'],
+    'done' => [PlannedSessionStatus::Done, null],
+]);
+
+it('names the race and its goal on race day only', function (string $raceDate, ?array $expected): void {
+    Carbon::setTestNow('2026-08-12 09:00:00');
+    $user = User::factory()->create();
+    seedWeekOfSessions($user, Carbon::today()->startOfWeek(Carbon::MONDAY));
+    RaceGoal::factory()->for($user)->create(['name' => 'City 10K', 'race_date' => $raceDate, 'distance_m' => 10_000, 'goal_time_sec' => 3_375]);
+
+    expect(weekPlanHome($user)['race_today'])->toBe($expected);
+
+    Carbon::setTestNow();
+})->with([
+    'today' => ['2026-08-12', ['name' => 'City 10K', 'distance_km' => 10.0, 'goal_time_sec' => 3_375]],
+    'later this week' => ['2026-08-15', null],
+]);

@@ -300,7 +300,9 @@
        rather than overwriting --radius-lg/--shadow-e*, which are reused across
        ~170 unrelated call sites. New surfaces opt in by name. */
     --radius-panel: 26px;
-    --shadow-panel: 0 4px 6px -1px rgba(23, 31, 40, 0.11), 0 2px 4px -2px rgba(23, 31, 40, 0.08);
+    --shadow-panel:
+        0 4px 6px -1px rgba(23, 31, 40, 0.11),
+        0 2px 4px -2px rgba(23, 31, 40, 0.08);
 
     /* Fixed on both grounds: the modal backdrop and the mark on a saturated fill
        (switch thumb, skip link label). */
@@ -310,10 +312,14 @@
     /* ─── Elevation ────────────────────────────────────────────────────
        Warm-tinted, never neutral: a grey shadow on a cream ground reads
        dirty. e1 resting card · e2 floating UI · e3 sheet · e4 modal. */
-    --shadow-e1: 0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
-    --shadow-e2: 0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
-    --shadow-e3: 0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
-    --shadow-e4: 0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
+    --shadow-e1:
+        0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
+    --shadow-e2:
+        0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
+    --shadow-e3:
+        0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
+    --shadow-e4:
+        0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
 
     /* Page content width — the centered column cap shared by the top nav,
        PageContainer, and the devtools header (`max-w-page`). Eases up at 2xl
@@ -329,6 +335,9 @@
        column or they visibly drift out of alignment with it. */
     --container-column: 760px;
     --container-column-wide: 54rem;
+
+    /* MobileTopBar's height, which a page's hero reaches up behind. */
+    --top-bar: calc(max(1rem, env(safe-area-inset-top)) + 2.75rem);
 }
 
 /* One type step, at the same 1280px the content column widens at. Everything
@@ -818,6 +827,37 @@ body:has(#app > *) #boot-shell {
         width: 100vw;
         margin-inline: calc(50% - 50vw);
     }
+
+    /* The slot a page's opening EffortHero sits in: the content column, and on a
+       phone the full width up behind the top bar, unless a shell banner sits
+       between them. */
+    .page-hero {
+        width: 100%;
+        margin-inline: auto;
+        padding-top: 1rem;
+    }
+    @media (width >= 900px) {
+        .page-hero {
+            max-width: var(--container-column);
+            padding-inline: 1.5rem;
+        }
+    }
+    @media (width >= 1280px) {
+        .page-hero {
+            max-width: var(--container-column-wide);
+        }
+    }
+    @media (width < 900px) {
+        main:first-child .page-hero {
+            margin-top: calc(-1 * var(--top-bar));
+            padding-top: 0;
+        }
+        main:first-child .page-hero > [data-tone] {
+            padding-top: calc(var(--top-bar) + 1rem);
+            border-start-start-radius: 0;
+            border-start-end-radius: 0;
+        }
+    }
 }
 
 /* Reusable atomic component classes — the duplicated combos that recur
@@ -1005,7 +1045,8 @@ body:has(#app > *) #boot-shell {
     .card-glow {
         box-shadow:
             0 0 0 1px color-mix(in oklab, var(--rarity, white) 55%, transparent),
-            inset 0 0 calc(16px * var(--glow-strength, 1)) color-mix(in oklab, var(--rarity, white) 65%, transparent);
+            inset 0 0 calc(16px * var(--glow-strength, 1))
+                color-mix(in oklab, var(--rarity, white) 65%, transparent);
     }
 }
 
@@ -1105,4 +1146,3 @@ body:has(#app > *) #boot-shell {
             0 0 0 1px rgba(241, 245, 248, 0.2), 0 24px 56px rgba(0, 0, 0, 0.55);
     }
 }
-

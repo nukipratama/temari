@@ -7,6 +7,8 @@
     "extra_this_week": 0,
     "hard_budget": null,
     "hard_bookings": [],
+    "missed_yesterday": null,
+    "race_today": null,
     "days": [
         {
             "id": 1,

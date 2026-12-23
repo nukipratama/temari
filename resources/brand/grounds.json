@@ -226,16 +226,6 @@
                 "background"
             ]
         },
-        "horizon/0.14": {
-            "over": {
-                "resources/js/components/run/EmptyRunsState.tsx": [
-                    "paper"
-                ]
-            },
-            "text": [
-                "horizon-ink"
-            ]
-        },
         "horizon/0.15": {
             "over": {
                 "resources/js/lib/tones.ts": [

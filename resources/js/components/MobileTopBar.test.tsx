@@ -172,6 +172,15 @@ describe('MobileTopBar', () => {
         );
     });
 
+    it("leaves the avatar's ring unclipped, so it shows on a lime hero", () => {
+        setMockPage({ auth: { user: makeUser() } });
+        render(<MobileTopBar />);
+
+        const avatar = screen.getByLabelText(/'s profile/);
+        expect(avatar).toHaveClass('ring-2');
+        expect(avatar.parentElement).not.toHaveClass('overflow-hidden');
+    });
+
     it('omits the avatar link when there is no signed-in user', () => {
         setMockPage({ auth: { user: null } });
         render(<MobileTopBar />);

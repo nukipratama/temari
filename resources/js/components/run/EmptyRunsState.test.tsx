@@ -8,27 +8,12 @@ import { setMockPage } from '@/test/setup';
 
 import EmptyRunsState from './EmptyRunsState';
 
-const HERO_COPY: Record<StravaSyncState, { headline: string; copy: string }> = {
-    disconnected: {
-        headline: 'connect Strava first',
-        copy: 'I read your runs straight from Strava. Connect it first to get your first card going.',
-    },
-    revoked: {
-        headline: 'Strava connection lost',
-        copy: "Your Strava connection isn't active anymore. Reconnect so new runs can be read.",
-    },
-    syncing: {
-        headline: 'your runs are being pulled from Strava',
-        copy: "Hang tight, the moment your first run comes in, I'll read it and the card will show up.",
-    },
-    failed: {
-        headline: "that sync didn't make it through",
-        copy: "Something went wrong pulling your runs from Strava. Give it another sync and I'll try again.",
-    },
-    ready: {
-        headline: 'no new runs found yet',
-        copy: 'If you just finished a run, try syncing again so it gets picked up.',
-    },
+const VOICE: Record<StravaSyncState, RegExp> = {
+    disconnected: /^connect Strava first\./,
+    revoked: /^your Strava connection isn't active anymore\./,
+    syncing: /^your runs are on their way from Strava\./,
+    failed: /^that sync didn't make it through\./,
+    ready: /^no runs yet\./,
 };
 
 function renderWithState(state: StravaSyncState) {
@@ -45,17 +30,8 @@ function renderWithState(state: StravaSyncState) {
     return { start, stop };
 }
 
-function expectHeroContent(state: StravaSyncState) {
-    const { headline, copy } = HERO_COPY[state];
-    expect(screen.getByText(headline)).toBeInTheDocument();
-    expect(screen.getByText(copy, { exact: false })).toBeInTheDocument();
-}
-
-function expectActionLinks() {
-    expect(screen.getByText('While you wait')).toBeInTheDocument();
-
-    const activities = screen.getByText('see your run recap').closest('a');
-    expect(activities).toHaveAttribute('href', '/history');
+function expectVoice(state: StravaSyncState) {
+    expect(screen.getByText(VOICE[state])).toHaveClass('type-voice');
 }
 
 describe('EmptyRunsState', () => {
@@ -87,8 +63,7 @@ describe('EmptyRunsState', () => {
         );
         expect(start).toHaveBeenCalled();
         expect(stop).not.toHaveBeenCalled();
-        expectHeroContent('syncing');
-        expectActionLinks();
+        expectVoice('syncing');
     });
 
     it('does not start polling when disconnected', () => {
@@ -96,8 +71,7 @@ describe('EmptyRunsState', () => {
 
         expect(start).not.toHaveBeenCalled();
         expect(stop).toHaveBeenCalled();
-        expectHeroContent('disconnected');
-        expectActionLinks();
+        expectVoice('disconnected');
     });
 
     it('does not start polling when revoked, and shows the reconnect copy', () => {
@@ -105,8 +79,7 @@ describe('EmptyRunsState', () => {
 
         expect(start).not.toHaveBeenCalled();
         expect(stop).toHaveBeenCalled();
-        expectHeroContent('revoked');
-        expectActionLinks();
+        expectVoice('revoked');
     });
 
     it('stops polling once the sync reaches ready', () => {
@@ -114,8 +87,7 @@ describe('EmptyRunsState', () => {
 
         expect(start).not.toHaveBeenCalled();
         expect(stop).toHaveBeenCalled();
-        expectHeroContent('ready');
-        expectActionLinks();
+        expectVoice('ready');
     });
 
     it('stops polling and offers a retry once the sync has permanently failed', () => {
@@ -123,19 +95,26 @@ describe('EmptyRunsState', () => {
 
         expect(start).not.toHaveBeenCalled();
         expect(stop).toHaveBeenCalled();
-        expectHeroContent('failed');
+        expectVoice('failed');
         expect(
             screen.getByRole('button', { name: /sync now/i }),
         ).toBeInTheDocument();
-        expectActionLinks();
     });
 
-    it('labels the while-you-wait card with a plain eyebrow, no trailing line', () => {
-        renderWithState('ready');
+    it.each([
+        ['disconnected', 'link', 'connect Strava'],
+        ['revoked', 'link', 'reconnect'],
+        ['ready', 'button', 'sync now'],
+    ] as const)('gives a %s runner the one next step', (state, role, name) => {
+        renderWithState(state);
 
-        expect(screen.getByText('While you wait')).toHaveClass(
-            'text-eyebrow-small',
-        );
-        expect(document.querySelector('.h-px.flex-1')).toBeNull();
+        expect(screen.getByRole(role, { name })).toHaveClass('bg-horizon');
+    });
+
+    it('offers nothing to press while a sync is in flight', () => {
+        renderWithState('syncing');
+
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
     });
 });

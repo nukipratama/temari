@@ -1,5 +1,4 @@
 import { Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
 
 import type {
     WeekPlan,
@@ -15,22 +14,10 @@ import {
 } from '@/components/plan/DayCell';
 import { ChangeRow } from '@/components/plan/DeltaPair';
 import WeekSizeLine from '@/components/plan/WeekSizeLine';
-import Chip from '@/components/ui/Chip';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { Icon } from '@/components/ui/Icon';
-import StatTile from '@/components/ui/StatTile';
 import { useCountUp } from '@/hooks/useCountUp';
 import { cn } from '@/lib/cn';
 import { formatKm, useTodayIso } from '@/lib/pace';
 import { deltaDirection, ranHot, weekdayLabel } from '@/lib/plan';
-
-const PHASE_LABEL: Record<string, string> = {
-    base: 'base',
-    build: 'build',
-    peak: 'peak',
-    taper: 'taper',
-    deload: 'deload',
-};
 
 const STATUS_LABEL: Record<string, string> = {
     planned: 'upcoming',
@@ -98,11 +85,11 @@ function DayCell({
 }
 
 /**
- * "This week's plan" — the week at a glance: phase badge, the week's actual km
- * against its planned km, credited sessions and TRIMP as tiles, seven day
- * bars, and a link into Plan. Plan fields are exactly
- * `CurrentWeekPlanBuilder::forUser()`'s shape, the same computation Plan's own
- * week rows use; the actuals are the week's `WeeklySnapshot`.
+ * The week at a glance: what has been run against what the plan asks for, why
+ * the week changed size when it did, and seven day bars, each opening its day
+ * in Plan. Plan fields are exactly `CurrentWeekPlanBuilder::forUser()`'s shape,
+ * the same computation Plan's own week rows use; the actuals are the week's
+ * `WeeklySnapshot`.
  */
 export default function WeekPlanWidget({
     weekPlan,
@@ -118,36 +105,22 @@ export default function WeekPlanWidget({
     const scaleKm = weekBarScaleKm(weekPlan.days);
     const actualKm = snapshot?.distance_km ?? 0;
     const actualTweened = useCountUp(actualKm);
-    const plannedTweened = useCountUp(weekPlan.planned_km_this_week);
-    const trimpTweened = useCountUp(snapshot?.weekly_trimp ?? 0);
-
-    const creditedTweened = useCountUp(weekPlan.credited_this_week);
-    const actualValue = actualKm === 0 ? '0' : actualTweened.toFixed(1);
-    const trimpValue =
-        snapshot?.weekly_trimp != null
-            ? Math.round(trimpTweened).toString()
-            : '—';
 
     return (
         <section>
-            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                <Eyebrow as="h2" token="micro" className="text-foreground">
-                    This week&apos;s plan
-                </Eyebrow>
-                <Chip className="text-label-micro bg-muted text-foreground">
-                    {PHASE_LABEL[weekPlan.phase] ?? weekPlan.phase}
-                </Chip>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className="type-title">
+                    {actualKm === 0 ? '0' : actualTweened.toFixed(1)} km this
+                    week
+                </h2>
+                <p className="type-label text-text-2">
+                    of {weekPlan.planned_km_this_week.toFixed(1)} ·{' '}
+                    {weekPlan.phase}
+                </p>
             </div>
-
-            <p className="flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-stat">{actualValue}</span>
-                <span className="text-meta">
-                    / {plannedTweened.toFixed(1)} km
-                </span>
-            </p>
             {weekPlan.planned_km_eased_from !== null && (
                 <ChangeRow
-                    className="mt-1 text-label-micro text-text-2"
+                    className="mt-1"
                     label="km"
                     from={weekPlan.planned_km_eased_from.toFixed(1)}
                     to={weekPlan.planned_km_this_week.toFixed(1)}
@@ -158,29 +131,13 @@ export default function WeekPlanWidget({
                     tag="eased"
                 />
             )}
-
             {weekSize !== null && (
                 <div className="mt-2">
                     <WeekSizeLine weekSize={weekSize} />
                 </div>
             )}
 
-            <div className="mt-3 mb-3.5 grid grid-cols-2 gap-2">
-                <StatTile
-                    label="sessions"
-                    value={`${Math.round(creditedTweened)}/${weekPlan.sessions_this_week}`}
-                    delta={
-                        weekPlan.extra_this_week > 0 ? (
-                            <span className="text-xs font-bold tabular-nums text-text-3">
-                                +{weekPlan.extra_this_week} extra
-                            </span>
-                        ) : undefined
-                    }
-                />
-                <StatTile label="trimp" value={trimpValue} />
-            </div>
-
-            <ul className="mb-3.5 grid grid-cols-7 gap-1">
+            <ul className="mt-3 grid grid-cols-7 gap-1">
                 {weekPlan.days.map((day) => (
                     <DayCell
                         key={day.date}
@@ -191,20 +148,6 @@ export default function WeekPlanWidget({
                     />
                 ))}
             </ul>
-
-            <Link
-                href="/plan"
-                className="pressable focus-ring flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-[0.71875rem] text-foreground transition-colors hover:bg-accent"
-            >
-                <span>see the plan</span>
-                <Icon
-                    icon={ChevronRight}
-                    width={16}
-                    height={16}
-                    className="flex-none text-foreground"
-                    aria-hidden
-                />
-            </Link>
         </section>
     );
 }
