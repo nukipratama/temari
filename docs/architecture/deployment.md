@@ -230,7 +230,7 @@ Note what this does **not** buy: the roll itself is not zero-downtime. There is 
 
 A failed or cancelled deploy **recovers itself where it safely can**. The `Roll back on failure` step runs under `failure() || cancelled()`: it restarts the quiesced scheduler/horizon/pulse, then picks one path from the outcomes of the `migrate` and `roll` steps. The hosted `notify` job sends one Telegram alert naming the result, even when the deploy job died before any step ran (see "Hosted-runner failure alerts" below):
 
-| The deploy failed | What the step does | The alert says |
+| The deploy failed or was cancelled | What the step does | The alert says |
 | --- | --- | --- |
 | before the roll, no migration started | points `:latest` back at the image the `app` container runs, lifts maintenance if this deploy turned it on, polls `/up` | athletes are not affected |
 | after the roll, no migration pending | re-tags `:previous` → `:latest`, rolls the containers back, runs `artisan optimize`, polls `/up` | prod rolled back and is healthy |

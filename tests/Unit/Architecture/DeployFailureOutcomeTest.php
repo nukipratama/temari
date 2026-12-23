@@ -157,12 +157,12 @@ it('prints the database recovery steps only once migrations started', function (
     ]);
 
     expect($result['note'])->toContain('Migrations had started')
-        ->toContain('maintenance page')
+        ->toContain('may still see the maintenance page')
         ->and($result['summary'])->toContain('restore-db.sh')
         ->and($result['calls'])->not->toContain('php artisan up')
         ->and($result['calls'])->not->toContain('docker tag')
         ->and($result['calls'])->not->toContain('up -d');
-})->with(['success', 'failure'])->group('structure');
+})->with(['success', 'failure', 'cancelled'])->group('structure');
 
 it('reports a deploy that stopped before its rollback could apply', function (): void {
     $dir = sys_get_temp_dir().'/deploy-note-'.uniqid();

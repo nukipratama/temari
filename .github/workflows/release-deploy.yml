@@ -373,7 +373,7 @@ jobs:
           if reached "$MIGRATE_OUTCOME" && [ "${MIGRATIONS_APPLIED:-true}" = "true" ]; then
             echo "::error::Deploy failed on the migration path — not auto-rolling back and leaving maintenance active. Recover with the commands in the job summary."
             scripts/deploy/print-recovery-commands.sh | tee -a "$GITHUB_STEP_SUMMARY"
-            note "Migrations had started, so nothing was rolled back. Athletes see the maintenance page. Follow the recovery steps in the run summary."
+            note "Migrations had started, so nothing was rolled back. Athletes may still see the maintenance page. Follow the recovery steps in the run summary."
           elif ! reached "$ROLL_OUTCOME"; then
             # The app container was never replaced, so its image is the live one, whatever :latest now names.
             live=$($COMPOSE ps -q app)
