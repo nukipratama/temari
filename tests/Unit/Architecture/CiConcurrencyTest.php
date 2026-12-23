@@ -141,6 +141,6 @@ it('skips a commit main has moved past before touching prod', function (): void 
         ->toContain('if [ "$tip" = "${{ '.HEAD_SHA.' }}" ]; then');
 })->group('structure');
 
-it('rolls back a failed deploy that got past the newest-commit check', function (): void {
-    expect(data_get(deployJobStep('Roll back on failure'), 'if'))->toBe("failure() && steps.tip.outputs.current == 'true'");
+it('rolls back a failed or cancelled deploy that got past the newest-commit check', function (): void {
+    expect(data_get(deployJobStep('Roll back on failure'), 'if'))->toBe("(failure() || cancelled()) && steps.tip.outputs.current == 'true'");
 })->group('structure');
