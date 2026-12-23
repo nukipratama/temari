@@ -13,7 +13,7 @@ import {
     intervalsIcuProblem,
 } from '@/lib/intervalsIcu';
 import { lazyIsland } from '@/lib/lazyIsland';
-import { easedFromDelta, paceEaseDelta } from '@/lib/plan';
+import { easedFromDelta, paceEaseDelta, type PaceEaseDelta } from '@/lib/plan';
 
 const QualityOverrideAction = lazyIsland(
     () => import('@/components/plan/QualityOverrideAction'),
@@ -23,12 +23,23 @@ function Note({ children }: Readonly<{ children: ReactNode }>) {
     return <p className="type-body text-pretty">{children}</p>;
 }
 
-function EasedSession({ day }: Readonly<{ day: WeekPlanDay }>) {
+/** Null once nothing is left to show: a credited day drops the reason, and an ease may move neither type nor distance. */
+function sessionEaseOf(day: WeekPlanDay) {
     if (day.eased_from === null) {
         return null;
     }
     const delta = easedFromDelta(day.eased_from, day);
+    const { voice } = day.eased_from;
 
+    return delta.typeFrom === null && delta.distanceFrom === null && !voice
+        ? null
+        : { delta, voice };
+}
+
+function EasedSession({
+    delta,
+    voice,
+}: Readonly<NonNullable<ReturnType<typeof sessionEaseOf>>>) {
     return (
         <div className="flex flex-col gap-1.5">
             {delta.typeFrom !== null && (
@@ -49,18 +60,15 @@ function EasedSession({ day }: Readonly<{ day: WeekPlanDay }>) {
                     tag="eased"
                 />
             )}
-            {day.eased_from.voice && <Note>{day.eased_from.voice}</Note>}
+            {voice && <Note>{voice}</Note>}
         </div>
     );
 }
 
-function EasedPace({ day }: Readonly<{ day: WeekPlanDay }>) {
-    const delta =
-        day.pace_eased_from && paceEaseDelta(day.pace_eased_from, day);
-    if (!delta) {
-        return null;
-    }
-
+function EasedPace({
+    delta,
+    voice,
+}: Readonly<{ delta: PaceEaseDelta; voice: string | null }>) {
     return (
         <div className="flex flex-col gap-1.5">
             <ChangeRow
@@ -70,9 +78,7 @@ function EasedPace({ day }: Readonly<{ day: WeekPlanDay }>) {
                 direction="neutral"
                 tag="eased"
             />
-            {day.pace_eased_from?.voice && (
-                <Note>{day.pace_eased_from.voice}</Note>
-            )}
+            {voice && <Note>{voice}</Note>}
         </div>
     );
 }
@@ -104,14 +110,17 @@ export default function TodayNotes({
         budgetNote,
         syncProblem,
     ].filter((note): note is string => Boolean(note));
+    const sessionEase = sessionEaseOf(day);
+    const paceEase =
+        day.pace_eased_from && paceEaseDelta(day.pace_eased_from, day);
     const override =
         day.override?.kind === 'readiness_ease' ? day.override : null;
 
     if (
         weatherLine === null &&
         notes.length === 0 &&
-        day.eased_from === null &&
-        day.pace_eased_from === null &&
+        sessionEase === null &&
+        paceEase === null &&
         override === null
     ) {
         return null;
@@ -135,8 +144,13 @@ export default function TodayNotes({
                     {weatherLine.line}
                 </p>
             )}
-            <EasedSession day={day} />
-            <EasedPace day={day} />
+            {sessionEase !== null && <EasedSession {...sessionEase} />}
+            {paceEase !== null && (
+                <EasedPace
+                    delta={paceEase}
+                    voice={day.pace_eased_from?.voice ?? null}
+                />
+            )}
             {notes.map((note) => (
                 <Note key={note}>{note}</Note>
             ))}

@@ -100,6 +100,24 @@ describe('TodayNotes', () => {
         expect(container.querySelector('.text-pretty')).toBeNull();
     });
 
+    it.each([
+        {
+            eased_from: {
+                session_type: 'easy',
+                distance_km: null,
+                voice: null,
+            },
+        },
+        {
+            segments: [],
+            pace_eased_from: { pace_sec_per_km: null, voice: null },
+        },
+    ])('draws no empty card for an ease with nothing left to show', (ease) => {
+        const { container } = renderNotes({ day: makeDay(ease) });
+
+        expect(container).toBeEmptyDOMElement();
+    });
+
     it('lists the result, the safety advice, the hard minutes and a failed sync', () => {
         renderNotes({
             day: makeDay({
