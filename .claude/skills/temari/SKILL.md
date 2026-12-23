@@ -51,7 +51,7 @@ Read only the file the task needs; each holds its section verbatim.
 - [Sail toolchain](references/toolchain.md) ("Toolchain (everything in Docker via Sail)"): before running the gate, tests, builds or `demo:seed`.
 - [Parallel worktrees](references/parallel-worktrees.md), including "Creating and removing worktrees" and "Shared services": before creating, removing or working in a worktree, or starting a second Sail stack.
 - [Stacked PRs](references/stacked-prs.md): before starting, building or merging a `gh stack`.
-- [PR handoff](references/pr-handoff.md): before opening or editing a PR. The description checklist, body drafting, which CI checks gate merging.
+- [PR handoff](references/pr-handoff.md): before opening or editing a PR. The body template and what goes in each section, body drafting, which CI checks gate merging.
 
 ## Inspecting real state
 
