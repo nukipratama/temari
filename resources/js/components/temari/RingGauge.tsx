@@ -28,7 +28,7 @@ const ON_LIGHT_BLOCK: RingStrokes = {
     week: 'stroke-sky/70',
 };
 
-const STROKES: Record<HeroTone, RingStrokes> = {
+export const RING_STROKES: Record<HeroTone, RingStrokes> = {
     easy: ON_DARK_BLOCK,
     steady: ON_LIGHT_BLOCK,
     hard: ON_DARK_BLOCK,
@@ -36,6 +36,9 @@ const STROKES: Record<HeroTone, RingStrokes> = {
     unknown: ON_DARK_BLOCK,
     race: ON_LIGHT_BLOCK,
 };
+
+/** The square both gauges a hero can hold are drawn in. */
+export const GAUGE_FRAME_CLASS = 'relative size-56 flex-none';
 
 function Ring({
     r,
@@ -85,13 +88,10 @@ export default function RingGauge({
     pose?: MascotPose;
     className?: string;
 }>) {
-    const strokes = STROKES[tone];
+    const strokes = RING_STROKES[tone];
 
     return (
-        <div
-            aria-hidden="true"
-            className={cn('relative size-56 flex-none', className)}
-        >
+        <div aria-hidden="true" className={cn(GAUGE_FRAME_CLASS, className)}>
             <svg viewBox="0 0 100 100" className="size-full">
                 <g fill="none" strokeLinecap="round" strokeWidth={8.5}>
                     <Ring

@@ -58,7 +58,7 @@ describe('VitalsCard', () => {
     it('doubles Strava single-leg cadence into steps per minute', () => {
         renderCard();
         expect(screen.getByText('176')).toBeInTheDocument();
-        expect(screen.getByText('spm avg')).toBeInTheDocument();
+        expect(screen.getByText('spm')).toBeInTheDocument();
     });
 
     it('shows grade and flat pace only on a run that actually climbed', () => {
@@ -155,10 +155,21 @@ describe('VitalsCard', () => {
                 average_heartrate: null,
                 max_heartrate: null,
                 average_cadence: null,
+                trimp_edwards: null,
             },
         );
         expect(
             screen.getByText(/technical detail hasn't been read yet/),
         ).toBeInTheDocument();
+    });
+
+    it('carries the readings the hero leaves out: load, climb and the exact distance', () => {
+        renderCard({}, { distance: 10420, total_elevation_gain: 62.4 });
+
+        const tile = (label: string) =>
+            screen.getByText(label).closest('.bg-secondary');
+        expect(tile('trimp')).toHaveTextContent('70');
+        expect(tile('m up')).toHaveTextContent('62');
+        expect(tile('km')).toHaveTextContent('10.42');
     });
 });

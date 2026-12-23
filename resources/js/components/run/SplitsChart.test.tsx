@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { StreamSummaryPerKm } from '@/types/inertia';
+
+import { defined } from '@/test/defined';
 
 import SplitsChart from './SplitsChart';
 
@@ -11,20 +13,75 @@ const rows: StreamSummaryPerKm[] = [
     { km: 3, pace: '4:55', avg_hr: 158, avg_cadence_spm: 176 },
 ];
 
+function openDetails() {
+    fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+}
+
+const kmBars = () => screen.getAllByRole('button', { name: /^Km / });
+
 describe('SplitsChart', () => {
-    it('draws one bar per km and explains how to read them', () => {
+    it('draws one bar per km with its pace above it', () => {
         render(<SplitsChart rows={rows} />);
-        expect(screen.getByText('Splits per km')).toBeInTheDocument();
-        expect(screen.getByText(/taller bar, faster km/)).toBeInTheDocument();
-        expect(screen.getAllByRole('button')).toHaveLength(3);
+
+        expect(
+            screen.getByRole('heading', { level: 2, name: 'splits' }),
+        ).toBeInTheDocument();
+        expect(kmBars().map((bar) => bar.textContent)).toEqual([
+            '5:101',
+            '4:402',
+            '4:553',
+        ]);
     });
 
-    it('calls out the fastest km with its pace and heart rate', () => {
-        render(<SplitsChart rows={rows} />);
+    it('keeps how to read the bars, the fastest km and the heart rate behind read more', () => {
+        const { container } = render(<SplitsChart rows={rows} />);
+        expect(screen.queryByText('taller is faster')).toBeNull();
+        expect(container.querySelector('polyline')).toBeNull();
+
+        openDetails();
+
+        expect(screen.getByText('taller is faster')).toBeInTheDocument();
         expect(
-            screen.getByText('km 2 · fastest · 152 bpm'),
+            screen.getByText('km 2 was fastest, 4:40/km at 152 bpm'),
         ).toBeInTheDocument();
-        expect(screen.getByText('4:40/km')).toBeInTheDocument();
+        expect(
+            screen.getByText('heart rate, 144 to 158 bpm'),
+        ).toBeInTheDocument();
+        expect(container.querySelector('polyline')).not.toBeNull();
+    });
+
+    it('stars one km when two tie for fastest', () => {
+        const { container } = render(
+            <SplitsChart
+                rows={[
+                    { km: 1, pace: '5:00' },
+                    { km: 2, pace: '5:00' },
+                    { km: 3, pace: '5:20' },
+                ]}
+            />,
+        );
+
+        expect(container.querySelectorAll('[data-icon="Star"]')).toHaveLength(
+            1,
+        );
+    });
+
+    it('counts the axis in fives and drops the paces on a long run', () => {
+        render(
+            <SplitsChart
+                rows={Array.from({ length: 42 }, (_, i) => ({
+                    km: i + 1,
+                    pace: '6:00',
+                }))}
+            />,
+        );
+
+        const bars = kmBars();
+        expect(bars[3]).toHaveTextContent(/^6:00$/);
+        expect(bars[4]).toHaveTextContent(/^6:005$/);
+        expect(within(defined(bars[4])).getByText('6:00')).toHaveClass(
+            'hidden',
+        );
     });
 
     it('reveals a split’s numbers on tap and dims the other bars', () => {
@@ -74,13 +131,12 @@ describe('SplitsChart', () => {
                 partial={{ distance_m: 400, pace: '4:31' }}
             />,
         );
-        expect(screen.getAllByRole('button')).toHaveLength(4);
+        expect(kmBars()).toHaveLength(4);
         expect(screen.getByText('0.4')).toBeInTheDocument();
         expect(container.querySelector('.border-dashed')).not.toBeNull();
         // The remainder never wins "fastest" even at a quicker normalized pace.
-        expect(
-            screen.getByText('km 2 · fastest · 152 bpm'),
-        ).toBeInTheDocument();
+        openDetails();
+        expect(screen.getByText(/^km 2 was fastest/)).toBeInTheDocument();
     });
 
     it('fills the slower kms with the ground-reactive muted surface and keeps the fastest on horizon', () => {
@@ -94,11 +150,6 @@ describe('SplitsChart', () => {
         expect(fill('Km 2, 4:40 pace')).toHaveClass('bg-horizon');
     });
 
-    it('traces heart rate over the bars when at least two kms recorded it', () => {
-        const { container } = render(<SplitsChart rows={rows} />);
-        expect(container.querySelector('polyline')).not.toBeNull();
-    });
-
     it('draws no heart-rate trace for a run without one', () => {
         const { container } = render(
             <SplitsChart
@@ -108,6 +159,7 @@ describe('SplitsChart', () => {
                 ]}
             />,
         );
+        openDetails();
         expect(container.querySelector('polyline')).toBeNull();
     });
 
@@ -119,7 +171,8 @@ describe('SplitsChart', () => {
             />,
         );
         expect(screen.getByText('0.8')).toBeInTheDocument();
-        expect(screen.queryByText(/fastest/)).not.toBeInTheDocument();
+        openDetails();
+        expect(screen.queryByText(/was fastest/)).not.toBeInTheDocument();
     });
 
     it('colours each km by what its seconds cost and states the run’s spend', () => {
@@ -149,14 +202,15 @@ describe('SplitsChart', () => {
         );
 
         expect(screen.getByText('12.4 hard min')).toHaveClass('text-ember-ink');
-        expect(screen.getByText('high HR, easy pace')).toBeInTheDocument();
-        expect(screen.queryByText('Pace')).not.toBeInTheDocument();
         expect(
             container.querySelectorAll('[class*="bg-ember"][style]'),
         ).toHaveLength(1);
         expect(
             container.querySelectorAll('[class*="bg-leaf"][style]'),
         ).toHaveLength(2);
+
+        openDetails();
+        expect(screen.getByText('high HR, easy pace')).toBeInTheDocument();
     });
 
     it('keeps the pace colouring until the run’s splits carry their costs', () => {
@@ -172,7 +226,8 @@ describe('SplitsChart', () => {
             />,
         );
 
-        expect(screen.getByText('0 hard min')).toHaveClass('text-foreground');
-        expect(screen.getByText('Pace')).toBeInTheDocument();
+        expect(screen.getByText('0 hard min')).toHaveClass('text-text-2');
+        openDetails();
+        expect(screen.queryByText('high HR, easy pace')).toBeNull();
     });
 });

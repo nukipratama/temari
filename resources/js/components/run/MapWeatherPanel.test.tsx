@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ActivityDetail } from '@/types/inertia';
@@ -30,10 +31,37 @@ function detail(overrides: Partial<ActivityDetail> = {}): ActivityDetail {
     };
 }
 
+function renderOpen(panel: ReactElement) {
+    const view = render(panel);
+    const toggle = screen.queryByRole('button');
+    if (toggle !== null) {
+        fireEvent.click(toggle);
+    }
+
+    return view;
+}
+
 describe('MapWeatherPanel', () => {
+    it.each([
+        ['map and weather 32°C · Senayan', {}],
+        ['map Senayan', { weather_temp_c: null }],
+        ['weather 32°C · Senayan', { summary_polyline: null }],
+        ['where Senayan', { summary_polyline: null, weather_temp_c: null }],
+    ])('is one row, "%s", until tapped', (name, overrides) => {
+        render(
+            <MapWeatherPanel
+                detail={detail({ summary_polyline: 'abc123', ...overrides })}
+            />,
+        );
+
+        expect(screen.getByRole('button', { name })).toBeInTheDocument();
+        expect(screen.queryByText(/humidity/)).not.toBeInTheDocument();
+        expect(screen.queryByTestId('route-map')).not.toBeInTheDocument();
+    });
+
     it('renders temp + humidity + location when present', () => {
-        render(<MapWeatherPanel detail={detail()} />);
-        expect(screen.getByText(/32°/)).toBeInTheDocument();
+        renderOpen(<MapWeatherPanel detail={detail()} />);
+        expect(screen.getAllByText(/32°/)).toHaveLength(2);
         expect(screen.getByText(/80% humidity/)).toBeInTheDocument();
         // Splits across two lines (place / province): "Senayan" then "Jakarta Pusat".
         expect(screen.getByText('Senayan')).toBeInTheDocument();
@@ -41,7 +69,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('renders nothing above the map when there is neither temp nor location', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({ weather_temp_c: null, location_name: null })}
             />,
@@ -51,22 +79,22 @@ describe('MapWeatherPanel', () => {
     });
 
     it('hides the humidity line when the reading is missing', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel detail={detail({ weather_humidity_pct: null })} />,
         );
-        expect(screen.getByText(/32°/)).toBeInTheDocument();
+        expect(screen.getAllByText(/32°/)).toHaveLength(2);
         expect(screen.queryByText(/humidity/)).not.toBeInTheDocument();
     });
 
     it('keeps a single-segment location on one line', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel detail={detail({ location_name: 'Senayan' })} />,
         );
         expect(screen.getByText('Senayan')).toBeInTheDocument();
     });
 
     it('splits a 4-segment location into place + province,country lines (no truncation)', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     location_name:
@@ -81,12 +109,12 @@ describe('MapWeatherPanel', () => {
     });
 
     it('hides the wind row when weather_wind_speed_kmh is absent', () => {
-        render(<MapWeatherPanel detail={detail()} />);
+        renderOpen(<MapWeatherPanel detail={detail()} />);
         expect(screen.queryByText(/km\/h/)).not.toBeInTheDocument();
     });
 
     it('renders the wind row when weather_wind_speed_kmh is present', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel detail={detail({ weather_wind_speed_kmh: 18 })} />,
         );
         expect(screen.getByText(/18 km\/h/)).toBeInTheDocument();
@@ -94,7 +122,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('shows the gust reading when it clears the 8 km/h delta threshold', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     weather_wind_speed_kmh: 18,
@@ -106,7 +134,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('hides the gust reading when it is within the 8 km/h delta threshold', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     weather_wind_speed_kmh: 18,
@@ -119,7 +147,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('rotates the direction arrow to the recorded bearing', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     weather_wind_speed_kmh: 18,
@@ -133,21 +161,21 @@ describe('MapWeatherPanel', () => {
     });
 
     it('hides the map area when no polyline is present', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <MapWeatherPanel detail={detail({ summary_polyline: null })} />,
         );
         expect(container.querySelector('.skeleton')).toBeNull();
     });
 
     it('hides the map area when the polyline is an empty string', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <MapWeatherPanel detail={detail({ summary_polyline: '' })} />,
         );
         expect(container.querySelector('.skeleton')).toBeNull();
     });
 
     it('shows the map suspense fallback when a polyline IS present', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <MapWeatherPanel detail={detail({ summary_polyline: 'abc123' })} />,
         );
         expect(container.querySelector('.skeleton')).not.toBeNull();
@@ -156,7 +184,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('keeps the wind and humidity units on one line', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel detail={detail({ weather_wind_speed_kmh: 11 })} />,
         );
         expect(screen.getByText(/80% humidity/)).toHaveClass(
@@ -166,7 +194,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('lets the weather row wrap and titles the place with its full name', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     location_name:
@@ -183,7 +211,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('gives the place its own top-ruled row on phones and a left-ruled cell beside the weather from sm up', () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({ location_name: 'Senayan, Jakarta' })}
             />,
@@ -201,15 +229,8 @@ describe('MapWeatherPanel', () => {
         );
     });
 
-    it('passes the className through to the wrapper', () => {
-        const { container } = render(
-            <MapWeatherPanel detail={detail()} className="flex" />,
-        );
-        expect(container.firstElementChild).toHaveClass('flex');
-    });
-
     it("draws the weather rail from the run's feels-like, dew point and peak", async () => {
-        render(
+        renderOpen(
             <MapWeatherPanel
                 detail={detail({
                     weather_temp_c: 29.4,
@@ -227,7 +248,7 @@ describe('MapWeatherPanel', () => {
     });
 
     it('keeps the old layout on a run read before the new readings existed', () => {
-        render(<MapWeatherPanel detail={detail()} />);
+        renderOpen(<MapWeatherPanel detail={detail()} />);
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
         expect(screen.getByText(/80% humidity/)).toBeInTheDocument();
     });

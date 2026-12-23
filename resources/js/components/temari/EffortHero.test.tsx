@@ -94,4 +94,22 @@ describe('EffortHero', () => {
             screen.getByRole('button', { name: 'sync now' }),
         ).toBeInTheDocument();
     });
+
+    it('takes another gauge in place of the day and week rings, under a heading', () => {
+        const { container } = render(
+            <EffortHero
+                tone="easy"
+                heading={<h1>yesterday shakeout</h1>}
+                gauge={<div data-testid="run-ring" />}
+                figure="5.0"
+            />,
+        );
+
+        const ring = screen.getByTestId('run-ring');
+        expect(container.querySelector('[data-ring]')).toBeNull();
+        expect(
+            screen.getByRole('heading').compareDocumentPosition(ring) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
 });

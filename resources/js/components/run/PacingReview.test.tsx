@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import PacingReview from './PacingReview';
@@ -9,14 +9,15 @@ const splits = [
 ];
 
 describe('PacingReview', () => {
-    it("heads the strip with the plan's spread and direction", () => {
+    it("names the plan's direction and spread on the row, with each km behind it", () => {
         render(<PacingReview review={{ position: -1, splits }} />);
 
-        expect(
-            screen.getByRole('heading', { name: 'Pacing plan vs run' }),
-        ).toBeInTheDocument();
-        expect(screen.getByText('−0.5%')).toBeInTheDocument();
-        expect(screen.getByText('start slower')).toBeInTheDocument();
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'pacing plan vs run start slower, −0.5%',
+            }),
+        );
+
         expect(
             screen.getByRole('listitem', {
                 name: 'km 1: planned 6:08, ran 6:01, −7 s ahead',
@@ -32,8 +33,8 @@ describe('PacingReview', () => {
     it('names an even plan once, with no direction beside it', () => {
         render(<PacingReview review={{ position: 0, splits }} />);
 
-        expect(screen.getByText('even')).toBeInTheDocument();
-        expect(screen.queryByText('start slower')).not.toBeInTheDocument();
-        expect(screen.queryByText('start faster')).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'pacing plan vs run even' }),
+        ).toBeInTheDocument();
     });
 });

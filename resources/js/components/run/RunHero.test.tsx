@@ -1,15 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ActivityDetail } from '@/types/inertia';
 
 import RunHero from './RunHero';
-
-// RouteMap is lazy()-loaded and wraps real leaflet/react-leaflet/@mapbox/polyline
-// (see its own dedicated test file for those stubs).
-vi.mock('@/components/run/RouteMap', () => ({
-    default: () => <div data-testid="route-map" />,
-}));
 
 function detail(overrides: Partial<ActivityDetail> = {}): ActivityDetail {
     return {
@@ -38,7 +32,6 @@ function renderHero(
             duration="48:32"
             paceSec={279}
             hr={152}
-            trimp={118}
             {...overrides}
         />,
     );
@@ -47,11 +40,12 @@ function renderHero(
 describe('RunHero', () => {
     it('heads the panel with the as-recorded date, the title and the mood', () => {
         renderHero();
-        expect(screen.getByText('19 feb 2026 · 06:52')).toBeInTheDocument();
         expect(
             screen.getByRole('heading', { name: 'Morning tempo' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('blazing')).toBeInTheDocument();
+        expect(
+            screen.getByText('19 feb 2026 · 06:52 · blazing'),
+        ).toBeInTheDocument();
     });
 
     it('marks its header as the morph target for its run, unnamed until a transition starts', () => {
@@ -70,38 +64,51 @@ describe('RunHero', () => {
         ).toBeInTheDocument();
     });
 
-    it('makes distance the headline stat with duration and pace beside it', async () => {
+    it('makes distance the one big number, with time, pace and heart rate beside it', () => {
         renderHero();
-        expect(screen.getByText('DISTANCE')).toBeInTheDocument();
-        await waitFor(() =>
-            expect(screen.getByText('10.42')).toBeInTheDocument(),
-        );
-        expect(screen.getByText('DURATION')).toBeInTheDocument();
-        expect(screen.getByText('48:32')).toBeInTheDocument();
-        expect(screen.getByText('PACE')).toBeInTheDocument();
-        await waitFor(() =>
-            expect(screen.getByText('4:39/km')).toBeInTheDocument(),
+
+        expect(screen.getByText('10.4')).toHaveClass('type-hero');
+        expect(
+            screen.getAllByRole('listitem').map((li) => li.textContent),
+        ).toEqual(['km in 48:32', '4:39/km', '152 bpm']);
+    });
+
+    it('leaves out what the run never recorded', () => {
+        renderHero({ paceSec: null, hr: null });
+
+        expect(
+            screen.getAllByRole('listitem').map((li) => li.textContent),
+        ).toEqual(['km in 48:32']);
+    });
+
+    it.each([
+        ['hard', 'hard'],
+        [undefined, 'unknown'],
+    ] as const)("paints the block in the run's effort (%s)", (effort, tone) => {
+        const { container } = renderHero({}, { effort });
+
+        expect(container.querySelector('section')).toHaveAttribute(
+            'data-tone',
+            tone,
         );
     });
 
-    it('supports the headline with HR, TRIMP and elevation', async () => {
-        renderHero();
-        expect(screen.getByText('HR')).toBeInTheDocument();
-        expect(screen.getByText('TRIMP')).toBeInTheDocument();
-        expect(screen.getByText('ELEV')).toBeInTheDocument();
-        await waitFor(() =>
-            expect(screen.getByText('152')).toBeInTheDocument(),
-        );
-        expect(screen.getByText('118')).toBeInTheDocument();
-        expect(screen.getByText('62')).toBeInTheDocument();
-    });
+    it('draws the kms of the run on the ring, and dots it while they are fetched', () => {
+        const stream_summary = {
+            per_km: [
+                { km: 1, pace: '4:40' },
+                { km: 2, pace: '4:38' },
+            ],
+            partial_split: { distance_m: 420, pace: '4:35' },
+        };
+        const { container, unmount } = renderHero({}, { stream_summary });
+        expect(container.querySelectorAll('[data-km]')).toHaveLength(3);
+        unmount();
 
-    it('dashes every stat the run never recorded', () => {
-        renderHero(
-            { paceSec: null, hr: null, trimp: null, duration: '—' },
-            { distance: null, total_elevation_gain: null },
-        );
-        expect(screen.getAllByText('—').length).toBeGreaterThan(3);
+        const waiting = renderHero({ awaitingDetail: true });
+        expect(
+            waiting.container.querySelector('[data-ring="waiting"]'),
+        ).not.toBeNull();
     });
 
     it('hides the share button when the run has no card to share', () => {
@@ -117,20 +124,6 @@ describe('RunHero', () => {
 
         screen.getByRole('button', { name: /Share/ }).click();
         expect(onShare).toHaveBeenCalledOnce();
-    });
-
-    it('keeps the share button inside the clipped hero, with no negative margin', () => {
-        renderHero({ onShare: vi.fn() });
-
-        const button = screen.getByRole('button', { name: /Share/ });
-        expect(button).not.toHaveClass('-mr-1');
-        expect(button).not.toHaveClass('-mt-1');
-    });
-
-    it('mounts the route + conditions slab from the same detail', () => {
-        renderHero({}, { weather_temp_c: 24, location_name: 'Senayan' });
-        expect(screen.getByText(/24°/)).toBeInTheDocument();
-        expect(screen.getByText('Senayan')).toBeInTheDocument();
     });
 
     it('shows no bib stamp when the run holds no tracked record', () => {

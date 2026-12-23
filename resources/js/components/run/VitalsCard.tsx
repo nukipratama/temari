@@ -1,4 +1,11 @@
-import { Footprints, Mountain, Scale } from 'lucide-react';
+import {
+    Flame,
+    Footprints,
+    Mountain,
+    Route,
+    Scale,
+    TrendingUp,
+} from 'lucide-react';
 
 import type { ActivityDetail, StreamSummary } from '@/types/inertia';
 
@@ -8,6 +15,7 @@ import { type IconComponent } from '@/components/ui/Icon';
 import StatTile from '@/components/ui/StatTile';
 import { showsDecoupling, showsGrade } from '@/lib/anchors';
 import { cn } from '@/lib/cn';
+import { formatKm } from '@/lib/pace';
 import { DECOUPLING_HIGH_PCT } from '@/types/generated';
 
 /** The bar's span, wide enough to hold a resting and a maximal reading. */
@@ -72,19 +80,16 @@ interface VitalTile {
 }
 
 /**
- * The run's physiology, as the prototype's `VitalsCard` arranges it: heart rate
- * on a scale bar with its max marked, then cadence / steepest grade / flat pace
- * as three tiles, then decoupling as a position on a leaf→ember gradient.
- * Anything the run did not record is simply absent.
+ * The run's readings: heart rate on a scale bar with its max marked, a tile for
+ * each number the hero leaves out, then decoupling as a position on a leaf→ember
+ * gradient. Anything the run did not record is simply absent.
  */
 export default function VitalsCard({
     detail,
     summary,
-    className,
 }: Readonly<{
     detail: ActivityDetail;
     summary: StreamSummary;
-    className?: string;
 }>) {
     const avgHr =
         detail.average_heartrate != null
@@ -95,7 +100,7 @@ export default function VitalsCard({
     const tiles: VitalTile[] = [];
     if (detail.average_cadence != null) {
         tiles.push({
-            label: 'spm avg',
+            label: 'spm',
             icon: Footprints,
             value: `${Math.round(detail.average_cadence * 2)}`,
             metric: null,
@@ -126,22 +131,43 @@ export default function VitalsCard({
         ? Number(summary.steady_effort_decoupling_pct)
         : null;
 
+    if (detail.trimp_edwards != null) {
+        tiles.push({
+            label: 'trimp',
+            icon: Flame,
+            value: `${Math.round(detail.trimp_edwards)}`,
+            metric: null,
+        });
+    }
+
     if (avgHr === null && tiles.length === 0 && decoupling === null) {
         return (
             <EmptyPanel
                 as="section"
                 title="technical detail hasn't been read yet."
-                className={className}
             />
         );
     }
 
-    return (
-        <section className={className}>
-            <Eyebrow as="h3" token="small" tone="ink-2" className="mb-3.5">
-                Vitals
-            </Eyebrow>
+    if (detail.total_elevation_gain != null) {
+        tiles.push({
+            label: 'm up',
+            icon: TrendingUp,
+            value: `${Math.round(detail.total_elevation_gain)}`,
+            metric: null,
+        });
+    }
+    if (detail.distance != null) {
+        tiles.push({
+            label: 'km',
+            icon: Route,
+            value: formatKm(detail.distance, 2),
+            metric: null,
+        });
+    }
 
+    return (
+        <section>
             {avgHr !== null && (
                 <>
                     <Eyebrow

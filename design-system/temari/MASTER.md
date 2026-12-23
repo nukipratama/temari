@@ -124,9 +124,13 @@ component instead of hand-rolling a near copy.
 | Missed session | today's own color, the missed one as a row inside with "move it" | today's |
 | No plan | dark, neutral face | this week's km, with a "set up a plan" button |
 | No runs | dark, sleepy face | none, with a "sync now" button |
+| One run | its effort color, the run's name on top (`heading`) | distance, then time, pace, heart rate |
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
   has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
+- `run/RunRing` takes its place on the run page (`gauge`): one arc per km around the route, a faster km
+  thicker, one unbroken ring past 12 km. It uses the same `RING_STROKES`, so every ring on a block
+  color keeps its contrast.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
   phone, in the column from 900px.
 
@@ -136,6 +140,9 @@ component instead of hand-rolling a near copy.
   rebuilt keeps `ui/LaneStack` and its dashed dividers; do not mix the two on one page.
 - A section opens with a sentence-case sans title, then its number or voice line, then detail.
 - **No card inside a card.**
+- Detail most visits skip is a `ui/FoldCard`: one row with a title and a line of detail, closed on
+  arrival, opened by a tap. The row states a fact, not just a label. `findable` keeps its content in
+  the document for find-in-page and in-page links.
 
 ### Stat tiles
 

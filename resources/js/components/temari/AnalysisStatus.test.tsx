@@ -5,7 +5,7 @@ import {
     screen,
     waitFor,
 } from '@testing-library/react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { AnalysisPayload } from '@/types/inertia';
 
@@ -250,115 +250,25 @@ describe('AnalysisStatus', () => {
         });
     });
 
-    describe('foldAfterSentences', () => {
-        const CONTENT =
-            'Keep it easy. Thursday is in the legs. Hold your pace.';
+    it('draws the details under the meta row', () => {
+        render(
+            <AnalysisStatus
+                analysis={payload({
+                    id: 7,
+                    status: 'done',
+                    content: 'Keep it easy.',
+                    generated_at: '2026-07-07T11:55:00.000Z',
+                })}
+                renderDetails={() => <p data-testid="details">claims</p>}
+            />,
+        );
 
-        function renderFolded(
-            props: Partial<Parameters<typeof AnalysisStatus>[0]> = {},
-            content = CONTENT,
-        ) {
-            vi.useFakeTimers();
-            onTestFinished(() => {
-                vi.useRealTimers();
-            });
-            vi.setSystemTime(new Date('2026-07-07T12:00:00Z'));
-
-            return render(
-                <AnalysisStatus
-                    foldAfterSentences={1}
-                    analysis={payload({
-                        id: 7,
-                        status: 'done',
-                        title: 'a quiet week',
-                        content,
-                        generated_at: '2026-07-07T11:55:00.000Z',
-                    })}
-                    renderContent={(text) => <p data-testid="body">{text}</p>}
-                    {...props}
-                />,
-            );
-        }
-
-        it('shows the headline and the first sentence, and opens the whole text in place', () => {
-            renderFolded();
-
-            expect(screen.getByTestId('body').textContent).toBe(
-                'Keep it easy.',
-            );
-            expect(screen.getByText('a quiet week')).toBeInTheDocument();
-
-            fireEvent.click(screen.getByRole('button', { name: 'read more' }));
-
-            expect(screen.getByTestId('body').textContent).toBe(CONTENT);
-
-            fireEvent.click(screen.getByRole('button', { name: 'show less' }));
-
-            expect(screen.getByTestId('body').textContent).toBe(
-                'Keep it easy.',
-            );
-        });
-
-        it('keeps the toggle on the left of the generated stamp in one row, folded and open', () => {
-            renderFolded();
-            const stamp = () => screen.getByText(/generated 5 min ago/);
-            const toggle = () =>
-                screen.getByRole('button', { name: /read more|show less/ });
-
-            expect(toggle().parentElement).toBe(
-                stamp().parentElement?.parentElement,
-            );
-            expect(toggle().parentElement).toHaveClass('flex', 'items-center');
-            expect(
-                toggle().compareDocumentPosition(stamp()) &
-                    Node.DOCUMENT_POSITION_FOLLOWING,
-            ).toBeTruthy();
-
-            fireEvent.click(toggle());
-
-            expect(toggle()).toHaveTextContent('show less');
-            expect(toggle().parentElement).toBe(
-                stamp().parentElement?.parentElement,
-            );
-        });
-
-        it('draws no toggle when the text fits within the fold', () => {
-            renderFolded({}, 'Keep it easy.');
-
-            expect(screen.getByTestId('body').textContent).toBe(
-                'Keep it easy.',
-            );
-            expect(
-                screen.queryByRole('button', { name: 'read more' }),
-            ).toBeNull();
-        });
-
-        it('draws the details under the meta row, outside the fold', () => {
-            renderFolded({
-                renderDetails: () => <p data-testid="details">claims</p>,
-            });
-
-            const toggle = screen.getByRole('button', { name: 'read more' });
-            const details = screen.getByTestId('details');
-
-            expect(
-                toggle.compareDocumentPosition(details) &
-                    Node.DOCUMENT_POSITION_FOLLOWING,
-            ).toBeTruthy();
-            fireEvent.click(toggle);
-            expect(screen.getByTestId('details')).toBeInTheDocument();
-        });
-
-        it('draws no details while the block is not done', () => {
-            render(
-                <AnalysisStatus
-                    analysis={payload({ status: 'pending' })}
-                    renderDetails={() => <p data-testid="details">claims</p>}
-                />,
-            );
-
-            expect(screen.queryByTestId('details')).toBeNull();
-        });
+        expect(
+            screen
+                .getByText(/^generated/)
+                .compareDocumentPosition(screen.getByTestId('details')) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
     });
 
     it('renders only the body when the payload has no title', () => {

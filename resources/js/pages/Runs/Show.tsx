@@ -17,6 +17,7 @@ import TimeInZoneBar from '@/components/profile/TimeInZoneBar';
 import AskAboutRun from '@/components/run/AskAboutRun';
 import { EffortPicker, EffortSaved } from '@/components/run/EffortScore';
 import LapsCarousel from '@/components/run/LapsCarousel';
+import MapWeatherPanel from '@/components/run/MapWeatherPanel';
 import PacingReview from '@/components/run/PacingReview';
 import PastYouCard, { type PastYouMatch } from '@/components/run/PastYouCard';
 import { type PrBib } from '@/components/run/PrBibStamp';
@@ -27,13 +28,14 @@ import { type SameRoute } from '@/components/run/SameRouteLine';
 import SplitsChart from '@/components/run/SplitsChart';
 import VitalsCard from '@/components/run/VitalsCard';
 import Eyebrow from '@/components/ui/Eyebrow';
-import LaneStack from '@/components/ui/LaneStack';
+import FoldCard from '@/components/ui/FoldCard';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
 import { drawnRunAnchors } from '@/lib/anchors';
 import { tapIsland } from '@/lib/lazyIsland';
 import { formatAbsoluteId } from '@/lib/pace';
 import { zonePctFromDetail } from '@/lib/runcard';
+import { lapsMatchSplits } from '@/lib/splits';
 
 import { useRunShow, type RunCardDetail } from './useRunShow';
 
@@ -61,6 +63,12 @@ interface ShowProps {
     pacingReview: RunPacingReview | null;
 }
 
+function heartRateFact(avg: number, max: number | null | undefined): string {
+    return max == null
+        ? `average ${avg} bpm`
+        : `average ${avg}, max ${max} bpm`;
+}
+
 export default function RunsShow({
     activity,
     detail,
@@ -80,7 +88,6 @@ export default function RunsShow({
     const [shareOpen, setShareOpen] = useState(false);
     const [editingEffort, setEditingEffort] = useState(false);
     const effortScore = detail.perceived_effort ?? null;
-    const effortSaved = effortScore !== null && !editingEffort;
     const {
         summary,
         perKm,
@@ -89,15 +96,10 @@ export default function RunsShow({
         mood,
         paceSec,
         hr,
-        trimp,
         cardProps,
         shareData,
     } = useRunShow({ detail, card, storyLine, moodFallback });
 
-    // The deeper fetch owns everything below the hero, so while it is in flight
-    // the page shows the notice and the summary it does have, not a column of
-    // empty panels — the prototype's `awaitingDetail: 'hydrating'` shape.
-    const detailed = !awaitingDetail;
     const zonePct = zonePctFromDetail(detail);
     const anchors = drawnRunAnchors(summary, perKm.length, zonePct);
     // The sync moment, not the run's own clock — analyzed_at is a true instant,
@@ -107,118 +109,113 @@ export default function RunsShow({
     return (
         <>
             <Head title={detail.name ?? 'Run'} />
+            <div className="page-hero">
+                <RunHero
+                    detail={detail}
+                    mood={mood}
+                    duration={cardProps.duration}
+                    paceSec={paceSec}
+                    hr={hr}
+                    awaitingDetail={awaitingDetail}
+                    onShare={
+                        shareData === null
+                            ? undefined
+                            : () => setShareOpen(true)
+                    }
+                    prBib={prBib}
+                />
+            </div>
             <AiOutageBanner />
-            <PageContainer>
-                {!effortSaved && (
-                    <section className="mb-6">
-                        <EffortPicker
-                            activityId={activity.id}
-                            saved={effortScore}
-                            onClose={() => setEditingEffort(false)}
-                        />
-                    </section>
-                )}
+            <PageContainer className="flex flex-col gap-4">
+                <RunHydratingNotice hydrating={awaitingDetail} />
 
-                <Eyebrow token="hero" tone="ink-2">
-                    Activity
-                </Eyebrow>
+                {!awaitingDetail && <PastYouCard match={pastYou} />}
 
-                {awaitingDetail && (
-                    <div className="mt-4">
-                        <RunHydratingNotice hydrating={awaitingDetail} />
-                    </div>
-                )}
-
-                <LaneStack className="mt-6">
-                    <RunHero
-                        detail={detail}
-                        mood={mood}
-                        duration={cardProps.duration}
-                        paceSec={paceSec}
-                        hr={hr}
-                        trimp={trimp}
-                        onShare={
-                            shareData ? () => setShareOpen(true) : undefined
-                        }
-                        prBib={prBib}
-                        sameRoute={sameRoute}
-                        effort={
-                            effortSaved && (
-                                <EffortSaved
-                                    score={effortScore}
-                                    onChange={() => setEditingEffort(true)}
-                                />
-                            )
-                        }
+                {!awaitingDetail && (perKm.length > 0 || partialSplit) && (
+                    <SplitsChart
+                        rows={perKm}
+                        partial={partialSplit}
+                        hardMinutes={hardMinutes}
+                        feelsLikeC={detail.weather_apparent_temp_c ?? null}
+                        dewPointC={detail.weather_dew_point_c ?? null}
                     />
+                )}
 
-                    {detailed && <PastYouCard match={pastYou} />}
+                {effortScore !== null && !editingEffort ? (
+                    <EffortSaved
+                        score={effortScore}
+                        onChange={() => setEditingEffort(true)}
+                    />
+                ) : (
+                    <EffortPicker
+                        activityId={activity.id}
+                        saved={effortScore}
+                        onClose={() => setEditingEffort(false)}
+                    />
+                )}
 
-                    {detailed && (
-                        <>
-                            <RunLenses
-                                mood={mood}
-                                story={speechAnalysis}
-                                insight={runInsight}
-                                isChainHead={isChainHead}
-                                drawnAnchors={anchors}
-                            />
+                {!awaitingDetail && (
+                    <>
+                        {laps.length > 0 && !lapsMatchSplits(laps, perKm) && (
+                            <LapsCarousel laps={laps} />
+                        )}
 
+                        {pacingReview && <PacingReview review={pacingReview} />}
+
+                        <RunLenses
+                            mood={mood}
+                            story={speechAnalysis}
+                            insight={runInsight}
+                            isChainHead={isChainHead}
+                            drawnAnchors={anchors}
+                        />
+
+                        <FoldCard
+                            title={zonePct ? 'vitals and zones' : 'vitals'}
+                            detail={
+                                hr === null
+                                    ? 'cadence, climb and load'
+                                    : heartRateFact(hr, detail.max_heartrate)
+                            }
+                            findable
+                        >
+                            <div className="flex flex-col gap-5">
+                                <VitalsCard detail={detail} summary={summary} />
+                                {zonePct && (
+                                    <TimeInZoneBar
+                                        zones={zonePct}
+                                        label="Time in zone · this run"
+                                        anchored
+                                    />
+                                )}
+                            </div>
+                        </FoldCard>
+
+                        <MapWeatherPanel
+                            detail={detail}
+                            sameRoute={sameRoute}
+                        />
+
+                        <FoldCard
+                            title="ask about this run"
+                            detail="temari answers from its numbers"
+                        >
                             <AskAboutRun
                                 activityId={activity.id}
                                 summaryOnly={
                                     activity.ingest_state === 'summary'
                                 }
                             />
-
-                            <section>
-                                <Eyebrow as="h2" token="small" tone="ink-2">
-                                    The breakdown
-                                </Eyebrow>
-                                <div className="mt-3 flex flex-col gap-4">
-                                    <VitalsCard
-                                        detail={detail}
-                                        summary={summary}
-                                    />
-                                    {zonePct && (
-                                        <TimeInZoneBar
-                                            zones={zonePct}
-                                            label="Time in zone · this run"
-                                            anchored
-                                        />
-                                    )}
-                                </div>
-                            </section>
-
-                            {(perKm.length > 0 || partialSplit) && (
-                                <SplitsChart
-                                    rows={perKm}
-                                    partial={partialSplit}
-                                    hardMinutes={hardMinutes}
-                                    feelsLikeC={
-                                        detail.weather_apparent_temp_c ?? null
-                                    }
-                                    dewPointC={
-                                        detail.weather_dew_point_c ?? null
-                                    }
-                                />
-                            )}
-
-                            {pacingReview && (
-                                <PacingReview review={pacingReview} />
-                            )}
-
-                            {laps.length > 0 && <LapsCarousel laps={laps} />}
-                        </>
-                    )}
-                </LaneStack>
+                        </FoldCard>
+                    </>
+                )}
 
                 <Eyebrow
                     kind="caption"
                     as="footer"
                     token="micro"
                     tone="ink-3"
-                    className="mt-6 text-center"
+                    className="mt-2 text-center"
                 >
                     Synced from Strava · {syncedAt}
                     {activity.strava_external_id != null &&

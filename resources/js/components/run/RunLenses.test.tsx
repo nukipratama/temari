@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -57,9 +58,20 @@ const defaultProps = {
     insight: claimsAnalysis(oneClaim),
 };
 
+/** Renders the card with its row already tapped open. */
+function renderOpen(card: ReactElement) {
+    const view = render(card);
+    const row = screen.queryByRole('button', { expanded: false });
+    if (row !== null) {
+        fireEvent.click(row);
+    }
+
+    return view;
+}
+
 describe('RunLenses', () => {
     it('thinks in the header while either lens is being written', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <RunLenses
                 {...defaultProps}
                 insight={{
@@ -76,32 +88,32 @@ describe('RunLenses', () => {
         ).toBe('thinking');
     });
 
-    it('tags the voice header with a 40px mascot posed to the run mood', () => {
-        const { container } = render(
+    it('tags the voice header with a mascot posed to the run mood', () => {
+        const { container } = renderOpen(
             <RunLenses {...defaultProps} mood="overloaded" />,
         );
         const mascot = container.querySelector('svg[data-mascot]');
 
         expect(mascot?.getAttribute('data-mascot')).toBe('overloaded');
-        expect(mascot?.getAttribute('width')).toBe('40');
+        expect(mascot?.getAttribute('width')).toBe('44');
     });
 
     it('heads the one voice card and labels both halves of it', () => {
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(
-            screen.getByRole('heading', { name: 'What temari says' }),
+            screen.getByRole('heading', { name: /^what temari says/ }),
         ).toBeInTheDocument();
         expect(screen.getByText("This run's story")).toBeInTheDocument();
         expect(screen.getByText('What stood out')).toBeInTheDocument();
     });
 
     it('renders the story analysis content when status is done', () => {
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(screen.getByText("This run's story.")).toBeInTheDocument();
     });
 
     it('renders each claim, with its value shown inline', () => {
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(
             screen.getByText('Km 3 was the fastest of the run.'),
         ).toBeInTheDocument();
@@ -120,7 +132,7 @@ describe('RunLenses', () => {
                 },
             ]),
         };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.getByText('+12%')).toBeInTheDocument();
         expect(screen.getByText('-2% vs 28d avg')).toBeInTheDocument();
     });
@@ -137,7 +149,7 @@ describe('RunLenses', () => {
                 },
             ]),
         };
-        render(
+        renderOpen(
             <RunLenses
                 {...props}
                 isChainHead
@@ -162,7 +174,7 @@ describe('RunLenses', () => {
                 },
             ]),
         };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
 
         const claim = screen
             .getByText('Km 3 was the fastest.')
@@ -178,14 +190,14 @@ describe('RunLenses', () => {
                 { anchor: 'split:3', text: 'Second on km 3.' },
             ]),
         };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
 
         expect(screen.getByText('First on km 3.')).toBeInTheDocument();
         expect(screen.getByText('Second on km 3.')).toBeInTheDocument();
     });
 
     it('drops parsed claims that are not well-formed objects', () => {
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={makeAnalysis(1, 'post_run_speech', 'done')}
@@ -220,14 +232,14 @@ describe('RunLenses', () => {
                 { anchor: 'zone:z2', text: 'Second claim.' },
             ]),
         };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.getByText('First claim.')).toBeInTheDocument();
         expect(screen.getByText('Second claim.')).toBeInTheDocument();
     });
 
     it('hides the claims half entirely when the claims list is empty', () => {
         const props = { ...defaultProps, insight: claimsAnalysis([]) };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.getByText("This run's story")).toBeInTheDocument();
         expect(screen.queryByText('What stood out')).not.toBeInTheDocument();
     });
@@ -237,7 +249,7 @@ describe('RunLenses', () => {
             ...defaultProps,
             insight: makeAnalysis(2, 'run_insight', 'pending'),
         };
-        const { container } = render(<RunLenses {...props} isChainHead />);
+        const { container } = renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.queryByText('What stood out')).not.toBeInTheDocument();
         expect(container.querySelector('.border-dashed')).toBeNull();
         expect(screen.getByText("This run's story")).toBeInTheDocument();
@@ -248,7 +260,7 @@ describe('RunLenses', () => {
             ...defaultProps,
             story: makeAnalysis(1, 'post_run_speech', 'pending'),
         };
-        render(<RunLenses {...props} isChainHead />);
+        renderOpen(<RunLenses {...props} isChainHead />);
         expect(screen.queryByText("This run's story")).not.toBeInTheDocument();
         expect(screen.getByText('What stood out')).toBeInTheDocument();
     });
@@ -267,14 +279,14 @@ describe('RunLenses', () => {
                     status,
                 },
             };
-            render(<RunLenses {...props} isChainHead />);
+            renderOpen(<RunLenses {...props} isChainHead />);
             expect(screen.getByText("This run's story")).toBeInTheDocument();
             expect(screen.getByText('What stood out')).toBeInTheDocument();
         },
     );
 
-    it('draws no "What temari says" section when both lenses are empty', () => {
-        render(
+    it('draws no "what temari says" row when both lenses are empty', () => {
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={makeAnalysis(1, 'post_run_speech', 'pending')}
@@ -283,14 +295,14 @@ describe('RunLenses', () => {
             />,
         );
         expect(
-            screen.queryByRole('heading', { name: 'What temari says' }),
+            screen.queryByRole('heading', { name: /^what temari says/ }),
         ).not.toBeInTheDocument();
         expect(screen.queryByText("This run's story")).not.toBeInTheDocument();
         expect(screen.queryByText('What stood out')).not.toBeInTheDocument();
     });
 
     it('keeps the section when only the insight claims are empty and the story is done', () => {
-        render(
+        renderOpen(
             <RunLenses
                 {...defaultProps}
                 insight={claimsAnalysis([])}
@@ -298,19 +310,19 @@ describe('RunLenses', () => {
             />,
         );
         expect(
-            screen.getByRole('heading', { name: 'What temari says' }),
+            screen.getByRole('heading', { name: /^what temari says/ }),
         ).toBeInTheDocument();
     });
 
     it('shows the head-only reread control on the chain head', () => {
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(
             screen.getByRole('button', { name: /reread/i }),
         ).toBeInTheDocument();
     });
 
     it('hides the reread control on a historical (non-head) run', () => {
-        render(<RunLenses {...defaultProps} />);
+        renderOpen(<RunLenses {...defaultProps} />);
         expect(
             screen.queryByRole('button', { name: /reread/i }),
         ).not.toBeInTheDocument();
@@ -318,7 +330,7 @@ describe('RunLenses', () => {
 
     it('hides the head reread control when AI is globally paused', () => {
         setMockPage({ aiPaused: true });
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(
             screen.queryByRole('button', { name: /reread/i }),
         ).not.toBeInTheDocument();
@@ -329,7 +341,7 @@ describe('RunLenses', () => {
             'fetch',
             vi.fn(() => new Promise(() => {})),
         );
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         fireEvent.click(screen.getByRole('button', { name: /reread/i }));
         expect(screen.getByText(/Rereading/i)).toBeInTheDocument();
     });
@@ -339,7 +351,7 @@ describe('RunLenses', () => {
             'fetch',
             vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))),
         );
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
 
         fireEvent.click(screen.getByRole('button', { name: /reread/i }));
 
@@ -357,7 +369,7 @@ describe('RunLenses', () => {
     });
 
     it('carries exactly one reread control for both halves of the card', () => {
-        render(<RunLenses {...defaultProps} isChainHead />);
+        renderOpen(<RunLenses {...defaultProps} isChainHead />);
         expect(screen.getAllByRole('button', { name: /reread/i })).toHaveLength(
             1,
         );
@@ -368,7 +380,7 @@ describe('RunLenses', () => {
             ...defaultProps,
             story: { ...defaultProps.story, retry_after_seconds: 120 },
         };
-        render(<RunLenses {...cooling} isChainHead />);
+        renderOpen(<RunLenses {...cooling} isChainHead />);
         const button = screen.getByRole('button', {
             name: /Wait 2:00 before rereading all/i,
         });
@@ -412,7 +424,7 @@ const MERGED_CLAIMS: RunClaim[] = [
 
 describe('RunLenses merged story', () => {
     it('renders one block: the headline, the body at prose width, then the claims', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <RunLenses
                 mood="wobbly"
                 story={mergedStory()}
@@ -420,9 +432,6 @@ describe('RunLenses merged story', () => {
                 isChainHead
             />,
         );
-
-        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
-        fireEvent.click(screen.getByRole('button', { name: 'details' }));
 
         const headline = screen.getByText(
             'the last two km paid for the first three',
@@ -435,9 +444,7 @@ describe('RunLenses merged story', () => {
         expect(body?.textContent).toBe(MERGED_BODY.replaceAll('\n\n', ''));
         expect(body?.querySelectorAll('[data-paragraph-gap]')).toHaveLength(1);
         expect(body?.closest('.whitespace-pre-line')).not.toBeNull();
-        expect(body?.closest('[class*="[&_p]:max-w-prose"]')).toContainElement(
-            headline,
-        );
+        expect(body?.closest('[class*="[&_p]:max-w-prose"]')).not.toBeNull();
         expect(
             headline.compareDocumentPosition(firstClaim) &
                 Node.DOCUMENT_POSITION_FOLLOWING,
@@ -448,58 +455,7 @@ describe('RunLenses merged story', () => {
         expect(screen.queryByText('What stood out')).toBeNull();
     });
 
-    it('folds the speech after its first two sentences and opens it in place, losing none of it', () => {
-        const { container } = render(
-            <RunLenses
-                mood="wobbly"
-                story={mergedStory()}
-                insight={makeAnalysis(2, 'run_insight', 'pending')}
-            />,
-        );
-        const body = () => container.querySelector('p.narration');
-        const opening = 'You went out at 5:40 and held it for three km.';
-
-        expect(body()?.textContent).toBe(`${opening} ${opening}`);
-        expect(
-            screen.getByRole('button', { name: 'read more' }),
-        ).toHaveAttribute('aria-expanded', 'false');
-
-        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
-
-        expect(body()?.textContent).toBe(MERGED_BODY.replaceAll('\n\n', ''));
-        expect(
-            screen.getByRole('button', { name: 'show less' }),
-        ).toHaveAttribute('aria-expanded', 'true');
-
-        fireEvent.click(screen.getByRole('button', { name: 'show less' }));
-
-        expect(body()?.textContent).toBe(`${opening} ${opening}`);
-    });
-
-    it('keeps the read more toggle on the left of the generated stamp, with the details below that row', () => {
-        render(
-            <RunLenses
-                mood="wobbly"
-                story={mergedStory({
-                    generated_at: new Date(
-                        Date.now() - 2 * 3_600_000,
-                    ).toISOString(),
-                })}
-                insight={makeAnalysis(2, 'run_insight', 'pending')}
-            />,
-        );
-        const toggle = screen.getByRole('button', { name: 'read more' });
-        const stamp = screen.getByText(/generated 2 hr ago/);
-        const details = screen.getByRole('button', { name: 'details' });
-
-        expect(toggle.parentElement).toBe(stamp.parentElement?.parentElement);
-        expect(
-            stamp.compareDocumentPosition(details) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-    });
-
-    it('keeps the claim list behind a details toggle, and shows every claim once opened', () => {
+    it('shows only the headline until tapped, then the whole read with every claim', () => {
         render(
             <RunLenses
                 mood="wobbly"
@@ -507,40 +463,26 @@ describe('RunLenses merged story', () => {
                 insight={makeAnalysis(2, 'run_insight', 'pending')}
             />,
         );
+        const claim = screen.getByText(
+            'Heart rate pulled away from pace in the second half.',
+        );
+        expect(claim).not.toBeVisible();
 
-        expect(
-            screen.queryByText('Km 3 was the last one at the opening pace.'),
-        ).toBeNull();
-        expect(screen.queryByText('+9%')).toBeNull();
-        expect(screen.getByRole('button', { name: 'details' })).toHaveAttribute(
-            'aria-expanded',
-            'false',
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'the last two km paid for the first three what temari says',
+            }),
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'details' }));
-
+        expect(claim).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'read more' })).toBeNull();
         expect(
-            screen.getByText('Km 3 was the last one at the opening pace.'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'Heart rate pulled away from pace in the second half.',
-            ),
-        ).toBeInTheDocument();
-        expect(screen.getByText('+9%')).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'hide details' }),
-        ).toHaveAttribute('aria-expanded', 'true');
-
-        fireEvent.click(screen.getByRole('button', { name: 'hide details' }));
-
-        expect(
-            screen.queryByText('Km 3 was the last one at the opening pace.'),
-        ).toBeNull();
+            screen.getAllByText('the last two km paid for the first three'),
+        ).toHaveLength(1);
     });
 
     it('hides an old run insight block once the story is merged', () => {
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={mergedStory()}
@@ -555,14 +497,13 @@ describe('RunLenses merged story', () => {
     });
 
     it('treats a story with claims but no headline as merged, the rule-based fallback', () => {
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={mergedStory({ title: null })}
                 insight={claimsAnalysis(oneClaim)}
             />,
         );
-        fireEvent.click(screen.getByRole('button', { name: 'details' }));
 
         expect(
             screen.getByText('Km 3 was the last one at the opening pace.'),
@@ -572,7 +513,7 @@ describe('RunLenses merged story', () => {
     });
 
     it('draws no claims list for a merged story with none', () => {
-        const { container } = render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={mergedStory({ claims: [] })}
@@ -583,8 +524,9 @@ describe('RunLenses merged story', () => {
         expect(
             screen.getByText('the last two km paid for the first three'),
         ).toBeInTheDocument();
-        expect(container.querySelector('.border-dashed')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'details' })).toBeNull();
+        expect(
+            screen.queryByText('Km 3 was the last one at the opening pace.'),
+        ).toBeNull();
     });
 
     it('keeps tap-to-scroll on a merged claim the page draws, and no control for one it does not', () => {
@@ -594,7 +536,7 @@ describe('RunLenses merged story', () => {
         target.scrollIntoView = scrollIntoView;
         document.body.append(target);
 
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={mergedStory()}
@@ -602,7 +544,6 @@ describe('RunLenses merged story', () => {
                 drawnAnchors={new Set(['split:3'])}
             />,
         );
-        fireEvent.click(screen.getByRole('button', { name: 'details' }));
         fireEvent.click(
             screen.getByRole('button', { name: 'Show km 3 on this page' }),
         );
@@ -623,7 +564,7 @@ describe('RunLenses merged story', () => {
             Promise.resolve(new Response('{}', { status: 200 })),
         );
         vi.stubGlobal('fetch', fetchMock);
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={makeAnalysis(1, 'post_run_speech', 'done', 'Old.')}
@@ -645,7 +586,7 @@ describe('RunLenses merged story', () => {
     });
 
     it('offers no retry on an old run insight block that failed', () => {
-        render(
+        renderOpen(
             <RunLenses
                 mood="easy"
                 story={makeAnalysis(1, 'post_run_speech', 'done', 'Old.')}
@@ -661,7 +602,7 @@ describe('RunLenses merged story', () => {
     });
 
     it('does not think in the header for an old insight a merged story hides', () => {
-        const { container } = render(
+        const { container } = renderOpen(
             <RunLenses
                 mood="blazing"
                 story={mergedStory()}
@@ -687,7 +628,7 @@ describe('RunLenses claim citations', () => {
      * of those would be a button that goes nowhere.
      */
     it('offers no control for a claim the page has no site for', () => {
-        render(
+        renderOpen(
             <RunLenses
                 {...defaultProps}
                 drawnAnchors={new Set(['split:3'])}
@@ -702,7 +643,7 @@ describe('RunLenses claim citations', () => {
     });
 
     it('names what it points at, so the reader knows before tapping', () => {
-        render(
+        renderOpen(
             <RunLenses {...defaultProps} drawnAnchors={new Set(['split:3'])} />,
         );
 
@@ -718,7 +659,7 @@ describe('RunLenses claim citations', () => {
         target.scrollIntoView = scrollIntoView;
         document.body.append(target);
 
-        render(
+        renderOpen(
             <RunLenses {...defaultProps} drawnAnchors={new Set(['split:3'])} />,
         );
         fireEvent.click(

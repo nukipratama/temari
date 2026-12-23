@@ -1,13 +1,17 @@
 ---
 title: Run detail (single activity)
-description: One run, fully unpacked — a headline hero, a "Past You" match, the headline + story + anchored claims voice card, the Q&A panel, and the breakdown (vitals, splits, laps)
+description: One run, led by a ring of its kms and four figures, then past you, the splits and the rating, with the rest one tap away
 tags: [feature, runs]
 status: living
-reviewed: 2026-12-07
+reviewed: 2026-12-24
 code_refs:
   - resources/js/pages/Runs/Show.tsx
   - app/Http/Controllers/RunController.php
   - resources/js/components/run/RunHero.tsx
+  - resources/js/components/run/RunRing.tsx
+  - resources/js/components/ui/FoldCard.tsx
+  - resources/js/lib/splits.ts
+  - resources/js/lib/anchors.ts
   - resources/js/components/run/PrBibStamp.tsx
   - app/Services/Run/Metrics/PrBibResolver.php
   - app/Models/RecordStamp.php
@@ -61,27 +65,31 @@ a visit from any other pushed screen falls back to History.
 
 ## Section order
 
-The page was rebuilt to the prototype's section list, and that order is
-the spec — a slice that adds a section adds it here too:
+What a reader wants first is in the open; the rest is one row each until tapped
+([[the-run-page-leads-with-the-run]]). A slice that adds a section adds it here too:
 
-1. the effort-score picker ([EffortScore](../../resources/js/components/run/EffortScore.tsx)), while the run has no score or the athlete is changing it
-2. the `ACTIVITY` eyebrow
-3. [RunHydratingNotice](../../resources/js/components/run/RunHydratingNotice.tsx), when the deeper fetch is still in flight
-4. [RunHero](../../resources/js/components/run/RunHero.tsx) — identity, the headline stat block, and the route + conditions slab
-5. [PastYouCard](../../resources/js/components/run/PastYouCard.tsx), when there is a match
-6. [RunLenses](../../resources/js/components/run/RunLenses.tsx) — "What temari says"
-7. [AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx)
-8. the `THE BREAKDOWN` eyebrow
-9. [VitalsCard](../../resources/js/components/run/VitalsCard.tsx)
-10. [SplitsChart](../../resources/js/components/run/SplitsChart.tsx)
-11. [PacingReview](../../resources/js/components/run/PacingReview.tsx), on a race or aimed time-trial day's run only
-12. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx)
-13. the Strava provenance footer
+1. [RunHero](../../resources/js/components/run/RunHero.tsx): name, date and mood, the ring, distance, time, pace, heart rate
+2. the paused-AI banner, then [RunHydratingNotice](../../resources/js/components/run/RunHydratingNotice.tsx) while the deeper fetch is still in flight
+3. [PastYouCard](../../resources/js/components/run/PastYouCard.tsx), when there is a match *(row)*
+4. [SplitsChart](../../resources/js/components/run/SplitsChart.tsx)
+5. the effort score: [EffortPicker](../../resources/js/components/run/EffortScore.tsx), or one row once saved
+6. [LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx), only when the laps say something the splits do not
+7. [PacingReview](../../resources/js/components/run/PacingReview.tsx), on a race or aimed time-trial day's run only *(row)*
+8. [RunLenses](../../resources/js/components/run/RunLenses.tsx), Temari's read *(row)*
+9. vitals and time in zone ([VitalsCard](../../resources/js/components/run/VitalsCard.tsx)) *(row)*
+10. [MapWeatherPanel](../../resources/js/components/run/MapWeatherPanel.tsx), map and weather *(row)*
+11. [AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx) *(row)*
+12. the Strava provenance footer
 
-**Sections 5-12 are gated on the run being detailed.** While `awaitingDetail` is
-true the page renders the effort-score picker, the notice, the hero and the footer only — everything
-below the hero reads from splits, zones and effort that have not landed, so it
-would be a column of empty panels rather than a thin page.
+Each *(row)* is a [FoldCard](../../resources/js/components/ui/FoldCard.tsx), closed on
+arrival. The rows a claim can point into are `findable`: their content stays in the
+document, hidden, so the browser's find-in-page and
+[`revealAnchor()`](../../resources/js/lib/anchors.ts) open the row they land in. The map
+and the Q&A panel mount only when opened, so Leaflet and the question thread load on demand.
+
+**While `awaitingDetail` is true** the page renders the hero (with a dotted ring), the
+notice, the effort score and the footer only: everything else reads from splits, zones
+and effort that have not landed.
 
 ## System dependencies
 
@@ -91,22 +99,24 @@ would be a column of empty panels rather than a thin page.
 - **Weather** — conditions come from [[weather-integration]].
 - **Gamification** — the card rarity/badges are assigned by [[gamification]] during ingest.
 
-## Hero — identity, one headline stat, route + weather
+## Hero: a ring of kms, then four figures
 
-[RunHero](../../resources/js/components/run/RunHero.tsx) is a card-toned panel,
-not a fixed-dark sky panel: the prototype draws this screen's hero on the
-card surface, so it reacts to the ground like every other panel on the page.
-It opens with the as-recorded date and time, the run name in serif
-italic (a headline, so it keeps Fraunces) and the mood pill under it.
+[RunHero](../../resources/js/components/run/RunHero.tsx) fills the shared
+[EffortHero](../../resources/js/components/temari/EffortHero.tsx) block with the run's
+effort color: the name, the as-recorded date and time with the mood as a word, the ring,
+the distance to one decimal as the big figure, then time, pace and average heart rate.
+A figure the run did not record is left out. Load and climb sit with the vitals, as does
+the exact distance.
 
-The stat block is a **hierarchy, not a grid of six equals**. Distance is the one
-big figure; duration and pace sit beside it at supporting size; HR, TRIMP
-and elevation are three small tiles below. Every figure count-ups from zero via
-`useCountUp` and renders `—` where the run recorded nothing.
+[RunRing](../../resources/js/components/run/RunRing.tsx) draws one arc per km, a faster km
+thicker, around the route's outline. A trailing part-km gets a shorter arc. Past
+`MAX_KM_ARCS` (12) the arcs are too short to read, so the ring runs unbroken. A run with no
+route shows Temari's face, and one still being fetched a dotted ring. The ring is
+decorative; the splits carry the numbers.
 
 **PR bib stamp.** A run that currently holds one of the tracked records (the
 5K, 10K, half or full marathon best, or the account's longest run) shows a
-race-bib badge such as `10K · PR · 58:41` under the mood pill, on every view;
+race-bib badge such as `10K · PR · 58:41` under the figures, on every view;
 when it holds more than one, the rarer record wins.
 [PrBibResolver](../../app/Services/Run/Metrics/PrBibResolver.php) builds the
 `prBib` prop read-only, with `animate` true while no
@@ -123,14 +133,13 @@ shows the badge statically. Claiming on the POST rather than during the render
 keeps the page's GET free of side effects, which its ETag replay
 ([SetInertiaEtag](../../app/Http/Middleware/SetInertiaEtag.php)) relies on.
 
-The hero also carries the page's one **Share** button, rendered only when the
-run has a card — the prototype draws no share button anywhere, and keeping one
-is the deliberate divergence recorded in `cut-list.md` §4; see
-[[cards-collection]].
+The hero also carries the page's one **Share** control, an icon button beside the
+name, rendered only when the run has a card; see [[cards-collection]].
 
-At the foot of the panel,
-[MapWeatherPanel](../../resources/js/components/run/MapWeatherPanel.tsx) is one
-sunken slab: the **route map** first, the run's conditions (temperature /
+## Map and weather
+
+[MapWeatherPanel](../../resources/js/components/run/MapWeatherPanel.tsx) is a row naming
+the temperature and place. Opened, it is one sunken slab: the **route map** first, the run's conditions (temperature /
 humidity / wind / location) read underneath it. The map is the only heavyweight
 child: [RouteMap](../../resources/js/components/run/RouteMap.tsx) is
 loaded through `lazyIsland` and decodes `detail.summary_polyline`, so a treadmill run with
@@ -139,9 +148,7 @@ renders nothing at all when the run has neither). The map starts behind a
 tap-to-activate overlay button — Leaflet's drag handler otherwise captures a
 touch-scroll swipe as a pan gesture, trapping the page mid-scroll on mobile;
 one tap dismisses the overlay and enables full drag/zoom, the same pattern
-Google Maps embeds use. The prototype fills this slot with a decorative
-"activate map" placeholder; the app keeps the real map there, which already carries
-an activate pill of its own.
+Google Maps embeds use.
 
 Under the conditions, [WeatherRail](../../resources/js/components/run/WeatherRail.tsx)
 puts the run's air on one °C scale fitted to that run: the average temperature,
@@ -160,15 +167,16 @@ readings from their blueprint's temperature, humidity, wind and duration
 
 ## Effort score
 
-Any run, of any age and with or without heart rate, can take an effort score. Unscored, an [EffortPicker](../../resources/js/components/run/EffortScore.tsx) sits at the top of the page, above the hero, as a panel on the stat-tile ground in light and the sky panel in dark: a "Gut check" eyebrow and the voice line "forget the watch. how'd that one feel?" beside a 44px [TemariMascot](../../resources/js/components/temari/TemariMascot.tsx) whose pose follows the slider ([effortPose](../../resources/js/lib/perceivedEffort.ts)), then the score row with save and the 1–10 slider. Saved, it collapses to a chip beside the mood chip in [RunHero](../../resources/js/components/run/RunHero.tsx) ("7/10 · very hard" in the band's ink on its tint) with "change", which reopens the picker, and "clear", which toasts `effort cleared` once the score is gone. The score is read from `detail.perceived_effort` and feeds no load; see [[an-effort-score-is-collected-on-every-run]]. The run's narration reads it, and the first score saved on a narrated run re-narrates the speech once; see [[a-first-effort-score-re-narrates-the-run]].
+Any run, of any age and with or without heart rate, can take an effort score. Unscored, an [EffortPicker](../../resources/js/components/run/EffortScore.tsx) sits open under the splits, as a panel on the stat-tile ground: a "Gut check" eyebrow and the voice line "forget the watch. how'd that one feel?" beside a 44px [TemariMascot](../../resources/js/components/temari/TemariMascot.tsx) whose pose follows the slider ([effortPose](../../resources/js/lib/perceivedEffort.ts)), then the score row with save and the 1–10 slider. Saved, it collapses to a "how it felt" row with the score as a chip ("7/10 · very hard" in the band's ink on its tint); a tap reopens the picker, whose "clear" toasts `effort cleared` once the score is gone. The score is read from `detail.perceived_effort` and feeds no load; see [[an-effort-score-is-collected-on-every-run]]. The run's narration reads it, and the first score saved on a narrated run re-narrates the speech once; see [[a-first-effort-score-re-narrates-the-run]].
 
 ## You vs past you
 
-[PastYouCard](../../resources/js/components/run/PastYouCard.tsx) is its own card
-directly under the hero — the prototype places the comparison in the page
-column, not inside the hero. It leads with the pace delta, then the HR delta and
-what that pace gap was worth over the whole distance, and links to the matched
-run. `RunController::show` calls a `PastYouMatcher` and passes the `pastYou`
+[PastYouCard](../../resources/js/components/run/PastYouCard.tsx) is the row
+directly under the hero. Closed, it says the pace gap and the run it is measured
+against ("10 sec/km faster", "than the same 10.0 km, 30 days ago"), on lime only when
+this run was both faster and the better one. Opened, it adds the heart-rate gap, what
+the pace gap was worth over the whole distance, the km-by-km duel and a link to the
+matched run. `RunController::show` calls a `PastYouMatcher` and passes the `pastYou`
 match; `findMatch` deliberately picks the **oldest** qualifying run so the
 contrast reads as progress, while the home screen's trend verdict runs off the
 same matcher but picks the most *comparable* run instead. Both selections, and
@@ -213,9 +221,9 @@ visit there is nothing on the page. See [[past-you-engine]].
 
 ## What Temari says — headline, story and claims
 
-The heart of the page is [RunLenses](../../resources/js/components/run/RunLenses.tsx):
-a heading tagged with a 40px Temari (posed to the run's mood, thinking while the
-story is written) over **one** narration card, fed from the payloads the
+[RunLenses](../../resources/js/components/run/RunLenses.tsx) is a row whose title is
+Temari's own headline, beside a 44px Temari (posed to the run's mood, thinking while the
+story is written). Opened, it is **one** narration card, fed from the payloads the
 controller resolves from `RunController::RUN_INSIGHT_TYPES`.
 
 **A merged story** is the post-run speech (`AnalysisType::PostRunSpeech`,
@@ -226,12 +234,10 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 connected paragraphs, a share caption in temari's voice (no pronoun for the
 athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers besides an interval session's rep count and rep distance, and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
 caption prints only on the share card, its stickers and the share sheet
-([[share-card]]), never on this page. The card renders it as one block: the headline, the body capped
-at prose width with its paragraph breaks kept, then the claims under a dashed
-hairline. The speech folds after its first two sentences (`AnalysisStatus` `foldAfterSentences`) behind a `read more` / `show less` toggle that opens in place, on the left of the generated stamp (folded on every mount), and the claims sit under that row behind their own `details` toggle (`renderDetails`), so nothing is dropped and the first view is two sentences. `RunController` sends the claims beside the `title` and `content`
+([[share-card]]), never on this page. Opened, the card renders the whole body, capped at prose width with its paragraph breaks kept, then the claims under a hairline behind their own `details` toggle (`AnalysisStatus` `renderDetails`). `RunController` sends the claims beside the `title` and `content`
 (body) every narration payload carries. Each claim is `{anchor, text, value?,
-delta?}`, with its value and delta as chips and a control that scrolls to the
-reading it names.
+delta?}`, with its value and delta as chips and a control that opens the row
+holding the reading it names and scrolls to it.
 
 **An old run** keeps the two blocks it was narrated with: the plain speech
 ("This run's story") and the separate claims row ("What stood out",
@@ -306,17 +312,15 @@ their label, and when nothing renders the whole section is not drawn. See
 
 ## Ask about this run
 
-[AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx) sits directly
-under the narration card on the same voice surface: Temari says her piece, then
-the reader gets to interrogate it. It renders the persisted thread **first**,
-then the run's own unasked suggestions, then the ask box — the prototype's
-order, so what was already answered reads before the invitation to ask again.
+[AskAboutRun](../../resources/js/components/run/AskAboutRun.tsx) is
+the last row. Opened, it renders the persisted thread **first**,
+then the run's own unasked suggestions, then the ask box, so what was already answered reads before the invitation to ask again.
 
 The panel talks to the JSON API directly, not to Inertia props — see
 [[run-qa]] for the endpoints and [[scoped-run-qa-not-an-analysis-row]] for why
 the rows live outside the `Analysis` model.
 [useRunQuestions](../../resources/js/hooks/useRunQuestions.ts) owns the state:
-it loads the thread on mount, polls while any answer is `queued`/`processing`
+it loads the thread on mount (when the row is opened), polls while any answer is `queued`/`processing`
 (a tool-calling answer can block ~90s), gives up after a bounded number of
 polls into a "still working" state with a manual re-check rather than spinning
 forever, and maps the rate-limit `429`, the paused-generation `409` and a
@@ -327,24 +331,26 @@ A run still in `summary` ingest state says so in the panel: the toolbox behind
 the answer drops splits, zones and terrain on that run, so the panel names the
 limit up front instead of quietly answering thinner.
 
-## The breakdown — vitals, splits, laps
+## Vitals, splits, laps
 
-[VitalsCard](../../resources/js/components/run/VitalsCard.tsx) opens it: average
-heart rate as a headline figure with the max marked on a 100-190 scale bar, then
-cadence / steepest grade / flat pace as three tiles, then decoupling as a marker
+[VitalsCard](../../resources/js/components/run/VitalsCard.tsx) sits behind its row with
+the time-in-zone bar: average heart rate with the max marked on a 100-190 scale bar, then
+a tile for each number the hero leaves out (cadence, steepest grade, flat pace, TRIMP,
+climb, exact distance), then decoupling as a marker
 on a leaf→citrus→ember gradient with a plain-language line under it. Grade and
 flat pace appear only on a run that actually climbed (≥3%), so a flat GPS run
 does not show a noisy 0%; a corrupt JSON reading never renders as `NaN`. High
 drift is toned as a warning **unless** the run was hot. That verdict is
 `ActivityDetail::ranHot()`, sent as the payload's `ran_hot` flag so the
 frontend never re-implements it (see [[weather-integration]] for the rule).
-Heat explains an upward drift, and cannot explain a negative one. Relative effort is **not** here: it was cut, and the prototype's
-vitals card draws these five readings instead.
+Heat explains an upward drift, and cannot explain a negative one. Relative effort is **not** here: it was cut.
 
 [SplitsChart](../../resources/js/components/run/SplitsChart.tsx) reads
-`stream_summary.per_km` as a bar chart — taller bar, faster km — with heart rate
-traced over it as a dashed polyline (drawn only when at least two kms recorded
-one) and a tap-to-read tooltip that dims the other bars. The trailing sub-km
+`stream_summary.per_km` as a bar chart, taller bar for a faster km, with each km's pace above
+its bar, one star on the fastest and a tap-to-read tooltip that dims the other bars. The
+paces drop out where the bars get too narrow for them, and past 12 bars the axis counts in
+fives. `read more` opens the heart rate on its own strip under the bars (drawn only when at
+least two kms recorded one), the color key and the fastest km in words. The trailing sub-km
 remainder is appended as a dashed, unranked bar. Bar heights reuse
 `computeBarWidth` from [lib/splits.ts](../../resources/js/lib/splits.ts) rather
 than a raw min→max stretch, so a run whose kms are seconds apart still reads as
@@ -361,15 +367,16 @@ hard (ember), from the per-km `high_hr_sec_by_gap_pace` histogram that
 before that histogram existed keep the plain pace colouring until the owner runs
 `run:rebuild-splits`. When at least a minute of high heart rate came at an easy
 pace, [HardMinuteHeatLine](../../resources/js/components/run/HardMinuteHeatLine.tsx)
-gives the heat context: the heart-rate-only count ("by HR alone 31.5"), the
+gives the heat context, also under `read more`: the heart-rate-only count ("by HR alone 31.5"), the
 run's feels-like and dew point, and the easy ceiling the pace stayed under. See
 [[plan-periodizer]] for how the budget counts a hard minute.
 
-A run on a race day or an aimed time-trial day carries a `pacingReview` prop, a lazy closure like `hardMinutes`, that [PacingReview](../../resources/js/components/run/PacingReview.tsx) draws under the splits as "Pacing plan vs run": the plan's spread and direction over [PacingReviewStrip](../../resources/js/components/pacing/PacingReviewStrip.tsx), one cell per km with the planned split, the split run and the seconds between, leaf where the run was ahead and ember where it was behind. [PacingReview::for()](../../app/Services/Run/Plan/PacingReview.php) picks the plan: a race of the athlete's, in any state, on the run's date, or the date's time trial when it has an aim ([TimeTrial::of()](../../app/Services/Run/Plan/TimeTrial.php); a baseline trial with no aim has no review), whichever the run's distance is within `TimeTrial::DISTANCE_TOLERANCE` (10%) of, the race first. The splits are [PacingStrategy::splits()](../../app/Services/Run/Plan/PacingStrategy.php) at the race's goal time or the trial's aim and the stored `pacing_position`, the default where none is stored ([[race-pacing-ramps-within-three-percent-of-even]]). The run's side is `stream_summary.per_km` plus its trailing partial split, read by [RunDistanceTimes::splitRows()](../../app/Services/Run/Metrics/RunDistanceTimes.php) as the km-splits agent tool reads them, and cut at each planned km's end by interpolating inside the split it falls in. The review is measured from the run's start, so km 1 is the run's first 1000 m; it stops at the last km the run reached the end of and ignores anything past the planned distance. A run that stops within 50 m short of a planned km's end (`PacingReview::BOUNDARY_SLACK_M`, the plan's partial km included) counts as having reached it, its time scaled to the km's full length at the pace run over the metres it covered; a km it spent no time on is left out. A summary-only run, with no splits, has no review. Any other run gets `pacingReview: null` and no section.
+A run on a race day or an aimed time-trial day carries a `pacingReview` prop, a lazy closure like `hardMinutes`, that [PacingReview](../../resources/js/components/run/PacingReview.tsx) draws as a "pacing plan vs run" row: the plan's spread and direction over [PacingReviewStrip](../../resources/js/components/pacing/PacingReviewStrip.tsx), one cell per km with the planned split, the split run and the seconds between, leaf where the run was ahead and ember where it was behind. [PacingReview::for()](../../app/Services/Run/Plan/PacingReview.php) picks the plan: a race of the athlete's, in any state, on the run's date, or the date's time trial when it has an aim ([TimeTrial::of()](../../app/Services/Run/Plan/TimeTrial.php); a baseline trial with no aim has no review), whichever the run's distance is within `TimeTrial::DISTANCE_TOLERANCE` (10%) of, the race first. The splits are [PacingStrategy::splits()](../../app/Services/Run/Plan/PacingStrategy.php) at the race's goal time or the trial's aim and the stored `pacing_position`, the default where none is stored ([[race-pacing-ramps-within-three-percent-of-even]]). The run's side is `stream_summary.per_km` plus its trailing partial split, read by [RunDistanceTimes::splitRows()](../../app/Services/Run/Metrics/RunDistanceTimes.php) as the km-splits agent tool reads them, and cut at each planned km's end by interpolating inside the split it falls in. The review is measured from the run's start, so km 1 is the run's first 1000 m; it stops at the last km the run reached the end of and ignores anything past the planned distance. A run that stops within 50 m short of a planned km's end (`PacingReview::BOUNDARY_SLACK_M`, the plan's partial km included) counts as having reached it, its time scaled to the km's full length at the pace run over the metres it covered; a km it spent no time on is left out. A summary-only run, with no splits, has no review. Any other run gets `pacingReview: null` and no section.
 
-[LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx) closes it:
-the watch's own laps as side-scrolling cards, the fastest picked out. Native
-overflow scroll, no paging buttons.
+[LapsCarousel](../../resources/js/components/run/LapsCarousel.tsx) shows the watch's own
+laps as side-scrolling cards, the fastest picked out. A watch that laps every km would
+only repeat the splits, so [`lapsMatchSplits()`](../../resources/js/lib/splits.ts) drops
+the section when every lap ends on a km and holds the same pace; an interval run keeps it.
 
 The page then closes with a static provenance footer — "Synced from Strava",
 the sync instant, and the run's own `strava_external_id`.
