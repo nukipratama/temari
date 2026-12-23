@@ -228,9 +228,11 @@ prints both figures side by side. `Periodizer` fires
 [`RebriefOnPlanSettled`](../../app/Listeners/RebriefOnPlanSettled.php) (debounced 60 s per athlete)
 re-requests today's `BriefingMascotVoice` through `AnalysisService::rebriefAfterPlanEdit()`, only
 when [`BriefingFingerprint`](../../app/Services/AI/BriefingFingerprint.php) (the session type and km
-Home shows) differs from the one stamped when it was narrated. A rule-based briefing is never
-stamped, so it is left as it is, as is one still waiting for the early-pass replay. Taking or undoing
-an override fires nothing ([[an-athlete-can-override-an-eased-quality-session]]).
+Home shows) differs from the one stamped when it was narrated. A rule-based briefing is left as it
+is, including one that replaced a narrated briefing and still carries its stamp, as is one still
+waiting for the early-pass replay, and one whose day the plan no longer covers. Taking or undoing
+an override fires nothing ([[an-athlete-can-override-an-eased-quality-session]]), and neither does a
+recalibration after a zone change, which spends no LLM tokens ([[plan-periodizer]]).
 
 ### 3. User-initiated
 

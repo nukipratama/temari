@@ -35,9 +35,16 @@ final readonly class BriefingFingerprint
         $written = Analysis::query()
             ->forSubject(AnalysisType::BRIEFING_SUBJECT_TYPE, $user->id, AnalysisType::BriefingMascotVoice, $date->toDateString())
             ->where('status', AnalysisStatus::Done)
+            ->where('served_by', ServedBy::Llm)
             ->whereNull('narrated_early_at')
             ->value('content_fingerprint');
 
-        return $written !== null && $written !== $this->forUser($user, $date);
+        if ($written === null) {
+            return false;
+        }
+
+        $shown = $this->forUser($user, $date);
+
+        return $shown !== null && $shown !== $written;
     }
 }

@@ -8,6 +8,7 @@ use App\Models\PlannedSession;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BriefingFingerprint;
+use App\Services\AI\ServedBy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
@@ -29,6 +30,7 @@ function writtenBriefing(User $user, array $attributes = []): Analysis
         'subject_id' => $user->id,
         'analysis_type' => AnalysisType::BriefingMascotVoice,
         'discriminator' => '2026-10-08',
+        'served_by' => ServedBy::Llm,
         'content_fingerprint' => app(BriefingFingerprint::class)->forUser($user, Carbon::today()),
         ...$attributes,
     ]);
@@ -55,6 +57,15 @@ it('moves with the day\'s session, and holds while it stays', function (): void 
     expect(briefingChanged($user))->toBeTrue();
 });
 
+it('leaves alone a briefing whose day the plan no longer covers', function (): void {
+    $user = User::factory()->create();
+    $day = briefedDay($user, SessionType::Easy);
+    writtenBriefing($user);
+    $day->delete();
+
+    expect(briefingChanged($user))->toBeFalse();
+});
+
 it('leaves alone a briefing that was never stamped, is not written yet, or waits for the history replay', function (array $attributes): void {
     /** @var array<string, mixed> $attributes */
     $user = User::factory()->create();
@@ -65,6 +76,7 @@ it('leaves alone a briefing that was never stamped, is not written yet, or waits
     expect(briefingChanged($user))->toBeFalse();
 })->with([
     'rule-based' => [['content_fingerprint' => null]],
+    'rule-based over an earlier narration' => [['served_by' => ServedBy::RuleBased]],
     'queued' => [['status' => 'queued']],
     'early pass' => [['narrated_early_at' => '2026-10-08 00:01:00']],
 ]);

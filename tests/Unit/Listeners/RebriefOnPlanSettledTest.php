@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AI\AnalysisOrigin;
 use App\Services\AI\AnalysisType;
 use App\Services\AI\BriefingFingerprint;
+use App\Services\AI\ServedBy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -32,6 +33,7 @@ function settlePlanAfterBriefing(User $user, SessionType $now): void
         'subject_id' => $user->id,
         'analysis_type' => AnalysisType::BriefingMascotVoice,
         'discriminator' => '2026-10-08',
+        'served_by' => ServedBy::Llm,
         'content_fingerprint' => app(BriefingFingerprint::class)->forUser($user, Carbon::today()),
     ]);
     $day->update(['session_type' => $now]);
