@@ -65,6 +65,19 @@ it('alerts through the shared workflow when either dependency audit fails, or on
         ->and(collect(arrayOf(data_get($workflow, 'jobs')))->pluck('steps')->flatten(1)->pluck('run')->filter()->implode("\n"))->not->toContain('api.telegram.org');
 })->group('structure');
 
+it('fails either nightly dependency audit on high and critical advisories only', function (): void {
+    $jobs = data_get(workflowDoc('supply-audit.yml'), 'jobs');
+    $blocking = fn (string $job): array => collect(arrayOf(data_get($jobs, "{$job}.steps")))
+        ->reject(fn (mixed $step): bool => data_get($step, 'continue-on-error') === true)
+        ->pluck('run')
+        ->filter()
+        ->values()
+        ->all();
+
+    expect($blocking('composer-audit'))->toBe(['composer audit --locked --no-interaction --ignore-severity=low --ignore-severity=medium'])
+        ->and($blocking('npm-audit'))->toBe(['npm audit --omit=dev --audit-level=high --package-lock-only']);
+})->group('structure');
+
 it('watches the newest successful nightly backup daily with a lowerable threshold', function (): void {
     $workflow = workflowDoc('data-backup-watchdog.yml');
     $check = data_get($workflow, 'jobs.check');
