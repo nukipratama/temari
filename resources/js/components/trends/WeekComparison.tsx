@@ -199,7 +199,7 @@ export default function WeekComparison({
                         ) : (
                             <span className="inline-flex items-center gap-2.5">
                                 <FormChip status={load.form_status} />
-                                <span className="font-mono text-xs text-text-3">
+                                <span className="text-xs text-text-3 tabular-nums">
                                     {formatSignedForm(load.form)}
                                 </span>
                             </span>

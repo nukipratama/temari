@@ -510,7 +510,7 @@ function NumberField({
                 value={Number.isNaN(value) ? '' : value}
                 onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
                 className={cn(
-                    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 font-mono text-sm font-bold tabular-nums text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon',
+                    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 text-sm font-bold tabular-nums text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon',
                     error ? 'border-ember-deep' : 'border-border-strong',
                 )}
             />
@@ -555,7 +555,7 @@ function BoundInput({
             value={Number.isNaN(value) ? '' : value}
             onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
             className={cn(
-                'focus-ring w-22 rounded-lg border bg-muted px-2.5 py-2 text-center font-mono text-sm font-bold tabular-nums text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon',
+                'focus-ring w-22 rounded-lg border bg-muted px-2.5 py-2 text-center text-sm font-bold tabular-nums text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon',
                 invalid ? 'border-ember-deep' : 'border-border-strong',
             )}
         />

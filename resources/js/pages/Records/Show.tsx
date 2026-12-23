@@ -50,9 +50,7 @@ export default function RecordsShow({
 
                 {current === undefined ? (
                     <header className="mt-2">
-                        <p className="font-mono text-display-lg text-text-3">
-                            not yet
-                        </p>
+                        <p className="text-display-lg text-text-3">not yet</p>
                         <p className="mt-2 text-sm text-text-2">
                             {meta.sets} to set it.
                         </p>
@@ -60,7 +58,7 @@ export default function RecordsShow({
                 ) : (
                     <>
                         <header className="mt-2">
-                            <p className="font-mono text-display-lg font-bold whitespace-nowrap tabular-nums text-foreground">
+                            <p className="text-display-lg font-bold whitespace-nowrap tabular-nums text-foreground">
                                 {formatRecord(current.value_sec, meta.kind)}
                                 {meta.kind === 'pace' && (
                                     <span className="ml-1 text-sm font-normal text-text-3">
@@ -73,7 +71,7 @@ export default function RecordsShow({
                                 {current.gain_sec !== null && (
                                     <>
                                         {' · '}
-                                        <span className="font-mono tabular-nums">
+                                        <span className="tabular-nums">
                                             {formatRecord(
                                                 current.gain_sec,
                                                 'pace',
@@ -146,12 +144,12 @@ function StepRow({
                 {formatShortDateId(step.set_at)}
             </span>
             <span className="flex items-center gap-3">
-                <span className="font-mono text-xs tabular-nums text-text-3">
+                <span className="text-xs tabular-nums text-text-3">
                     {step.gain_sec === null
                         ? 'first'
                         : gainLabel(step.gain_sec, kind)}
                 </span>
-                <span className="font-mono text-base font-bold whitespace-nowrap tabular-nums text-foreground">
+                <span className="text-base font-bold whitespace-nowrap tabular-nums text-foreground">
                     {formatRecord(step.value_sec, kind)}
                 </span>
                 {step.activity_id !== null && (

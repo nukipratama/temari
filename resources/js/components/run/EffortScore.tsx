@@ -71,7 +71,7 @@ export function EffortChip({
         <Chip
             className={cn(CHIP_TINT[band], EFFORT_ICON_CLASS[band], className)}
         >
-            <span className="font-mono font-bold tabular-nums">{score}/10</span>
+            <span className="font-bold tabular-nums">{score}/10</span>
             {` · ${effortWord(score)}`}
         </Chip>
     );

@@ -197,7 +197,7 @@ export default function SplitsChart({
                 {hardMinutes && (
                     <span
                         className={cn(
-                            'font-mono text-xs tabular-nums',
+                            'text-xs tabular-nums',
                             hardMinutes.minutes > 0
                                 ? 'text-ember-ink'
                                 : 'text-foreground',
@@ -247,10 +247,10 @@ export default function SplitsChart({
                         className="absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-sm bg-ink px-2.5 py-1.5 text-center shadow-e2"
                         style={{ top: -8, left: tip.x }}
                     >
-                        <div className="font-mono text-xs font-bold tabular-nums text-cream">
+                        <div className="text-xs font-bold tabular-nums text-cream">
                             {tip.pace}/km
                         </div>
-                        <div className="mt-0.5 font-mono text-xs tabular-nums text-cream/80">
+                        <div className="mt-0.5 text-xs tabular-nums text-cream/80">
                             ♡ {tip.hr ?? '—'} · {tip.cadence ?? '—'} spm
                         </div>
                         <span
@@ -302,7 +302,7 @@ export default function SplitsChart({
                             >
                                 {bar.cost && <CostFill cost={bar.cost} />}
                             </div>
-                            <span className="font-mono text-xs tabular-nums text-text-3">
+                            <span className="text-xs tabular-nums text-text-3">
                                 {bar.tick}
                             </span>
                         </button>
@@ -334,7 +334,7 @@ export default function SplitsChart({
                                 ` · ${fastestRow.avg_hr} bpm`}
                         </span>
                     </div>
-                    <span className="font-mono text-sm font-bold tabular-nums text-icon-accent">
+                    <span className="text-sm font-bold tabular-nums text-icon-accent">
                         {formatPace(fastest)}/km
                     </span>
                 </div>

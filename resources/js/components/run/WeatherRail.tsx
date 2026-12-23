@@ -193,13 +193,13 @@ export default function WeatherRail({
                 )}
                 <span
                     aria-hidden
-                    className="absolute top-1/2 right-full -translate-y-1/2 pr-1.5 font-mono text-label-micro text-text-3"
+                    className="absolute top-1/2 right-full -translate-y-1/2 pr-1.5 text-label-micro text-text-3"
                 >
                     {low}
                 </span>
                 <span
                     aria-hidden
-                    className="absolute top-1/2 left-full -translate-y-1/2 pl-1.5 font-mono text-label-micro text-text-3"
+                    className="absolute top-1/2 left-full -translate-y-1/2 pl-1.5 text-label-micro text-text-3"
                 >
                     {high}
                 </span>

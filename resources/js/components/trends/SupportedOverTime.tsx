@@ -455,7 +455,7 @@ export default function SupportedOverTime({
                 Supported over time
             </Eyebrow>
             <div className="mt-3 flex items-baseline justify-between gap-2">
-                <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
+                <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
                     <span className="text-stat-sm font-bold text-foreground">
                         {formatDurationHMS(latest.supported_time_sec)}
                     </span>

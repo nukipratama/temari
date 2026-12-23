@@ -189,7 +189,7 @@ function TodayPrescription({
             {day.session_type === 'rest' && restDayEasePace !== null && (
                 <p className="mt-1 text-xs leading-relaxed text-text-2">
                     your easy runs after a rest day go{' '}
-                    <span className="font-mono text-foreground">
+                    <span className="text-foreground tabular-nums">
                         {`${formatPace(restDayEasePace.deltaSecPerKm)}/km`}
                     </span>{' '}
                     {restDayEasePace.direction}

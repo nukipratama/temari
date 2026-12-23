@@ -26,7 +26,7 @@ function RaceSlot({ raceCard }: Readonly<{ raceCard: PlanRaceCard | null }>) {
     }
 
     return (
-        <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
+        <p className="mt-1 text-xs text-text-2 tabular-nums">
             {formatNaiveMonthDayId(raceCard.race_date)} ·{' '}
             {raceDistanceLabel(raceCard.distance_m)}{' '}
             {formatRaceTime(raceCard.finish_time_sec)}
@@ -86,7 +86,7 @@ export default function SeasonHeaderCard({
                 </h2>
             )}
             {(nextLine || adherencePct != null) && (
-                <p className="mt-1 font-mono text-xs text-text-2">
+                <p className="mt-1 text-xs text-text-2 tabular-nums">
                     {nextLine}
                     {nextLine && adherencePct != null && ' · '}
                     {adherencePct != null && (

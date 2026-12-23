@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 const INTERVALS_ICU_SETTINGS_URL = 'https://intervals.icu/settings';
 
 const INPUT =
-    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 font-mono text-sm font-bold text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon';
+    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 text-sm font-bold text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon tabular-nums';
 
 export default function IntervalsIcuConnectForm({
     athleteId,

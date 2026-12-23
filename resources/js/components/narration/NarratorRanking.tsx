@@ -65,11 +65,11 @@ export default function NarratorRanking({
                                         <span className="min-w-0 flex-1 truncate text-text-2">
                                             {kind.label}
                                         </span>
-                                        <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                                        <span className="text-sm font-semibold text-foreground tabular-nums">
                                             {formatCost(kind.cost, currency)}
                                         </span>
                                     </div>
-                                    <div className="pl-[18px] font-mono text-xs text-text-3 tabular-nums">
+                                    <div className="pl-[18px] text-xs text-text-3 tabular-nums">
                                         {stats === null
                                             ? '—'
                                             : `${fmt(stats.tokens)} tok · ${fmt(stats.calls)} calls`}

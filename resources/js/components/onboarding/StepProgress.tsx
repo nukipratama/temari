@@ -40,7 +40,7 @@ export default function StepProgress({
                     <div className="flex flex-none flex-col items-center gap-1.5">
                         <div
                             className={cn(
-                                'flex size-7 flex-none items-center justify-center rounded-full border-2 font-mono text-xs leading-none font-extrabold',
+                                'flex size-7 flex-none items-center justify-center rounded-full border-2 text-xs leading-none font-extrabold tabular-nums',
                                 circleTone(index, currentIndex),
                             )}
                         >

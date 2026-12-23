@@ -57,7 +57,7 @@ export default function RaceCard({
                 </span>
             </div>
             <div className="flex-none text-center">
-                <b className="block font-mono text-lg font-bold leading-none tabular-nums text-horizon-ink">
+                <b className="block text-lg font-bold leading-none tabular-nums text-horizon-ink">
                     {days}
                 </b>
                 <span className="mt-0.5 block text-label-micro text-text-2">

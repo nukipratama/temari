@@ -20,6 +20,12 @@ const CARD_TONES = ['default', 'empty'] as const;
 const CARD_PADDINGS = ['panel', 'card', 'hero'] as const;
 
 const TYPE_SPECIMENS: ReadonlyArray<[string, string, string]> = [
+    ['type-hero', 'type-hero', '8.2'],
+    ['type-figure', 'type-figure', '33 sec'],
+    ['type-title', 'type-title', '13.8 km this week'],
+    ['type-voice', 'type-voice', 'rest up for tomorrow.'],
+    ['type-body', 'type-body', 'easy day, 6:59/km'],
+    ['type-label', 'type-label', 'base, week 1 of 13'],
     ['display-lg', 'font-serif italic text-display-lg', 'Eight point two'],
     ['headline-sm', 'font-serif text-headline-sm', 'This week so far'],
     ['quote-lg', 'font-serif italic text-quote-lg', 'same route, less work'],
@@ -256,7 +262,7 @@ export default function TokenSheet() {
 
             <Section
                 title="Type"
-                note="Three families: Fraunces italic for display and Temari's voice, Plus Jakarta Sans for prose and UI, JetBrains Mono for telemetry."
+                note="Three families: Plus Jakarta Sans for everything read, numbers included, Fraunces italic for page titles and Temari's voice, JetBrains Mono for code, the wordmark and the share-card prints."
             >
                 <div className="flex flex-col gap-4">
                     {TYPE_SPECIMENS.map(([label, classes, sample]) => (
@@ -328,10 +334,10 @@ export default function TokenSheet() {
                                             {r.fg.replace('--color-', '')} on{' '}
                                             {r.bg.replace('--color-', '')}
                                         </td>
-                                        <td className="border-b border-border py-2 pr-3 text-right font-mono tabular-nums text-foreground">
+                                        <td className="border-b border-border py-2 pr-3 text-right tabular-nums text-foreground">
                                             {r.ratio?.toFixed(2) ?? '—'}
                                         </td>
-                                        <td className="border-b border-border py-2 pr-3 text-right font-mono tabular-nums text-text-3">
+                                        <td className="border-b border-border py-2 pr-3 text-right tabular-nums text-text-3">
                                             {r.min.toFixed(1)}
                                         </td>
                                         <td className="border-b border-border py-2">

@@ -40,7 +40,7 @@ export default function LongestRunCard({
             <Eyebrow as="h2" token="micro" tone="ink-2">
                 Longest run before race day
             </Eyebrow>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
                 <span className="text-headline-xs font-extrabold text-foreground">
                     {km} km
                 </span>

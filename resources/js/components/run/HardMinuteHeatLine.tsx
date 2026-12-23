@@ -42,7 +42,7 @@ export default function HardMinuteHeatLine({
 
     return (
         <div className="mt-3">
-            <p className="font-mono text-xs tabular-nums text-foreground">
+            <p className="text-xs tabular-nums text-foreground">
                 {facts.join(' · ')}
             </p>
             <p className="mt-0.5 font-sans text-xs text-text-3">

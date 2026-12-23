@@ -92,7 +92,7 @@ export default function PastYouCard({
             <Eyebrow as="h2" token="small" tone="ink-2">
                 You vs past you
             </Eyebrow>
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 font-mono font-bold leading-tight tabular-nums text-icon-accent">
+            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 font-bold leading-tight tabular-nums text-icon-accent">
                 {evenPace ? (
                     <span className="text-stat-sm text-foreground">
                         dead even
@@ -159,7 +159,7 @@ function DuelSection({ duel }: Readonly<{ duel: PastYouDuel }>) {
             <ul className="mt-2 space-y-1.5">
                 {duel.gaps.map((gap) => (
                     <li key={gap.km} className="flex items-center gap-2">
-                        <span className="w-4 shrink-0 font-mono text-label-micro text-text-3">
+                        <span className="w-4 shrink-0 text-label-micro text-text-3">
                             {gap.km}
                         </span>
                         <div className="relative h-2 flex-1">
@@ -188,7 +188,7 @@ function DuelSection({ duel }: Readonly<{ duel: PastYouDuel }>) {
                         </div>
                         <span
                             className={cn(
-                                'w-12 shrink-0 text-right font-mono text-xs font-bold tabular-nums',
+                                'w-12 shrink-0 text-right text-xs font-bold tabular-nums',
                                 gapToneClass(gap.gap_sec),
                             )}
                         >
@@ -203,7 +203,7 @@ function DuelSection({ duel }: Readonly<{ duel: PastYouDuel }>) {
                 </span>
                 <span
                     className={cn(
-                        'font-mono text-xs font-bold tabular-nums',
+                        'text-xs font-bold tabular-nums',
                         gapToneClass(duel.net_gap_sec),
                     )}
                 >

@@ -115,7 +115,7 @@ function Bucket({
                 <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <Icon icon={icon} aria-hidden />
                     {title}
-                    <span className="font-mono text-xs text-text-3">
+                    <span className="text-xs text-text-3 tabular-nums">
                         {blocks.length}
                     </span>
                 </p>
@@ -127,7 +127,7 @@ function Bucket({
                     {blocks.map((block) => (
                         <li
                             key={block.id}
-                            className="flex flex-wrap gap-x-3 font-mono text-xs text-text-3"
+                            className="flex flex-wrap gap-x-3 text-xs text-text-3 tabular-nums"
                         >
                             <span className="uppercase text-foreground">
                                 {block.kind}
@@ -262,7 +262,7 @@ function AuditLog({ rows }: Readonly<{ rows: AuditRow[] }>) {
                     {rows.map((row) => (
                         <li
                             key={`${row.action}-${row.at}`}
-                            className="flex flex-wrap gap-x-3 font-mono text-xs text-text-3"
+                            className="flex flex-wrap gap-x-3 text-xs text-text-3 tabular-nums"
                         >
                             <span className="text-foreground">
                                 {row.action}

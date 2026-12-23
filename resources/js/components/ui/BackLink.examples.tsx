@@ -4,7 +4,7 @@ import { type CatalogueEntry } from '@/lib/catalogue';
 export default {
     name: 'BackLink',
     description:
-        'The one back or breadcrumb link: an arrow and a mono label, so every way back reads the same.',
+        'The one back or breadcrumb link: an arrow and a caps label, so every way back reads the same.',
     usage: `<BackLink href="/history">history · log</BackLink>`,
     states: [
         {

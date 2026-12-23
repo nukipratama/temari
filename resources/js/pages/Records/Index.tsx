@@ -73,7 +73,7 @@ function RecordListRow({ row }: Readonly<{ row: RecordRow }>) {
             <div className="flex items-baseline justify-between gap-3 py-3 text-text-3">
                 <span className="text-sm">{meta.label}</span>
                 <span className="text-right">
-                    <span className="block font-mono text-sm">not yet</span>
+                    <span className="block text-sm">not yet</span>
                     <span className="block text-xs">{meta.sets}</span>
                 </span>
             </div>
@@ -88,7 +88,7 @@ function RecordListRow({ row }: Readonly<{ row: RecordRow }>) {
             <span className="text-sm text-foreground">{meta.label}</span>
             <span className="flex items-center gap-1">
                 <span className="text-right">
-                    <span className="block font-mono text-base font-bold whitespace-nowrap tabular-nums text-foreground">
+                    <span className="block text-base font-bold whitespace-nowrap tabular-nums text-foreground">
                         {formatRecord(row.value_sec, meta.kind)}
                         {meta.kind === 'pace' && (
                             <span className="ml-0.5 text-xs font-normal text-text-3">

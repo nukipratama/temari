@@ -65,17 +65,17 @@ Three faces, one job each. No fourth face.
 | Face | Class | Speaks |
 |------|-------|--------|
 | Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **page titles** |
-| Plus Jakarta Sans | `font-sans` | UI, controls, multi-sentence narrator prose (`.narration`), and **section labels and eyebrows** (`.text-eyebrow-*`, sentence case) |
-| JetBrains Mono | `font-mono` + `tabular-nums` | **Every number** (also inside a sans label), uppercase **data captions** beside a figure, chips, nav, timestamps |
+| Plus Jakarta Sans | `font-sans` | Everything else, **numbers included**, always with `tabular-nums` |
+| JetBrains Mono | `font-mono` | Code in the catalogue, the wordmark, the share-card prints, the operator's Pulse cards |
 
-- **Section headings are sentence-case sans eyebrows** (`.text-eyebrow-small`), never Fraunces. The
-  serif stays reserved for Temari's voice lines and page titles. A caption next to a figure
-  (DISTANCE, PACE, TRIMP) stays mono caps (`.text-label-*`); digits inside a sans label stay mono.
+- **Six text styles** ([design-tokens.md § Type scale](../../docs/design-tokens.md)): `.type-hero`,
+  `.type-figure`, `.type-title`, `.type-voice`, `.type-body`, `.type-label`. New UI uses no other
+  size. The older `.text-*` roles stay only on pages not yet rebuilt.
+- **Section headings are sans** and sentence case, never Fraunces.
 - A voice line is at most two lines of what Temari says. Anything longer is prose, and prose is sans.
-- **Hero number:** each section leads with **one** number set large in mono (`.text-stat` and up).
-  Its unit and target sit beside it at label size in `text-text-3`: `32.3 / 27.9 km`. Every other
-  number in the section is a plain stat line beneath the hero; tiles are for secondary numbers
-  only, and only once two or more of them sit side by side (see Stat tiles).
+- **Hero number:** each section leads with **one** large number. Its unit and target sit beside it at
+  label size: `32.3 / 27.9 km`. Every other number in the section is a plain stat line beneath it;
+  tiles are for secondary numbers only, and only once two or more sit side by side (see Stat tiles).
 - A number never wraps. If a hero number and its target do not fit one line at 375px, drop the
   target to its own label line rather than shrinking the number.
 - **One title per page.** No eyebrow repeats the page's name above its headline; an eyebrow there
@@ -153,7 +153,6 @@ component instead of hand-rolling a near copy.
 - A 3px effort stripe on the leading edge, square corners, colored per the effort table.
 - The comparison **verdict stays a chip** (`holding`, `more work`, …). The stripe never encodes the
   verdict.
-- Pace, distance and heart rate are mono; the route/date label is sans.
 
 ### Plan week strip
 
@@ -189,6 +188,7 @@ component instead of hand-rolling a near copy.
 ### Lists
 
 Notification and settings lists are flat rows or lanes, never a card per item.
+
 ### Bottom nav
 
 Four tabs on the page ground, every one named, with a lime pill behind the active icon.
@@ -196,7 +196,6 @@ Four tabs on the page ground, every one named, with a lime pill behind the activ
 ### Temari
 
 She is the gauge in the hero, or a small mark beside her own line. Never a watermark behind text.
-
 
 ### Floating UI
 
@@ -232,7 +231,7 @@ Popovers, sheets and modals keep `surface-elev` + `shadow-e2`…`e4`
 - ❌ A page name repeated above its headline
 - ❌ Color as the only verdict or status signal
 - ❌ Effort colors used for anything other than effort
-- ❌ Sans or serif numbers
+- ❌ Mono or serif numbers
 - ❌ Serif on multi-sentence prose
 - ❌ Section headings in serif
 - ❌ A fourth typeface
@@ -255,7 +254,7 @@ Before delivering any UI code, verify:
 - [ ] Checked on light **and** dark
 - [ ] A new or changed reusable component has its `*.examples.tsx` up to date
 - [ ] One hero or title at the top; soft cards below; no nested cards
-- [ ] Every number in mono with `tabular-nums`; no number wraps at 375px
+- [ ] Every number in sans with `tabular-nums`; no number wraps at 375px
 - [ ] Serif only on voice lines and page titles
 - [ ] Every run row / plan bar shows its effort; verdicts and statuses are words or glyphs
 - [ ] At most one `horizon` CTA in view

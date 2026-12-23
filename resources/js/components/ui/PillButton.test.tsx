@@ -45,7 +45,7 @@ describe('PillButton', () => {
         expect(onClick).toHaveBeenCalledOnce();
     });
 
-    it('sets the compact action pill on the mono label tier, not the sans base', () => {
+    it('sets the compact action pill on the caps label tier, not the base text size', () => {
         render(
             <PillButton tone="muted" size="xs">
                 edit race

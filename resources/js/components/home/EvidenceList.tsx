@@ -57,14 +57,14 @@ export default function EvidenceList({
                                 {EFFORT_WORD[row.effort ?? 'unknown']}
                             </span>
                         </span>
-                        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono tabular-nums">
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
                             <Reading reading={row.pace} unit="/km" />
                             {row.hr !== null && (
                                 <Reading reading={row.hr} unit="bpm" />
                             )}
                             <Chip
                                 tone={DELTA_TONE[row.direction]}
-                                className="ml-auto font-mono tabular-nums"
+                                className="ml-auto tabular-nums"
                             >
                                 {row.delta}
                             </Chip>

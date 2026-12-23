@@ -455,7 +455,7 @@ export default function RecordStaircase({
                 </svg>
                 {goal !== null && (
                     <span
-                        className="pointer-events-none absolute left-0 -translate-y-[130%] font-mono text-xs tabular-nums text-text-3"
+                        className="pointer-events-none absolute left-0 -translate-y-[130%] text-xs tabular-nums text-text-3"
                         style={{ top: goal.y }}
                     >
                         goal {formatRecord(goal.valueSec, kind)}
@@ -488,7 +488,7 @@ export default function RecordStaircase({
                     </div>
                 )}
             </div>
-            <figcaption className="mt-2 flex justify-between font-mono text-xs tabular-nums text-text-3">
+            <figcaption className="mt-2 flex justify-between text-xs tabular-nums text-text-3">
                 <span>{formatShortDateId(isoOf(zoom.window.start))}</span>
                 <span>
                     {zoom.window.end >= full.end

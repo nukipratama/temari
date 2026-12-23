@@ -38,7 +38,7 @@ export default function DayRunsSheet({
         >
             {cell && (
                 <>
-                    <p className="mt-1 font-mono text-xs text-text-3">
+                    <p className="mt-1 text-xs text-text-3 tabular-nums">
                         {kmLabel(cell.distance_km ?? 0)} km total
                     </p>
                     <ul className="mt-3 divide-y divide-dashed divide-border">
@@ -63,7 +63,7 @@ export default function DayRunsSheet({
                                         <span className="block truncate text-sm font-semibold text-foreground">
                                             {run.name ?? 'run'}
                                         </span>
-                                        <span className="mt-0.5 block font-mono text-xs tabular-nums text-text-2">
+                                        <span className="mt-0.5 block text-xs tabular-nums text-text-2">
                                             {kmLabel(run.distance_km ?? 0)} km
                                             {run.pace_sec_per_km !== null &&
                                                 ` · ${formatPace(run.pace_sec_per_km)}/km`}

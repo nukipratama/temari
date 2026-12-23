@@ -94,7 +94,7 @@ export default function BriefingSendTime({
                         }}
                         className={cn(
                             inputVariants({ size: 'sm' }),
-                            'w-auto font-mono tabular-nums disabled:cursor-not-allowed disabled:opacity-50',
+                            'w-auto tabular-nums disabled:cursor-not-allowed disabled:opacity-50',
                         )}
                     />
                 </span>

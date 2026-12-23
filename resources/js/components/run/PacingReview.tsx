@@ -15,7 +15,7 @@ export default function PacingReview({
                 Pacing plan vs run
             </Eyebrow>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                <span className="text-sm font-bold text-foreground tabular-nums">
                     {spreadLabel(review.position)}
                 </span>
                 {review.position !== 0 && (

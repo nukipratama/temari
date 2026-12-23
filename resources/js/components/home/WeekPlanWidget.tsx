@@ -147,7 +147,7 @@ export default function WeekPlanWidget({
             </p>
             {weekPlan.planned_km_eased_from !== null && (
                 <ChangeRow
-                    className="mt-1 font-mono text-label-micro text-text-2"
+                    className="mt-1 text-label-micro text-text-2"
                     label="km"
                     from={weekPlan.planned_km_eased_from.toFixed(1)}
                     to={weekPlan.planned_km_this_week.toFixed(1)}
@@ -171,7 +171,7 @@ export default function WeekPlanWidget({
                     value={`${Math.round(creditedTweened)}/${weekPlan.sessions_this_week}`}
                     delta={
                         weekPlan.extra_this_week > 0 ? (
-                            <span className="font-mono text-xs font-bold tabular-nums text-text-3">
+                            <span className="text-xs font-bold tabular-nums text-text-3">
                                 +{weekPlan.extra_this_week} extra
                             </span>
                         ) : undefined

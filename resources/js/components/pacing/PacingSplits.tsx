@@ -17,7 +17,7 @@ export default function PacingSplits({
     return (
         <div className={className}>
             <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                <span className="text-sm font-bold text-foreground tabular-nums">
                     {spreadLabel(position)}
                 </span>
                 {position !== 0 && (
@@ -39,7 +39,7 @@ export function PacingHalves({
     return (
         <p className={cn('flex items-baseline gap-2', className)}>
             <span className="text-label-micro text-text-3">halves</span>
-            <span className="font-mono text-xs text-text-2 tabular-nums">
+            <span className="text-xs text-text-2 tabular-nums">
                 {halvesLabel(splits)}
             </span>
         </p>

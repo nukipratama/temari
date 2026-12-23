@@ -35,7 +35,7 @@ export default function SessionsDial({
                         />
                         <span
                             className={cn(
-                                'font-mono text-xs font-bold',
+                                'text-xs font-bold tabular-nums',
                                 n === value
                                     ? 'text-icon-accent'
                                     : 'text-foreground',
