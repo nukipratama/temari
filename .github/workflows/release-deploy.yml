@@ -374,7 +374,9 @@ jobs:
             # The app container was never replaced, so its image is the live one, whatever :latest now names.
             live=$($COMPOSE ps -q app)
             [ -z "$live" ] || docker tag "$(docker inspect --format '{{.Image}}' "$live")" temari/app:latest
-            if lift_deploy_maintenance && healthy; then
+            if ! lift_deploy_maintenance; then
+              note "It stopped before the new version went live, but maintenance could not be turned off. Athletes may still see the maintenance page. Check prod now, then turn maintenance off."
+            elif healthy; then
               note "It stopped before the new version went live. Athletes are not affected. Fix the failed step, then re-run it."
             else
               note "It stopped before the new version went live, but prod's health check is failing. Athletes may be affected. Check prod now."
@@ -436,7 +438,7 @@ jobs:
     with:
       message: >-
         Deploy of "${{ github.event.workflow_run.display_title }}" (${{ github.event.workflow_run.head_sha }})
-        ${{ needs.deploy.result == 'cancelled' && 'was cancelled. If it had not started, athletes are not affected: re-run it. If it had, check that the app is up.' || format('failed. {0}', needs.deploy.outputs.failure_note || 'The runner stopped before it could report. Check that the app is up.') }}
+        ${{ needs.deploy.result == 'cancelled' && 'was cancelled. If it had not started, athletes are not affected: re-run it. If it had, athletes may be affected: check that the app is up.' || format('failed. {0}', needs.deploy.outputs.failure_note || 'It ended before it could report. Athletes may be affected. Check that the app is up.') }}
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_MAINTAINER_CHAT_ID: ${{ secrets.TELEGRAM_MAINTAINER_CHAT_ID }}

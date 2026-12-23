@@ -106,7 +106,7 @@ jobs:
     if: always() && needs.nightly-backup.result == 'failure'
     uses: ./.github/workflows/_alert.yml
     with:
-      message: The nightly backup failed. Athletes are not affected, but there is no fresh copy of the database. Fix the failed step, then re-run it.
+      message: The nightly backup failed. Athletes are not affected, but the newest database copy may be missing or incomplete. Fix the failed step, then re-run it.
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_MAINTAINER_CHAT_ID: ${{ secrets.TELEGRAM_MAINTAINER_CHAT_ID }}

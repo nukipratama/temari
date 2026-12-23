@@ -20,7 +20,7 @@ function workflowStepScript(string $workflow, string $job, string $step): string
  * @param  array<string, string>  $env
  * @return array{note: string, calls: string, summary: string}
  */
-function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false): array
+function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, bool $rollbackDies = false, bool $liftFails = false): array
 {
     $dir = sys_get_temp_dir().'/deploy-failure-'.uniqid();
     File::ensureDirectoryExists("{$dir}/bin");
@@ -35,6 +35,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
           "inspect --format {{.Image}} app-container") echo sha256:live ;;
           "image inspect temari/app:previous"*) [ "$HAS_PREVIOUS" = true ] ;;
           *"up -d"*) [ "$ROLLBACK_DIES" = false ] ;;
+          *"artisan up") [ "$LIFT_FAILS" = false ] ;;
         esac
         SH);
     foreach (["{$dir}/bin/docker", ...File::glob("{$dir}/scripts/deploy/*.sh")] as $script) {
@@ -49,6 +50,7 @@ function failDeploy(array $env, bool $healthy = true, bool $hasPrevious = true, 
         'CALLS' => "{$dir}/calls",
         'HAS_PREVIOUS' => $hasPrevious ? 'true' : 'false',
         'ROLLBACK_DIES' => $rollbackDies ? 'true' : 'false',
+        'LIFT_FAILS' => $liftFails ? 'true' : 'false',
         'COMPOSE' => 'docker compose -f compose.prod.yaml',
         'GITHUB_REPOSITORY' => 'owner/repo',
         'GITHUB_STEP_SUMMARY' => "{$dir}/summary",
@@ -102,6 +104,20 @@ it('lifts the maintenance it turned on when no migration started', function (): 
 
     expect(failDeploy($stopped + ['DEPLOY_ENABLED_MAINTENANCE' => 'true'])['calls'])->toContain('php artisan up')
         ->and(failDeploy($stopped + ['DEPLOY_ENABLED_MAINTENANCE' => 'false'])['calls'])->not->toContain('php artisan up');
+})->group('structure');
+
+it('says so when it could not lift the maintenance it turned on', function (): void {
+    $note = failDeploy([
+        'MIGRATIONS_APPLIED' => 'true',
+        'MIGRATE_OUTCOME' => 'skipped',
+        'ROLL_OUTCOME' => 'skipped',
+        'DEPLOY_ENABLED_MAINTENANCE' => 'true',
+    ], liftFails: true)['note'];
+
+    expect($note)->toContain('maintenance could not be turned off')
+        ->toContain('Check prod now')
+        ->and($note)->not->toContain('health check')
+        ->and($note)->not->toContain('not affected');
 })->group('structure');
 
 it('reports a healthy rollback', function (): void {
