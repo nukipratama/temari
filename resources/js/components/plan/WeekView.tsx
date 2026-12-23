@@ -187,7 +187,10 @@ export default function WeekView({
         setSelectedDate(date);
         rememberPlanSelectedDay(date);
     };
-    const nextDate = days.find((day) => stillToRun(day, today))?.date ?? null;
+    const nextDate =
+        week.type === 'current'
+            ? (days.find((day) => stillToRun(day, today))?.date ?? null)
+            : null;
     const overCap = hardBudget !== null && hardBudget.left_minutes <= 0;
     const tally = complianceTally(days);
     const adherence = computeAdherence(days);

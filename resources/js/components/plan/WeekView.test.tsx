@@ -426,6 +426,21 @@ describe('WeekView', () => {
         expect(selectedTab()).toHaveAttribute('aria-label', before);
     });
 
+    it.each([
+        ['current', true],
+        ['lookahead', false],
+    ] as const)(
+        'calls the first session of a %s week next up: %s',
+        (type, isNext) => {
+            renderWeek({
+                week: summaryWeek({ type }),
+                days: [day({ date: '2026-06-18' })],
+            });
+
+            expect(hero().textContent.includes('next up')).toBe(isNext);
+        },
+    );
+
     it('switches the hero from the keyboard', () => {
         renderWeek();
         const today = selectedTab()!;
