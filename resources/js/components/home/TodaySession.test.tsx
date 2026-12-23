@@ -187,6 +187,24 @@ describe('TodaySession', () => {
             ).toBeInTheDocument();
         });
 
+        it('says so when the very first briefing fails', () => {
+            render(
+                <TodaySession
+                    briefing={{
+                        ...briefing(null, { status: 'failed' }),
+                        firstRead: true,
+                    }}
+                    weekPlan={makeWeekPlan()}
+                />,
+            );
+
+            expect(
+                screen.getByText(
+                    'temari is taking a moment. try again shortly.',
+                ),
+            ).toBeInTheDocument();
+        });
+
         it.each([
             ['pending', null],
             ['done', '\n\n   \n\n'],

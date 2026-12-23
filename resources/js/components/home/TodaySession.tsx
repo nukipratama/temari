@@ -67,15 +67,15 @@ function useBriefingLine({ mascotVoice, firstRead }: BriefingResult) {
     if (status === 'done') {
         return splitBriefing(mascotVoice);
     }
-    if (firstRead) {
-        return waiting('temari is reading your first week…');
-    }
     if (status === 'failed') {
         return waiting(
             paused && aiPauseRetriesFailed
                 ? 'this will be written once temari is back.'
                 : 'temari is taking a moment. try again shortly.',
         );
+    }
+    if (firstRead) {
+        return waiting('temari is reading your first week…');
     }
     if (status === 'queued' || status === 'processing') {
         return waiting(
