@@ -8,7 +8,7 @@ function renderField(
     props: Partial<ComponentProps<typeof BriefingSendTime>> = {},
 ) {
     const onChange = vi.fn();
-    render(
+    const { unmount } = render(
         <BriefingSendTime
             minute={null}
             disabled={false}
@@ -20,6 +20,7 @@ function renderField(
 
     return {
         onChange,
+        unmount,
         field: screen.getByLabelText('send the morning briefing at'),
     };
 }
@@ -64,11 +65,17 @@ describe('BriefingSendTime', () => {
     });
 
     it('clears back to automatic, and offers that only with a time set', () => {
-        const { onChange } = renderField({ minute: 285 });
+        const { onChange, unmount } = renderField({ minute: 285 });
 
         fireEvent.click(screen.getByRole('button', { name: 'clear' }));
 
         expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+
+        unmount();
+        renderField();
+        expect(
+            screen.queryByRole('button', { name: 'clear' }),
+        ).not.toBeInTheDocument();
     });
 
     it('takes an emptied field as automatic', () => {

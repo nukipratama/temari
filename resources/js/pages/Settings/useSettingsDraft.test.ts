@@ -158,7 +158,11 @@ describe('useSettingsDraft', () => {
 
         act(() => result.current.save());
         expect(result.current.state).toEqual({ phase: 'saving', plan: true });
-        expect(sentUrls()).toEqual(['/profile/notifications']);
+        expect(router.patch).toHaveBeenCalledExactlyOnceWith(
+            '/profile/notifications',
+            MUTED,
+            expect.objectContaining({ preserveScroll: true }),
+        );
 
         rerender({ ...SAVED, notifications: MUTED });
         answer('accepted');

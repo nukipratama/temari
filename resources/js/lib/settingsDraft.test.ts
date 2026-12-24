@@ -298,6 +298,13 @@ describe('saveRequest', () => {
         });
     });
 
+    it('sends every training preference with its picked days', () => {
+        expect(saveRequest('training', SAVED)).toEqual({
+            url: '/settings/training-preferences',
+            data: SAVED.training,
+        });
+    });
+
     it('sends null when every day was cleared', () => {
         expect(
             saveRequest('training', {

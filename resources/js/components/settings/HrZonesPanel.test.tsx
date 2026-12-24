@@ -108,6 +108,14 @@ describe('HrZonesPanel', () => {
         }
     });
 
+    it('sets max and resting four across on a wide screen', () => {
+        const { container } = render(<Panel hrZones={DEFAULT_PAYLOAD} />);
+
+        expect(
+            container.querySelector(String.raw`.min-\[900px\]\:grid-cols-4`),
+        ).toContainElement(screen.getByLabelText('max HR'));
+    });
+
     it('works the zones out from max and resting only when asked', () => {
         render(<Panel hrZones={DEFAULT_PAYLOAD} />);
 

@@ -136,6 +136,7 @@ describe('TrainingPreferencesCard', () => {
         expect(
             screen.getByText('pick 1 more day to match 5x a week'),
         ).toHaveClass('text-ember-ink');
+        expect(screen.getAllByRole('button', { name: 'Sun' })).toHaveLength(1);
     });
 
     it('keeps the days when the count goes down, and asks to take some away', () => {

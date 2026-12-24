@@ -65,6 +65,9 @@ describe('IntervalsIcuPanel', () => {
         ).toBeInTheDocument();
         expect(screen.queryByLabelText(/^API key/)).not.toBeInTheDocument();
         expect(
+            screen.queryByRole('button', { name: /intervals\.icu/ }),
+        ).not.toBeInTheDocument();
+        expect(
             screen.getByRole('button', { name: /disconnect/i }),
         ).toBeInTheDocument();
     });

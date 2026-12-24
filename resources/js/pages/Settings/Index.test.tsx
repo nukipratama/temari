@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { defined } from '@/test/defined';
@@ -69,6 +76,9 @@ describe('Settings', () => {
         render(<Settings />);
 
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+            'tune it your way.',
+        );
     });
 
     it('never skips a heading level down the page', () => {
@@ -172,6 +182,67 @@ describe('Settings', () => {
         ).toBeInTheDocument();
     });
 
+    it('opens the zones on the profile the server supplied', () => {
+        render(<Settings hrZones={MANUAL_ZONES} />);
+        open(/heart-rate zones/);
+
+        expect(screen.getByText('max 200 · set by you')).toBeInTheDocument();
+        expect(screen.getByLabelText('max HR')).toHaveValue(200);
+        expect(screen.getByLabelText('resting HR')).toHaveValue(48);
+        expect(screen.getByTestId('zone-Z3-lo')).toHaveValue(160);
+    });
+
+    it('opens notifications on the saved switches and the Telegram link', () => {
+        render(
+            <Settings
+                notificationPrefs={prefs}
+                telegram={{
+                    connected: true,
+                    username: 'ada_runs',
+                    connect_url: null,
+                }}
+            />,
+        );
+        open(/notifications/);
+
+        expect(
+            screen.getByRole('switch', { name: 'keep me posted' }),
+        ).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByText('active · @ada_runs')).toBeInTheDocument();
+    });
+
+    it('opens light or dark on the choice stored on the device', () => {
+        localStorage.setItem('temari-theme', 'light');
+        render(<Settings />);
+        open(/light or dark/);
+
+        expect(screen.getByRole('button', { name: 'light' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+    });
+
+    it('has nothing to save when a time snaps back to the saved one', () => {
+        render(
+            <Settings
+                notificationPrefs={{
+                    ...prefs,
+                    notifications_enabled: true,
+                    briefing_push_minute: 300,
+                }}
+            />,
+        );
+        open(/notifications/);
+        const field = screen.getByLabelText('send the morning briefing at');
+
+        fireEvent.change(field, { target: { value: '05:10' } });
+        expect(bar()).toHaveTextContent('1 change');
+
+        fireEvent.blur(field);
+        expect(field).toHaveValue('05:00');
+        expect(bar()).not.toBeInTheDocument();
+    });
+
     it('opens the watch row by itself when its key stopped working', () => {
         render(
             <Settings
@@ -265,6 +336,11 @@ describe('Settings', () => {
         expect(document.querySelector('[data-save-bar]')).toHaveTextContent(
             '1 change',
         );
+
+        fireEvent.click(screen.getByRole('button', { name: 'not now' }));
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+        );
     });
 
     it('drops unsaved zone edits once the server has replaced the zones', async () => {
@@ -287,6 +363,12 @@ describe('Settings', () => {
 
         expect(bar()).not.toBeInTheDocument();
         expect(screen.getByLabelText('max HR')).toHaveValue(200);
+    });
+
+    it('has no back link of its own, since the top bar has one', () => {
+        const { container } = render(<Settings />);
+
+        expect(container.querySelector('[data-icon="ArrowLeft"]')).toBeNull();
     });
 
     it('renders no in-page Me nav — the topbar chrome replaces it', () => {

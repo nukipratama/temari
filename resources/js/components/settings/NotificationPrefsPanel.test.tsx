@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { type TelegramPayload } from '@/components/settings/TelegramPanel';
 import { type NotificationPrefs } from '@/lib/settingsDraft';
 import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
@@ -29,13 +30,14 @@ const prefs: NotificationPrefs = {
 function renderPanel(
     overrides: Partial<NotificationPrefs> = {},
     testCooldownSeconds: number | null = null,
+    telegramLink: TelegramPayload = telegram,
 ) {
     const onChange = vi.fn();
     render(
         <NotificationPrefsPanel
             value={{ ...prefs, ...overrides }}
             onChange={onChange}
-            telegram={telegram}
+            telegram={telegramLink}
             testCooldownSeconds={testCooldownSeconds}
         />,
     );
@@ -172,6 +174,25 @@ describe('NotificationPrefsPanel', () => {
             ...prefs,
             ...off,
             briefing_push_minute: null,
+        });
+    });
+
+    it('hands over a muted Telegram with every other preference', () => {
+        const onChange = renderPanel({}, null, {
+            connected: true,
+            username: 'ada_runs',
+            connect_url: null,
+        });
+
+        fireEvent.click(
+            screen.getByRole('switch', {
+                name: 'send run notifications to Telegram',
+            }),
+        );
+
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+            ...prefs,
+            telegram_enabled: false,
         });
     });
 
