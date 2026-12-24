@@ -35,7 +35,7 @@ export default function RaceSkeleton() {
                         <div
                             role="status"
                             aria-label="Loading"
-                            className="h-68"
+                            className="h-70"
                         />
                     }
                 />
