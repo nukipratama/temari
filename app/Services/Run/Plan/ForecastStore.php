@@ -78,14 +78,25 @@ final readonly class ForecastStore
     }
 
     /**
-     * The later race day already worked out for the athlete as they stand now.
+     * The later race day already worked out for the athlete as they stand now, none being needed where
+     * the longest run gets far enough. Never runs the forecast itself.
      *
-     * @return array{answer: LaterRace}|null null when it still has to be
+     * @return array{answer: LaterRace}|null null when it still has to be worked out
      */
-    public function knownLaterRace(User $user, Season $season, Carbon $today): ?array
+    public function knownLaterRace(User $user, Season $season, RaceGoal $race, Carbon $today): ?array
     {
+        $state = self::state($user, $season, $today);
+        /** @var array{answer: Following}|null $following */
+        $following = Cache::get(self::key('following', $user, $state));
+        if ($following === null) {
+            return null;
+        }
+        if ($following['answer'] === null || $this->longRunReach->shortfall($user, $season, $race, $today, $following['answer']) === null) {
+            return ['answer' => null];
+        }
+
         /** @var array{answer: LaterRace}|null */
-        return Cache::get(self::key('later-race', $user, $season, $today));
+        return Cache::get(self::key('later-race', $user, $state));
     }
 
     /** Works out everything the Race page asks of the forecast, where it is not known yet. */
@@ -102,7 +113,8 @@ final readonly class ForecastStore
      */
     private function answer(string $question, User $user, Season $season, Carbon $today, Closure $workOut): ?array
     {
-        $key = self::key($question, $user, $season, $today);
+        $state = self::state($user, $season, $today);
+        $key = self::key($question, $user, $state);
         /** @var array{answer: array<string, mixed>|null}|null $known */
         $known = Cache::get($key);
         if ($known !== null) {
@@ -111,7 +123,7 @@ final readonly class ForecastStore
 
         $this->forgetReads($user);
         $answer = $workOut();
-        if (self::key($question, $user, $season, $today) === $key) {
+        if (self::state($user, $season, $today) === $state) {
             Cache::put($key, ['answer' => $answer], now()->addDays(self::KEPT_DAYS));
         }
 
@@ -131,9 +143,14 @@ final readonly class ForecastStore
         $this->vdotEstimator->forget($user);
     }
 
-    private static function key(string $question, User $user, Season $season, Carbon $today): string
+    private static function key(string $question, User $user, string $state): string
     {
-        return "plan-forecast:{$question}:{$user->id}:".hash('xxh128', serialize([RunningBuild::commit(), $today->toDateString(), $season->getAttributes(), self::fingerprint($user, $season, $today)]));
+        return "plan-forecast:{$question}:{$user->id}:{$state}";
+    }
+
+    private static function state(User $user, Season $season, Carbon $today): string
+    {
+        return hash('xxh128', serialize([RunningBuild::commit(), $today->toDateString(), $season->getAttributes(), self::fingerprint($user, $season, $today)]));
     }
 
     /** @return list<mixed> */

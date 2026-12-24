@@ -30,18 +30,19 @@ it('works out the later race before the page asks', function (): void {
 
     app()->call(new PrepareForecastJob($user->id)->handle(...));
 
-    $known = nonNull(app(ForecastStore::class)->knownLaterRace($user, $season, Carbon::today()));
+    $known = nonNull(app(ForecastStore::class)->knownLaterRace($user, $season, $race, Carbon::today()));
     expect($known['answer'])->not->toBeNull()->toBe(app(LongRunReach::class)->laterRace($user, $season, $race, Carbon::today()));
 });
 
 it('leaves the later race alone once the athlete keeps the date', function (): void {
     $user = forecastAthlete(array_fill(0, 20, 15.0), 3, 21_097, '2026-11-15', 1_917);
     app(Periodizer::class)->regenerate($user, Carbon::today());
-    RaceGoal::query()->where('user_id', $user->id)->sole()->update(['date_kept_at' => now()]);
+    $race = RaceGoal::query()->where('user_id', $user->id)->sole();
+    $race->update(['date_kept_at' => now()]);
 
     app()->call(new PrepareForecastJob($user->id)->handle(...));
 
-    expect(app(ForecastStore::class)->knownLaterRace($user, nonNull(app(SeasonService::class)->peekCurrent($user, Carbon::today())), Carbon::today()))->toBeNull();
+    expect(app(ForecastStore::class)->knownLaterRace($user, nonNull(app(SeasonService::class)->peekCurrent($user, Carbon::today())), $race, Carbon::today()))->toBeNull();
 });
 
 it('has nothing to prepare without an athlete, a race or a season', function (): void {

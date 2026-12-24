@@ -87,7 +87,7 @@ it('looks at every table the forecast and the later race are worked out from', f
         app(PlanForecast::class)->following($user, $season, $today);
         app(LongRunReach::class)->laterRace($user, $season, $race, $today);
     }));
-    $lookedAt = forecastTables(forecastQueries(fn (): ?array => app(ForecastStore::class)->knownLaterRace($user, $season, $today)));
+    $lookedAt = forecastTables(forecastQueries(fn (): ?array => app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today)));
 
     expect($workedOutFrom)->toContain('planned_sessions')->and(array_values(array_diff($workedOutFrom, $lookedAt)))->toBe([]);
 });
@@ -95,7 +95,7 @@ it('looks at every table the forecast and the later race are worked out from', f
 it('knows no later race once anything it was worked out from changes, even within the same second', function (string $table, string $column, string|int|float|null|Expression $value): void {
     [$user, $season, $race] = forecastStoreAthlete();
     app(ForecastStore::class)->prepare($user, $season, $race, Carbon::today());
-    expect(app(ForecastStore::class)->knownLaterRace($user, $season, Carbon::today()))->not->toBeNull();
+    expect(app(ForecastStore::class)->knownLaterRace($user, $season, $race, Carbon::today()))->not->toBeNull();
 
     $rows = DB::table($table)->when(
         $table === 'activity_details',
@@ -103,7 +103,7 @@ it('knows no later race once anything it was worked out from changes, even withi
         fn ($query) => $query->where('user_id', $user->id)->orderByDesc('id'),
     )->limit(1)->update([$column => $value]);
 
-    expect($rows)->toBe(1)->and(app(ForecastStore::class)->knownLaterRace($user, $season, Carbon::today()))->toBeNull();
+    expect($rows)->toBe(1)->and(app(ForecastStore::class)->knownLaterRace($user, $season, $race, Carbon::today()))->toBeNull();
 })->with([
     'a planned day' => ['planned_sessions', 'skipped', 1],
     'the length of a run' => ['activity_details', 'distance', 9_876],
@@ -115,12 +115,26 @@ it('knows no later race once anything it was worked out from changes, even withi
     'a confirmed effort' => ['performance_evidence', 'distance_m', 5_001],
 ]);
 
+it('never runs the forecast to say what later race is known, and needs none where the longest run gets far enough', function (): void {
+    [$user, $season, $race] = forecastStoreAthlete();
+    $today = Carbon::today();
+
+    expect(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today)))->toBeFalse()
+        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today))->toBeNull();
+
+    app(ForecastStore::class)->following($user, $season, $today);
+    $shortRace = (clone $race)->fill(['distance_m' => 5_000]);
+
+    expect(app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today))->toBeNull()
+        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $shortRace, $today))->toBe(['answer' => null]);
+});
+
 it('knows no later race on another day, and nothing of another athlete', function (): void {
     [$user, $season, $race] = forecastStoreAthlete();
     app(ForecastStore::class)->prepare($user, $season, $race, Carbon::today());
 
-    expect(app(ForecastStore::class)->knownLaterRace($user, $season, Carbon::tomorrow()))->toBeNull()
-        ->and(app(ForecastStore::class)->knownLaterRace(User::factory()->create(), $season, Carbon::today()))->toBeNull();
+    expect(app(ForecastStore::class)->knownLaterRace($user, $season, $race, Carbon::tomorrow()))->toBeNull()
+        ->and(app(ForecastStore::class)->knownLaterRace(User::factory()->create(), $season, $race, Carbon::today()))->toBeNull();
 });
 
 it('keeps no answer the plan changed under', function (): void {
@@ -162,7 +176,7 @@ it('works an answer out from the rows as they stand, whatever the request read b
     expect($following)->not->toBe($before)
         ->and(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->following($user, $season, $today)))->toBeFalse()
         ->and(app(ForecastStore::class)->following($user, $season, $today))->toBe($following)
-        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $today))->toBe(['answer' => $laterRace]);
+        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today))->toBe(['answer' => $laterRace]);
 })->with([
     'the race' => ['race_goals', 'distance_m', 18_000],
     'the plan' => ['planned_sessions', 'skipped', 1],

@@ -87,10 +87,10 @@ final readonly class RacePresenter
             return null;
         }
         $season = $this->seasons->peekCurrent($user, $today);
-        if (! $season instanceof Season || $this->forecasts->shortfall($user, $season, $race, $today) === null) {
+        if (! $season instanceof Season) {
             return null;
         }
-        $known = $this->forecasts->knownLaterRace($user, $season, $today);
+        $known = $this->forecasts->knownLaterRace($user, $season, $race, $today);
         if ($known === null) {
             PrepareForecastJob::dispatch($user->id);
 
