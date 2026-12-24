@@ -30,7 +30,7 @@ code_refs:
   - app/Services/Run/Plan/PlanRenderer.php
   - app/Services/Run/Plan/PlanRecalibrationService.php
   - app/Services/Run/Story/Temari.php
-  - resources/js/components/settings/HrZonesDisclosure.tsx
+  - resources/js/components/settings/HrZonesPanel.tsx
   - app/Services/Run/Metrics/FallOffExponent.php
   - app/Actions/Run/Metrics/ResolveHardEffortsAction.php
   - app/Services/Run/Metrics/FitnessImprovementChecker.php
@@ -144,7 +144,7 @@ ADRs, feature notes and code docblocks cite a source here as `[[coaching-evidenc
 | A goal-less season's goal counts weeks that reached 85% of the planned km, not CTL growth | [SeasonGamificationContext.php](app/Services/Gamification/SeasonGamificationContext.php), [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | product choice | [[#Vermeire2022]], [[#Doherty2020]] |
 | The sessions, quality and rest-day season goals target 80% of what the season's plan schedules, and a kind it never schedules has no goal | [SeasonService.php](app/Services/Run/Plan/SeasonService.php) | product choice | [[#LockeLatham2002]], [[#LockeLatham2019]], [[#LeyPutz2024]], [[#Shaw2022]], [[#IliesJudge2005]], [[#Kivetz2006]] |
 | Load numbers are presented as running load: long-term load, short-term load and a three-state load balance (fresh, steady, heavy); no copy reads them as fitness, readiness, overreaching, injury or soreness | [TrainingFormStatus.php](app/Services/Run/Metrics/TrainingFormStatus.php) | evidence-supported | [[#Meeusen2013]], [[#Vermeire2022]], [[#Foster1998]], [[#JonesCM2017]], [[#Smyth2022]], [[#Mountjoy2023]] |
-| Heart-rate zones without a measured max or synced bands are labelled estimated, and heart-rate intent verdicts on them are marked a rough read | [HrZonesDisclosure.tsx](resources/js/components/settings/HrZonesDisclosure.tsx), [ComplianceScorer.php](app/Services/Run/Plan/ComplianceScorer.php) | evidence-supported | [[#Tanaka2001]], [[#Nes2013]], [[#RobergsLandwehr2002]] |
+| Heart-rate zones without a measured max or synced bands are labelled estimated, and heart-rate intent verdicts on them are marked a rough read | [HrZonesPanel.tsx](resources/js/components/settings/HrZonesPanel.tsx), [ComplianceScorer.php](app/Services/Run/Plan/ComplianceScorer.php) | evidence-supported | [[#Tanaka2001]], [[#Nes2013]], [[#RobergsLandwehr2002]] |
 | No age is collected to predict a max heart rate; the default 180 and the observed-peak raise stand | [runner.php](config/runner.php) | product choice | — |
 | The Race page shows the target beside the supported time, and "on track for" only in the on-track band with the supported time not behind the target | [raceGoal.ts](resources/js/lib/raceGoal.ts) | product choice | [[#VickersVertosick2016]] |
 | The advised session (a recorded ease, or today's advisory) leads the day on every surface; a pinned or Race day keeps its prescription and carries the advice as a note | [PlanRenderer.php](app/Services/Run/Plan/PlanRenderer.php) | product choice | — |

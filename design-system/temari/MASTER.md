@@ -218,7 +218,7 @@ component instead of hand-rolling a near copy.
 
 ### Lists
 
-Notification and settings lists are flat rows or lanes, never a card per item.
+Notification and settings lists are flat rows or lanes, never a card per item. Settings groups its rows on three cards; each row states what is saved and opens in place, and every setting saves through one bar at the bottom of the screen.
 
 ### Bottom nav
 

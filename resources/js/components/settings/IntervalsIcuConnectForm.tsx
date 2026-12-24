@@ -15,8 +15,7 @@ const INPUT =
 
 export default function IntervalsIcuConnectForm({
     athleteId,
-    onConnected,
-}: Readonly<{ athleteId: string; onConnected: () => void }>) {
+}: Readonly<{ athleteId: string }>) {
     const { data, setData, post, processing, errors, reset } = useForm({
         athlete_id: athleteId,
         api_key: '',
@@ -26,13 +25,12 @@ export default function IntervalsIcuConnectForm({
         event.preventDefault();
         post('/settings/intervals-icu', {
             preserveScroll: true,
-            onSuccess: onConnected,
             onFinish: () => reset('api_key'),
         });
     };
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-3 pt-2 pb-2 pl-11">
+        <form onSubmit={submit} className="flex flex-col gap-3 pt-2">
             <p className="font-sans text-xs leading-relaxed text-text-2">
                 temari puts your planned runs on your intervals.icu calendar,
                 and intervals.icu passes the next one to your watch app. tested

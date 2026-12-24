@@ -1,6 +1,6 @@
 ---
 title: intervals.icu connection
-description: Connecting an athlete's intervals.icu account from Settings → Integrations, and keeping today's planned run on their intervals.icu calendar so it reaches their watch.
+description: Connecting an athlete's intervals.icu account from Settings → your watch, and keeping today's planned run on their intervals.icu calendar so it reaches their watch.
 tags: [feature, integrations]
 status: living
 reviewed: 2026-11-01
@@ -26,7 +26,7 @@ Huawei offers third parties no way to put a workout on a watch, but intervals.ic
 
 ## Connecting
 
-The athlete pastes their intervals.icu **athlete ID** and **API key** (intervals.icu → Settings → Developer settings) into the intervals.icu row under Settings → **Integrations**, an inline disclosure like [[settings-hr-zones]]. No OAuth app approval is involved: intervals.icu's personal-key API takes Basic auth with the literal username `API_KEY` and the key as the password (`IntervalsIcuClient::verify`).
+The athlete pastes their intervals.icu **athlete ID** and **API key** (intervals.icu → Settings → Developer settings) into the form under Settings → **your watch**, a row that opens in place like [[settings-hr-zones]]. No OAuth app approval is involved: intervals.icu's personal-key API takes Basic auth with the literal username `API_KEY` and the key as the password (`IntervalsIcuClient::verify`).
 
 `IntervalsIcuConnectionController::store` checks the pair against `GET /athlete/{id}` before saving anything. `StoreIntervalsIcuConnectionRequest` accepts the ID with or without its leading `i`. A 401/403/404 means the ID and key don't match; anything else (a 5xx, a timeout) means intervals.icu is unreachable, and the form says so rather than blaming the key (`IntervalsIcuVerification`). Saving again replaces the key in place and clears a broken state.
 
@@ -36,9 +36,9 @@ One row per user in `intervals_icu_connections` (`IntervalsIcuConnection`), with
 
 ## States
 
-- **not connected**: the row folds open to the form.
+- **not connected**: the row opens to the form.
 - **connected**: a static row showing the athlete ID, with a demoted disconnect beneath it, like Telegram in [[settings]].
-- **broken** (`broken_at` set): the row says the key stopped working and folds open to the same form with the ID prefilled. The sync sets it on a 401/403 (see below).
+- **broken** (`broken_at` set): the row says it needs a new key and starts open on the same form with the ID prefilled. The sync sets it on a 401/403 (see below).
 
 Disconnecting asks first in a `TemariNudgeModal`, then removes today's temari workout from the calendar, then deletes the row; if intervals.icu can't be reached, the row goes anyway, the failure is logged and the workout stays. Connecting a different athlete ID, and deleting the account through [UserEraser](app/Services/User/UserEraser.php), remove today's workout the same way, before the old credentials are replaced or deleted; reconnecting the same athlete leaves it alone. The demo account can't connect or disconnect: both routes carry `block-demo-writes`, and the row opens the demo notice instead of the form.
 

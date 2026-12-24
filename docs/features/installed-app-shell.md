@@ -341,7 +341,10 @@ Three things carry it, and all three are invisible on a desktop browser:
   overlay one history entry, so Android/browser Back closes only the topmost
   overlay and never reaches Inertia or the contextual back. Closing by button,
   Escape or backdrop pops that entry again, and a visit that does not preserve
-  state pops every entry before the new page is pushed. Only
+  state pops every entry before the new page is pushed. Pops go one at a time,
+  and an overlay opened during one waits for it before it gets its entry. A page
+  with unsaved changes ([[settings]]) holds an entry that stays through Back, so
+  Back asks before the page is left. Only
   [Sheet](resources/js/components/ui/Sheet.tsx) has a drag grip, and a draft
   lives in its caller's state, so dismissal never asks to discard it.
 
@@ -520,7 +523,7 @@ motion the content does not slide.
 Chrome and Edge fire `beforeinstallprompt` once, early, on whichever page is open, so
 [captureInstallPrompt](../../resources/js/lib/installPrompt.ts) holds it from boot and
 [InstallAppSection](../../resources/js/components/settings/InstallAppSection.tsx) offers
-it as an "App" section in Settings. The section renders nothing while there is no offer,
+it as a row on Settings' "the app" card. The row renders nothing while there is no offer,
 which covers iOS (Safari never fires the event; the push explainer covers Add to Home
 Screen there), an already-installed app, and a spent prompt. There is no install nag on
 Today.

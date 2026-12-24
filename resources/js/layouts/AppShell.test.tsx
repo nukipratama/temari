@@ -606,7 +606,7 @@ describe('AppShell pushed-screen skeleton', () => {
     it.each([
         ['Inbox', 'Inbox', '/', 'Home', '/inbox'],
         ['Profile', 'Andi', '/', 'Home', '/profile'],
-        ['Settings', 'Settings', '/profile', 'Profile', '/settings'],
+        ['Settings', 'tune it your way.', '/profile', 'Profile', '/settings'],
     ])(
         'shows the %s skeleton the moment it is pushed',
         (_, title, url, from, href) => {

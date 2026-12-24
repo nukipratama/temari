@@ -43,7 +43,7 @@ class RunnerZonesController extends Controller
         );
         PlanRecalibrationDispatch::forUserId($user->id);
 
-        return back()->with('success', 'Your HR zones are saved, and will apply to every run from here on.');
+        return back();
     }
 
     /**

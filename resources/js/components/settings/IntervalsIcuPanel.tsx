@@ -3,16 +3,12 @@ import { Unlink, Watch } from 'lucide-react';
 import { useState } from 'react';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
+import IntervalsIcuConnectForm from '@/components/settings/IntervalsIcuConnectForm';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
 import SettingsDisconnectLink from '@/components/ui/SettingsDisconnectLink';
 import SettingsRow from '@/components/ui/SettingsRow';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { showToast } from '@/hooks/useToast';
-import { tapIsland } from '@/lib/lazyIsland';
-
-const IntervalsIcuConnectForm = tapIsland(
-    () => import('@/components/settings/IntervalsIcuConnectForm'),
-);
 
 export interface IntervalsIcuPayload {
     connected: boolean;
@@ -35,32 +31,42 @@ function description(intervalsIcu: IntervalsIcuPayload): string {
     return `connected · athlete ${intervalsIcu.athlete_id}`;
 }
 
+/** The row's one line, before it is opened. */
+export function watchSummary({
+    connected,
+    broken,
+}: IntervalsIcuPayload): string {
+    if (broken) {
+        return 'intervals.icu · needs a new key';
+    }
+
+    return connected
+        ? 'intervals.icu · connected'
+        : 'intervals.icu · not connected';
+}
+
 export default function IntervalsIcuPanel({
     intervalsIcu,
 }: Readonly<{ intervalsIcu: IntervalsIcuPayload }>) {
-    const [open, setOpen] = useState(false);
     const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
-    const { open: demoOpen, setOpen: setDemoOpen, guard } = useDemoGuard();
+    const {
+        isDemo,
+        open: demoOpen,
+        setOpen: setDemoOpen,
+        guard,
+    } = useDemoGuard();
     const healthy = intervalsIcu.connected && !intervalsIcu.broken;
 
     return (
         <>
-            {healthy ? (
-                <SettingsRow
-                    icon={Watch}
-                    label="intervals.icu"
-                    description={description(intervalsIcu)}
-                    control={<span aria-hidden />}
-                />
-            ) : (
-                <SettingsRow
-                    icon={Watch}
-                    label="intervals.icu"
-                    description={description(intervalsIcu)}
-                    expanded={open}
-                    onClick={() => guard(() => setOpen((v) => !v))}
-                />
-            )}
+            <SettingsRow
+                icon={Watch}
+                label="intervals.icu"
+                description={description(intervalsIcu)}
+                {...(!healthy && isDemo
+                    ? { onClick: () => setDemoOpen(true) }
+                    : { control: <span aria-hidden /> })}
+            />
 
             {intervalsIcu.connected && (
                 <div className="-mt-1 pl-11">
@@ -91,12 +97,9 @@ export default function IntervalsIcuPanel({
                 }}
             />
 
-            {!healthy && open && (
+            {!healthy && !isDemo && (
                 <IntervalsIcuConnectForm
-                    asked
-                    onDownloadFailed={() => setOpen(false)}
                     athleteId={intervalsIcu.athlete_id ?? ''}
-                    onConnected={() => setOpen(false)}
                 />
             )}
 

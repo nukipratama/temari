@@ -2,11 +2,14 @@ import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type NotificationPrefs } from '@/pages/Settings/useNotificationPrefs';
+import { type TelegramPayload } from '@/components/settings/TelegramPanel';
+import { type NotificationPrefs } from '@/lib/settingsDraft';
 import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockPage } from '@/test/setup';
 
-import NotificationPrefsPanel from './NotificationPrefsPanel';
+import NotificationPrefsPanel, {
+    notificationsSummary,
+} from './NotificationPrefsPanel';
 
 preloadIslands(nudgeDialog);
 
@@ -27,14 +30,19 @@ const prefs: NotificationPrefs = {
 function renderPanel(
     overrides: Partial<NotificationPrefs> = {},
     testCooldownSeconds: number | null = null,
+    telegramLink: TelegramPayload = telegram,
 ) {
-    return render(
+    const onChange = vi.fn();
+    render(
         <NotificationPrefsPanel
-            prefs={{ ...prefs, ...overrides }}
-            telegram={telegram}
+            value={{ ...prefs, ...overrides }}
+            onChange={onChange}
+            telegram={telegramLink}
             testCooldownSeconds={testCooldownSeconds}
         />,
     );
+
+    return onChange;
 }
 
 beforeEach(() => {
@@ -46,12 +54,10 @@ beforeEach(() => {
 });
 
 describe('NotificationPrefsPanel', () => {
-    // What gets sent and where it goes were three separate sections; they are
-    // now two labelled groups inside one Notifications card.
     it('groups the notification settings by what and where', () => {
         renderPanel();
-        expect(screen.getByText('What gets sent')).toBeInTheDocument();
-        expect(screen.getByText('Where it goes')).toBeInTheDocument();
+        expect(screen.getByText('what gets sent')).toBeInTheDocument();
+        expect(screen.getByText('where it goes')).toBeInTheDocument();
     });
 
     // The mute switches say "Send run notifications to Telegram" nowhere near
@@ -83,23 +89,17 @@ describe('NotificationPrefsPanel', () => {
         expect(screen.getByText(new RegExp(named))).toBeInTheDocument();
     });
 
-    it('patches the channel-neutral preferences when the master switch is flipped, carrying all current values', () => {
+    it('hands over every preference when the master switch is flipped, and sends nothing', () => {
         vi.mocked(router.patch).mockReset();
-        renderPanel();
+        const onChange = renderPanel();
 
         fireEvent.click(screen.getByRole('switch', { name: 'keep me posted' }));
 
-        expect(router.patch).toHaveBeenCalledWith(
-            '/profile/notifications',
-            {
-                notifications_enabled: true,
-                briefing_push_enabled: true,
-                briefing_push_minute: null,
-                telegram_enabled: true,
-                push_enabled: true,
-            },
-            { preserveScroll: true },
-        );
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+            ...prefs,
+            notifications_enabled: true,
+        });
+        expect(router.patch).not.toHaveBeenCalled();
     });
 
     it('greys out the briefing controls while the master switch is off', () => {
@@ -113,60 +113,87 @@ describe('NotificationPrefsPanel', () => {
         ).toBeDisabled();
     });
 
-    it('patches the briefing switch on its own, carrying all current values', () => {
-        vi.mocked(router.patch).mockReset();
-        renderPanel({ notifications_enabled: true });
+    it('hands over the briefing switch and its time', () => {
+        const on = { ...prefs, notifications_enabled: true };
+        const onChange = renderPanel({ notifications_enabled: true });
 
         fireEvent.click(
             screen.getByRole('switch', { name: 'morning briefing' }),
         );
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...on,
+            briefing_push_enabled: false,
+        });
 
-        expect(router.patch).toHaveBeenCalledWith(
-            '/profile/notifications',
-            expect.objectContaining({
-                notifications_enabled: true,
-                briefing_push_enabled: false,
-            }),
-            { preserveScroll: true },
+        fireEvent.change(
+            screen.getByLabelText('send the morning briefing at'),
+            { target: { value: '05:30' } },
         );
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...on,
+            briefing_push_minute: 330,
+        });
+    });
+
+    it('greys out the time while the briefing itself is off', () => {
+        renderPanel({
+            notifications_enabled: true,
+            briefing_push_enabled: false,
+        });
+
         expect(
             screen.getByLabelText('send the morning briefing at'),
         ).toBeDisabled();
     });
 
-    it('saves a chosen send time as minutes once the field is left', () => {
-        vi.mocked(router.patch).mockReset();
-        renderPanel({ notifications_enabled: true });
-        const field = screen.getByLabelText('send the morning briefing at');
-
-        fireEvent.change(field, { target: { value: '05:30' } });
-        expect(router.patch).not.toHaveBeenCalled();
-
-        fireEvent.blur(field);
-        expect(router.patch).toHaveBeenCalledWith(
-            '/profile/notifications',
-            expect.objectContaining({ briefing_push_minute: 330 }),
-            { preserveScroll: true },
-        );
-
-        fireEvent.blur(field);
-        expect(router.patch).toHaveBeenCalledTimes(1);
-    });
-
-    it('patches the send time back to automatic when it is cleared', () => {
-        vi.mocked(router.patch).mockReset();
+    it('says why a time in the quiet hours cannot be saved', () => {
         renderPanel({
             notifications_enabled: true,
-            briefing_push_minute: 4 * 60 + 45,
+            briefing_push_minute: 22 * 60 + 30,
         });
 
-        fireEvent.click(screen.getByRole('button', { name: 'clear' }));
-
-        expect(router.patch).toHaveBeenCalledWith(
-            '/profile/notifications',
-            expect.objectContaining({ briefing_push_minute: null }),
-            { preserveScroll: true },
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'needs to be before 22:00',
         );
+    });
+
+    it.each([
+        { notifications_enabled: false },
+        { notifications_enabled: true, briefing_push_enabled: false },
+    ])('keeps a refused time open to correct with %o', (off) => {
+        const onChange = renderPanel({
+            ...off,
+            briefing_push_minute: 22 * 60 + 30,
+        });
+
+        expect(
+            screen.getByLabelText('send the morning briefing at'),
+        ).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+            ...prefs,
+            ...off,
+            briefing_push_minute: null,
+        });
+    });
+
+    it('hands over a muted Telegram with every other preference', () => {
+        const onChange = renderPanel({}, null, {
+            connected: true,
+            username: 'ada_runs',
+            connect_url: null,
+        });
+
+        fireEvent.click(
+            screen.getByRole('switch', {
+                name: 'send run notifications to Telegram',
+            }),
+        );
+
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+            ...prefs,
+            telegram_enabled: false,
+        });
     });
 
     it('passes the cooldown on to the test button', () => {
@@ -179,22 +206,32 @@ describe('NotificationPrefsPanel', () => {
         ).toBeDisabled();
     });
 
-    it('opens the demo-blocked modal instead of patching when a demo user flips a toggle', async () => {
+    it('opens the demo notice instead of sending a test for a demo user', async () => {
         setMockPage({
             auth: { user: makeUser({ is_demo: true }) },
             flash: {},
             demoLoginEnabled: false,
         });
-        vi.mocked(router.patch).mockReset();
+        vi.mocked(router.post).mockReset();
         renderPanel();
 
-        const toggle = screen.getByRole('switch', { name: 'keep me posted' });
-        fireEvent.click(toggle);
+        fireEvent.click(
+            screen.getByRole('button', { name: /test notification/ }),
+        );
 
-        expect(router.patch).not.toHaveBeenCalled();
-        expect(toggle).toHaveAttribute('aria-checked', 'false');
+        expect(router.post).not.toHaveBeenCalled();
         expect(
             await screen.findByText("Telegram's taking a break for now"),
         ).toBeInTheDocument();
+    });
+});
+
+describe('notificationsSummary', () => {
+    it.each([
+        [{ notifications_enabled: false }, 'off'],
+        [{ notifications_enabled: true }, 'on · morning briefing too'],
+        [{ notifications_enabled: true, briefing_push_enabled: false }, 'on'],
+    ])('says what is saved', (overrides, summary) => {
+        expect(notificationsSummary({ ...prefs, ...overrides })).toBe(summary);
     });
 });

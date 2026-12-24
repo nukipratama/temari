@@ -12,7 +12,11 @@ import {
 
 import { back, settle } from '@/test/overlayHistory';
 
-import { useOverlayHistory } from './useOverlayHistory';
+import {
+    goBackPastOverlays,
+    popOverlays,
+    useOverlayHistory,
+} from './useOverlayHistory';
 
 type StartHandler = (event: {
     detail: { visit: { preserveState: unknown; prefetch: boolean } };
@@ -48,10 +52,11 @@ afterEach(async () => {
     inertiaPopstate.mockClear();
 });
 
-function overlay(initiallyOpen = true) {
+function overlay(initiallyOpen = true, stays = false) {
     const onClose = vi.fn();
     const hook = renderHook(
-        ({ open }: { open: boolean }) => useOverlayHistory(open, onClose),
+        ({ open }: { open: boolean }) =>
+            useOverlayHistory(open, onClose, stays),
         { initialProps: { open: initiallyOpen } },
     );
 
@@ -244,5 +249,211 @@ describe('useOverlayHistory', () => {
         await settle();
 
         expect(inertiaPopstate).not.toHaveBeenCalled();
+    });
+
+    it('keeps an entry that stays in place through every Back', async () => {
+        const page = overlay(true, true);
+
+        await back();
+        await back();
+        expect(page.onClose).toHaveBeenCalledTimes(2);
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        page.close();
+        await settle();
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('closes a dialog above a staying entry before telling that entry', async () => {
+        const page = overlay(true, true);
+        const dialog = overlay();
+
+        await back();
+        expect(dialog.onClose).toHaveBeenCalledOnce();
+        expect(page.onClose).not.toHaveBeenCalled();
+        dialog.close();
+
+        await back();
+        expect(page.onClose).toHaveBeenCalledOnce();
+        page.close();
+    });
+
+    it('takes every entry off at once, leaving the page where it was', async () => {
+        const lower = overlay(true, true);
+        const upper = overlay();
+
+        act(() => popOverlays());
+        await settle();
+        expect(upper.onClose).toHaveBeenCalledOnce();
+        expect(lower.onClose).not.toHaveBeenCalled();
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('has nothing to pop with no overlay open', async () => {
+        popOverlays();
+        await settle();
+        await back();
+
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the page before, past everything on top of this one', async () => {
+        window.history.replaceState({ page: 'before' }, '');
+        window.history.pushState({ page: 'current' }, '');
+        overlay(true, true);
+        overlay();
+
+        act(() => expect(goBackPastOverlays()).toBe(true));
+        await settle();
+
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+        expect(window.history.state).toEqual({ page: 'before' });
+    });
+
+    it('stays on the page, without its overlays, when nothing is behind it', async () => {
+        const page = overlay(true, true);
+        const length = vi
+            .spyOn(History.prototype, 'length', 'get')
+            .mockReturnValue(2);
+
+        act(() => expect(goBackPastOverlays()).toBe(false));
+        length.mockRestore();
+        await settle();
+
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+        expect(window.history.state).toEqual({ page: 'current' });
+        page.close();
+    });
+
+    it('gives an overlay opened while the last one is still being popped an entry of its own', async () => {
+        const first = overlay();
+        first.close();
+        const second = overlay();
+        await settle();
+
+        await back();
+        expect(second.onClose).toHaveBeenCalledOnce();
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        second.close();
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('adds no entry for an overlay closed before its turn came', async () => {
+        const first = overlay();
+        first.close();
+        overlay().close();
+        await settle();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('closes an overlay still waiting for its entry when a visit replaces the page', async () => {
+        const first = overlay();
+        first.close();
+        const second = overlay();
+
+        act(() =>
+            onVisitStart({
+                detail: { visit: { preserveState: false, prefetch: false } },
+            }),
+        );
+        await settle();
+        expect(second.onClose).toHaveBeenCalledOnce();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('returns to the page when a Back overtook the entry and left it', async () => {
+        const here = window.location.pathname;
+        window.history.replaceState({ page: 'before' }, '', '/before');
+        window.history.pushState({ page: 'current' }, '', here);
+        const page = overlay(true, true);
+        const dialog = overlay();
+
+        window.history.go(-3);
+        await settle();
+
+        expect(window.location.pathname).toBe(here);
+        expect(window.history.state).toEqual({ page: 'current' });
+        expect(dialog.onClose).toHaveBeenCalledOnce();
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+        dialog.close();
+
+        await back();
+        expect(page.onClose).toHaveBeenCalledOnce();
+        expect(window.location.pathname).toBe(here);
+
+        act(() => void goBackPastOverlays());
+        await settle();
+        expect(window.location.pathname).toBe('/before');
+        window.history.replaceState(null, '', here);
+    });
+
+    it.each([
+        ['an overlay waits for its entry', 1],
+        ['another pop is owed', 2],
+    ])(
+        'returns to the page when a Back merges into a pop while %s',
+        async (_, overlays) => {
+            const here = window.location.pathname;
+            window.history.replaceState({ page: 'before' }, '', '/before');
+            window.history.pushState({ page: 'current' }, '', here);
+            const open = Array.from({ length: overlays }, () => overlay());
+            const go = window.history.go.bind(window.history);
+            const merged = vi
+                .spyOn(window.history, 'go')
+                .mockImplementationOnce(() => go(-overlays - 1));
+
+            open.reverse().forEach((sheet) => sheet.close());
+            const page = overlay(true, true);
+            await settle();
+            merged.mockRestore();
+            expect(window.location.pathname).toBe(here);
+            expect(window.history.state).toEqual({ page: 'current' });
+            expect(inertiaPopstate).not.toHaveBeenCalled();
+
+            await back();
+            expect(page.onClose).toHaveBeenCalledOnce();
+            expect(window.location.pathname).toBe(here);
+
+            act(() => void goBackPastOverlays());
+            await settle();
+            expect(window.location.pathname).toBe('/before');
+            window.history.replaceState(null, '', here);
+        },
+    );
+
+    it('pops one overlay after another when they close moments apart', async () => {
+        const lower = overlay();
+        const upper = overlay();
+
+        upper.close();
+        lower.close();
+        await settle();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('asks the browser for one pop at a time', async () => {
+        const go = vi.spyOn(window.history, 'go');
+        const lower = overlay();
+        const upper = overlay();
+
+        upper.close();
+        lower.close();
+        expect(go).toHaveBeenCalledOnce();
+
+        await settle();
+        expect(go).toHaveBeenCalledTimes(2);
+        go.mockRestore();
     });
 });

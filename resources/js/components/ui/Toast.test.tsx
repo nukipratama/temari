@@ -47,11 +47,11 @@ describe('Toaster', () => {
         );
     });
 
-    it('drops to the safe area when the page has no nav', () => {
+    it('drops to the safe area, or above a docked bar, when the page has no nav', () => {
         render(<Toaster aboveNav={false} />);
 
         expect(screen.getByRole('status')).toHaveClass(
-            'bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]',
+            'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+var(--dock,0rem))]',
         );
     });
 });
