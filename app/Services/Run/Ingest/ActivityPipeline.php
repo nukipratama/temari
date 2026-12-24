@@ -410,7 +410,7 @@ class ActivityPipeline
 
         DB::transaction(function () use ($activity, $detail): void {
             $current = ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->first();
-            $stream = ActivityStream::query()->where('activity_id', $activity->id)->sharedLock()->first();
+            $stream = ActivityStream::query()->where('activity_id', $activity->id)->first();
             if ($current === null || $stream === null) {
                 return;
             }
