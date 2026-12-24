@@ -14,6 +14,7 @@ describe('RacePacingCard', () => {
         render(
             <RacePacingCard
                 raceId={7}
+                raceDay={false}
                 pacing={{
                     position: -1,
                     editable: true,
@@ -24,7 +25,7 @@ describe('RacePacingCard', () => {
 
         expect(
             screen.getByRole('button', { name: /first km .*, last km/ }),
-        ).toHaveAttribute('aria-expanded', 'false');
+        ).toBeInTheDocument();
         openRow();
 
         expect(
@@ -35,10 +36,51 @@ describe('RacePacingCard', () => {
         );
     });
 
+    it('is open on race day, with no tap', () => {
+        render(
+            <RacePacingCard
+                raceId={7}
+                raceDay
+                pacing={{
+                    position: -1,
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: /pacing per km/ }),
+        ).toHaveAttribute('aria-expanded', 'true');
+        expect(
+            screen.getByRole('slider', { name: 'pacing' }),
+        ).toBeInTheDocument();
+    });
+
+    it('stays closed on any other day', () => {
+        render(
+            <RacePacingCard
+                raceId={7}
+                raceDay={false}
+                pacing={{
+                    position: -1,
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: /pacing per km/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    });
+
     it('shows the pacing fixed once the race is over', () => {
         render(
             <RacePacingCard
                 raceId={7}
+                raceDay={false}
                 pacing={{
                     position: 2,
                     editable: false,
@@ -61,6 +103,7 @@ describe('RacePacingCard', () => {
         render(
             <RacePacingCard
                 raceId={7}
+                raceDay={false}
                 pacing={{ position: 2, editable: false, by_position: {} }}
             />,
         );

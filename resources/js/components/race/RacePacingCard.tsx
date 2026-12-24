@@ -9,7 +9,8 @@ import { formatPace } from '@/lib/pace';
 export default function RacePacingCard({
     raceId,
     pacing,
-}: Readonly<{ raceId: number; pacing: RacePacing }>) {
+    raceDay,
+}: Readonly<{ raceId: number; pacing: RacePacing; raceDay: boolean }>) {
     const splits = pacing.by_position[String(pacing.position)] ?? [];
     const first = splits[0];
     const last = splits.at(-1);
@@ -22,6 +23,7 @@ export default function RacePacingCard({
                 last &&
                 `first km ${formatPace(first.pace_sec_per_km)}, last km ${formatPace(last.pace_sec_per_km)}`
             }
+            defaultOpen={raceDay}
         >
             <p className="type-body text-text-2">
                 {pacing.editable

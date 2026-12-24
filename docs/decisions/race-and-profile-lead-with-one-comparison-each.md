@@ -26,7 +26,7 @@ Race put the target and the supported time in a small card, then the stepping st
 The owner picked each page from three rendered options on both grounds.
 
 - **Race opens on two times facing each other**, the target and the supported time at one size, over a line from slower to faster with the gap in words. The sentence says what the gap means; the small line under it names the band and the effort behind it.
-- **The stepping stone and the pacing per km are rows** that open on a tap. The pacing stays closed on race day too. The longest-run warning stays open, because it asks for an answer.
+- **The stepping stone and the pacing per km are rows** that open on a tap. The pacing opens by itself on race day only. The longest-run warning stays open, because it asks for an answer.
 - **Race day is lime** and shows the target alone, with the pace it takes.
 - **With no race ahead, the last one leads**: the question of how it went, then its result against the target.
 - **Profile opens on the all-time distance**, under Temari ringed by where the last twelve weeks of training went. A small zone is only a dot, so a card below lists every share.
@@ -34,7 +34,6 @@ The owner picked each page from three rendered options on both grounds.
 
 ## Rejected
 
-- **Pacing open on race day.** Offered, and the owner chose one rule for every day.
 - **Keeping the season goal on Profile.** It is the one thing the season block held that Plan does not show. It moves to Plan's season card in its own change.
 
 ## Consequences

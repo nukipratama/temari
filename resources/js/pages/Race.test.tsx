@@ -369,6 +369,32 @@ describe('Race', () => {
         );
     });
 
+    it.each([
+        ['opens the pacing on race day', RACE.race_date, 'true'],
+        ['keeps the pacing closed on another day', '2026-12-05', 'false'],
+    ])('%s, with the stepping stone closed', (_, today, expanded) => {
+        setMockPage({ today });
+        render(
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                pacing={{
+                    position: -1,
+                    editable: true,
+                    by_position: TEN_K_PACING,
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', { name: /pacing per km/ }),
+        ).toHaveAttribute('aria-expanded', expanded);
+        expect(
+            screen.getByRole('button', { name: /stepping stone/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('draws no pacing card before the pacing arrives', () => {
         render(<Race has_race race={RACE} projection={PROJECTION} />);
 

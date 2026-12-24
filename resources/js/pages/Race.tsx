@@ -33,6 +33,7 @@ import PillButton from '@/components/ui/PillButton';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { appLayout } from '@/layouts/appLayout';
 import { tapIsland } from '@/lib/lazyIsland';
+import { daysUntilId, useTodayIso } from '@/lib/pace';
 import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
 
 interface ProjectionPayload extends RaceProjection {
@@ -66,7 +67,8 @@ function answerKey({ id, outcome }: PastRace): string {
 /**
  * Race opens on the target against the time recent runs support, or, with no
  * race ahead, on the last result or the way to set one. The stepping stone,
- * the pacing and the goal form wait behind a tap. The Riegel projection only backs the form's typed-goal warning.
+ * the pacing and the goal form wait behind a tap, but race day opens the
+ * pacing. The Riegel projection only backs the form's typed-goal warning.
  */
 export default function Race({
     has_race: hasRace,
@@ -78,6 +80,7 @@ export default function Race({
     closed_race: closedRace = null,
     past_races: pastRaces = [],
 }: Readonly<RaceProps>) {
+    const today = useTodayIso();
     const [editing, setEditing] = useState(false);
     const [offer, setOffer] = useState<{ id: number; prefill: RacePrefill }>();
     const [confirmingClear, setConfirmingClear] = useState(false);
@@ -231,6 +234,12 @@ export default function Race({
                                     <RacePacingCard
                                         raceId={race.id}
                                         pacing={pacing}
+                                        raceDay={
+                                            daysUntilId(
+                                                race.race_date,
+                                                today,
+                                            ) === 0
+                                        }
                                     />
                                 )}
                                 <div className="flex items-center justify-between gap-3">
