@@ -5,7 +5,7 @@ import { type CatalogueEntry } from '@/lib/catalogue';
 export default {
     name: 'EffortHero',
     description:
-        "The block a page opens with: the day's effort color, Temari as the gauge, one big figure and her line. Race day is the only lime one; rest and empty days are dark.",
+        "The block a page opens with: the day's effort color, Temari as the gauge, one big figure and one line from Temari. Race day is the only lime one; rest and empty days are dark.",
     usage: `<EffortHero
     tone={sessionTypeEffort(today.session_type)}
     day={ranKm / plannedKm}
