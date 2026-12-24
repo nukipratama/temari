@@ -6,8 +6,10 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\ActivityStream;
 use App\Models\PersonalRecord;
+use App\Models\RunnerProfile;
 use App\Models\User;
 use App\Services\Run\Ingest\ActivityPipeline;
+use App\Services\Run\Metrics\HeartRateZones;
 use App\Services\Run\Metrics\WeeklyAggregator;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,4 +131,46 @@ it('works a run out from streams an import stored after the batch was loaded', f
     expect($replaced)->toBeTrue()
         ->and($stored->trimp_edwards)->toEqual($expected['trimp_edwards'])
         ->and($stored->stream_summary)->toEqual($expected['stream_summary']);
+});
+
+it('works later runs out from zones the athlete saved after the batch was loaded', function (): void {
+    $user = athleteWithStoredRuns(2);
+    $activity = Activity::query()->where('user_id', $user->id)->orderByDesc('id')->firstOrFail();
+    $zones = HeartRateZones::derive(150, 45);
+    $saved = false;
+    DB::listen(static function (QueryExecuted $query) use ($user, $zones, &$saved): void {
+        if (! $saved && str_starts_with($query->sql, 'update `activity_details`')) {
+            $saved = true;
+            RunnerProfile::query()->where('user_id', $user->id)->firstOrFail()->update(['source' => 'manual', 'hr_zones' => $zones]);
+        }
+    });
+
+    $this->artisan('run:rebuild-splits', ['--user' => $user->id])->assertSuccessful();
+
+    $stored = ActivityDetail::query()->where('activity_id', $activity->id)->firstOrFail();
+    $expected = app(ActivityPipeline::class)->summaryFor($user->refresh(), $stored, nonNull($activity->stream)->data);
+    expect($saved)->toBeTrue()
+        ->and($stored->trimp_edwards)->toEqual($expected['trimp_edwards'])
+        ->and($stored->stream_summary)->toEqual($expected['stream_summary']);
+});
+
+it('keeps zones saved after the batch was loaded when a new peak raises the max heart rate', function (): void {
+    $user = athleteWithStoredRuns(2);
+    nonNull($user->runnerProfile)->update(['source' => 'observed']);
+    $zones = HeartRateZones::derive(150, 45);
+    $saved = false;
+    DB::listen(static function (QueryExecuted $query) use ($user, $zones, &$saved): void {
+        if (! $saved && str_starts_with($query->sql, 'update `activity_details`')) {
+            $saved = true;
+            RunnerProfile::query()->where('user_id', $user->id)->firstOrFail()->update(['source' => 'manual', 'hr_zones' => $zones]);
+            DB::table('activity_details')->update(['max_heartrate' => 200]);
+        }
+    });
+
+    $this->artisan('run:rebuild-splits', ['--user' => $user->id])->assertSuccessful();
+
+    $profile = RunnerProfile::query()->where('user_id', $user->id)->firstOrFail();
+    expect($saved)->toBeTrue()
+        ->and($profile->max_hr)->toBe(200)
+        ->and($profile->hr_zones)->toEqual($zones);
 });

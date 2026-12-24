@@ -351,7 +351,7 @@ class ActivityPipeline
             return;
         }
 
-        $profile = $user->runnerProfile;
+        $profile = $user->unsetRelation('runnerProfile')->runnerProfile;
 
         // Most athletes have no profile row (one only exists after a manual edit
         // or a Strava sync with custom zones), so compare against the effective
@@ -415,6 +415,7 @@ class ActivityPipeline
                 return;
             }
             $detail->setRawAttributes($current->getAttributes(), sync: true);
+            $activity->user->unsetRelation('runnerProfile');
 
             // Not $detail->activity: during ingest the row is still a stub, and
             // AnalyzedScope would resolve that belongsTo to null.
