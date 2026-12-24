@@ -361,7 +361,7 @@ reads by its fill against the page ground. Do not add `shadow-e1` to one at a ca
 nav, toasts and the settings save bar. The backdrop filter lifts black and dims white before the
 45% card fill goes on, so `text-foreground` passes 4.5:1 over any content; no other text colour is
 safe there. [contrast.mjs](../.claude/skills/browser-review/scripts/contrast.mjs) scores glass against both extremes. The surface turns solid when
-the device asks for reduced transparency or more contrast.
+the device asks for reduced transparency, more contrast or its own forced colours.
 
 ### Fixed overlay and fill tokens
 

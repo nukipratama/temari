@@ -150,8 +150,8 @@ shells also carry `env(safe-area-inset-left/right)` on their outermost box
 ([AppShell.tsx](resources/js/layouts/AppShell.tsx),
 [BareShell.tsx](resources/js/layouts/BareShell.tsx)) — one place rather than on
 each gutter, since the top bar and `PageContainer` sit inside it and inherit the
-inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so its
-bar pads itself on all three edges. `<main>`'s clearance for that nav adds
+inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so it
+insets itself on all three edges. `<main>`'s clearance for that nav adds
 `env(safe-area-inset-bottom)` to its 7rem, so the last row of content clears the
 home indicator the way the no-nav branch beside it already did.
 
