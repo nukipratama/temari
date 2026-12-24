@@ -21,8 +21,6 @@ use Illuminate\Support\Carbon;
  */
 final readonly class SeasonRecordBuilder
 {
-    private const string RACE_GOAL_METRIC = 'season_race_goal_met';
-
     public function __construct(
         private SeasonGoalResolver $goals,
         private TrainingLoad $trainingLoad,
@@ -39,7 +37,7 @@ final readonly class SeasonRecordBuilder
         $fractions = [];
         $met = 0;
         foreach ($season->goals as $goal) {
-            if ($goal->metric === self::RACE_GOAL_METRIC || $goal->target <= 0) {
+            if ($goal->metric === SeasonGoalResolver::RACE_GOAL_METRIC || $goal->target <= 0) {
                 continue;
             }
             $current = $this->goals->currentValue($context, $goal->metric);

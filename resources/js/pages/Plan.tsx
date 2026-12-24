@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { NextWeekOutlook } from '@/components/plan/NextWeekCard';
+import type { SeasonGoal } from '@/components/plan/SeasonGoalsRow';
 import type {
     ForecastWeek,
     PlanDay,
@@ -43,6 +44,7 @@ interface SeasonSummary {
     week_index: number;
     total_weeks: number;
     under_ready_line: string | null;
+    goals: SeasonGoal[];
 }
 
 interface PlanAdaptation {
@@ -292,6 +294,7 @@ export default function Plan({
                         raceCard={raceCard}
                         race={goalRace}
                         underReadyLine={season.under_ready_line}
+                        goals={season.goals}
                     />
                 </SeasonTimeline>
             ) : (

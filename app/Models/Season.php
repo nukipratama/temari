@@ -118,7 +118,7 @@ class Season extends Model
      */
     public function goals(): HasMany
     {
-        return $this->hasMany(SeasonGoal::class);
+        return $this->hasMany(SeasonGoal::class)->orderBy('id');
     }
 
     /**

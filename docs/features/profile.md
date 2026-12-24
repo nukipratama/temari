@@ -117,7 +117,7 @@ When no run in the window recorded heart rate, the card says so and how zones ge
 
 ## Not on this page
 
-The race and the season are on [[plan-periodizer|Plan]] and [[race-projection|Race]] only, so opening Profile never reads or opens a season. The season goal and its progress line, which Plan does not draw, show nowhere since the season card was cut.
+The race and the season are on [[plan-periodizer|Plan]] and [[race-projection|Race]] only, so opening Profile never reads or opens a season. The season goals and their progress are on Plan's season card.
 
 ## Settings
 

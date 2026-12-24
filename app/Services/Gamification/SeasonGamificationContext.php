@@ -48,7 +48,11 @@ final readonly class SeasonGamificationContext
     ) {
     }
 
-    public static function forSeason(User $user, Season $season, Carbon $today, TrainingLoad $trainingLoad): self
+    /**
+     * @param  list<string>|null  $metrics  The goal metrics the caller reads; null for all of them.
+     * @param  Collection<int, PlannedSession>|null  $sessions  The season's planned sessions, when the caller already holds them.
+     */
+    public static function forSeason(User $user, Season $season, Carbon $today, TrainingLoad $trainingLoad, ?array $metrics = null, ?Collection $sessions = null): self
     {
         $boundary = $today->copy()->subDay();
         $rangeEnd = $season->ends_at->lessThan($boundary) ? $season->ends_at->copy() : $boundary;
@@ -57,10 +61,11 @@ final readonly class SeasonGamificationContext
             return new self(0, 0, 0.0, 0, false, 0.0, 0, 0.0);
         }
 
-        $sessions = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$season->starts_at->toDateString(), $rangeEnd->toDateString()])
-            ->get();
+        $sessions = $sessions?->filter(static fn (PlannedSession $session): bool => $session->date->betweenIncluded($season->starts_at, $rangeEnd))
+            ?? PlannedSession::query()
+                ->where('user_id', $user->id)
+                ->whereBetween('date', [$season->starts_at->toDateString(), $rangeEnd->toDateString()])
+                ->get();
 
         $kmByDay = self::actualKmByDay($user->id, $season->starts_at, $rangeEnd);
 
@@ -94,13 +99,15 @@ final readonly class SeasonGamificationContext
             }
         }
 
+        $reads = static fn (string $metric): bool => $metrics === null || in_array($metric, $metrics, true);
+
         return new self(
             sessionsCompleted: $sessionsCompleted,
             qualityCompleted: $qualityCompleted,
             longestLongRunKm: $longestLongRunKm,
             restHonored: $restHonored,
-            raceGoalMet: $season->race_goal_id !== null && self::raceGoalMet($user->id, $season),
-            ctlGrowth: $season->race_goal_id === null ? self::ctlGrowth($user, $season, $today, $trainingLoad) : 0.0,
+            raceGoalMet: $reads(SeasonGoalResolver::RACE_GOAL_METRIC) && $season->race_goal_id !== null && self::raceGoalMet($user->id, $season),
+            ctlGrowth: $reads('season_ctl_growth') && $season->race_goal_id === null ? self::ctlGrowth($user, $season, $today, $trainingLoad) : 0.0,
             consistentWeeks: $season->race_goal_id === null ? self::consistentWeeks($user->id, $season, $rangeEnd) : 0,
             peakWeeklyKm: $season->race_goal_id !== null ? self::peakWeeklyKm($user->id, $season) : 0.0,
         );

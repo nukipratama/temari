@@ -69,6 +69,7 @@ function renderCard(
             adherencePct={82}
             weeks={RACE_SEASON}
             raceCard={raceCard()}
+            goals={[]}
             {...overrides}
         />,
     );
@@ -215,6 +216,25 @@ describe('SeasonHeaderCard', () => {
         renderCard({ adherencePct: null });
 
         expect(screen.queryByText(/adherence/)).not.toBeInTheDocument();
+    });
+
+    it('closes with the season goals', () => {
+        renderCard({
+            goals: [
+                {
+                    id: 1,
+                    title: 'Honor your rest days',
+                    current: 9,
+                    target: 28,
+                    unit: 'days',
+                    is_completed: false,
+                },
+            ],
+        });
+
+        expect(
+            screen.getByRole('button', { name: /^season goals.*32%$/ }),
+        ).toBeInTheDocument();
     });
 
     it('is not collapsible and keeps no phase bars or date range', () => {

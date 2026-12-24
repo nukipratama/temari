@@ -155,6 +155,7 @@ const BASE_PROPS: ComponentProps<typeof Plan> = {
         week_index: 1,
         total_weeks: 12,
         under_ready_line: null,
+        goals: [],
     },
     seasonSummary: [summaryWeek()],
     seasonAdherencePct: 82,
