@@ -5,7 +5,10 @@ import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
 import { METRIC_GLOSSARY } from '@/lib/metricGlossary';
 
-import WeeklyStatLine from './WeeklyStatLine';
+import WeeklyStatLine, {
+    hasFlaggedMetric,
+    weekHeadline,
+} from './WeeklyStatLine';
 
 function snapshot(
     overrides: Partial<WeeklySnapshotWithRecap> = {},
@@ -65,7 +68,7 @@ describe('WeeklyStatLine', () => {
         expect(screen.queryByText('1.15')).not.toBeInTheDocument();
     });
 
-    it('never shows load/TRIMP: the week header already carries it', () => {
+    it('never shows load/TRIMP', () => {
         render(<WeeklyStatLine snapshot={snapshot()} />);
 
         expect(
@@ -208,5 +211,39 @@ describe('WeeklyStatLine', () => {
         expect(
             screen.getByText(/lighter than your longer-term load/),
         ).toBeInTheDocument();
+    });
+});
+
+describe('weekHeadline', () => {
+    it.each([
+        [
+            'the load alone while nothing is past its alarm',
+            {},
+            'load balance steady',
+        ],
+        [
+            'a high drift too',
+            { avg_decoupling_v2: 13.4 },
+            'drift 13.4% · load balance steady',
+        ],
+        [
+            'nothing without numbers',
+            { avg_decoupling_v2: null, form_status: null },
+            undefined,
+        ],
+    ])('says %s', (_, overrides, line) => {
+        expect(weekHeadline(snapshot(overrides))).toBe(line);
+    });
+});
+
+describe('hasFlaggedMetric', () => {
+    it('is true only for a high drift or a heavy load', () => {
+        expect(hasFlaggedMetric(snapshot())).toBe(false);
+        expect(hasFlaggedMetric(snapshot({ avg_decoupling_v2: 13.4 }))).toBe(
+            true,
+        );
+        expect(
+            hasFlaggedMetric(snapshot({ form_status: 'overreaching' })),
+        ).toBe(true);
     });
 });

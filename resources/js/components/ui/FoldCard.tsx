@@ -27,6 +27,8 @@ interface FoldCardProps {
      * open it. Off, the body mounts on the first tap and stays mounted.
      */
     findable?: boolean;
+    /** Open on arrival, for a visitor sent here to read the body. */
+    defaultOpen?: boolean;
     children: ReactNode;
 }
 
@@ -38,14 +40,18 @@ export default function FoldCard({
     voice = false,
     tone = 'default',
     findable = false,
+    defaultOpen = false,
     children,
 }: Readonly<FoldCardProps>) {
     const earned = tone === 'horizon';
-    const [opened, setOpened] = useState(false);
+    const [opened, setOpened] = useState(defaultOpen);
 
     return (
         <Card padding="none">
-            <Collapsible onOpenChange={(open) => open && setOpened(true)}>
+            <Collapsible
+                defaultOpen={defaultOpen}
+                onOpenChange={(open) => open && setOpened(true)}
+            >
                 <h2>
                     <CollapsibleTrigger
                         className={cn(

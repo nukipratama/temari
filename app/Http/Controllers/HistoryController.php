@@ -14,11 +14,8 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\FeedQuery;
-use App\Services\Run\LifetimeStats;
 use App\Services\Run\Metrics\RunEffort;
-use App\Services\Run\PostRunNoteReader;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 use Inertia\Inertia;
@@ -38,14 +35,10 @@ class HistoryController extends Controller
     /** Safety cap on weekly snapshots loaded into memory (10 years ≈ 520 weeks). */
     private const int MAX_WEEKS = 520;
 
-    private const array RUN_FIELDS = ['id', 'user_id', 'strava_external_id', 'analyzed_at', 'ingest_state', 'detail', 'runCard'];
-
-    private const array LIFETIME_FIELDS = ['total_runs'];
+    private const array RUN_FIELDS = ['id', 'user_id', 'strava_external_id', 'analyzed_at', 'ingest_state', 'detail'];
 
     public function __construct(
         private readonly BuildCalendarCellsAction $calendarBuilder,
-        private readonly LifetimeStats $lifetimeStats,
-        private readonly PostRunNoteReader $noteReader,
     ) {
     }
 
@@ -76,40 +69,18 @@ class HistoryController extends Controller
         ['since' => $since, 'hasOlder' => $hasOlderWeeks] = $feed->weekWindow($user, $filters, $weeks);
         $runsQuery = $feed->for($user, $filters, $since);
 
-        // Memoized — three props share this query set.
-        /** @var Collection<int, Activity>|null $loadedRuns */
-        $loadedRuns = null;
-        $loadRuns = function () use ($runsQuery, &$loadedRuns, $user): Collection {
-            if ($loadedRuns === null) {
-                $loadedRuns = $runsQuery->get()->each->setVisible(self::RUN_FIELDS);
-                $this->attachEfforts($loadedRuns, $user->id);
-            }
-
-            return $loadedRuns;
-        };
-
-        /** @var array{notes: array<int, array{oneline: string, mood: string}>, moods: array<int, string>}|null $loadedNotes */
-        $loadedNotes = null;
-        $loadNotes = function () use ($loadRuns, &$loadedNotes): array {
-            $loadedNotes ??= $this->noteReader->bundleFor($loadRuns()->map(fn (Activity $run): int => $run->id)->all());
-
-            return $loadedNotes;
-        };
-
         $currentWeekEnding = $this->currentWeekEnding();
 
         return [
-            'runs' => Inertia::defer(fn (): Collection => $loadRuns()),
-            'notes' => Inertia::defer(fn (): array => $loadNotes()['notes']),
-            // Persisted post-run mood per run, so the list mascot matches the
-            // backend mood even before the speech (and its note) is ready.
-            'moods' => Inertia::defer(fn (): array => $loadNotes()['moods']),
+            'runs' => Inertia::defer(function () use ($runsQuery, $user): Collection {
+                $runs = $runsQuery->get()->each->setVisible(self::RUN_FIELDS);
+                $this->attachEfforts($runs, $user->id);
+
+                return $runs;
+            }),
             'rangeFilter' => $filters->range,
             'weekFilter' => $filters->week?->toDateString(),
             'rangeAutoWidened' => $filters->rangeAutoWidened,
-            // The header's activity count is lifetime, not page-scoped: paging
-            // by week would otherwise shrink it on first paint.
-            'lifetime' => fn (): array => Arr::only($this->lifetimeStats->forUser($user), self::LIFETIME_FIELDS),
             'weeksShown' => $weeks,
             'hasOlderWeeks' => $hasOlderWeeks,
             'weeklySnapshots' => Inertia::defer(fn (): SupportCollection => $this->weeklySnapshotPayload(
@@ -253,7 +224,6 @@ class HistoryController extends Controller
             'nextMonth' => $monthStart->copy()->addMonthNoOverflow()->format('Y-m'),
             'todayMonth' => Carbon::today()->format('Y-m'),
             'cells' => Inertia::defer(fn (): array => ($this->calendarBuilder)($user, $gridStart, $gridEnd, $monthStart, $monthEnd)),
-            'lifetime' => fn (): array => Arr::only($this->lifetimeStats->forUser($user), self::LIFETIME_FIELDS),
             // The grid's own weeks, so each week row can disclose Temari's
             // weekly recap without leaving the calendar.
             'weeklySnapshots' => Inertia::defer(fn (): SupportCollection => $this->weeklySnapshotPayload(

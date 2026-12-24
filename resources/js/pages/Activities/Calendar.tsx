@@ -6,14 +6,16 @@ import type { AnalysisPayload, WeeklySnapshotWithRecap } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
 import CalendarGrid from '@/components/history/CalendarGrid';
-import ConsistencyLine from '@/components/history/ConsistencyLine';
-import HistoryHeader from '@/components/history/HistoryHeader';
+import HistoryNav from '@/components/history/HistoryNav';
 import {
     CalendarGridSkeleton,
-    ConsistencyLineSkeleton,
+    HeroFigureSkeleton,
     MonthRecapSkeleton,
 } from '@/components/history/HistorySkeleton';
 import RecapCard from '@/components/history/RecapCard';
+import { rendersNothing } from '@/components/temari/AnalysisStatus';
+import EffortHero from '@/components/temari/EffortHero';
+import { Card } from '@/components/ui/card';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
@@ -22,7 +24,7 @@ import { consistencyOf } from '@/pages/Activities/calendarBars';
 
 import { useCalendar, type CalendarCell } from './useCalendar';
 import useMonthReload from './useMonthReload';
-import { snapshotsByWeekEnding } from './weekBuckets';
+import { runsLabel, snapshotsByWeekEnding } from './weekBuckets';
 
 /**
  * DayRunsSheet pulls in Base UI's Overlay/Sheet chunk (~15KB gzipped): keep
@@ -43,10 +45,6 @@ export type MonthlyRecap = AnalysisPayload & {
     is_chain_head: boolean;
 };
 
-interface LifetimeStats {
-    total_runs: number;
-}
-
 interface CalendarProps {
     cells?: ReadonlyArray<CalendarCell>;
     month: string;
@@ -54,7 +52,6 @@ interface CalendarProps {
     prevMonth: string;
     nextMonth: string;
     todayMonth: string;
-    lifetime?: LifetimeStats;
     weeklySnapshots?: ReadonlyArray<WeeklySnapshotWithRecap>;
     monthlyRecap?: MonthlyRecap;
 }
@@ -70,22 +67,25 @@ const MONTH_RELOAD_PROPS = [
     'monthlyRecap',
 ];
 
+const NO_CELLS: ReadonlyArray<CalendarCell> = [];
+
+const RECAP_RELOAD_PROPS = ['monthlyRecap'];
+
 const calendarMonthUrl = (month: string): string =>
     `/history?view=calendar&month=${month}`;
 
 export default function Calendar({
-    cells = [],
+    cells,
     monthLabel,
     prevMonth,
     nextMonth,
     month,
     todayMonth,
-    lifetime,
     weeklySnapshots = [],
     monthlyRecap,
 }: Readonly<CalendarProps>) {
     const { weeks, isCurrentMonth } = useCalendar({
-        cells,
+        cells: cells ?? NO_CELLS,
         month,
         todayMonth,
     });
@@ -96,62 +96,68 @@ export default function Calendar({
         () => snapshotsByWeekEnding(weeklySnapshots),
         [weeklySnapshots],
     );
-    const consistency = useMemo(() => consistencyOf(cells), [cells]);
+    const consistency = useMemo(
+        () => consistencyOf(cells ?? NO_CELLS),
+        [cells],
+    );
     const reloading = useMonthReload(MONTH_RELOAD_PROPS);
+    const waiting = reloading || cells === undefined;
 
     return (
         <>
             <Head title={`History · Calendar · ${monthLabel}`} />
+            <div className="page-hero">
+                <EffortHero
+                    tone="unknown"
+                    gauge={false}
+                    heading={
+                        <MonthNav
+                            label={monthLabel}
+                            prevMonth={prevMonth}
+                            nextMonth={nextMonth}
+                        />
+                    }
+                    {...(waiting
+                        ? { action: <HeroFigureSkeleton /> }
+                        : {
+                              figure: String(Math.round(consistency.km)),
+                              unit: 'km',
+                              facts: [
+                                  runsLabel(consistency.runs),
+                                  `${consistency.ranDays} of ${consistency.daysInMonth} days`,
+                                  `best streak ${consistency.longestStreak}`,
+                              ],
+                          })}
+                />
+            </div>
             <AiOutageBanner />
             <PageContainer>
-                <HistoryHeader
-                    active="calendar"
-                    activityCount={lifetime?.total_runs}
-                />
+                <HistoryNav active="calendar" />
 
-                <div className="mt-8 mb-2.5">
-                    <MonthNav
-                        label={monthLabel}
-                        prevMonth={prevMonth}
-                        nextMonth={nextMonth}
-                    />
-                </div>
-
-                <div key={month} data-testid="calendar-month-area">
-                    <MonthDeferred
-                        reloading={reloading}
-                        data={['cells']}
-                        fallback={<ConsistencyLineSkeleton />}
-                    >
-                        {() => (
-                            <ConsistencyLine
-                                stats={consistency}
-                                className="mb-3"
-                            />
-                        )}
-                    </MonthDeferred>
-
+                <div
+                    key={month}
+                    data-testid="calendar-month-area"
+                    className="mt-4 flex flex-col gap-4"
+                >
                     <MonthDeferred
                         reloading={reloading}
                         data={['monthlyRecap']}
                         fallback={<MonthRecapSkeleton />}
                     >
                         {() =>
-                            monthlyRecap && (
+                            monthlyRecap &&
+                            hasStory(monthlyRecap, isCurrentMonth) && (
                                 <RecapCard
+                                    title="how the month went"
                                     analysis={monthlyRecap}
-                                    awaitingSchedule={isCurrentMonth}
-                                    awaitingScheduleLabel="this month's recap isn't ready yet."
                                     isChainHead={monthlyRecap.is_chain_head}
-                                    size="month"
-                                    inertiaReloadProps={['monthlyRecap']}
-                                    className="mb-2.5"
+                                    inertiaReloadProps={RECAP_RELOAD_PROPS}
                                 />
                             )
                         }
                     </MonthDeferred>
 
-                    <div className="rounded-md border border-border p-3">
+                    <Card>
                         <MonthDeferred
                             reloading={reloading}
                             data={['cells', 'weeklySnapshots']}
@@ -166,7 +172,7 @@ export default function Calendar({
                                 />
                             )}
                         </MonthDeferred>
-                    </div>
+                    </Card>
                 </div>
 
                 <EffortLegend
@@ -185,6 +191,13 @@ export default function Calendar({
             </PageContainer>
         </>
     );
+}
+
+/** The running month has no story until it closes. */
+function hasStory(recap: MonthlyRecap, isCurrentMonth: boolean): boolean {
+    return isCurrentMonth
+        ? recap.status === 'done'
+        : !rendersNothing(recap.status, recap.content);
 }
 
 function MonthDeferred({
@@ -217,15 +230,13 @@ function MonthNav({
     nextMonth: string;
 }>) {
     return (
-        <div className="flex w-full items-center justify-between gap-2">
+        <div className="-mx-3 -mt-2 flex items-center justify-between gap-2">
             <NavButton
                 month={prevMonth}
                 icon={ChevronLeft}
                 label="previous month"
             />
-            <h2 className="font-serif text-[0.9375rem] leading-[1.2] font-semibold text-foreground">
-                {label}
-            </h2>
+            <h1 className="type-title text-center">{label}</h1>
             <NavButton
                 month={nextMonth}
                 icon={ChevronRight}
@@ -246,9 +257,9 @@ function NavButton({
             only={MONTH_RELOAD_PROPS}
             aria-label={label}
             preserveScroll
-            className="pressable focus-ring flex size-7 flex-none items-center justify-center rounded-full bg-card text-foreground shadow-e1"
+            className="pressable focus-ring-on-sky flex size-11 flex-none items-center justify-center rounded-full"
         >
-            <Icon icon={icon} width={16} height={16} aria-hidden />
+            <Icon icon={icon} width={20} height={20} aria-hidden />
         </Link>
     );
 }

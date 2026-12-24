@@ -20,8 +20,6 @@
     "cells[].runs[].name",
     "cells[].runs[].pace_sec_per_km",
     "cells[].trimp",
-    "lifetime",
-    "lifetime.total_runs",
     "month",
     "monthLabel",
     "monthlyRecap",

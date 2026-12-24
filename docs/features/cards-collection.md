@@ -13,7 +13,7 @@ code_refs:
 
 # Card — earned per run, seen as a share image
 
-Every Strava run that syncs becomes a **card** — a trading-card view of that run with a rarity, a few badges, and a Temari-written "special move" name. There is no standalone card gallery or URL, and no full-face card is drawn in the app at all: a card surfaces as the compact [RunCardMini](../../resources/js/components/card/RunCardMini.tsx) leading each row of [[run-history]] (server-side rarity filter lives there too) and Login's sample, and in full only as the **share image** the run's own detail page can generate.
+Every Strava run that syncs becomes a **card** — a trading-card view of that run with a rarity, a few badges, and a Temari-written "special move" name. There is no standalone card gallery or URL, and no full-face card is drawn in the app at all: a card surfaces as the compact [RunCardMini](../../resources/js/components/card/RunCardMini.tsx) in Login's sample, as a named badge in a Calendar week of [[run-history]], and in full only as the **share image** the run's own detail page can generate.
 
 ## System dependencies
 
@@ -37,5 +37,5 @@ The card's `rarity`, `special_move`, and `badges` are assigned upstream by the g
 
 ## See also
 
-- [[run-history]] — where every earned card is actually browsed and filtered by rarity
+- [[run-history]] — whose Calendar names each week's rarest card
 - [[run-detail]] — the run page hosting a card's full view

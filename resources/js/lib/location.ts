@@ -1,3 +1,8 @@
+/** The most local part of a reverse-geocoded name: "Gelora Bung Karno". */
+export function placeName(location: string): string {
+    return location.split(', ', 1)[0] ?? location;
+}
+
 /**
  * Splits a comma-separated reverse-geocoded name ("Gelora Bung Karno, Jakarta
  * Pusat, DKI Jakarta, Indonesia") into a place line and a province/country
