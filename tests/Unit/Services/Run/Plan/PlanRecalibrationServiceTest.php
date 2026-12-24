@@ -16,7 +16,6 @@ use App\Models\PlannedSession;
 use App\Models\RunnerProfile;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
-use App\Services\Run\Ingest\ActivityPipeline;
 use App\Services\Run\Plan\PlanRecalibrationService;
 use Illuminate\Support\Arr;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,33 +91,15 @@ it('does not auto-reconcile max HR while rebuilding under the current profile', 
     expect($profile->refresh()->max_hr)->toBe(180);
 });
 
-it('recomputes stream summaries in chronological order across bounded batches', function (): void {
+it('recomputes a history longer than one step in a single foreground run', function (): void {
     Queue::fake();
-    $user = User::factory()->create();
-    $createdIds = [];
-
-    foreach (range(1, 30) as $daysAgo) {
-        $activity = Activity::factory()->for($user)->create();
-        ActivityDetail::factory()->for($activity)->create([
-            'start_date_local' => Carbon::today()->subDays($daysAgo),
-        ]);
-        ActivityStream::factory()->for($activity)->create();
-        $createdIds[] = $activity->id;
-    }
-
-    $processedIds = [];
-    $pipeline = Mockery::mock(ActivityPipeline::class);
-    $pipeline->shouldReceive('recomputeSummary')
-        ->times(30)
-        ->andReturnUsing(function (Activity $activity, bool $rebuildAggregates, bool $reconcileMaxHeartRate) use (&$processedIds): void {
-            $processedIds[] = $activity->id;
-        });
-    app()->instance(ActivityPipeline::class, $pipeline);
+    $user = athleteWithStoredRuns(30);
 
     $result = app(PlanRecalibrationService::class)->recalibrate($user);
 
     expect($result['activities'])->toBe(30)
-        ->and($processedIds)->toBe(array_reverse($createdIds));
+        ->and(ActivityDetail::query()->whereNull('stream_summary')->exists())->toBeFalse()
+        ->and(DB::table('recalibrated_summaries')->exists())->toBeFalse();
 });
 
 it('rolls back every write in dry-run mode', function (): void {

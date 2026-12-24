@@ -16,7 +16,10 @@ use App\Models\PerformanceEvidence;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
+use App\Models\ActivityStream;
+use App\Models\RunnerProfile;
 use App\Models\User;
+use App\Services\Run\Metrics\HeartRateZones;
 use App\Models\WeeklySnapshot;
 use App\Enums\PlanPhase;
 use App\Services\AI\AnalysisService;
@@ -924,4 +927,37 @@ function expectForecastHeld(array $asked, array $forecast): void
     foreach ($asked as $monday => $km) {
         expect($forecast[$monday])->toEqualWithDelta($km, 0.1001, "week of {$monday}");
     }
+}
+
+/** @return array{data: array<string, array{data: list<int|float>}>} */
+function steadyStream(int $seconds, int $heartRate): array
+{
+    $ticks = range(0, $seconds, 10);
+
+    return ['data' => [
+        'time' => ['data' => $ticks],
+        'distance' => ['data' => array_map(static fn (int $t): float => $t * 2.9, $ticks)],
+        'velocity_smooth' => ['data' => array_fill(0, count($ticks), 2.9)],
+        'heartrate' => ['data' => array_map(static fn (int $t): int => $heartRate + intdiv($t, 120), $ticks)],
+    ]];
+}
+
+function athleteWithStoredRuns(int $count): User
+{
+    $user = User::factory()->create();
+    RunnerProfile::factory()->for($user)->create(['max_hr' => 190, 'resting_hr' => 50, 'hr_zones' => HeartRateZones::derive(190, 50)]);
+    foreach (range(1, $count) as $daysAgo) {
+        $activity = Activity::factory()->for($user)->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime(6, 0),
+            'distance' => 3_480,
+            'elapsed_time' => 1_200,
+            'max_heartrate' => 170,
+            'stream_summary' => null,
+            'trimp_edwards' => null,
+        ]);
+        ActivityStream::factory()->for($activity)->create(steadyStream(1_200, 120 + $daysAgo));
+    }
+
+    return $user;
 }

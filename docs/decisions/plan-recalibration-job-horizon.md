@@ -3,7 +3,7 @@ title: Plan recalibration has a bounded single-job horizon
 description: The atomic recalibration job has a measured runtime envelope and an explicit timeout until long histories can be resumed
 tags: [decision, run, plan]
 status: superseded
-superseded_by: plan-recalibration-retry-window
+superseded_by: recalibration-works-in-held-parts
 reviewed: 2026-09-26
 code_refs:
   - app/Jobs/Run/RecalibrateTrainingHistoryJob.php
@@ -15,6 +15,8 @@ code_refs:
 **Status:** Accepted (2026-09-26). Operational limit for [[plan-recalibration-rewrites-history]] until [issue #1249](https://github.com/nukipratama/temari/issues/1249) is complete.
 
 > **Partly superseded (2026-10-02) by [[a-one-time-reset-rebuilds-history-before-launch]].** The recalibration this job runs no longer regrades past plan rows; the timeout and activity envelope stand.
+
+> **Superseded (2026-12-25) by [[recalibration-works-in-held-parts]].** The work is no longer one atomic job.
 
 ## Context
 

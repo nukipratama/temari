@@ -6,9 +6,7 @@ namespace App\Services\Run\Plan;
 
 use Throwable;
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
-use App\Models\Activity;
 use App\Models\User;
-use App\Services\Run\Ingest\ActivityPipeline;
 use App\Services\Run\Metrics\WeeklyAggregator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -17,10 +15,8 @@ use InvalidArgumentException;
 
 final readonly class PlanRecalibrationService
 {
-    private const int ACTIVITY_BATCH_SIZE = 25;
-
     public function __construct(
-        private ActivityPipeline $activityPipeline,
+        private RecalibratedSummaries $summaries,
         private WeeklyAggregator $weeklyAggregator,
         private Periodizer $periodizer,
     ) {
@@ -36,12 +32,76 @@ final readonly class PlanRecalibrationService
     public function recalibrate(User $user, bool $dryRun = false, int $lockTtlSeconds = 3600): array
     {
         return $this->exclusively($user, $dryRun, $lockTtlSeconds, function (User $user): array {
-            $activities = $this->recomputeSummaries($user);
-            $snapshots = $this->weeklyAggregator->rebuildFor($user);
-            $this->periodizer->regenerateWithinLock($user);
+            $startedAt = Carbon::now();
+            $activities = 0;
+            while (($computed = $this->summaries->computeNext($user, $startedAt)) > 0) {
+                $activities += $computed;
+            }
 
-            return ['activities' => $activities, 'snapshots' => $snapshots];
+            return ['activities' => $activities, 'snapshots' => $this->settle($user)];
         });
+    }
+
+    /**
+     * One queued step of the same recalibration: works out the next few runs,
+     * or, once none are left, settles them all in one transaction. Until then
+     * everything keeps reading the history as it was.
+     *
+     * @return bool whether another step is needed
+     */
+    public function advance(User $user, int $lockTtlSeconds): bool
+    {
+        return (bool) Cache::lock(RecalibrateTrainingHistoryJob::overlapLockKey($user->id), $lockTtlSeconds)
+            ->block(30, function () use ($user, $lockTtlSeconds): bool {
+                $startedAt = $this->markStarted($user);
+                if ($this->summaries->computeNext($user, $startedAt) > 0) {
+                    return true;
+                }
+
+                return $this->periodizer->withRegenerationLock(
+                    $user,
+                    fn (): bool => ! $this->settleIfComplete($user, $startedAt),
+                    lockTtlSeconds: $lockTtlSeconds,
+                );
+            });
+    }
+
+    private function markStarted(User $user): Carbon
+    {
+        $startedAt = $user->plan_recalibration_started_at;
+        if ($startedAt === null || $user->plan_recalibration_completed_at !== null) {
+            $startedAt = Carbon::now();
+            $user->forceFill([
+                'plan_recalibration_started_at' => $startedAt,
+                'plan_recalibration_completed_at' => null,
+            ])->saveQuietly();
+        }
+
+        return $startedAt;
+    }
+
+    private function settleIfComplete(User $user, Carbon $startedAt): bool
+    {
+        return (bool) PlanRecalibrationDispatch::withoutDispatching(fn (): bool => DB::transaction(function () use ($user, $startedAt): bool {
+            $current = $user->fresh() ?? $user;
+            if ($this->summaries->outstanding($current, $startedAt)->exists()) {
+                return false;
+            }
+
+            $this->settle($current);
+            $current->forceFill(['plan_recalibration_completed_at' => Carbon::now()])->saveQuietly();
+
+            return true;
+        }, attempts: 3));
+    }
+
+    private function settle(User $user): int
+    {
+        $this->summaries->apply($user);
+        $snapshots = $this->weeklyAggregator->rebuildFor($user);
+        $this->periodizer->regenerateWithinLock($user);
+
+        return $snapshots;
     }
 
     /**
@@ -106,35 +166,5 @@ final readonly class PlanRecalibrationService
         }
 
         return $result;
-    }
-
-    /** Recomputes every stored run's summary and TRIMP under the current zones, oldest first. */
-    public function recomputeSummaries(User $user): int
-    {
-        $activities = Activity::query()
-            ->select('activities.*')
-            ->leftJoin('activity_details', 'activity_details.activity_id', '=', 'activities.id')
-            ->where('activities.user_id', $user->id)
-            ->with(['detail', 'stream'])
-            ->orderBy('activity_details.start_date_local')
-            ->orderBy('activities.id')
-            ->lazy(self::ACTIVITY_BATCH_SIZE);
-
-        $recomputed = 0;
-        foreach ($activities as $activity) {
-            try {
-                if ($activity->detail === null || $activity->stream === null || $activity->stream->data === []) {
-                    continue;
-                }
-
-                $this->activityPipeline->recomputeSummary($activity, rebuildAggregates: false, reconcileMaxHeartRate: false);
-                $recomputed++;
-            } finally {
-                $activity->unsetRelation('detail');
-                $activity->unsetRelation('stream');
-            }
-        }
-
-        return $recomputed;
     }
 }
