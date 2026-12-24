@@ -5,7 +5,7 @@ import { type ToastAction, useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/cn';
 
 const SURFACE =
-    'rounded-4xl border border-border bg-popover text-sm font-semibold text-popover-foreground shadow-e2 reveal';
+    'glass reveal rounded-4xl text-sm font-semibold text-foreground';
 
 export function ToastMessage({
     action,
@@ -40,7 +40,7 @@ export function ToastMessage({
 /**
  * The shell's one toast, for actions that would otherwise say nothing back.
  * The live region stays mounted so a screen reader hears each new message;
- * above the nav it clears the tab bar's height plus the safe area.
+ * above the nav it clears the pill's height plus the safe area.
  */
 export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
     const toast = useToast();
@@ -52,7 +52,7 @@ export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
             className={cn(
                 'pointer-events-none fixed inset-x-0 z-40 flex justify-center pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))]',
                 aboveNav
-                    ? 'bottom-[calc(env(safe-area-inset-bottom)+5rem)]'
+                    ? 'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+4.75rem)]'
                     : 'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+var(--dock,0rem))]',
             )}
         >

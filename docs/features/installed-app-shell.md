@@ -150,8 +150,8 @@ shells also carry `env(safe-area-inset-left/right)` on their outermost box
 ([AppShell.tsx](resources/js/layouts/AppShell.tsx),
 [BareShell.tsx](resources/js/layouts/BareShell.tsx)) — one place rather than on
 each gutter, since the top bar and `PageContainer` sit inside it and inherit the
-inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so its
-bar pads itself on all three edges. `<main>`'s clearance for that nav adds
+inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so it
+insets itself on all three edges. `<main>`'s clearance for that nav adds
 `env(safe-area-inset-bottom)` to its 7rem, so the last row of content clears the
 home indicator the way the no-nav branch beside it already did.
 
@@ -304,9 +304,9 @@ new block tone needs a rule there;
 [topBarTone.test.tsx](../../resources/js/test/topBarTone.test.tsx) fails until it
 has one.
 
-`AppShell` no longer reserves clearance for the bar at all. `MobileBottomNav` is a full-width bar
-flush to the bottom edge, on the page's own ground, with all four tabs named and
-a lime pill behind the active icon.
+`AppShell` no longer reserves clearance for the bar at all. `MobileBottomNav` is a floating glass
+pill above the home indicator, with all four tabs named and a lime glass capsule
+around the open one.
 
 ## Edge-swipe back
 

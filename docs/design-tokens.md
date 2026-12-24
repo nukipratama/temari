@@ -337,7 +337,7 @@ Four warm-tinted steps. Warm, not neutral: a grey shadow on a cream ground reads
 | Step | Token | Surface | Use |
 |---|---|---|---|
 | Resting | `shadow-e1` | `surface-card` / `surface-warm` | Controls and older panels that sit in the document flow; `Card` itself is flat |
-| Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, toasts, tooltips |
+| Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, tooltips |
 | Sheet | `shadow-e3` | `surface-elev` / `cream` | Bottom sheets, large detached panels |
 | Modal | `shadow-e4` | `cream` / `sky-deep` | Full modals (share card, card mount) |
 
@@ -354,6 +354,14 @@ Tailwind's default `shadow-*` scale is not used and is rejected by the source gu
 
 `Card` ([card.tsx](../resources/js/components/ui/card.tsx)) carries no elevation and no border: it
 reads by its fill against the page ground. Do not add `shadow-e1` to one at a call site.
+
+### Glass
+
+`.glass` and `.glass-active` ([app.css](../resources/css/app.css)) are the one see-through surface, for the bottom
+nav, toasts and the settings save bar. The backdrop filter lifts black and dims white before the
+45% card fill goes on, so `text-foreground` passes 4.5:1 over any content; no other text colour is
+safe there. [contrast.mjs](../.claude/skills/browser-review/scripts/contrast.mjs) scores glass against both extremes. The surface turns solid when
+the device asks for reduced transparency, more contrast or its own forced colours.
 
 ### Fixed overlay and fill tokens
 

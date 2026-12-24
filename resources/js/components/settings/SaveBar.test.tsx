@@ -63,6 +63,28 @@ describe('SaveBar', () => {
         ).not.toBeInTheDocument();
     });
 
+    it.each([
+        ['is glass while all is well', {}, true],
+        [
+            'turns solid while a save is blocked',
+            { problem: 'pick 1 more day' },
+            false,
+        ],
+        [
+            'turns solid after a failed save',
+            { state: { phase: 'failed' } as const },
+            false,
+        ],
+    ])('%s', (_, props, glass) => {
+        renderBar(props);
+
+        const bar = screen.getByRole('region', {
+            name: 'unsaved changes',
+        }).firstElementChild!;
+        expect(bar.classList.contains('glass')).toBe(glass);
+        expect(bar.classList.contains('bg-popover')).toBe(!glass);
+    });
+
     it('takes no second tap while saving', () => {
         renderBar({ state: { phase: 'saving', plan: true } });
 
@@ -121,7 +143,7 @@ describe('SaveBar', () => {
 
         expect(
             screen.getByRole('region', { name: 'unsaved changes' }),
-        ).toHaveStyle({ bottom: '300px' });
+        ).toHaveStyle({ bottom: '308px' });
         vi.unstubAllGlobals();
     });
 });

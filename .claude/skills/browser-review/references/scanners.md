@@ -21,7 +21,8 @@ three that were real.
 Colours resolve through the shared canvas helper in `scans.mjs`, and every translucent layer between
 the text and the first opaque ancestor is composited. Its regex-only parser once read the "Activate
 map" pill's `bg-ink/70`, which Chromium reports as `oklab(... / 0.7)`, as transparent and scored
-cream on the slab behind it at 1.13 on the light ground; the pill measures 6.75 there. The clean
+cream on the slab behind it at 1.13 on the light ground; the pill measures 6.75 there. Text on
+a `backdrop-filter` surface is scored twice, over a black and a white page, and keeps the lower ratio. The clean
 baseline is a **total of 0 on both grounds**; anything above that is new.
 
 ### `mounts.mjs` and `light-islands.mjs` — the two questions a ratio can't answer
