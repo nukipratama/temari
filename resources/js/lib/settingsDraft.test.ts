@@ -158,6 +158,21 @@ describe('zoneProblems', () => {
 
         expect(badBounds).toEqual(['Z2', 'Z3']);
     });
+
+    it('refuses a Z5 that starts at or past the open end the server takes', () => {
+        const zones = {
+            ...SAVED.zones,
+            bounds: { ...SAVED.zones.bounds, Z5: 999 },
+        };
+
+        expect(zoneProblems(zones)).toMatchObject({
+            bounds: 'Z5 needs to start below 999',
+            badBounds: ['Z5'],
+        });
+        expect(
+            saveProblem({ ...SAVED, zones }, { ...NO_CHANGES, zones: 1 }),
+        ).toBe('Z5 needs to start below 999');
+    });
 });
 
 describe('briefingTimeProblem', () => {

@@ -123,7 +123,7 @@ export default function Settings({
         zones: zoneValues(hrZones),
     });
     const { values, changes } = draft;
-    const guard = useLeaveGuard(draft.count > 0);
+    const guard = useLeaveGuard(draft.count > 0, '/profile');
 
     return (
         <>

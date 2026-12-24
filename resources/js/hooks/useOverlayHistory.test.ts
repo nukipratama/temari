@@ -285,8 +285,8 @@ describe('useOverlayHistory', () => {
 
         act(() => popOverlays());
         await settle();
-        expect(lower.onClose).toHaveBeenCalledOnce();
         expect(upper.onClose).toHaveBeenCalledOnce();
+        expect(lower.onClose).not.toHaveBeenCalled();
         expect(inertiaPopstate).not.toHaveBeenCalled();
 
         await back();
@@ -307,10 +307,25 @@ describe('useOverlayHistory', () => {
         overlay(true, true);
         overlay();
 
-        act(() => goBackPastOverlays());
+        act(() => expect(goBackPastOverlays()).toBe(true));
         await settle();
 
         expect(inertiaPopstate).toHaveBeenCalledOnce();
         expect(window.history.state).toEqual({ page: 'before' });
+    });
+
+    it('stays on the page, without its overlays, when nothing is behind it', async () => {
+        const page = overlay(true, true);
+        const length = vi
+            .spyOn(History.prototype, 'length', 'get')
+            .mockReturnValue(2);
+
+        act(() => expect(goBackPastOverlays()).toBe(false));
+        length.mockRestore();
+        await settle();
+
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+        expect(window.history.state).toEqual({ page: 'current' });
+        page.close();
     });
 });

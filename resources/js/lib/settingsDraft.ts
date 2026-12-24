@@ -44,6 +44,7 @@ export type SettingsEdits = Partial<SettingsValues>;
 export const PLAN_GROUPS: readonly SettingsGroup[] = ['training', 'zones'];
 
 const Z5_SENTINEL_HI = 999;
+const Z5_TOO_HIGH = `Z5 needs to start below ${Z5_SENTINEL_HI}`;
 const BRIEFING_SLOT_MINUTES = 15;
 const QUIET_HOURS_START_MINUTE = 22 * 60;
 const MAX_HR_RANGE = [120, 220] as const;
@@ -142,6 +143,8 @@ export function zoneProblems(zones: ZoneValues): ZoneProblems {
             ? !(zones.bounds[key] >= zones.resting_hr)
             : !(zones.bounds[key] > zones.bounds[previous]);
     });
+    const z5TooHigh =
+        badBounds.length === 0 && zones.bounds.Z5 >= Z5_SENTINEL_HI;
 
     return {
         max_hr: rangeProblem(zones.max_hr, MAX_HR_RANGE),
@@ -149,8 +152,10 @@ export function zoneProblems(zones: ZoneValues): ZoneProblems {
         bounds:
             badBounds.length > 0
                 ? 'each zone has to start above the one before it, and Z1 no lower than your resting HR'
-                : undefined,
-        badBounds,
+                : z5TooHigh
+                  ? Z5_TOO_HIGH
+                  : undefined,
+        badBounds: z5TooHigh ? ['Z5'] : badBounds,
     };
 }
 
@@ -170,9 +175,11 @@ function zonesReason(zones: ZoneValues): string | null {
         return `resting HR ${problems.resting_hr}`;
     }
 
-    return problems.bounds === undefined
-        ? null
-        : 'heart-rate zones need to go up in order';
+    if (problems.bounds === undefined || problems.bounds === Z5_TOO_HIGH) {
+        return problems.bounds ?? null;
+    }
+
+    return 'heart-rate zones need to go up in order';
 }
 
 /** What stops the changed groups from being saved, in the save bar's words; null when nothing does. */

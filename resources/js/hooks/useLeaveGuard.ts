@@ -13,9 +13,10 @@ type Exit = 'back' | { action: () => void };
 /**
  * Holds the page while `active`: a link away, Back and `confirmLeave` wait for
  * an answer, and closing the page gets the browser's own warning. `leave` then
- * goes where the runner was heading, `stay` forgets it.
+ * goes where the runner was heading, `stay` forgets it. Back goes to `backHref`
+ * when the page was opened with nothing behind it.
  */
-export function useLeaveGuard(active: boolean) {
+export function useLeaveGuard(active: boolean, backHref: string) {
     const [exit, setExit] = useState<Exit | null>(null);
     const [leaving, setLeaving] = useState(false);
     const leavingRef = useRef(false);
@@ -26,15 +27,7 @@ export function useLeaveGuard(active: boolean) {
         setLeaving(value);
     };
 
-    useOverlayHistory(
-        armed,
-        () => {
-            if (!leavingRef.current) {
-                setExit('back');
-            }
-        },
-        true,
-    );
+    useOverlayHistory(armed, () => setExit('back'), true);
 
     const holdVisit = useEffectEvent(
         (visit: { method: string; url: URL }): false | undefined => {
@@ -46,12 +39,7 @@ export function useLeaveGuard(active: boolean) {
                 return undefined;
             }
 
-            setExit({
-                action: () =>
-                    router.visit(visit.url.href, {
-                        onNetworkError: () => markLeaving(false),
-                    }),
-            });
+            setExit({ action: () => router.visit(visit.url.href) });
 
             return false;
         },
@@ -75,6 +63,22 @@ export function useLeaveGuard(active: boolean) {
         };
     }, [armed]);
 
+    const guardAgain = useEffectEvent(() => markLeaving(false));
+
+    useEffect(() => {
+        if (!leaving) {
+            return;
+        }
+
+        const offNetworkError = router.on('networkError', () => guardAgain());
+        const offHttpException = router.on('httpException', () => guardAgain());
+
+        return () => {
+            offNetworkError();
+            offHttpException();
+        };
+    }, [leaving]);
+
     return {
         asking: exit !== null,
         stay: () => setExit(null),
@@ -85,7 +89,9 @@ export function useLeaveGuard(active: boolean) {
 
             markLeaving(true);
             if (exit === 'back') {
-                goBackPastOverlays();
+                if (!goBackPastOverlays()) {
+                    router.visit(backHref);
+                }
             } else {
                 popOverlays();
                 exit.action();

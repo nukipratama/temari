@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent } from 'react';
 interface Entry {
     close: () => void;
     closed: boolean;
-    /** Back tells the entry and leaves it in place, for a page that asks before it is left. */
+    /** Only Back tells the entry, and leaves it in place, for a page that asks before it is left. */
     stays: boolean;
 }
 
@@ -57,7 +57,9 @@ function onPopState(event: PopStateEvent): void {
 }
 
 function closeAll(): number {
-    const open = entries.filter((entry) => !entry.closed).reverse();
+    const open = entries
+        .filter((entry) => !entry.closed && !entry.stays)
+        .reverse();
     const count = entries.length;
     entries.length = 0;
     open.forEach((entry) => entry.close());
@@ -96,7 +98,7 @@ function onVisitSuccess(): void {
     }
 }
 
-/** Takes every overlay entry off the history in one step, telling each it is closed. */
+/** Takes every overlay entry off the history in one step, telling each overlay it is closed. */
 export function popOverlays(): void {
     const count = closeAll();
     if (count > 0) {
@@ -104,9 +106,18 @@ export function popOverlays(): void {
     }
 }
 
-/** Leaves the page the way Back would, past every overlay entry on top of it. */
-export function goBackPastOverlays(): void {
+/** Leaves the page the way Back would, past every overlay entry on top of it; false when no page is behind it. */
+export function goBackPastOverlays(): boolean {
+    const behind = window.history.length - 1 - entries.length;
+    if (behind < 1) {
+        popOverlays();
+
+        return false;
+    }
+
     window.history.go(-(closeAll() + 1));
+
+    return true;
 }
 
 /**
