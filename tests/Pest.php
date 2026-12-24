@@ -953,6 +953,9 @@ function athleteWithStoredRuns(int $count): User
             'distance' => 3_480,
             'elapsed_time' => 1_200,
             'max_heartrate' => 170,
+            'splits_metric' => array_map(static fn (int $km): array => [
+                'split' => $km, 'distance' => 1_003.7, 'moving_time' => 345 + $km, 'elapsed_time' => 345 + $km, 'elevation_difference' => 0,
+            ], [1, 2, 3]),
             'stream_summary' => null,
             'trimp_edwards' => null,
         ]);

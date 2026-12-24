@@ -122,7 +122,6 @@ class ActivityPipeline
         }
 
         $detailModel = $this->storeDetail($activity, $detail);
-        RecalibratedSummaries::forget($activity->id);
 
         $streams = $this->fetchStreams($activity, $connection, $source, $priority);
         if ($streams !== null) {
@@ -249,10 +248,15 @@ class ActivityPipeline
      */
     private function storeDetail(Activity $activity, array $detail): ActivityDetail
     {
-        return ActivityDetail::query()->updateOrCreate(
-            ['activity_id' => $activity->id],
-            StravaDetailMapper::detail($detail),
-        );
+        return DB::transaction(function () use ($activity, $detail): ActivityDetail {
+            $stored = ActivityDetail::query()->updateOrCreate(
+                ['activity_id' => $activity->id],
+                StravaDetailMapper::detail($detail),
+            );
+            RecalibratedSummaries::forget($activity->id);
+
+            return $stored;
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
     }
 
     /**

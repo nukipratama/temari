@@ -422,6 +422,26 @@ it('drops a held recalibration result once new detail is stored, even when the s
         ->and(DB::table('recalibrated_summaries')->exists())->toBeFalse();
 });
 
+it('drops a held result in the transaction that stores the new detail', function (): void {
+    $activity = makeActivityWithConnection();
+    Http::fake([
+        'strava.com/api/v3/activities/999/streams*' => Http::response([], 404),
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+    ]);
+    $outside = DB::transactionLevel();
+    $levels = [];
+    DB::listen(static function (QueryExecuted $query) use (&$levels): void {
+        if (str_starts_with($query->sql, 'insert into `activity_details`') || str_starts_with($query->sql, 'delete from `recalibrated_summaries`')) {
+            $levels[] = DB::transactionLevel();
+        }
+    });
+
+    activityPipeline()->ingest($activity);
+
+    expect($levels)->toHaveCount(2)
+        ->and(min($levels ?: [0]))->toBeGreaterThan($outside);
+});
+
 it('drops a result held while the streams were being fetched', function (): void {
     $activity = makeActivityWithConnection();
     Http::fake([

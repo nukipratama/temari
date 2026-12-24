@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\PlannedSession;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Services\Run\Metrics\HeartRateZones;
 use App\Services\Run\Plan\PlanRecalibrationService;
 use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Services\Run\Ingest\StreamAnalysis;
+use App\Services\Run\Ingest\SummaryIngest;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -68,7 +70,7 @@ it('ends with every stored column as recomputing each run on its own leaves it',
     $user = athleteWithStoredRuns(30);
     $expected = recomputedOneByOne($user);
     expect($expected)->not->toBe(storedDetails($user))
-        ->and(array_column($expected, 'record_times'))->each->toBeString()->toContain('"best_5min"');
+        ->and(array_column($expected, 'record_times'))->each->toBeString()->toContain('"best_5min"')->toMatch('/"1km":\d+\.\d{5,}/');
 
     $steps = finishRecalibration($user);
 
@@ -145,6 +147,20 @@ it('keeps a run synced again halfway on its new streams', function (): void {
     finishRecalibration($user);
 
     expect(storedDetails($user))->toBe($expected);
+});
+
+it('works a run out again when a summary sync corrects its distance halfway', function (): void {
+    $user = athleteWithStoredRuns(1);
+    $activity = Activity::query()->where('user_id', $user->id)->firstOrFail();
+    $activity->update(['ingest_state' => IngestState::Summary]);
+    recalibrationStep($user);
+
+    app(SummaryIngest::class)->store($user->id, [['id' => $activity->strava_external_id, 'distance' => 900, 'start_date_local' => '2026-09-21T06:00:00Z']]);
+    $expected = recomputedOneByOne($user);
+    finishRecalibration($user);
+
+    expect(storedDetails($user))->toBe($expected)
+        ->and(json_encode($expected[$activity->id]))->not->toContain('1km');
 });
 
 it('ignores what an abandoned recalibration left behind', function (): void {

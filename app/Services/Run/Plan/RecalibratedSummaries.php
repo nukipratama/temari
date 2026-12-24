@@ -29,7 +29,7 @@ final readonly class RecalibratedSummaries
 
     private const int PART_SIZE = 25;
 
-    private const int DEADLOCK_ATTEMPTS = 3;
+    public const int DEADLOCK_ATTEMPTS = 3;
 
     public function __construct(private ActivityPipeline $pipeline)
     {
@@ -126,10 +126,10 @@ final readonly class RecalibratedSummaries
         DB::table(self::TABLE)->whereIn('activity_id', Activity::query()->withStubs()->where('user_id', $user->id)->select('id'))->delete();
     }
 
-    /** Drops the held summary of a run whose detail or streams were just stored. */
-    public static function forget(int $activityId): void
+    /** Drops the held summaries of runs whose detail or streams were just stored. */
+    public static function forget(int ...$activityIds): void
     {
-        DB::table(self::TABLE)->where('activity_id', $activityId)->delete();
+        DB::table(self::TABLE)->whereIn('activity_id', $activityIds)->delete();
     }
 
     private static function zonesHash(User $user): string
