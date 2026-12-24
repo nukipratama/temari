@@ -1,7 +1,7 @@
+import { usePoll } from '@inertiajs/react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import RunsIndex from './Feed';
@@ -37,27 +37,13 @@ describe('Activities/Feed', () => {
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('draws no effort or mood legend above the weeks, since each row names its own', () => {
-        render(
-            <RunsIndex
-                runs={[run(101, 'Morning', '2026-05-19T06:00:00')]}
-                rangeFilter="8w"
-                weeklySnapshots={[]}
-            />,
-        );
-
-        expect(screen.getByText('Morning')).toBeInTheDocument();
-        expect(screen.queryByText('effort')).not.toBeInTheDocument();
-        expect(screen.queryByText('mood')).not.toBeInTheDocument();
-    });
-
     it('renders the Feed ⇄ Calendar nav with feed active', () => {
         render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
         expect(screen.getByText('feed').closest('a')).toHaveClass('bg-card');
     });
 
     it('paints the header while the run list skeletons', () => {
-        setMockDeferred(['runs', 'notes', 'moods', 'weeklySnapshots']);
+        setMockDeferred(['runs', 'weeklySnapshots']);
 
         const { container } = render(
             <RunsIndex
@@ -70,7 +56,7 @@ describe('Activities/Feed', () => {
         expect(screen.getByText('feed').closest('a')).toHaveClass('bg-card');
         expect(screen.queryByTestId('run-row')).not.toBeInTheDocument();
         expect(
-            screen.queryByText(/Pulling in your runs/i),
+            screen.queryByText(/your runs are on their way/),
         ).not.toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
             0,
@@ -79,42 +65,39 @@ describe('Activities/Feed', () => {
 
     it('renders the empty state when no runs exist', () => {
         render(<RunsIndex runs={[]} rangeFilter="1y" weeklySnapshots={[]} />);
-        expect(screen.getByText(/Pulling in your runs/i)).toBeInTheDocument();
-    });
-
-    it('shows the connection-state empty copy without asking the user to widen', () => {
-        setMockPage({
-            auth: { user: makeUser({ name: 'Ada', first_name: 'Ada' }) },
-            flash: {},
-            demoLoginEnabled: false,
-            stravaSync: { state: 'ready', last_synced_at: '2026-01-01' },
-        });
-        render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
-        // The page auto-widens, so there is no "widen the range yourself" nudge.
-        expect(screen.getByText(/No runs to show yet/i)).toBeInTheDocument();
-    });
-
-    it('shows a retry button and honest copy when the last sync failed', () => {
-        setMockPage({
-            auth: { user: makeUser({ name: 'Ada', first_name: 'Ada' }) },
-            flash: {},
-            demoLoginEnabled: false,
-            stravaSync: { state: 'failed', last_synced_at: null },
-        });
-        render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
-        expect(screen.getByText(/didn't make it through/i)).toBeInTheDocument();
         expect(
-            screen.getByRole('button', { name: /sync now/i }),
+            screen.getByText(/your runs are on their way/),
         ).toBeInTheDocument();
     });
 
     it('hides the sync button while a sync is already running', () => {
         // state defaults to 'syncing' in beforeEach.
         render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
-        expect(screen.getByText(/Pulling in your runs/i)).toBeInTheDocument();
+        expect(
+            screen.getByText(/your runs are on their way/),
+        ).toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: /sync/i }),
         ).not.toBeInTheDocument();
+    });
+
+    it('asks only for what an empty history is waiting on while a sync runs', () => {
+        render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
+
+        expect(usePoll).toHaveBeenCalledWith(
+            7000,
+            {
+                only: [
+                    'runs',
+                    'weeklySnapshots',
+                    'stravaSync',
+                    'hasOlderWeeks',
+                    'rangeFilter',
+                    'rangeAutoWidened',
+                ],
+            },
+            { autoStart: false },
+        );
     });
 
     it('renders runs with no auto-widen banner by default', () => {
@@ -145,21 +128,7 @@ describe('Activities/Feed', () => {
         ).toBeInTheDocument();
     });
 
-    it('counts lifetime activities in the eyebrow, not the paged runs', () => {
-        render(
-            <RunsIndex
-                runs={[run(101, 'Morning', '2026-05-19T06:00:00')]}
-                rangeFilter="8w"
-                lifetime={{ total_runs: 42 }}
-                weeklySnapshots={[]}
-            />,
-        );
-        expect(
-            screen.getByText(labelText('History · 42 activities')),
-        ).toBeInTheDocument();
-    });
-
-    it('groups runs into weekly buckets + renders weekly snapshot stats', () => {
+    it('leads with the newest week, and opens its recap for a visitor from the recap link', () => {
         const runs = [
             run(101, 'Morning negative-split', '2026-05-19T06:00:00'),
             run(102, 'Long easy run', '2026-05-17T06:00:00'),
@@ -194,7 +163,7 @@ describe('Activities/Feed', () => {
                 },
             },
         ];
-        render(
+        const { rerender } = render(
             <RunsIndex
                 runs={runs}
                 rangeFilter="1y"
@@ -202,10 +171,23 @@ describe('Activities/Feed', () => {
             />,
         );
         expect(screen.getAllByTestId('run-row').length).toBe(2);
-        expect(screen.getByText(/A consistent week/)).toBeInTheDocument();
+        expect(screen.getByText('35.5')).toBeInTheDocument();
+        expect(screen.getByText('4 runs')).toBeInTheDocument();
+        expect(screen.getByText('may 11–17')).toBeInTheDocument();
         expect(
-            screen.getByRole('button', { name: 'load balance' }),
-        ).toBeInTheDocument();
+            screen.getByRole('button', { name: /^how the week went/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+
+        rerender(
+            <RunsIndex
+                key="linked"
+                runs={runs}
+                rangeFilter="1y"
+                weekFilter="2026-05-24"
+                weeklySnapshots={snapshots}
+            />,
+        );
+        expect(screen.getByText(/A consistent week/)).toBeVisible();
     });
 
     it('renders an orphans bucket when a run has no start_date_local', () => {

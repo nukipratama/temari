@@ -30,7 +30,7 @@ function cellsFor(
 }
 
 describe('chunkIntoWeeks', () => {
-    it('groups cells into 7-day rows, numbering weeks from 1', () => {
+    it('groups cells into 7-day rows', () => {
         const cells = cellsFor(
             Array.from({ length: 10 }, (_, i) => ({
                 date: `2026-05-${String(i + 1).padStart(2, '0')}`,
@@ -40,12 +40,10 @@ describe('chunkIntoWeeks', () => {
         const weeks = chunkIntoWeeks(cells);
         expect(weeks).toHaveLength(2);
         expect(weeks[0]).toMatchObject({
-            weekNumber: 1,
             weekStart: '2026-05-01',
         });
         expect(defined(weeks[0]).days).toHaveLength(7);
         expect(weeks[1]).toMatchObject({
-            weekNumber: 2,
             weekStart: '2026-05-08',
         });
         expect(defined(weeks[1]).days).toHaveLength(3);

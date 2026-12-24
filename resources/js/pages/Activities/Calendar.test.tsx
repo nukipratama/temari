@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { labelText } from '@/test/labelText';
+import { defined } from '@/test/defined';
 import { preloadIslands } from '@/test/preloadIslands';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
@@ -134,6 +134,9 @@ const BASE_PROPS = {
     todayMonth: '2026-05',
 };
 
+const recapRow = () =>
+    screen.queryByRole('button', { name: 'how the month went' });
+
 describe('calendar', () => {
     it('shows the AI pause banner while paused, before the deferred recap lands', () => {
         setMockPage({ auth: { user: makeUser() }, aiPaused: true });
@@ -179,41 +182,33 @@ describe('calendar', () => {
         );
     });
 
-    it('counts lifetime activities in the shared eyebrow', () => {
-        render(
-            <Calendar
-                {...BASE_PROPS}
-                cells={TWO_WEEK_CELLS}
-                lifetime={{ total_runs: 63 }}
-            />,
+    it('leads with the month: its km, runs, days run and best streak', () => {
+        render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
+
+        expect(screen.getByText('16')).toHaveTextContent('16 km');
+        const facts = defined(
+            screen.getByText('3 runs').closest<HTMLElement>('ul'),
         );
         expect(
-            screen.getByText(labelText('History · 63 activities')),
+            within(facts)
+                .getAllByRole('listitem')
+                .map((li) => li.textContent),
+        ).toEqual(['3 runs', '3 of 10 days', 'best streak 1']);
+    });
+
+    it('holds the figure back until the days arrive', () => {
+        render(<Calendar {...BASE_PROPS} />);
+
+        expect(screen.queryByText('0 runs')).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: 'previous month' }),
         ).toBeInTheDocument();
     });
 
-    it('renders the consistency line derived from the cells', () => {
-        const { container } = render(
-            <Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />,
-        );
-        // 3 current-month runs: 5 + 7.2 + 3.5 = 15.7 -> rounds to 16 km, ran 3/10 days.
-        const line = Array.from(container.querySelectorAll('p')).find((p) =>
-            p.textContent?.includes('runs ·'),
-        );
-        expect(line?.textContent).toBe(
-            '3 runs · 16 km · ran 3/10 days · longest streak 1',
-        );
-    });
-
-    it('renders no TRIMP in the header, which left with the old design', () => {
+    it('renders per-week km totals above each week', () => {
         render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
-        expect(screen.queryByText(/TRIMP/)).not.toBeInTheDocument();
-    });
-
-    it('renders per-week km totals in the week column', () => {
-        render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
-        expect(screen.getByText('week 1')).toBeInTheDocument();
-        expect(screen.getByText('week 2')).toBeInTheDocument();
+        expect(screen.getByText('5.0 km · 1 run')).toBeInTheDocument();
+        expect(screen.getByText('10.7 km · 2 runs')).toBeInTheDocument();
     });
 
     it('links the day cell with a single activity to its detail page', () => {
@@ -277,10 +272,12 @@ describe('calendar', () => {
         });
 
         expect(screen.getAllByRole('status')).toHaveLength(1);
+        expect(recapRow()).toBeNull();
+        expect(screen.queryByText('3 runs')).not.toBeInTheDocument();
+        expect(screen.queryByText('mon')).not.toBeInTheDocument();
         expect(
-            screen.queryByText(/May was full and the rhythm held steady\./),
-        ).not.toBeInTheDocument();
-        expect(screen.queryByText('mo')).not.toBeInTheDocument();
+            screen.getByRole('link', { name: 'next month' }),
+        ).toBeInTheDocument();
 
         act(() => {
             (finishCall[1] as (event: GlobalEvent<'finish'>) => void)({
@@ -289,9 +286,8 @@ describe('calendar', () => {
         });
 
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
-        expect(
-            screen.getByText(/May was full and the rhythm held steady\./),
-        ).toBeInTheDocument();
+        expect(recapRow()).not.toBeNull();
+        expect(screen.getByText('3 runs')).toBeInTheDocument();
     });
 
     it('does not change month on a horizontal swipe', () => {
@@ -329,16 +325,6 @@ describe('calendar', () => {
             expect(within(dialog).getByText(word)).toBeInTheDocument();
         }
         expect(screen.queryByText('blazing')).not.toBeInTheDocument();
-    });
-
-    it('puts the effort key button in the weekday header, not the month nav', () => {
-        render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
-
-        const key = screen.getByRole('button', { name: 'effort key' });
-        expect(key.parentElement).toContainElement(screen.getByText('mon'));
-        expect(key.parentElement).not.toContainElement(
-            screen.getByRole('heading', { name: 'May 2026' }),
-        );
     });
 
     it('draws a run-less day as a plain numbered box', () => {
@@ -392,7 +378,7 @@ describe('calendar', () => {
         render(<Calendar {...BASE_PROPS} cells={cells} />);
 
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: /may 1/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^may 1,/ }));
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
         expect(screen.getByText('am')).toBeInTheDocument();
         expect(screen.getByText('pm')).toBeInTheDocument();
@@ -408,9 +394,9 @@ describe('calendar', () => {
         ).toBeInTheDocument();
     });
 
-    describe('monthly recap card', () => {
-        it('places stats before the recap and the recap before the grid', () => {
-            const { rerender } = render(
+    describe('monthly recap', () => {
+        it('opens to the story of a closed month, above the grid', () => {
+            render(
                 <Calendar
                     {...BASE_PROPS}
                     todayMonth="2026-06"
@@ -418,51 +404,45 @@ describe('calendar', () => {
                     monthlyRecap={makeRecap()}
                 />,
             );
-            const pastRecap = screen.getByText(
-                /May was full and the rhythm held steady\./,
-            );
-            const pastMonthArea = screen.getByTestId('calendar-month-area');
-            const consistency = screen.getByText(/3 runs · 16 km/);
-            const grid = screen.getByText('week 1');
-            expect(consistency.compareDocumentPosition(pastRecap)).toBe(
-                Node.DOCUMENT_POSITION_FOLLOWING,
-            );
-            expect(pastRecap.compareDocumentPosition(grid)).toBe(
+            const row = defined(recapRow());
+            expect(screen.queryByText(/May was full/)).not.toBeInTheDocument();
+            expect(row.compareDocumentPosition(screen.getByText('mon'))).toBe(
                 Node.DOCUMENT_POSITION_FOLLOWING,
             );
 
-            rerender(
-                <Calendar
-                    {...BASE_PROPS}
-                    month="2026-06"
-                    monthLabel="June 2026"
-                    todayMonth="2026-06"
-                    cells={TWO_WEEK_CELLS}
-                    monthlyRecap={makeRecap({
-                        status: 'pending',
-                        content: null,
-                        discriminator: '2026-06',
-                    })}
-                />,
-            );
-            expect(screen.queryByText(/May was full/)).not.toBeInTheDocument();
-            expect(screen.getByTestId('calendar-month-area')).not.toBe(
-                pastMonthArea,
-            );
-            const awaitingRecap = screen.getByText(
-                "this month's recap isn't ready yet.",
-            );
+            fireEvent.click(row);
+
             expect(
-                screen
-                    .getByText(/3 runs · 16 km/)
-                    .compareDocumentPosition(awaitingRecap),
-            ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-            expect(
-                awaitingRecap.compareDocumentPosition(
-                    screen.getByText('week 1'),
-                ),
-            ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+                screen.getByText(/May was full and the rhythm held steady\./),
+            ).toBeVisible();
         });
+
+        it.each([
+            ['the running month', '2026-05', 'pending', false],
+            [
+                'the running month, even while queued',
+                '2026-05',
+                'queued',
+                false,
+            ],
+            ['a closed month with no story yet', '2026-06', 'pending', false],
+            ['a closed month being written', '2026-06', 'processing', true],
+            ['a closed month that failed', '2026-06', 'failed', true],
+        ] as const)(
+            'offers %s a row only when there is something behind it',
+            (_, todayMonth, status, shown) => {
+                render(
+                    <Calendar
+                        {...BASE_PROPS}
+                        todayMonth={todayMonth}
+                        cells={TWO_WEEK_CELLS}
+                        monthlyRecap={makeRecap({ status, content: null })}
+                    />,
+                );
+
+                expect(recapRow() !== null).toBe(shown);
+            },
+        );
 
         it('shows the deferred recap skeleton above the loaded grid', () => {
             setMockDeferred(['monthlyRecap']);
@@ -473,31 +453,27 @@ describe('calendar', () => {
                     monthlyRecap={makeRecap()}
                 />,
             );
-            const recapSkeleton = container.querySelector('.skeleton');
-            expect(recapSkeleton).not.toBeNull();
+            const skeleton = defined(container.querySelector('.skeleton'));
             expect(
-                recapSkeleton?.compareDocumentPosition(
-                    screen.getByText('week 1'),
-                ),
+                skeleton.compareDocumentPosition(screen.getByText('mon')),
             ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         });
 
-        it("renders Temari's narrative when the recap is done", () => {
-            render(
-                <Calendar
-                    {...BASE_PROPS}
-                    cells={TWO_WEEK_CELLS}
-                    monthlyRecap={makeRecap()}
-                />,
-            );
-            expect(
-                screen.getByText(/May was full and the rhythm held steady\./),
-            ).toBeInTheDocument();
-        });
+        it('closes an opened recap when the month changes', () => {
+            const closed = {
+                ...BASE_PROPS,
+                todayMonth: '2026-08',
+                cells: TWO_WEEK_CELLS,
+                monthlyRecap: makeRecap(),
+            };
+            const { rerender } = render(<Calendar {...closed} />);
+            fireEvent.click(defined(recapRow()));
 
-        it('is omitted entirely when no recap prop is passed', () => {
-            render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
-            expect(screen.queryByText(/May was full/)).not.toBeInTheDocument();
+            rerender(
+                <Calendar {...closed} month="2026-06" monthLabel="June 2026" />,
+            );
+
+            expect(recapRow()).toHaveAttribute('aria-expanded', 'false');
         });
     });
 });

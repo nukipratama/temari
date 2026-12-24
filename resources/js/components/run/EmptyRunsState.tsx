@@ -17,8 +17,15 @@ const VOICE: Record<StravaSyncState, string> = {
     ready: 'no runs yet. the first one gives me something to compare.',
 };
 
-/** Home before the first run: the hero alone, with the one step that brings a run in. */
-export default function EmptyRunsState() {
+const HOME_PROPS = ['hasRuns', 'stravaSync'];
+
+/** A page before the first run: the hero alone, with the one step that brings a run in. */
+export default function EmptyRunsState({
+    reloadProps = HOME_PROPS,
+}: Readonly<{
+    /** What to ask the server for while a sync runs, `stravaSync` included. */
+    reloadProps?: string[];
+}>) {
     const { stravaSync } = useSharedProps();
     const state: StravaSyncState = stravaSync?.state ?? 'disconnected';
     const isSyncing = state === 'syncing';
@@ -28,7 +35,7 @@ export default function EmptyRunsState() {
     // reload. Stops the moment `stravaSync.state` flips off `syncing`.
     const { start, stop } = usePoll(
         7000,
-        { only: ['hasRuns', 'stravaSync'] },
+        { only: reloadProps },
         { autoStart: false },
     );
 

@@ -36,7 +36,7 @@ leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../
 | CTA | `bg-horizon` + `text-sky` | Never white or `text-foreground` on lime |
 | Page | `bg-background` | |
 | Stat tile | `bg-secondary` | A filled block inside a section |
-| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest, empty days and Trends, lime on race day |
+| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest, empty days, History and Trends, lime on race day |
 | Card | `bg-card` | Soft: no border, no shadow |
 | Divider | `border-border`, dashed | The lane line on pages not yet rebuilt |
 | Focus | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` | |
@@ -81,7 +81,7 @@ Three faces, one job each. No fourth face.
 - A number never wraps. If a hero number and its target do not fit one line at 375px, drop the
   target to its own label line rather than shrinking the number.
 - **One title per page.** No eyebrow repeats the page's name above its headline; an eyebrow there
-  carries a fact ("History · 81 activities") or is left out.
+  carries a fact or is left out.
 
 ### Spacing
 
@@ -126,6 +126,8 @@ component instead of hand-rolling a near copy.
 | Missed session | today's own color, the missed one as a row inside with "move it" | today's |
 | No plan | dark, neutral face | this week's km, with a "set up a plan" button |
 | No runs | dark, sleepy face | none, with a "sync now" button |
+| History | dark | the newest week's km, or the viewed month's under its month arrows |
+| Trends | dark, the long-term load line as its gauge | today's long-term load |
 | One run | its effort color, the run's name on top (`heading`) | distance in km, then time, pace, heart rate |
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
@@ -164,7 +166,12 @@ component instead of hand-rolling a near copy.
 
 ### Run rows
 
-- A 3px effort stripe on the leading edge, square corners, colored per the effort table.
+- History's row (`run/RunListRow`) is two lines and never more. A tile in the run's effort color holds
+  the weekday and the date; beside it the name and the km, then the place and the effort with the pace.
+- **Where a run happened is a highlight of its row**: a pin and the most local part of the place in a
+  `bg-secondary` pill. A long one is cut short; a run without one says "no place".
+- A row on another page keeps a 3px effort stripe on the leading edge, square corners, colored per the
+  effort table.
 - The comparison **verdict stays a chip** (`holding`, `more work`, …). The stripe never encodes the
   verdict.
 
@@ -182,16 +189,17 @@ component instead of hand-rolling a near copy.
 
 ### Calendar cells
 
-- Each day is a small bar on a baseline, not a bordered box: bar height is the day's distance
-  relative to the month's longest day (a minimum visible height keeps a short run legible), bar
-  colour is effort per the effort table. The distance prints above the bar, the date below it.
+- Seven full-width bars per week, under a row with the week's dates, km and runs that opens its recap.
+- Each day is a bar, not a bordered box: bar height is the day's distance relative to the month's
+  longest day (a minimum visible height keeps a short run legible), bar colour is effort per the
+  effort table. The distance prints above the bar, the date below it.
   Mood does not appear on the grid — only as a word, in the multi-run sheet and the run detail.
 - Several runs in one day stack the bar into one segment per run, bottom-up in the order they were
   run (earliest at the bottom), each segment sized to that run's own distance and coloured by that
   run's own effort, with a small gap between segments — never collapsed to one summed bar or the
   hardest effort's colour. The distance printed above the bar is still the day's total.
-- A planned rest day with no run gets the dashed rest marker; a day with no run and no plan gets
-  only the baseline and a muted date.
+- A planned rest day with no run gets a dashed line; a day with no run and no plan gets a flat one,
+  both over a muted date.
 - Today's date carries a lime ring, never a fill.
 
 ### Buttons

@@ -49,9 +49,25 @@ function buildMetrics(snapshot: WeeklySnapshotWithRecap): StatMetric[] {
     return metrics;
 }
 
+/** Whether one of the week's numbers is past its alarm. */
+export function hasFlaggedMetric(snapshot: WeeklySnapshotWithRecap): boolean {
+    return buildMetrics(snapshot).some((metric) => metric.flagged);
+}
+
+/** The one line a closed recap shows: the week's load, and any number past its alarm. */
+export function weekHeadline(
+    snapshot: WeeklySnapshotWithRecap,
+): string | undefined {
+    const parts = buildMetrics(snapshot)
+        .filter((metric) => metric.flagged || metric.key === 'form')
+        .map((metric) => `${metric.word} ${metric.value}`);
+
+    return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
 /**
- * The week's numbers as one tappable line, shown under a week's narration
- * and shared by the feed's week section and the calendar's week-row disclosure.
+ * The week's numbers as one tappable line, shown above a week's narration
+ * and shared by the feed's recap card and the calendar's week row.
  * Tapping a metric word reveals a plain explanation inline; a metric past its
  * alarm threshold opens by default with a deterministic, rule-based read.
  */
@@ -77,7 +93,7 @@ export default function WeeklyStatLine({
 
     return (
         <div>
-            <p className="text-meta">
+            <p className="type-label text-text-2">
                 {metrics.map((metric, index) => {
                     const open = isOpen(metric);
                     const explainerId = `${baseId}-${metric.key}`;
@@ -117,7 +133,7 @@ export default function WeeklyStatLine({
                     <p
                         key={metric.key}
                         id={`${baseId}-${metric.key}`}
-                        className="narration-dense mt-1 text-text-2"
+                        className="type-label mt-1 text-text-2"
                     >
                         {metric.explanation}
                     </p>

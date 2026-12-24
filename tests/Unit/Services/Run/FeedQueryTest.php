@@ -113,6 +113,14 @@ it('orders newest first', function (): void {
     expect(feedRunNames($user))->toBe(['Second', 'First']);
 });
 
+it('orders by when a run happened, not by when it was imported', function (): void {
+    $user = User::factory()->create();
+    feedRun($user, 'Newest', Carbon::now()->subDays(1));
+    feedRun($user, 'Imported later', Carbon::now()->subDays(10));
+
+    expect(feedRunNames($user))->toBe(['Newest', 'Imported later']);
+});
+
 it('never leaks another user\'s runs', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();

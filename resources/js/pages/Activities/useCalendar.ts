@@ -37,7 +37,6 @@ export interface WeekRow {
     weekStart: string;
     /** ISO date of the week's Sunday — matches WeeklySnapshot.week_ending. */
     weekEnding: string;
-    weekNumber: number;
     days: CalendarCell[];
     totalKm: number;
     /** Null when the week ran but nothing scored (unknown, not zero). */
@@ -92,7 +91,6 @@ export function chunkIntoWeeks(cells: ReadonlyArray<CalendarCell>): WeekRow[] {
         weeks.push({
             weekStart: firstDay.date,
             weekEnding: lastDay.date,
-            weekNumber: weeks.length + 1,
             days,
             totalKm,
             totalTrimp,

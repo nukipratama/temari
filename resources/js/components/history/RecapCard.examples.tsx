@@ -1,6 +1,6 @@
-import { analysis } from '@/components/catalogue/fixtures';
+import { analysis, weeklySnapshot } from '@/components/catalogue/fixtures';
 import RecapCard from '@/components/history/RecapCard';
-import Chip from '@/components/ui/Chip';
+import WeeklyStatLine from '@/components/history/WeeklyStatLine';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
 const NO_POLLING: string[] = [];
@@ -8,32 +8,36 @@ const NO_POLLING: string[] = [];
 export default {
     name: 'RecapCard',
     description:
-        "Temari's recap of a week or a month: the period's chips, then the narration.",
-    usage: `<RecapCard analysis={week.recap_analysis} fallback={week.fallback} chips={chips} />`,
+        "Temari's recap of a week or a month as one row: a title and the week's load, with the numbers and the story behind a tap.",
+    usage: `<RecapCard
+    title="how the week went"
+    detail={weekHeadline(week)}
+    analysis={week.recap_analysis}
+    inertiaReloadProps={['weeklySnapshots']}
+    stats={<WeeklyStatLine snapshot={week} />}
+/>`,
     states: [
         {
-            name: 'week, narrated',
+            name: 'week, closed',
             render: () => (
                 <RecapCard
+                    title="how the week went"
+                    detail="load balance steady"
                     analysis={analysis()}
                     inertiaReloadProps={NO_POLLING}
-                    chips={
-                        <>
-                            <Chip>4 runs</Chip>
-                            <Chip tone="positive">holding</Chip>
-                        </>
-                    }
                 />
             ),
         },
         {
-            name: 'in-progress week, rule-based fallback',
+            name: 'week, open from a recap link',
             render: () => (
                 <RecapCard
-                    analysis={analysis({ status: 'pending', content: null })}
+                    title="how the week went"
+                    detail="load balance steady"
+                    defaultOpen
+                    analysis={analysis()}
                     inertiaReloadProps={NO_POLLING}
-                    awaitingSchedule
-                    fallback="two runs in, both on the heavy side."
+                    stats={<WeeklyStatLine snapshot={weeklySnapshot()} />}
                 />
             ),
         },
@@ -41,7 +45,8 @@ export default {
             name: 'month, writing',
             render: () => (
                 <RecapCard
-                    size="month"
+                    title="how the month went"
+                    defaultOpen
                     analysis={analysis({
                         type: 'monthly_recap',
                         status: 'processing',

@@ -9,7 +9,7 @@ import {
     type WeekRow,
 } from '@/pages/Activities/useCalendar';
 import { defined } from '@/test/defined';
-import { makeUser, setMockPage, stubNarrationLayout } from '@/test/setup';
+import { makeUser, setMockPage } from '@/test/setup';
 
 import CalendarGrid from './CalendarGrid';
 
@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 describe('CalendarGrid', () => {
-    it('draws the week column and seven day bars', () => {
+    it('draws a row naming the week and seven day bars', () => {
         render(
             <CalendarGrid
                 weeks={[PLAIN_WEEK]}
@@ -117,25 +117,12 @@ describe('CalendarGrid', () => {
             />,
         );
 
-        expect(screen.getByText('week 1')).toBeInTheDocument();
-        expect(screen.getAllByText('8.0').length).toBeGreaterThan(0);
+        expect(screen.getByText('may 4–10')).toBeInTheDocument();
+        expect(screen.getByText('8.0 km · 1 run')).toBeInTheDocument();
+        expect(screen.getByText('8.0')).toBeInTheDocument();
         for (const day of ['4', '5', '6', '7', '8', '9', '10']) {
             expect(screen.getByText(day)).toBeInTheDocument();
         }
-    });
-
-    it('separates weeks with a dashed lane line', () => {
-        const { container } = render(
-            <CalendarGrid
-                weeks={[PLAIN_WEEK]}
-                snapshotsByWeek={new Map()}
-                onOpenKey={vi.fn()}
-                onOpenDay={vi.fn()}
-            />,
-        );
-        expect(
-            container.querySelector('.border-dashed.border-border'),
-        ).toBeInTheDocument();
     });
 
     it("colors the day's bar with its hardest effort", () => {
@@ -149,7 +136,7 @@ describe('CalendarGrid', () => {
         );
         expect(
             screen
-                .getByRole('link', { name: /may 4/ })
+                .getByRole('link', { name: /^may 4[,:]/ })
                 .querySelector('.bg-ember'),
         ).toBeInTheDocument();
     });
@@ -220,10 +207,9 @@ describe('CalendarGrid', () => {
                     onOpenDay={vi.fn()}
                 />,
             );
-            expect(screen.getByRole('link', { name: /may 4/ })).toHaveAttribute(
-                'href',
-                '/activities/55',
-            );
+            expect(
+                screen.getByRole('link', { name: /^may 4[,:]/ }),
+            ).toHaveAttribute('href', '/activities/55');
         });
 
         it('opens the multi-run sheet callback for a 2+ run day', () => {
@@ -270,7 +256,7 @@ describe('CalendarGrid', () => {
                 />,
             );
 
-            fireEvent.click(screen.getByRole('button', { name: /may 4/ }));
+            fireEvent.click(screen.getByRole('button', { name: /^may 4[,:]/ }));
             expect(onOpenDay).toHaveBeenCalledWith(week.days[0]);
         });
 
@@ -288,7 +274,7 @@ describe('CalendarGrid', () => {
         });
     });
 
-    it('opens the effort key from the button in the weekday row', () => {
+    it('opens the effort key from the button under the grid', () => {
         const onOpenKey = vi.fn();
         render(
             <CalendarGrid
@@ -304,7 +290,7 @@ describe('CalendarGrid', () => {
         expect(onOpenKey).toHaveBeenCalledOnce();
     });
 
-    it('disables the week button when the week has no recap', () => {
+    it('draws the week row as plain text when the week has no recap', () => {
         render(
             <CalendarGrid
                 weeks={[PLAIN_WEEK]}
@@ -313,10 +299,12 @@ describe('CalendarGrid', () => {
                 onOpenDay={vi.fn()}
             />,
         );
-        expect(screen.getByRole('button', { name: /week 1/ })).toBeDisabled();
+        expect(
+            screen.queryByRole('button', { name: /may 4–10/ }),
+        ).not.toBeInTheDocument();
     });
 
-    it("reveals Temari's weekly narration when the week column is opened", () => {
+    it("reveals Temari's weekly narration when the week row is opened", () => {
         render(
             <CalendarGrid
                 weeks={[PLAIN_WEEK]}
@@ -330,92 +318,60 @@ describe('CalendarGrid', () => {
             screen.queryByText(/Steady week, one strong effort/),
         ).not.toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: /week 1/ }));
+        fireEvent.click(screen.getByRole('button', { name: /may 4–10/ }));
 
         expect(
             screen.getByText(/Steady week, one strong effort/),
         ).toBeInTheDocument();
     });
 
-    it('keeps an untitled legacy recap in its decorative quotes at the dense size', () => {
-        render(
-            <CalendarGrid
-                weeks={[PLAIN_WEEK]}
-                snapshotsByWeek={new Map([[PLAIN_WEEK.weekEnding, snapshot()]])}
-                onOpenKey={vi.fn()}
-                onOpenDay={vi.fn()}
-            />,
-        );
-        fireEvent.click(screen.getByRole('button', { name: /week 1/ }));
-
-        const story = screen.getByText(/Steady week, one strong effort/);
-        expect(story).toHaveClass('narration-dense');
-        expect(story.textContent).toBe('"Steady week, one strong effort."');
-    });
-
-    it('draws a titled recap as a headline over the story, with no quote marks, paragraphs kept, at prose width', () => {
-        const body = 'The long run held.\n\nThe **tempo** got away.';
-        const titled = snapshot();
-        titled.recap_analysis = {
-            ...titled.recap_analysis,
-            title: 'the long run carried a short week.',
-            content: body,
-        };
-        render(
-            <CalendarGrid
-                weeks={[PLAIN_WEEK]}
-                snapshotsByWeek={new Map([[PLAIN_WEEK.weekEnding, titled]])}
-                onOpenKey={vi.fn()}
-                onOpenDay={vi.fn()}
-            />,
-        );
-        fireEvent.click(screen.getByRole('button', { name: /week 1/ }));
-
-        const headline = screen.getByRole('heading', {
-            level: 3,
-            name: 'the long run carried a short week.',
+    it('stacks a segment per run in proportion to its distance, up to the grid height', () => {
+        const breakdown = (activity_id: number, distance_km: number) => ({
+            activity_id,
+            name: 'run',
+            distance_km,
+            pace_sec_per_km: 300,
+            effort: 'easy' as const,
+            mood: null,
         });
-        const story = screen.getByText(/The long run held\./);
-        expect(story).toHaveClass('narration');
-        expect(story).not.toHaveClass('narration-dense');
-        expect(story.textContent).toBe('The long run held.The tempo got away.');
-        expect(story.querySelectorAll('[data-paragraph-gap]')).toHaveLength(1);
-        expect(story.closest('.whitespace-pre-line')).not.toBeNull();
-        expect(story.closest('[class*="[&_p]:max-w-prose"]')).toContainElement(
-            headline,
-        );
-        expect(screen.getByText('tempo').tagName).toBe('STRONG');
-    });
-
-    it('clamps a long week recap behind a read more toggle that starts closed on every open', () => {
-        stubNarrationLayout(200);
-        const titled = snapshot();
-        titled.recap_analysis = {
-            ...titled.recap_analysis,
-            title: 'the long run carried a short week.',
-            content: 'The long run held.\n\nThe tempo got away.',
-        };
+        const week = weekFor([
+            {
+                date: '2026-05-04',
+                day: 4,
+                distance_km: 12,
+                effort: 'easy',
+                runs: [breakdown(1, 9), breakdown(2, 3)],
+            },
+            {
+                date: '2026-05-05',
+                day: 5,
+                distance_km: 6,
+                effort: 'easy',
+                runs: [breakdown(3, 6)],
+            },
+        ]);
         render(
             <CalendarGrid
-                weeks={[PLAIN_WEEK]}
-                snapshotsByWeek={new Map([[PLAIN_WEEK.weekEnding, titled]])}
+                weeks={[week]}
+                snapshotsByWeek={new Map()}
                 onOpenKey={vi.fn()}
                 onOpenDay={vi.fn()}
             />,
         );
-        const weekButton = screen.getByRole('button', { name: /week 1/ });
-        fireEvent.click(weekButton);
 
-        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
-        expect(
-            screen.getByRole('button', { name: 'show less' }),
-        ).toHaveAttribute('aria-expanded', 'true');
-
-        fireEvent.click(weekButton);
-        fireEvent.click(weekButton);
-
-        expect(
-            screen.getByRole('button', { name: 'read more' }),
-        ).toHaveAttribute('aria-expanded', 'false');
+        const bars = (label: RegExp) =>
+            Array.from(
+                screen
+                    .getByLabelText(label)
+                    .querySelectorAll<HTMLElement>('.bg-leaf'),
+            );
+        const stack = bars(/^may 4,/);
+        expect(stack.map((bar) => bar.style.flexGrow)).toEqual(['75', '25']);
+        expect(defined(stack[0]).parentElement?.style.height).toBe(
+            'calc(100% - 1.25rem)',
+        );
+        expect(defined(bars(/^may 5:/)[0]).parentElement?.style.height).toBe(
+            'calc(50% - 0.625rem)',
+        );
     });
 });

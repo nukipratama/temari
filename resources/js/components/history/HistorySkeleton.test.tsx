@@ -1,34 +1,28 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import Calendar from '@/pages/Activities/Calendar';
 import Feed from '@/pages/Activities/Feed';
 import { setMockDeferred, setMockPage } from '@/test/setup';
 
 import HistorySkeleton, {
     CalendarGridSkeleton,
-    ConsistencyLineSkeleton,
+    FeedRunsSkeleton,
     MonthRecapSkeleton,
 } from './HistorySkeleton';
 
+const reveal = (html: string) => html.replaceAll('reveal ', '');
+
 describe('HistorySkeleton', () => {
-    it('keeps the real header with the feed half selected', () => {
-        render(<HistorySkeleton href="/history" />);
-
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'every runhas a story.',
-        );
-        expect(screen.getByText('feed').closest('a')).toHaveClass('bg-card');
-    });
-
     it('lays out exactly what the feed shows while its runs are deferred', () => {
-        setMockDeferred(['runs', 'notes', 'moods', 'weeklySnapshots']);
-        const page = render(<Feed rangeFilter="8w" />).container.querySelector(
-            '.reveal',
-        )!;
-        const skeleton = render(<HistorySkeleton href="/history" />).container
-            .firstElementChild!;
+        setMockDeferred(['runs', 'weeklySnapshots']);
+        const page = render(<Feed rangeFilter="8w" />).container;
+        const skeleton = render(<HistorySkeleton href="/history" />).container;
 
-        expect(skeleton.innerHTML).toBe(page.innerHTML);
+        expect(skeleton.innerHTML).toBe(reveal(page.innerHTML));
+        expect(skeleton.innerHTML).toContain(
+            render(<FeedRunsSkeleton />).container.innerHTML,
+        );
     });
 
     it('draws the calendar half when the tab remembers the calendar', () => {
@@ -39,31 +33,44 @@ describe('HistorySkeleton', () => {
         expect(screen.getByText('calendar').closest('a')).toHaveClass(
             'bg-card',
         );
-        expect(container.innerHTML).toContain(
-            render(<ConsistencyLineSkeleton />).container.innerHTML,
-        );
-        expect(container.innerHTML).toContain(
-            render(<MonthRecapSkeleton />).container.innerHTML,
-        );
-        expect(container.innerHTML).toContain(
-            render(<CalendarGridSkeleton />).container.innerHTML,
-        );
-        expect(
-            container.querySelector(
-                '.mt-3.mb-3.h-17.min-\\[900px\\]\\:h-11\\.5',
-            ),
-        ).not.toBeNull();
+        for (const part of [
+            <MonthRecapSkeleton key="recap" />,
+            <CalendarGridSkeleton key="grid" />,
+        ]) {
+            expect(container.innerHTML).toContain(
+                render(part).container.innerHTML,
+            );
+        }
+    });
+
+    it('waits in the same dark block as both halves, with one h1', () => {
+        setMockDeferred(['cells', 'weeklySnapshots', 'monthlyRecap']);
+        const calendar = render(
+            <Calendar
+                month="2026-05"
+                monthLabel="May 2026"
+                prevMonth="2026-04"
+                nextMonth="2026-06"
+                todayMonth="2026-05"
+            />,
+        ).container;
+        const skeleton = render(<HistorySkeleton href="/history" />).container;
+
+        for (const page of [calendar, skeleton]) {
+            expect(
+                page.querySelector('.page-hero > [data-tone="unknown"]'),
+            ).not.toBeNull();
+            expect(page.querySelectorAll('h1')).toHaveLength(1);
+        }
     });
 
     it('appears at once rather than through the page entrance', () => {
         const { container } = render(<HistorySkeleton href="/history" />);
 
-        expect(container.firstElementChild).not.toHaveClass('reveal');
+        expect(container.querySelector('.reveal')).toBeNull();
     });
-});
 
-describe('HistorySkeleton outage banner', () => {
-    it('shows the AI outage banner above the page while AI is paused', () => {
+    it('shows the AI outage banner while AI is paused', () => {
         setMockPage({
             auth: { user: null },
             flash: {},
