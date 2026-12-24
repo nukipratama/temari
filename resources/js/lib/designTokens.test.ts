@@ -417,24 +417,17 @@ describe('auditSurface', () => {
 });
 
 describe('auditPanels', () => {
-    const VALUES: Record<string, string> = {
-        '--color-sky': '#241c54',
-        '--color-cream': '#f5f0e4',
-        '--color-ink': '#1a1812',
-        '--color-foreground': '#1a1812',
-        '--color-ink-on-sky': '#b0a3c9',
-        '--color-text-2': '#34373c',
-    };
     const PAPER = [{ name: 'muted', value: '#ece2ce' }];
 
     it('scores a panel on what it composites to, not on the fill it tints', () => {
-        // muted at 70% over muted (registered as "paper" here) is still muted,
-        // so the panel keeps the contrast its own family was designed for —
-        // the fill tint alone wouldn't tell you that.
+        // Ember ink fails on solid ember; at 8% over the paper it passes.
         const overPaper = auditPanels(
-            { ...VALUES, '--color-muted': '#ece2ce' },
+            {
+                '--color-ember': '#b23a4f',
+                '--color-ember-ink': '#9b3245',
+            },
             PAPER,
-        ).find((row) => row.bg.startsWith('muted/0.7'));
+        ).find((row) => row.bg.startsWith('ember/0.08'));
         expect(overPaper?.bg).toContain('on muted');
         expect(overPaper?.pass).toBe(true);
     });
