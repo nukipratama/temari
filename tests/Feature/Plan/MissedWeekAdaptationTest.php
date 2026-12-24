@@ -138,8 +138,6 @@ it('explains the deload on the Plan tab, alongside the standing disclaimer', fun
 
     $this->actingAs($user)->get('/plan', inertiaPartialHeaders($this->actingAs($user), '/plan', 'Plan', 'adaptation'))
         ->assertSuccessful()
-        ->assertJsonPath('props.adaptation.reason', AdaptationReason::MissedWeek->value)
-        ->assertJsonPath('props.adaptation.deload', true)
         ->assertJsonPath('props.adaptation.headline', 'deload week')
         ->assertJsonPath('props.adaptation.detail', "you finished 0% of last week's sessions. this week comes back smaller, not doubled.");
 });

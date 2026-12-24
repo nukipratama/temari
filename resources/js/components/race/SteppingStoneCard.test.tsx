@@ -12,7 +12,6 @@ const UNSUPPORTED: RaceAmbition = {
     target_time_sec: 3_000,
     target_pace_sec_per_km: 300,
     supported_time_sec: 3_300,
-    supported_pace_sec_per_km: 330,
     prescribed_time_sec: 3_300,
     gap_pct: 9.1,
     evidence_confidence: 'confirmed',

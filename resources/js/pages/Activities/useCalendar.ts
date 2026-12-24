@@ -39,8 +39,6 @@ export interface WeekRow {
     weekEnding: string;
     days: CalendarCell[];
     totalKm: number;
-    /** Null when the week ran but nothing scored (unknown, not zero). */
-    totalTrimp: number | null;
     /** The week's rarest earned card, across all seven days. */
     rarity: Rarity | null;
 }
@@ -79,13 +77,9 @@ export function chunkIntoWeeks(cells: ReadonlyArray<CalendarCell>): WeekRow[] {
         const lastDay = days.at(-1);
         if (firstDay === undefined || lastDay === undefined) continue;
         let totalKm = 0;
-        let totalTrimp: number | null = null;
         for (const day of days) {
             if (day.distance_km !== null && day.distance_km > 0) {
                 totalKm += day.distance_km;
-            }
-            if (day.trimp !== null) {
-                totalTrimp = (totalTrimp ?? 0) + day.trimp;
             }
         }
         weeks.push({
@@ -93,7 +87,6 @@ export function chunkIntoWeeks(cells: ReadonlyArray<CalendarCell>): WeekRow[] {
             weekEnding: lastDay.date,
             days,
             totalKm,
-            totalTrimp,
             rarity: rarestRarityOf(days),
         });
     }

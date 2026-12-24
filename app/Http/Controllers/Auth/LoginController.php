@@ -23,7 +23,6 @@ class LoginController extends Controller
             'authStravaUrl' => route('auth.strava.redirect'),
             'from' => LocalRedirectPath::fromIntended($intended),
             'dataUse' => [
-                'headline' => DataUseStatement::HEADLINE,
                 'points' => DataUseStatement::points(),
             ],
             'trainingDisclaimer' => [

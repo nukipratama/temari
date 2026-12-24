@@ -152,9 +152,7 @@ describe('Settings', () => {
     });
 
     it('reaches each control by opening its row', () => {
-        render(
-            <Settings dataUse={{ headline: 'x', points: ['One point.'] }} />,
-        );
+        render(<Settings dataUse={{ points: ['One point.'] }} />);
 
         open(/training days/);
         open(/heart-rate zones/);

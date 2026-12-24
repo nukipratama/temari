@@ -1,10 +1,8 @@
 [
     "adaptation",
     "adaptation.changed",
-    "adaptation.deload",
     "adaptation.detail",
     "adaptation.headline",
-    "adaptation.reason",
     "disclaimerLine",
     "forecast",
     "forecast[].km",

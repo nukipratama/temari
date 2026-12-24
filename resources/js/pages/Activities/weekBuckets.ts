@@ -6,7 +6,7 @@ import type {
 
 import { isoDateLocal, mondayOf, sundayOf, weekRangeLabel } from '@/lib/pace';
 
-export type RunWithDetail = Activity & { detail: ActivityDetail };
+export type RunWithDetail = Pick<Activity, 'id'> & { detail: ActivityDetail };
 
 export interface WeekBucket {
     weekStart: string;

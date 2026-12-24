@@ -13,7 +13,6 @@ final readonly class RaceAmbition
         public int $targetTimeSec,
         public int $targetPaceSecPerKm,
         public ?int $supportedTimeSec,
-        public ?int $supportedPaceSecPerKm,
         public ?float $gapPct,
         public ?string $confidence,
         /** @var array{distance_m: int, performed_on: string, activity_id: int|null}|null */
@@ -34,7 +33,7 @@ final readonly class RaceAmbition
     }
 
     /**
-     * @return array{state: string, target_time_sec: int, target_pace_sec_per_km: int, supported_time_sec: int|null, supported_pace_sec_per_km: int|null, prescribed_time_sec: int, gap_pct: float|null, evidence_confidence: string|null, basis: array{distance_m: int, performed_on: string, activity_id: int|null}|null, stepping_stone_time_sec: int|null, stepping_stone_pace_sec_per_km: int|null}
+     * @return array{state: string, target_time_sec: int, target_pace_sec_per_km: int, supported_time_sec: int|null, prescribed_time_sec: int, gap_pct: float|null, evidence_confidence: string|null, basis: array{distance_m: int, performed_on: string, activity_id: int|null}|null, stepping_stone_time_sec: int|null, stepping_stone_pace_sec_per_km: int|null}
      */
     public function toArray(): array
     {
@@ -43,7 +42,6 @@ final readonly class RaceAmbition
             'target_time_sec' => $this->targetTimeSec,
             'target_pace_sec_per_km' => $this->targetPaceSecPerKm,
             'supported_time_sec' => $this->supportedTimeSec,
-            'supported_pace_sec_per_km' => $this->supportedPaceSecPerKm,
             'prescribed_time_sec' => $this->prescribedTimeSec(),
             'gap_pct' => $this->gapPct,
             'evidence_confidence' => $this->confidence,

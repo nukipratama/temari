@@ -7,7 +7,7 @@ describe('DataUse', () => {
     it("prints the server's wording and links to the whole disclaimer", () => {
         render(
             <DataUse
-                dataUse={{ headline: 'Your data', points: ['one.', 'two.'] }}
+                dataUse={{ points: ['one.', 'two.'] }}
                 trainingDisclaimer={{
                     headline: 'x',
                     text: 'rest if it hurts.',
@@ -24,7 +24,7 @@ describe('DataUse', () => {
     });
 
     it('leaves out the half the server did not send', () => {
-        render(<DataUse dataUse={{ headline: 'x', points: ['one.'] }} />);
+        render(<DataUse dataUse={{ points: ['one.'] }} />);
 
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });

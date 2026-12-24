@@ -59,7 +59,7 @@ function weekPlanShownReadiness(array $day): array
     return arrayOf(data_get(json_decode($payload, true, flags: JSON_THROW_ON_ERROR), 'effective.readiness_assessment'));
 }
 
-/** @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>} */
+/** @return array{phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>} */
 function weekPlanHome(User $user): array
 {
     return nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, Carbon::today()));
@@ -101,7 +101,7 @@ it('returns null when the current week has no planned sessions', function (): vo
     Carbon::setTestNow();
 });
 
-it('builds sessions_this_week, phase, and one day payload per planned session', function (): void {
+it('builds the phase and one day payload per planned session', function (): void {
     Carbon::setTestNow('2026-08-12'); // a Wednesday
     $user = User::factory()->create();
     $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
@@ -340,8 +340,7 @@ it('credits a past day whose completed distance met the prescribed km', function
 
     $result = weekPlanHome($user);
 
-    expect($result['credited_this_week'])->toBeGreaterThanOrEqual(1)
-        ->and($result['days'][0]['status'])->toBe('done');
+    expect($result['days'][0]['status'])->toBe('done');
 
     Carbon::setTestNow();
 });
@@ -405,80 +404,6 @@ it('applies the multi-week Build ramp, not an isolated week-1 multiplier', funct
     Carbon::setTestNow();
 });
 
-it('counts only training days, so a week off never credits itself', function (): void {
-    Carbon::setTestNow('2026-08-16'); // the Sunday, so the whole week is past
-    $user = User::factory()->create();
-    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
-
-    // Two Easy days and five Rest days. Nothing is logged all week, so the
-    // two training days score Missed and the five rest days score Done —
-    // which must not make an entirely unrun week read as 5 credited.
-    for ($i = 0; $i < 7; $i++) {
-        PlannedSession::factory()->for($user)->create([
-            'date' => $weekStart->copy()->addDays($i),
-            'phase' => PlanPhase::Base,
-            'session_type' => $i < 2 ? SessionType::Easy : SessionType::Rest,
-        ]);
-    }
-
-    $result = weekPlanHome($user);
-
-    expect($result['sessions_this_week'])->toBe(2)
-        ->and($result['credited_this_week'])->toBe(0);
-
-    Carbon::setTestNow();
-});
-
-it('counts each rest day run anyway as one extra, and a second run on a training day as none', function (): void {
-    Carbon::setTestNow('2026-08-16'); // the Sunday, so the whole week is past
-    $user = User::factory()->create();
-    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
-
-    for ($i = 0; $i < 7; $i++) {
-        PlannedSession::factory()->for($user)->create([
-            'date' => $weekStart->copy()->addDays($i),
-            'phase' => PlanPhase::Taper,
-            'session_type' => in_array($i, [2, 3, 6], true) ? SessionType::Easy : SessionType::Rest,
-        ]);
-    }
-
-    $runs = [[2, 6], [2, 7], [3, 15], [4, 14], [5, 9], [5, 18]];
-    foreach ($runs as [$offset, $hour]) {
-        $activity = Activity::factory()->for($user)->create();
-        ActivityDetail::factory()->for($activity)->create([
-            'start_date_local' => $weekStart->copy()->addDays($offset)->setTime($hour, 0),
-            'distance' => 4_000.0,
-        ]);
-    }
-
-    expect(weekPlanHome($user)['extra_this_week'])->toBe(2);
-
-    Carbon::setTestNow();
-});
-
-it('sizes the ring by the days the week actually holds, not the weekly target', function (): void {
-    Carbon::setTestNow('2026-08-16'); // Sunday
-    $user = User::factory()->create();
-    $weekStart = Carbon::today()->startOfWeek(Carbon::MONDAY);
-
-    // A plan that began mid-week: WeekPlanBuilder never writes a row before
-    // the day it ran, so only Saturday and Sunday exist. A denominator taken
-    // from the baseline's weekly target would put the ring out of reach.
-    foreach ([5, 6] as $offset) {
-        PlannedSession::factory()->for($user)->create([
-            'date' => $weekStart->copy()->addDays($offset),
-            'phase' => PlanPhase::Base,
-            'session_type' => SessionType::Easy,
-        ]);
-    }
-
-    $result = weekPlanHome($user);
-
-    expect($result['sessions_this_week'])->toBe(2);
-
-    Carbon::setTestNow();
-});
-
 it('credits today once the run already clears the bar, without waiting for the nightly scorer', function (): void {
     Carbon::setTestNow('2026-08-12 19:00:00'); // a Wednesday evening
     $user = User::factory()->create();
@@ -504,8 +429,7 @@ it('credits today once the run already clears the bar, without waiting for the n
 
     expect($today['status'])->toBe('overreached')
         ->and($today['actual_km'])->toBe(30.0)
-        ->and($today['activities'])->toHaveCount(1)
-        ->and($result['credited_this_week'])->toBeGreaterThanOrEqual(1);
+        ->and($today['activities'])->toHaveCount(1);
 
     Carbon::setTestNow();
 });
@@ -659,7 +583,6 @@ it('totals the partial first week of a Saturday signup, not the runs behind it',
     $result = weekPlanHome($user);
 
     expect(array_column($result['days'], 'date'))->toBe(['2026-05-16', '2026-05-17'])
-        ->and($result['sessions_this_week'])->toBe(2)
         ->and($result['planned_km_this_week'])->toBe(round(array_sum(array_column($result['days'], 'distance_km')), 1));
 
     Carbon::setTestNow();

@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\Mood;
 use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
-use App\Models\Activity;
-use App\Models\ActivityDetail;
 use App\Enums\FeedbackSubject;
 use App\Models\AI\Analysis;
 use App\Models\Feedback;
@@ -70,19 +67,6 @@ it('does not re-dispatch when the voice is already done', function (): void {
     app(BriefingComposer::class)->compose($user, $asOf);
 
     Bus::assertNotDispatched(AnalyzeBriefingMascotVoiceJob::class);
-});
-
-it('computes the mood without an LLM call', function (): void {
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create([
-        'start_date_local' => Carbon::parse('2026-05-18'),
-        'trimp_edwards' => 60.0,
-    ]);
-
-    $result = app(BriefingComposer::class)->compose($user, Carbon::parse('2026-05-18'));
-
-    expect($result->mood)->toBeInstanceOf(Mood::class);
 });
 
 it('flags the very first briefing so the Today card can say it is reading', function (): void {

@@ -858,10 +858,8 @@ describe('Plan', () => {
         (changed, shown) => {
             renderPlan({
                 adaptation: {
-                    reason: 'steady',
                     headline: 'on plan, nothing to change',
                     detail: 'keep going.',
-                    deload: false,
                     changed,
                 },
             });

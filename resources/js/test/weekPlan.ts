@@ -111,12 +111,9 @@ export function makeWeekPlan(
     overrides: Partial<WeekPlan> = {},
 ): WeekPlan {
     return {
-        sessions_this_week: 5,
         phase: 'build',
         planned_km_this_week: 32,
         planned_km_eased_from: null,
-        credited_this_week: 2,
-        extra_this_week: 0,
         hard_budget: null,
         hard_bookings: [],
         missed_yesterday: null,

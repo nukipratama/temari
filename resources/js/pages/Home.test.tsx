@@ -34,7 +34,6 @@ const briefing: BriefingResult = {
         subject_id: 1,
         discriminator: TODAY,
     },
-    mood: 'blazing',
 };
 
 const pair: PastYouComparison = {

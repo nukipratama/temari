@@ -50,7 +50,7 @@ import {
 import { useSettingsDraft } from './useSettingsDraft';
 
 interface SettingsProps {
-    dataUse?: { headline: string; points: string[] };
+    dataUse?: { points: string[] };
     telegram?: TelegramPayload;
     intervalsIcu?: IntervalsIcuPayload;
     notificationPrefs?: NotificationPrefs;

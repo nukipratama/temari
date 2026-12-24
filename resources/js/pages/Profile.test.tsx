@@ -10,8 +10,6 @@ import Profile from './Profile';
 const identity = {
     name: 'Ada Lovelace',
     first_run_at: '2024-08-12',
-    member_since: '2024-08-12',
-    strava_connected: true,
 };
 
 const records = [
@@ -199,10 +197,8 @@ describe('Profile', () => {
                 records={records}
                 fitness={{
                     vdot: 52.3,
-                    quality_vdot: 52.3,
                     vdot_source: null,
                     threshold_pace_sec: 258,
-                    threshold_confidence: 'high',
                     training_paces: {
                         easy: 330,
                         marathon: 285,

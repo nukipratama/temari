@@ -1,7 +1,5 @@
 [
     "fitness",
-    "fitness.quality_vdot",
-    "fitness.threshold_confidence",
     "fitness.threshold_pace_sec",
     "fitness.training_paces",
     "fitness.training_paces.easy",
@@ -29,9 +27,7 @@
     "fitness.week_sessions[].weekday",
     "identity",
     "identity.first_run_at",
-    "identity.member_since",
     "identity.name",
-    "identity.strava_connected",
     "profileVoice",
     "profileVoice.attempts",
     "profileVoice.content",

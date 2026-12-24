@@ -12,7 +12,6 @@ use App\Models\ActivityDetail;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
 use App\Models\Season;
-use App\Models\StravaConnection;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\LifetimeStats;
@@ -27,11 +26,6 @@ uses(RefreshDatabase::class);
 
 it('renders Profile with computed identity + hero stats', function (): void {
     $user = User::factory()->create();
-    StravaConnection::factory()->for($user)->create([
-        'strava_athlete_id' => 12345,
-        'scopes' => 'read,activity:read',
-    ]);
-
     $analyzed = Activity::factory()
         ->for($user)
         ->analyzed()
@@ -55,8 +49,7 @@ it('renders Profile with computed identity + hero stats', function (): void {
             ->where('stats.total_runs', 2)
             ->where('stats.total_km', 13)
             ->where('stats.longest_run_km', 8)
-            ->where('stats.has_activity', true)
-            ->where('identity.strava_connected', true));
+            ->where('stats.has_activity', true));
 });
 
 it('paints a fresh athlete\'s identity, empty stats and voice while the heavy blocks stay deferred', function (): void {
@@ -66,7 +59,6 @@ it('paints a fresh athlete\'s identity, empty stats and voice while the heavy bl
         ->assertSuccessful()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile')
-            ->where('identity.strava_connected', false)
             ->where('stats.total_runs', 0)
             ->where('stats.longest_run_km', 0)
             ->where('stats.has_activity', false)
