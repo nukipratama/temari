@@ -36,7 +36,7 @@ describe('label classification', () => {
         expectCaption('avg bpm');
     });
 
-    it('keeps the caption beside a raw-utility figure mono', () => {
+    it('sets the label of a stat tile as a caption', () => {
         render(<StatTile label="km this week" value="12.0" />);
 
         expectCaption('km this week');

@@ -425,29 +425,12 @@ describe('AnalysisStatus', () => {
             <AnalysisStatus
                 analysis={payload({ status: 'queued' })}
                 awaitingSchedule
-                awaitingScheduleLabel="temari is reading your first week\u2026"
             />,
         );
         expect(
-            screen.getByText(/temari is reading your first week/),
+            screen.getByText(/this week's recap isn't available yet/),
         ).toBeInTheDocument();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    });
-
-    it('uses a custom awaitingScheduleLabel when provided (e.g. the current month)', () => {
-        render(
-            <AnalysisStatus
-                analysis={payload({ status: 'pending' })}
-                awaitingSchedule
-                awaitingScheduleLabel="This month's recap isn't available yet."
-            />,
-        );
-        expect(
-            screen.getByText(/This month's recap isn't available yet/),
-        ).toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', { name: /Ask Temari to read it/ }),
-        ).not.toBeInTheDocument();
     });
 
     it('suppresses the reanalyze button on done content when awaitingSchedule', () => {

@@ -37,7 +37,7 @@ function splitRead(analysis: AnalysisPayload): Read {
     return { line: line.trim(), story: rest.join('\n\n').trim() };
 }
 
-/** Trends' opening: long-term load as the hero, Temari's line on it, and her full read behind `read more`. */
+/** Trends' opening: long-term load as the hero, Temari's line on it, and the full read behind `read more`. */
 export default function TrendsHero({
     trend,
     annotations,

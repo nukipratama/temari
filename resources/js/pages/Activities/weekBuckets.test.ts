@@ -37,7 +37,7 @@ describe('groupByWeek', () => {
         expect(buckets[buckets.length - 1]).toMatchObject({
             weekStart: 'orphans',
             weekEnding: 'orphans',
-            label: 'No date',
+            label: 'no date',
             totalKm: 5,
         });
     });

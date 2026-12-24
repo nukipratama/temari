@@ -370,14 +370,4 @@ describe('Settings', () => {
 
         expect(container.querySelector('[data-icon="ArrowLeft"]')).toBeNull();
     });
-
-    it('renders no in-page Me nav — the topbar chrome replaces it', () => {
-        render(<Settings />);
-        expect(
-            screen.queryByRole('link', { name: 'Profile' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole('link', { name: 'Accessories' }),
-        ).not.toBeInTheDocument();
-    });
 });

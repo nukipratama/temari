@@ -19,7 +19,7 @@ export interface WeekBucket {
 
 /**
  * Bucket activities by ISO week (Monday-start). Activities without a
- * start_date_local fall into a single "No date" bucket at the end.
+ * start_date_local fall into a single "no date" bucket at the end.
  */
 export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
     const byKey = new Map<string, WeekBucket>();
@@ -58,7 +58,7 @@ export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
         buckets.push({
             weekStart: 'orphans',
             weekEnding: 'orphans',
-            label: 'No date',
+            label: 'no date',
             runs: orphans,
             totalKm: orphans.reduce(
                 (acc, r) => acc + (r.detail.distance ?? 0) / 1000,

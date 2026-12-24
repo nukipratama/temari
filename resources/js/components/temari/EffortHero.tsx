@@ -45,7 +45,7 @@ interface EffortHeroProps {
     unit?: ReactNode;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
-    /** Temari's line; left out while she has nothing to say yet. */
+    /** Temari's line; left out while there is nothing to say yet. */
     voice?: ReactNode;
     /** Something still open from another day, such as a missed session. */
     row?: HeroRow;
@@ -54,7 +54,7 @@ interface EffortHeroProps {
     className?: string;
 }
 
-/** The block a page opens with: the day's color, Temari as the gauge, one big figure and her line. */
+/** The block a page opens with: the day's color, Temari as the gauge, one big figure and Temari's line. */
 export default function EffortHero({
     tone,
     heading,

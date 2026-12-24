@@ -55,14 +55,15 @@ Temari is the **gauge** at the centre of a hero; smaller placements use a lighte
 
 | mode | what it is | surfaces |
 |---|---|---|
-| Gauge | [RingGauge](../../resources/js/components/temari/RingGauge.tsx): today's distance on the outer ring, the week's on the inner one, the posed face inside. A dotted track has nothing to fill | [EffortHero](../../resources/js/components/temari/EffortHero.tsx) on Home (`thinking` while the first sync runs), which each other page adopts as it is rebuilt |
-| Gutter tag | 40px beside the voice line, above the eyes-only cut so the whole face shows | RunLenses header |
+| Gauge | [RingGauge](../../resources/js/components/temari/RingGauge.tsx): today's distance on the outer ring, the week's on the inner one, the posed face inside. A dotted track has nothing to fill | [EffortHero](../../resources/js/components/temari/EffortHero.tsx) on Home (`thinking` while the first sync runs) and the [[landing]] page's opening |
+| Ringed face | [FaceRing](../../resources/js/components/temari/FaceRing.tsx): one ring round the face, dotted, whole or split into coloured parts | Profile's and Race's heroes |
+| Gutter tag | 44px beside the voice line, above the eyes-only cut so the whole face shows | RunLenses header, the run's effort picker |
 | Sleepy inline | the `sleepy` pose beside the copy | the Inbox's empty card, EmptyPanel's `face` |
 | Hero + draw-in | 72px, traced in once | Onboarding's connected step, TemariNudgeModal (its `pose` prop: `neutral` for the notification and demo nudges, `neutral` for the replan confirms, `concerned` for the destructive confirms: delete account, clear race, reset zones and the disconnects) |
 | Face only | the face as the centre of a ring | Onboarding's required-pace ring |
-| Thinking mark | 40px `thinking` beside AnalysisStatus's skeleton, opt-in via `thinkingMark` | the calendar's weekly recap |
+| Thinking mark | 40px `thinking` beside AnalysisStatus's skeleton, opt-in via `thinkingMark` | no page today |
 
-It is **absent from the Login, Trends and Settings pages**, which must not gain one. The one exception is a confirmation opened *from* Settings (delete account, the disconnects, resetting or resyncing zones, saving training preferences), which draws Temari.
+It is **absent from the Trends and Settings pages**, which must not gain one. The one exception is a confirmation opened *from* Settings (delete account, the disconnects, resetting or resyncing zones, leaving with unsaved changes), which draws Temari.
 
 ## TemariMark
 

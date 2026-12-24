@@ -109,8 +109,8 @@ when the app, and therefore the Vite manifest, cannot.
 
 ## Type scale
 
-**Six text styles.** New UI picks one of these; the older roles below stay until the pages that use
-them are rebuilt.
+**Six text styles.** New UI picks one of these; some components still carry the older roles
+below.
 
 | Class | Face and size | Use |
 |---|---|---|
@@ -500,7 +500,7 @@ Padding names its role (`panel` / `card` / `hero` / `none`, default `card`), nev
 that "just needs to be a bit different" at one call site is the drift this collapse removed —
 override with `className` if a one-off is genuinely required, so it stays visible in review.
 
-**Every chip is `Chip` or `MoodChip`.** `chipVariants` carries four tones: `neutral`, `horizon`,
+**Every chip is `Chip`.** `chipVariants` carries four tones: `neutral`, `horizon`,
 and the two status tones `positive` (leaf at 18%) and `warning` (ember at 18%),
 matching `horizon`'s 18% tint. Every tinted tone is registered in
 [grounds.json](../resources/brand/grounds.json) over `paper`, because a chip can land on any surface,
@@ -526,7 +526,7 @@ The retired primitives (`LegacyCard`, `LinkCard`, `cardVariants`, the shadcn `bu
 [eslint.config.js](../eslint.config.js) fails `npm run lint` with the replacement to use.
 
 Data maps that are *not* style-variant matrices — [lib/mood.ts](../resources/js/lib/mood.ts) (mood →
-face / label / fill) and [lib/tones.ts](../resources/js/lib/tones.ts) (icon-tile tones) — stay as
+label) and [lib/tones.ts](../resources/js/lib/tones.ts) (icon-tile tones) — stay as
 plain `Record` lookups; do **not** fold those into cva.
 
 ## Common pitfalls

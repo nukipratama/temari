@@ -201,6 +201,19 @@ describe('WeekPlanWidget', () => {
         expect(screen.queryByText('5k')).not.toBeInTheDocument();
     });
 
+    it('names the same planned km the bar shows when the ask differs from the plan', () => {
+        const days = MON_TO_SUN.map((date) =>
+            date === TODAY
+                ? day({ date, distance_km: 9, prescribed_km: 6 })
+                : day({ date }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^Wed · .*planned 6\.0 km/ }),
+        ).toHaveTextContent('6.0');
+    });
+
     it('links each day into the plan at that day', () => {
         const days = MON_TO_SUN.map((date) => day({ date }));
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);

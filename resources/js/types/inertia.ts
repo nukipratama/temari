@@ -516,7 +516,7 @@ export interface WeekComparison {
     };
 }
 
-export type TrendVerdict =
+type TrendVerdict =
     'improving' | 'plateaued' | 'slipped' | 'mixed' | 'not_enough_history';
 
 export type TrendDirection = 'better' | 'flat' | 'worse';

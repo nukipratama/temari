@@ -84,13 +84,10 @@ interface Props {
     allowReanalyze?: boolean;
     /**
      * There is a known reason this block has no text yet, so say it instead of
-     * rendering nothing: the in-progress period whose recap waits for the
-     * scheduler, or an athlete's very first briefing. The manual trigger is
-     * suppressed and the wording is set via {@link awaitingScheduleLabel}.
+     * rendering nothing: the current week's recap waits for the scheduler. The
+     * manual trigger is suppressed.
      */
     awaitingSchedule?: boolean;
-    /** Empty-state copy shown when {@link awaitingSchedule}. Defaults to the weekly wording. */
-    awaitingScheduleLabel?: string;
     /**
      * This block belongs to a connected + chained narration kind. The trigger
      * still POSTs to this row, but the server resumes the chain from the
@@ -116,6 +113,8 @@ interface Props {
     /** Drawn under the meta row once the block is done, outside the clamp. */
     renderDetails?: () => ReactNode;
 }
+
+const AWAITING_SCHEDULE_LABEL = "this week's recap isn't available yet.";
 
 const CLAMP_LINES = 4;
 
@@ -249,7 +248,6 @@ export default function AnalysisStatus({
     renderContent,
     allowReanalyze = true,
     awaitingSchedule = false,
-    awaitingScheduleLabel = "this week's recap isn't available yet.",
     chained = false,
     isChainHead = false,
     thinkingMark = false,
@@ -398,7 +396,7 @@ export default function AnalysisStatus({
         // Polling gave up without the block settling: drop the fake "working"
         // skeleton for an honest, quiet reload affordance.
         if (awaitingSchedule) {
-            return <WaitingNote label={awaitingScheduleLabel} />;
+            return <WaitingNote label={AWAITING_SCHEDULE_LABEL} />;
         }
         if (pollingRetired && !pending) {
             return (
@@ -469,5 +467,5 @@ export default function AnalysisStatus({
         return null;
     }
 
-    return <WaitingNote label={awaitingScheduleLabel} />;
+    return <WaitingNote label={AWAITING_SCHEDULE_LABEL} />;
 }

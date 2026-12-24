@@ -38,7 +38,7 @@ leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../
 | Stat tile | `bg-secondary` | A filled block inside a section |
 | Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest, empty days, History, Trends, Race and Profile, lime on race day |
 | Card | `bg-card` | Soft: no border, no shadow |
-| Divider | `border-border`, dashed | The lane line on pages not yet rebuilt |
+| Divider | `border-border` | A hairline between rows inside a card |
 | Focus | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` | |
 
 ### Effort colors
@@ -70,7 +70,7 @@ Three faces, one job each. No fourth face.
 
 - **Six text styles** ([design-tokens.md § Type scale](../../docs/design-tokens.md)): `.type-hero`,
   `.type-figure`, `.type-title`, `.type-voice`, `.type-body`, `.type-label`. New UI uses no other
-  size. The older `.text-*` roles stay only on pages not yet rebuilt.
+  size. Some components still carry the older `.text-*` roles; do not add more.
 - **Section headings are sans** and sentence case, never Fraunces.
 - A voice line is at most two lines of what Temari says. Anything longer is prose, and prose is sans.
 - **Hero number:** each section leads with **one** large number. Its unit and target sit beside it at
@@ -86,7 +86,6 @@ Three faces, one job each. No fourth face.
 ### Spacing
 
 The `--pad-*` roles and section rhythm in [design-tokens.md § Spacing](../../docs/design-tokens.md).
-A lane divider takes the section gap on both sides.
 
 ### Shadow Depths
 
@@ -149,8 +148,7 @@ component instead of hand-rolling a near copy.
 
 ### Sections
 
-- Below the hero, a page is a column of **soft cards** (`ui/card`) on the page ground. A page not yet
-  rebuilt keeps `ui/LaneStack` and its dashed dividers; do not mix the two on one page.
+- Below the hero, a page is a column of **soft cards** (`ui/card`) on the page ground.
 - A section opens with a sentence-case sans title, then its number or voice line, then detail.
 - **No card inside a card.**
 - Detail most visits skip is a `ui/FoldCard`: one row with a title and a line of detail, closed on
@@ -218,7 +216,7 @@ component instead of hand-rolling a near copy.
 
 ### Lists
 
-Notification and settings lists are flat rows or lanes, never a card per item. Settings groups its rows on three cards; each row states what is saved and opens in place, and every setting saves through one bar at the bottom of the screen.
+Notification and settings lists are flat rows, never a card per item. Settings groups its rows on three cards; each row states what is saved and opens in place, and every setting saves through one bar at the bottom of the screen.
 
 ### Bottom nav
 
