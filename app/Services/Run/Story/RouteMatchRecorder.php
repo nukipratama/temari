@@ -75,9 +75,12 @@ class RouteMatchRecorder
      */
     private function pair(array $a, array $b): ?array
     {
-        [$earlier, $later] = $a['startedAt']->lte($b['startedAt']) ? [$a, $b] : [$b, $a];
+        if (! $a['shape']->isSameRouteAs($b['shape'])) {
+            return null;
+        }
 
-        if ($earlier['endedAt']->gt($later['startedAt']) || ! $a['shape']->isSameRouteAs($b['shape'])) {
+        [$earlier, $later] = $a['startedAt']->lte($b['startedAt']) ? [$a, $b] : [$b, $a];
+        if ($earlier['endedAt']->gt($later['startedAt'])) {
             return null;
         }
 

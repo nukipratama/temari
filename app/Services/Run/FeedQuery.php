@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Run;
 
-use Illuminate\Support\Collection;
 use App\Http\Requests\FeedFilterRequest;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -60,8 +59,7 @@ class FeedQuery
         // Sunday counts whatever time the run started.
         $weekEnd = $filters->week?->copy()->addDay();
 
-        /** @var Collection<int, Carbon> $dates */
-        $dates = ActivityDetail::query()
+        $mondays = ActivityDetail::query()
             ->forUser($user->id)
             ->whereNotNull('start_date_local')
             ->when(
@@ -72,29 +70,18 @@ class FeedQuery
                 $weekEnd !== null,
                 fn (Builder $q): Builder => $q->where('start_date_local', '<', $weekEnd),
             )
-            ->orderByDesc('start_date_local')
-            ->pluck('start_date_local');
+            ->selectRaw('DATE(start_date_local) - INTERVAL WEEKDAY(start_date_local) DAY AS monday')
+            ->distinct()
+            ->orderByDesc('monday')
+            ->limit($weeks + 1)
+            ->toBase()
+            ->pluck('monday');
+        $oldest = $mondays->take($weeks)->last();
 
-        $seen = [];
-        $oldest = null;
-
-        foreach ($dates as $date) {
-            $monday = Carbon::parse($date)->startOfWeek(Carbon::MONDAY)->startOfDay();
-            $key = $monday->toDateString();
-
-            if (isset($seen[$key])) {
-                continue;
-            }
-
-            if (count($seen) === $weeks) {
-                return ['since' => $oldest, 'hasOlder' => true];
-            }
-
-            $seen[$key] = true;
-            $oldest = $monday;
-        }
-
-        return ['since' => $oldest, 'hasOlder' => false];
+        return [
+            'since' => is_string($oldest) ? Carbon::parse($oldest) : null,
+            'hasOlder' => $mondays->count() > $weeks,
+        ];
     }
 
     /**

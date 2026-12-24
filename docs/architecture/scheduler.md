@@ -68,7 +68,7 @@ say about each TTL.
 | `plan:score-compliance` | daily 00:09, retried hourly at :09 until it succeeds that day | 20 | yes | bounded by `--limit=500` users, one scoring pass each | 30 runs, 1.07 / 1.49 / 1.62s (688 gate skips) |
 | `ai:weekly-recap` | Mon 00:16 | 30 | yes | per-user dispatch loop, same shape as `ai:daily-briefing` | 4 runs, 0.81 / 0.98 / 0.98s |
 | `ai:weekly-profile` | Mon 00:21 | 20 | yes | per-active-user dispatch loop, lighter than the recap (one row type) | 4 runs, 0.61 / 1.07 / 1.07s |
-| `plan:regenerate` | Mon 00:26, retried every Monday hour at :26 until one run succeeds that week | 45 | yes | heaviest entry: `Periodizer::regenerate()` per user | 4 runs, 1.61 / 1.78 / 1.78s (92 gate skips) |
+| `plan:regenerate` | Mon 00:26, retried every Monday hour at :26 until one run succeeds that week | 45 | yes | queues one `RegenerateWeekPlanJob` per user; the times measured beside this are from before the queue | 4 runs, 1.61 / 1.78 / 1.78s (92 gate skips) |
 | `strava:sync-zones` | monthly 00:10 | 55 (unchanged) | yes | already guarded pre-DF-1 | 1 run, 1.69 / 1.69 / 1.69s |
 | `ai:trend-read arc` | daily 06:00 | 20 | yes | one narrator pass across active users | 30 runs, 0.92 / 1.26 / 1.37s |
 | `ai:self-heal` | hourly | 55 (unchanged) | yes | already guarded pre-DF-1 | 717 runs, 0.72 / 1.01 / 1.27s |
@@ -106,7 +106,7 @@ p95, which is mostly `artisan`'s own bootstrap. `demo:daily-refresh` (3.7s max) 
 (22.9s max, polling Strava inline once per athlete) are the slowest, and both stay far inside their
 10- and 55-minute locks. No p95 comes near its `withoutOverlapping()` lifetime, so every TTL stays as
 sized. Per-user loops such as `ai:daily-briefing`, `ai:weekly-recap`, `plan:score-compliance`,
-`plan:regenerate`, `ai:trend-read arc` and `strava:sync` grow with the athlete count, so their TTL
+`ai:trend-read arc` and `strava:sync` grow with the athlete count, so their TTL
 headroom is what covers a larger athlete base.
 
 ## Tick order
@@ -188,7 +188,7 @@ late, with one "back on time" line when it is not
   goes late whether or not it is wrapped in `$alertOnFailure`, and its page says it has kept
   failing since then. A lock skip does not refresh the heartbeat, so a jammed lock goes late too.
 
-Three more sources raise alerts:
+Four more sources raise alerts:
 
 - `strava:sync` and `strava:sync-zones` report athletes whose sync threw through `athletesFailed()`,
   under the same per-command incident as `ai:daily-briefing` and `plan:score-compliance`. A run
@@ -200,6 +200,8 @@ Three more sources raise alerts:
   in production never open one at deploy.
 - `RetryOrphanedStravaGrantReleasesJob`'s `failed()` hook pages like an entry failure, repeating
   once per 24 hours, and its next completed run closes the incident.
+- [RegenerateWeekPlanJob](../../app/Jobs/Run/RegenerateWeekPlanJob.php)'s `failed()` hook opens an
+  `athletesFailed()` incident of its own for that athlete, and their next completed job closes it.
 
 Alerts raised by the scheduler itself (an entry's failure, lateness and recovery, `athletesFailed()`
 from a per-athlete loop, and the backfill gaps) go to Telegram inline with a 5-second timeout
@@ -238,6 +240,11 @@ Schedule::command('plan:regenerate')->mondays()->hourlyAt(26)->withoutOverlappin
         && ! SchedulerChain::isDoneThisWeek(SchedulerChain::PLAN_REGENERATE))
     ->onSuccess(static fn () => SchedulerChain::markDoneThisWeek(SchedulerChain::PLAN_REGENERATE));
 ```
+
+The command only queues the work, one [RegenerateWeekPlanJob](../../app/Jobs/Run/RegenerateWeekPlanJob.php)
+per athlete, so its success means every job was queued. A job that gives up clears the done-this-week
+flag, so the next Monday tick queues everyone again and `schedule:monday-check` still sees the entry
+as behind at 06:00. Regenerating a plan twice writes the same plan and announces the week once.
 
 Which prerequisites each gated command waits for lives in `SchedulerChain::PREREQUISITES`, so the
 gates and the `/pulse` scheduler timeline (which renders each prerequisite as done/pending) read
