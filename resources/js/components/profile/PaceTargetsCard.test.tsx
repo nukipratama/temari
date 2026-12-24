@@ -192,6 +192,32 @@ describe('PaceTargetsCard', () => {
         ).toBeInTheDocument();
     });
 
+    it('names a confirmed effort behind tempo and interval by its distance', () => {
+        render(
+            <PaceTargetsCard
+                paces={PACES}
+                source={{
+                    category: 'half_marathon',
+                    set_at: '2026-05-17',
+                    stale: false,
+                    confidence: 'confirmed',
+                    evidence_id: null,
+                    evidence_kind: null,
+                    distance_m: null,
+                    corroborating_quality_count: 0,
+                    quality_category: 'confirmed_time_trial',
+                    quality_set_at: '2026-08-29',
+                    quality_evidence_kind: 'time_trial',
+                    quality_distance_m: 5_000,
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText('tempo and interval from your 5K on aug 29'),
+        ).toBeInTheDocument();
+    });
+
     it('falls back to the raw category when the record has no label', () => {
         render(
             <PaceTargetsCard

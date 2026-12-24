@@ -26,24 +26,36 @@ interface Arc extends RingPart {
     d: string;
 }
 
+/** How far round each part goes: the smallest first, so what a dot takes comes off the larger ones. */
+function turnsOf(parts: readonly RingPart[]): Map<string, number> {
+    let share = parts.reduce((sum, part) => sum + part.share, 0);
+    let room = 360;
+
+    return new Map(
+        parts
+            .toSorted((a, b) => a.share - b.share)
+            .map((part) => {
+                const turn = Math.max(MIN_TURN, (part.share / share) * room);
+                share -= part.share;
+                room -= turn;
+
+                return [part.name, turn];
+            }),
+    );
+}
+
 function arcsOf(parts: readonly RingPart[]): Arc[] {
     const present = parts.filter((part) => part.share > 0);
-    const total = present.reduce((sum, part) => sum + part.share, 0);
-    const isDot = (part: RingPart) => (part.share / total) * 360 < MIN_TURN;
-    const dots = present.filter(isDot);
-    const rest = total - dots.reduce((sum, part) => sum + part.share, 0);
-    const room = 360 - dots.length * MIN_TURN;
-
+    const turns = turnsOf(present);
     let from = 0;
 
     return present.map((part) => {
-        const turn = isDot(part) ? MIN_TURN : (part.share / rest) * room;
         const start = from;
-        from += turn;
+        from += turns.get(part.name)!;
 
         return {
             ...part,
-            d: arcPath([start + CAP, start + turn - CAP], RING_R),
+            d: arcPath([start + CAP, from - CAP], RING_R),
         };
     });
 }

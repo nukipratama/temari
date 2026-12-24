@@ -113,15 +113,12 @@ function todaysPaceKey(week: WeekSession[]): PaceKey | null {
     );
 }
 
-function evidenceLabel(source: VdotSource): string {
-    if (
-        PR_CATEGORY_LABELS[source.category] === undefined &&
-        source.distance_m !== null
-    ) {
-        return raceDistanceLabel(source.distance_m);
+function evidenceLabel(category: string, distanceM: number | null): string {
+    if (PR_CATEGORY_LABELS[category] === undefined && distanceM !== null) {
+        return raceDistanceLabel(distanceM);
     }
 
-    return `${prLabel(source.category)} record`;
+    return `${prLabel(category)} record`;
 }
 
 function sourceLine(source: VdotSource | null): string {
@@ -129,7 +126,7 @@ function sourceLine(source: VdotSource | null): string {
         return 'per km';
     }
 
-    return `per km, from your ${evidenceLabel(source)} on ${formatNaiveMonthDayId(source.set_at)}`;
+    return `per km, from your ${evidenceLabel(source.category, source.distance_m)} on ${formatNaiveMonthDayId(source.set_at)}`;
 }
 
 /** The four training paces, slowest first, each with what this week asks of it. */
@@ -153,7 +150,7 @@ export default function PaceTargetsCard({
             <p className="type-label text-text-2">{sourceLine(source)}</p>
             {source?.quality_category && source.quality_set_at && (
                 <p className="type-label text-text-2">
-                    {`tempo and interval from your ${prLabel(source.quality_category)} record on ${formatNaiveMonthDayId(source.quality_set_at)}`}
+                    {`tempo and interval from your ${evidenceLabel(source.quality_category, source.quality_distance_m)} on ${formatNaiveMonthDayId(source.quality_set_at)}`}
                 </p>
             )}
             <ul className="mt-2 -mb-2">
