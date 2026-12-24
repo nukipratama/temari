@@ -42,7 +42,6 @@ class RaceController extends Controller
             'pacing' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->pacing($race)),
             'longest_run' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->longestRun($user, $race)),
             'later_race' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->laterRace($user, $race), 'later-race'),
-            // With no race ahead the page opens on the last result, so it can't arrive late.
             'past_races' => $race === null ? $pastRaces : Inertia::defer($pastRaces),
         ]);
     }
