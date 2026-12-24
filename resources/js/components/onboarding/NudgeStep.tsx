@@ -39,7 +39,7 @@ export default function NudgeStep({
                 <Chip className="mt-1 flex-none">optional</Chip>
             </div>
             <p className="type-body mt-2 text-text-2">
-                she only pings you when there is something to say: the read on a
+                we only ping you when there is something to say: the read on a
                 run once it lands, your week and month wrapped up, a heads-up
                 when a streak is about to slip, and a word if Strava quietly
                 stops syncing.

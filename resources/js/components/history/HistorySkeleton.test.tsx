@@ -79,6 +79,6 @@ describe('HistorySkeleton', () => {
         });
         render(<HistorySkeleton href="/history" />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 });

@@ -171,7 +171,7 @@ describe('AskAboutRun', () => {
         ).toBeInTheDocument();
     });
 
-    it('says temari is catching her breath rather than pretending the question landed', async () => {
+    it('says we are catching our breath rather than pretending the question landed', async () => {
         stubApi(
             { questions: [], suggestions: [] },
             new Response('{"error":"generation_paused"}', { status: 409 }),

@@ -30,7 +30,7 @@ describe('AiOutageBanner', () => {
         render(<AiOutageBanner />);
         expect(
             screen.getByText(
-                "temari's catching her breath. your notes aren't lost, they'll catch up on their own.",
+                "we're catching our breath. your notes aren't lost, they'll catch up on their own.",
             ),
         ).toBeInTheDocument();
     });

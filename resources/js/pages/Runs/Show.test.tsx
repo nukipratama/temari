@@ -212,7 +212,7 @@ describe('Runs/Show', () => {
     it('shows the AI pause banner while generation is paused', () => {
         renderShow({}, { aiPaused: true });
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 
     it('titles the page with exactly one h1', () => {

@@ -110,6 +110,7 @@ export default function TrainingPreferencesCard({
             {runDays.length > 0 && (
                 <FieldGroup label="which one's the long run?">
                     <DayRow
+                        connected={false}
                         items={DAY_OPTIONS.map((day) =>
                             runDays.includes(day.offset) ? (
                                 <DayCell
@@ -128,11 +129,7 @@ export default function TrainingPreferencesCard({
                                     }
                                 />
                             ) : (
-                                <div
-                                    key={day.offset}
-                                    className="w-8"
-                                    aria-hidden
-                                />
+                                <div key={day.offset} aria-hidden />
                             ),
                         )}
                     />

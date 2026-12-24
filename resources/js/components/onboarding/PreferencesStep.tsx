@@ -146,6 +146,7 @@ export default function PreferencesStep({
                                     which one&rsquo;s your long run?
                                 </h2>
                                 <DayRow
+                                    connected={false}
                                     items={DAY_OPTIONS.map((day) =>
                                         runDays.includes(day.offset) ? (
                                             <DayCell
@@ -164,11 +165,7 @@ export default function PreferencesStep({
                                                 }
                                             />
                                         ) : (
-                                            <div
-                                                key={day.offset}
-                                                className="w-8"
-                                                aria-hidden
-                                            />
+                                            <div key={day.offset} aria-hidden />
                                         ),
                                     )}
                                 />

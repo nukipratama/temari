@@ -47,6 +47,6 @@ describe('TodaySkeleton outage banner', () => {
         });
         render(<TodaySkeleton />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 });

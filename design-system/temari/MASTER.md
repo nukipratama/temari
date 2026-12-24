@@ -226,7 +226,7 @@ Four tabs on the page ground, every one named, with a lime pill behind the activ
 
 ### Temari
 
-She is the gauge in the hero, or a small mark beside her own line. Never a watermark behind text.
+Temari is the gauge in the hero, or a small mark beside one of Temari's own lines. Never a watermark behind text.
 
 ### Floating UI
 

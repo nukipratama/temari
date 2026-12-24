@@ -20,7 +20,7 @@ export default function AiOutageBanner() {
 
     return (
         <Banner icon={Moon}>
-            temari&apos;s catching her breath. your notes aren&apos;t lost,
+            we&apos;re catching our breath. your notes aren&apos;t lost,
             they&apos;ll catch up on their own.
         </Banner>
     );

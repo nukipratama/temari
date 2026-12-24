@@ -281,11 +281,11 @@ describe('Home', () => {
             aiPaused: true,
         });
         const { unmount } = renderHome();
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
         unmount();
 
         renderHome({ hasRuns: false });
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 
     it('asks about a passed race with no outcome yet, and stays quiet otherwise', () => {
