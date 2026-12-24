@@ -1,4 +1,5 @@
 import PushNotificationToggle from '@/components/PushNotificationToggle';
+import { Card } from '@/components/ui/card';
 import Chip from '@/components/ui/Chip';
 import { TelegramIcon } from '@/components/ui/Icon';
 import PageHero from '@/components/ui/PageHero';
@@ -31,21 +32,20 @@ export default function NudgeStep({
                 </PillButton>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-start gap-2">
                 <PageHero size="quote-lg" italic>
-                    want temari to <br />
-                    <em className="text-icon-accent">nudge you?</em>
+                    want temari to nudge you?
                 </PageHero>
-                <Chip className="mt-1 self-start">optional</Chip>
+                <Chip className="mt-1 flex-none">optional</Chip>
             </div>
-            <p className="mt-3 font-sans text-sm leading-relaxed text-text-2">
+            <p className="type-body mt-2 text-text-2">
                 she only pings you when there is something to say: the read on a
                 run once it lands, your week and month wrapped up, a heads-up
                 when a streak is about to slip, and a word if Strava quietly
                 stops syncing.
             </p>
 
-            <div className="mt-6 flex flex-col divide-y divide-dashed divide-border">
+            <Card className="mt-5 flex flex-col gap-2 empty:hidden">
                 {telegramConnectUrl !== null && (
                     <SettingsRow
                         icon={TelegramIcon}
@@ -56,9 +56,9 @@ export default function NudgeStep({
                     />
                 )}
                 <PushNotificationToggle />
-            </div>
+            </Card>
 
-            <p className="mt-3 font-sans text-xs leading-relaxed text-text-3">
+            <p className="type-label mt-3 text-text-3">
                 you can wire either of these up later from settings.
             </p>
 

@@ -604,7 +604,7 @@ describe('AppShell pushed-screen skeleton', () => {
     });
 
     it.each([
-        ['Inbox', 'Inbox', '/', 'Home', '/inbox'],
+        ['Inbox', 'everything i told you, still here.', '/', 'Home', '/inbox'],
         ['Profile', 'Andi', '/', 'Home', '/profile'],
         ['Settings', 'tune it your way.', '/profile', 'Profile', '/settings'],
     ])(
@@ -637,7 +637,9 @@ describe('AppShell pushed-screen skeleton', () => {
 
         pushVisit(pageVisit('/inbox'));
 
-        expect(screen.getByText('Inbox')).toBeInTheDocument();
+        expect(
+            screen.getByText('everything i told you, still here.'),
+        ).toBeInTheDocument();
         expect(screen.getByText('current page')).not.toBeVisible();
         window.history.replaceState(null, '', '/');
     });

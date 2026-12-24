@@ -6,8 +6,8 @@ import type { InboxItem } from '@/types/inertia';
 
 import { BUCKET_LABEL, groupByBucket } from '@/components/inbox/inboxBuckets';
 import InboxRow from '@/components/inbox/InboxRow';
-import EmptyPanel from '@/components/ui/EmptyPanel';
-import Eyebrow from '@/components/ui/Eyebrow';
+import TemariMascot from '@/components/temari/TemariMascot';
+import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
 import PageHero from '@/components/ui/PageHero';
@@ -101,87 +101,78 @@ export default function Inbox({
     return (
         <>
             <Head title="Inbox" />
-            <PageContainer>
-                <PageHero
-                    eyebrow={
-                        unread > 0 && (
-                            <div className="mb-3.5 flex items-baseline justify-between gap-3">
-                                <Eyebrow token="hero" tone="ink-2">
-                                    {`Inbox · ${unread} unread`}
-                                </Eyebrow>
-                                <button
-                                    type="button"
-                                    onClick={markAllRead}
-                                    className="pressable focus-ring hit-area shrink-0 rounded-xs text-xs font-semibold text-text-3 transition hover:text-foreground"
-                                >
-                                    mark all read
-                                </button>
-                            </div>
-                        )
-                    }
-                    size="quote-lg"
-                    italic
-                >
-                    everything i told you,
-                    <br />
-                    <em className="italic text-icon-accent">still here.</em>
-                </PageHero>
+            <PageContainer className="flex flex-col gap-4">
+                <header>
+                    <PageHero size="quote-lg" italic>
+                        everything i told you, still here.
+                    </PageHero>
+                    {unread > 0 && (
+                        <div className="mt-2 flex items-baseline justify-between gap-3">
+                            <p className="type-label text-text-2">
+                                {unread} unread
+                            </p>
+                            <button
+                                type="button"
+                                onClick={markAllRead}
+                                className="type-label pressable focus-ring hit-area shrink-0 rounded-xs text-text-2 transition hover:text-foreground"
+                            >
+                                mark all read
+                            </button>
+                        </div>
+                    )}
+                </header>
 
                 <Deferred
                     data={['notifications', 'shown', 'hasOlder']}
-                    fallback={<SkeletonRows count={4} className="mt-4" />}
+                    fallback={
+                        <Card>
+                            <SkeletonRows count={4} />
+                        </Card>
+                    }
                 >
                     {() =>
                         notifications.length === 0 ? (
-                            <EmptyPanel
-                                face
-                                layout="horizontal"
-                                title="nothing here yet."
-                                body="every run and recap lands here on its own. nothing for you to do."
-                                className="mt-4"
-                            />
-                        ) : (
-                            <>
-                                <div className="mt-4 flex flex-col gap-3.5">
-                                    {groupByBucket(notifications, today).map(
-                                        ({ bucket, items }) => (
-                                            <div key={bucket}>
-                                                <Eyebrow
-                                                    as="h2"
-                                                    token="small"
-                                                    className="mb-2"
-                                                >
-                                                    {BUCKET_LABEL[bucket]}
-                                                </Eyebrow>
-                                                <div className="flex flex-col divide-y divide-border">
-                                                    {items.map((item) => (
-                                                        <div
-                                                            key={item.id}
-                                                            id={`inbox-item-${item.id}`}
-                                                        >
-                                                            <InboxRow
-                                                                item={item}
-                                                                read={isRead(
-                                                                    item,
-                                                                )}
-                                                                focused={
-                                                                    item.id ===
-                                                                    focusId
-                                                                }
-                                                                onOpen={
-                                                                    markRead
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        ),
-                                    )}
+                            <Card className="flex items-center gap-3.5">
+                                <TemariMascot pose="sleepy" size={40} />
+                                <div className="min-w-0">
+                                    <h2 className="type-title">
+                                        nothing here yet.
+                                    </h2>
+                                    <p className="type-body mt-1 text-text-2">
+                                        every run and recap lands here on its
+                                        own. nothing for you to do.
+                                    </p>
                                 </div>
+                            </Card>
+                        ) : (
+                            <div className="flex flex-col gap-4">
+                                {groupByBucket(notifications, today).map(
+                                    ({ bucket, items }) => (
+                                        <Card key={bucket}>
+                                            <h2 className="type-title mb-1">
+                                                {BUCKET_LABEL[bucket]}
+                                            </h2>
+                                            {items.map((item) => (
+                                                <div
+                                                    key={item.id}
+                                                    id={`inbox-item-${item.id}`}
+                                                >
+                                                    <InboxRow
+                                                        item={item}
+                                                        read={isRead(item)}
+                                                        focused={
+                                                            item.id === focusId
+                                                        }
+                                                        onOpen={markRead}
+                                                    />
+                                                </div>
+                                            ))}
+                                        </Card>
+                                    ),
+                                )}
 
                                 {hasOlder && <LoadOlder shown={shown!} />}
-                            </>
+                            </div>
                         )
                     }
                 </Deferred>
@@ -197,7 +188,7 @@ export default function Inbox({
  */
 function LoadOlder({ shown }: Readonly<{ shown: number }>) {
     return (
-        <div className="mt-1 flex justify-center">
+        <div className="flex justify-center">
             <Link
                 href={`/inbox?shown=${shown + INBOX_PER_PAGE}`}
                 preserveScroll

@@ -1,15 +1,17 @@
-import Eyebrow from '@/components/ui/Eyebrow';
+import { Card } from '@/components/ui/card';
 import PageContainer from '@/components/ui/PageContainer';
-import Skeleton, { SkeletonRows } from '@/components/ui/Skeleton';
+import PageHero from '@/components/ui/PageHero';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 
 export default function InboxSkeleton() {
     return (
-        <PageContainer reveal={false}>
-            <Eyebrow token="hero" tone="ink-2" className="mb-3.5">
-                Inbox
-            </Eyebrow>
-            <Skeleton className="h-9 w-3/5" />
-            <SkeletonRows count={5} className="mt-8" />
+        <PageContainer reveal={false} className="flex flex-col gap-4">
+            <PageHero size="quote-lg" italic>
+                everything i told you, still here.
+            </PageHero>
+            <Card>
+                <SkeletonRows count={5} />
+            </Card>
         </PageContainer>
     );
 }

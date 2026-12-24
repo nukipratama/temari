@@ -217,6 +217,7 @@ function PushAction({
                 <PillButton
                     tone="horizon"
                     size="sm"
+                    className="shrink-0 whitespace-nowrap"
                     disabled={busy}
                     onClick={onSubscribe}
                 >
@@ -236,6 +237,7 @@ function PushAction({
                 <PillButton
                     tone="horizon"
                     size="sm"
+                    className="shrink-0 whitespace-nowrap"
                     disabled={busy}
                     onClick={onSubscribe}
                 >

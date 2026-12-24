@@ -1,6 +1,7 @@
 import { type Dispatch, type FormEvent } from 'react';
 
 import TemariMascot from '@/components/temari/TemariMascot';
+import { Card } from '@/components/ui/card';
 import Chip from '@/components/ui/Chip';
 import DateField from '@/components/ui/DateField';
 import DownloadNotice from '@/components/ui/DownloadNotice';
@@ -34,7 +35,7 @@ const FAST_PACE_SEC_PER_KM = 3.5 * 60;
 const RING_RADIUS = 32;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-const FIELD_LABEL = 'text-label-micro text-text-2';
+const FIELD_LABEL = 'type-label text-text-2';
 
 export default function GoalStep({
     draft,
@@ -68,7 +69,7 @@ export default function GoalStep({
               )
             : 0;
     const tweenedRingPct = useCountUp(ringPct);
-    const pace = paceSecPerKm > 0 ? `${formatPace(paceSecPerKm)}/km` : '—';
+    const pace = paceSecPerKm > 0 ? formatPace(paceSecPerKm) : '—';
 
     const submitGoal = (event: FormEvent) => {
         event.preventDefault();
@@ -85,21 +86,20 @@ export default function GoalStep({
                 />
             </div>
             {prefsSummary !== '' && (
-                <p className="mb-3 narration">got it: {prefsSummary}.</p>
+                <p className="type-body mb-3">got it: {prefsSummary}.</p>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex items-start gap-2">
                 <PageHero size="quote-lg" italic>
-                    got a race <br />
-                    <em className="text-icon-accent">in mind?</em>
+                    got a race in mind?
                 </PageHero>
-                <Chip className="mt-1 self-start">optional</Chip>
+                <Chip className="mt-1 flex-none">optional</Chip>
             </div>
-            <p className="mt-3 font-sans text-sm leading-relaxed text-text-2">
+            <p className="type-body mt-2 mb-5 text-text-2">
                 give temari something to build toward. skip it if you&rsquo;re
                 not sure yet, you can always set one later from plan.
             </p>
 
-            <div className="mt-6 mb-4 flex items-center gap-4">
+            <Card className="mb-4 flex items-center gap-4">
                 <div className="relative flex-none">
                     <svg width={76} height={76} viewBox="0 0 76 76" aria-hidden>
                         <circle
@@ -127,17 +127,20 @@ export default function GoalStep({
                     </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                    <span className="text-label-micro text-text-3">
+                    <span className="type-label text-text-2">
                         required pace
                     </span>
-                    <div className="mt-1 text-stat text-icon-accent">
+                    <div className="type-figure mt-1 text-icon-accent">
                         {pace}
+                        {paceSecPerKm > 0 && (
+                            <span className="type-label ml-1">/km</span>
+                        )}
                     </div>
                 </div>
-            </div>
+            </Card>
 
             <form onSubmit={submitGoal}>
-                <div className="flex flex-col gap-4">
+                <Card className="flex flex-col gap-4">
                     <div>
                         <label
                             htmlFor="onboarding_race_name"
@@ -224,7 +227,7 @@ export default function GoalStep({
                             message={goalTimeIssue ?? errors.goal_time_sec}
                         />
                     </div>
-                </div>
+                </Card>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                     <PillButton
