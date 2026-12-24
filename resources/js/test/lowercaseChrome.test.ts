@@ -59,12 +59,9 @@ const UPPERCASED_TAGS = new Set([
 
 const LABEL_STRINGS = new Set([
     'Longest run',
-    'Monthly Recap',
     'No date',
-    'This week',
     'Total km',
     'Total runs',
-    'Weekly Recap',
 ]);
 
 const UPPERCASING_CLASSES =

@@ -57,7 +57,7 @@ Temari is the **gauge** at the centre of a hero; smaller placements use a lighte
 |---|---|---|
 | Gauge | [RingGauge](../../resources/js/components/temari/RingGauge.tsx): today's distance on the outer ring, the week's on the inner one, the posed face inside. A dotted track has nothing to fill | [EffortHero](../../resources/js/components/temari/EffortHero.tsx) on Home (`thinking` while the first sync runs), which each other page adopts as it is rebuilt |
 | Gutter tag | 40px beside the voice line, above the eyes-only cut so the whole face shows | RunLenses header |
-| Sleepy inline | the `sleepy` pose beside the copy | EmptyPanel |
+| Sleepy inline | the `sleepy` pose beside the copy | the Inbox's empty card, EmptyPanel's `face` |
 | Hero + draw-in | 72px, traced in once | Onboarding's connected step, TemariNudgeModal (its `pose` prop: `neutral` for the notification and demo nudges, `neutral` for the replan confirms, `concerned` for the destructive confirms: delete account, clear race, reset zones and the disconnects) |
 | Face only | the face as the centre of a ring | Onboarding's required-pace ring |
 | Thinking mark | 40px `thinking` beside AnalysisStatus's skeleton, opt-in via `thinkingMark` | the calendar's weekly recap |

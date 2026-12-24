@@ -187,7 +187,7 @@ distance/pace stat chips render.
 
 ## Grouped sections and the time toggle
 
-Rows render grouped into **Today / This week / Earlier**
+Rows render grouped into **today / this week / earlier**
 ([inboxBuckets.ts](../../resources/js/components/inbox/inboxBuckets.ts)), a pure client-side
 grouping over whatever rows the window holds, no backend shape change. The "this week"
 boundary is Monday-start, matching the backend's own week convention (`startOfWeek(Carbon::MONDAY)`,
