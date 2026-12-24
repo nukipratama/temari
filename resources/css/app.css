@@ -300,9 +300,7 @@
        rather than overwriting --radius-lg/--shadow-e*, which are reused across
        ~170 unrelated call sites. New surfaces opt in by name. */
     --radius-panel: 26px;
-    --shadow-panel:
-        0 4px 6px -1px rgba(23, 31, 40, 0.11),
-        0 2px 4px -2px rgba(23, 31, 40, 0.08);
+    --shadow-panel: 0 4px 6px -1px rgba(23, 31, 40, 0.11), 0 2px 4px -2px rgba(23, 31, 40, 0.08);
 
     /* Fixed on both grounds: the modal backdrop and the mark on a saturated fill
        (switch thumb, skip link label). */
@@ -312,14 +310,10 @@
     /* ─── Elevation ────────────────────────────────────────────────────
        Warm-tinted, never neutral: a grey shadow on a cream ground reads
        dirty. e1 resting card · e2 floating UI · e3 sheet · e4 modal. */
-    --shadow-e1:
-        0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
-    --shadow-e2:
-        0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
-    --shadow-e3:
-        0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
-    --shadow-e4:
-        0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
+    --shadow-e1: 0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
+    --shadow-e2: 0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
+    --shadow-e3: 0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
+    --shadow-e4: 0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
 
     /* Page content width — the centered column cap shared by the top nav,
        PageContainer, and the devtools header (`max-w-page`). Eases up at 2xl
@@ -1111,8 +1105,7 @@ body:has(#app > *) #boot-shell {
     .card-glow {
         box-shadow:
             0 0 0 1px color-mix(in oklab, var(--rarity, white) 55%, transparent),
-            inset 0 0 calc(16px * var(--glow-strength, 1))
-                color-mix(in oklab, var(--rarity, white) 65%, transparent);
+            inset 0 0 calc(16px * var(--glow-strength, 1)) color-mix(in oklab, var(--rarity, white) 65%, transparent);
     }
 }
 
@@ -1212,3 +1205,4 @@ body:has(#app > *) #boot-shell {
             0 0 0 1px rgba(241, 245, 248, 0.2), 0 24px 56px rgba(0, 0, 0, 0.55);
     }
 }
+
