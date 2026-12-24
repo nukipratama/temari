@@ -19,8 +19,7 @@ it('stores a summary and times that match a distance another connection is chang
 
     $other = DB::connection('analytics');
     $other->statement('set session innodb_lock_wait_timeout = 1');
-    $write = static fn (): int => $other->table('activity_details')->where('id', $detail->id)->update(['distance' => 900.0, 'record_times' => null]);
-    $write();
+    $other->table('activity_details')->where('id', $detail->id)->update(['distance' => 900.0, 'record_times' => null]);
     $tries = 0;
     $waited = false;
     DB::listen(static function (QueryExecuted $query) use ($other, $detail, &$tries, &$waited): void {
