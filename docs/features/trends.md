@@ -91,7 +91,7 @@ what that means (`formStatusMeaning`, `resources/js/lib/formStatus.ts`), or how 
 Opened, it shows:
 
 - the signed load balance (long-term minus short-term load);
-- a strip of the last 90 days, each day's status (`BAND_BUCKET`, mirroring
+- a strip of the last 90 days, each day's status (`loadBalanceOf`, mirroring
   [TrainingLoad::formStatus()](app/Services/Run/Metrics/TrainingLoad.php)) bucketed into fresh, steady or heavy
   (`fatigued` and `overreaching` both heavy) and collapsed into runs;
 - load, sameness and total cost over the trailing seven dates, each with a one-line gloss naming the athlete's own

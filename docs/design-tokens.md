@@ -451,7 +451,7 @@ A section label is [Eyebrow](../resources/js/components/ui/Eyebrow.tsx) over the
 boundary: a **title** names a section or block and is sans sentence case; a **caption** labels one
 figure, control, chip, unit or column and is set in caps (`<Eyebrow kind="caption">`, or the
 `.text-label-*` utility directly in a form or table). "Hard min this week" is a title; the eyebrow
-above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`; comparison titles write "vs" lowercase and the rest in Title Case ("vs Last Week"). A label whose content is a date or countdown is a
+above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`. A label whose content is a date or countdown is a
 caption, since the date formatters write lowercase months. The operator screens keep their own sans
 [SectionHeading](../resources/js/components/narration/SectionHeading.tsx), which nothing outside
 `components/narration/` imports.
