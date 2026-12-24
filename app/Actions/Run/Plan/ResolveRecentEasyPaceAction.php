@@ -37,4 +37,9 @@ class ResolveRecentEasyPaceAction
 
         return $this->memo[$key] = $paces->isEmpty() ? null : (float) $paces->median();
     }
+
+    public function forget(): void
+    {
+        $this->memo = [];
+    }
 }

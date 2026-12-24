@@ -26,24 +26,18 @@ final class ProjectedSession extends PlannedSession
     }
 
     #[Override]
-    public function __get($key): mixed
+    public function getAttribute($key): mixed
     {
         if (array_key_exists($key, $this->read)) {
             return $this->read[$key];
         }
 
-        $value = parent::__get($key);
+        $value = parent::getAttribute($key);
         if (! $value instanceof Carbon) {
             $this->read[$key] = $value;
         }
 
         return $value;
-    }
-
-    #[Override]
-    public function __isset($key): bool
-    {
-        return $this->__get($key) !== null;
     }
 
     /** Keeps a typed value as given, and an array as its JSON column would hand it back. */

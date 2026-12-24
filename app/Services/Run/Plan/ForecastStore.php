@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
+use App\Actions\Run\Plan\ResolveActiveRaceAction;
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
+use App\Actions\Run\Plan\ResolveRecentEasyPaceAction;
+use App\Actions\Run\Plan\ResolveRecentLongestRunAction;
+use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
+use App\Actions\Run\Plan\ResolveTrainingPreferenceAction;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
+use App\Services\Run\Metrics\VdotEstimator;
 use App\Support\RunningBuild;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -45,6 +53,14 @@ final readonly class ForecastStore
     public function __construct(
         private PlanForecast $forecast,
         private LongRunReach $longRunReach,
+        private ResolveActiveRaceAction $activeRace,
+        private ResolvePlannedSessionsAction $plannedSessions,
+        private ResolveTrailingWeeksAction $trailingWeeks,
+        private ResolveTrainingPreferenceAction $trainingPreference,
+        private ResolveRecentLongestRunAction $recentLongestRun,
+        private ResolveRecentEasyPaceAction $recentEasyPace,
+        private ResolveDistanceRecordsAction $distanceRecords,
+        private VdotEstimator $vdotEstimator,
     ) {
     }
 
@@ -76,7 +92,7 @@ final readonly class ForecastStore
     public function prepare(User $user, Season $season, RaceGoal $race, Carbon $today): void
     {
         if ($this->shortfall($user, $season, $race, $today) !== null && LongRunReach::mayMove($race, $today)) {
-            $this->answer('later-race', $user, $season, $today, fn (): ?array => $this->longRunReach->laterRace($user, $season, $race, $today));
+            $this->answer('later-race', $user, $season, $today, fn (): ?array => $this->longRunReach->laterRace($user, $season, $race->fresh() ?? $race, $today));
         }
     }
 
@@ -93,12 +109,26 @@ final readonly class ForecastStore
             return $known['answer'];
         }
 
+        $this->forgetReads($user);
         $answer = $workOut();
         if (self::key($question, $user, $season, $today) === $key) {
             Cache::put($key, ['answer' => $answer], now()->addDays(self::KEPT_DAYS));
         }
 
         return $answer;
+    }
+
+    /** Drops what this request read before the fingerprint was taken, which may be older than the rows it names. */
+    private function forgetReads(User $user): void
+    {
+        $this->activeRace->forget($user->id);
+        $this->plannedSessions->forget($user->id);
+        $this->trailingWeeks->forget($user->id);
+        $this->trainingPreference->forget($user->id);
+        $this->recentLongestRun->forget();
+        $this->recentEasyPace->forget();
+        $this->distanceRecords->forget($user->id);
+        $this->vdotEstimator->forget($user);
     }
 
     private static function key(string $question, User $user, Season $season, Carbon $today): string
@@ -117,7 +147,7 @@ final readonly class ForecastStore
 
         return [
             ...$rows,
-            PlannedSession::query()->where('user_id', $user->id)->where('date', '>=', $since->min($season->starts_at)->toDateString())->orderBy('id')->toBase()->get()->map(static fn (object $row): array => (array) $row)->all(),
+            PlannedSession::query()->where('user_id', $user->id)->where('date', '>=', $since->min($season->starts_at)->copy()->startOfWeek(Carbon::MONDAY)->toDateString())->orderBy('id')->toBase()->get()->map(static fn (object $row): array => (array) $row)->all(),
             (array) PlannedSession::query()->where('user_id', $user->id)->toBase()->selectRaw('count(*) as sessions, sum(crc32(concat(id, updated_at))) as versions')->first(),
             (array) ActivityDetail::query()->forUser($user->id)->toBase()
                 ->selectRaw("count(*) as runs, sum(crc32(concat_ws('|', activity_details.id, activity_details.updated_at, start_date_local, distance, elapsed_time, moving_time, ifnull(whole_run_record_sec, '-'), ifnull(trimp_edwards, '-'), has_heartrate))) as versions")

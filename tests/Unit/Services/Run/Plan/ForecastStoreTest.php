@@ -140,3 +140,32 @@ it('keeps no answer the plan changed under', function (): void {
     expect($changed)->toBeTrue()
         ->and(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->following($user, $season, Carbon::today())))->toBeTrue();
 });
+
+it('works an answer out from the rows as they stand, whatever the request read before they changed', function (string $table, string $column, string|int|float $value): void {
+    [$user, $season, $race] = forecastStoreAthlete();
+    $today = Carbon::today();
+    $store = app(ForecastStore::class);
+    $before = app(PlanForecast::class)->following($user, $season, $today);
+
+    DB::table($table)->when(
+        $table === 'activity_details',
+        fn ($query) => $query->whereIn('activity_id', DB::table('activities')->where('user_id', $user->id)->select('id')),
+        fn ($query) => $query->where('user_id', $user->id),
+    )->update([$column => $value]);
+    $store->prepare($user, $season, $race, $today);
+
+    app()->forgetScopedInstances();
+    $following = app(PlanForecast::class)->following($user, $season, $today);
+    app()->forgetScopedInstances();
+    $laterRace = app(LongRunReach::class)->laterRace($user, $season, nonNull($race->fresh()), $today);
+
+    expect($following)->not->toBe($before)
+        ->and(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->following($user, $season, $today)))->toBeFalse()
+        ->and(app(ForecastStore::class)->following($user, $season, $today))->toBe($following)
+        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $today))->toBe(['answer' => $laterRace]);
+})->with([
+    'the race' => ['race_goals', 'distance_m', 18_000],
+    'the plan' => ['planned_sessions', 'skipped', 1],
+    'the days to run on' => ['training_preferences', 'sessions_per_week', 5],
+    'the runs' => ['activity_details', 'distance', 4_321],
+]);

@@ -33,3 +33,13 @@ it('reads back what it is given the way a saved row would', function (): void {
         ->and($day->status)->toBe(PlannedSessionStatus::Planned)
         ->and($day->day())->toBe('2026-09-24');
 });
+
+it('hands a collection the value it was given over the one the row held', function (): void {
+    $row = PlannedSession::factory()->for(User::factory())->create(['date' => '2026-09-24', 'prescribed_km' => 6.5, 'unfloored_km' => 6.0])->fresh();
+    $day = ProjectedSession::from(nonNull($row))->fill(['prescribed_km' => 8.25, 'unfloored_km' => null]);
+
+    expect(collect([$day])->sum('prescribed_km'))->toBe(8.25)
+        ->and(collect([$day])->whereNotNull('unfloored_km'))->toBeEmpty()
+        ->and($day['prescribed_km'])->toBe(8.25)
+        ->and(isset($day['unfloored_km'], $day->unfloored_km))->toBeFalse();
+});
