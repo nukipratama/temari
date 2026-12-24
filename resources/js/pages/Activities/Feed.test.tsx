@@ -122,6 +122,7 @@ describe('Activities/Feed', () => {
                     'weeklySnapshots',
                     'stravaSync',
                     'hasOlderWeeks',
+                    'hasRunsElsewhere',
                     'rangeFilter',
                     'rangeAutoWidened',
                 ],

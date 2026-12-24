@@ -38,6 +38,7 @@ const EMPTY_RELOAD = [
     ...DEFERRED,
     'stravaSync',
     'hasOlderWeeks',
+    'hasRunsElsewhere',
     'rangeFilter',
     'rangeAutoWidened',
 ];
