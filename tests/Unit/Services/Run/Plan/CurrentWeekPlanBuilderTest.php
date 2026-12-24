@@ -385,6 +385,30 @@ it('sends the general zone for a week of a season with no race, and the block zo
     Carbon::setTestNow();
 });
 
+it('names the zone of a race season\'s week without another read of the race', function (string $raceDate, string $zone): void {
+    Carbon::setTestNow('2026-08-12');
+    $user = User::factory()->create();
+    seedWeekOfSessions($user, Carbon::today()->startOfWeek(Carbon::MONDAY));
+    $race = RaceGoal::factory()->for($user)->create(['race_date' => $raceDate, 'distance_m' => 10_000]);
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-10', 'ends_at' => $raceDate, 'race_goal_id' => $race->id]);
+    app()->forgetScopedInstances();
+    $raceReads = 0;
+    $seasonReads = 0;
+    DB::listen(function (QueryExecuted $query) use (&$raceReads, &$seasonReads): void {
+        $raceReads += str_starts_with($query->sql, 'select * from `race_goals`') ? 1 : 0;
+        $seasonReads += str_starts_with($query->sql, 'select * from `seasons`') ? 1 : 0;
+    });
+
+    expect(weekPlanHome($user)['zone'])->toBe($zone)
+        ->and($raceReads)->toBe(1)
+        ->and($seasonReads)->toBe(1);
+
+    Carbon::setTestNow();
+})->with([
+    'before the block opens' => ['2027-02-28', 'general'],
+    'inside the block' => ['2026-10-04', 'block'],
+]);
+
 it('applies the multi-week Build ramp, not an isolated week-1 multiplier', function (): void {
     Carbon::setTestNow('2026-08-24'); // a Monday, so "current week" starts exactly here
     $user = User::factory()->create();

@@ -7,6 +7,7 @@ namespace App\Services\Run\Plan;
 use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\PlannedSessionStatus;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -86,7 +87,7 @@ final readonly class CurrentWeekPlanBuilder
 
         return [
             'phase' => $week['phase']->value,
-            'zone' => $this->zoneOf($user, $today),
+            'zone' => $this->zoneOf($user, $today, $race),
             'planned_km_this_week' => $week['total_km'],
             'planned_km_eased_from' => $week['eased_from_total_km'],
             'hard_budget' => $this->weekHardBudget->of($user, $today, $week['adaptation'], $currentWeekSessions, $ranDates),
@@ -103,9 +104,13 @@ final readonly class CurrentWeekPlanBuilder
         ];
     }
 
-    private function zoneOf(User $user, Carbon $today): string
+    private function zoneOf(User $user, Carbon $today, ?RaceGoal $race): string
     {
         $season = $this->season->currentAsOf($user->id, $today);
+        if ($season instanceof Season && $race instanceof RaceGoal && $season->race_goal_id === $race->id) {
+            $season->setRelation('raceGoal', $race);
+        }
+
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $arcWeek = $season instanceof Season
             ? array_find(PhaseSchedule::forSeason($season), static fn (array $week): bool => $week['week_start']->isSameDay($weekStart))
