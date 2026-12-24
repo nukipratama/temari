@@ -9,6 +9,7 @@ use App\Models\ActivityDetail;
 use App\Models\ActivityStream;
 use App\Models\User;
 use App\Services\Run\Ingest\ActivityPipeline;
+use App\Services\Run\Metrics\PersonalRecords;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
@@ -76,16 +77,20 @@ final readonly class RecalibratedSummaries
                     $detail->fill($this->pipeline->summaryFor($user, $detail, $data));
                     $recomputed++;
                 }
+                if ($detail->isDirty('stream_summary')) {
+                    $detail->record_times = PersonalRecords::categoryValues($detail);
+                }
                 $attributes = $detail->getAttributes();
                 $rows[] = [
                     'activity_id' => $detail->activity_id,
                     'zones_hash' => self::zonesHash($user),
                     'stream_summary' => $attributes['stream_summary'],
                     'trimp_edwards' => $attributes['trimp_edwards'],
+                    'record_times' => $attributes['record_times'],
                     'created_at' => Carbon::now(),
                 ];
             }
-            DB::table(self::TABLE)->upsert($rows, ['activity_id'], ['zones_hash', 'stream_summary', 'trimp_edwards', 'created_at']);
+            DB::table(self::TABLE)->upsert($rows, ['activity_id'], ['zones_hash', 'stream_summary', 'trimp_edwards', 'record_times', 'created_at']);
 
             return $recomputed;
         }, self::DEADLOCK_ATTEMPTS);
@@ -115,6 +120,7 @@ final readonly class RecalibratedSummaries
             ->update([
                 'activity_details.stream_summary' => DB::raw(self::TABLE.'.stream_summary'),
                 'activity_details.trimp_edwards' => DB::raw(self::TABLE.'.trimp_edwards'),
+                'activity_details.record_times' => DB::raw('COALESCE('.self::TABLE.'.record_times, activity_details.record_times)'),
                 'activity_details.updated_at' => Carbon::now(),
             ]);
         DB::table(self::TABLE)->whereIn('activity_id', Activity::query()->withStubs()->where('user_id', $user->id)->select('id'))->delete();

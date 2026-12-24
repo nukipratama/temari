@@ -14,6 +14,7 @@ return new class () extends Migration {
             $table->char('zones_hash', 32);
             $table->json('stream_summary')->nullable();
             $table->double('trimp_edwards')->nullable();
+            $table->text('record_times')->nullable();
             $table->timestamp('created_at');
         });
     }

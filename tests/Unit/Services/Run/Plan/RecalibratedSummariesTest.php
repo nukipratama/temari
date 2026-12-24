@@ -67,7 +67,8 @@ function recomputedOneByOne(User $user): array
 it('ends with every stored column as recomputing each run on its own leaves it', function (): void {
     $user = athleteWithStoredRuns(30);
     $expected = recomputedOneByOne($user);
-    expect($expected)->not->toBe(storedDetails($user));
+    expect($expected)->not->toBe(storedDetails($user))
+        ->and(array_column($expected, 'record_times'))->each->toBeString()->toContain('"best_5min"');
 
     $steps = finishRecalibration($user);
 
@@ -194,9 +195,26 @@ it('leaves a run with an empty stream as it is, and still finishes', function ()
     $user = athleteWithStoredRuns(1);
     $activity = Activity::query()->where('user_id', $user->id)->firstOrFail();
     nonNull($activity->stream)->update(['data' => []]);
+    DB::table('activity_details')->where('activity_id', $activity->id)->update(['record_times' => '{"1km":344.8275862068966}']);
     $before = storedDetails($user);
 
     finishRecalibration($user);
 
     expect(storedDetails($user))->toBe($before);
+});
+
+it('keeps the record times of a run without streams, whenever they were stored', function (): void {
+    $user = athleteWithStoredRuns(2);
+    [$streamless, $empty] = Activity::query()->where('user_id', $user->id)->orderBy('id')->get()->all();
+    nonNull($streamless->stream)->delete();
+    nonNull($empty->stream)->update(['data' => []]);
+    $times = '{"1km":344.8275862068966}';
+    DB::table('activity_details')->where('activity_id', $streamless->id)->update(['record_times' => $times]);
+    DB::table('activity_details')->where('activity_id', $empty->id)->update(['record_times' => null]);
+
+    recalibrationStep($user);
+    DB::table('activity_details')->where('activity_id', $empty->id)->update(['record_times' => $times]);
+    finishRecalibration($user);
+
+    expect(array_column(storedDetails($user), 'record_times'))->toBe([$times, $times]);
 });

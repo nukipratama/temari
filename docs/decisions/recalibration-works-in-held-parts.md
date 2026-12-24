@@ -20,7 +20,7 @@ One job decoded and recomputed every stored run in one transaction. It took abou
 
 ## Decision
 
-- [RecalibratedSummaries](app/Services/Run/Plan/RecalibratedSummaries.php) works out 25 runs per job and holds the results in `recalibrated_summaries`, which nothing else reads. Each job queues the next.
+- [RecalibratedSummaries](app/Services/Run/Plan/RecalibratedSummaries.php) works out 25 runs per job and holds the results, with the record times each one gives, in `recalibrated_summaries`, which nothing else reads. Each job queues the next.
 - Once no run is left, one last job moves the held results onto the runs, rebuilds the weeks, regenerates the plan and marks the recalibration complete, all in one transaction.
 - A held result counts only for the zones it was worked out under and for the recalibration in progress. Zones that change halfway, or an abandoned recalibration, make it count as missing, so it is worked out again.
 - Storing a run's detail or streams drops its held result, so a run synced halfway is worked out from its new streams.
