@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import {
     act,
+    cleanup,
     fireEvent,
     render,
     screen,
@@ -49,7 +50,10 @@ const open = (title: RegExp) =>
 
 const bar = () => screen.queryByRole('region', { name: 'unsaved changes' });
 
-afterEach(settle);
+afterEach(async () => {
+    cleanup();
+    await settle();
+});
 
 beforeEach(() => {
     localStorage.clear();
