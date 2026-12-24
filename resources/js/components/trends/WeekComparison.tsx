@@ -1,272 +1,55 @@
-import type {
-    FormStatus,
-    TrainingLoad,
-    WeekComparison as WeekComparisonPayload,
-} from '@/types/inertia';
+import type { WeekComparison as WeekComparisonPayload } from '@/types/inertia';
 
-import MetricExplainer from '@/components/MetricExplainer';
-import Chip from '@/components/ui/Chip';
-import Eyebrow from '@/components/ui/Eyebrow';
-import StatTile, { Stat, StatDelta } from '@/components/ui/StatTile';
-import {
-    formatSignedForm,
-    formStatusMeaning,
-    formStatusTone,
-    formStatusWord,
-} from '@/lib/formStatus';
-import { ID_MONTH_SHORT, formatShortDateId } from '@/lib/pace';
+import { Card } from '@/components/ui/card';
+import { StatDelta } from '@/components/ui/StatTile';
+import { weekdayLabel } from '@/lib/plan';
 
-const DAY_MS = 86_400_000;
-
-function warmUpLine(knownFrom: string, asOf: string): string {
-    const daysToGo = Math.max(
-        1,
-        Math.round((Date.parse(knownFrom) - Date.parse(asOf)) / DAY_MS),
-    );
-
-    return `still learning your load · ${daysToGo} ${daysToGo === 1 ? 'day' : 'days'} to go`;
-}
-
-function FormChip({ status }: Readonly<{ status: FormStatus }>) {
-    return <Chip tone={formStatusTone(status)}>{formStatusWord(status)}</Chip>;
-}
-
-/** Plain-primary-label + jargon-behind-a-ⓘ for the three side-by-side cost
- *  tiles (voice-and-tone's jargon-accessibility tier). */
-function TileLabel({
-    plain,
-    metricKey,
-}: Readonly<{ plain: string; metricKey: 'trimp' | 'monotony' | 'strain' }>) {
-    return (
-        <>
-            {plain}
-            <MetricExplainer metricKey={metricKey} size="xs" />
-        </>
-    );
-}
-
-type WeeklyRange = { low: number; high: number } | null;
-
-/** "steady for you: 400 to 500.": the athlete's own normal range, when
- *  there's enough history to size one. */
-function trimpMeaning(weeklyTrimp: number | null, range: WeeklyRange): string {
-    if (weeklyTrimp === null || range === null) {
-        return 'heart rate and time, added up over your last 7 days.';
+function runsLine(runs: number, lastWeek: number | null): string {
+    const count = `${runs} ${runs === 1 ? 'run' : 'runs'}`;
+    if (lastWeek === null) {
+        return count;
+    }
+    const change = runs - lastWeek;
+    if (change === 0) {
+        return `${count}, the same`;
     }
 
-    return `steady for you: ${range.low} to ${range.high}.`;
+    return `${count}, ${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'}`;
 }
 
-/** Same shape as {@link trimpMeaning}, for how varied the week was. */
-function monotonyMeaning(monotony: number | null, range: WeeklyRange): string {
-    if (monotony === null) {
-        return "how varied your training's been. every run at the same effort pushes this up, so mix in an easy day to bring it down.";
-    }
-
-    if (range === null) {
-        return "how varied your training's been over your last 7 days.";
-    }
-
-    return `steady for you: ${range.low.toFixed(1)} to ${range.high.toFixed(1)}.`;
-}
-
-/** Same shape as {@link trimpMeaning}, for the week's total cost. */
-function strainMeaning(strain: number | null, range: WeeklyRange): string {
-    if (strain === null) {
-        return "the week's effort multiplied by how varied it was, the total cost you're carrying.";
-    }
-
-    if (range === null) {
-        return "the week's effort multiplied by how varied it was, over your last 7 days.";
-    }
-
-    return `steady for you: ${range.low} to ${range.high}.`;
-}
-
-function dateParts(iso: string): {
-    day: number;
-    month: string | undefined;
-    year: string | undefined;
-} {
-    const [year, month, day] = iso.split('-');
-
-    return { day: Number(day), month: ID_MONTH_SHORT[Number(month) - 1], year };
-}
-
-function dateRangeLabel(
-    range: WeekComparisonPayload['date_ranges']['this_week'],
-): string {
-    if (range.start === range.end) return formatShortDateId(range.end);
-
-    const start = dateParts(range.start);
-    const end = dateParts(range.end);
-
-    if (start.year !== end.year)
-        return `${formatShortDateId(range.start)}–${formatShortDateId(range.end)}`;
-    if (start.month === end.month)
-        return `${start.day}–${end.day} ${end.month} ${end.year}`;
-
-    return `${start.day} ${start.month}–${end.day} ${end.month} ${end.year}`;
-}
-
-interface WeekComparisonProps {
-    weekComparison: WeekComparisonPayload;
-    load: TrainingLoad | null;
-    className?: string;
-}
-
-/**
- * "vs last week" carries both halves of the page's question: km leads as
- * the section's hero number with its delta beside it, runs is a plain stat
- * line beneath it, and TRIMP/monotony/strain — three side-by-side secondary
- * numbers — stay stat tiles per MASTER.md.
- */
+/** This week's km and runs so far, against last week through the same weekday. */
 export default function WeekComparison({
     weekComparison,
-    load,
-    className,
-}: Readonly<WeekComparisonProps>) {
+}: Readonly<{ weekComparison: WeekComparisonPayload }>) {
     const {
-        this_week_km,
-        last_week_km,
-        this_week_runs,
-        last_week_runs,
-        date_ranges,
+        this_week_km: km,
+        last_week_km: lastKm,
+        this_week_runs: runs,
+        last_week_runs: lastRuns,
+        date_ranges: dates,
     } = weekComparison;
 
     return (
-        <section className={className}>
-            <Eyebrow as="h2" token="small" tone="ink-2">
-                vs Last Week
-            </Eyebrow>
-            <p className="mt-1 text-xs text-text-3">
-                this week · {dateRangeLabel(date_ranges.this_week)}, last week ·{' '}
-                {dateRangeLabel(date_ranges.last_week)}
-            </p>
-            <Stat
-                className="mt-3"
-                label="km this week"
-                value={this_week_km !== null ? this_week_km.toFixed(1) : '—'}
-                delta={
-                    this_week_km !== null && last_week_km !== null ? (
-                        <StatDelta
-                            value={this_week_km - last_week_km}
-                            unit=" km"
-                        />
-                    ) : undefined
-                }
-                sub={
-                    last_week_km !== null
-                        ? `${last_week_km.toFixed(1)} km last week`
-                        : undefined
-                }
-            />
-            <Stat
-                className="mt-3"
-                size="sm"
-                label="runs this week"
-                value={this_week_runs !== null ? String(this_week_runs) : '—'}
-                delta={
-                    this_week_runs !== null && last_week_runs !== null ? (
-                        <StatDelta
-                            value={this_week_runs - last_week_runs}
-                            decimals={0}
-                        />
-                    ) : undefined
-                }
-                sub={
-                    last_week_runs !== null
-                        ? `${last_week_runs} last week`
-                        : undefined
-                }
-            />
-
-            <hr className="my-4 border-dashed border-border" />
-
-            {load === null ? (
-                <p className="text-sm text-text-3">
-                    not enough training history yet to read the cost side.
+        <Card>
+            <h2 className="type-title">this week so far</h2>
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                <p className="type-figure flex-none whitespace-nowrap">
+                    {km === null ? '—' : km.toFixed(1)}
+                    {km !== null && (
+                        <span className="type-title ml-1"> km</span>
+                    )}
                 </p>
-            ) : (
-                <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="text-label-micro text-text-3">
-                            load balance as of{' '}
-                            {formatShortDateId(date_ranges.load.end)}
-                        </span>
-                        {load.form_status === null ? (
-                            <Chip>learning</Chip>
-                        ) : (
-                            <span className="inline-flex items-center gap-2.5">
-                                <FormChip status={load.form_status} />
-                                <span className="text-xs text-text-3 tabular-nums">
-                                    {formatSignedForm(load.form)}
-                                </span>
-                            </span>
-                        )}
-                    </div>
-                    <p className="text-sm leading-relaxed text-foreground">
-                        {load.form_status === null
-                            ? warmUpLine(
-                                  load.form_known_from,
-                                  date_ranges.load.end,
-                              )
-                            : formStatusMeaning(load.form_status)}
-                    </p>
-                    <hr className="border-dashed border-border" />
-                    <p className="text-xs text-text-3">
-                        last 7 days · {dateRangeLabel(date_ranges.load)}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">
-                        <StatTile
-                            subgrid
-                            label={<TileLabel plain="load" metricKey="trimp" />}
-                            value={
-                                load.weekly_trimp !== null
-                                    ? String(Math.round(load.weekly_trimp))
-                                    : '—'
-                            }
-                            sub={trimpMeaning(
-                                load.weekly_trimp,
-                                load.weekly_trimp_range,
-                            )}
-                        />
-                        <StatTile
-                            subgrid
-                            label={
-                                <TileLabel
-                                    plain="sameness"
-                                    metricKey="monotony"
-                                />
-                            }
-                            value={
-                                load.monotony !== null
-                                    ? load.monotony.toFixed(1)
-                                    : '—'
-                            }
-                            sub={monotonyMeaning(
-                                load.monotony,
-                                load.monotony_range,
-                            )}
-                        />
-                        <StatTile
-                            subgrid
-                            label={
-                                <TileLabel
-                                    plain="total cost"
-                                    metricKey="strain"
-                                />
-                            }
-                            value={
-                                load.strain !== null
-                                    ? String(Math.round(load.strain))
-                                    : '—'
-                            }
-                            sub={strainMeaning(load.strain, load.strain_range)}
-                        />
-                    </div>
-                </div>
-            )}
-        </section>
+                <ul className="type-label min-w-0 flex-1 basis-36 text-right text-text-2">
+                    {km !== null && lastKm !== null && (
+                        <li>
+                            <StatDelta value={km - lastKm} unit=" km" /> on last
+                            week by{' '}
+                            {weekdayLabel(dates.this_week.end).toLowerCase()}
+                        </li>
+                    )}
+                    {runs !== null && <li>{runsLine(runs, lastRuns)}</li>}
+                </ul>
+            </div>
+        </Card>
     );
 }

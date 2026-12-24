@@ -22,22 +22,11 @@ use App\Services\Run\Plan\WeekSessionTypesBuilder;
 use App\Services\AI\AnalysisType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use App\Enums\PrCategory;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    /**
-     * @var list<PrCategory>
-     */
-    private const array RECORD_CATEGORIES = [
-        PrCategory::Km5,
-        PrCategory::Km10,
-        PrCategory::HalfMarathon,
-        PrCategory::Marathon,
-    ];
-
     public function __invoke(
         Request $request,
         LifetimeStats $lifetimeStats,
@@ -94,7 +83,7 @@ class ProfileController extends Controller
                 'has_activity' => $loadLifetime()['has_activity'],
             ],
             'profileVoice' => fn (): array => $this->resolveProfileVoice($user),
-            'records' => fn (): array => $this->records($user),
+            'records' => fn (): array => PersonalRecord::raceDistanceBests($user->id),
             'fitness' => Inertia::defer(fn (): ?array => $this->fitness($vdotEstimator, $thresholdEstimator, $trainingPaceCalculator, $weekSessionTypes, $user, $today, $activeRace)),
             'timeInZone' => Inertia::defer(fn (): ?array => $timeInZoneSummary->forUser($user, $today) ?: null),
             'season' => Inertia::defer(fn (): ?array => $seasonPayloadBuilder->profileSeasonPayload($user, $loadSeason(), $today)),
@@ -148,23 +137,5 @@ class ProfileController extends Controller
             ->first();
 
         return Analysis::toPayload($row, AnalysisType::ProfileVoice, $subjectType, $user->id, $discriminator);
-    }
-
-    /**
-     * @return list<array{category: string, value_sec: float|null, set_at: string|null}>
-     */
-    private function records(User $user): array
-    {
-        $records = PersonalRecord::query()
-            ->where('user_id', $user->id)
-            ->whereIn('category', self::RECORD_CATEGORIES)
-            ->get()
-            ->keyBy(fn (PersonalRecord $record): string => $record->category->value);
-
-        return array_map(fn (PrCategory $category): array => [
-            'category' => $category->value,
-            'value_sec' => $records->get($category->value)?->value_sec,
-            'set_at' => $records->get($category->value)?->set_at->toDateString(),
-        ], self::RECORD_CATEGORIES);
     }
 }

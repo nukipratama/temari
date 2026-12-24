@@ -1,6 +1,6 @@
 import type { ActiveElement, Chart, ChartEvent, Plugin } from 'chart.js';
 
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 import type { FormStatus } from '@/types/inertia';
 
@@ -8,9 +8,9 @@ import ChartRangeChips, {
     RANGE_DAYS,
 } from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
-import { StatDelta } from '@/components/ui/StatTile';
+import MetricExplainer from '@/components/MetricExplainer';
+import EffortHero from '@/components/temari/EffortHero';
 import { useChartZoom } from '@/hooks/useChartZoom';
-import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
 import { trailingWindow } from '@/lib/chartZoom';
@@ -36,69 +36,16 @@ const NO_ANNOTATIONS: FitnessChartAnnotations = { deload: [], race: [] };
 interface FitnessPanelProps {
     /** The full 365-day series ({@link FitnessTrendPoint}), oldest first. */
     trend: ReadonlyArray<FitnessTrendPoint>;
-    /** Only the deload marker is drawn here; race day stays off this chart, see
-     *  the "vs race day" comparison instead. */
+    /** Only the deload marker is drawn here; the race has its own line on the page. */
     annotations?: FitnessChartAnnotations;
-    /** Trailing days to shade, so "a month ago" is a place on the line. */
-    highlightDays?: number;
-    className?: string;
-}
-
-type BandBucket = 'fresh' | 'steady' | 'heavy' | 'learning';
-
-const BAND_BUCKET: Record<FormStatus, BandBucket> = {
-    fresh: 'fresh',
-    optimal: 'steady',
-    fatigued: 'heavy',
-    overreaching: 'heavy',
-};
-
-const BAND_COLOR: Record<BandBucket, string> = {
-    fresh: PALETTE.leaf,
-    steady: PALETTE.stone,
-    heavy: PALETTE.ember,
-    learning: PALETTE.line,
-};
-
-const BAND_LABEL: Record<BandBucket, string> = {
-    fresh: 'fresh',
-    steady: 'steady',
-    heavy: 'heavy',
-    learning: 'still learning your load',
-};
-
-interface BandRun {
-    bucket: BandBucket;
-    length: number;
-    /** The run's first date — a stable, real key, unlike its array index. */
-    startDate: string;
-}
-
-/** Collapses the per-day form-status band into contiguous runs, so the strip
- *  is a handful of flex segments rather than one per day. */
-function bandRuns(trend: ReadonlyArray<FitnessTrendPoint>): BandRun[] {
-    const runs: BandRun[] = [];
-    for (const point of trend) {
-        const bucket =
-            point.form_status === null
-                ? 'learning'
-                : BAND_BUCKET[point.form_status];
-        const last = runs[runs.length - 1];
-        if (last && last.bucket === bucket) {
-            last.length += 1;
-        } else {
-            runs.push({ bucket, length: 1, startDate: point.date });
-        }
-    }
-    return runs;
+    /** Temari's line, under the figure. */
+    voice?: ReactNode;
+    action?: ReactNode;
 }
 
 interface FitnessOverlayOptions {
     deloadIndices: number[];
     deloadColor: string;
-    /** The visible index the trailing shade starts at, or null when none is in view. */
-    highlightFrom: number | null;
-    highlightColor: string;
     cursorIndex: number | null;
     cursorColor: string;
 }
@@ -129,35 +76,9 @@ function strokeVerticalAt(
     ctx.restore();
 }
 
-/**
- * Draws from `options.plugins.fitnessOverlay`: beneath the line, the last
- * `highlightDays` before today shaded so "a month ago" is a place on the line
- * (skipped when the window shows no edge of the shade); above it, a dashed line at each
- * deload-week index and the scrub cursor the readout points at.
- */
+/** Draws a dashed line at each deload week and the scrub cursor the readout points at. */
 const fitnessOverlayPlugin: Plugin<'line'> = {
     id: 'fitnessOverlay',
-    beforeDatasetsDraw(chart) {
-        const overlay = overlayOf(chart);
-        if (!overlay) return;
-        const { highlightFrom, highlightColor } = overlay;
-        if (highlightFrom === null) {
-            return;
-        }
-
-        const { ctx, chartArea } = chart;
-        if (!chart.scales.x) return;
-        const x0 = chart.scales.x.getPixelForValue(highlightFrom);
-        ctx.save();
-        ctx.fillStyle = highlightColor;
-        ctx.fillRect(
-            x0,
-            chartArea.top,
-            chartArea.right - x0,
-            chartArea.bottom - chartArea.top,
-        );
-        ctx.restore();
-    },
     afterDatasetsDraw(chart) {
         const overlay = overlayOf(chart);
         if (!overlay) return;
@@ -180,29 +101,51 @@ const CHART_PLUGINS = [fitnessOverlayPlugin];
 
 const MIN_SPAN_DAYS = 7;
 
+/** The hero block is dark on both grounds, so its chart is too. */
+const GROUND = CHART_GROUND.dark;
+
 /** "jul" — the short month a date falls in, for the headline's "since jul". */
 function monthShort(iso: string): string {
     const month = Number(iso.slice(5, 7)) - 1;
     return ID_MONTH_SHORT[month] ?? '';
 }
 
+/** The change since the window opened and the year's best, on the numbers as they are shown. */
+function loadFacts(
+    trend: ReadonlyArray<FitnessTrendPoint>,
+    now: number,
+    start: FitnessTrendPoint | undefined,
+): string[] {
+    const facts: string[] = [];
+    if (start !== undefined) {
+        const change = Math.round(now) - Math.round(start.ctl);
+        const since = `since ${monthShort(start.date)}`;
+        facts.push(
+            change === 0
+                ? `level ${since}`
+                : `${change > 0 ? '+' : '−'}${Math.abs(change)} ${since}`,
+        );
+    }
+    const best = Math.round(Math.max(...trend.map((point) => point.ctl)));
+    facts.push(
+        Math.round(now) >= best ? 'best this year' : `best this year ${best}`,
+    );
+
+    return facts;
+}
+
 /**
- * The long-term load line "vs a month ago" owns: one CTL series with a
- * categorical load balance band beneath it, range chips (1M/3M/1Y, default 3M)
- * plus pinch and ctrl + wheel zoom (see useChartZoom), a headline reading the
- * value now and the change since the window's start, and a scrub cursor that
- * swaps the headline for a per-day readout. Zoom redraws without a tween, so a
- * pinch tracks the fingers. No ATL line,
- * stat tiles or badge chips.
+ * Long-term load as Trends' hero: one line over the last 1M, 3M (default) or
+ * 1Y, with pinch and ctrl + wheel zoom (see useChartZoom), the value now as the
+ * figure, and a scrub cursor that swaps the label for that day's reading. Zoom
+ * redraws without a tween, so a pinch tracks the fingers.
  */
 export default function FitnessPanel({
     trend,
     annotations = NO_ANNOTATIONS,
-    highlightDays = 30,
-    className,
+    voice,
+    action,
 }: Readonly<FitnessPanelProps>) {
-    const isDark = useIsDarkGround();
-    const ground = isDark ? CHART_GROUND.dark : CHART_GROUND.light;
     const reducedMotion = useReducedMotion();
 
     const chartRef = useRef<HTMLDivElement>(null);
@@ -231,11 +174,6 @@ export default function FitnessPanel({
     const from =
         zoom.window.start > full.start ? Math.floor(zoom.window.start) + 1 : 0;
     const to = Math.floor(zoom.window.end) + 1;
-    const shadeStart = trend.length - highlightDays;
-    const highlightFrom =
-        highlightDays > 0 && shadeStart > from && shadeStart < to
-            ? shadeStart - from
-            : null;
 
     const [cursor, setCursor] = useState<{
         from: number;
@@ -243,6 +181,7 @@ export default function FitnessPanel({
     } | null>(null);
 
     const visible = useMemo(() => trend.slice(from, to), [trend, from, to]);
+    const endsToday = to >= trend.length;
 
     const deloadIndices = useMemo(() => {
         const deload = new Set(annotations.deload);
@@ -265,16 +204,22 @@ export default function FitnessPanel({
                 {
                     label: 'long-term load',
                     data: visible.map((p) => p.ctl),
-                    borderColor: ground.line,
-                    backgroundColor: 'transparent',
-                    borderWidth: 2,
-                    pointRadius: 0,
+                    borderColor: GROUND.line,
+                    backgroundColor: `${PALETTE.horizon}22`,
+                    borderWidth: 3,
+                    pointRadius: visible.map((_, index) =>
+                        endsToday && index === visible.length - 1 ? 5 : 0,
+                    ),
+                    pointBackgroundColor: GROUND.line,
+                    pointBorderColor: GROUND.pointBorder,
+                    pointBorderWidth: 2,
                     tension: 0.25,
-                    fill: false,
+                    fill: 'start',
+                    clip: 8,
                 },
             ],
         }),
-        [visible, labels, ground.line],
+        [visible, labels, endsToday],
     );
 
     const options = useMemo(
@@ -284,6 +229,7 @@ export default function FitnessPanel({
             animation: reducedMotion
                 ? (false as const)
                 : { duration: 900, easing: 'easeOutQuart' as const },
+            layout: { padding: { right: 8 } },
             interaction: { mode: 'index' as const, intersect: false },
             onHover: (
                 _event: ChartEvent,
@@ -307,139 +253,98 @@ export default function FitnessPanel({
                 fitnessOverlay: {
                     deloadIndices,
                     deloadColor: PALETTE.stone,
-                    highlightFrom,
-                    highlightColor: `${PALETTE.horizon}22`,
                     cursorIndex: null,
-                    cursorColor: ground.border,
+                    cursorColor: GROUND.border,
                 },
             },
             scales: {
                 x: {
                     grid: { display: false },
                     ticks: {
-                        color: ground.tick,
-                        font: { size: 9 },
+                        color: GROUND.tick,
+                        font: { size: 11 },
                         maxRotation: 0,
                         autoSkip: true,
-                        maxTicksLimit: 6,
-                    },
-                    border: { display: false },
-                },
-                y: {
-                    grid: { color: ground.grid },
-                    ticks: {
-                        color: ground.tick,
-                        font: { size: 10 },
                         maxTicksLimit: 4,
                     },
                     border: { display: false },
                 },
+                y: { display: false, grace: '10%' },
             },
         }),
-        [ground, reducedMotion, deloadIndices, highlightFrom, from],
-    );
-
-    const runs = useMemo(() => bandRuns(visible), [visible]);
-    const bucketsPresent = useMemo(
-        () => Array.from(new Set(runs.map((r) => r.bucket))),
-        [runs],
+        [reducedMotion, deloadIndices, from],
     );
 
     const latest = trend.at(-1);
     if (latest === undefined) {
         return (
-            <p className={className ?? 'text-sm text-text-2'}>
-                not enough training history yet to draw a trend.
-            </p>
+            <EffortHero
+                tone="rest"
+                gauge={false}
+                voice={voice}
+                action={
+                    <div className="flex flex-col gap-4">
+                        <p className="type-body">
+                            not enough training history yet to draw a trend.
+                        </p>
+                        {action}
+                    </div>
+                }
+            />
         );
     }
 
-    const rangeStart = visible[0];
     const activePoint =
         cursor !== null && cursor.from === from ? visible[cursor.index] : null;
-    const delta = rangeStart ? latest.ctl - rangeStart.ctl : null;
 
     return (
-        <div className={className}>
-            <div className="flex items-baseline justify-between gap-2">
-                {activePoint ? (
-                    <p className="min-w-0 truncate text-sm font-semibold tabular-nums text-foreground">
-                        {formatNaiveMonthDayId(activePoint.date)} · load{' '}
-                        {Math.round(activePoint.ctl)}
-                    </p>
-                ) : (
-                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums text-foreground">
-                        <span className="text-stat-sm font-bold">
-                            {Math.round(latest.ctl)}
-                        </span>
-                        {delta !== null && (
-                            <StatDelta value={Math.round(delta)} decimals={0} />
-                        )}
-                        {rangeStart && (
-                            <span className="text-xs font-normal text-text-3">
-                                since {monthShort(rangeStart.date)}
-                            </span>
-                        )}
-                    </p>
-                )}
-                <ChartRangeChips
-                    ranges={['1M', '3M']}
-                    allLabel="1Y"
-                    full={full}
-                    window={zoom.window}
-                    onChange={zoom.show}
-                />
-            </div>
-            <div
-                ref={chartRef}
-                role="img"
-                aria-label={`Long-term load over ${visible.length} days, now at ${latest.ctl.toFixed(1)}.`}
-                className="mt-2 h-[10.5rem]"
-                style={{ touchAction: 'pan-y' }}
-                data-no-pull-refresh
-            >
-                <DeferredLine
-                    data={data}
-                    options={options}
-                    plugins={CHART_PLUGINS}
-                    updateMode="none"
-                />
-            </div>
-            <div
-                className="mt-1 flex h-2.5 gap-px overflow-hidden rounded-full"
-                aria-hidden
-            >
-                {runs.map((run) => (
-                    <span
-                        key={run.startDate}
-                        style={{
-                            flexGrow: run.length,
-                            backgroundColor: BAND_COLOR[run.bucket],
-                            opacity: run.bucket === 'steady' ? 0.35 : 0.7,
-                        }}
-                    />
-                ))}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-end justify-between gap-3">
-                <p className="max-w-[34ch] text-xs leading-relaxed text-text-2">
-                    line: long-term load. strip: load balance.
-                </p>
-                <div className="flex flex-wrap gap-3 text-label-micro text-text-2">
-                    {bucketsPresent.map((bucket) => (
-                        <span
-                            key={bucket}
-                            className="inline-flex items-center gap-1.5"
-                        >
-                            <span
-                                aria-hidden
-                                className="size-2 rounded-full"
-                                style={{ backgroundColor: BAND_COLOR[bucket] }}
-                            />
-                            {BAND_LABEL[bucket]}
-                        </span>
-                    ))}
+        <EffortHero
+            tone="rest"
+            gauge={
+                <div data-theme="dark">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="type-label min-w-0">
+                            {activePoint ? (
+                                `${formatNaiveMonthDayId(activePoint.date)} · load ${Math.round(activePoint.ctl)}`
+                            ) : (
+                                <>
+                                    long-term load{' '}
+                                    <MetricExplainer
+                                        metricKey="ctl"
+                                        size="xs"
+                                    />
+                                </>
+                            )}
+                        </p>
+                        <ChartRangeChips
+                            ranges={['1M', '3M']}
+                            allLabel="1Y"
+                            full={full}
+                            window={zoom.window}
+                            onChange={zoom.show}
+                        />
+                    </div>
+                    <div
+                        ref={chartRef}
+                        role="img"
+                        aria-label={`Long-term load over ${visible.length} days, now at ${Math.round(latest.ctl)}.`}
+                        className="mt-3 h-[10.5rem]"
+                        style={{ touchAction: 'pan-y' }}
+                        data-no-pull-refresh
+                    >
+                        <DeferredLine
+                            data={data}
+                            options={options}
+                            plugins={CHART_PLUGINS}
+                            updateMode="none"
+                        />
+                    </div>
                 </div>
-            </div>
-        </div>
+            }
+            figure={String(Math.round(latest.ctl))}
+            facts={loadFacts(trend, latest.ctl, visible[0])}
+            voice={voice}
+            action={action}
+        />
     );
 }

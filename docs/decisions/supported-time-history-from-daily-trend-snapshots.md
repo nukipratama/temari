@@ -19,6 +19,9 @@ code_refs:
 
 **Status:** Accepted (2026-10-05). Decision #1803, layer 7 of #1804.
 
+> **Partly superseded (2026-12-24) by [[trends-leads-with-long-term-load]].** The panel is a row that opens the chart,
+> after the race line (point 3). The history and its window stand.
+
 ## Context
 
 The Race page and Trends show the supported time as of today ([[supported-race-time-from-recent-efforts]]). An athlete could not see how it had moved across the season, or which effort moved it. That needs a history of the supported time, which nothing stored.

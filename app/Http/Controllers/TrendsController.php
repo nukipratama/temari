@@ -8,12 +8,12 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\AI\Analysis;
+use App\Models\PersonalRecord;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\Metrics\TrainingLoad;
-use App\Services\Run\Plan\RacePresenter;
 use App\Services\Run\Plan\SupportedTimeHistory;
 use App\Services\Run\Story\BriefingContext;
 use Illuminate\Http\Request;
@@ -23,10 +23,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * /trends — Temari's read up top, then three stacked comparisons:
- * this week against last (the gain and the cost), long-term load (the CTL
- * chart lives here), and the race target against the time recent runs
- * support — or, with no race set, the athlete's own year.
+ * /trends: long-term load as the hero with Temari's line, this week against
+ * last, what the load is made of, the race-distance records, and the time
+ * recent runs support over the race's season.
  */
 class TrendsController extends Controller
 {
@@ -35,7 +34,6 @@ class TrendsController extends Controller
     public function __invoke(
         Request $request,
         TrainingLoad $trainingLoad,
-        RacePresenter $racePresenter,
         ResolveActiveRaceAction $activeRace,
         SupportedTimeHistory $history,
     ): Response {
@@ -49,7 +47,7 @@ class TrendsController extends Controller
             'ctlTrend' => Inertia::defer(fn (): array => $trainingLoad->ctlTrend($user, 365)),
             'chartAnnotations' => Inertia::defer(fn (): array => $this->chartAnnotations($user, $today)),
             'narration' => Inertia::defer(fn (): array => $this->narration($user)),
-            'raceOutlook' => Inertia::defer(fn (): ?array => $this->raceOutlook($user, $racePresenter)),
+            'records' => Inertia::defer(fn (): array => PersonalRecord::raceDistanceBests($user->id)),
             'supportedHistory' => Inertia::defer(fn (): ?array => $this->supportedHistory($user, $today, $activeRace, $history)),
         ]);
     }
@@ -62,23 +60,6 @@ class TrendsController extends Controller
         $summary = $trainingLoad->summary($user, $today, 7);
 
         return $summary === null ? null : Arr::except($summary, self::UNREAD_LOAD_KEYS);
-    }
-
-    /**
-     * The active race's ambition and support, from the same presenter /race
-     * uses, so the two pages show one supported time.
-     *
-     * @return array{ambition: array<string, mixed>, support: array<string, mixed>}|null
-     */
-    private function raceOutlook(User $user, RacePresenter $racePresenter): ?array
-    {
-        $race = RaceGoal::query()->where('user_id', $user->id)->active()->first();
-        if ($race === null) {
-            return null;
-        }
-        $presented = $racePresenter->present($user, $race);
-
-        return ['ambition' => $presented['ambition'], 'support' => $presented['support']];
     }
 
     /**

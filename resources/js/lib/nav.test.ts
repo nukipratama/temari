@@ -112,8 +112,8 @@ describe('nav', () => {
                 label: 'Profile',
             });
             expect(backTargetFor('Records/Index')).toEqual({
-                href: '/profile',
-                label: 'Profile',
+                href: '/trends',
+                label: 'Trends',
             });
             expect(backTargetFor('Records/Show')).toEqual({
                 href: '/records',

@@ -62,6 +62,28 @@ class PersonalRecord extends Model
     }
 
     /**
+     * The four race distances, each with the athlete's best or null when it is not set yet.
+     *
+     * @return list<array{category: string, value_sec: float|null, set_at: string|null}>
+     */
+    public static function raceDistanceBests(int $userId): array
+    {
+        $categories = [PrCategory::Km5, PrCategory::Km10, PrCategory::HalfMarathon, PrCategory::Marathon];
+
+        $records = self::query()
+            ->forUser($userId)
+            ->whereIn('category', $categories)
+            ->get()
+            ->keyBy(fn (self $record): string => $record->category->value);
+
+        return array_map(fn (PrCategory $category): array => [
+            'category' => $category->value,
+            'value_sec' => $records->get($category->value)?->value_sec,
+            'set_at' => $records->get($category->value)?->set_at->toDateString(),
+        ], $categories);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo

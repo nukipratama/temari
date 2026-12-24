@@ -31,3 +31,6 @@ export type RecordCategoryKey = keyof typeof RECORD_CATEGORIES;
 export function formatRecord(valueSec: number, kind: RecordKind): string {
     return kind === 'pace' ? formatPace(valueSec) : formatDurationHMS(valueSec);
 }
+
+/** One record in a list: its name, when it was set, then the time. */
+export const RECORD_ROW_CLASS = 'flex min-h-11 items-center gap-3 py-1.5';

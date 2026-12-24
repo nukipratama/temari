@@ -1,40 +1,55 @@
 import AiOutageBanner from '@/components/AiOutageBanner';
-import TrendsHeading from '@/components/trends/TrendsHeading';
-import LaneStack from '@/components/ui/LaneStack';
+import EffortHero from '@/components/temari/EffortHero';
+import RaceLine from '@/components/trends/RaceLine';
 import PageContainer from '@/components/ui/PageContainer';
-import {
-    SkeletonChart,
-    SkeletonProse,
-    SkeletonStats,
-} from '@/components/ui/Skeleton';
+import Skeleton from '@/components/ui/Skeleton';
+import { useSharedProps } from '@/hooks/useSharedProps';
 
-export function TrendsSectionSkeleton({
-    chart = false,
-}: Readonly<{ chart?: boolean }>) {
+export function TrendsHeroSkeleton() {
     return (
-        <div>
-            <div className="h-4 w-32 rounded-xs bg-muted" />
-            {chart ? (
-                <SkeletonChart className="mt-2.5 h-[10.5rem]" />
-            ) : (
-                <SkeletonStats className="mt-2.5" />
-            )}
-        </div>
+        <>
+            <div className="page-hero">
+                <EffortHero
+                    tone="rest"
+                    gauge={false}
+                    action={
+                        <div
+                            role="status"
+                            aria-label="Loading"
+                            className="h-88"
+                        />
+                    }
+                />
+            </div>
+            <AiOutageBanner />
+        </>
     );
 }
 
+export function WeekSkeleton() {
+    return <Skeleton className="h-28 w-full rounded-panel" />;
+}
+
+export function LoadBalanceSkeleton() {
+    return <Skeleton className="h-21 w-full rounded-panel" />;
+}
+
+export function RecordTilesSkeleton() {
+    return <Skeleton className="h-76 w-full rounded-panel" />;
+}
+
 export default function TrendsSkeleton() {
+    const { activeRace } = useSharedProps();
+
     return (
         <>
-            <AiOutageBanner />
-            <PageContainer reveal={false}>
-                <TrendsHeading />
-                <LaneStack className="mt-6">
-                    <SkeletonProse />
-                    <TrendsSectionSkeleton />
-                    <TrendsSectionSkeleton chart />
-                    <TrendsSectionSkeleton />
-                </LaneStack>
+            <h1 className="sr-only">trends</h1>
+            <TrendsHeroSkeleton />
+            <PageContainer reveal={false} className="flex flex-col gap-4">
+                <WeekSkeleton />
+                <LoadBalanceSkeleton />
+                <RecordTilesSkeleton />
+                <RaceLine race={activeRace ?? null} />
             </PageContainer>
         </>
     );

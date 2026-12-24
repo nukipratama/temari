@@ -11,13 +11,16 @@ import FitnessPanel, {
 
 type ChartData = {
     labels: string[];
-    datasets: Array<{ label: string; data: number[] }>;
+    datasets: Array<{
+        label: string;
+        data: number[];
+        pointRadius: number[];
+    }>;
 };
 
 type OverlayLike = {
     deloadIndices: number[];
     cursorIndex: number | null;
-    highlightFrom: number | null;
 };
 type ChartOptionsLike = {
     scales?: { x?: { display?: boolean; ticks?: { maxTicksLimit?: number } } };
@@ -48,21 +51,14 @@ vi.mock('react-chartjs-2', () => ({
     },
 }));
 
-function pointsOverDays(
-    days: number,
-    { ctlStart = 40, dip = false }: { ctlStart?: number; dip?: boolean } = {},
-): FitnessTrendPoint[] {
+function pointsOverDays(days: number): FitnessTrendPoint[] {
     return Array.from({ length: days }, (_, i) => {
-        const ctl = ctlStart + i * 0.1;
-        // form_status is now a server-stamped field — "fresh" by default,
-        // with a brief "overreaching" spike partway through when dip is set,
-        // so both ends of the band actually appear.
-        const overreaching = dip && i > days / 2 && i < days / 2 + 5;
+        const ctl = 40 + i * 0.1;
         return {
             date: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`,
             ctl,
             atl: ctl - 25,
-            form_status: overreaching ? 'overreaching' : 'fresh',
+            form_status: 'fresh' as const,
         };
     });
 }
@@ -104,16 +100,37 @@ describe('FitnessPanel', () => {
         expect(lastOptions!.plugins!.tooltip!.enabled).toBe(false);
     });
 
-    it('shows a headline with the value now and the change since the range start', async () => {
+    it('leads with the value now, then the change since the range start and the best this year', async () => {
         render(<FitnessPanel trend={pointsOverDays(90)} />);
 
         expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
-        expect(screen.getByText('49')).toBeInTheDocument();
-        expect(screen.getByText('+9')).toBeInTheDocument();
-        expect(screen.getByText(/since jan/)).toBeInTheDocument();
+        expect(screen.getByText('49')).toHaveClass('type-hero');
+        expect(
+            screen.getAllByRole('listitem').map((fact) => fact.textContent),
+        ).toEqual(['+9 since jan', 'best this year']);
     });
 
-    it('swaps the headline for a per-day readout while scrubbing', async () => {
+    it('names the best this year when today is below it, and a level or falling load', async () => {
+        const trend = pointsOverDays(90);
+        trend[40] = { ...defined(trend[40]), ctl: 90 };
+        trend[89] = { ...defined(trend[89]), ctl: 35 };
+        const { rerender } = render(<FitnessPanel trend={trend} />);
+
+        expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
+        expect(screen.getByText('−5 since jan')).toBeInTheDocument();
+        expect(screen.getByText('best this year 90')).toBeInTheDocument();
+
+        rerender(
+            <FitnessPanel
+                trend={trend.map((point, i) =>
+                    i === 89 ? { ...point, ctl: 40.2 } : point,
+                )}
+            />,
+        );
+        expect(screen.getByText('level since jan')).toBeInTheDocument();
+    });
+
+    it('swaps the label for a per-day readout while scrubbing', async () => {
         render(<FitnessPanel trend={pointsOverDays(30)} />);
         await screen.findByTestId('line-chart');
 
@@ -150,29 +167,6 @@ describe('FitnessPanel', () => {
         ]);
     });
 
-    it('draws a form-status band beneath the chart, collapsed into runs', async () => {
-        render(<FitnessPanel trend={pointsOverDays(30, { dip: true })} />);
-
-        expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
-        // Fresh (from the -5 gap) and heavy (from the injected spike) both
-        // surface in the legend.
-        expect(screen.getByText('fresh')).toBeInTheDocument();
-        expect(screen.getByText('heavy')).toBeInTheDocument();
-    });
-
-    it('shades warm-up days as still learning rather than any verdict', async () => {
-        const trend = pointsOverDays(30).map((point, i) =>
-            i < 10 ? { ...point, form_status: null } : point,
-        );
-        render(<FitnessPanel trend={trend} />);
-
-        expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
-        expect(
-            screen.getByText('still learning your load'),
-        ).toBeInTheDocument();
-        expect(screen.getByText('fresh')).toBeInTheDocument();
-    });
-
     it('sizes the chart in rem so it scales with the type step', () => {
         render(<FitnessPanel trend={pointsOverDays(10)} />);
 
@@ -188,7 +182,7 @@ describe('FitnessPanel', () => {
         expect(
             screen.getByRole('img', {
                 name: new RegExp(
-                    `now at ${defined(trend.at(-1)).ctl.toFixed(1)}`,
+                    `now at ${Math.round(defined(trend.at(-1)).ctl)}`,
                 ),
             }),
         ).toBeInTheDocument();
@@ -219,19 +213,21 @@ describe('FitnessPanel', () => {
         });
 
         expect(defined(lastData!.datasets[0]).data.length).toBeLessThan(90);
-        for (const button of screen.getAllByRole('button')) {
+        for (const button of screen.getAllByRole('button', {
+            name: /^1[MY]$|^3M$/,
+        })) {
             expect(button).toHaveAttribute('aria-pressed', 'false');
         }
         vi.restoreAllMocks();
     });
 
-    it('shades the last month before today, wherever the window sits', async () => {
-        render(<FitnessPanel trend={pointsOverDays(365)} highlightDays={30} />);
+    it('marks today on the line, whichever range is shown', async () => {
+        render(<FitnessPanel trend={pointsOverDays(365)} />);
         await screen.findByTestId('line-chart');
-        expect(lastOptions!.plugins!.fitnessOverlay!.highlightFrom).toBe(60);
 
-        fireEvent.click(screen.getByRole('button', { name: '1M' }));
-        expect(lastOptions!.plugins!.fitnessOverlay!.highlightFrom).toBeNull();
+        const radii = defined(lastData!.datasets[0]).pointRadius;
+        expect(radii.at(-1)).toBe(5);
+        expect(radii.slice(0, -1).every((radius) => radius === 0)).toBe(true);
     });
 
     it('drops the scrub readout once the window moves', async () => {

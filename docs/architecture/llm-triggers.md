@@ -323,7 +323,7 @@ them used to be checked.
 | `weekly_recap` | `WeeklyRecapNarrator` | `WeeklySnapshot` · none | staged at ingest, narrated Mon | `WeekSection` and `CalendarWeekRow` |
 | `monthly_recap` | `MonthlyRecapNarrator` | synthetic user+month · `Y-m` | staged at ingest, narrated 1st | calendar month card |
 | `profile_voice` | `ProfileVoiceNarrator` | synthetic user · ISO week | scheduled + ingest | `ProfileHero` |
-| `trend_read` | `TrendReadNarrator` | synthetic user+read · `arc` | scheduled + ingest + race change | `NarrationCard` on Trends: headline and story |
+| `trend_read` | `TrendReadNarrator` | synthetic user+read · `arc` | scheduled + ingest + race change | `TrendsHero`: headline, with the story behind `read more` |
 | `plan_clamp_voice` | none, rule-based on read (see *Retired surfaces*) | synthetic user+day · `Y-m-d` | never dispatched | an eased day's voice before credit, or an unrecorded step-down, on both surfaces |
 | *(not an Analysis row)* | `RunQuestionNarrator` | `RunQuestion` rows per activity | user | `AskAboutRun` on the run page |
 
