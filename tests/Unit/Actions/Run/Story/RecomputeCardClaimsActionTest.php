@@ -3,17 +3,21 @@
 declare(strict_types=1);
 
 use App\Enums\Mood;
+use App\Enums\SessionType;
 use App\Actions\Run\Story\RecomputeCardClaimsAction;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\RunCard;
+use App\Models\PlannedSession;
 use App\Models\StoryLine;
 use App\Models\User;
 use App\Services\Run\Metrics\PersonalRecords;
+use App\Services\Run\Story\Temari;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;
 
@@ -87,4 +91,46 @@ it('re-judges claims only while holding the athlete\'s record-walk lock, reporti
     $held->release();
 
     expect($action($user)['cleared'])->toBe([$phantom->id]);
+});
+
+it('gives each run the mood it would get on its own, reading the plan day it landed on', function (): void {
+    $user = User::factory()->create();
+    $runs = [];
+    foreach ([[360, SessionType::Easy], [390, SessionType::Tempo], [400, SessionType::Long], [410, null], [350, SessionType::Interval]] as $i => [$secPerKm, $type]) {
+        $date = Carbon::parse('2026-03-01 06:00:00')->addDays($i);
+        $runs[] = claimedRun($user, $date->toDateTimeString(), $secPerKm, true, Mood::Chill);
+        if ($type !== null) {
+            PlannedSession::factory()->for($user)->create(['date' => $date->toDateString(), 'session_type' => $type]);
+        }
+    }
+
+    app(RecomputeCardClaimsAction::class)($user);
+    $moods = array_map(static fn (Activity $run): mixed => $run->postRunStoryLine()->value('mood'), $runs);
+
+    $alone = array_map(static function (Activity $run): Mood {
+        $run->refresh();
+
+        return app(Temari::class)->postRunLine($run, nonNull($run->detail))->mood;
+    }, $runs);
+
+    expect($moods)->toBe($alone)
+        ->and(array_unique($moods, SORT_REGULAR))->not->toHaveCount(1);
+});
+
+it('checks a longer history without another query per run', function (): void {
+    $queries = static function (User $user): int {
+        app(RecomputeCardClaimsAction::class)($user);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        app(RecomputeCardClaimsAction::class)($user);
+
+        return count(DB::getQueryLog());
+    };
+    [$short, $long] = [User::factory()->create(), User::factory()->create()];
+    claimedRun($short, '2026-01-01 06:00:00', 360, true, Mood::Blazing);
+    foreach (range(1, 9) as $day) {
+        claimedRun($long, "2026-01-0{$day} 06:00:00", 360 - $day, true, Mood::Blazing);
+    }
+
+    expect($queries($long))->toBe($queries($short));
 });

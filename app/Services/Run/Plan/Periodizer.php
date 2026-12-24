@@ -71,6 +71,8 @@ final readonly class Periodizer
     /** The usual weekly ramp guideline, matching the long run's 1.1x progression cap. */
     private const float RESUME_WEEKLY_GROWTH = 1.10;
 
+    public const int DEADLOCK_ATTEMPTS = 3;
+
     /** The longest taper shown to help, 21 days (Wang 2023); a race moved later never tapers longer in one stretch. */
     private const int LONGEST_TAPER_WEEKS = 3;
 
@@ -164,7 +166,7 @@ final readonly class Periodizer
             }
 
             return $changed;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     private static function adaptationMatches(PlanAdaptation $adaptation, PlanInputs $inputs): bool
@@ -517,7 +519,7 @@ final readonly class Periodizer
             if ($this->seasonService->awaitingPeakWeekTarget($user, $inputs->today) instanceof Season) {
                 FreezePeakWeekGoalJob::dispatch($user->id)->afterCommit();
             }
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /**

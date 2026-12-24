@@ -189,3 +189,16 @@ it('loads each run\'s saved effort score with its detail', function (): void {
 
     expect(nonNull($run->detail)->perceived_effort)->toBe(6);
 });
+
+it('starts the window on Monday for runs on either edge of the week, and stops at the deep-linked one', function (): void {
+    $user = User::factory()->create();
+    $monday = Carbon::now()->startOfWeek(Carbon::MONDAY)->subWeeks(3);
+    feedRun($user, 'late sunday', $monday->copy()->addDays(6)->setTime(23, 59, 59));
+    feedRun($user, 'early monday', $monday->copy()->subWeek());
+    feedRun($user, 'newer', $monday->copy()->addWeek());
+
+    $filters = new FeedFilters(FeedFilters::RANGE_ALL, false, null, $monday->copy()->addDays(6));
+
+    expect(app(FeedQuery::class)->weekWindow($user, $filters, 1))
+        ->toEqual(['since' => $monday->copy()->startOfDay(), 'hasOlder' => true]);
+});

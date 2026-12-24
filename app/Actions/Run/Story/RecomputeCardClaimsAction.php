@@ -54,7 +54,8 @@ class RecomputeCardClaimsAction
                 ->where('user_id', $user->id)
                 ->whereHas('runCard')
                 ->with(['detail', 'runCard', 'postRunStoryLine'])
-                ->lazyById();
+                ->orderBy('id')
+                ->get();
 
             foreach ($activities as $activity) {
                 $detail = $activity->detail;
@@ -65,15 +66,11 @@ class RecomputeCardClaimsAction
 
                 $prSet = isset($setters[$activity->id]);
                 if ($card->pr_set !== $prSet) {
-                    $this->cardFactory->build($activity, $detail, $prSet);
+                    $activity->setRelation('runCard', $this->cardFactory->build($activity, $detail, $prSet));
                     $result[$prSet ? 'earned' : 'cleared'][] = $activity->id;
                 }
-
-                $before = $activity->postRunStoryLine?->mood;
-                if ($before !== null && $this->temari->postRunLine($activity, $detail)->mood !== $before) {
-                    $result['moods']++;
-                }
             }
+            $result['moods'] = $this->temari->refreshPostRunMoods($user->id, $activities);
 
             return $result;
         });
