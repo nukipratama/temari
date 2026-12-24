@@ -1,200 +1,109 @@
-import { router } from '@inertiajs/react';
-import { CircleCheck, RefreshCw } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-
-import type { ExperienceLevel } from '@/types/generated';
+import type { ReactNode } from 'react';
 
 import { DayCell, DayRow } from '@/components/onboarding/DayPicker';
 import IconChoiceCard from '@/components/onboarding/IconChoiceCard';
 import { EXPERIENCE_OPTIONS } from '@/components/onboarding/options';
 import SessionsDial from '@/components/onboarding/SessionsDial';
-import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { Icon } from '@/components/ui/Icon';
-import PillButton from '@/components/ui/PillButton';
-import { useExitTransition } from '@/hooks/useExitTransition';
-
-const SAVED_FLASH_MS = 2000;
-const NOTICE_EXIT_MS = 320;
+import { cn } from '@/lib/cn';
+import { runDaysProblem, type TrainingPreferences } from '@/lib/settingsDraft';
 
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 
 const DAY_OPTIONS = [
-    { offset: 0, label: 'Mon' },
-    { offset: 1, label: 'Tue' },
-    { offset: 2, label: 'Wed' },
-    { offset: 3, label: 'Thu' },
-    { offset: 4, label: 'Fri' },
-    { offset: 5, label: 'Sat' },
-    { offset: 6, label: 'Sun' },
+    { offset: 0, label: 'Mon', name: 'Monday' },
+    { offset: 1, label: 'Tue', name: 'Tuesday' },
+    { offset: 2, label: 'Wed', name: 'Wednesday' },
+    { offset: 3, label: 'Thu', name: 'Thursday' },
+    { offset: 4, label: 'Fri', name: 'Friday' },
+    { offset: 5, label: 'Sat', name: 'Saturday' },
+    { offset: 6, label: 'Sun', name: 'Sunday' },
 ] as const;
 
-export interface TrainingPreferencesPayload {
-    experience_level: ExperienceLevel | null;
-    sessions_per_week: number | null;
-    run_days: number[] | null;
-    long_run_day: number | null;
+/** The row's one line: how often, and the long run's day. */
+export function trainingSummary(training: TrainingPreferences): string {
+    const longRun = DAY_OPTIONS.find(
+        (day) => day.offset === training.long_run_day,
+    );
+    const parts = [
+        training.sessions_per_week === null
+            ? 'temari picks your days'
+            : `${training.sessions_per_week}x a week`,
+        ...(longRun ? [`long run ${longRun.name}`] : []),
+    ];
+
+    return parts.join(' · ');
 }
 
-/**
- * The prototype's `TrainingPreferencesCard`: always open, never a disclosure,
- * and built from the same three preference controls Onboarding uses — which is
- * how the prototype shares them too.
- */
+/** Built from the same three controls Onboarding asks with. */
 export default function TrainingPreferencesCard({
-    trainingPreferences,
-}: Readonly<{ trainingPreferences: TrainingPreferencesPayload }>) {
-    const [experienceLevel, setExperienceLevel] =
-        useState<ExperienceLevel | null>(trainingPreferences.experience_level);
-    const [sessionsPerWeek, setSessionsPerWeek] = useState<number | null>(
-        trainingPreferences.sessions_per_week,
-    );
-    const [runDays, setRunDays] = useState<number[]>(
-        trainingPreferences.run_days ?? [],
-    );
-    const [longRunDay, setLongRunDay] = useState<number | null>(
-        trainingPreferences.long_run_day,
-    );
-
-    const isDirty =
-        experienceLevel !== trainingPreferences.experience_level ||
-        sessionsPerWeek !== trainingPreferences.sessions_per_week ||
-        longRunDay !== trainingPreferences.long_run_day ||
-        runDays.join(',') !== (trainingPreferences.run_days ?? []).join(',');
-
-    const [processing, setProcessing] = useState(false);
-    const [justSaved, setJustSaved] = useState(false);
-    const savedNotice = useExitTransition(justSaved, NOTICE_EXIT_MS);
-    const savedFlashTimeoutRef = useRef<number | null>(null);
-
-    useEffect(() => {
-        return () => {
-            if (savedFlashTimeoutRef.current !== null) {
-                window.clearTimeout(savedFlashTimeoutRef.current);
-            }
-        };
-    }, []);
+    value,
+    onChange,
+}: Readonly<{
+    value: TrainingPreferences;
+    onChange: (value: TrainingPreferences) => void;
+}>) {
+    const runDays = value.run_days ?? [];
+    const problem = runDaysProblem(value);
 
     const toggleRunDay = (offset: number) => {
-        setRunDays((prev) =>
-            prev.includes(offset)
-                ? prev.filter((d) => d !== offset)
-                : [...prev, offset],
-        );
-        if (longRunDay === offset) {
-            setLongRunDay(null);
-        }
-    };
-
-    const chooseSessions = (n: number) => {
-        setSessionsPerWeek(n);
-        setRunDays([]);
-        setLongRunDay(null);
-    };
-
-    const daysIncomplete =
-        runDays.length > 0 && runDays.length !== sessionsPerWeek;
-
-    const [confirming, setConfirming] = useState(false);
-
-    const submit = () => {
-        setConfirming(false);
-        router.patch(
-            '/settings/training-preferences',
-            {
-                experience_level: experienceLevel,
-                sessions_per_week: sessionsPerWeek,
-                run_days: runDays.length > 0 ? runDays : null,
-                long_run_day: longRunDay,
-            },
-            {
-                preserveScroll: true,
-                onStart: () => setProcessing(true),
-                onFinish: () => setProcessing(false),
-                onSuccess: () => {
-                    setJustSaved(true);
-                    if (savedFlashTimeoutRef.current !== null) {
-                        window.clearTimeout(savedFlashTimeoutRef.current);
-                    }
-                    savedFlashTimeoutRef.current = window.setTimeout(
-                        () => setJustSaved(false),
-                        SAVED_FLASH_MS,
-                    );
-                },
-            },
-        );
+        const dropped = runDays.includes(offset);
+        onChange({
+            ...value,
+            run_days: dropped
+                ? runDays.filter((day) => day !== offset)
+                : [...runDays, offset].toSorted((a, b) => a - b),
+            long_run_day:
+                dropped && value.long_run_day === offset
+                    ? null
+                    : value.long_run_day,
+        });
     };
 
     return (
-        <div>
-            <Eyebrow as="h3" token="micro" tone="ink-2">
-                Training preferences
-            </Eyebrow>
-            <p className="mt-3 mb-4 font-sans text-xs leading-relaxed text-text-2">
-                set at onboarding, change them any time.
-            </p>
-
-            <FieldGroup label="Experience level">
-                <p className="mb-2 font-sans text-xs leading-relaxed text-text-2">
-                    only sets your first weeks, then your runs take over.
-                </p>
-                <div className="flex flex-col gap-1.5">
-                    {EXPERIENCE_OPTIONS.map((option) => (
-                        <IconChoiceCard
-                            key={option.value}
-                            icon={option.icon}
-                            label={option.label}
-                            description={option.description}
-                            active={experienceLevel === option.value}
-                            onClick={() =>
-                                setExperienceLevel(
-                                    experienceLevel === option.value
-                                        ? null
-                                        : option.value,
-                                )
-                            }
-                        />
-                    ))}
-                </div>
-            </FieldGroup>
-
-            <FieldGroup label="Sessions per week">
+        <div className="flex flex-col gap-6">
+            <FieldGroup label="how many times a week">
                 <SessionsDial
                     options={SESSIONS_OPTIONS}
-                    value={sessionsPerWeek}
-                    onChange={chooseSessions}
+                    value={value.sessions_per_week}
+                    onChange={(sessions) =>
+                        onChange({ ...value, sessions_per_week: sessions })
+                    }
                 />
             </FieldGroup>
 
-            <FieldGroup label="Usual run days">
-                <p className="mb-2 font-sans text-xs text-text-3">
-                    {sessionsPerWeek === null
-                        ? 'pick your sessions per week first.'
-                        : `pick ${sessionsPerWeek} · ${runDays.length} of ${sessionsPerWeek} selected.`}
-                </p>
+            <FieldGroup label="which days">
                 <DayRow
                     items={DAY_OPTIONS.map((day) => {
                         const active = runDays.includes(day.offset);
+
                         return (
                             <DayCell
                                 key={day.offset}
                                 label={day.label}
                                 active={active}
                                 disabled={
-                                    sessionsPerWeek === null ||
-                                    (!active &&
-                                        runDays.length >= sessionsPerWeek)
+                                    !active &&
+                                    (value.sessions_per_week === null ||
+                                        runDays.length >=
+                                            value.sessions_per_week)
                                 }
                                 onClick={() => toggleRunDay(day.offset)}
                             />
                         );
                     })}
                 />
+                <p
+                    className={cn(
+                        'type-label mt-2',
+                        problem === null ? 'text-text-2' : 'text-ember-ink',
+                    )}
+                >
+                    {problem ?? daysHint(value)}
+                </p>
             </FieldGroup>
 
             {runDays.length > 0 && (
-                <div className="mb-1 rounded-xl bg-muted p-2.5">
-                    <FieldLabel>Which one&rsquo;s the long run?</FieldLabel>
+                <FieldGroup label="which one's the long run?">
                     <DayRow
                         items={DAY_OPTIONS.map((day) =>
                             runDays.includes(day.offset) ? (
@@ -202,9 +111,16 @@ export default function TrainingPreferencesCard({
                                     key={day.offset}
                                     label={day.label}
                                     active
-                                    flagCandidate={longRunDay !== day.offset}
-                                    longRun={longRunDay === day.offset}
-                                    onClick={() => setLongRunDay(day.offset)}
+                                    flagCandidate={
+                                        value.long_run_day !== day.offset
+                                    }
+                                    longRun={value.long_run_day === day.offset}
+                                    onClick={() =>
+                                        onChange({
+                                            ...value,
+                                            long_run_day: day.offset,
+                                        })
+                                    }
                                 />
                             ) : (
                                 <div
@@ -215,51 +131,46 @@ export default function TrainingPreferencesCard({
                             ),
                         )}
                     />
-                </div>
+                </FieldGroup>
             )}
 
-            <div className="mt-4 flex flex-col items-center gap-2">
-                <PillButton
-                    tone="horizon"
-                    className="w-full justify-center"
-                    onClick={() => setConfirming(true)}
-                    disabled={processing || !isDirty || daysIncomplete}
-                >
-                    save changes
-                </PillButton>
-                {savedNotice.rendered && (
-                    <span
-                        role="status"
-                        data-closing={savedNotice.closing ? '' : undefined}
-                        className="reveal inline-flex items-center gap-1.5 text-sm font-semibold text-leaf-ink"
-                    >
-                        <Icon
-                            icon={CircleCheck}
-                            width={16}
-                            height={16}
-                            aria-hidden
+            <FieldGroup label="your running so far">
+                <p className="type-label mb-2 text-text-2">
+                    only sets your first weeks, then your runs take over.
+                </p>
+                <div className="flex flex-col gap-1.5">
+                    {EXPERIENCE_OPTIONS.map((option) => (
+                        <IconChoiceCard
+                            key={option.value}
+                            icon={option.icon}
+                            label={option.label}
+                            description={option.description}
+                            active={value.experience_level === option.value}
+                            onClick={() =>
+                                onChange({
+                                    ...value,
+                                    experience_level:
+                                        value.experience_level === option.value
+                                            ? null
+                                            : option.value,
+                                })
+                            }
                         />
-                        saved
-                    </span>
-                )}
-            </div>
-            <TemariNudgeModal
-                open={confirming}
-                onClose={() => setConfirming(false)}
-                title="save and replan?"
-                body="i'll rebuild your upcoming sessions around these preferences. sessions you've moved, skipped or already run stay put."
-                primaryLabel="save and replan"
-                primaryIcon={RefreshCw}
-                onPrimary={submit}
-            />
+                    ))}
+                </div>
+            </FieldGroup>
         </div>
     );
 }
 
-function FieldLabel({ children }: Readonly<{ children: ReactNode }>) {
-    return (
-        <div className="mb-1.5 text-label-micro text-text-3">{children}</div>
-    );
+function daysHint(training: TrainingPreferences): string {
+    if (training.sessions_per_week === null) {
+        return 'pick how many times a week first.';
+    }
+
+    return training.run_days?.length
+        ? "sessions you've moved, skipped or already run stay put."
+        : `pick ${training.sessions_per_week}, or leave them empty and temari picks.`;
 }
 
 function FieldGroup({
@@ -267,9 +178,9 @@ function FieldGroup({
     children,
 }: Readonly<{ label: string; children: ReactNode }>) {
     return (
-        <div className="mb-4">
-            <FieldLabel>{label}</FieldLabel>
+        <section>
+            <h4 className="type-label mb-2 text-text-2">{label}</h4>
             {children}
-        </div>
+        </section>
     );
 }

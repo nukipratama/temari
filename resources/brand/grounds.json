@@ -142,12 +142,6 @@
                 "resources/js/components/settings/AccountActions.tsx": [
                     "paper"
                 ],
-                "resources/js/components/settings/HrZonesDisclosure.tsx": [
-                    "paper"
-                ],
-                "resources/js/components/settings/InstallAppSection.tsx": [
-                    "paper"
-                ],
                 "resources/js/components/ui/SettingsRow.tsx": [
                     "paper"
                 ],
@@ -162,9 +156,6 @@
         "ember/0.08": {
             "over": {
                 "resources/js/components/catalogue/TokenSheet.tsx": [
-                    "paper"
-                ],
-                "resources/js/components/settings/HrZonesDisclosure.tsx": [
                     "paper"
                 ],
                 "resources/js/components/race/RaceGoalForm.tsx": [

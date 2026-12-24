@@ -40,7 +40,7 @@ Every claim has to be one the code keeps. Two places where that bit:
 ## Where they are linked from
 
 - Login page footer, as plain `<a>` elements rather than Inertia links, so they resolve even if the SPA runtime never boots ([Login.tsx](../../resources/js/pages/Auth/Login.tsx)).
-- A "The fine print" section on [Settings](../../resources/js/pages/Settings/Index.tsx), above account deletion.
+- The "your data" row on [Settings](../../resources/js/pages/Settings/Index.tsx).
 - Each document links to the other two, minus itself.
 
 Related: [[strava-connect]] for the OAuth path these gate, [[settings]] for the in-app data-use blurb, [[plan-periodizer]] for the disclaimer's other rendering site.

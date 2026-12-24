@@ -1,57 +1,59 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 
-import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useTheme, type ThemePreference } from '@/hooks/useTheme';
+import { type ThemePreference } from '@/hooks/useTheme';
 
 const OPTIONS: ReadonlyArray<{
     value: ThemePreference;
     label: string;
+    summary: string;
     icon: IconComponent;
 }> = [
-    { value: 'light', label: 'light', icon: Sun },
-    { value: 'dark', label: 'dark', icon: Moon },
-    { value: 'system', label: 'system', icon: Monitor },
+    { value: 'light', label: 'light', summary: 'light', icon: Sun },
+    { value: 'dark', label: 'dark', summary: 'dark', icon: Moon },
+    {
+        value: 'system',
+        label: 'system',
+        summary: 'follows your device',
+        icon: Monitor,
+    },
 ];
 
-/**
- * The Light / Dark / System control (a 3-way ToggleGroup): useTheme owns the
- * localStorage write and applies the resolved ground to the DOM immediately, so
- * a tap switches live and survives the next load via app.blade.php's blocking
- * inline script.
- */
-export default function AppearanceCard() {
-    const { preference, setTheme } = useTheme();
+export function themeSummary(theme: ThemePreference): string {
+    return OPTIONS.find((option) => option.value === theme)?.summary ?? theme;
+}
 
+export default function AppearanceCard({
+    value,
+    onChange,
+}: Readonly<{
+    value: ThemePreference;
+    onChange: (value: ThemePreference) => void;
+}>) {
     return (
-        <div>
-            <Eyebrow kind="caption" token="micro" tone="ink-2">
-                Theme
-            </Eyebrow>
-            <ToggleGroup
-                value={preference}
-                onValueChange={setTheme}
-                size="md"
-                aria-label="theme"
-                className="mt-3 flex-nowrap *:flex-1"
-            >
-                {OPTIONS.map((option) => (
-                    <ToggleGroupItem
-                        key={option.value}
-                        value={option.value}
-                        aria-label={option.label}
-                    >
-                        <Icon
-                            icon={option.icon}
-                            width={14}
-                            height={14}
-                            aria-hidden
-                        />
-                        {option.label}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-        </div>
+        <ToggleGroup
+            value={value}
+            onValueChange={onChange}
+            size="md"
+            aria-label="theme"
+            className="flex-nowrap *:flex-1"
+        >
+            {OPTIONS.map((option) => (
+                <ToggleGroupItem
+                    key={option.value}
+                    value={option.value}
+                    aria-label={option.label}
+                >
+                    <Icon
+                        icon={option.icon}
+                        width={14}
+                        height={14}
+                        aria-hidden
+                    />
+                    {option.label}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
     );
 }

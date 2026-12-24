@@ -53,7 +53,7 @@ export default function Toaster({ aboveNav }: Readonly<{ aboveNav: boolean }>) {
                 'pointer-events-none fixed inset-x-0 z-40 flex justify-center pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))]',
                 aboveNav
                     ? 'bottom-[calc(env(safe-area-inset-bottom)+5rem)]'
-                    : 'bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]',
+                    : 'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+var(--dock,0rem))]',
             )}
         >
             {toast !== null && (

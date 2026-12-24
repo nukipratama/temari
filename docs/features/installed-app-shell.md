@@ -520,7 +520,7 @@ motion the content does not slide.
 Chrome and Edge fire `beforeinstallprompt` once, early, on whichever page is open, so
 [captureInstallPrompt](../../resources/js/lib/installPrompt.ts) holds it from boot and
 [InstallAppSection](../../resources/js/components/settings/InstallAppSection.tsx) offers
-it as an "App" section in Settings. The section renders nothing while there is no offer,
+it as a row on Settings' "the app" card. The row renders nothing while there is no offer,
 which covers iOS (Safari never fires the event; the push explainer covers Add to Home
 Screen there), an already-installed app, and a spent prompt. There is no install nag on
 Today.

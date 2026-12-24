@@ -36,6 +36,6 @@ class TrainingPreferencesController extends Controller
             return back()->with('info', 'Your training preferences are saved. The plan update is queued.');
         }
 
-        return back()->with('success', 'Your training preferences are saved. Your plan\'s been reshaped around them.');
+        return back();
     }
 }

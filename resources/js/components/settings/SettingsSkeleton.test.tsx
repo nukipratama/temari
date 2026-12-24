@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import SettingsSkeleton from './SettingsSkeleton';
 
 describe('SettingsSkeleton', () => {
-    it('keeps the page eyebrow over loading shapes', () => {
+    it('keeps the page title over loading shapes', () => {
         render(<SettingsSkeleton />);
 
-        expect(screen.getByText('Settings')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+            'tune it your way.',
+        );
         expect(
             screen.getAllByRole('status', { name: 'Loading' }).length,
         ).toBeGreaterThan(0);

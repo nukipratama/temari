@@ -1027,6 +1027,13 @@ body:has(#app > *) #boot-shell {
        read, numbers included, Fraunces italic = Temari's voice, mono =
        code and the wordmark. Mirror in docs/design-tokens.md. */
 
+    /* The settings save bar covers the page's end: toasts sit above it and a
+       focused field scrolls clear of it. */
+    :root:has([data-save-bar]) {
+        --dock: 5.5rem;
+        scroll-padding-bottom: 7rem;
+    }
+
     /* The six text styles. Numbers are sans with tabular figures; the serif
        is Temari's voice only. The older `text-*` roles below stay until the
        pages that use them move onto these. */

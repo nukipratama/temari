@@ -21,15 +21,20 @@ async function signOut(): Promise<void> {
  * bordered full-width "Log out" that becomes an auto-width row item above
  * 900px, and a bare destructive "Delete account" beneath it.
  */
-export default function AccountActions() {
+export default function AccountActions({
+    confirmLeave,
+}: Readonly<{
+    /** Runs the sign-out, after asking when the page holds unsaved changes. */
+    confirmLeave: (action: () => void) => void;
+}>) {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const { isDemo } = useDemoGuard();
 
     return (
-        <div className="mt-3 mb-2 flex flex-col items-center gap-3 min-[900px]:flex-row min-[900px]:justify-center">
+        <div className="flex flex-col items-center gap-3 min-[900px]:flex-row min-[900px]:justify-center">
             <button
                 type="button"
-                onClick={() => void signOut()}
+                onClick={() => confirmLeave(() => void signOut())}
                 className="pressable focus-ring flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-card py-3 font-sans text-xs font-bold text-foreground transition hover:bg-cream-deep/30 min-[900px]:w-auto min-[900px]:px-6"
             >
                 <Icon icon={LogOut} width={16} height={16} aria-hidden />

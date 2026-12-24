@@ -32,7 +32,7 @@ it('creates a training_preferences row', function (): void {
     $this->actingAs($user)
         ->patch('/settings/training-preferences', validPreferencesPayload())
         ->assertRedirect()
-        ->assertSessionHas('success');
+        ->assertSessionMissing(['success', 'info']);
 
     $preference = TrainingPreference::query()->where('user_id', $user->id)->firstOrFail();
 
@@ -48,7 +48,7 @@ it('ignores the removed goal type from a settings page opened before the deploy'
     $this->actingAs($user)
         ->patch('/settings/training-preferences', validPreferencesPayload(['goal_type' => $goalType]))
         ->assertSessionHasNoErrors()
-        ->assertSessionHas('success');
+        ->assertSessionMissing(['success', 'info']);
 
     expect(TrainingPreference::query()->where('user_id', $user->id)->value('sessions_per_week'))->toBe(4);
 })->with(['an old option' => 'race', 'an unknown value' => 'glory', 'null' => null]);

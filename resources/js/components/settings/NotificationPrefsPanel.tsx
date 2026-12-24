@@ -10,40 +10,39 @@ import TelegramPanel, {
 import TestSendButton from '@/components/settings/TestSendButton';
 import SettingsRow from '@/components/ui/SettingsRow';
 import Toggle from '@/components/ui/Switch';
+import { useDemoGuard } from '@/hooks/useDemoGuard';
 import {
-    useNotificationPrefs,
+    briefingTimeProblem,
     type NotificationPrefs,
-} from '@/pages/Settings/useNotificationPrefs';
+} from '@/lib/settingsDraft';
+
+export function notificationsSummary(prefs: NotificationPrefs): string {
+    if (!prefs.notifications_enabled) {
+        return 'off';
+    }
+
+    return prefs.briefing_push_enabled ? 'on · morning briefing too' : 'on';
+}
 
 export default function NotificationPrefsPanel({
-    prefs,
+    value,
+    onChange,
     telegram,
     testCooldownSeconds,
 }: Readonly<{
-    prefs: NotificationPrefs;
+    value: NotificationPrefs;
+    onChange: (value: NotificationPrefs) => void;
     telegram: TelegramPayload;
     testCooldownSeconds: number | null;
 }>) {
-    const {
-        notificationsEnabled,
-        briefingPushEnabled,
-        briefingPushMinute,
-        telegramEnabled,
-        pushEnabled,
-        setNotificationsEnabled,
-        setBriefingPushEnabled,
-        setBriefingPushMinute,
-        setTelegramEnabled,
-        setPushEnabled,
-        guard,
-        demoModalOpen,
-        setDemoModalOpen,
-    } = useNotificationPrefs({ prefs });
+    const { open, setOpen, guard } = useDemoGuard();
+    const set = (part: Partial<NotificationPrefs>) =>
+        onChange({ ...value, ...part });
 
     return (
         <div className="flex flex-col gap-6">
             <div>
-                <GroupLabel>What gets sent</GroupLabel>
+                <GroupLabel>what gets sent</GroupLabel>
                 {/* One switch, not three. Per-type toggles asked the user to
                     curate a list they never wanted to curate, and the streak
                     nudge had no toggle of its own at all, so it silently rode
@@ -59,8 +58,10 @@ export default function NotificationPrefsPanel({
                         control={
                             <Toggle
                                 label="keep me posted"
-                                checked={notificationsEnabled}
-                                onChange={setNotificationsEnabled}
+                                checked={value.notifications_enabled}
+                                onChange={(on) =>
+                                    set({ notifications_enabled: on })
+                                }
                             />
                         }
                     />
@@ -71,28 +72,36 @@ export default function NotificationPrefsPanel({
                         control={
                             <Toggle
                                 label="morning briefing"
-                                checked={briefingPushEnabled}
-                                onChange={setBriefingPushEnabled}
-                                disabled={!notificationsEnabled}
+                                checked={value.briefing_push_enabled}
+                                onChange={(on) =>
+                                    set({ briefing_push_enabled: on })
+                                }
+                                disabled={!value.notifications_enabled}
                             />
                         }
                     />
                     <BriefingSendTime
-                        minute={briefingPushMinute}
-                        disabled={!notificationsEnabled || !briefingPushEnabled}
-                        onChange={setBriefingPushMinute}
+                        minute={value.briefing_push_minute}
+                        disabled={
+                            !value.notifications_enabled ||
+                            !value.briefing_push_enabled
+                        }
+                        problem={briefingTimeProblem(value)}
+                        onChange={(minute) =>
+                            set({ briefing_push_minute: minute })
+                        }
                     />
                 </div>
             </div>
 
-            <div className="border-t border-border/60 pt-5">
-                <GroupLabel>Where it goes</GroupLabel>
+            <div>
+                <GroupLabel>where it goes</GroupLabel>
                 {/* Scoped on purpose: these switches govern the run notifications
                     above them, not everything the app can send. Maintainer alerts
                     (dead-lettered AI blocks, generation pauses) go straight to
                     admin Telegram chats without touching preferences, and the bot
                     still replies to /start and /stop. See MaintainerAlerter. */}
-                <p className="mb-2 px-2 font-sans text-xs text-text-3">
+                <p className="type-label mb-2 text-text-3">
                     Telegram and push each get every run notification: mute one
                     to keep the other. system alerts and bot replies still
                     arrive.
@@ -100,12 +109,14 @@ export default function NotificationPrefsPanel({
                 <div className="flex flex-col">
                     <TelegramPanel
                         telegram={telegram}
-                        muted={!telegramEnabled}
-                        onMuteChange={(muted) => setTelegramEnabled(!muted)}
+                        muted={!value.telegram_enabled}
+                        onMuteChange={(muted) =>
+                            set({ telegram_enabled: !muted })
+                        }
                     />
                     <PushNotificationToggle
-                        muted={!pushEnabled}
-                        onMuteChange={(muted) => setPushEnabled(!muted)}
+                        muted={!value.push_enabled}
+                        onMuteChange={(muted) => set({ push_enabled: !muted })}
                     />
                 </div>
                 {/* Lives with the channels rather than the types: what it proves
@@ -118,19 +129,11 @@ export default function NotificationPrefsPanel({
                 </div>
             </div>
 
-            <DemoBlockedModal
-                open={demoModalOpen}
-                onClose={() => setDemoModalOpen(false)}
-            />
+            <DemoBlockedModal open={open} onClose={() => setOpen(false)} />
         </div>
     );
 }
 
-/** Sub-heading inside a settings card, one tier below the section Eyebrow. */
 function GroupLabel({ children }: Readonly<{ children: ReactNode }>) {
-    return (
-        <div className="mb-2 px-2 text-eyebrow-micro text-text-2">
-            {children}
-        </div>
-    );
+    return <h4 className="type-label mb-1 text-text-2">{children}</h4>;
 }

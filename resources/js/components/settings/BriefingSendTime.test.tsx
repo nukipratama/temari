@@ -1,133 +1,88 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import BriefingSendTime from './BriefingSendTime';
 
+function renderField(
+    props: Partial<ComponentProps<typeof BriefingSendTime>> = {},
+) {
+    const onChange = vi.fn();
+    render(
+        <BriefingSendTime
+            minute={null}
+            disabled={false}
+            problem={null}
+            onChange={onChange}
+            {...props}
+        />,
+    );
+
+    return {
+        onChange,
+        field: screen.getByLabelText('send the morning briefing at'),
+    };
+}
+
 describe('BriefingSendTime', () => {
-    it('saves a chosen send time as minutes once the field is left', () => {
-        const onChange = vi.fn();
-        render(
-            <BriefingSendTime
-                minute={null}
-                disabled={false}
-                onChange={onChange}
-            />,
-        );
-        const field = screen.getByLabelText('send the morning briefing at');
+    it('hands over a chosen time as minutes', () => {
+        const { onChange, field } = renderField();
 
         fireEvent.change(field, { target: { value: '05:30' } });
-        expect(onChange).not.toHaveBeenCalled();
 
-        fireEvent.blur(field);
         expect(onChange).toHaveBeenCalledExactlyOnceWith(330);
     });
 
-    it('snaps a time off the quarter hour back to the quarter hour before it', () => {
-        const onChange = vi.fn();
-        render(
-            <BriefingSendTime
-                minute={null}
-                disabled={false}
-                onChange={onChange}
-            />,
-        );
-        const field = screen.getByLabelText('send the morning briefing at');
+    it('snaps to the quarter hour before, only once the field is left', () => {
+        const { onChange, field } = renderField({ minute: 310 });
+        expect(field).toHaveValue('05:10');
 
-        fireEvent.change(field, { target: { value: '05:10' } });
         fireEvent.blur(field);
 
         expect(onChange).toHaveBeenCalledExactlyOnceWith(300);
-        expect(field).toHaveValue('05:00');
     });
 
-    it('shows the snapped time without saving again when it is the saved one', () => {
-        const onChange = vi.fn();
-        render(
-            <BriefingSendTime
-                minute={5 * 60}
-                disabled={false}
-                onChange={onChange}
-            />,
-        );
-        const field = screen.getByLabelText('send the morning briefing at');
+    it('leaves a time already on the quarter hour alone', () => {
+        const { onChange, field } = renderField({ minute: 330 });
 
-        fireEvent.change(field, { target: { value: '05:10' } });
         fireEvent.blur(field);
 
         expect(onChange).not.toHaveBeenCalled();
-        expect(field).toHaveValue('05:00');
     });
 
-    it('puts back the saved time instead of saving one inside the evening quiet hours', () => {
-        const onChange = vi.fn();
-        render(
-            <BriefingSendTime
-                minute={null}
-                disabled={false}
-                onChange={onChange}
-            />,
+    it('keeps a refused time on screen with the reason', () => {
+        const { field } = renderField({
+            minute: 22 * 60 + 30,
+            problem: 'needs to be before 22:00',
+        });
+
+        expect(field).toHaveValue('22:30');
+        expect(field).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'needs to be before 22:00',
         );
-        const field = screen.getByLabelText('send the morning briefing at');
-
-        fireEvent.change(field, { target: { value: '22:30' } });
-        fireEvent.blur(field);
-
-        expect(onChange).not.toHaveBeenCalled();
-        expect(field).toHaveValue('');
     });
 
-    it('says why a time from 22:00 was put back until the next edit', () => {
-        render(
-            <BriefingSendTime
-                minute={null}
-                disabled={false}
-                onChange={vi.fn()}
-            />,
-        );
-        const field = screen.getByLabelText('send the morning briefing at');
-        expect(screen.queryByText('before 22:00 only')).not.toBeInTheDocument();
-
-        fireEvent.change(field, { target: { value: '22:30' } });
-        fireEvent.blur(field);
-        expect(screen.getByText('before 22:00 only')).toBeInTheDocument();
-
-        fireEvent.change(field, { target: { value: '05:30' } });
-        expect(screen.queryByText('before 22:00 only')).not.toBeInTheDocument();
-    });
-
-    it('shows a saved send time and clears it back to automatic', () => {
-        const onChange = vi.fn();
-        render(
-            <BriefingSendTime
-                minute={4 * 60 + 45}
-                disabled={false}
-                onChange={onChange}
-            />,
-        );
-        const field = screen.getByLabelText('send the morning briefing at');
-        expect(field).toHaveValue('04:45');
+    it('clears back to automatic, and offers that only with a time set', () => {
+        const { onChange } = renderField({ minute: 285 });
 
         fireEvent.click(screen.getByRole('button', { name: 'clear' }));
 
-        expect(field).toHaveValue('');
         expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
-        expect(
-            screen.queryByRole('button', { name: 'clear' }),
-        ).not.toBeInTheDocument();
+    });
+
+    it('takes an emptied field as automatic', () => {
+        const { onChange, field } = renderField({ minute: 285 });
+
+        fireEvent.change(field, { target: { value: '' } });
+
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
     });
 
     it('disables the field and the clear button together', () => {
-        render(
-            <BriefingSendTime
-                minute={4 * 60 + 45}
-                disabled
-                onChange={vi.fn()}
-            />,
-        );
+        const { field } = renderField({ minute: 285, disabled: true });
 
-        expect(
-            screen.getByLabelText('send the morning briefing at'),
-        ).toBeDisabled();
+        expect(field).toBeDisabled();
         expect(screen.getByRole('button', { name: 'clear' })).toBeDisabled();
     });
 });

@@ -5,6 +5,8 @@ import { useEffect, useEffectEvent } from 'react';
 interface Entry {
     close: () => void;
     closed: boolean;
+    /** Back tells the entry and leaves it in place, for a page that asks before it is left. */
+    stays: boolean;
 }
 
 /** One history entry per open overlay, in the order they were pushed. */
@@ -46,6 +48,10 @@ function onPopState(event: PopStateEvent): void {
     }
     event.stopImmediatePropagation();
     window.history.replaceState(pageState, '');
+    if (top.stays) {
+        window.history.pushState(pageState, '');
+        entries.push(top);
+    }
     top.close();
     popClosedEntries();
 }
@@ -90,6 +96,19 @@ function onVisitSuccess(): void {
     }
 }
 
+/** Takes every overlay entry off the history in one step, telling each it is closed. */
+export function popOverlays(): void {
+    const count = closeAll();
+    if (count > 0) {
+        pop(count);
+    }
+}
+
+/** Leaves the page the way Back would, past every overlay entry on top of it. */
+export function goBackPastOverlays(): void {
+    window.history.go(-(closeAll() + 1));
+}
+
 /**
  * Must run before Inertia boots: popstate listeners on window fire in
  * registration order, and only an earlier one can keep Inertia from
@@ -108,7 +127,11 @@ export function installOverlayHistory(router: typeof inertiaRouter): void {
  * the entry again, and a page visit that does not preserve state takes every
  * overlay's entry with it before the new page is pushed.
  */
-export function useOverlayHistory(open: boolean, onClose: () => void): void {
+export function useOverlayHistory(
+    open: boolean,
+    onClose: () => void,
+    stays = false,
+): void {
     const close = useEffectEvent(onClose);
 
     useEffect(() => {
@@ -116,7 +139,7 @@ export function useOverlayHistory(open: boolean, onClose: () => void): void {
             return;
         }
 
-        const entry: Entry = { close: () => close(), closed: false };
+        const entry: Entry = { close: () => close(), closed: false, stays };
         pageState = window.history.state;
         window.history.pushState(window.history.state, '');
         entries.push(entry);
@@ -127,5 +150,5 @@ export function useOverlayHistory(open: boolean, onClose: () => void): void {
                 popClosedEntries();
             }
         };
-    }, [open]);
+    }, [open, stays]);
 }

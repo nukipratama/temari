@@ -12,7 +12,11 @@ import {
 
 import { back, settle } from '@/test/overlayHistory';
 
-import { useOverlayHistory } from './useOverlayHistory';
+import {
+    goBackPastOverlays,
+    popOverlays,
+    useOverlayHistory,
+} from './useOverlayHistory';
 
 type StartHandler = (event: {
     detail: { visit: { preserveState: unknown; prefetch: boolean } };
@@ -48,10 +52,11 @@ afterEach(async () => {
     inertiaPopstate.mockClear();
 });
 
-function overlay(initiallyOpen = true) {
+function overlay(initiallyOpen = true, stays = false) {
     const onClose = vi.fn();
     const hook = renderHook(
-        ({ open }: { open: boolean }) => useOverlayHistory(open, onClose),
+        ({ open }: { open: boolean }) =>
+            useOverlayHistory(open, onClose, stays),
         { initialProps: { open: initiallyOpen } },
     );
 
@@ -244,5 +249,68 @@ describe('useOverlayHistory', () => {
         await settle();
 
         expect(inertiaPopstate).not.toHaveBeenCalled();
+    });
+
+    it('keeps an entry that stays in place through every Back', async () => {
+        const page = overlay(true, true);
+
+        await back();
+        await back();
+        expect(page.onClose).toHaveBeenCalledTimes(2);
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        page.close();
+        await settle();
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('closes a dialog above a staying entry before telling that entry', async () => {
+        const page = overlay(true, true);
+        const dialog = overlay();
+
+        await back();
+        expect(dialog.onClose).toHaveBeenCalledOnce();
+        expect(page.onClose).not.toHaveBeenCalled();
+        dialog.close();
+
+        await back();
+        expect(page.onClose).toHaveBeenCalledOnce();
+        page.close();
+    });
+
+    it('takes every entry off at once, leaving the page where it was', async () => {
+        const lower = overlay(true, true);
+        const upper = overlay();
+
+        act(() => popOverlays());
+        await settle();
+        expect(lower.onClose).toHaveBeenCalledOnce();
+        expect(upper.onClose).toHaveBeenCalledOnce();
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('has nothing to pop with no overlay open', async () => {
+        popOverlays();
+        await settle();
+        await back();
+
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the page before, past everything on top of this one', async () => {
+        window.history.replaceState({ page: 'before' }, '');
+        window.history.pushState({ page: 'current' }, '');
+        overlay(true, true);
+        overlay();
+
+        act(() => goBackPastOverlays());
+        await settle();
+
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+        expect(window.history.state).toEqual({ page: 'before' });
     });
 });

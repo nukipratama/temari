@@ -55,7 +55,7 @@ async function resolvePushState(): Promise<PushState> {
  * is in the install/permission flow and shows the one right action. Only
  * rendered when a VAPID public key is configured.
  *
- * Renders as a `SettingsRow` in the "Where it goes" group. `loading` renders
+ * Renders as a `SettingsRow` in the "where it goes" group. `loading` renders
  * nothing; `ready`, `stale` and `subscribed` carry a control, and the other
  * states are pure explanation.
  */
