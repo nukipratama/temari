@@ -63,7 +63,9 @@ class Temari
 
     private static function moodOf(Activity $activity, ActivityDetail $detail): Mood
     {
-        return self::moodForActivity($detail, self::hasPr($activity), self::effortOf($activity, $detail), self::planDayOf($activity, $detail));
+        $planDay = self::planDayOf($activity, $detail);
+
+        return self::moodForActivity($detail, self::hasPr($activity), self::effortOf($detail, $planDay), $planDay);
     }
 
     public function dailyGreeting(User $user, string $vibe, ?Carbon $forDate = null): StoryLine
@@ -164,9 +166,11 @@ class Temari
     }
 
     /** The same effort the run's colour shows, from {@see RunEffort}. */
-    private static function effortOf(Activity $activity, ActivityDetail $detail): Effort
+    private static function effortOf(ActivityDetail $detail, ?PlannedSession $planDay): Effort
     {
-        return RunEffort::forDetails($activity->user_id, collect([$detail]))[$activity->id] ?? Effort::Unknown;
+        return $detail->start_date_local === null
+            ? Effort::Unknown
+            : RunEffort::of($detail, $planDay instanceof PlannedSession ? EffectiveSession::settledTypeOf($planDay) : null);
     }
 
     public function moodForVibe(string $vibe): Mood
