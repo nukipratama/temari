@@ -71,7 +71,7 @@ it('paints a fresh user\'s plan body at once, creating the season and its 5 goal
             ->where('season.week_index', 1)
             ->missing('season.is_race_oriented')
             ->missing('season.block_opens_on')
-            ->missing('season.goals')
+            ->has('season.goals', 5)
             ->missing('season.record')
             ->where('disclaimerLine', TrainingDisclaimer::SHORT)
             ->missing('disclaimer')

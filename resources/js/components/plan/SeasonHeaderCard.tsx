@@ -8,6 +8,9 @@ import type { PlanRaceCard as PlanRaceCardPayload } from '@/types/inertia';
 import AddRacePrompt from '@/components/plan/AddRacePrompt';
 import PhaseRibbon from '@/components/plan/PhaseRibbon';
 import { leadsWithRace } from '@/components/plan/PlanRaceCard';
+import SeasonGoalsRow, {
+    type SeasonGoal,
+} from '@/components/plan/SeasonGoalsRow';
 import { Card } from '@/components/ui/card';
 import { formatNaiveMonthDayId, formatRaceTime } from '@/lib/pace';
 import { nextPhaseOf, weeksLabel } from '@/lib/plan';
@@ -50,7 +53,7 @@ function RaceSlot({
 /**
  * The race and the season it closes, in one card: the race with its countdown
  * and goal, or the current phase when no race leads, over the phase ribbon,
- * then where the season stands.
+ * then where the season stands and its goals.
  */
 export default function SeasonHeaderCard({
     weekIndex,
@@ -60,6 +63,7 @@ export default function SeasonHeaderCard({
     raceCard,
     race,
     underReadyLine = null,
+    goals,
 }: Readonly<{
     weekIndex: number;
     totalWeeks: number;
@@ -71,6 +75,7 @@ export default function SeasonHeaderCard({
     race?: ReactNode;
     /** Served once, when the season opened with less than a full race block left. */
     underReadyLine?: string | null;
+    goals: SeasonGoal[];
 }>) {
     const currentWeek = weeks.find((w) => w.type === 'current');
     const phaseKey = currentWeek && seasonPhaseKey(currentWeek);
@@ -99,6 +104,7 @@ export default function SeasonHeaderCard({
             {underReadyLine && (
                 <p className="type-label mt-2 text-text-2">{underReadyLine}</p>
             )}
+            <SeasonGoalsRow goals={goals} />
         </Card>
     );
 }
