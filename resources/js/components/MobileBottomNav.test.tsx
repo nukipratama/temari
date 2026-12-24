@@ -66,10 +66,7 @@ function tap(label: string, href: string) {
 }
 
 function pillOf(label: string): HTMLElement {
-    return screen
-        .getByText(label)
-        .closest('a')!
-        .querySelector<HTMLElement>('[data-tab-pill]')!;
+    return screen.getByText(label).closest('a')!;
 }
 
 describe('MobileBottomNav', () => {
@@ -204,16 +201,14 @@ describe('MobileBottomNav', () => {
         });
     });
 
-    it('pills the active icon in lime and names every tab, active or not', () => {
+    it('sets the open tab on a lime capsule and names every tab, open or not', () => {
         setMockPage({}, '/history', 'History');
         render(<MobileBottomNav />);
-        expect(pillOf('History')).toHaveClass('bg-horizon', 'text-sky');
-        expect(screen.getByText('History')).toHaveClass('text-foreground');
+        expect(pillOf('History')).toHaveClass('glass-active');
 
         for (const label of ['Today', 'Plan', 'Trends']) {
-            expect(pillOf(label)).not.toHaveClass('bg-horizon');
+            expect(pillOf(label)).not.toHaveClass('glass-active');
             expect(screen.getByText(label)).toBeVisible();
-            expect(screen.getByText(label)).toHaveClass('text-text-2');
         }
     });
 
@@ -375,8 +370,8 @@ describe('MobileBottomNav', () => {
 
         tap('Today', '/');
 
-        expect(pillOf('Today')).toHaveClass('bg-horizon');
-        expect(pillOf('History')).not.toHaveClass('bg-horizon');
+        expect(pillOf('Today')).toHaveClass('glass-active');
+        expect(pillOf('History')).not.toHaveClass('glass-active');
     });
 
     // The highlight is optimistic; `aria-current` is not, so a screen reader is
@@ -403,8 +398,8 @@ describe('MobileBottomNav', () => {
         const visit = tap('Today', '/');
         fireFinish(visit);
 
-        expect(pillOf('History')).toHaveClass('bg-horizon');
-        expect(pillOf('Today')).not.toHaveClass('bg-horizon');
+        expect(pillOf('History')).toHaveClass('glass-active');
+        expect(pillOf('Today')).not.toHaveClass('glass-active');
     });
 
     it('keeps the second tap highlighted when the first tap is interrupted', () => {
@@ -421,13 +416,13 @@ describe('MobileBottomNav', () => {
             fireStart(second);
         });
 
-        expect(pillOf('Plan')).toHaveClass('bg-horizon');
-        expect(pillOf('History')).not.toHaveClass('bg-horizon');
+        expect(pillOf('Plan')).toHaveClass('glass-active');
+        expect(pillOf('History')).not.toHaveClass('glass-active');
 
         fireFinish(second);
 
-        expect(pillOf('History')).toHaveClass('bg-horizon');
-        expect(pillOf('Plan')).not.toHaveClass('bg-horizon');
+        expect(pillOf('History')).toHaveClass('glass-active');
+        expect(pillOf('Plan')).not.toHaveClass('glass-active');
     });
 
     it('lights nothing new when a tap is not followed by its visit', () => {
@@ -436,7 +431,7 @@ describe('MobileBottomNav', () => {
 
         fireEvent.click(screen.getByText('Today').closest('a')!);
 
-        expect(pillOf('Today')).not.toHaveClass('bg-horizon');
+        expect(pillOf('Today')).not.toHaveClass('glass-active');
     });
 
     // The bell in the top bar is the labelled, actionable control; this is a
@@ -451,11 +446,11 @@ describe('MobileBottomNav', () => {
         expect(dot).not.toHaveTextContent('3');
     });
 
-    it('keeps the unread dot visible on the lime pill', () => {
+    it('keeps the unread dot visible on the lime capsule', () => {
         setMockPage({ unreadNotifications: 3 }, '/', 'Home');
         render(<MobileBottomNav />);
 
-        expect(screen.getByTestId('unread-dot')).toHaveClass('bg-sky');
+        expect(screen.getByTestId('unread-dot')).toHaveClass('bg-foreground');
     });
 
     it('leaves the tabs undotted when nothing is unread', () => {
@@ -465,14 +460,14 @@ describe('MobileBottomNav', () => {
         expect(screen.queryByTestId('unread-dot')).not.toBeInTheDocument();
     });
 
-    it('keeps the bar clear of a landscape notch and the home indicator', () => {
+    it('keeps the pill clear of a landscape notch and the home indicator', () => {
         setMockPage({}, '/', 'Home');
         const { container } = render(<MobileBottomNav />);
 
         expect(container.firstElementChild).toHaveClass(
             'pl-[max(0.875rem,env(safe-area-inset-left))]',
             'pr-[max(0.875rem,env(safe-area-inset-right))]',
-            'pb-[env(safe-area-inset-bottom)]',
+            'bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]',
         );
     });
 
@@ -540,7 +535,7 @@ describe('MobileBottomNav while a phone pushes or pops', () => {
         startFrom('Runs/Show', '/history');
 
         const history = screen.getByText('History').closest('a')!;
-        expect(pillOf('History')).toHaveClass('bg-horizon');
+        expect(pillOf('History')).toHaveClass('glass-active');
         expect(history).not.toHaveAttribute('aria-current');
     });
 });

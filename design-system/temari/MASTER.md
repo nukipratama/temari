@@ -219,11 +219,17 @@ Notification and settings lists are flat rows, never a card per item. Settings g
 
 ### Bottom nav
 
-Four tabs on the page ground, every one named, with a lime pill behind the active icon.
+A floating glass pill with four tabs, every one named, and a lime glass capsule around the open one.
 
 ### Temari
 
 Temari is the gauge in the hero, or a small mark beside one of Temari's own lines. Never a watermark behind text.
+
+### Glass
+
+Clear glass (`.glass`) is for small floating controls you glance at: the bottom nav, toasts and the
+settings save bar. Cards, heroes, sheets and popovers stay solid. Text on glass is `text-foreground`
+only; a state that needs a coloured message turns its surface solid.
 
 ### Floating UI
 

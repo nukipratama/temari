@@ -60,10 +60,10 @@ function handleActiveTabClick(
 }
 
 /**
- * Four named tabs on the page's own ground, centred on the content column at
+ * A floating glass pill of four named tabs, centred on the content column at
  * both steps rather than spanning the viewport.
  *
- * The bar lights the tapped tab immediately and reconciles on Inertia's
+ * The pill lights the tapped tab immediately and reconciles on Inertia's
  * `finish`, so a cancelled or failed visit falls back to the page the app is
  * actually on.
  *
@@ -95,10 +95,10 @@ export default function MobileBottomNav() {
     }
 
     return (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-background pr-[max(0.875rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.875rem,env(safe-area-inset-left))]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))] z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pl-[max(0.875rem,env(safe-area-inset-left))]">
             <nav
                 aria-label="Primary"
-                className="mx-auto flex min-[900px]:max-w-column min-[1280px]:max-w-column-wide"
+                className="glass pointer-events-auto mx-auto flex gap-0.5 rounded-full p-1.5 min-[900px]:max-w-column min-[1280px]:max-w-column-wide"
             >
                 {ITEMS.map((item) => {
                     const isCurrent = current === item.id;
@@ -123,16 +123,15 @@ export default function MobileBottomNav() {
                                     : () => armPendingTab(item.id, component)
                             }
                             className={cn(
-                                'type-label pressable focus-ring flex flex-1 flex-col items-center gap-0.5 rounded-md pt-2 pb-1.5 lowercase no-underline transition-colors duration-150',
-                                isActive ? 'text-foreground' : 'text-text-2',
+                                'type-label pressable focus-ring flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-foreground lowercase no-underline transition-colors duration-150',
+                                isActive && 'glass-active',
                             )}
                         >
                             <span
                                 key={isActive ? 'active' : 'idle'}
-                                data-tab-pill
                                 className={cn(
-                                    'relative block rounded-full px-4 py-1',
-                                    isActive && 'pop-once bg-horizon text-sky',
+                                    'relative block',
+                                    isActive && 'pop-once',
                                 )}
                             >
                                 <TabIcon className="size-5" aria-hidden />
@@ -141,10 +140,10 @@ export default function MobileBottomNav() {
                                         data-testid="unread-dot"
                                         aria-hidden
                                         className={cn(
-                                            'absolute top-0.5 right-3 size-1.5 rounded-full ring-2',
+                                            'absolute -top-0.5 -right-1 size-1.5 rounded-full',
                                             isActive
-                                                ? 'bg-sky ring-horizon'
-                                                : 'bg-icon-accent ring-background',
+                                                ? 'bg-foreground'
+                                                : 'bg-icon-accent',
                                         )}
                                     />
                                 )}

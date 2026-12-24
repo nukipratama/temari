@@ -58,7 +58,10 @@ function wording({
     };
 }
 
-/** The one way settings save: fixed above the page's end while anything is unsaved, saving or just saved. */
+/**
+ * The one way settings save: a glass pill above the page's end while anything is unsaved, saving or just saved.
+ * It turns solid while something is wrong, because the colour that says so cannot stay readable on glass.
+ */
 export default function SaveBar({
     count,
     problem,
@@ -77,15 +80,21 @@ export default function SaveBar({
 
     const { title, detail } = wording({ count, problem, rebuildsPlan, state });
     const blocked = problem !== null && !saving;
+    const wrong = failed || blocked;
 
     return createPortal(
         <section
             aria-label="unsaved changes"
             data-save-bar
-            style={keyboard > 0 ? { bottom: keyboard } : undefined}
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-popover pt-3 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-popover-foreground shadow-e2"
+            style={keyboard > 0 ? { bottom: keyboard + 8 } : undefined}
+            className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))] z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pl-[max(0.875rem,env(safe-area-inset-left))]"
         >
-            <div className="mx-auto flex min-h-11 w-full items-center gap-2 min-[900px]:max-w-column min-[900px]:px-6 min-[1280px]:max-w-column-wide">
+            <div
+                className={cn(
+                    'pointer-events-auto mx-auto flex min-h-15 w-full items-center gap-2 rounded-4xl py-2 pr-2 pl-5 text-foreground min-[900px]:max-w-column min-[1280px]:max-w-column-wide',
+                    wrong ? 'bg-popover shadow-e2' : 'glass',
+                )}
+            >
                 <div
                     role={failed ? 'alert' : 'status'}
                     className="min-w-0 flex-1"
@@ -93,7 +102,6 @@ export default function SaveBar({
                     <p
                         className={cn(
                             'type-body font-bold',
-                            saved && 'text-leaf-ink',
                             failed && 'text-ember-ink',
                         )}
                     >
@@ -103,9 +111,7 @@ export default function SaveBar({
                         <p
                             className={cn(
                                 'type-label',
-                                blocked && !failed
-                                    ? 'text-ember-ink'
-                                    : 'text-text-2',
+                                blocked && !failed && 'text-ember-ink',
                             )}
                         >
                             {detail}

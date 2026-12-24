@@ -43,7 +43,7 @@ describe('Toaster', () => {
         render(<Toaster aboveNav />);
 
         expect(screen.getByRole('status')).toHaveClass(
-            'bottom-[calc(env(safe-area-inset-bottom)+5rem)]',
+            'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+4.75rem)]',
         );
     });
 
@@ -57,13 +57,12 @@ describe('Toaster', () => {
 });
 
 describe('ToastMessage', () => {
-    it('draws on the ground-reactive popover tokens', () => {
+    it('draws on the shared glass', () => {
         render(<ToastMessage>skipped</ToastMessage>);
 
         expect(screen.getByText('skipped')).toHaveClass(
-            'bg-popover',
-            'text-popover-foreground',
-            'shadow-e2',
+            'glass',
+            'text-foreground',
         );
     });
 
