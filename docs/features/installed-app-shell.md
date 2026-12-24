@@ -341,7 +341,10 @@ Three things carry it, and all three are invisible on a desktop browser:
   overlay one history entry, so Android/browser Back closes only the topmost
   overlay and never reaches Inertia or the contextual back. Closing by button,
   Escape or backdrop pops that entry again, and a visit that does not preserve
-  state pops every entry before the new page is pushed. Only
+  state pops every entry before the new page is pushed. Pops go one at a time,
+  and an overlay opened during one waits for it before it gets its entry. A page
+  with unsaved changes ([[settings]]) holds an entry that stays through Back, so
+  Back asks before the page is left. Only
   [Sheet](resources/js/components/ui/Sheet.tsx) has a drag grip, and a draft
   lives in its caller's state, so dismissal never asks to discard it.
 

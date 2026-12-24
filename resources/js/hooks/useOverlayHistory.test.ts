@@ -397,6 +397,40 @@ describe('useOverlayHistory', () => {
         window.history.replaceState(null, '', here);
     });
 
+    it.each([
+        ['an overlay waits for its entry', 1],
+        ['another pop is owed', 2],
+    ])(
+        'returns to the page when a Back merges into a pop while %s',
+        async (_, overlays) => {
+            const here = window.location.pathname;
+            window.history.replaceState({ page: 'before' }, '', '/before');
+            window.history.pushState({ page: 'current' }, '', here);
+            const open = Array.from({ length: overlays }, () => overlay());
+            const go = window.history.go.bind(window.history);
+            const merged = vi
+                .spyOn(window.history, 'go')
+                .mockImplementationOnce(() => go(-overlays - 1));
+
+            open.reverse().forEach((sheet) => sheet.close());
+            const page = overlay(true, true);
+            await settle();
+            merged.mockRestore();
+            expect(window.location.pathname).toBe(here);
+            expect(window.history.state).toEqual({ page: 'current' });
+            expect(inertiaPopstate).not.toHaveBeenCalled();
+
+            await back();
+            expect(page.onClose).toHaveBeenCalledOnce();
+            expect(window.location.pathname).toBe(here);
+
+            act(() => void goBackPastOverlays());
+            await settle();
+            expect(window.location.pathname).toBe('/before');
+            window.history.replaceState(null, '', here);
+        },
+    );
+
     it('pops one overlay after another when they close moments apart', async () => {
         const lower = overlay();
         const upper = overlay();

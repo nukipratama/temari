@@ -16,8 +16,7 @@ const waiting: Entry[] = [];
 let popping = false;
 /** Entries to pop once the pop on its way has landed; two at once can land as one. */
 let owedPops = 0;
-let stateBeforePop: unknown = null;
-/** The page's latest history state while an overlay entry sits on top of it. */
+/** The page's latest history state and address while an overlay entry sits on top of it. */
 let pageState: unknown = null;
 let pageUrl = '';
 
@@ -32,7 +31,7 @@ function pushEntry(entry: Entry): void {
     entries.push(entry);
 }
 
-/** Puts the page back when Back overtook an entry's push and landed on the page before. */
+/** Keeps the page's state on the entry landed on, or puts the page back when a Back landed on the one before. */
 function restorePage(): void {
     const page = new URL(pageUrl);
     if (
@@ -43,6 +42,7 @@ function restorePage(): void {
         return;
     }
 
+    owedPops = 0;
     window.history.pushState(pageState, '', pageUrl);
     entries.forEach(() => window.history.pushState(pageState, ''));
 }
@@ -54,7 +54,7 @@ function pop(count: number): void {
     }
 
     popping = true;
-    stateBeforePop = window.history.state;
+    rememberPage();
     window.history.go(-owedPops);
     owedPops = 0;
 }
@@ -75,7 +75,7 @@ function onPopState(event: PopStateEvent): void {
         popping = false;
         event.stopImmediatePropagation();
         // Inertia may have rewritten the overlay's entry (a same-URL visit), so the page underneath keeps that state.
-        window.history.replaceState(stateBeforePop, '');
+        restorePage();
         if (owedPops > 0) {
             pop(0);
         } else {
