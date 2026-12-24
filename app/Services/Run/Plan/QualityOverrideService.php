@@ -48,7 +48,7 @@ final readonly class QualityOverrideService
             $week->update(['override_kind' => $kind, 'override_date' => $session->date->toDateString(), 'overridden_at' => Carbon::now('UTC')]);
 
             if ($kind === PlanOverrideKind::ReadinessEase) {
-                $session->update(['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null]);
+                $session->fresh()?->update(['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null]);
 
                 return;
             }

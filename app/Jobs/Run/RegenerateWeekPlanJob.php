@@ -26,7 +26,7 @@ use Throwable;
 
 /**
  * One athlete's share of the weekly `plan:regenerate`. A job that gives up
- * clears the command's done-this-week mark, so the next Monday tick tries again.
+ * on a Monday clears the command's done-this-week mark, so the next tick tries again.
  */
 #[Backoff([30, 120])]
 #[MaxExceptions(3)]
@@ -47,7 +47,7 @@ final class RegenerateWeekPlanJob implements ShouldBeUniqueUntilProcessing, Shou
 
     public function retryUntil(): DateTimeInterface
     {
-        return now()->addMinutes(10);
+        return now()->addMinutes(50);
     }
 
     public function handle(
@@ -84,7 +84,9 @@ final class RegenerateWeekPlanJob implements ShouldBeUniqueUntilProcessing, Shou
             'exception' => $exception::class,
             'message' => $exception->getMessage(),
         ]);
-        SchedulerChain::forgetDoneThisWeek(SchedulerChain::PLAN_REGENERATE);
+        if (Carbon::today()->isMonday()) {
+            SchedulerChain::forgetDoneThisWeek(SchedulerChain::PLAN_REGENERATE);
+        }
         app(MaintainerAlerter::class)->athletesFailed($this->incident(), 1);
     }
 

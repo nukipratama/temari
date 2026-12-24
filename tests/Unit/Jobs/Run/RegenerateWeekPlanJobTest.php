@@ -70,3 +70,18 @@ it('reopens the Monday gate, logs and alerts when it gives up, and closes the in
 
     app()->call([new RegenerateWeekPlanJob($user->id), 'handle']);
 });
+
+it('leaves the week done when a manual run gives up after Monday', function (): void {
+    Carbon::setTestNow('2026-09-23 10:00:00');
+    SchedulerChain::markDoneThisWeek(SchedulerChain::PLAN_REGENERATE);
+
+    new RegenerateWeekPlanJob(42)->failed(new LogicException('no plan'));
+
+    expect(SchedulerChain::isDoneThisWeek(SchedulerChain::PLAN_REGENERATE))->toBeTrue();
+});
+
+it('outlasts a queue backlog but gives up before the next hourly tick', function (): void {
+    expect(new RegenerateWeekPlanJob(42)->retryUntil())
+        ->toBeGreaterThan(Carbon::parse('2026-09-21 00:56:00'))
+        ->toBeLessThan(Carbon::parse('2026-09-21 01:26:00'));
+});

@@ -242,9 +242,11 @@ Schedule::command('plan:regenerate')->mondays()->hourlyAt(26)->withoutOverlappin
 ```
 
 The command only queues the work, one [RegenerateWeekPlanJob](../../app/Jobs/Run/RegenerateWeekPlanJob.php)
-per athlete, so its success means every job was queued. A job that gives up clears the done-this-week
-flag, so the next Monday tick queues everyone again and `schedule:monday-check` still sees the entry
-as behind at 06:00. Regenerating a plan twice writes the same plan and announces the week once.
+per athlete, so its success means every job was queued. A job that gives up on a Monday
+clears the done-this-week flag, so the next tick queues everyone again and `schedule:monday-check`
+still sees the entry as behind at 06:00; a manual run that fails later in the week leaves the flag
+alone. A job has 50 minutes to finish, long enough to sit out a queue backlog and short enough to
+give up before the next tick. Regenerating a plan twice writes the same plan and announces the week once.
 
 Which prerequisites each gated command waits for lives in `SchedulerChain::PREREQUISITES`, so the
 gates and the `/pulse` scheduler timeline (which renders each prerequisite as done/pending) read
