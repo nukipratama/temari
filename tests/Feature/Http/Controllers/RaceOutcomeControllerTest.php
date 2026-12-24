@@ -42,11 +42,11 @@ it('offers the matched run and confirms it', function (): void {
     ['user' => $user, 'race' => $race] = raceOutcomeFixture();
     $run = ownedRaceDayRun($user);
 
-    $this->actingAs($user)->get('/race')->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $deferred) => $deferred
+    $this->actingAs($user)->get('/race')->assertInertia(fn (Assert $page) => $page
         ->where('past_races.0.id', $race->id)
         ->where('past_races.0.outcome.state', 'pending')
         ->where('past_races.0.outcome.suggestion.activity_id', $run->id)
-        ->where('past_races.0.outcome.suggestion.elapsed_time_sec', 2_950)));
+        ->where('past_races.0.outcome.suggestion.elapsed_time_sec', 2_950));
 
     $this->actingAs($user)
         ->post("/race/{$race->id}/outcome", ['outcome' => 'confirmed', 'activity_id' => $run->id])
@@ -57,10 +57,10 @@ it('offers the matched run and confirms it', function (): void {
         ->and($race->refresh()->finish_time_sec)->toBe(2_950)
         ->and(PerformanceEvidence::query()->where('race_goal_id', $race->id)->count())->toBe(1);
 
-    $this->actingAs($user)->get('/race')->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $deferred) => $deferred
+    $this->actingAs($user)->get('/race')->assertInertia(fn (Assert $page) => $page
         ->where('past_races.0.outcome.state', 'confirmed')
         ->where('past_races.0.outcome.suggestion', null)
-        ->where('past_races.0.outcome.finish_time_sec', 2_950)));
+        ->where('past_races.0.outcome.finish_time_sec', 2_950));
 });
 
 it('refuses the demo account a race outcome', function (): void {
@@ -90,7 +90,7 @@ it('never suggests another athlete\'s run', function (): void {
     ownedRaceDayRun(User::factory()->create());
 
     $this->actingAs($user)->get('/race')
-        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $deferred) => $deferred->where('past_races.0.outcome.suggestion', null)));
+        ->assertInertia(fn (Assert $page) => $page->where('past_races.0.outcome.suggestion', null));
 });
 
 it('shows only retired races that have passed and carry an outcome', function (): void {

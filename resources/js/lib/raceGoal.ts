@@ -6,6 +6,7 @@ import type {
 
 import {
     formatDurationHMS,
+    formatNaiveIdDate,
     formatNaiveMonthDayId,
     formatPace,
     isoDateLocal,
@@ -120,7 +121,12 @@ const STATE_LABEL: Record<Exclude<RaceAmbitionState, 'unknown'>, string> = {
     low_evidence: 'low evidence',
 };
 
-/** The race ambition in one plain sentence: the band and what it compares. */
+/** The race ambition's band by name, or null while there is nothing to compare. */
+export function ambitionBand(ambition: RaceAmbition): string | null {
+    return ambition.state === 'unknown' ? null : STATE_LABEL[ambition.state];
+}
+
+/** What the band compares, in one plain sentence. */
 export function ambitionNote(
     ambition: RaceAmbition,
     support: RaceSupport,
@@ -130,18 +136,16 @@ export function ambitionNote(
             support.limitation ?? 'not enough recent results to compare yet.'
         );
     }
-    const label = STATE_LABEL[ambition.state];
     const gap = Math.abs(ambition.gap_pct ?? 0);
 
     switch (ambition.state) {
         case 'low_evidence':
-            return `${label}: your recent results cover less than half this distance.`;
+            return 'your recent results cover less than half this distance.';
         case 'unsupported':
-            return `${label}: your target is ${gap}% faster than your recent runs support.`;
         case 'ambitious':
-            return `${label}: your target is ${gap}% faster than your recent runs support.`;
+            return `your target is ${gap}% faster than your recent runs support.`;
         default:
-            return `${label}: your target is within 3% of what your recent runs support.`;
+            return 'your target is within 3% of what your recent runs support.';
     }
 }
 
@@ -191,6 +195,35 @@ export function supportedBasisLine(ambition: RaceAmbition): string | null {
     }
 
     return `based on your ${raceDistanceLabel(ambition.basis.distance_m)} on ${formatNaiveMonthDayId(ambition.basis.performed_on)}`;
+}
+
+/** "thursday, mar 18 · 84 days": race day, and how far off it is. */
+export function raceWhen(raceDate: string, days: number): string {
+    if (days === 0) {
+        return 'today';
+    }
+    const date = formatNaiveIdDate(raceDate);
+    if (days < 0) {
+        return date;
+    }
+
+    return `${date} · ${days === 1 ? 'tomorrow' : `${days} days`}`;
+}
+
+/** A result against its goal: "0:27 faster", "1:10 slower" or "on target". */
+export function resultAgainstGoal(
+    goalSec: number,
+    finishSec: number,
+): { met: boolean; label: string } {
+    const diff = finishSec - goalSec;
+
+    return {
+        met: diff <= 0,
+        label:
+            diff === 0
+                ? 'on target'
+                : `${formatDurationHMS(Math.abs(diff))} ${diff < 0 ? 'faster' : 'slower'}`,
+    };
 }
 
 /** What the demo-blocked modal says when a demo visitor tries to change a race. */

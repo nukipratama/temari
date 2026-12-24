@@ -1,6 +1,6 @@
 ---
 title: Personal records
-description: The /records screen for every distance and best-pace PR and how each came down, the personal_record_steps history behind it, and the Trends tiles and Profile card that open it.
+description: The /records screen for every distance and best-pace PR and how each came down, the personal_record_steps history behind it, and the Trends tiles and Profile row that open it.
 tags: [feature, records]
 status: living
 reviewed: 2026-12-24
@@ -18,14 +18,14 @@ code_refs:
   - app/Services/Run/Metrics/PersonalRecords.php
   - app/Enums/PrCategory.php
   - resources/js/components/trends/RecordTiles.tsx
-  - resources/js/components/profile/RecordsCard.tsx
+  - resources/js/components/profile/RecordsRow.tsx
 ---
 
 # Personal records
 
 PRs are detected during ingest and stored in `personal_records`. They have had four homes: a
 standalone `/records` scoreboard (retired), a **Personal Bests** panel on `/trends` (**cut**, because the prototype's Trends screen draws four blocks and a personal-bests table
-is not one of them), **[[profile]]'s progression charts** (replaced by a records card), and, since 2026-12-20, a `/records`
+is not one of them), **[[profile]]'s progression charts** (since cut), and, since 2026-12-20, a `/records`
 screen again. The owner brought it back knowingly (#2779): eleven records were stored and only
 four were drawn, as weekly bests rather than the PRs themselves.
 
@@ -93,10 +93,8 @@ not a fresh visit.
 
 [[trends]] shows the 5K, 10K, half and marathon bests in
 [RecordTiles](../../resources/js/components/trends/RecordTiles.tsx), each opening its record, with "all 11" to
-`/records`. [[profile]] opens them too, from its
-[RecordsCard](../../resources/js/components/profile/RecordsCard.tsx): the 5K, 10K, half and
-marathon bests from `personal_records`, each tile opening its record. It replaced the weekly-best
-journey chart.
+`/records`. [[profile]] links to `/records` from one row naming the newest of the four
+([RecordsRow](../../resources/js/components/profile/RecordsRow.tsx)).
 
 PR categories cover **1K / 5K / 10K / 15K / Half / Full Marathon** (distance) plus five
 best-effort time windows (pace), declared in [PrCategory](../../app/Enums/PrCategory.php).

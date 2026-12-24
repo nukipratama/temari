@@ -235,7 +235,7 @@ describe('startPushStack', () => {
         slide.update();
 
         expect(pendingTabSnapshot()?.pushed?.screen).toBe('Profile');
-        expect(pushedSkeleton()).toHaveTextContent('Profile');
+        expect(pushedSkeleton().querySelector('.page-hero h1')).not.toBeNull();
     });
 
     it("takes over the Race skeleton's start, so the slide captures the run page", () => {

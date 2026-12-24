@@ -10,17 +10,16 @@ export type TimeInZone = Partial<Record<HrZoneKey, number>>;
 
 /**
  * Where training time actually went: one segmented bar over Z1-Z5 and a dot
- * legend. On Profile it answers the last twelve weeks; on a single run it
- * answers that run, which is why the caller names the span.
+ * legend. The caller names the span it covers.
  *
  * `anchored` puts a `zone:*` citation target on each legend entry rather than
  * on the bar segments, which are a few pixels wide and carry no text.
  */
 export default function TimeInZoneBar({
     zones,
-    label = 'Time in zone · last 12 weeks',
+    label,
     anchored = false,
-}: Readonly<{ zones: TimeInZone; label?: string; anchored?: boolean }>) {
+}: Readonly<{ zones: TimeInZone; label: string; anchored?: boolean }>) {
     const present = HR_ZONES.filter((z) => (zones[z] ?? 0) > 0);
     if (present.length === 0) {
         return null;

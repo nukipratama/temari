@@ -164,19 +164,19 @@ describe('ambitionNote', () => {
     it.each([
         [
             'on_track',
-            'on track: your target is within 3% of what your recent runs support.',
+            'your target is within 3% of what your recent runs support.',
         ],
         [
             'ambitious',
-            'ambitious: your target is 1.6% faster than your recent runs support.',
+            'your target is 1.6% faster than your recent runs support.',
         ],
         [
             'unsupported',
-            'unsupported: your target is 1.6% faster than your recent runs support.',
+            'your target is 1.6% faster than your recent runs support.',
         ],
         [
             'low_evidence',
-            'low evidence: your recent results cover less than half this distance.',
+            'your recent results cover less than half this distance.',
         ],
     ] as const)('words the %s state', (state, expected) => {
         expect(ambitionNote({ ...ambition, state }, support)).toBe(expected);

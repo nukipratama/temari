@@ -17,6 +17,9 @@ code_refs:
 > **Partly superseded (2026-12-24) by [[trends-leads-with-long-term-load]].** Trends names the race in one line that
 > opens Race, and no longer shows the target, the supported pace or the sentence (point 5). The Race page stands.
 
+> **Partly superseded (2026-12-24) by [[race-and-profile-lead-with-one-comparison-each]].** The band's name moves from
+> the sentence to the line under it (point 3), and times shrink to fit instead of wrapping (point 6).
+
 ## Context
 
 [[race-page-leads-with-goal-vs-projection]] put the goal against a Riegel projection with a range bar. Since [[one-race-model-drives-the-plan]] the plan reads the VDOT race equivalent, so the page compared the target with a number the plan did not use, and the two could disagree. Riegel's exponent is also unreliable for the marathon in less-trained runners ([[coaching-evidence#VickersVertosick2016]]). Trends repeated a second long-term-load hero beside the race, and a long time wrapped badly at 320px (#1445, #1437, #1529).

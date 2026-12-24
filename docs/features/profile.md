@@ -1,18 +1,20 @@
 ---
 title: Profile
-description: The runner's identity page — Temari's profile voice, lifetime stats, the records card, Strava status
+description: The runner's identity page — lifetime distance ringed by heart rate zones, Temari's profile voice, paces and fitness
 tags: [feature, profile]
 status: living
-reviewed: 2026-12-20
+reviewed: 2026-12-24
 code_refs:
   - resources/js/pages/Profile.tsx
   - app/Http/Controllers/ProfileController.php
   - resources/js/components/temari/AnalysisStatus.tsx
   - resources/js/components/profile/ProfileHero.tsx
-  - resources/js/components/profile/TimeInZoneBar.tsx
-  - resources/js/components/profile/SeasonCard.tsx
+  - resources/js/components/profile/ProfileVoiceCard.tsx
+  - resources/js/components/profile/HeartRateZonesCard.tsx
+  - resources/js/components/profile/FitnessEstimateCard.tsx
+  - resources/js/components/temari/FaceRing.tsx
   - resources/js/components/profile/PaceTargetsCard.tsx
-  - resources/js/components/profile/RecordsCard.tsx
+  - resources/js/components/profile/RecordsRow.tsx
   - resources/js/components/UserAvatarLink.tsx
   - app/Services/Run/Metrics/TimeInZoneSummary.php
   - app/Services/Run/Metrics/VdotEstimator.php
@@ -27,51 +29,48 @@ code_refs:
   - app/Actions/Run/Metrics/ResolveRecentStreamSummariesAction.php
   - app/Services/Run/Metrics/TrainingPaceCalculator.php
   - app/Services/Run/Plan/WeekSessionTypesBuilder.php
-  - app/Services/Gamification/SeasonPayloadBuilder.php
 ---
 
 # Profile
 
-The Profile page (`/profile`) is the runner's about-me: who they are, how Temari sees them, their lifetime totals, and their race-distance records. Server entry is [ProfileController](app/Http/Controllers/ProfileController.php) (`__invoke`), rendering the [Profile](resources/js/pages/Profile.tsx) page.
+The Profile page (`/profile`) is the runner's about-me: who they are, how Temari sees them, their lifetime totals, and the paces and zones they train at. Server entry is [ProfileController](app/Http/Controllers/ProfileController.php) (`__invoke`), rendering the [Profile](resources/js/pages/Profile.tsx) page.
 
 **Navigation:** `route('profile')` → `/profile`. Named route: `profile`. There is no bottom-nav "Me" tab — [UserAvatarLink](resources/js/components/UserAvatarLink.tsx) links the avatar in [MobileTopBar](resources/js/components/MobileTopBar.tsx) straight to Profile from every bottom-nav screen. Profile is itself a **pushed screen**: its topbar carries a back chevron to Today and a gear to Settings, and it renders no bottom nav. Profile and Settings stay two separate routes/controllers, not a merged `/me?segment=` route. There is no `/aku` route, and the `/profil` redirect was deleted along with every other legacy redirect. The segmented `MeTabs` nav that used to sit atop both pages was cut, as were the `/accessories` route, controller and page.
 
 ## System dependencies
 
 - **AI narration** — `profileVoice` (`ProfileVoice`) is an `Analysis` row from the [[ai-pipeline]]. It is the page's only narrated block.
-- **Gamification** — the `PersonalRecord` rows behind the records card, and the `Season`/`SeasonGoal`/streak data behind the Season & streak panel, come from [[gamification]].
+- **Gamification** — the `PersonalRecord` rows behind the records row come from [[gamification]].
 - **Settings** — the Telegram toggles, HR-zone entry, and account deletion moved to the [[settings]] hub; Profile links to it.
 - **Data model** — `PersonalRecord` shape in [[data-model]].
 
-## Identity + What Temari says about you
+## The hero
 
-The page opens on a "{firstName}, / *your story.*" headline with the athlete's avatar circle beside it. Below, [ProfileHero](resources/js/components/profile/ProfileHero.tsx) opens with **"★ What Temari says about you"** — the AI profile voice (`profileVoice`), rendered through [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx) in the `.narration` prose register. An "Est. {date}" line carries the first-run date at every width; a "With Temari since" block is revealed to its right only above 900px (the prototype's one visibility-toggled element). Strava status (`identity.strava_connected`) shows as a "Reconnect" action when revoked.
+[ProfileHero](resources/js/components/profile/ProfileHero.tsx) is a dark `EffortHero`, since the page has no single day: the athlete's first name over "running since jun 2026", Temari's face inside one ring, and the all-time distance as the figure, rounded to a whole km, with the number of runs and the longest one (1dp) beside it. Why this shape: [[race-and-profile-lead-with-one-comparison-each]].
 
-The panel is **card-toned with a horizon halo**, not a sky-gradient panel — the prototype's own `bg-card` hero was matched, as on activity detail.
+The ring ([FaceRing](resources/js/components/temari/FaceRing.tsx)) is split by `timeInZone`, in the zone colors. A part too small to draw keeps a dot, so the numbers live in the zones card below. The ring is dotted while the zones load and for an athlete whose runs carry no heart rate. Before the first run there is no figure, only a sleepy face and a line saying what will fill the page. A revoked Strava connection adds a "reconnect Strava" button.
+
+The numbers come from [LifetimeStats](app/Services/Run/LifetimeStats.php), the same service History's lifetime props use ([HistoryController](app/Http/Controllers/HistoryController.php)): one aggregate query over `ActivityDetail` (`SUM(distance)`, `MAX(distance)`, `MIN(start_date_local)`) plus a count of the athlete's runs that have a detail row, so a run whose detail never arrived is not counted, converted to km and cached per user for 5 minutes. Sharing History's cache means the totals can trail a just-ingested run by up to the TTL.
+
+## What Temari says about you
+
+[ProfileVoiceCard](resources/js/components/profile/ProfileVoiceCard.tsx) opens on the first sentence of `profileVoice`, with the rest behind "read more", rendered through [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx).
 
 This is the merged profile voice: it reads who the runner is from their 12-week mood mix and backs that reading with their lifetime numbers, in one billed call ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php) carries `get_persona_mix` alongside `get_lifetime_stats`, `get_training_paces` and `get_progression_signal`). Server side, `ProfileController::resolveProfileVoice` looks up the `ProfileVoice` analysis keyed by **ISO week** (`isoFormat('GGGG-[W]WW')`) and returns `Analysis::toPayload`. The numbers on the page are live; the prose is refreshed once a week by `ai:weekly-profile` (`invalidate: false`, so the week key is the refresh) or on demand via "Reread". See [[recaps]] and [[ai-pipeline]].
 
-**The evidence it may quote is bounded by the schema, not by the prompt's prose.** The prompt has asked for "one, at most two" numbers since the merge, and live output stacked four of them beside the mood percentages. The fix is [TrendReadNarrator](app/Services/AI/Narrators/TrendReadNarrator.php)'s `reading` move applied here: the response schema carries two required `evidence_*` slots ahead of the paragraph ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php)), the model fills them with the already-formatted figures before it writes a word, and the paragraph may quote nothing but those two — so a third figure has no field to arrive in. The slots are never rendered; only required. **A schema slot is a commitment, not a bound** — live output on 2026-09-10 filled both slots correctly and then quoted a `weekly_streak` figure neither one held, because the prompt carved the streak out as free to mention. The carve-out is gone (the streak is a slot candidate like any other) and the bound is now checked in code: every figure the paragraph quotes is extracted and matched against the two slots plus the mood mix the prompt exempts as *claim* rather than evidence, including the tool's lookback window, its half-window and total run count ([`figureComplaint`](app/Services/AI/Narrators/ProfileVoiceNarrator.php), [QuotedFigures](app/Services/AI/Narrators/QuotedFigures.php)). A leaked figure is handed back to the model once with the offending numbers quoted, and a second leak throws, so the block fails honestly rather than shipping a number the athlete cannot trace ([StructuredChatCaller](app/Services/AI/StructuredChatCaller.php)). The same output printed `1607 seconds` where the Profile's journey card (since replaced by the records card) printed `26:47` for the same delta, so [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) now returns `delta_formatted` beside the raw `delta_sec` and its description makes the formatted one the only quotable form.
-
-## Stat row
-
-A horizontally scrolling row inside the hero: **Total km**, **Total runs**, **Longest run** (its value carries the unit, `42.6 km`, like **Threshold**'s `/km`, so the label fits one line on phones), plus **VDOT** and **Threshold** when the athlete has a VDOT-eligible PR. The controller delegates to [LifetimeStats](app/Services/Run/LifetimeStats.php), the same service History's lifetime props use ([HistoryController](app/Http/Controllers/HistoryController.php)): one aggregate query over `ActivityDetail` (`SUM(distance)`, `MAX(distance)`, `MIN(start_date_local)`) plus a count of the athlete's runs that have a detail row, so a run whose detail never arrived is not counted, converted to km and cached per user for 5 minutes. `/profile` maps its `longest_km` onto the `longest_run_km` prop; the page renders **Total km** and **Longest run** at 1dp. The service rounds the total to 1dp and the longest run to 2dp, so the tile drops the second decimal.
-
-Sharing History's cache means the totals can trail a just-ingested run by up to the TTL, the same window History has always had.
+**The evidence it may quote is bounded by the schema, not by the prompt's prose.** The prompt has asked for "one, at most two" numbers since the merge, and live output stacked four of them beside the mood percentages. The fix is [TrendReadNarrator](app/Services/AI/Narrators/TrendReadNarrator.php)'s `reading` move applied here: the response schema carries two required `evidence_*` slots ahead of the paragraph ([ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php)), the model fills them with the already-formatted figures before it writes a word, and the paragraph may quote nothing but those two — so a third figure has no field to arrive in. The slots are never rendered; only required. **A schema slot is a commitment, not a bound** — live output on 2026-09-10 filled both slots correctly and then quoted a `weekly_streak` figure neither one held, because the prompt carved the streak out as free to mention. The carve-out is gone (the streak is a slot candidate like any other) and the bound is now checked in code: every figure the paragraph quotes is extracted and matched against the two slots plus the mood mix the prompt exempts as *claim* rather than evidence, including the tool's lookback window, its half-window and total run count ([`figureComplaint`](app/Services/AI/Narrators/ProfileVoiceNarrator.php), [QuotedFigures](app/Services/AI/Narrators/QuotedFigures.php)). A leaked figure is handed back to the model once with the offending numbers quoted, and a second leak throws, so the block fails honestly rather than shipping a number the athlete cannot trace ([StructuredChatCaller](app/Services/AI/StructuredChatCaller.php)). The same output printed `1607 seconds` where the Profile's journey card (since cut) printed `26:47` for the same delta, so [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) now returns `delta_formatted` beside the raw `delta_sec` and its description makes the formatted one the only quotable form.
 
 ## Fitness — VDOT, threshold pace & training paces
 
-When the runner has a VDOT-eligible PR, the hero stat row grows two more tiles (**VDOT**, **Threshold**) and [PaceTargetsCard](resources/js/components/profile/PaceTargetsCard.tsx) renders below the season card as a **ladder**, slowest rung first: **easy**, **long run** (marathon pace, named by the session that uses it), **tempo**, **interval**, each one a lowercase label, the pace-per-km set large via `formatPace`, a hint, and a thin bar. The bar places the pace between the slowest and the fastest of the four, floored at `MIN_FILL` so the slowest rung is still a bar rather than an empty track, and every bar fills to the same width when all four paces are identical.
+[PaceTargetsCard](resources/js/components/profile/PaceTargetsCard.tsx), "your paces", lists the four training paces per km, slowest first: **easy**, **long run** (marathon pace, named by the session that uses it), **tempo**, **interval**, each with a hint of what this week asks of it. [FitnessEstimateCard](resources/js/components/profile/FitnessEstimateCard.tsx) holds **VDOT** and the **threshold** pace further down, as two tiles, or one when only one is known.
 
-The ladder replaced a horizontal rail whose four labels had to be measured against the live rail width and pushed apart when two paces crowded each other — a `ResizeObserver` plus a `document.fonts.ready` remeasure, and a `layoutPaceLabels` collision pass in a `lib/paceRail` module. Stacking the rungs vertically gives each label a row of its own, so all of that measuring went away with the rail (and the module with it): four numbers you would use on a run, not a chart.
+**What the hints say.** `ProfileController::fitness` ships `week_sessions` beside the paces — one entry per training day of the current week, `{weekday, session_type, distance_km, is_today}`, built by [WeekSessionTypesBuilder](app/Services/Run/Plan/WeekSessionTypesBuilder.php). It reads the same rows over the same trailing window [CurrentWeekPlanBuilder](app/Services/Run/Plan/CurrentWeekPlanBuilder.php) does and sizes each day through [PlanRenderer::sessionDistanceKm](app/Services/Run/Plan/PlanRenderer.php), the one helper [PlanRenderer](app/Services/Run/Plan/PlanRenderer.php)`::dayPayload` sizes Home's days with, so a distance on this card cannot disagree with the one Home shows for that day. Rest days are dropped: no pace answers to them. The card maps `easy`→easy, `long`→long run, `tempo`→tempo, `interval`→interval, and renders the days that ask for each pace (`mon, sat`, or `wed · 10k` when a single day owns it, `none this week` when none does). With no plan at all each pace falls back to fixed copy — "most of your runs", "long steady efforts", "comfortably hard, 20–40 min", "short hard reps". The pace matching **today's** session type carries a "today" chip; a rest day, a day off-plan, or a `race` day marks none. Which entry is today is decided server-side by `is_today`, against the same `$today` the week itself is built from — the card used to derive it from `new Date()`, so a viewer whose clock sat on the other side of midnight from the server saw the mark on the wrong pace.
 
-**What the hints say.** `ProfileController::fitness` ships `week_sessions` beside the paces — one entry per training day of the current week, `{weekday, session_type, distance_km, is_today}`, built by [WeekSessionTypesBuilder](app/Services/Run/Plan/WeekSessionTypesBuilder.php). It reads the same rows over the same trailing window [CurrentWeekPlanBuilder](app/Services/Run/Plan/CurrentWeekPlanBuilder.php) does and sizes each day through [PlanRenderer::sessionDistanceKm](app/Services/Run/Plan/PlanRenderer.php), the one helper [PlanRenderer](app/Services/Run/Plan/PlanRenderer.php)`::dayPayload` sizes Home's days with, so a distance on this card cannot disagree with the one Home shows for that day. Rest days are dropped: no pace answers to them. The card maps `easy`→easy, `long`→long run, `tempo`→tempo, `interval`→interval, and renders the days that ask for each pace (`mon, sat`, or `wed · 10k` when a single day owns it, `none this week` when none does). With no plan at all each rung falls back to fixed copy — "most of your runs", "long steady efforts", "comfortably hard, 20–40 min", "short hard reps". The rung matching **today's** session type is the accented one; a rest day, a day off-plan, or a `race` day accents nothing. Which entry is today is decided server-side by `is_today`, against the same `$today` the week itself is built from — the card used to derive it from `new Date()`, so a viewer whose clock sat on the other side of midnight from the server saw the accent on the wrong rung.
+**Where the numbers came from** is the line under the title: `per km, from your 5 km record on aug 28`, plus an "old result" chip only when the estimate has nothing recent behind it, plus `tempo and interval from your …` only when the quality anchor diverges from the base one.
 
-**Where the numbers came from** reads as chips under the ladder rather than a sentence: `from 5 km pr · aug 28`, plus `stale` only when the estimate has nothing recent behind it, plus `tempo + interval from …` only when the quality anchor diverges from the base one. With no `vdot_source` there are no chips.
+`ProfileController::fitness` builds the `fitness` prop from [VdotEstimator](app/Services/Run/Metrics/VdotEstimator.php)`::estimate`, [EstimateThresholdAction](app/Actions/Run/Metrics/EstimateThresholdAction.php)`::__invoke` and [TrainingPaceCalculator](app/Services/Run/Metrics/TrainingPaceCalculator.php)`::fromVdotResult`; `fitness` is `null` (and neither card renders) until a qualifying provisional PR or confirmed performance exists.
 
-`ProfileController::fitness` builds the `fitness` prop from [VdotEstimator](app/Services/Run/Metrics/VdotEstimator.php)`::estimate`, [EstimateThresholdAction](app/Actions/Run/Metrics/EstimateThresholdAction.php)`::__invoke` and [TrainingPaceCalculator](app/Services/Run/Metrics/TrainingPaceCalculator.php)`::fromVdotResult`; `fitness` is `null` (and the extra tiles don't render) until a qualifying provisional PR or confirmed performance exists.
-
-These are the same estimators [ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php) calls via [TrainingPacesTool](app/Services/AI/Agent/Tools/TrainingPacesTool.php) to narrate pace targets in prose — the numbers reach the user both ways, tabulated here and spoken in the hero voice above.
+These are the same estimators [ProfileVoiceNarrator](app/Services/AI/Narrators/ProfileVoiceNarrator.php) calls via [TrainingPacesTool](app/Services/AI/Agent/Tools/TrainingPacesTool.php) to narrate pace targets in prose — the numbers reach the user both ways, tabulated here and spoken in the voice card above.
 
 ### Confirmed performances and the provisional guide
 
@@ -101,51 +100,24 @@ Quality reads recent short evidence: confirmed results when the athlete has any,
 
 Both performance date and confirmation timestamp are checked against a caller-supplied `$asOf`. [TrainingBaseline](app/Services/Run/Plan/TrainingBaseline.php) threads its own date through, so [ComplianceScorer](app/Services/Run/Plan/ComplianceScorer.php) and [SeasonSummaryBuilder](app/Services/Run/Plan/SeasonSummaryBuilder.php) judge old weeks only by evidence and provisional snapshots available then, consistent with [[a-day-is-scored-when-it-is-run]].
 
-## Time in zone · last 12 weeks
+## Time in each heart rate zone
 
-[TimeInZoneBar](resources/js/components/profile/TimeInZoneBar.tsx) draws a segmented Z1-Z5 bar and a dot legend in the hero slot the behavioural persona mix used to occupy (`PersonaBar` and the `personaMix` prop were cut). The percentages come from [TimeInZoneSummary](app/Services/Run/Metrics/TimeInZoneSummary.php), which sums the per-run `time_in_zone_min` that [StreamAnalysis](app/Services/Run/Ingest/StreamAnalysis.php) already writes onto `activity_details.stream_summary` across the trailing 12 weeks and normalises them. The `timeInZone` and `fitness` props ride one deferred request, so it and [EstimateThresholdAction](app/Actions/Run/Metrics/EstimateThresholdAction.php) read those blobs through the `scoped()` [ResolveRecentStreamSummariesAction](app/Actions/Run/Metrics/ResolveRecentStreamSummariesAction.php): one query and one JSON decode serve both windows. Zone colours and labels are the shared `HR_ZONE_COLORS`/`HR_ZONE_LABELS` in [chartTokens](resources/js/lib/chartTokens.ts), the same pair the [[settings-hr-zones]] editor names its bands with.
+[HeartRateZonesCard](resources/js/components/profile/HeartRateZonesCard.tsx) lists all five zones with their share of the last 12 weeks, whole percents, with "<1%" for a share that would round away. They are the numbers behind the hero's ring. The percentages come from [TimeInZoneSummary](app/Services/Run/Metrics/TimeInZoneSummary.php), which sums the per-run `time_in_zone_min` that [StreamAnalysis](app/Services/Run/Ingest/StreamAnalysis.php) already writes onto `activity_details.stream_summary` across the trailing 12 weeks and normalises them. The `timeInZone` and `fitness` props ride one deferred request, so it and [EstimateThresholdAction](app/Actions/Run/Metrics/EstimateThresholdAction.php) read those blobs through the `scoped()` [ResolveRecentStreamSummariesAction](app/Actions/Run/Metrics/ResolveRecentStreamSummariesAction.php): one query and one JSON decode serve both windows. Zone colours and labels are the shared `HR_ZONE_COLORS`/`HR_ZONE_LABELS` in [chartTokens](resources/js/lib/chartTokens.ts), the same pair the [[settings-hr-zones]] editor names its bands with.
 
-The whole block is absent — bar, legend and label — when no run in the window recorded heart rate, rather than drawing an empty rail. `PersonaMixTool` survives as narration context for the hero voice.
+When no run in the window recorded heart rate, the card says so and how zones get here. An athlete with no runs at all gets no card. `PersonaMixTool` survives as narration context for the profile voice.
 
 ## Records
 
-[RecordsCard](resources/js/components/profile/RecordsCard.tsx) shows the 5K, 10K, half and marathon
-bests in a 2×2 grid of tiles, each the time and the date it was set, each opening its record on
-`/records/{category}`, with "see all" to `/records` ([[records]]). A distance not set yet reads
-"not yet" and what sets it, and opens nothing, as on `/records`. With none of the four set, the card is not drawn. The `records` prop is
-one query over `personal_records` ([PersonalRecord::raceDistanceBests()](app/Models/PersonalRecord.php)), not deferred.
+[RecordsRow](resources/js/components/profile/RecordsRow.tsx) is one row naming the newest of the 5K, 10K, half and marathon records, opening `/records`. The records themselves live on [[trends]] ([[records]]). With none of the four set, the row is not drawn. The `records` prop is one query over `personal_records` ([PersonalRecord::raceDistanceBests()](app/Models/PersonalRecord.php)), not deferred.
 
-The card replaced the journey chart (#2779), which plotted the best whole-run time of each week over
-26 weeks: recent form, not when records fell. That weekly-best reading lives on as the faint dots on
-each record's detail. `ProgressionSeriesBuilder` stays, because
+`ProgressionSeriesBuilder` stays, because
 [ProgressionSignalTool](app/Services/AI/Agent/Tools/ProgressionSignalTool.php) reads its
 `progress` figure (the best of the lookback's first four weeks against its last four, as a
 `faster` / `slower` / `flat` word) for the profile voice.
 
-## Race and season
-
-The race row reads the app-wide `activeRace` shared prop
-([GamificationProps](app/Services/Inertia/GamificationProps.php)) rather than a page prop of its
-own: with a race set it shows name, distance, date and a days countdown; without one, the "Got a
-race coming up?" prompt. Both link to `/race`.
-
-[SeasonCard](resources/js/components/profile/SeasonCard.tsx) replaces `SeasonStreakPanel`'s
-five-row layout (cut) with the prototype's small card: the current phase and date range,
-a segmented phase bar, and **one** goal progress line — the first goal still open, so the line
-tracks what is actually being worked toward. Phases are derived by `phasesOf` in
-[lib/planPhases](resources/js/lib/planPhases.ts), over the week list
-[SeasonSummaryBuilder](app/Services/Run/Plan/SeasonSummaryBuilder.php) builds; the goals come from
-[SeasonPayloadBuilder](app/Services/Gamification/SeasonPayloadBuilder.php)`::profileSeasonPayload`, which sends the season dates and goals but not the Plan-only fields or the season record.
-
-The controller resolves the season with `SeasonService::peekCurrent()` — a read-only counterpart to
-`ensureCurrent()` that returns the current season **if one already exists**, never creating one,
-because visiting Profile must not trigger the season-creation side effects a Plan page load does.
-With no season, the card shows a "start one on Plan" CTA. The streak half of the old panel does not
-come back: the day-grained streak readout was cut, and the week streak surfaces on Trends.
-
 ## Not on this page
 
-PRs surface here only as the records card above, which opens the full `/records` screen; the Personal Bests panel that used to list them on `/trends` was cut ([[records]]). Accessories are not rendered here either — the page that drew them was deleted, and the unlock catalog behind it has since been removed outright (see [[gamification]]).
+The race and the season are on [[plan-periodizer|Plan]] and [[race-projection|Race]] only, so opening Profile never reads or opens a season. The season goal and its progress line, which Plan does not draw, show nowhere since the season card was cut.
 
 ## Settings
 
@@ -153,5 +125,5 @@ Profile carries no settings section of its own; the Telegram notification panel 
 
 ## Notes / gotchas
 
-- `profileVoice` is keyed **per ISO week**, and `ProfileController` must compute that key the same way `WeeklyProfileCommand` and `DemoRunSeeder` do. `resolveProfileVoice` always returns a payload — `Analysis::toPayload(null, …)` stages a `pending` one when no row matches — and a plain `pending` block renders nothing at all, so a key mismatch shows up as a silently empty hero quote rather than an error.
+- `profileVoice` is keyed **per ISO week**, and `ProfileController` must compute that key the same way `WeeklyProfileCommand` and `DemoRunSeeder` do. `resolveProfileVoice` always returns a payload — `Analysis::toPayload(null, …)` stages a `pending` one when no row matches — and a plain `pending` block renders nothing at all, so a key mismatch shows up as a silently missing voice card rather than an error.
 - The voice block leans on the same [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx) state machine as the rest of the app — see [[ai-pipeline]] and [[data-model]] (`Analysis`, `PersonalRecord`).

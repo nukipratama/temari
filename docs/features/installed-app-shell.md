@@ -392,7 +392,7 @@ Two visits besides a tab tap arm the same state. The feed/calendar pill
 ([HistoryNav](../../resources/js/components/history/HistoryNav.tsx)) arms the
 history tab when the other half is tapped, so `HistorySkeleton` draws that half
 from the visit's `?view=`. And any GET visit into `/race`, from wherever the link
-is (Plan, Home's outcome prompt, Trends' race line, the profile race card),
+is (Plan, Home's outcome prompt, Trends' race line),
 turns pending under the `plan` tab with no tap: `pendingTab` reads the page on
 screen from `useTabSkeleton`, and `AppShell` renders `RaceSkeleton` for an href
 on `/race` instead of the plan tab's. A visit to `/race` from Race itself shows
