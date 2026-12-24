@@ -88,9 +88,8 @@ class ResolveHardEffortsAction
 
             $activityId = Numeric::int($row->activity_id);
             $distance = Numeric::float($row->distance);
-            $category = self::wholeRunCategory($distance);
-
-            if ($row->whole_run_record_sec === null || !$category instanceof PrCategory) {
+            $category = $row->whole_run_record_sec === null ? null : self::wholeRunCategory($distance);
+            if (! $category instanceof PrCategory) {
                 $runs[] = ['activity_id' => $activityId, 'date' => $date, 'distance_m' => $distance, 'time_sec' => $time];
             } else {
                 $efforts[] = ['activity_id' => $activityId, 'date' => $date, 'distance_m' => (float) $category->distanceMeters(), 'time_sec' => Numeric::float($row->whole_run_record_sec), 'basis' => $category->value];

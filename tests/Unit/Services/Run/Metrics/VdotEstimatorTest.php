@@ -522,3 +522,68 @@ it('ignores a time-trial row whose run is gone', function (): void {
 
     expect(vdotEstimator()->estimate($user))->toBeNull();
 });
+
+it('replays a year of rises, drops and late confirmations to the same values on every date', function (): void {
+    Carbon::setTestNow('2026-12-20 09:00:00');
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['distance_m' => 10_000, 'goal_time_sec' => 3_000, 'race_date' => '2027-01-31', 'created_at' => '2026-01-01 08:00:00']);
+    $lengths = [6_000, 10_100, 8_000, 15_000, 5_050, 12_000, 21_200];
+    $activities = [];
+    for ($i = 0; $i < 110; $i++) {
+        $meters = $lengths[$i % 7];
+        $secPerKm = 400 - 0.6 * $i + 25 * sin($i / 9) - ($i % 13 === 6 ? 45 : 0);
+        $seconds = (int) round($meters / 1000 * $secPerKm);
+        $isRecord = in_array($i, [1, 4, 22, 25, 34, 53, 60, 74, 88, 95], true);
+        $activities[$i] = Activity::factory()->for($user)->create();
+        ActivityDetail::factory()->for($activities[$i])->create([
+            'start_date_local' => Carbon::parse('2026-01-02 06:30:00')->addDays(intdiv($i * 16, 5)),
+            'distance' => $meters, 'elapsed_time' => $seconds, 'moving_time' => $seconds, 'workout_type' => 0,
+            'stream_summary' => null, 'whole_run_record_sec' => $isRecord ? $seconds * 0.93 : null,
+        ]);
+    }
+    foreach ([[22, 10_000, 3_350, 9], [53, 5_000, 1_490, 0], [71, 10_000, 3_240, 30], [95, 10_000, 3_060, 2]] as [$run, $meters, $seconds, $daysLater]) {
+        $ranAt = nonNull(nonNull($activities[$run]->detail)->start_date_local);
+        PerformanceEvidence::query()->create([
+            'user_id' => $user->id, 'activity_id' => $activities[$run]->id, 'kind' => 'race', 'distance_m' => $meters,
+            'elapsed_time_sec' => $seconds, 'performed_on' => $ranAt->toDateString(), 'confirmed_at' => $ranAt->copy()->addDays($daysLater)->setTime(20, 0),
+        ]);
+    }
+    vdotEstimator()->captureProvisionalAnchor($user, Carbon::parse('2026-01-10 12:00:00'));
+
+    $seen = [];
+    for ($day = Carbon::parse('2026-01-05'); $day->lte(Carbon::today()); $day->addDays(14)) {
+        $estimate = nonNull(vdotEstimator()->estimate($user, $day));
+        $seen[$day->toDateString()] = [
+            $estimate['vdot'], $estimate['quality_vdot'], data_get($estimate, 'k'), $estimate['source_category'],
+            $estimate['set_at']->toDateString(), $estimate['confidence'],
+        ];
+    }
+
+    expect($seen)->toBe([
+        '2026-01-05' => [30.5, 30.5, 1.08, '10km', '2026-01-05', 'provisional'],
+        '2026-01-19' => [30.5, 30.5, 1.06, '10km', '2026-01-05', 'provisional'],
+        '2026-02-02' => [32.5, 32.5, 1.06, 'training_run', '2026-01-21', 'provisional'],
+        '2026-02-16' => [33.3, 33.3, 1.06, 'training_run', '2026-01-21', 'provisional'],
+        '2026-03-02' => [33.3, 33.3, 1.06, 'training_run', '2026-01-21', 'provisional'],
+        '2026-03-16' => [33.3, 33.3, 1.06, 'training_run', '2026-01-21', 'provisional'],
+        '2026-03-30' => [35.1, 35.1, 1.06, 'confirmed_race', '2026-03-13', 'confirmed'],
+        '2026-04-13' => [35.1, 35.1, 1.06, 'confirmed_race', '2026-03-13', 'confirmed'],
+        '2026-04-27' => [35.1, 35.1, 1.06, 'confirmed_race', '2026-03-13', 'confirmed'],
+        '2026-05-11' => [35.1, 35.1, 1.06, 'confirmed_race', '2026-03-13', 'confirmed'],
+        '2026-05-25' => [35.1, 35.1, 1.06, 'confirmed_race', '2026-03-13', 'confirmed'],
+        '2026-06-08' => [37.1, 37.1, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-06-22' => [39.1, 39.1, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-07-06' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-07-20' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-08-03' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-08-17' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-08-31' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-09-14' => [40.5, 40.5, 1.06, 'training_run', '2026-05-26', 'provisional'],
+        '2026-09-28' => [36.6, 36.6, 1.06, 'confirmed_race', '2026-08-17', 'confirmed'],
+        '2026-10-12' => [36.6, 36.6, 1.06, 'confirmed_race', '2026-08-17', 'confirmed'],
+        '2026-10-26' => [37.4, 37.4, 1.06, 'training_run', '2026-10-17', 'provisional'],
+        '2026-11-09' => [40.1, 40.1, 1.06, 'training_run', '2026-11-08', 'provisional'],
+        '2026-11-23' => [42.1, 42.1, 1.06, 'training_run', '2026-11-08', 'provisional'],
+        '2026-12-07' => [44.1, 44.1, 1.06, 'training_run', '2026-11-08', 'provisional'],
+    ]);
+});
