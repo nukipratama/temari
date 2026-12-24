@@ -3,10 +3,15 @@
      empty ground. Hidden by app.css the moment React renders into #app. --}}
 <div id="boot-shell" aria-hidden="true" class="pointer-events-none fixed inset-0 z-40 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
     <div class="mx-auto flex w-full items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] min-[900px]:max-w-column min-[900px]:px-6 min-[1280px]:max-w-column-wide">
-        <span class="skeleton h-9 w-28 rounded-full"></span>
-        <span class="flex items-center gap-2">
-            <span class="skeleton size-10 rounded-full"></span>
-            <span class="skeleton size-11 rounded-full"></span>
+        <span class="flex h-11 items-center gap-2">
+            <span class="skeleton size-5.5 rounded-full"></span>
+            <span class="skeleton hidden h-3 w-10.5 rounded-sm min-[350px]:inline"></span>
+        </span>
+        <span class="flex items-center">
+            <span class="flex size-11 items-center justify-center">
+                <span class="skeleton size-5 rounded-full"></span>
+            </span>
+            <span class="skeleton ml-1.5 size-8 rounded-full"></span>
         </span>
     </div>
     <div class="mx-auto mt-8 flex w-full flex-col gap-4 px-4 min-[900px]:max-w-column min-[900px]:px-6 min-[1280px]:max-w-column-wide">

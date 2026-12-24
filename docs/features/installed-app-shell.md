@@ -284,15 +284,27 @@ cannot parse fails the suite instead of dropping out of the sweep.
 
 ## Floating top bar
 
-What used to be a single translucent bar is a row of separate pill chips (the
-wordmark or back button on the left, Strava/bell/avatar on the right), each
-carrying its own `bg-muted` backing. The *floating* half is gone — see
-above; the bar is in normal flow and scrolls away, which is what stopped content
-passing under the iOS status bar. A page that opens on a color block wraps it in
-`.page-hero` ([app.css](../../resources/css/app.css)), which on a phone pulls the
-block up behind the bar and the status bar, with the chips drawn over it; from
-900px the block sits in the column under the bar. `AppShell`
-no longer reserves clearance for it at all. `MobileBottomNav` is a full-width bar
+The bar's controls (the wordmark or back button on the left, the gear, bell and
+avatar on the right) sit bare on the page: no pill, glass or ring, a 44px tap
+area each, and a 32px avatar whose edge lines up with the content column. The
+*floating* half is gone — see above; the bar is in normal flow and scrolls away,
+which is what stopped content passing under the iOS status bar. A page that opens
+on a color block wraps it in `.page-hero`
+([app.css](../../resources/css/app.css)), which on a phone pulls the block up
+behind the bar and the status bar, with the controls drawn over it; from 900px
+the block sits in the column under the bar.
+
+The bar lives in the layout and the block in the page, so `.top-bar` in the same
+stylesheet reads the block's `data-tone` with `:has()` and sets the `--bar-*`
+colors the logo, icons, unread badge, avatar and focus ring draw in. It applies
+under the conditions the block is pulled up on, so a page without a block, a
+banner above the block and any width from 900px keep the page's own colors. It
+skips a page that is still mounted but `hidden` behind its loading skeleton. A
+new block tone needs a rule there;
+[topBarTone.test.tsx](../../resources/js/test/topBarTone.test.tsx) fails until it
+has one.
+
+`AppShell` no longer reserves clearance for the bar at all. `MobileBottomNav` is a full-width bar
 flush to the bottom edge, on the page's own ground, with all four tabs named and
 a lime pill behind the active icon.
 

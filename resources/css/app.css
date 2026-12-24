@@ -847,9 +847,19 @@ body:has(#app > *) #boot-shell {
             padding-top: 0;
         }
         main:first-child .page-hero > [data-tone] {
+            position: relative;
             padding-top: calc(var(--top-bar) + 1rem);
             border-start-start-radius: 0;
             border-start-end-radius: 0;
+        }
+        /* More of the block above the screen, so pulling to refresh never slides it out from behind the bar. */
+        main:first-child .page-hero > [data-tone]::before {
+            content: '';
+            position: absolute;
+            inset-inline: 0;
+            bottom: calc(100% - 1px);
+            height: 8rem;
+            background: inherit;
         }
     }
 }
@@ -931,6 +941,62 @@ body:has(#app > *) #boot-shell {
     /* Focus ring on dark sky panels (offset color flips to sky). */
     .focus-ring-on-sky {
         @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
+    }
+    /* The top bar's colors. It sits in the layout while the block behind it
+       belongs to the page, so below 900px it reads that block's tone, under the
+       same `main:first-child` condition `.page-hero` reaches up behind it on.
+       A page its loading skeleton stands in for is still mounted, `hidden`. */
+    .top-bar {
+        --bar-ink: var(--color-foreground);
+        --bar-mark: var(--color-horizon);
+        --bar-focus: var(--color-ring);
+        --bar-badge: var(--color-ember-deep);
+        --bar-badge-ink: var(--color-cream);
+        --bar-avatar: var(--color-horizon);
+        --bar-avatar-ink: var(--color-sky);
+        color: var(--bar-ink);
+    }
+    @media (width < 900px) {
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is(
+                    [data-tone='easy'],
+                    [data-tone='hard'],
+                    [data-tone='rest'],
+                    [data-tone='unknown']
+                )
+        ) {
+            --bar-ink: var(--color-cream);
+            --bar-focus: var(--color-cream);
+        }
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is([data-tone='steady'], [data-tone='race'])
+        ) {
+            --bar-ink: var(--color-sky);
+            --bar-mark: var(--color-sky);
+            --bar-focus: var(--color-sky);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='hard']
+        ) {
+            --bar-badge: var(--color-cream);
+            --bar-badge-ink: var(--color-ember-deep);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='race']
+        ) {
+            --bar-avatar: var(--color-sky);
+            --bar-avatar-ink: var(--color-horizon);
+        }
+    }
+    /* Focus ring in the top bar, which can sit on any block color. */
+    .focus-ring-top-bar {
+        @apply focus-visible:outline-2 focus-visible:outline-(--bar-focus);
     }
     /* Tactile press feedback for any tappable control — the local, instant
        "I felt that" a native app gives. It carries all touch confirmation now

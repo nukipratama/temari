@@ -2,6 +2,8 @@ interface TemariMarkProps {
     size?: number;
     /** Inner arc colour. Flip to cream when the mark sits on a dark surface. */
     color?: string;
+    /** Outer arc colour, for a surface too close to lime to carry it. */
+    outerColor?: string;
     className?: string;
 }
 
@@ -14,7 +16,7 @@ export const MARK_ARCS = {
 export const MARK_STROKE_WIDTH = 11;
 
 /**
- * The brand mark: two nested open arcs, the outer one on horizon. Ported from
+ * The brand mark: two nested open arcs, the outer one on horizon by default. Ported from
  * the frozen prototype's
  * {@link ../../brand/prototype/src/components/rack/TemariMark.tsx TemariMark}.
  *
@@ -24,6 +26,7 @@ export const MARK_STROKE_WIDTH = 11;
 export default function TemariMark({
     size = 22,
     color = 'var(--color-foreground)',
+    outerColor = 'var(--color-horizon)',
     className,
 }: Readonly<TemariMarkProps>) {
     return (
@@ -39,7 +42,7 @@ export default function TemariMark({
                 strokeWidth={MARK_STROKE_WIDTH}
                 strokeLinecap="round"
             >
-                <path stroke="var(--color-horizon)" d={MARK_ARCS.outer} />
+                <path stroke={outerColor} d={MARK_ARCS.outer} />
                 <path stroke={color} d={MARK_ARCS.inner} />
             </g>
         </svg>

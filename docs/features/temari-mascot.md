@@ -67,7 +67,8 @@ It is **absent from the Login, Trends and Settings pages**, which must not gain 
 ## TemariMark
 
 [TemariMark.tsx](../../resources/js/components/TemariMark.tsx) is the brand mark: two nested open
-arcs, the outer always on `--color-horizon`, the inner following a `color` prop. The mascot is
+arcs, the outer on `--color-horizon` and the inner following a `color` prop. The top bar alone
+recolors the outer one (`outerColor`), to a single dark mark on the amber and lime blocks. The mascot is
 built from its geometry, but the mark itself **never reacts** to mood. It is drawn by
 [HeaderBrandMark](../../resources/js/components/HeaderBrandMark.tsx),
 [BrandMark](../../resources/js/components/BrandMark.tsx) on Login,

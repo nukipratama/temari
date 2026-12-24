@@ -27,6 +27,15 @@ describe('UserAvatarLink', () => {
         expect(screen.getByText('A')).toBeInTheDocument();
     });
 
+    it('draws a 32px avatar in a 44px tap area', () => {
+        render(<UserAvatarLink name="Ada Lovelace" avatarUrl={null} />);
+        const link = screen.getByRole('link', {
+            name: "Ada Lovelace's profile",
+        });
+        expect(link).toHaveClass('size-11');
+        expect(link.firstElementChild).toHaveClass('h-8', 'w-8');
+    });
+
     it('renders the avatar image when avatar_url is provided', async () => {
         class LoadedImage {
             onload: (() => void) | null = null;

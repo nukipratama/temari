@@ -9,7 +9,7 @@ interface UserAvatarLinkProps {
 
 /**
  * Avatar that links straight to Profile, the Me destination's only entry point.
- * Shared by both the desktop TopNav and the mobile MobileTopBar.
+ * The negative margin puts the avatar's edge, not its tap area's, on the column.
  */
 export default function UserAvatarLink({
     name,
@@ -19,13 +19,13 @@ export default function UserAvatarLink({
         <Link
             href="/profile"
             aria-label={`${name}'s profile`}
-            className="pressable flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-cream-deep transition hover:ring-leaf focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+            className="pressable focus-ring-top-bar -mr-1.5 -ml-1 flex size-11 items-center justify-center rounded-full"
         >
             <UserAvatar
                 name={name}
                 avatarUrl={avatarUrl}
-                size="md"
-                className="h-11 w-11"
+                size="sm"
+                className="bg-(--bar-avatar) text-(--bar-avatar-ink)"
             />
         </Link>
     );

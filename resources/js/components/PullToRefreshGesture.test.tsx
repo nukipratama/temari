@@ -58,6 +58,16 @@ describe('PullToRefreshGesture', () => {
         expect(onMotion).toHaveBeenLastCalledWith({ slide: 0, animate: true });
     });
 
+    it('stays above the block a page keeps painting behind the top bar', () => {
+        render(<Host onMotion={vi.fn()} />);
+        const body = screen.getByText('page body');
+
+        fireEvent.touchStart(body, touch(100));
+        fireEvent.touchMove(body, touch(160));
+
+        expect(screen.getByRole('status')).toHaveClass('z-1');
+    });
+
     it('reports the slide while pulling and reloads past the threshold', () => {
         const onMotion = vi.fn();
         render(<Host onMotion={onMotion} />);

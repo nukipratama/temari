@@ -8,8 +8,8 @@ interface HeaderBrandMarkProps {
 }
 
 /**
- * The persistent shell header's brand mark: the prototype's ring glyph plus a
- * lowercase wordmark, matching its `AppTopbar`.
+ * The top bar's brand mark: the ring glyph plus a lowercase wordmark, in the
+ * colors `.top-bar` gives them.
  */
 export default function HeaderBrandMark({
     className,
@@ -17,10 +17,15 @@ export default function HeaderBrandMark({
 }: Readonly<HeaderBrandMarkProps>) {
     return (
         <div className={cn('flex items-center gap-2', className)}>
-            <TemariMark size={22} className="shrink-0" />
+            <TemariMark
+                size={22}
+                color="currentColor"
+                outerColor="var(--bar-mark)"
+                className="shrink-0"
+            />
             <span
                 className={cn(
-                    'text-sm leading-none font-extrabold tracking-tight text-foreground',
+                    'text-sm leading-none font-extrabold tracking-tight',
                     wordmarkClassName,
                 )}
             >
