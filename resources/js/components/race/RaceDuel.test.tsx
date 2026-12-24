@@ -19,7 +19,6 @@ const AMBITION: RaceAmbition = {
     target_time_sec: 3_000,
     target_pace_sec_per_km: 300,
     supported_time_sec: 3_150,
-    supported_pace_sec_per_km: 315,
     prescribed_time_sec: 3_000,
     gap_pct: 4.8,
     evidence_confidence: 'confirmed',
@@ -125,7 +124,6 @@ describe('RaceDuel', () => {
             {
                 state: 'unknown',
                 supported_time_sec: null,
-                supported_pace_sec_per_km: null,
                 gap_pct: null,
             },
             {
@@ -149,7 +147,6 @@ describe('RaceDuel', () => {
         renderDuel({
             state: 'unknown',
             supported_time_sec: null,
-            supported_pace_sec_per_km: null,
             gap_pct: null,
         });
 

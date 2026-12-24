@@ -189,7 +189,7 @@ it('does not fetch recent runs or weekly snapshots on a briefing-only partial re
 
     $response->assertJsonPath('component', 'Home');
     // The one prop the poll does name still has to resolve.
-    $response->assertJsonPath('props.briefing.mood', fn (mixed $mood): bool => is_string($mood));
+    $response->assertJsonPath('props.briefing.firstRead', true);
     foreach (['snapshot', 'hasRuns', 'weekPlan'] as $skipped) {
         $response->assertJsonMissingPath("props.{$skipped}");
     }

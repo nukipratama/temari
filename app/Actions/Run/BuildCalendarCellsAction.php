@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Builds the per-day cell grid for the /calendar month view. Each cell carries
- * the day's aggregated distance / pace / weighted HR / TRIMP / mood / effort so
+ * the day's aggregated distance / pace / weighted HR / mood / effort so
  * the frontend renders rich detail without a second query. The grid spans whole
  * Mon-Sun weeks ($gridStart..$gridEnd) padded around the visible month.
  */
@@ -41,7 +41,7 @@ class BuildCalendarCellsAction
     }
 
     /**
-     * @return array<int, array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, trimp: float|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}>
+     * @return array<int, array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}>
      */
     public function __invoke(User $user, Carbon $gridStart, Carbon $gridEnd, Carbon $monthStart, Carbon $monthEnd): array
     {
@@ -56,7 +56,6 @@ class BuildCalendarCellsAction
                 'activity_details.distance',
                 'activity_details.elapsed_time',
                 'activity_details.average_heartrate',
-                'activity_details.trimp_edwards',
                 'activity_details.workout_type',
                 'activity_details.stream_summary',
                 'activity_details.name',
@@ -90,7 +89,7 @@ class BuildCalendarCellsAction
      * @param  array<int, Rarity>  $rarityByActivity
      * @param  array<int, Effort>  $effortByActivity
      * @param  array<int, string>  $restDates
-     * @return array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, trimp: float|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}
+     * @return array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}
      */
     private function cellFor(Carbon $cursor, string $dateKey, ?Collection $rows, array $moodByActivity, array $rarityByActivity, array $effortByActivity, array $restDates, Carbon $monthStart, Carbon $monthEnd, string $todayKey): array
     {
@@ -107,7 +106,6 @@ class BuildCalendarCellsAction
                 'distance_km' => null,
                 'pace_sec_per_km' => null,
                 'avg_hr' => null,
-                'trimp' => null,
                 'mood' => null,
                 'rarity' => null,
                 'activity_id' => null,
@@ -118,10 +116,6 @@ class BuildCalendarCellsAction
 
         $totalDistance = (float) $rows->sum(fn ($r) => (float) ($r->distance ?? 0));
         $totalElapsed = (float) $rows->sum(fn ($r) => (float) ($r->elapsed_time ?? 0));
-        // A summary-only run has no TRIMP; counting it as zero would render an
-        // honest unknown as a genuine zero-effort day.
-        $scored = $rows->filter(fn ($r): bool => $r->trimp_edwards !== null);
-        $totalTrimp = $scored->isEmpty() ? null : (float) $scored->sum(fn ($r) => (float) $r->trimp_edwards);
 
         // Weighted average HR by moving time so longer runs dominate the day's reading.
         $hrWeighted = 0.0;
@@ -144,7 +138,6 @@ class BuildCalendarCellsAction
             'distance_km' => DistanceFormatter::km($totalDistance, DistanceFormatter::EXACT),
             'pace_sec_per_km' => $paceSecPerKm !== null ? round($paceSecPerKm, 0) : null,
             'avg_hr' => $hrWeight > 0 ? (int) round($hrWeighted / $hrWeight) : null,
-            'trimp' => $totalTrimp === null ? null : round($totalTrimp, 1),
             'mood' => $moodByActivity[$primaryId] ?? null,
             'rarity' => $this->rarestOf($rows, $rarityByActivity)?->value,
             'activity_id' => $rows->count() === 1 ? $primaryId : null,

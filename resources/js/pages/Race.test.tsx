@@ -36,7 +36,6 @@ const RACE: RaceDetails = {
         target_time_sec: 3_000,
         target_pace_sec_per_km: 300,
         supported_time_sec: 3_050,
-        supported_pace_sec_per_km: 305,
         prescribed_time_sec: 3_000,
         gap_pct: 1.6,
         evidence_confidence: 'confirmed',
@@ -58,7 +57,6 @@ const UNSUPPORTED_RACE: RaceDetails = {
         ...RACE.ambition,
         state: 'unsupported',
         supported_time_sec: 3_300,
-        supported_pace_sec_per_km: 330,
         prescribed_time_sec: 3_300,
         gap_pct: 9.1,
         stepping_stone_time_sec: 3_201,
@@ -564,7 +562,6 @@ describe('Race', () => {
                         ...RACE.ambition,
                         state: 'unknown',
                         supported_time_sec: null,
-                        supported_pace_sec_per_km: null,
                         gap_pct: null,
                     },
                 }}

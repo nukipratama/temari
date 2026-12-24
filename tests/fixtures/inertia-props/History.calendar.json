@@ -19,7 +19,6 @@
     "cells[].runs[].mood",
     "cells[].runs[].name",
     "cells[].runs[].pace_sec_per_km",
-    "cells[].trimp",
     "month",
     "monthLabel",
     "monthlyRecap",

@@ -40,9 +40,7 @@ export default function ConnectedStep({
                 />
                 <TemariMascot pose="blazing" size={96} drawIn />
             </div>
-            <PageHero size="quote-lg" italic>
-                you&rsquo;re connected, {firstName}.
-            </PageHero>
+            <PageHero italic>you&rsquo;re connected, {firstName}.</PageHero>
 
             <Card className="flex w-full flex-col gap-4 text-left">
                 {WHAT_LANDS.map((item) => (

@@ -51,7 +51,7 @@ describe('RunListRow', () => {
 
         expect(
             screen.getByRole('link', {
-                name: 'Sun 10 Morning Run 10.0 km Gelora Bung Karno easy · 6:00/km',
+                name: 'sun 10 Morning Run 10.0 km Gelora Bung Karno easy · 6:00/km',
             }),
         ).toHaveAttribute('href', '/activities/99');
     });
@@ -123,7 +123,7 @@ describe('RunListRow', () => {
             />,
         );
 
-        expect(dayTile()).toHaveTextContent('Tue 9');
+        expect(dayTile()).toHaveTextContent('tue 9');
     });
 
     it('stands in for a missing name, date, distance and pace', () => {

@@ -36,7 +36,6 @@ function briefing(
             discriminator: TODAY,
             ...voice,
         },
-        mood: 'blazing',
     };
 }
 

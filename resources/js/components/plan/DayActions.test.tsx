@@ -208,15 +208,15 @@ describe('DayActions', () => {
         renderActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
 
-        expect(screen.getByRole('button', { name: 'Fri' })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Sat' })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Thu' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'fri' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'sat' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'thu' })).toBeDisabled();
     });
 
     it('moves onto the picked day and closes the picker', () => {
         const { onMove } = renderActions();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-        fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+        fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
         expect(onMove).toHaveBeenCalledWith('2026-06-19');
         expect(
@@ -240,17 +240,17 @@ describe('DayActions', () => {
         renderActions({ day: tempo, weekDays: [...WEEK, long] });
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
 
-        const friday = screen.getByRole('button', { name: 'Fri' });
+        const friday = screen.getByRole('button', { name: 'fri' });
         expect(friday).toHaveAttribute(
             'title',
             "move to fri, beside thu's tempo",
         );
         expect(friday).toHaveClass('border-dashed');
-        expect(screen.getByRole('button', { name: 'Sun' })).toHaveAttribute(
+        expect(screen.getByRole('button', { name: 'sun' })).toHaveAttribute(
             'title',
             "swap with sun's long run",
         );
-        expect(screen.getByRole('button', { name: 'Sun' })).not.toHaveClass(
+        expect(screen.getByRole('button', { name: 'sun' })).not.toHaveClass(
             'border-dashed',
         );
         expect(
@@ -275,8 +275,8 @@ describe('DayActions', () => {
         renderActions({ day: missed, weekDays: [pastRest, missed] });
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
 
-        expect(screen.getByRole('button', { name: 'Mon' })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Tue' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'mon' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'tue' })).toBeDisabled();
     });
 
     it('hides move when the edit rules offer no target', () => {
@@ -297,7 +297,7 @@ describe('DayActions', () => {
         expect(move).toHaveAttribute('aria-expanded', 'true');
 
         fireEvent.click(move);
-        expect(screen.queryByRole('button', { name: 'Fri' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'fri' })).toBeNull();
     });
 
     it("eases a day the athlete took back again from the hero's own row", () => {

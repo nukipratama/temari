@@ -200,7 +200,7 @@ function LensLabel({
 }
 
 /**
- * Temari's read of the run: her headline on the row, the whole of it behind a
+ * Temari's read of the run: its headline on the row, the whole of it behind a
  * tap. A merged story is one block, its body at prose width then its claims; an
  * old run keeps its two `Analysis` rows, separated by a hairline.
  */

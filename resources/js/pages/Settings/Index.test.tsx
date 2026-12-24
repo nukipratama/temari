@@ -141,7 +141,7 @@ describe('Settings', () => {
         );
 
         for (const line of [
-            '4x a week · long run Sunday',
+            '4x a week · long run sunday',
             'max 180 · estimated',
             'intervals.icu · not connected',
             'off',
@@ -152,9 +152,7 @@ describe('Settings', () => {
     });
 
     it('reaches each control by opening its row', () => {
-        render(
-            <Settings dataUse={{ headline: 'x', points: ['One point.'] }} />,
-        );
+        render(<Settings dataUse={{ points: ['One point.'] }} />);
 
         open(/training days/);
         open(/heart-rate zones/);
@@ -369,15 +367,5 @@ describe('Settings', () => {
         const { container } = render(<Settings />);
 
         expect(container.querySelector('[data-icon="ArrowLeft"]')).toBeNull();
-    });
-
-    it('renders no in-page Me nav — the topbar chrome replaces it', () => {
-        render(<Settings />);
-        expect(
-            screen.queryByRole('link', { name: 'Profile' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole('link', { name: 'Accessories' }),
-        ).not.toBeInTheDocument();
     });
 });

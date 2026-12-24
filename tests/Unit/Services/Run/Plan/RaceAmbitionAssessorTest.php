@@ -49,7 +49,6 @@ it('classifies a 50 minute 10K ambition against 70 minute capacity as unsupporte
         ->and($ambition->targetTimeSec)->toBe(3000)
         ->and($ambition->targetPaceSecPerKm)->toBe(300)
         ->and($ambition->supportedTimeSec)->toBeBetween(4190, 4215)
-        ->and($ambition->supportedPaceSecPerKm)->toBeBetween(419, 422)
         ->and($ambition->prescribedTimeSec())->toBe($ambition->supportedTimeSec)
         ->and($ambition->gapPct)->toBeGreaterThan(6.0);
 });

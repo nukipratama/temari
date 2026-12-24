@@ -131,14 +131,8 @@ final readonly class SeasonSummaryBuilder
         $race = $season->raceGoal;
         $isSelfScaled = $race === null;
 
-        if ($race !== null) {
-            $raceDistanceM = (float) $race->distance_m;
-            $weeks = PhaseSchedule::forRace($season->starts_at, $race->race_date, $raceDistanceM);
-        } else {
-            $raceDistanceM = null;
-            $totalWeeks = max(1, (int) $season->starts_at->diffInWeeks($season->ends_at) + 1);
-            $weeks = PhaseSchedule::selfScaled($season->starts_at, $totalWeeks);
-        }
+        $raceDistanceM = $race === null ? null : (float) $race->distance_m;
+        $weeks = PhaseSchedule::forSeason($season);
 
         $multipliers = PhaseSchedule::volumeMultipliers(array_column($weeks, 'phase'), $isSelfScaled || $season->increases_held, array_column($weeks, 'zone'));
         $baselineData = $this->baseline->forUser($user, $season->starts_at);

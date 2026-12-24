@@ -34,7 +34,6 @@ const briefing: BriefingResult = {
         subject_id: 1,
         discriminator: TODAY,
     },
-    mood: 'blazing',
 };
 
 const pair: PastYouComparison = {
@@ -320,7 +319,7 @@ describe('Home', () => {
             },
         });
         expect(
-            screen.getByText("was Tuesday's 5K your all-out trial?"),
+            screen.getByText("was tuesday's 5K your all-out trial?"),
         ).toBeInTheDocument();
     });
 

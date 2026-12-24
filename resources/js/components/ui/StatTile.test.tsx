@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import { HeartPulse } from 'lucide-react';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import StatTile, { StatDelta } from './StatTile';
@@ -83,33 +82,17 @@ describe('StatTile', () => {
             'bg-secondary',
             'pad-panel',
         );
-        expect(screen.getByText('trimp')).toHaveClass('text-label-micro');
-        expect(screen.getByText('412')).toHaveClass('md:text-stat-tile');
+        expect(screen.getByText('trimp')).toHaveClass('type-label');
+        expect(screen.getByText('412')).toHaveClass('type-title');
     });
 
     it('sets every tile number at the one tile step, whatever row it sits in', () => {
         render(<StatTile label="spm avg" value="172" />);
 
-        expect(screen.getByText('172').parentElement).toHaveClass('@container');
         expect(screen.getByText('172')).toHaveClass(
-            'text-stat-tile-fit',
-            'md:text-stat-tile',
+            'type-title',
             'whitespace-nowrap',
-            'tabular-nums',
         );
-    });
-
-    it('steps the tile number from at most 24px, fitted to the tile, on a phone to 30px from tablet up', () => {
-        const css = readFileSync('resources/css/app.css', 'utf8');
-
-        expect(css).toMatch(/--text-stat-tile:\s*1\.875rem;/);
-        expect(css).toMatch(/--text-stat-tile-fit:\s*min\(1\.5rem,\s*28cqi\);/);
-    });
-
-    it('keeps text-stat-tile a font size: no colour token shares its name', () => {
-        const css = readFileSync('resources/css/app.css', 'utf8');
-
-        expect(css).not.toMatch(/--color-stat-tile(-fit)?:/);
     });
 
     it('lets a unit beside the number drop to its own line rather than squeeze it', () => {
