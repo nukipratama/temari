@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Mood } from '@/types/inertia';
 
-import { MOOD_ORDER, moodSigilColor } from './mood';
+import { MOOD_ORDER } from './mood';
 
 const ALL_MOODS: Mood[] = [
     'blazing',
@@ -20,18 +20,6 @@ describe('mood', () => {
             expect([...MOOD_ORDER].sort(byName)).toEqual(
                 [...ALL_MOODS].sort(byName),
             );
-        });
-    });
-
-    describe('moodSigilColor', () => {
-        it('returns a hex color for every mood', () => {
-            ALL_MOODS.forEach((m) => {
-                expect(moodSigilColor(m)).toMatch(/^#[0-9a-f]{6}$/i);
-            });
-        });
-
-        it('falls back to chill grey for unknown mood', () => {
-            expect(moodSigilColor('unknown' as Mood)).toBe('#55488f');
         });
     });
 });

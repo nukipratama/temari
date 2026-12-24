@@ -42,7 +42,7 @@ interface EffortHeroProps {
     /** The one big number, or a word on a day without one. */
     figure?: string;
     /** What a figure that is a measure counts, such as "km"; it never moves into the facts. */
-    unit?: string;
+    unit?: ReactNode;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
     /** Temari's line; left out while she has nothing to say yet. */

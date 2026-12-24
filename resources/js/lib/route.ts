@@ -12,7 +12,7 @@ export function decodePolyline(polyline: string): Array<[number, number]> {
 /**
  * Decode + normalize a Google-encoded polyline into points fitted to a
  * `width`×`height` box (0-origin), preserving aspect ratio and flipping
- * latitude so north is up. Drawn by the on-card SVG glyph ([RouteGlyph]).
+ * latitude so north is up.
  * Returns null when there's nothing drawable (missing / undecodable /
  * single-point polyline). Long routes are downsampled to `maxPoints`.
  *

@@ -250,9 +250,6 @@
                 "resources/js/lib/variants.ts": [
                     "paper"
                 ],
-                "resources/js/pages/Auth/Login.tsx": [
-                    "paper"
-                ],
                 "resources/js/pages/Devtools.tsx": [
                     "paper"
                 ],
@@ -351,6 +348,9 @@
         },
         "sky/0.12": {
             "over": {
+                "resources/js/components/landing/PairHero.tsx": [
+                    "citrus"
+                ],
                 "resources/js/components/temari/EffortHero.tsx": [
                     "citrus",
                     "horizon"
@@ -362,6 +362,10 @@
         },
         "sky/0.25": {
             "over": {
+                "resources/js/components/landing/PairHero.tsx": [
+                    "leaf-deep",
+                    "sky-2"
+                ],
                 "resources/js/components/temari/EffortHero.tsx": [
                     "leaf-deep",
                     "ember-deep",

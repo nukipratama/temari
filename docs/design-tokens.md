@@ -69,8 +69,7 @@ into the print rather than tokenised. The exemption has one shape — the print 
 set every label in mono and the big figures in mono or Fraunces italic; the lockup's wordmark is
 mono. No sans is drawn on a card at all; the one sans on any print is the one-liner sticker's
 caption paragraph, in Plus Jakarta Sans 600.
-[RunCardMini.tsx](../resources/js/components/card/RunCardMini.tsx) stays mono the same way,
-and only the operator's Pulse cards set numbers in mono besides.
+Only the operator's Pulse cards set numbers in mono besides.
 
 All three are **self-hosted**: [fonts.css](../resources/css/fonts.css) declares the faces and
 Vite fingerprints the `.woff2` into `/build/assets`, which
@@ -225,7 +224,7 @@ Settings.
 | `ring` | leaf | leaf | Focus ring — matches `.focus-ring` below on both grounds |
 | `icon-accent` | horizon-ink | horizon | Icon tint; the fill/`-ink` split inverts the same way the accent hues do |
 | `text-2` / `text-3` | = `ink-2` / `ink-3` | derived, lighter than `muted-foreground` / equal to it | A secondary/tertiary text pair distinct from `ink-2`/`ink-3` |
-| `border-strong` | line | one step lighter than sky-2 | A stronger separator (e.g. Login) |
+| `border-strong` | line | one step lighter than sky-2 | A stronger separator (e.g. the date picker's edge) |
 | `today-accent` | horizon-ink at 30% over the card | transparent | The Today card's accent edge — no added edge needed on dark |
 | `stat-ground` | surface-sunken | sky | The gut-check tile (`EffortScore`): the stat-tile ground on light, the sky panel on dark. Equals `secondary` on light only |
 | `btn-primary-bg` / `btn-primary-fg` | horizon-ink / white | horizon / ink | Settings' solid "primary" pill |
@@ -412,15 +411,11 @@ end state.
    reveal, the unlock toast and the accessory takeover) were cut, as was the mascot whose
    fidget keyframes defined it.
 
-## Gradients & atmospherics
+## Gradients
 
 There is no gradient-text primitive any more. `GradientText` clipped a `linear-gradient` to a
 number at display sizes; no screen the prototype draws uses one, so it was swept. Git history
 holds it if the treatment is ever wanted back.
-
-The sky→horizon backdrop atmospherics (Login's inline `linear-gradient` / `radial-gradient`
-layers) are not yet re-tuned for the dark ground — that lands with the screen slice that ports
-Login, not with the token infrastructure.
 
 ## Component utilities
 
@@ -467,7 +462,7 @@ Text floor is **11px** in app chrome — no `text-[9px]` / `text-[10px]`, and no
 `text-[0.6875rem]`, which renders under 11px on the 16px phone root. Prefer a role utility over a raw
 size. `npm run check:palette` enforces the rem floor everywhere outside `resources/js/components/card/`.
 
-**Card-scoped exception:** the collectible **card** (`RunCardMini`, and the two share-image
+**Card-scoped exception:** the collectible **card** (the share-image
 renderers) is a deliberate TCG artifact, where a sub-11px nameplate, `km` unit and edition number
 are part of the trading-card look, not app chrome. Sub-11px is allowed **only inside the card
 art**; everywhere else the 11px floor holds.
@@ -477,7 +472,7 @@ art**; everywhere else the 11px floor holds.
 Component style variants live in [resources/js/lib/variants.ts](../resources/js/lib/variants.ts)
 as [class-variance-authority](https://cva.style) definitions: `pillButtonVariants`,
 `chipVariants`, `outlineChipVariants` (an inline action pill that is not a choice),
-`iconButtonVariants` (bare-icon buttons), `rarityVariants`. The axes of `pillButtonVariants`,
+`iconButtonVariants` (bare-icon buttons). The axes of `pillButtonVariants`,
 `chipVariants` and `eyebrowVariants` are exported on their own (`pillButtonVariantMap`,
 `chipVariantMap`, `eyebrowVariantMap`) so the design catalogue draws its variant matrix from the
 same map the component renders. Consume the variants with the `cn()` merge helper:

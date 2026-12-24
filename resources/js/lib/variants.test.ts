@@ -7,7 +7,6 @@ import {
     inputVariants,
     outlineChipVariants,
     pillButtonVariants,
-    rarityVariants,
 } from './variants';
 
 /** Split into class tokens, so `toContain` matches a whole class, not a prefix of one. */
@@ -117,47 +116,6 @@ describe('iconButtonVariants', () => {
 
     it('carries the shared press feedback', () => {
         expect(tokens(iconButtonVariants())).toContain('pressable');
-    });
-});
-
-describe('rarityVariants', () => {
-    it.each(['common', 'uncommon', 'rare', 'epic', 'legendary'] as const)(
-        'maps rarity %s to a border token',
-        (rarity) => {
-            expect(tokens(rarityVariants.border({ rarity }))).toContain(
-                `border-rarity-${rarity}`,
-            );
-        },
-    );
-
-    it.each([
-        ['common', 'bg-rarity-common'],
-        ['uncommon', 'bg-rarity-uncommon'],
-        ['rare', 'bg-rarity-rare'],
-        ['epic', 'bg-rarity-epic'],
-        ['legendary', 'bg-rarity-legendary'],
-    ] as const)(
-        'flags rarity %s with its fill and the on-fill label tone',
-        (rarity, fill) => {
-            expect(tokens(rarityVariants.flag({ rarity }))).toContain(fill);
-            expect(tokens(rarityVariants.flag({ rarity }))).toContain(
-                'text-ink-on-rarity',
-            );
-        },
-    );
-
-    it('maps rarity to a top-border corner flag', () => {
-        expect(tokens(rarityVariants.corner({ rarity: 'rare' }))).toContain(
-            'border-t-rarity-rare',
-        );
-    });
-
-    it('defaults to epic across all three slots', () => {
-        expect(tokens(rarityVariants.border())).toContain('border-rarity-epic');
-        expect(tokens(rarityVariants.flag())).toContain('bg-rarity-epic');
-        expect(tokens(rarityVariants.corner())).toContain(
-            'border-t-rarity-epic',
-        );
     });
 });
 

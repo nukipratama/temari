@@ -13,7 +13,7 @@ One walkthrough per user-facing area — what it does and where it lives in the 
 ## Notes
 
 _Pages_
-- [[landing]] — /login as the public landing page: the Past You promise, the sourced legal copy, and the honest throttle path
+- [[landing]] — /login as the public landing page: the Past You comparison, how a match is found, the sourced legal copy, and the honest throttle path
 - [[dashboard]] — the home screen: today's session, the week plan, then the Past You verdict and its evidence
 - [[run-history]] — Feed/Calendar, weekly snapshots, week deep link
 - [[run-detail]] — single run: story + adaptive claims lenses, route map, splits, HR zones

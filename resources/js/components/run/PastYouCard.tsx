@@ -77,7 +77,12 @@ function relationTone(relation: Relation, betterWhen: Relation): string {
  */
 export default function PastYouCard({
     match,
-}: Readonly<{ match: PastYouMatch | null }>) {
+    sample = false,
+}: Readonly<{
+    match: PastYouMatch | null;
+    /** Demo numbers for a signed-out visitor: open on arrival, with no run to visit. */
+    sample?: boolean;
+}>) {
     if (match === null) {
         return null;
     }
@@ -105,6 +110,7 @@ export default function PastYouCard({
                 )
             }
             findable
+            defaultOpen={sample}
         >
             <dl className="grid grid-cols-2 gap-3">
                 {hr !== null && (
@@ -131,13 +137,20 @@ export default function PastYouCard({
 
             {match.duel !== null && <DuelSection duel={match.duel} />}
 
-            <Link
-                href={activityUrl({ activity_id: match.past_activity_id })}
-                className="type-label pressable focus-ring hit-area mt-4 inline-flex items-center gap-1 rounded-xs text-icon-accent"
-            >
-                view {match.past_name ?? 'that run'}
-                <Icon icon={ArrowRight} width={14} height={14} aria-hidden />
-            </Link>
+            {!sample && (
+                <Link
+                    href={activityUrl({ activity_id: match.past_activity_id })}
+                    className="type-label pressable focus-ring hit-area mt-4 inline-flex items-center gap-1 rounded-xs text-icon-accent"
+                >
+                    view {match.past_name ?? 'that run'}
+                    <Icon
+                        icon={ArrowRight}
+                        width={14}
+                        height={14}
+                        aria-hidden
+                    />
+                </Link>
+            )}
         </FoldCard>
     );
 }

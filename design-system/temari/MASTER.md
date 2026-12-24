@@ -242,7 +242,7 @@ Popovers, sheets and modals keep `surface-elev` + `shadow-e2`…`e4`
 - The hero carries the color; what follows stays quiet.
 - Lime is scarce: the CTA, the active nav item, "earned" states, the today marker, the day's progress
   ring and race day's hero.
-- Two atmospherics are sanctioned: the Login hero's sky→horizon glow, and the soft
+- One atmospheric is sanctioned: the soft
   lime halo behind Temari on Onboarding's "you're connected" step, an earned moment.
 - The share card art is exempt from these rules (see the card-art exemption in design-tokens.md).
 
