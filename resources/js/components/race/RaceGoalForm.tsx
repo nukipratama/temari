@@ -54,7 +54,6 @@ interface RaceGoalFormProps {
     projection: RaceProjection | null;
     prefill?: RacePrefill;
     onSaved: () => void;
-    className?: string;
 }
 
 const DISTANCE_PRESETS = [
@@ -77,7 +76,6 @@ export default function RaceGoalForm({
     projection,
     prefill,
     onSaved,
-    className,
 }: Readonly<RaceGoalFormProps>) {
     const startsNew = race?.ran === true && prefill === undefined;
     const initial = startsNew ? null : race;
@@ -192,11 +190,7 @@ export default function RaceGoalForm({
     };
 
     return (
-        <Card
-            ref={formRef}
-            tabIndex={-1}
-            className={cn('scroll-mt-4 outline-none', className)}
-        >
+        <Card ref={formRef} tabIndex={-1} className="scroll-mt-4 outline-none">
             <h2 className="type-title">
                 {hasRace ? 'edit your race' : 'set your race'}
             </h2>

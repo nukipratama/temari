@@ -144,7 +144,6 @@ describe('leadsWithResult', () => {
         ],
         ['a race that was not run', pastRace({ state: 'did_not_run' }), false],
         ['a race called off', pastRace({ state: 'cancelled' }), false],
-        ['no race', undefined, false],
     ])('for %s', (_, race, expected) => {
         expect(leadsWithResult(race)).toBe(expected);
     });

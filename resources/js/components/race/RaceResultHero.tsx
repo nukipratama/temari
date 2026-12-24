@@ -22,12 +22,10 @@ const HERO_LINK =
     'type-label pressable focus-ring-on-sky hit-area rounded-xs disabled:pointer-events-none disabled:opacity-60';
 
 /** Whether the race still has something for the page to open on: a result, or the question of one. */
-export function leadsWithResult(race: PastRace | undefined): race is PastRace {
+export function leadsWithResult({ outcome }: PastRace): boolean {
     return (
-        race !== undefined &&
-        (race.outcome.state === 'pending' ||
-            (race.outcome.state === 'confirmed' &&
-                race.outcome.finish_time_sec !== null))
+        outcome.state === 'pending' ||
+        (outcome.state === 'confirmed' && outcome.finish_time_sec !== null)
     );
 }
 

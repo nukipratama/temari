@@ -11,7 +11,7 @@ export default {
             name: 'initial fallback, every size',
             render: () => (
                 <div className="flex items-end gap-3">
-                    {(['sm', 'md', 'lg'] as const).map((size) => (
+                    {(['sm', 'md'] as const).map((size) => (
                         <UserAvatar
                             key={size}
                             name="Ada Lovelace"
