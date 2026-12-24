@@ -136,10 +136,9 @@ export default function Race({
             )}
         </div>
     );
-    const earlier = pastRaces.filter((past) => past !== pastResult);
-    const earlierCards = earlier.map((past) => (
-        <RaceOutcomeCard key={answerKey(past)} race={past} />
-    ));
+    const earlierCards = pastRaces
+        .filter((past) => past !== pastResult)
+        .map((past) => <RaceOutcomeCard key={answerKey(past)} race={past} />);
 
     if (!hasRace) {
         return (
@@ -203,7 +202,7 @@ export default function Race({
                                     support={race.support}
                                 />
                             </div>
-                            <PageContainer className="flex flex-col gap-4">
+                            <PageContainer className="flex flex-col gap-4 pb-4">
                                 <SteppingStoneCard
                                     ambition={race.ambition}
                                     settled={race.target_kept || race.race_week}
@@ -265,10 +264,6 @@ export default function Race({
                                         clear race
                                     </button>
                                 </div>
-                                {form}
-                                <Deferred data="past_races" fallback={<></>}>
-                                    {() => <>{earlierCards}</>}
-                                </Deferred>
                             </PageContainer>
                             <TemariNudgeModal
                                 open={confirmingClear}
@@ -294,6 +289,15 @@ export default function Race({
                     )
                 }
             </Deferred>
+            {/* A save reloads the deferred race, so the form sits outside it to keep what was typed when one is rejected. */}
+            {(race || editing) && (
+                <PageContainer className="flex flex-col gap-4 pt-0">
+                    {form}
+                    <Deferred data="past_races" fallback={<></>}>
+                        {() => <>{earlierCards}</>}
+                    </Deferred>
+                </PageContainer>
+            )}
         </>
     );
 }

@@ -513,6 +513,25 @@ describe('Race', () => {
         ).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it('keeps what was typed while a rejected save reloads the race', async () => {
+        const { rerender } = render(
+            <Race has_race race={RACE} projection={PROJECTION} />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'edit race' }));
+        fireEvent.change(await screen.findByLabelText('Name (optional)'), {
+            target: { value: 'Jakarta 10K, take two' },
+        });
+
+        setMockDeferred(['race', 'projection', 'pacing', 'past_races']);
+        rerender(<Race has_race />);
+        setMockDeferred([]);
+        rerender(<Race has_race race={RACE} projection={PROJECTION} />);
+
+        expect(screen.getByLabelText('Name (optional)')).toHaveValue(
+            'Jakarta 10K, take two',
+        );
+    });
+
     it('opens with a back link to the plan instead of drawing the schedule tabs', () => {
         render(<Race has_race={false} race={null} projection={null} />);
 
