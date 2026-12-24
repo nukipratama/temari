@@ -8,6 +8,8 @@ import type {
 import { DayCell, DayRow } from '@/components/onboarding/DayPicker';
 import IconChoiceCard from '@/components/onboarding/IconChoiceCard';
 import SessionsDial from '@/components/onboarding/SessionsDial';
+import { Card } from '@/components/ui/card';
+import PageHero from '@/components/ui/PageHero';
 import PillButton from '@/components/ui/PillButton';
 import { revealDelay } from '@/lib/styles';
 
@@ -57,7 +59,7 @@ export default function PreferencesStep({
                     heading={<>how would you describe where you&rsquo;re at?</>}
                     note={EXPERIENCE_NOTE}
                 >
-                    <ChoiceList>
+                    <Card className="flex flex-col gap-2">
                         {EXPERIENCE_OPTIONS.map((option, index) => (
                             <div
                                 key={option.value}
@@ -78,7 +80,7 @@ export default function PreferencesStep({
                                 />
                             </div>
                         ))}
-                    </ChoiceList>
+                    </Card>
                     <SkipQuestionLink
                         onClick={() =>
                             dispatch({ type: 'skipQuestion', subIndex: 1 })
@@ -89,7 +91,7 @@ export default function PreferencesStep({
 
             {subIndex === 1 && (
                 <PreferenceQuestion heading="how many days a week can you realistically show up?">
-                    <div className="reveal">
+                    <Card className="reveal flex justify-center">
                         <SessionsDial
                             options={SESSIONS_OPTIONS}
                             value={sessionsPerWeek}
@@ -97,7 +99,7 @@ export default function PreferencesStep({
                                 dispatch({ type: 'chooseSessions', value })
                             }
                         />
-                    </div>
+                    </Card>
                     <SkipQuestionLink
                         onClick={() => dispatch({ type: 'skipSessions' })}
                     />
@@ -106,72 +108,83 @@ export default function PreferencesStep({
 
             {subIndex === 2 && sessionsPerWeek !== null && (
                 <div>
-                    <h2 className="font-serif text-quote-lg text-foreground italic">
+                    <PageHero size="quote-lg" italic>
                         which days do you usually run?
-                    </h2>
-                    <p className="mt-2 mb-5 text-xs leading-relaxed text-text-2">
+                    </PageHero>
+                    <p className="type-body mt-2 mb-5 text-text-2">
                         pick {sessionsPerWeek} &middot; {runDays.length} of{' '}
                         {sessionsPerWeek} selected.
                     </p>
 
-                    <DayRow
-                        items={DAY_OPTIONS.map((day) => {
-                            const active = runDays.includes(day.offset);
-                            const disabled =
-                                !active && runDays.length >= sessionsPerWeek;
-                            return (
-                                <DayCell
-                                    key={day.offset}
-                                    label={day.label}
-                                    active={active}
-                                    disabled={disabled}
-                                    onClick={() =>
-                                        dispatch({
-                                            type: 'toggleRunDay',
-                                            offset: day.offset,
-                                        })
-                                    }
-                                />
-                            );
-                        })}
-                    />
-
-                    {runDays.length === sessionsPerWeek && (
-                        <div className="mt-6 rounded-md bg-muted p-2.5">
-                            <p className="mb-3 narration">
-                                which one&rsquo;s your long run?
-                            </p>
-                            <DayRow
-                                items={DAY_OPTIONS.filter((day) =>
-                                    runDays.includes(day.offset),
-                                ).map((day) => (
+                    <Card>
+                        <DayRow
+                            items={DAY_OPTIONS.map((day) => {
+                                const active = runDays.includes(day.offset);
+                                const disabled =
+                                    !active &&
+                                    runDays.length >= sessionsPerWeek;
+                                return (
                                     <DayCell
                                         key={day.offset}
                                         label={day.label}
-                                        active
-                                        longRun={longRunDay === day.offset}
-                                        flagCandidate
+                                        active={active}
+                                        disabled={disabled}
                                         onClick={() =>
                                             dispatch({
-                                                type: 'setLongRunDay',
+                                                type: 'toggleRunDay',
                                                 offset: day.offset,
                                             })
                                         }
                                     />
-                                ))}
-                            />
-                            <PillButton
-                                tone="horizon"
-                                disabled={longRunDay === null}
-                                onClick={() =>
-                                    dispatch({ type: 'goTo', step: 'goal' })
-                                }
-                                className="mt-3 w-full justify-center"
-                            >
-                                continue
-                            </PillButton>
-                        </div>
-                    )}
+                                );
+                            })}
+                        />
+
+                        {runDays.length === sessionsPerWeek && (
+                            <div className="mt-6">
+                                <h2 className="type-label mb-2 text-text-2">
+                                    which one&rsquo;s your long run?
+                                </h2>
+                                <DayRow
+                                    connected={false}
+                                    items={DAY_OPTIONS.map((day) =>
+                                        runDays.includes(day.offset) ? (
+                                            <DayCell
+                                                key={day.offset}
+                                                label={day.label}
+                                                active
+                                                longRun={
+                                                    longRunDay === day.offset
+                                                }
+                                                flagCandidate
+                                                onClick={() =>
+                                                    dispatch({
+                                                        type: 'setLongRunDay',
+                                                        offset: day.offset,
+                                                    })
+                                                }
+                                            />
+                                        ) : (
+                                            <div key={day.offset} aria-hidden />
+                                        ),
+                                    )}
+                                />
+                                <PillButton
+                                    tone="horizon"
+                                    disabled={longRunDay === null}
+                                    onClick={() =>
+                                        dispatch({
+                                            type: 'goTo',
+                                            step: 'goal',
+                                        })
+                                    }
+                                    className="mt-4 w-full justify-center"
+                                >
+                                    continue
+                                </PillButton>
+                            </div>
+                        )}
+                    </Card>
 
                     <SkipQuestionLink
                         onClick={() => dispatch({ type: 'skipDays' })}
@@ -190,10 +203,10 @@ function PreferenceQuestion({
 }: Readonly<{ heading: ReactNode; note?: string; children: ReactNode }>) {
     return (
         <div>
-            <h2 className="font-serif text-quote-lg text-foreground italic">
+            <PageHero size="quote-lg" italic>
                 {heading}
-            </h2>
-            <p className="mt-2 mb-5 text-xs leading-relaxed text-text-2">
+            </PageHero>
+            <p className="type-body mt-2 mb-5 text-text-2">
                 {note && `${note} `}you can change this anytime in settings.
             </p>
             {children}
@@ -201,18 +214,12 @@ function PreferenceQuestion({
     );
 }
 
-/** The prototype's staggered option list: children land in sequence, each
- *  carrying its own `revealDelay`. */
-function ChoiceList({ children }: Readonly<{ children: ReactNode }>) {
-    return <div className="flex flex-col gap-2">{children}</div>;
-}
-
 function SkipQuestionLink({ onClick }: Readonly<{ onClick: () => void }>) {
     return (
         <button
             type="button"
             onClick={onClick}
-            className="focus-ring pressable mt-4 font-sans text-xs text-text-3 underline-offset-2 hover:text-foreground hover:underline"
+            className="type-label focus-ring pressable mt-4 text-text-2 underline-offset-2 hover:text-foreground hover:underline"
         >
             skip this
         </button>

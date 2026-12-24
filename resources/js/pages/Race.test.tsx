@@ -142,7 +142,7 @@ describe('Race', () => {
         );
 
         expect(
-            screen.queryByText(/catching her breath/),
+            screen.queryByText(/catching our breath/),
         ).not.toBeInTheDocument();
     });
 

@@ -40,6 +40,6 @@ describe('TrendsSkeleton', () => {
         });
         render(<TrendsSkeleton />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 });

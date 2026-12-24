@@ -8,7 +8,7 @@
 
 ## What Temari does
 
-Raw running dashboards are cold. Temari keeps an honest run-tracker core (pace, splits, HR zones, training load) and adds a companion on top who competes on your behalf against one opponent only: your own past runs. She's warm, stingy with praise, and willing to say when you're coasting.
+Raw running dashboards are cold. Temari keeps an honest run-tracker core (pace, splits, HR zones, training load) and adds a companion on top who competes on your behalf against one opponent only: your own past runs. Temari is warm, stingy with praise, and willing to say when you're coasting.
 
 <table>
   <tr>

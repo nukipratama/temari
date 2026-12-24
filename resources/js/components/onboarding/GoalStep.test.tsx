@@ -30,7 +30,10 @@ describe('Onboarding/GoalStep', () => {
     it('shows the required pace for the draft goal', () => {
         renderStep({ distanceKm: 10, minutes: 50 });
 
-        expect(screen.getByText('5:00/km')).toBeInTheDocument();
+        const pace = screen.getByText('5:00');
+
+        expect(pace).toHaveTextContent('5:00/km');
+        expect(screen.getByText('/km')).toHaveClass('type-label');
     });
 
     it('recaps answered preferences', () => {

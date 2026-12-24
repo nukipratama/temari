@@ -144,7 +144,7 @@ describe('calendar', () => {
 
         render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 
     it('titles the page with exactly one h1', () => {

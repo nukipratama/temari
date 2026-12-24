@@ -16,8 +16,8 @@ export default {
             name: 'neutral',
             render: () => (
                 <Banner icon={Moon}>
-                    temari&apos;s catching her breath. your notes will catch up
-                    on their own.
+                    we&apos;re catching our breath. your notes will catch up on
+                    their own.
                 </Banner>
             ),
         },

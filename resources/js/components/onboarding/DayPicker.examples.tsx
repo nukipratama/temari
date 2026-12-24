@@ -13,6 +13,7 @@ function Demo({
 
     return (
         <DayRow
+            connected={false}
             items={DAYS.map((day) => (
                 <DayCell
                     key={day}
@@ -37,8 +38,9 @@ function Demo({
 export default {
     name: 'DayPicker',
     description:
-        'Training days as a stepper row: DayRow lays out DayCell toggles joined by a line. The long-run day is the big filled one with a flag.',
+        'Training days as a stepper row: DayRow lays out DayCell toggles in seven equal columns, joined by a line unless connected is off. The long-run day is the big filled one with a flag.',
     usage: `<DayRow
+    connected={false}
     items={days.map((day) => (
         <DayCell key={day} label={day} active={…} longRun={…} onClick={…} />
     ))}

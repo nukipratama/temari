@@ -65,7 +65,7 @@ describe('Inbox', () => {
         );
 
         expect(
-            screen.queryByText(/catching her breath/),
+            screen.queryByText(/catching our breath/),
         ).not.toBeInTheDocument();
     });
 
@@ -100,7 +100,9 @@ describe('Inbox', () => {
 
         const { container } = renderInbox([item()]);
 
-        expect(screen.getByText('still here.')).toBeInTheDocument();
+        expect(
+            screen.getByText('everything i told you, still here.'),
+        ).toBeInTheDocument();
         expect(screen.queryByText('Your run is in')).not.toBeInTheDocument();
         expect(screen.queryByText('nothing here yet.')).not.toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
@@ -122,22 +124,20 @@ describe('Inbox', () => {
         expect(screen.getByText('Your week, in one read')).toBeInTheDocument();
     });
 
-    it('counts every unread row account-wide in the eyebrow, not just the window', () => {
+    it('counts every unread row account-wide, not just the window', () => {
         setMockPage({ unreadNotifications: 7 }, '/inbox');
 
         renderInbox([item()]);
 
-        expect(
-            screen.getByText(labelText('Inbox · 7 unread')),
-        ).toBeInTheDocument();
+        expect(screen.getByText(labelText('7 unread'))).toBeInTheDocument();
     });
 
-    it('shows no eyebrow when nothing is unread', () => {
+    it('shows no unread count when nothing is unread', () => {
         setMockPage({ unreadNotifications: 0 }, '/inbox');
 
         renderInbox([item({ read_at: '2026-08-13T08:00:00+07:00' })]);
 
-        expect(screen.queryByText(/^Inbox/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/unread/)).not.toBeInTheDocument();
     });
 
     it('offers mark all read only when something is unread', () => {
@@ -248,7 +248,7 @@ describe('Inbox', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('groups rows into Today / This week / Earlier sections by the shared server date', () => {
+    it('groups rows into today / this week / earlier sections by the shared server date', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 7, 20, 1, 30));
         setMockPage({ unreadNotifications: 1, today: '2026-08-19' }, '/inbox');
@@ -271,9 +271,9 @@ describe('Inbox', () => {
             }),
         ]);
 
-        expect(screen.getByText('Today')).toBeInTheDocument();
-        expect(screen.getByText('This week')).toBeInTheDocument();
-        expect(screen.getByText('Earlier')).toBeInTheDocument();
+        expect(screen.getByText('today')).toBeInTheDocument();
+        expect(screen.getByText('this week')).toBeInTheDocument();
+        expect(screen.getByText('earlier')).toBeInTheDocument();
 
         vi.useRealTimers();
     });

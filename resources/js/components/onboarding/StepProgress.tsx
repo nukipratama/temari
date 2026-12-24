@@ -48,7 +48,7 @@ export default function StepProgress({
                         </div>
                         <span
                             className={cn(
-                                'text-label-micro',
+                                'type-label',
                                 index === currentIndex
                                     ? 'text-icon-accent'
                                     : 'text-foreground',

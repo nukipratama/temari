@@ -28,7 +28,7 @@ describe('Activities/Feed', () => {
 
         render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 
     it('titles the page with exactly one h1', () => {
