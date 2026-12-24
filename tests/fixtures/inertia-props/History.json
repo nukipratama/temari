@@ -1,6 +1,7 @@
 [
     "activeView",
     "hasOlderWeeks",
+    "hasRunsElsewhere",
     "rangeAutoWidened",
     "rangeFilter",
     "runs",

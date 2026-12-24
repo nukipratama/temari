@@ -35,7 +35,7 @@ Every recap is an `Analysis` row surfaced through the shared [AnalysisStatus](re
 
 ## Weekly recap — on the run log (`/history`, list view)
 
-Rendered inside each [WeekSection](resources/js/components/history/WeekSection.tsx) via the shared [RecapCard](resources/js/components/history/RecapCard.tsx) (a `FoldCard` row, closed on arrival except from a `?week=` link) around [RecapStory](resources/js/components/history/RecapStory.tsx) (the stat line, then the narration). `RecapStory` is `chained`, forwards `isChainHead`, and keeps a rule-based `fallback` (`ruleBasedFallback`, alongside it — "You ran Nx this week for N km.") visible whenever `analysis.status !== 'done'`, so the block never looks empty.
+Rendered inside each [WeekSection](resources/js/components/history/WeekSection.tsx) via the shared [RecapCard](resources/js/components/history/RecapCard.tsx) (a `FoldCard` row, closed on arrival except from a `?week=` link) around [RecapStory](resources/js/components/history/RecapStory.tsx) (the stat line, then the narration). `RecapStory` is `chained`, forwards `isChainHead`, and keeps a rule-based `fallback` (`weekFallback` in `WeeklyStatLine` — "You ran Nx this week for N km.") visible whenever `analysis.status !== 'done'`, so the block never looks empty.
 
 The stat line is the [WeeklyStatLine](resources/js/components/history/WeeklyStatLine.tsx): **load balance** and **drift** only, drift showing only when the week has a version 2 decoupling reading. Short-term load and variety (monotony) are not on it: the story carries them when they matter.
 

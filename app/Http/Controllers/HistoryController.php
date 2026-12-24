@@ -82,6 +82,8 @@ class HistoryController extends Controller
             }),
             'rangeFilter' => $filters->range,
             'weekFilter' => $filters->week?->toDateString(),
+            'hasRunsElsewhere' => $filters->week instanceof Carbon
+                && ActivityDetail::query()->forUser($user->id)->whereNotNull('start_date_local')->exists(),
             'rangeAutoWidened' => $filters->rangeAutoWidened,
             'weeksShown' => $weeks,
             'hasOlderWeeks' => $hasOlderWeeks,

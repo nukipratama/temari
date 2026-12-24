@@ -26,7 +26,7 @@ import {
 import { runsLabel } from '@/pages/Activities/weekBuckets';
 
 import RecapStory from './RecapStory';
-import WeeklyStatLine from './WeeklyStatLine';
+import WeeklyStatLine, { weekFallback } from './WeeklyStatLine';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const COLS = 'grid grid-cols-7 gap-1';
@@ -309,6 +309,7 @@ function WeekRecapPanel({
         <div id={id} className="mt-3">
             <RecapStory
                 analysis={snapshot.recap_analysis}
+                fallback={weekFallback(snapshot)}
                 awaitingSchedule={snapshot.is_current_week}
                 isChainHead={snapshot.is_chain_head}
                 inertiaReloadProps={RELOAD_PROPS}

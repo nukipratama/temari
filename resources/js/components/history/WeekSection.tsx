@@ -4,7 +4,6 @@ import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
 import RunListRow from '@/components/run/RunListRow';
 import { Card } from '@/components/ui/card';
-import { formStatusLabel } from '@/lib/formStatus';
 import {
     runsLabel,
     weekTotals,
@@ -14,6 +13,7 @@ import {
 import RecapCard from './RecapCard';
 import WeeklyStatLine, {
     hasFlaggedMetric,
+    weekFallback,
     weekHeadline,
 } from './WeeklyStatLine';
 
@@ -60,7 +60,7 @@ const WeekSection = memo(function WeekSection({
                     detail={weekHeadline(snapshot)}
                     defaultOpen={recapOpen}
                     analysis={snapshot.recap_analysis}
-                    fallback={ruleBasedFallback(snapshot)}
+                    fallback={weekFallback(snapshot)}
                     awaitingSchedule={snapshot.is_current_week}
                     isChainHead={snapshot.is_chain_head}
                     inertiaReloadProps={RELOAD_PROPS}
@@ -92,29 +92,4 @@ function hasRecap(snapshot: WeeklySnapshotWithRecap): boolean {
         snapshot.recap_analysis.status === 'done' ||
         hasFlaggedMetric(snapshot)
     );
-}
-
-function ruleBasedFallback(snap: WeeklySnapshotWithRecap): string {
-    const parts: string[] = [];
-    if (snap.runs !== null && snap.distance_km !== null) {
-        parts.push(
-            `you ran ${snap.runs}x this week for ${snap.distance_km.toFixed(1)} km.`,
-        );
-    }
-    if (snap.form !== null && snap.form_status) {
-        const formLabel = formStatusLabel(snap.form_status);
-        parts.push(
-            `load balance ${snap.form >= 0 ? '+' : ''}${snap.form.toFixed(1)}, ${formLabel.toLowerCase()}.`,
-        );
-    }
-    if (parts.length === 0) {
-        return 'no data for this week yet, hang tight.';
-    }
-    return parts
-        .map((part) =>
-            parts.length > 1
-                ? part.charAt(0).toUpperCase() + part.slice(1)
-                : part,
-        )
-        .join(' ');
 }

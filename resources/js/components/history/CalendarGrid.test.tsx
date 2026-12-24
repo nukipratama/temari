@@ -325,6 +325,33 @@ describe('CalendarGrid', () => {
         ).toBeInTheDocument();
     });
 
+    it('reads the week by rule when a closed week has no recap or numbers', () => {
+        const bare = snapshot({
+            form: null,
+            form_status: null,
+            avg_decoupling_v2: null,
+        });
+        bare.recap_analysis = {
+            ...bare.recap_analysis,
+            status: 'pending',
+            content: null,
+        };
+        render(
+            <CalendarGrid
+                weeks={[PLAIN_WEEK]}
+                snapshotsByWeek={new Map([[PLAIN_WEEK.weekEnding, bare]])}
+                onOpenKey={vi.fn()}
+                onOpenDay={vi.fn()}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /may 4–10/ }));
+
+        expect(
+            screen.getByText('you ran 1x this week for 8.0 km.'),
+        ).toBeInTheDocument();
+    });
+
     it('stacks a segment per run in proportion to its distance, up to the grid height', () => {
         const breakdown = (activity_id: number, distance_km: number) => ({
             activity_id,

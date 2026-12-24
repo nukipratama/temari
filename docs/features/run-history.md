@@ -116,7 +116,8 @@ since that visitor came to read it.
 
 With no runs at all the hero is Home's
 [EmptyRunsState](../../resources/js/components/run/EmptyRunsState.tsx), polling History's own props while a
-sync runs.
+sync runs. A `?week=` link to a week without runs, from someone who has other runs, says "no runs that
+week." instead.
 
 The data comes from `HistoryController`'s list branch in
 [HistoryController.php](../../app/Http/Controllers/HistoryController.php). It
@@ -157,7 +158,7 @@ that names why the list below is not the plain full history.
 
 The **weekly recap** under each week is a `WeeklySnapshot.recap_analysis`
 payload rendered through `RecapCard`, with a rule-based fallback
-(`ruleBasedFallback`) so a week always reads even before the LLM fills it. Only
+(`weekFallback`) so a week always reads even before the LLM fills it. Only
 `is_chain_head` (the latest *completed* week) may regenerate; the in-progress
 week (`is_current_week`) waits for the scheduler. See [[recaps]] and
 [[ai-pipeline]].
@@ -206,6 +207,7 @@ Week rows total the **whole** Mon–Sun week, padding days included, because the
 row sits beside that week's own ISO-week recap and would otherwise contradict
 the sentence next to it. The month also carries a `monthlyRecap`, rendered
 through the same `RecapCard` used by the Feed, with no `fallback`: there is no rule-based one for a month.
+A week's panel in the grid does show the Feed's `weekFallback` until its recap is written.
 
 **Per-week narration inside the grid** opens from the week's own row and is the same `RecapStory` the Feed
 shows, plus a badge for the week's **rarest** earned card, tinted by rarity. A week with no snapshot has no

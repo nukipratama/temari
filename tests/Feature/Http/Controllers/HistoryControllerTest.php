@@ -221,6 +221,18 @@ describe('week deep link', function (): void {
             ->assertJsonPath('props.weeklySnapshots.0.week_ending', fn (mixed $w): bool => is_string($w) && str_starts_with($w, '2026-05-17'));
     });
 
+    it('says whether an empty week belongs to someone with other runs', function (bool $ranElsewhere): void {
+        $user = User::factory()->create();
+        if ($ranElsewhere) {
+            $activity = Activity::factory()->for($user)->analyzed()->create();
+            ActivityDetail::factory()->for($activity)->create(['start_date_local' => '2026-05-05 06:00:00']);
+        }
+
+        $this->actingAs($user)
+            ->get('/history?week=2026-05-17')
+            ->assertInertia(fn (Assert $page): Assert => $page->where('hasRunsElsewhere', $ranElsewhere));
+    })->with([true, false]);
+
     // The head flag drives whether "Reread" regenerates in place; getting it
     // wrong on a stale deep link (an old weekly-recap notification, opened after
     // later weeks have closed) would expose a regenerate that actually targets a

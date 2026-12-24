@@ -31,6 +31,18 @@ describe('HistoryNav', () => {
         );
     });
 
+    it('tells assistive tech which tab is current', () => {
+        render(<HistoryNav active="calendar" />);
+
+        expect(screen.getByText('calendar').closest('a')).toHaveAttribute(
+            'aria-current',
+            'page',
+        );
+        expect(screen.getByText('feed').closest('a')).not.toHaveAttribute(
+            'aria-current',
+        );
+    });
+
     it('arms the history tab from the page it is on when the other half is tapped', () => {
         const arm = vi.spyOn(pendingTab, 'armPendingTab');
         setMockPage({}, '/history', 'History');
