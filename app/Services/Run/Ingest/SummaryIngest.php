@@ -7,6 +7,7 @@ namespace App\Services\Run\Ingest;
 use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Support\Numeric;
 use Illuminate\Support\Facades\DB;
 
@@ -22,35 +23,6 @@ class SummaryIngest
      * build a single statement past the driver's placeholder limit.
      */
     private const int CHUNK = 100;
-
-    /**
-     * ActivityDetail columns the summary endpoint can fill. Everything else on
-     * the table (splits, laps, calories, device, weather, stream summary, TRIMP)
-     * needs the detail or streams endpoint and stays null until hydration.
-     *
-     * @var list<string>
-     */
-    private const array SUMMARY_COLUMNS = [
-        'name',
-        'start_date_local',
-        'start_date_utc',
-        'distance',
-        'moving_time',
-        'elapsed_time',
-        'average_speed',
-        'max_speed',
-        'total_elevation_gain',
-        'elev_high',
-        'elev_low',
-        'has_heartrate',
-        'average_heartrate',
-        'max_heartrate',
-        'average_cadence',
-        'workout_type',
-        'summary_polyline',
-        'start_lat',
-        'start_lng',
-    ];
 
     /**
      * @param  list<array<string, mixed>>  $summaries  oldest-first
@@ -96,7 +68,11 @@ class SummaryIngest
         }
 
         foreach (array_chunk($detailRows, self::CHUNK) as $chunk) {
-            ActivityDetail::query()->upsert($chunk, ['activity_id'], [...self::SUMMARY_COLUMNS, 'record_times' => null]);
+            // A run that already has a detail row keeps it: a full ingest got there first.
+            DB::transaction(
+                static fn (): int => ActivityDetail::query()->upsert($chunk, ['activity_id'], ['updated_at' => DB::raw('activity_details.updated_at')]),
+                RecalibratedSummaries::DEADLOCK_ATTEMPTS,
+            );
         }
 
         // A stub left behind by an earlier failed ingest now carries honest

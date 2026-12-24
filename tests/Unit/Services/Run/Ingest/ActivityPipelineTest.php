@@ -27,6 +27,7 @@ use App\Jobs\AI\AnalyzeBriefingMascotVoiceJob;
 use App\Services\AI\AnalysisStatus;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\Ingest\ActivityPipeline;
+use App\Services\Run\Ingest\SummaryIngest;
 use App\Services\Run\Metrics\PersonalRecords;
 use App\Services\Run\Metrics\WeeklyAggregator;
 use App\Services\Strava\Exceptions\StravaRateLimitedException;
@@ -34,6 +35,7 @@ use App\Services\Strava\Exceptions\StravaTokenRefreshTransientException;
 use App\Services\Weather\OpenMeteoClient;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -407,6 +409,101 @@ it('propagates a connect failure from the streams fetch, with the detail already
     expect(ActivityDetail::query()->where('activity_id', $activity->id)->exists())->toBeTrue()
         ->and($activity->refresh()->analyzed_at)->toBeNull()
         ->and($activity->detail_fail_count)->toBe(0);
+});
+
+/** @param  Closure(): mixed  $duringStreams */
+function ingestFiveKilometres(Activity $activity, Closure $duringStreams): ActivityDetail
+{
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response([
+            'name' => 'Full detail', 'start_date_local' => '2026-05-10 06:30:00',
+            'distance' => 5000, 'moving_time' => 1650, 'elapsed_time' => 1650,
+            'splits_metric' => array_map(static fn (int $km): array => [
+                'split' => $km, 'distance' => 1000, 'moving_time' => 330, 'elapsed_time' => 330,
+            ], range(1, 5)),
+        ]),
+        'strava.com/api/v3/activities/999/streams*' => function () use ($duringStreams): PromiseInterface {
+            $duringStreams();
+
+            return Http::response(steadyStream(1_650, 140)['data']);
+        },
+    ]);
+
+    activityPipeline()->ingest($activity);
+
+    return ActivityDetail::query()->where('activity_id', $activity->id)->firstOrFail();
+}
+
+it('keeps the full detail when a summary sync stores the same run while its streams are fetched', function (): void {
+    $activity = makeActivityWithConnection();
+
+    $stored = ingestFiveKilometres($activity, static fn (): int => app(SummaryIngest::class)->store($activity->user_id, [
+        ['id' => 999, 'name' => 'Summary only', 'start_date_local' => '2026-05-10T06:30:00Z', 'distance' => 900, 'elapsed_time' => 1650],
+    ]));
+
+    expect($stored->name)->toBe('Full detail')
+        ->and($stored->distance)->toBe(5000.0)
+        ->and($stored->record_times)->toHaveKey('5km')
+        ->and($stored->record_times)->toEqual(PersonalRecords::categoryValues($stored));
+});
+
+it('works out record times from the stored distance when it changes while the streams are fetched', function (): void {
+    $activity = makeActivityWithConnection();
+
+    $stored = ingestFiveKilometres($activity, static fn (): int => DB::table('activity_details')
+        ->where('activity_id', $activity->id)->update(['distance' => 900, 'record_times' => null]));
+
+    expect($stored->distance)->toBe(900.0)
+        ->and($stored->stream_summary)->not->toBeNull()
+        ->and($stored->record_times)->toEqual(PersonalRecords::categoryValues($stored));
+});
+
+it('drops a held recalibration result once new detail is stored, even when the streams fetch fails', function (): void {
+    $activity = makeActivityWithConnection();
+    DB::table('recalibrated_summaries')->insert(['activity_id' => $activity->id, 'zones_hash' => str_repeat('a', 32), 'created_at' => now()]);
+    Http::fake([
+        'strava.com/api/v3/activities/999/streams*' => Http::failedConnection(),
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+    ]);
+
+    expect(fn () => activityPipeline()->ingest($activity))->toThrow(ConnectionException::class)
+        ->and(DB::table('recalibrated_summaries')->exists())->toBeFalse();
+});
+
+it('drops a held result in the transaction that stores the new detail', function (): void {
+    $activity = makeActivityWithConnection();
+    Http::fake([
+        'strava.com/api/v3/activities/999/streams*' => Http::response([], 404),
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+    ]);
+    $outside = DB::transactionLevel();
+    $levels = [];
+    DB::listen(static function (QueryExecuted $query) use (&$levels): void {
+        if (str_starts_with($query->sql, 'insert into `activity_details`') || str_starts_with($query->sql, 'delete from `recalibrated_summaries`')) {
+            $levels[] = DB::transactionLevel();
+        }
+    });
+
+    activityPipeline()->ingest($activity);
+
+    expect($levels)->toHaveCount(2)
+        ->and(min($levels ?: [0]))->toBeGreaterThan($outside);
+});
+
+it('drops a result held while the streams were being fetched', function (): void {
+    $activity = makeActivityWithConnection();
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+        'strava.com/api/v3/activities/999/streams*' => function () use ($activity): PromiseInterface {
+            DB::table('recalibrated_summaries')->insert(['activity_id' => $activity->id, 'zones_hash' => str_repeat('a', 32), 'created_at' => now()]);
+
+            return Http::response(['time' => ['data' => [0, 60, 120]], 'heartrate' => ['data' => [120, 140, 150]]]);
+        },
+    ]);
+
+    activityPipeline()->ingest($activity);
+
+    expect(DB::table('recalibrated_summaries')->exists())->toBeFalse();
 });
 
 it('still stores detail when streams 404 (best-effort)', function (): void {

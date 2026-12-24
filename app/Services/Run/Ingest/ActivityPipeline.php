@@ -25,6 +25,7 @@ use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Metrics\WeeklyAggregator;
 use App\Services\Run\Plan\PlanRecalibrationDispatch;
+use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Services\Run\Story\RunCardFactory;
 use App\Services\Run\Story\Temari;
 use App\Services\Strava\Exceptions\StravaCircuitOpenException;
@@ -38,6 +39,7 @@ use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use App\Services\Weather\OpenMeteoClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
@@ -125,6 +127,7 @@ class ActivityPipeline
         $streams = $this->fetchStreams($activity, $connection, $source, $priority);
         if ($streams !== null) {
             $this->storeStreams($activity, $streams);
+            RecalibratedSummaries::forget($activity->id);
         }
 
         $this->computeAndStoreSummary($activity, $detailModel, $streams);
@@ -246,10 +249,22 @@ class ActivityPipeline
      */
     private function storeDetail(Activity $activity, array $detail): ActivityDetail
     {
-        return ActivityDetail::query()->updateOrCreate(
-            ['activity_id' => $activity->id],
-            StravaDetailMapper::detail($detail),
-        );
+        $store = static fn (): ActivityDetail => DB::transaction(static function () use ($activity, $detail): ActivityDetail {
+            $stored = ActivityDetail::query()->updateOrCreate(
+                ['activity_id' => $activity->id],
+                StravaDetailMapper::detail($detail),
+            );
+            RecalibratedSummaries::forget($activity->id);
+
+            return $stored;
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
+
+        try {
+            return $store();
+        } catch (UniqueConstraintViolationException) {
+            // A sync inserted the row after this transaction's snapshot; only a new transaction can see it.
+            return $store();
+        }
     }
 
     /**
@@ -400,38 +415,52 @@ class ActivityPipeline
     /**
      * @param  array<string, mixed>|null  $streams
      */
-    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail, ?array $streams, bool $reconcileMaxHeartRate = true): void
+    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail, ?array $streams): void
     {
         if ($streams === null) {
             return;
         }
 
-        if ($reconcileMaxHeartRate) {
-            $this->reconcileMaxHeartRate($activity);
-        }
+        $this->reconcileMaxHeartRate($activity);
 
-        // Not $detail->activity: during ingest the row is still a stub, and
-        // AnalyzedScope would resolve that belongsTo to null.
-        $profile = $activity->user->hrProfile();
-        $hrZones = $profile['hr_zones'];
-        $optimalCadence = $profile['optimal_cadence_spm'];
+        DB::transaction(function () use ($activity, $detail, $streams): void {
+            $current = ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->first();
+            if ($current === null) {
+                return;
+            }
+            $detail->setRawAttributes($current->getAttributes(), sync: true);
+
+            // Not $detail->activity: during ingest the row is still a stub, and
+            // AnalyzedScope would resolve that belongsTo to null.
+            $detail->update($this->summaryFor($activity->user, $detail, $streams));
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
+    }
+
+    /**
+     * What the run's streams say under the athlete's current heart-rate zones. Writes nothing.
+     *
+     * @param  array<string, mixed>  $streams
+     * @return array{stream_summary: array<string, mixed>|null, trimp_edwards: float|null}
+     */
+    public function summaryFor(User $user, ActivityDetail $detail, array $streams): array
+    {
+        $profile = $user->hrProfile();
 
         $summary = $this->streamAnalysis->compute(
             $streams,
-            $hrZones,
+            $profile['hr_zones'],
             is_array($detail->splits_metric) ? $detail->splits_metric : null,
-            $optimalCadence,
+            $profile['optimal_cadence_spm'],
             $detail->distance,
             $detail->laps(),
         );
 
         $minutesInZone = StreamSummary::fromArray($summary)->zoneMinutes();
-        $trimp = $minutesInZone !== null ? $this->trainingLoad->edwardsTrimp($minutesInZone) : null;
 
-        $detail->update([
+        return [
             'stream_summary' => $summary === [] ? null : $summary,
-            'trimp_edwards' => $trimp,
-        ]);
+            'trimp_edwards' => $minutesInZone !== null ? $this->trainingLoad->edwardsTrimp($minutesInZone) : null,
+        ];
     }
 
     /**
@@ -441,7 +470,7 @@ class ActivityPipeline
      *
      * `$rebuildAggregates` is for batch callers to switch off and roll the snapshots once at the end.
      */
-    public function recomputeSummary(Activity $activity, bool $rebuildAggregates = true, bool $reconcileMaxHeartRate = true): void
+    public function recomputeSummary(Activity $activity, bool $rebuildAggregates = true): void
     {
         $detail = $activity->detail;
         $stream = $activity->stream;
@@ -449,7 +478,7 @@ class ActivityPipeline
             return;
         }
 
-        $this->computeAndStoreSummary($activity, $detail, $stream->data, $reconcileMaxHeartRate);
+        $this->computeAndStoreSummary($activity, $detail, $stream->data);
 
         if ($rebuildAggregates && $detail->start_date_local !== null) {
             $this->weeklyAggregator->rebuildForwardFrom($activity->user, $detail->start_date_local);

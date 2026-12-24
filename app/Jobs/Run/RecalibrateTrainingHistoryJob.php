@@ -73,9 +73,17 @@ final class RecalibrateTrainingHistoryJob implements ShouldBeUniqueUntilProcessi
         }
 
         try {
-            $recalibration->recalibrate($user, lockTtlSeconds: self::LOCK_TTL_SECONDS);
+            $unfinished = $recalibration->advance($user, self::LOCK_TTL_SECONDS);
         } catch (LockTimeoutException) {
             $this->release(10);
+
+            return;
+        }
+
+        if ($unfinished) {
+            self::dispatch($this->userId)->afterCommit();
+        } elseif (Cache::pull(self::dirtyMarkerKey($this->userId))) {
+            self::dispatch($this->userId)->delay(5)->afterCommit();
         }
     }
 }
