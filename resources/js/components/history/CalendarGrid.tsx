@@ -1,14 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { Info, Sparkle } from 'lucide-react';
+import { ChevronDown, Info, Sparkle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
-import AnalysisStatus from '@/components/temari/AnalysisStatus';
 import Chip from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
-import { renderBold, stripEdgeQuotes } from '@/lib/richText';
+import { weekRangeLabel } from '@/lib/pace';
 import { activityUrl } from '@/lib/routes';
 import { RARITY_INK, RARITY_LABELS } from '@/lib/runcard';
 import {
@@ -24,16 +23,19 @@ import {
     type CalendarCell,
     type WeekRow,
 } from '@/pages/Activities/useCalendar';
+import { runsLabel } from '@/pages/Activities/weekBuckets';
 
+import RecapStory from './RecapStory';
 import WeeklyStatLine from './WeeklyStatLine';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
-const COLS = 'grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))] gap-x-1';
+const COLS = 'grid grid-cols-7 gap-1';
+const RELOAD_PROPS = ['weeklySnapshots'];
 
 /**
- * The calendar grid: every week is a small bar chart on a dashed baseline —
- * bar height is the day's distance, bar colour its effort, the km printed on
- * top, the date under. Replaces the old bordered day boxes + mood dot.
+ * The month as one small bar chart per week, under a row that names the week,
+ * its km and its runs and opens its recap. Bar height is the day's distance
+ * against the grid's longest day, bar color its effort.
  */
 export default function CalendarGrid({
     weeks,
@@ -51,85 +53,122 @@ export default function CalendarGrid({
 
     return (
         <div>
-            <div className={cn(COLS, 'mb-1 items-center')}>
-                <button
-                    type="button"
-                    aria-label="effort key"
-                    aria-haspopup="dialog"
-                    onClick={onOpenKey}
-                    className="pressable focus-ring hit-area justify-self-start rounded-full text-text-3 hover:text-foreground"
-                >
-                    <Icon icon={Info} width={14} height={14} aria-hidden />
-                </button>
+            <div className={COLS}>
                 {WEEKDAYS.map((label) => (
                     <span
                         key={label}
-                        className="text-center text-label-micro text-text-3"
+                        className="type-label text-center text-text-2"
                     >
                         {label}
                     </span>
                 ))}
             </div>
-            {weeks.map((week) => {
-                const snapshot = snapshotsByWeek.get(week.weekEnding) ?? null;
-                const disclosureId = `week-${week.weekStart}-recap`;
-                const expanded = openWeek === week.weekStart;
-                const runs = week.days.reduce(
-                    (sum, day) => sum + runCount(day),
-                    0,
-                );
+            <div className="divide-y divide-border">
+                {weeks.map((week) => {
+                    const snapshot =
+                        snapshotsByWeek.get(week.weekEnding) ?? null;
+                    const recapId = `week-${week.weekStart}-recap`;
+                    const expanded = openWeek === week.weekStart;
 
-                return (
-                    <div
-                        key={week.weekStart}
-                        className="border-b border-dashed border-border py-1.5 first:pt-0"
-                    >
-                        <div className={COLS}>
-                            <button
-                                type="button"
-                                disabled={snapshot === null}
-                                aria-expanded={expanded}
-                                aria-controls={disclosureId}
-                                onClick={() =>
+                    return (
+                        <div key={week.weekStart} className="pt-1 pb-2.5">
+                            <WeekRowButton
+                                week={week}
+                                expanded={expanded}
+                                recapId={snapshot === null ? null : recapId}
+                                onToggle={() =>
                                     setOpenWeek(
                                         expanded ? null : week.weekStart,
                                     )
                                 }
-                                className={cn(
-                                    'focus-ring pressable flex h-full flex-col justify-end gap-0.5 rounded-md px-1 pt-1 pb-1.5 text-left transition-colors hover:bg-muted',
-                                    expanded && 'bg-muted',
-                                )}
-                            >
-                                <span className="text-meta leading-none whitespace-nowrap">
-                                    week {week.weekNumber}
-                                </span>
-                                <span className="text-sm leading-none font-bold tabular-nums text-foreground">
-                                    {kmLabel(week.totalKm)}
-                                </span>
-                                <span className="text-meta leading-none whitespace-nowrap">
-                                    {runs} run{runs === 1 ? '' : 's'}
-                                </span>
-                            </button>
-                            {week.days.map((day) => (
-                                <DayBar
-                                    key={day.date}
-                                    cell={day}
-                                    maxKm={maxKm}
-                                    onOpenDay={onOpenDay}
-                                />
-                            ))}
-                        </div>
-                        {expanded && snapshot !== null && (
-                            <WeekRecapPanel
-                                id={disclosureId}
-                                week={week}
-                                snapshot={snapshot}
                             />
-                        )}
-                    </div>
-                );
-            })}
+                            <div className={COLS}>
+                                {week.days.map((day) => (
+                                    <DayBar
+                                        key={day.date}
+                                        cell={day}
+                                        maxKm={maxKm}
+                                        onOpenDay={onOpenDay}
+                                    />
+                                ))}
+                            </div>
+                            {expanded && snapshot !== null && (
+                                <WeekRecapPanel
+                                    id={recapId}
+                                    week={week}
+                                    snapshot={snapshot}
+                                />
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+            <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onOpenKey}
+                className="type-label pressable focus-ring flex min-h-11 items-center gap-1.5 rounded-xs text-text-2 hover:text-foreground"
+            >
+                <Icon icon={Info} width={16} height={16} aria-hidden />
+                effort key
+            </button>
         </div>
+    );
+}
+
+/** A week without a recap has nothing to open, so its row is plain text. */
+function WeekRowButton({
+    week,
+    expanded,
+    recapId,
+    onToggle,
+}: Readonly<{
+    week: WeekRow;
+    expanded: boolean;
+    recapId: string | null;
+    onToggle: () => void;
+}>) {
+    const runs = week.days.reduce((sum, day) => sum + runCount(day), 0);
+    const className =
+        'type-label flex min-h-11 w-full items-center justify-between gap-2 text-left';
+    const content = (
+        <>
+            <span className="font-bold">{weekRangeLabel(week.weekStart)}</span>{' '}
+            <span className="flex items-center gap-1 text-text-2">
+                {kmLabel(week.totalKm)} km · {runsLabel(runs)}
+                {recapId !== null && (
+                    <Icon
+                        icon={ChevronDown}
+                        width={16}
+                        height={16}
+                        aria-hidden
+                        className={cn(
+                            'flex-none transition-transform motion-reduce:transition-none',
+                            expanded && 'rotate-180',
+                        )}
+                    />
+                )}
+            </span>
+        </>
+    );
+
+    if (recapId === null) {
+        return <div className={className}>{content}</div>;
+    }
+
+    return (
+        <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={expanded ? recapId : undefined}
+            onClick={onToggle}
+            className={cn(
+                className,
+                'pressable focus-ring rounded-xs hover:text-text-2',
+            )}
+        >
+            {content}
+        </button>
     );
 }
 
@@ -144,53 +183,63 @@ function DayBar({
 }>) {
     const ran = hasRun(cell);
     const segments = ran ? barSegments(cell, maxKm) : [];
+    const heightPct = Math.min(
+        100,
+        segments.reduce((sum, segment) => sum + segment.heightPct, 0),
+    );
 
     return (
         <DayTarget
             cell={cell}
             onOpenDay={onOpenDay}
             className={cn(
-                'flex min-w-0 flex-col items-center rounded-md transition-colors',
+                'flex min-w-0 flex-col items-center rounded-sm transition-colors',
                 ran && 'hover:bg-muted',
                 !cell.is_current_month && 'opacity-35',
             )}
         >
-            <span className="flex h-14 w-full flex-col items-center justify-end">
+            <span className="flex h-16 w-full flex-col items-center justify-end">
                 {ran && (
-                    <span className="mb-0.5 text-meta leading-none font-bold tracking-normal tabular-nums whitespace-nowrap text-foreground">
-                        {kmLabel(cell.distance_km ?? 0)}
-                    </span>
+                    <>
+                        <span className="type-label font-extrabold whitespace-nowrap">
+                            {kmLabel(cell.distance_km ?? 0)}
+                        </span>
+                        <span
+                            className="flex w-full flex-col-reverse gap-[2px]"
+                            style={{
+                                height: `calc((100% - 1.25rem) * ${heightPct / 100})`,
+                            }}
+                        >
+                            {segments.map((segment) => (
+                                <span
+                                    key={segment.activityId}
+                                    aria-hidden
+                                    className={cn(
+                                        'w-full rounded-xs',
+                                        EFFORT_FILL[segment.effort],
+                                    )}
+                                    style={{ flex: `${segment.heightPct} 1 0` }}
+                                />
+                            ))}
+                        </span>
+                    </>
                 )}
-                {ran && segments.length > 0 && (
-                    <span
-                        className="flex w-3/5 max-w-6 flex-col-reverse gap-[2px]"
-                        style={{ height: '70%' }}
-                    >
-                        {segments.map((segment) => (
-                            <span
-                                key={segment.activityId}
-                                aria-hidden
-                                className={cn(
-                                    'w-full last:rounded-t-[3px]',
-                                    EFFORT_FILL[segment.effort],
-                                )}
-                                style={{ height: `${segment.heightPct}%` }}
-                            />
-                        ))}
-                    </span>
-                )}
-                {!ran && cell.effort === 'rest' && (
+                {!ran && (
                     <span
                         aria-hidden
-                        className="h-2 w-3/5 max-w-6 rounded-t-[3px] border-2 border-b-0 border-dashed border-border-strong"
+                        className={cn(
+                            'w-full',
+                            cell.effort === 'rest'
+                                ? EFFORT_FILL.rest
+                                : 'h-1 rounded-full bg-border',
+                        )}
                     />
                 )}
             </span>
-            <span className="h-px w-full bg-border-strong" aria-hidden />
             <span
                 className={cn(
-                    'mt-0.5 flex size-5 flex-col items-center justify-center rounded-full text-meta leading-none tabular-nums',
-                    ran ? 'font-bold text-foreground' : 'text-text-3',
+                    'type-label mt-1 flex size-6 items-center justify-center rounded-full',
+                    ran ? 'font-extrabold' : 'text-text-2',
                     cell.is_today && 'ring-[1.5px] ring-icon-accent',
                 )}
             >
@@ -256,49 +305,30 @@ function WeekRecapPanel({
     week: WeekRow;
     snapshot: WeeklySnapshotWithRecap;
 }>) {
-    const titled = (snapshot.recap_analysis.title ?? '') !== '';
-
     return (
-        <div
-            id={id}
-            className={cn(
-                'mt-1.5 mb-1 rounded-sm bg-muted px-3 py-2.5',
-                titled && '[&_p]:max-w-prose',
-            )}
-        >
-            <AnalysisStatus
+        <div id={id} className="mt-3">
+            <RecapStory
                 analysis={snapshot.recap_analysis}
-                thinkingMark
-                inertiaReloadProps={['weeklySnapshots']}
                 awaitingSchedule={snapshot.is_current_week}
-                chained
                 isChainHead={snapshot.is_chain_head}
-                size="sm"
-                collapsible
-                renderContent={(content) =>
-                    titled ? (
-                        <p className="narration m-0">{renderBold(content)}</p>
-                    ) : (
-                        <p className="narration-dense m-0">
-                            &quot;{renderBold(stripEdgeQuotes(content))}&quot;
-                        </p>
-                    )
+                inertiaReloadProps={RELOAD_PROPS}
+                stats={
+                    <div className="flex flex-wrap items-start gap-2">
+                        <WeeklyStatLine snapshot={snapshot} />
+                        {week.rarity && (
+                            <Chip className={RARITY_INK[week.rarity]}>
+                                <Icon
+                                    icon={Sparkle}
+                                    width={10}
+                                    height={10}
+                                    aria-hidden
+                                />
+                                {RARITY_LABELS[week.rarity]} card
+                            </Chip>
+                        )}
+                    </div>
                 }
             />
-            <div className="mt-1.75 flex flex-wrap items-start gap-1.5">
-                <WeeklyStatLine snapshot={snapshot} />
-                {week.rarity && (
-                    <Chip className={RARITY_INK[week.rarity]}>
-                        <Icon
-                            icon={Sparkle}
-                            width={10}
-                            height={10}
-                            aria-hidden
-                        />
-                        {RARITY_LABELS[week.rarity]} card
-                    </Chip>
-                )}
-            </div>
         </div>
     );
 }

@@ -16,7 +16,7 @@ const VOICE: Record<StravaSyncState, RegExp> = {
     ready: /^no runs yet\./,
 };
 
-function renderWithState(state: StravaSyncState) {
+function renderWithState(state: StravaSyncState, reloadProps?: string[]) {
     const start = vi.fn();
     const stop = vi.fn();
     vi.mocked(usePoll).mockReturnValue({ start, stop, polling: false });
@@ -26,7 +26,7 @@ function renderWithState(state: StravaSyncState) {
         demoLoginEnabled: false,
         stravaSync: { state, last_synced_at: null },
     });
-    render(<EmptyRunsState />);
+    render(<EmptyRunsState reloadProps={reloadProps} />);
     return { start, stop };
 }
 
@@ -64,6 +64,16 @@ describe('EmptyRunsState', () => {
         expect(start).toHaveBeenCalled();
         expect(stop).not.toHaveBeenCalled();
         expectVoice('syncing');
+    });
+
+    it('polls the props of the page it stands in for', () => {
+        renderWithState('syncing', ['runs', 'stravaSync']);
+
+        expect(usePoll).toHaveBeenCalledWith(
+            7000,
+            { only: ['runs', 'stravaSync'] },
+            { autoStart: false },
+        );
     });
 
     it('does not start polling when disconnected', () => {

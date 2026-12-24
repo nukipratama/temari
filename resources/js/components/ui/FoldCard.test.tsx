@@ -66,6 +66,19 @@ describe('FoldCard', () => {
         expect(body).toBeVisible();
     });
 
+    it('opens on arrival when asked to, and still closes', () => {
+        render(
+            <FoldCard title="recap" defaultOpen>
+                <p>the story</p>
+            </FoldCard>,
+        );
+        expect(screen.getByText('the story')).toBeVisible();
+
+        fireEvent.click(screen.getByRole('button'));
+
+        expect(screen.getByText('the story')).not.toBeVisible();
+    });
+
     it('sets a voice title in the voice style and a lime row in dark text', () => {
         const { rerender } = render(
             <FoldCard title="it stayed easy" voice>

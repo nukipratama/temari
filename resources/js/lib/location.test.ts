@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitLocationLines } from './location';
+import { placeName, splitLocationLines } from './location';
+
+describe('placeName', () => {
+    it.each([
+        [
+            'Gelora Bung Karno, Jakarta Pusat, DKI Jakarta, Indonesia',
+            'Gelora Bung Karno',
+        ],
+        ['Senayan', 'Senayan'],
+    ])('reads the most local part of %s', (location, place) => {
+        expect(placeName(location)).toBe(place);
+    });
+});
 
 describe('splitLocationLines', () => {
     it.each([

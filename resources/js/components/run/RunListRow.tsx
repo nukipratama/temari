@@ -1,57 +1,25 @@
 import { Link } from '@inertiajs/react';
-import { Sparkle } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { memo } from 'react';
 
-import type { ActivityDetail, Mood, RunCard } from '@/types/inertia';
+import type { ActivityDetail } from '@/types/inertia';
 
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
-import { EFFORT_ICON_CLASS, EFFORT_STRIPE_CLASS } from '@/lib/effort';
-import { MOOD_FILL, MOOD_INK, MOOD_LABEL } from '@/lib/mood';
-import {
-    formatDurationHMS,
-    formatKm,
-    formatNaiveMonthDayId,
-    formatNaiveTimeId,
-    formatPace,
-    paceSecPerKm,
-} from '@/lib/pace';
-import { renderBold } from '@/lib/richText';
+import { EFFORT_BLOCK_CLASS, EFFORT_ICON_CLASS } from '@/lib/effort';
+import { placeName } from '@/lib/location';
+import { formatKm, formatPace, paceSecPerKm } from '@/lib/pace';
+import { weekdayLabel } from '@/lib/plan';
 import { activityUrl } from '@/lib/routes';
-import { RARITY_INK } from '@/lib/runcard';
 import { morphRunCard } from '@/lib/runMorph';
 import { EFFORT_WORD } from '@/pages/Activities/calendarBars';
 
-export interface RunNote {
-    oneline: string;
-    mood: Mood;
-}
-
-interface RunListRowProps {
-    detail: ActivityDetail;
-    mood?: Mood | null;
-    note?: RunNote | null;
-    /** The run's earned Card, when one has been generated. */
-    runCard?: RunCard | null;
-}
-
-function RunListRow({
-    detail,
-    mood = null,
-    note = null,
-    runCard = null,
-}: Readonly<RunListRowProps>) {
-    const km = formatKm(detail.distance);
+/** One run in two lines: its day on its effort color, its name and km, then where it happened, how hard and how fast. */
+function RunListRow({ detail }: Readonly<{ detail: ActivityDetail }>) {
     const paceSec = paceSecPerKm(detail.elapsed_time, detail.distance);
-    const paceLabel = paceSec != null ? formatPace(paceSec) : '—';
-    const hr =
-        detail.average_heartrate != null
-            ? Math.round(detail.average_heartrate)
-            : null;
-    const knownMood: Mood | null = note?.mood ?? mood ?? null;
-    const name = detail.name ?? 'Run';
-    const startTime = formatNaiveTimeId(detail.start_date_local);
+    const name = detail.name ?? 'run';
     const effort = detail.effort ?? 'unknown';
+    const date = detail.start_date_local;
 
     return (
         <Link
@@ -59,91 +27,79 @@ function RunListRow({
             data-run-morph={detail.activity_id}
             viewTransition={morphRunCard(detail.activity_id)}
             data-effort-saved={detail.has_perceived_effort}
-            className={cn(
-                'pressable block p-3.5 text-sm transition hover:bg-background',
-                EFFORT_STRIPE_CLASS[effort],
-            )}
+            className="pressable focus-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-muted"
         >
-            <div className="flex min-w-0 items-center gap-1.5">
-                {knownMood !== null && (
-                    <span
-                        aria-hidden
-                        className={cn(
-                            'size-[7px] flex-none rounded-full',
-                            MOOD_FILL[knownMood],
-                        )}
-                    />
+            <span
+                data-effort={effort}
+                className={cn(
+                    'flex size-12 flex-none flex-col items-center justify-center rounded-md',
+                    EFFORT_BLOCK_CLASS[effort],
                 )}
-                <span
-                    title={name}
-                    className="truncate text-xs leading-[1.2] font-bold text-foreground"
-                >
-                    {name}
-                </span>
-                <span className="flex-none text-xs leading-[1.2] font-bold text-foreground tabular-nums">
-                    · {km} km
-                </span>
-                {runCard && (
-                    <Icon
-                        icon={Sparkle}
-                        width={12}
-                        height={12}
-                        className={cn('flex-none', RARITY_INK[runCard.rarity])}
-                        aria-label={`${runCard.rarity} card`}
-                    />
-                )}
-            </div>
-            <div className="mt-1.25 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 tabular-nums">
-                <span
-                    className={cn(
-                        'text-xs leading-[1.2] font-extrabold',
-                        EFFORT_ICON_CLASS[effort],
-                    )}
-                >
-                    {EFFORT_WORD[effort]}
-                </span>
-                {knownMood !== null && (
+            >
+                {date === null ? (
+                    '—'
+                ) : (
                     <>
-                        <span className="text-[0.6875rem] text-border-strong">
-                            ·
-                        </span>
-                        <span
-                            className={cn(
-                                'text-xs leading-[1.2] font-extrabold',
-                                MOOD_INK[knownMood],
-                            )}
-                        >
-                            {MOOD_LABEL[knownMood]}
+                        <span className="type-label leading-none lowercase">
+                            {weekdayLabel(date)}
+                        </span>{' '}
+                        <span className="type-title leading-none">
+                            {Number(date.slice(8, 10))}
                         </span>
                     </>
                 )}
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.75 gap-y-0.5 tabular-nums">
-                <b className="text-xs leading-[1.2] font-extrabold text-foreground">
-                    {formatDurationHMS(detail.elapsed_time)}
-                </b>
-                <span className="text-[0.6875rem] text-border-strong">·</span>
-                <b className="text-xs leading-[1.2] font-extrabold text-foreground">
-                    {paceLabel}
-                </b>
-                <span className="text-[0.6875rem] text-border-strong">·</span>
-                <span className="text-xs leading-[1.2] font-extrabold text-foreground">
-                    {hr ?? '—'} bpm
-                </span>
-                <span className="ml-auto text-[0.6875rem] leading-[1.2] whitespace-nowrap text-text-3">
-                    {formatNaiveMonthDayId(detail.start_date_local)}
-                    {startTime && (
-                        <span className="max-[359px]:hidden">
-                            {` · ${startTime}`}
+            </span>{' '}
+            <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                    <span
+                        title={name}
+                        className="type-body min-w-0 truncate font-bold"
+                    >
+                        {name}
+                    </span>{' '}
+                    <span className="type-title flex-none whitespace-nowrap">
+                        {formatKm(detail.distance, 1)}{' '}
+                        <span className="type-label">km</span>
+                    </span>
+                </span>{' '}
+                <span className="type-label mt-0.5 flex items-center justify-between gap-2 text-text-2">
+                    {detail.location_name ? (
+                        <span
+                            data-run-place
+                            title={detail.location_name}
+                            className="inline-flex min-w-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-bold text-foreground"
+                        >
+                            <Icon
+                                icon={MapPin}
+                                width={12}
+                                height={12}
+                                aria-hidden
+                                className="flex-none text-icon-accent"
+                            />
+                            <span className="truncate">
+                                {placeName(detail.location_name)}
+                            </span>
                         </span>
-                    )}
+                    ) : (
+                        <span>no place</span>
+                    )}{' '}
+                    <span className="flex-none whitespace-nowrap">
+                        <span
+                            className={cn(
+                                'font-bold',
+                                EFFORT_ICON_CLASS[effort],
+                            )}
+                        >
+                            {EFFORT_WORD[effort]}
+                        </span>{' '}
+                        {paceSec !== null && (
+                            <span className="max-[359px]:hidden">
+                                · {formatPace(paceSec)}/km
+                            </span>
+                        )}
+                    </span>
                 </span>
-            </div>
-            {note && (
-                <p className="narration-dense mt-1.25 truncate">
-                    &quot;{renderBold(note.oneline)}&quot;
-                </p>
-            )}
+            </span>
         </Link>
     );
 }

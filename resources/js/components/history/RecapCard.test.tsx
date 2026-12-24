@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { AnalysisPayload } from '@/types/inertia';
 
-import { makeUser, setMockPage, stubNarrationLayout } from '@/test/setup';
+import { makeUser, setMockPage } from '@/test/setup';
 
 import RecapCard from './RecapCard';
 
@@ -31,117 +31,36 @@ beforeEach(() => {
 });
 
 describe('RecapCard', () => {
-    it('renders the done narration and any chips passed in', () => {
+    it('is one row with its fact until tapped, then the story', () => {
         render(
             <RecapCard
+                title="how the week went"
+                detail="load balance fresh"
                 analysis={analysis()}
-                fallback="fallback copy"
-                chips={<span>fatigue moderate</span>}
+                inertiaReloadProps={['weeklySnapshots']}
             />,
         );
+        expect(screen.queryByText('Consistent week.')).not.toBeInTheDocument();
 
-        expect(screen.getByText('Consistent week.')).toBeInTheDocument();
-        expect(screen.getByText('fatigue moderate')).toBeInTheDocument();
-        expect(screen.queryByText('fallback copy')).not.toBeInTheDocument();
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'how the week went load balance fresh',
+            }),
+        );
+
+        expect(screen.getByText('Consistent week.')).toBeVisible();
     });
 
-    it('shows the fallback copy while the narration is not done', () => {
+    it('can arrive open', () => {
         render(
             <RecapCard
-                analysis={analysis({ status: 'pending', content: null })}
-                fallback="You ran 3x this week."
+                title="how the month went"
+                defaultOpen
+                analysis={analysis({ type: 'monthly_recap' })}
+                inertiaReloadProps={['monthlyRecap']}
             />,
         );
 
-        expect(screen.getByText('You ran 3x this week.')).toBeInTheDocument();
-    });
-
-    it('puts the chips on one wrapping row above the narration', () => {
-        render(
-            <RecapCard
-                analysis={analysis()}
-                chips={<span>fatigue moderate</span>}
-            />,
-        );
-
-        const secondary = screen.getByTestId('recap-secondary');
-        expect(secondary.className).toContain('flex-wrap');
-        expect(
-            secondary.compareDocumentPosition(
-                screen.getByText('Consistent week.'),
-            ) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-    });
-
-    it('renders no secondary row when there is nothing honest to put in it', () => {
-        render(<RecapCard analysis={analysis({ type: 'monthly_recap' })} />);
-
-        expect(screen.queryByTestId('recap-secondary')).not.toBeInTheDocument();
-    });
-
-    it('renders a titled story as the headline over its paragraphs, breaks kept and lines capped at prose width', () => {
-        const paragraph = (beat: string) =>
-            Array.from(
-                { length: 4 },
-                (_, i) => `${beat} sentence ${i + 1} carries one more run.`,
-            ).join(' ');
-        const body = [
-            paragraph('what happened'),
-            paragraph('what it means'),
-            paragraph('what it points to'),
-        ].join('\n\n');
-        const { container } = render(
-            <RecapCard
-                analysis={analysis({
-                    title: 'the long run held a lighter week together.',
-                    content: body,
-                })}
-                chips={<span>load balance steady</span>}
-            />,
-        );
-
-        const headline = screen.getByText(
-            'the long run held a lighter week together.',
-        );
-        const story = nonNullStory(container);
-        expect(story.textContent).toBe(body.replaceAll('\n\n', ''));
-        expect(story.querySelectorAll('[data-paragraph-gap]')).toHaveLength(
-            body.split('\n\n').length - 1,
-        );
-        expect(story).not.toHaveClass('narration-dense');
-        expect(story.closest('.whitespace-pre-line')).not.toBeNull();
-        expect(story.closest('[class*="[&_p]:max-w-prose"]')).toContainElement(
-            headline,
-        );
-        expect(
-            headline.compareDocumentPosition(story) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-        expect(screen.getByTestId('recap-secondary')).toHaveTextContent(
-            'load balance steady',
-        );
-    });
-
-    it('clamps a long recap behind a read more toggle that starts closed', () => {
-        stubNarrationLayout(200);
-        render(
-            <RecapCard
-                analysis={analysis({
-                    title: 'the long run held a lighter week together.',
-                    content: 'First beat of the week.\n\nSecond beat.',
-                })}
-            />,
-        );
-
-        expect(
-            screen.getByRole('button', { name: 'read more' }),
-        ).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByText('Consistent week.')).toBeVisible();
     });
 });
-
-function nonNullStory(container: HTMLElement): HTMLElement {
-    const story = container.querySelector<HTMLElement>('p.narration');
-    expect(story).not.toBeNull();
-
-    return story as HTMLElement;
-}

@@ -368,7 +368,7 @@ describe('AppShell tab skeleton', () => {
         ['Today', '/', 'today'],
         ['Plan', '/plan', 'plan'],
         ['Trends', '/trends', 'am i getting fitter,and at what cost?'],
-        ['History', '/history', 'every runhas a story.'],
+        ['History', '/history', 'history'],
     ])(
         'shows the %s skeleton in place of the page the moment its tab is tapped',
         (label, href, title) => {
@@ -448,7 +448,7 @@ describe('AppShell tab skeleton', () => {
         });
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'every runhas a story.',
+            'history',
         );
         expect(document.getElementById('main-content')).toHaveAttribute(
             'aria-busy',
@@ -648,7 +648,7 @@ describe('AppShell pushed-screen skeleton', () => {
         pushVisit(pageVisit('/history'));
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'every runhas a story.',
+            'history',
         );
         expect(
             screen.getByRole('navigation', { name: 'Primary' }),

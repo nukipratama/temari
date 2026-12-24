@@ -412,11 +412,11 @@ export interface ActivityDetail {
     distance: number | null;
     elapsed_time: number | null;
     total_elevation_gain?: number | null;
-    average_heartrate: number | null;
+    average_heartrate?: number | null;
     max_heartrate?: number | null;
     /** Strava ships rpm (one leg); doubled for the spm the UI shows. */
     average_cadence?: number | null;
-    trimp_edwards: number | null;
+    trimp_edwards?: number | null;
     /** CR-10 effort score (1–10) the athlete entered; feeds no load. */
     perceived_effort?: number | null;
     /** Whether `perceived_effort` is saved, where a list ships that instead of the score. */
