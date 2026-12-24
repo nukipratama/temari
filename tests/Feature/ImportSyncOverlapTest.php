@@ -45,6 +45,8 @@ it('imports a run whose detail row a sync inserts between the import looking for
             ->and($activity->refresh()->analyzed_at)->not->toBeNull();
         Http::assertSentCount(2);
     } finally {
+        DB::table('ai_analyses')->delete();
+        DB::table('strava_reads')->delete();
         DB::table('users')->where('id', $user->id)->delete();
     }
 });
