@@ -92,7 +92,9 @@ export default function SaveBar({
             <div
                 className={cn(
                     'pointer-events-auto mx-auto flex min-h-15 w-full items-center gap-2 rounded-4xl py-2 pr-2 pl-5 text-foreground min-[900px]:max-w-column min-[1280px]:max-w-column-wide',
-                    wrong ? 'bg-popover shadow-e2' : 'glass',
+                    wrong
+                        ? 'bg-popover shadow-e2 forced-colors:outline'
+                        : 'glass',
                 )}
             >
                 <div

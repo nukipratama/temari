@@ -64,10 +64,19 @@ describe('SaveBar', () => {
     });
 
     it.each([
-        ['is glass while all is well', null, true],
-        ['turns solid while something is wrong', 'pick 1 more day', false],
-    ])('%s', (_, problem, glass) => {
-        renderBar({ problem });
+        ['is glass while all is well', {}, true],
+        [
+            'turns solid while a save is blocked',
+            { problem: 'pick 1 more day' },
+            false,
+        ],
+        [
+            'turns solid after a failed save',
+            { state: { phase: 'failed' } as const },
+            false,
+        ],
+    ])('%s', (_, props, glass) => {
+        renderBar(props);
 
         const bar = screen.getByRole('region', {
             name: 'unsaved changes',

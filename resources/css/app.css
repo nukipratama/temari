@@ -1011,7 +1011,7 @@ body:has(#app > *) #boot-shell {
     /* The settings save bar covers the page's end: toasts sit above it and a
        focused field scrolls clear of it. */
     :root:has([data-save-bar]) {
-        --dock: 4.5rem;
+        --dock: 6.25rem;
         scroll-padding-bottom: 7rem;
     }
 
@@ -1149,11 +1149,24 @@ body:has(#app > *) #boot-shell {
     [data-theme='dark'] .glass-active:not(:focus-visible) {
         box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.25);
     }
-    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    @media (prefers-reduced-transparency: reduce),
+        (prefers-contrast: more),
+        (forced-colors: active) {
         .glass,
         [data-theme='dark'] .glass {
             background-color: var(--color-popover);
             backdrop-filter: none;
+        }
+    }
+    @media (forced-colors: active) {
+        .glass {
+            outline: 1px solid;
+        }
+        .glass-active,
+        [data-theme='dark'] .glass-active {
+            background-color: Highlight;
+            color: HighlightText;
+            forced-color-adjust: none;
         }
     }
 

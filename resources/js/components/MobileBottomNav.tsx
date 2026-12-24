@@ -123,7 +123,7 @@ export default function MobileBottomNav() {
                                     : () => armPendingTab(item.id, component)
                             }
                             className={cn(
-                                'type-label pressable focus-ring flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-foreground lowercase no-underline transition-colors duration-150',
+                                'type-label pressable focus-ring relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-foreground lowercase no-underline transition-colors duration-150 focus-visible:z-10',
                                 isActive && 'glass-active',
                             )}
                         >
