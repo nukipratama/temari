@@ -110,6 +110,16 @@ describe('FitnessPanel', () => {
         ).toEqual(['+9 since jan', 'best this year']);
     });
 
+    it('opens the long-term load explainer outside any paragraph, where a block is valid', () => {
+        render(<FitnessPanel trend={pointsOverDays(10)} />);
+
+        fireEvent.click(
+            screen.getByRole('button', { name: /^Explain long-term load/i }),
+        );
+
+        expect(screen.getByRole('dialog').closest('p')).toBeNull();
+    });
+
     it('names the best this year when today is below it, and a level or falling load', async () => {
         const trend = pointsOverDays(90);
         trend[40] = { ...defined(trend[40]), ctl: 90 };

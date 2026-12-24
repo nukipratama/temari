@@ -303,7 +303,7 @@ export default function FitnessPanel({
             gauge={
                 <div data-theme="dark">
                     <div className="flex items-center justify-between gap-2">
-                        <p className="type-label min-w-0">
+                        <div className="type-label min-w-0">
                             {activePoint ? (
                                 `${formatNaiveMonthDayId(activePoint.date)} · load ${Math.round(activePoint.ctl)}`
                             ) : (
@@ -315,7 +315,7 @@ export default function FitnessPanel({
                                     />
                                 </>
                             )}
-                        </p>
+                        </div>
                         <ChartRangeChips
                             ranges={['1M', '3M']}
                             allLabel="1Y"
