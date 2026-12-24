@@ -32,11 +32,7 @@ final readonly class PlanRecalibrationService
     public function recalibrate(User $user, bool $dryRun = false, int $lockTtlSeconds = 3600): array
     {
         return $this->exclusively($user, $dryRun, $lockTtlSeconds, function (User $user): array {
-            $startedAt = Carbon::now();
-            $activities = 0;
-            while (($computed = $this->summaries->computeNext($user, $startedAt)) > 0) {
-                $activities += $computed;
-            }
+            $activities = $this->summaries->computeAll($user, Carbon::now());
 
             return ['activities' => $activities, 'snapshots' => $this->settle($user)];
         });
@@ -54,7 +50,7 @@ final readonly class PlanRecalibrationService
         return (bool) Cache::lock(RecalibrateTrainingHistoryJob::overlapLockKey($user->id), $lockTtlSeconds)
             ->block(30, function () use ($user, $lockTtlSeconds): bool {
                 $startedAt = $this->markStarted($user);
-                if ($this->summaries->computeNext($user, $startedAt) > 0) {
+                if ($this->summaries->computeNext($user, $startedAt)) {
                     return true;
                 }
 
@@ -84,7 +80,7 @@ final readonly class PlanRecalibrationService
     {
         return (bool) PlanRecalibrationDispatch::withoutDispatching(fn (): bool => DB::transaction(function () use ($user, $startedAt): bool {
             $current = $user->fresh() ?? $user;
-            if ($this->summaries->outstanding($current, $startedAt)->exists()) {
+            if ($this->summaries->outstanding($current, $startedAt)->lockForUpdate()->exists()) {
                 return false;
             }
 

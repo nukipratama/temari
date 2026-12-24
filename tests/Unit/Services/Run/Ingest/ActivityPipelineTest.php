@@ -34,6 +34,7 @@ use App\Services\Strava\Exceptions\StravaTokenRefreshTransientException;
 use App\Services\Weather\OpenMeteoClient;
 use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -407,6 +408,34 @@ it('propagates a connect failure from the streams fetch, with the detail already
     expect(ActivityDetail::query()->where('activity_id', $activity->id)->exists())->toBeTrue()
         ->and($activity->refresh()->analyzed_at)->toBeNull()
         ->and($activity->detail_fail_count)->toBe(0);
+});
+
+it('drops a held recalibration result once new detail is stored, even when the streams fetch fails', function (): void {
+    $activity = makeActivityWithConnection();
+    DB::table('recalibrated_summaries')->insert(['activity_id' => $activity->id, 'zones_hash' => str_repeat('a', 32), 'created_at' => now()]);
+    Http::fake([
+        'strava.com/api/v3/activities/999/streams*' => Http::failedConnection(),
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+    ]);
+
+    expect(fn () => activityPipeline()->ingest($activity))->toThrow(ConnectionException::class)
+        ->and(DB::table('recalibrated_summaries')->exists())->toBeFalse();
+});
+
+it('drops a result held while the streams were being fetched', function (): void {
+    $activity = makeActivityWithConnection();
+    Http::fake([
+        'strava.com/api/v3/activities/999' => Http::response(['name' => 'R', 'distance' => 5000]),
+        'strava.com/api/v3/activities/999/streams*' => function () use ($activity): PromiseInterface {
+            DB::table('recalibrated_summaries')->insert(['activity_id' => $activity->id, 'zones_hash' => str_repeat('a', 32), 'created_at' => now()]);
+
+            return Http::response(['time' => ['data' => [0, 60, 120]], 'heartrate' => ['data' => [120, 140, 150]]]);
+        },
+    ]);
+
+    activityPipeline()->ingest($activity);
+
+    expect(DB::table('recalibrated_summaries')->exists())->toBeFalse();
 });
 
 it('still stores detail when streams 404 (best-effort)', function (): void {

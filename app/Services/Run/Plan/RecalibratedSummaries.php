@@ -13,6 +13,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,26 +34,47 @@ final readonly class RecalibratedSummaries
     {
     }
 
-    /** Works out the next runs without one and returns how many there were. */
-    public function computeNext(User $user, CarbonInterface $startedAt): int
+    /** Works out the next runs without one and returns whether there were any. */
+    public function computeNext(User $user, CarbonInterface $startedAt): bool
     {
         $activityIds = $this->outstanding($user, $startedAt)
             ->orderBy('activities.id')
             ->limit(self::PART_SIZE)
             ->pluck('activities.id');
         if ($activityIds->isEmpty()) {
-            return 0;
+            return false;
         }
 
-        DB::transaction(function () use ($user, $activityIds): void {
+        $this->hold($user, $activityIds);
+
+        return true;
+    }
+
+    /** Works out every run without one and returns how many had streams to read. */
+    public function computeAll(User $user, CarbonInterface $startedAt): int
+    {
+        $recomputed = 0;
+        foreach ($this->outstanding($user, $startedAt)->orderBy('activities.id')->pluck('activities.id')->chunk(self::PART_SIZE) as $activityIds) {
+            $recomputed += $this->hold($user, $activityIds);
+        }
+
+        return $recomputed;
+    }
+
+    /** @param  Collection<int, mixed>  $activityIds */
+    private function hold(User $user, Collection $activityIds): int
+    {
+        return DB::transaction(function () use ($user, $activityIds): int {
             $details = ActivityDetail::query()->whereIn('activity_id', $activityIds)->orderBy('activity_id')->lockForUpdate()->get();
             $streams = ActivityStream::query()->whereIn('activity_id', $activityIds)->orderBy('activity_id')->sharedLock()->get()->keyBy('activity_id');
 
             $rows = [];
+            $recomputed = 0;
             foreach ($details as $detail) {
                 $data = $streams->get($detail->activity_id)->data ?? [];
                 if ($data !== []) {
                     $detail->fill($this->pipeline->summaryFor($user, $detail, $data));
+                    $recomputed++;
                 }
                 $attributes = $detail->getAttributes();
                 $rows[] = [
@@ -64,9 +86,9 @@ final readonly class RecalibratedSummaries
                 ];
             }
             DB::table(self::TABLE)->upsert($rows, ['activity_id'], ['zones_hash', 'stream_summary', 'trimp_edwards', 'created_at']);
-        }, self::DEADLOCK_ATTEMPTS);
 
-        return $activityIds->count();
+            return $recomputed;
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /** @return Builder<Activity> the runs with stored streams still to be worked out */
@@ -98,16 +120,10 @@ final readonly class RecalibratedSummaries
         DB::table(self::TABLE)->whereIn('activity_id', Activity::query()->withStubs()->where('user_id', $user->id)->select('id'))->delete();
     }
 
-    /**
-     * Drops the held summary of a run whose detail or streams were just stored.
-     * The detail's row lock makes this wait for a part still reading the old ones.
-     */
-    public static function forget(ActivityDetail $detail): void
+    /** Drops the held summary of a run whose detail or streams were just stored. */
+    public static function forget(int $activityId): void
     {
-        DB::transaction(function () use ($detail): void {
-            ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->value('id');
-            DB::table(self::TABLE)->where('activity_id', $detail->activity_id)->delete();
-        });
+        DB::table(self::TABLE)->where('activity_id', $activityId)->delete();
     }
 
     private static function zonesHash(User $user): string

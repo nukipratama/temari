@@ -11,6 +11,7 @@ use App\Services\Run\Metrics\HeartRateZones;
 use App\Services\Run\Plan\PlanRecalibrationService;
 use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Services\Run\Ingest\StreamAnalysis;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -137,7 +138,7 @@ it('keeps a run synced again halfway on its new streams', function (): void {
     recalibrationStep($user);
     $activity = Activity::query()->where('user_id', $user->id)->firstOrFail();
     nonNull($activity->stream)->update(steadyStream(1_800, 150));
-    RecalibratedSummaries::forget(nonNull($activity->detail));
+    RecalibratedSummaries::forget($activity->id);
     $expected = recomputedOneByOne($user);
 
     finishRecalibration($user);
@@ -156,6 +157,37 @@ it('ignores what an abandoned recalibration left behind', function (): void {
     finishRecalibration($user);
 
     expect(storedDetails($user))->toBe($expected);
+});
+
+it('lists the runs of a foreground recalibration once, so one deleted meanwhile cannot hold it open', function (): void {
+    $user = athleteWithStoredRuns(3);
+    $deleted = Activity::query()->where('user_id', $user->id)->firstOrFail();
+    $listings = 0;
+    DB::listen(static function (QueryExecuted $query) use ($deleted, &$listings): void {
+        if (str_contains($query->sql, 'left join `recalibrated_summaries`') && ++$listings === 1) {
+            $deleted->delete();
+        }
+    });
+
+    $result = app(PlanRecalibrationService::class)->recalibrate($user);
+
+    expect($result['activities'])->toBe(2)
+        ->and($listings)->toBe(1)
+        ->and(DB::table('recalibrated_summaries')->exists())->toBeFalse();
+});
+
+it('locks the runs it checks before settling, so none is stored again in between', function (): void {
+    $user = athleteWithStoredRuns(1);
+    recalibrationStep($user);
+    $checks = [];
+    DB::listen(static function (QueryExecuted $query) use (&$checks): void {
+        if (str_starts_with($query->sql, 'select exists') && str_contains($query->sql, 'recalibrated_summaries')) {
+            $checks[] = str_contains($query->sql, 'for update');
+        }
+    });
+
+    expect(recalibrationStep($user))->toBeFalse()
+        ->and($checks)->toBe([true]);
 });
 
 it('leaves a run with an empty stream as it is, and still finishes', function (): void {

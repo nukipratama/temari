@@ -122,12 +122,13 @@ class ActivityPipeline
         }
 
         $detailModel = $this->storeDetail($activity, $detail);
+        RecalibratedSummaries::forget($activity->id);
 
         $streams = $this->fetchStreams($activity, $connection, $source, $priority);
         if ($streams !== null) {
             $this->storeStreams($activity, $streams);
+            RecalibratedSummaries::forget($activity->id);
         }
-        RecalibratedSummaries::forget($detailModel);
 
         $this->computeAndStoreSummary($activity, $detailModel, $streams);
         $this->lookupWeather($detailModel);
