@@ -17,20 +17,7 @@ export const EFFORT_STRIPE_CLASS: Record<Effort, string> = {
 };
 
 /**
- * The same effort colors as {@link EFFORT_STRIPE_CLASS}, moved to the bottom
- * edge for the calendar day cell, which already spends its leading edge on
- * the today/current-month treatment.
- */
-export const EFFORT_EDGE_CLASS: Record<Effort, string> = {
-    easy: 'border-b-[3px] border-solid border-leaf',
-    steady: 'border-b-[3px] border-solid border-citrus',
-    hard: 'border-b-[3px] border-solid border-ember',
-    rest: 'border-b-[3px] border-dashed border-border',
-    unknown: 'border-b-[3px] border-solid border-border',
-};
-
-/**
- * The same effort colors as {@link EFFORT_EDGE_CLASS}, as a label/icon color
+ * The same effort colors as {@link EFFORT_STRIPE_CLASS}, as a label/icon color
  * (`-ink` tier — design-tokens.md's fill/text split, never the fill itself).
  * Rest and unknown stay the neutral foreground, matching their achromatic edge.
  */

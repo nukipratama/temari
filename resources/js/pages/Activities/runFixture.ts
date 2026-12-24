@@ -7,8 +7,6 @@ export function run(
 ): RunWithDetail {
     return {
         id,
-        user_id: 1,
-        analyzed_at: '2026-05-19',
         detail: {
             id,
             activity_id: id,

@@ -39,6 +39,7 @@ function restorePage(): void {
         page.search === window.location.search
     ) {
         window.history.replaceState(pageState, '');
+        pageUrl = window.location.href;
         return;
     }
 
@@ -70,6 +71,16 @@ function popClosedEntries(): void {
     }
 }
 
+/** A link within the page fires popstate too, but adds an entry instead of taking one. */
+function followFragment(): void {
+    if (window.location.href === pageUrl) {
+        return;
+    }
+
+    pageUrl = window.location.href;
+    entries.push({ close: () => undefined, closed: true, stays: false });
+}
+
 function onPopState(event: PopStateEvent): void {
     if (popping) {
         popping = false;
@@ -81,6 +92,11 @@ function onPopState(event: PopStateEvent): void {
         } else {
             waiting.splice(0).forEach(pushEntry);
         }
+        return;
+    }
+
+    if (entries.length > 0 && event.state === null && window.location.hash) {
+        followFragment();
         return;
     }
 

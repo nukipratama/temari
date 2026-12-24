@@ -11,7 +11,7 @@ export type DayCellDay = Pick<
     'date' | 'session_type' | 'distance_km' | 'prescribed_km' | 'actual_km'
 >;
 
-const kmFigure = (km: number | null): string =>
+export const kmFigure = (km: number | null): string =>
     formatKm(km === null ? null : km * 1000, 1);
 
 /** The borderless column both Today's and Plan's week bars wrap their day

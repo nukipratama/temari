@@ -1,7 +1,6 @@
 [
     "authStravaUrl",
     "dataUse",
-    "dataUse.headline",
     "dataUse.points",
     "from",
     "trainingDisclaimer",

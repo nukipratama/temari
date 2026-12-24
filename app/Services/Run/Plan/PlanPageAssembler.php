@@ -215,7 +215,7 @@ final class PlanPageAssembler
      * so, with the floor it set aside, and a block holding its increases for
      * unscored load says that too.
      *
-     * @return array{reason: string, headline: string, detail: string, deload: bool, changed: bool}|null
+     * @return array{headline: string, detail: string, changed: bool}|null
      */
     public function adaptation(User $user, Carbon $today): ?array
     {
@@ -240,10 +240,8 @@ final class PlanPageAssembler
         }
 
         return [
-            'reason' => $adaptation->reason->value,
             'headline' => $adaptation->reason->headline(),
             'detail' => $detail,
-            'deload' => $adaptation->deload,
             'changed' => $adaptation->reason->changesWeek()
                 || $adaptation->volume_floor_km !== null
                 || $adaptation->increases_held

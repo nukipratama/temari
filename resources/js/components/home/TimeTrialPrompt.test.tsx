@@ -16,7 +16,7 @@ describe('TimeTrialPrompt', () => {
         render(<TimeTrialPrompt trial={TRIAL} />);
 
         expect(
-            screen.getByText("was Tuesday's 5K your all-out trial?"),
+            screen.getByText("was tuesday's 5K your all-out trial?"),
         ).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'yes, count it' }),
@@ -30,7 +30,7 @@ describe('TimeTrialPrompt', () => {
         render(<TimeTrialPrompt trial={{ ...TRIAL, distance_m: 10_000 }} />);
 
         expect(
-            screen.getByText("was Tuesday's 10K your all-out trial?"),
+            screen.getByText("was tuesday's 10K your all-out trial?"),
         ).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'yes, count it' }));

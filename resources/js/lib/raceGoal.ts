@@ -95,7 +95,7 @@ export function ambitiousGoalWarning(
 
 export const ON_GOAL_TOLERANCE_SEC = 5;
 
-export type GoalGapVerdict = 'behind' | 'ahead' | 'on';
+type GoalGapVerdict = 'behind' | 'ahead' | 'on';
 
 /** The projection against the goal, in words: "8:29 behind", "2:10 ahead" or "on goal". */
 export function goalGap(

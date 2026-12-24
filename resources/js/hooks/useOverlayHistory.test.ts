@@ -265,6 +265,36 @@ describe('useOverlayHistory', () => {
         expect(inertiaPopstate).toHaveBeenCalledOnce();
     });
 
+    it('does not take a link within the page for Back', async () => {
+        const page = overlay(true, true);
+        const follow = () => {
+            window.history.pushState(null, '', '#main-content');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        };
+
+        follow();
+        expect(page.onClose).not.toHaveBeenCalled();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+        inertiaPopstate.mockClear();
+
+        await back();
+        expect(page.onClose).not.toHaveBeenCalled();
+        expect(window.location.hash).toBe('');
+
+        await back();
+        expect(page.onClose).toHaveBeenCalledOnce();
+
+        follow();
+        inertiaPopstate.mockClear();
+        page.close();
+        await settle();
+        expect(window.location.hash).toBe('');
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+
+        await back();
+        expect(inertiaPopstate).toHaveBeenCalledOnce();
+    });
+
     it('closes a dialog above a staying entry before telling that entry', async () => {
         const page = overlay(true, true);
         const dialog = overlay();

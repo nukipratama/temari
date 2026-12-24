@@ -12,16 +12,9 @@ use Illuminate\Support\Carbon;
 
 class BriefingComposer
 {
-    public function __construct(
-        private readonly Vibe $vibe,
-        private readonly Temari $temari,
-    ) {
-    }
-
     public function compose(User $user, ?Carbon $asOf = null): BriefingResult
     {
         $asOf ??= Carbon::today();
-        $mood = $this->temari->moodForVibe($this->vibe->current($user, $asOf));
         $discriminator = $asOf->toDateString();
         $subjectType = AnalysisType::BRIEFING_SUBJECT_TYPE;
 
@@ -30,7 +23,6 @@ class BriefingComposer
         return new BriefingResult(
             mascotVoice: Analysis::toPayload($mascotVoice, AnalysisType::BriefingMascotVoice, $subjectType, $user->id, $discriminator),
             firstRead: ! $everNarrated,
-            mood: $mood,
         );
     }
 

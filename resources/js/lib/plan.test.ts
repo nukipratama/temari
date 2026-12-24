@@ -152,8 +152,8 @@ describe('complianceTally', () => {
 
 describe('weekdayLabel', () => {
     it('names the weekday a date falls on', () => {
-        expect(weekdayLabel('2026-06-15')).toBe('Mon');
-        expect(weekdayLabel('2026-06-21')).toBe('Sun');
+        expect(weekdayLabel('2026-06-15')).toBe('mon');
+        expect(weekdayLabel('2026-06-21')).toBe('sun');
     });
 
     it('returns an empty string for an unparseable date', () => {

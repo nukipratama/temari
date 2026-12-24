@@ -43,7 +43,7 @@ function ActionPill({
 }
 
 function besideLabel(warning: Readonly<MoveWarning>): string {
-    return `beside ${weekdayLabel(warning.beside).toLowerCase()}'s ${SESSION_TYPE_LABEL[warning.session_type] ?? warning.session_type}`;
+    return `beside ${weekdayLabel(warning.beside)}'s ${SESSION_TYPE_LABEL[warning.session_type] ?? warning.session_type}`;
 }
 
 function moveTargetLabel(
@@ -52,8 +52,8 @@ function moveTargetLabel(
     warning: Readonly<MoveWarning> | undefined,
 ): string {
     const action = swaps
-        ? `swap with ${weekdayLabel(target.date).toLowerCase()}'s ${SESSION_TYPE_LABEL[target.session_type] ?? target.session_type}`
-        : `move to ${weekdayLabel(target.date).toLowerCase()}`;
+        ? `swap with ${weekdayLabel(target.date)}'s ${SESSION_TYPE_LABEL[target.session_type] ?? target.session_type}`
+        : `move to ${weekdayLabel(target.date)}`;
 
     return warning === undefined
         ? action
@@ -123,7 +123,7 @@ function MovePicker({
                         className="size-3.5 flex-none"
                         aria-hidden
                     />
-                    {weekdayLabel(date).toLowerCase()} · {besideLabel(warning)}
+                    {weekdayLabel(date)} · {besideLabel(warning)}
                 </p>
             ))}
         </div>

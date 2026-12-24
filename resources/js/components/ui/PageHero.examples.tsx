@@ -1,58 +1,25 @@
-import Eyebrow from '@/components/ui/Eyebrow';
 import PageHero from '@/components/ui/PageHero';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
 export default {
     name: 'PageHero',
     description:
-        "A page's top fold: an eyebrow and a serif headline. The size step shapes the page's own hierarchy.",
-    usage: `<PageHero eyebrow="Plan · week 6 of 14" size="lg">
-    the long one moves to sunday
+        "A page's top fold: one serif headline in Temari's quote register.",
+    usage: `<PageHero italic>
+    tune it your way.
 </PageHero>`,
     states: [
         {
             name: 'default',
-            render: () => (
-                <PageHero eyebrow="Plan · week 6 of 14">
-                    the long one moves to sunday
-                </PageHero>
-            ),
+            render: () => <PageHero>the long one moves to sunday</PageHero>,
         },
         {
             name: 'voice register',
             render: () => (
-                <PageHero
-                    eyebrow="History · 81 activities"
-                    size="quote-lg"
-                    italic
-                >
+                <PageHero italic>
                     every run
                     <br />
                     <em className="text-horizon-ink">has a story.</em>
-                </PageHero>
-            ),
-        },
-        {
-            name: 'composed eyebrow',
-            render: () => (
-                <PageHero
-                    size="quote-lg"
-                    italic
-                    eyebrow={
-                        <div className="mb-3.5 flex items-baseline justify-between gap-3">
-                            <Eyebrow token="hero" tone="ink-2">
-                                Inbox · 3 unread
-                            </Eyebrow>
-                            <button
-                                type="button"
-                                className="pressable focus-ring rounded-xs text-xs font-semibold text-text-3"
-                            >
-                                mark all read
-                            </button>
-                        </div>
-                    }
-                >
-                    what temari had to say
                 </PageHero>
             ),
         },

@@ -35,7 +35,7 @@ class HistoryController extends Controller
     /** Safety cap on weekly snapshots loaded into memory (10 years ≈ 520 weeks). */
     private const int MAX_WEEKS = 520;
 
-    private const array RUN_FIELDS = ['id', 'user_id', 'strava_external_id', 'analyzed_at', 'ingest_state', 'detail'];
+    private const array RUN_FIELDS = ['id', 'detail'];
 
     private const array SERVER_ONLY_DETAIL_FIELDS = ['stream_summary', 'perceived_effort', 'average_heartrate', 'trimp_edwards', 'workout_type'];
 

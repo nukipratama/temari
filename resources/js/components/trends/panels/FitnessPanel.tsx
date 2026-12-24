@@ -27,16 +27,13 @@ export interface FitnessTrendPoint {
 export interface FitnessChartAnnotations {
     /** Dates (Y-m-d) whose plan phase was a deload week. */
     deload: ReadonlyArray<string>;
-    /** Dates (Y-m-d) of a race session. */
-    race: ReadonlyArray<string>;
 }
 
-const NO_ANNOTATIONS: FitnessChartAnnotations = { deload: [], race: [] };
+const NO_ANNOTATIONS: FitnessChartAnnotations = { deload: [] };
 
 interface FitnessPanelProps {
     /** The full 365-day series ({@link FitnessTrendPoint}), oldest first. */
     trend: ReadonlyArray<FitnessTrendPoint>;
-    /** Only the deload marker is drawn here; the race has its own line on the page. */
     annotations?: FitnessChartAnnotations;
     /** Temari's line, under the figure. */
     voice?: ReactNode;

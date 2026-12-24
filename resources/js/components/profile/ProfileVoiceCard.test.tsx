@@ -21,7 +21,7 @@ function analysis(overrides: Partial<AnalysisPayload> = {}): AnalysisPayload {
 }
 
 describe('ProfileVoiceCard', () => {
-    it('leads with her first sentence and keeps the rest behind read more', () => {
+    it('leads with the first sentence and keeps the rest behind read more', () => {
         render(<ProfileVoiceCard analysis={analysis()} />);
 
         expect(
@@ -39,7 +39,7 @@ describe('ProfileVoiceCard', () => {
         expect(rest).not.toBeVisible();
     });
 
-    it('offers nothing to open when she said one sentence', () => {
+    it('offers nothing to open when the read is one sentence', () => {
         render(
             <ProfileVoiceCard
                 analysis={analysis({ content: 'You keep showing up.' })}

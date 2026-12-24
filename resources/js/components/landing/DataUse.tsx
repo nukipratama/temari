@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 
 export interface DataUseCopy {
-    dataUse?: { headline: string; points: string[] };
+    dataUse?: { points: string[] };
     trainingDisclaimer?: { headline: string; text: string };
 }
 

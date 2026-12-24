@@ -37,7 +37,7 @@ describe('groupByWeek', () => {
         expect(buckets[buckets.length - 1]).toMatchObject({
             weekStart: 'orphans',
             weekEnding: 'orphans',
-            label: 'No date',
+            label: 'no date',
             totalKm: 5,
         });
     });
@@ -45,8 +45,6 @@ describe('groupByWeek', () => {
     it('skips a row with no detail rather than throwing', () => {
         const headless = {
             id: 1,
-            user_id: 1,
-            analyzed_at: null,
             detail: null,
         } as unknown as RunWithDetail;
 

@@ -445,7 +445,7 @@ it('does not chase an unsupported race ambition with extra quality', function ()
         'predicted_sec' => 4200.0, 'low_sec' => 4000.0, 'high_sec' => 4400.0,
         'exponent' => 1.06, 'sample_size' => 3, 'confidence' => 'medium',
     ]);
-    $unsupported = new RaceAmbition(RaceAmbitionState::Unsupported, 3000, 300, 4200, 420, 28.6, 'confirmed');
+    $unsupported = new RaceAmbition(RaceAmbitionState::Unsupported, 3000, 300, 4200, 28.6, 'confirmed');
 
     $adapter = new PlanAdapter($riegel, app(ResolvePlannedSessionsAction::class));
     $decision = $adapter->forWeek($user, Carbon::parse('2026-08-10'), Carbon::parse('2026-08-10'), $race, $unsupported);
