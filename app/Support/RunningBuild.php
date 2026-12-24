@@ -15,7 +15,6 @@ final class RunningBuild
         return is_string($commit) ? $commit : null;
     }
 
-    /** The latest release and the short commit, the commit alone without a release, or null without a commit. */
     public static function line(): ?string
     {
         $commit = self::commit();

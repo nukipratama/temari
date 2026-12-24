@@ -121,7 +121,7 @@ it('resolves the newest release tag in the history, and none without failing', f
     $setup[] = 'git tag v9.0.0';
     $setup[] = 'git checkout -q -';
 
-    $process = Process::fromShellCommandline("set -e\n".implode("\n", $setup)."\n".$run, $repo, ['GITHUB_OUTPUT' => "{$repo}/out"]);
+    $process = Process::fromShellCommandline("set -e\n".implode("\n", $setup)."\n".$run, $repo, ['GIT_DIR' => false, 'GIT_WORK_TREE' => false, 'GITHUB_OUTPUT' => "{$repo}/out"]);
     $process->run();
     $output = trim((string) file_get_contents("{$repo}/out"));
     File::deleteDirectory($repo);

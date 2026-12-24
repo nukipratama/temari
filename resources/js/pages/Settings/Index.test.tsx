@@ -70,9 +70,12 @@ describe('Settings', () => {
     });
 
     it('draws no build line without one', () => {
-        const { container } = render(<Settings build={null} />);
+        const { rerender } = render(<Settings build="v0.8.0 · eaca792" />);
+        const line = screen.getByText('v0.8.0 · eaca792');
 
-        expect(container.querySelector('.text-center.text-xs')).toBeNull();
+        rerender(<Settings build={null} />);
+
+        expect(line).not.toBeInTheDocument();
     });
 
     it('shows nothing about an AI pause, since it renders no narration', () => {
