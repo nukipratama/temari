@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\User;
 use App\Services\Run\Ingest\SummaryIngest;
+use App\Services\Run\Metrics\PersonalRecords;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -167,4 +168,18 @@ it('stores a treadmill run without coordinates or a polyline', function (): void
         ->and($detail->start_lng)->toBeNull()
         ->and($detail->summary_polyline)->toBeNull()
         ->and($detail->has_heartrate)->toBeFalse();
+});
+
+it('drops the stored record times of a half-hydrated run whose distance it corrects', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->create(['strava_external_id' => 111, 'ingest_state' => IngestState::Summary]);
+    ActivityDetail::factory()->for($activity)->create([
+        'distance' => 1000,
+        'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '5:00', 'elapsed_sec' => 300, 'distance_m' => 1000]]],
+    ]);
+    expect(app(PersonalRecords::class)->recordSettingActivityIds($user))->toBe([$activity->id]);
+
+    app(SummaryIngest::class)->store($user->id, [summaryPayload(111, ['distance' => 900])]);
+
+    expect(app(PersonalRecords::class)->recordSettingActivityIds($user))->toBe([]);
 });
