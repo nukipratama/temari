@@ -129,9 +129,7 @@ export default function Settings({
         <>
             <Head title="Settings" />
             <PageContainer className="flex flex-col gap-4">
-                <PageHero size="quote-lg" italic>
-                    tune it your way.
-                </PageHero>
+                <PageHero italic>tune it your way.</PageHero>
 
                 <Card>
                     <h2 className="type-title mb-1">your running</h2>

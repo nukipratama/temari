@@ -12,9 +12,7 @@ const CARDS = [
 export default function SettingsSkeleton() {
     return (
         <PageContainer reveal={false} className="flex flex-col gap-4">
-            <PageHero size="quote-lg" italic>
-                tune it your way.
-            </PageHero>
+            <PageHero italic>tune it your way.</PageHero>
             {CARDS.map(({ name, rows }) => (
                 <Card key={name}>
                     <Skeleton className="h-6 w-28" />

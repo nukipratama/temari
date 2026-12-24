@@ -5,11 +5,11 @@ tags: [feature, temari]
 status: living
 reviewed: 2026-12-23
 code_refs:
-  - resources/js/components/temari/TemariMascot.tsx
-  - resources/js/components/temari/RingGauge.tsx
-  - resources/js/components/temari/EffortHero.tsx
-  - resources/js/components/TemariMark.tsx
-  - resources/js/components/HeaderBrandMark.tsx
+    - resources/js/components/temari/TemariMascot.tsx
+    - resources/js/components/temari/RingGauge.tsx
+    - resources/js/components/temari/EffortHero.tsx
+    - resources/js/components/TemariMark.tsx
+    - resources/js/components/HeaderBrandMark.tsx
 ---
 
 # Temari's face
@@ -39,12 +39,12 @@ brows, mouth). The poses are the six run moods plus `neutral`, `concerned` (worr
 mouth, for a destructive confirmation), `sleepy` (dotted outer arc) and `thinking` (short
 counter-rotating arcs).
 
-| prop | what it does |
-|---|---|
-| `pose` | which entry of `POSES` to draw |
-| `size` | both axes; the face drops to eyes only when it would render under 32px |
-| `drawIn` | traces the arcs in once on mount (reuses `.draw-in`); off under reduced motion |
-| `color` | the ink of the face; `currentColor` takes the block's own text color |
+| prop       | what it does                                                                   |
+| ---------- | ------------------------------------------------------------------------------ |
+| `pose`     | which entry of `POSES` to draw                                                 |
+| `size`     | both axes; the face drops to eyes only when it would render under 32px         |
+| `drawIn`   | traces the arcs in once on mount (reuses `.draw-in`); off under reduced motion |
+| `color`    | the ink of the face; `currentColor` takes the block's own text color           |
 | `faceOnly` | just the face, cropped to fill the box, for a slot another ring already frames |
 
 `writingPose(pose, ...blocks)` returns `thinking` while any block is being written.
@@ -53,17 +53,16 @@ counter-rotating arcs).
 
 Temari is the **gauge** at the centre of a hero; smaller placements use a lighter mode.
 
-| mode | what it is | surfaces |
-|---|---|---|
-| Gauge | [RingGauge](../../resources/js/components/temari/RingGauge.tsx): today's distance on the outer ring, the week's on the inner one, the posed face inside. A dotted track has nothing to fill | [EffortHero](../../resources/js/components/temari/EffortHero.tsx) on Home (`thinking` while the first sync runs) and the [[landing]] page's opening |
-| Ringed face | [FaceRing](../../resources/js/components/temari/FaceRing.tsx): one ring round the face, dotted, whole or split into coloured parts | Profile's and Race's heroes |
-| Gutter tag | 44px beside the voice line, above the eyes-only cut so the whole face shows | RunLenses header, the run's effort picker |
-| Sleepy inline | the `sleepy` pose beside the copy | the Inbox's empty card, EmptyPanel's `face` |
-| Hero + draw-in | 72px, traced in once | Onboarding's connected step, TemariNudgeModal (its `pose` prop: `neutral` for the notification and demo nudges, `neutral` for the replan confirms, `concerned` for the destructive confirms: delete account, clear race, reset zones and the disconnects) |
-| Face only | the face as the centre of a ring | Onboarding's required-pace ring |
-| Thinking mark | 40px `thinking` beside AnalysisStatus's skeleton, opt-in via `thinkingMark` | no page today |
+| mode           | what it is                                                                                                                                                                                  | surfaces                                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gauge          | [RingGauge](../../resources/js/components/temari/RingGauge.tsx): today's distance on the outer ring, the week's on the inner one, the posed face inside. A dotted track has nothing to fill | [EffortHero](../../resources/js/components/temari/EffortHero.tsx) on Home (`thinking` while the first sync runs) and the [[landing]] page's opening                                                                                                       |
+| Ringed face    | [FaceRing](../../resources/js/components/temari/FaceRing.tsx): one ring round the face, dotted, whole or split into coloured parts                                                          | Profile's and Race's heroes                                                                                                                                                                                                                               |
+| Gutter tag     | 44px beside the voice line, above the eyes-only cut so the whole face shows                                                                                                                 | RunLenses header, the run's effort picker                                                                                                                                                                                                                 |
+| Sleepy inline  | the `sleepy` pose beside the copy                                                                                                                                                           | the Inbox's empty card                                                                                                                                                                                                                                    |
+| Hero + draw-in | 72px, traced in once                                                                                                                                                                        | Onboarding's connected step, TemariNudgeModal (its `pose` prop: `neutral` for the notification and demo nudges, `neutral` for the replan confirms, `concerned` for the destructive confirms: delete account, clear race, reset zones and the disconnects) |
+| Face only      | the face as the centre of a ring                                                                                                                                                            | Onboarding's required-pace ring                                                                                                                                                                                                                           |
 
-It is **absent from the Trends and Settings pages**, which must not gain one. The one exception is a confirmation opened *from* Settings (delete account, the disconnects, resetting or resyncing zones, leaving with unsaved changes), which draws Temari.
+It is **absent from the Trends and Settings pages**, which must not gain one. The one exception is a confirmation opened _from_ Settings (delete account, the disconnects, resetting or resyncing zones, leaving with unsaved changes), which draws Temari.
 
 ## TemariMark
 
@@ -81,4 +80,4 @@ signs off with its own lockup (the mark plus "temari" in JetBrains Mono 700) bui
 - [[mascot-is-the-living-brand-mark]]: the decision and what was rejected
 - [[temari-is-the-gauge-not-a-watermark]]: why the watermark became a gauge
 - [[design-tokens]]: the palette these strokes resolve through
-- [[voice-and-tone]]: what Temari actually *says*
+- [[voice-and-tone]]: what Temari actually _says_

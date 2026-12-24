@@ -10,11 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisPayload } from '@/types/inertia';
 
 import * as analysisTrigger from '@/hooks/useAnalysisTrigger';
-import {
-    NARRATION_LINE_HEIGHT,
-    setMockPage,
-    stubNarrationLayout,
-} from '@/test/setup';
+import { setMockPage } from '@/test/setup';
 
 import AnalysisStatus, { rendersNothing } from './AnalysisStatus';
 
@@ -105,151 +101,6 @@ describe('AnalysisStatus', () => {
         expect(screen.getByText('quiet').tagName).toBe('STRONG');
     });
 
-    describe('collapsible', () => {
-        function renderStory(
-            content: string,
-            props: { collapsible?: boolean; title?: string | null } = {},
-        ) {
-            const { collapsible = true, title = 'a quiet week' } = props;
-
-            return render(
-                <AnalysisStatus
-                    collapsible={collapsible}
-                    analysis={payload({ status: 'done', title, content })}
-                    renderContent={(text) => <p>{text}</p>}
-                />,
-            );
-        }
-
-        function clampBox(): HTMLElement {
-            return screen.getByText(/One beat/).parentElement!
-                .parentElement as HTMLElement;
-        }
-
-        it('clamps a body taller than four lines below its headline, and opens it on toggle', () => {
-            stubNarrationLayout(200);
-            renderStory('One beat.\n\nTwo beats.');
-
-            const toggle = screen.getByRole('button', { name: 'read more' });
-            expect(toggle).toHaveAttribute('aria-expanded', 'false');
-            expect(
-                document.getElementById(
-                    toggle.getAttribute('aria-controls') as string,
-                ),
-            ).toContainElement(screen.getByText('a quiet week'));
-            expect(clampBox()).not.toContainElement(
-                screen.getByText('a quiet week'),
-            );
-            expect(clampBox().style.maxHeight).toBe(
-                `${NARRATION_LINE_HEIGHT * 4 + 8}px`,
-            );
-            expect(clampBox().style.maskImage).toContain('linear-gradient');
-            expect(clampBox()).toHaveClass(
-                '-m-1',
-                'p-1',
-                'overflow-hidden',
-                'motion-reduce:transition-none',
-            );
-
-            fireEvent.click(toggle);
-
-            expect(clampBox().style.maxHeight).toBe('208px');
-            expect(clampBox().style.maskImage).toBe('');
-            expect(
-                screen.getByRole('button', { name: 'show less' }),
-            ).toHaveAttribute('aria-expanded', 'true');
-
-            fireEvent.click(screen.getByRole('button', { name: 'show less' }));
-
-            expect(clampBox().style.maxHeight).toBe(
-                `${NARRATION_LINE_HEIGHT * 4 + 8}px`,
-            );
-        });
-
-        it('opens a clamped body when focus lands inside it', () => {
-            stubNarrationLayout(200);
-            render(
-                <AnalysisStatus
-                    collapsible
-                    analysis={payload({
-                        status: 'done',
-                        title: 'a quiet week',
-                        content: 'One beat.',
-                    })}
-                    renderContent={(text) => (
-                        <p>
-                            {text} <a href="#session">the session</a>
-                        </p>
-                    )}
-                />,
-            );
-
-            fireEvent.focus(screen.getByRole('link', { name: 'the session' }));
-
-            expect(
-                screen.getByRole('button', { name: 'show less' }),
-            ).toHaveAttribute('aria-expanded', 'true');
-        });
-
-        it('clamps an untitled single-paragraph body too', () => {
-            stubNarrationLayout(200);
-            renderStory('One beat, long enough to run past four lines.', {
-                title: null,
-            });
-
-            expect(
-                screen.getByRole('button', { name: 'read more' }),
-            ).toBeInTheDocument();
-        });
-
-        it('draws the toggle as a leaf-ink link leading the meta row, apart from reread', () => {
-            stubNarrationLayout(200);
-            render(
-                <AnalysisStatus
-                    collapsible
-                    analysis={payload({
-                        id: 7,
-                        status: 'done',
-                        title: 'a quiet week',
-                        content: 'One beat.\n\nTwo beats.',
-                    })}
-                    renderContent={(text) => <p>{text}</p>}
-                />,
-            );
-
-            const toggle = screen.getByRole('button', { name: 'read more' });
-            const flag = screen.getByRole('button', { name: 'flag this read' });
-            expect(toggle).toHaveClass('text-leaf-ink');
-            expect(toggle).not.toHaveClass('rounded-full');
-            expect(toggle.parentElement).toBe(
-                flag.parentElement?.parentElement,
-            );
-            expect(
-                screen.getByRole('button', { name: /reread/ }).parentElement,
-            ).not.toBe(toggle.parentElement);
-        });
-
-        it('draws no toggle and no clamp when the body fits in four lines', () => {
-            stubNarrationLayout(NARRATION_LINE_HEIGHT * 4);
-            renderStory('One beat.\n\nTwo beats.');
-
-            expect(
-                screen.queryByRole('button', { name: /read more/ }),
-            ).toBeNull();
-            expect(clampBox().style.maxHeight).toBe('');
-        });
-
-        it('draws no toggle and no clamp when the surface has not opted in', () => {
-            stubNarrationLayout(200);
-            renderStory('One beat.\n\nTwo beats.', { collapsible: false });
-
-            expect(
-                screen.queryByRole('button', { name: /read more/ }),
-            ).toBeNull();
-            expect(clampBox().style.maxHeight).toBe('');
-        });
-    });
-
     it('draws the details under the meta row', () => {
         render(
             <AnalysisStatus
@@ -314,36 +165,6 @@ describe('AnalysisStatus', () => {
             />,
         );
         expect(screen.getByTestId('custom').textContent).toBe('[raw]');
-    });
-
-    it('shows Temari thinking beside the skeleton only when the caller asks', () => {
-        const { container, rerender } = render(
-            <AnalysisStatus analysis={payload({ status: 'queued' })} />,
-        );
-        expect(container.querySelector('svg[data-mascot]')).toBeNull();
-
-        rerender(
-            <AnalysisStatus
-                analysis={payload({ status: 'queued' })}
-                thinkingMark
-            />,
-        );
-        expect(container.querySelector('svg[data-mascot]')).toHaveAttribute(
-            'data-mascot',
-            'thinking',
-        );
-        expect(container.querySelector('svg[data-mascot]')).toHaveAttribute(
-            'width',
-            '40',
-        );
-
-        rerender(
-            <AnalysisStatus
-                analysis={payload({ status: 'done' })}
-                thinkingMark
-            />,
-        );
-        expect(container.querySelector('svg[data-mascot]')).toBeNull();
     });
 
     it('renders a skeleton placeholder when queued', () => {

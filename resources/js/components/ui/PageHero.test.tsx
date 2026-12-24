@@ -4,34 +4,19 @@ import { describe, expect, it } from 'vitest';
 import PageHero from './PageHero';
 
 describe('PageHero', () => {
-    it('renders the eyebrow and headline children', () => {
+    it('renders the headline children', () => {
         render(
-            <PageHero eyebrow="Today">
+            <PageHero>
                 Every run <em>has a story.</em>
             </PageHero>,
         );
-        expect(screen.getByText('Today')).toBeInTheDocument();
         expect(screen.getByText('has a story.')).toBeInTheDocument();
     });
 
-    it('applies the requested display-scale step', () => {
-        render(<PageHero size="2xl">Hey, runner</PageHero>);
-        expect(screen.getByText('Hey, runner').className).toContain(
-            'text-display-2xl',
-        );
-    });
-
-    it('applies the quote-lg step for the Temari-voice register', () => {
-        render(<PageHero size="quote-lg">the weeks ahead.</PageHero>);
-        expect(screen.getByText('the weeks ahead.').className).toContain(
-            'text-quote-lg',
-        );
-    });
-
-    it('defaults to the lg step and ink text on a cream surface', () => {
+    it('sets the headline in the quote step and ink text', () => {
         render(<PageHero>Plain headline</PageHero>);
         const h1 = screen.getByText('Plain headline');
-        expect(h1).toHaveClass('text-display-lg', 'text-foreground');
+        expect(h1).toHaveClass('text-quote-lg', 'text-foreground');
     });
 
     it('italicizes the whole headline when requested', () => {
@@ -39,21 +24,5 @@ describe('PageHero', () => {
         expect(screen.getByText('Your heart rate zones.').className).toContain(
             'italic',
         );
-    });
-
-    it('wraps a string eyebrow in the standard hero Eyebrow, in the ink-2 tone', () => {
-        render(<PageHero eyebrow="Collection">Trophy wall</PageHero>);
-        expect(screen.getByText('Collection').className).toContain(
-            'text-text-2',
-        );
-    });
-
-    it('renders a ReactNode eyebrow (e.g. BackLink) as-is, unwrapped', () => {
-        render(
-            <PageHero eyebrow={<span data-testid="back">Settings</span>}>
-                Your heart rate zones.
-            </PageHero>,
-        );
-        expect(screen.getByTestId('back')).toBeInTheDocument();
     });
 });

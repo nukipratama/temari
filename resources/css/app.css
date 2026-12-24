@@ -77,8 +77,6 @@
     --text-quote-lg--line-height: 1.3;
     --text-quote-md: 1.125rem;
     --text-quote-md--line-height: 1.4;
-    --text-quote-sm: 0.9375rem;
-    --text-quote-sm--line-height: 1.5;
 
     /* Stat value — the big tabular number on KPI tiles / PR cards. Fixed px
        (not fluid): these sit in fixed-height card layouts. */

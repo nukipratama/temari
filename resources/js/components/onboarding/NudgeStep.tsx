@@ -33,9 +33,7 @@ export default function NudgeStep({
             </div>
 
             <div className="flex items-start gap-2">
-                <PageHero size="quote-lg" italic>
-                    want temari to nudge you?
-                </PageHero>
+                <PageHero italic>want temari to nudge you?</PageHero>
                 <Chip className="mt-1 flex-none">optional</Chip>
             </div>
             <p className="type-body mt-2 text-text-2">

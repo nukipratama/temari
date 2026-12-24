@@ -103,7 +103,7 @@ export default function Inbox({
             <Head title="Inbox" />
             <PageContainer className="flex flex-col gap-4">
                 <header>
-                    <PageHero size="quote-lg" italic>
+                    <PageHero italic>
                         everything i told you, still here.
                     </PageHero>
                     {unread > 0 && (
