@@ -36,11 +36,11 @@ window.SET = {
 
 - `{o}` becomes the option's key and `{g}` the ground. A file ending in `.html` shows as a live page and gets `?ground=`; anything else shows as an image that enlarges on a tap.
 - `width` and `height` size a live page (default 390 by 844). `wide` puts the options below each other in a narrow pane. A view can carry its own `options`.
-- Before and after of a finished PR: options with the keys `before` and `after`, views such as `{ name: 'Plan', file: '{o}-plan-390-{g}.jpg' }`, and `clips: [{ name: 'opening a day', file: 'after-day-390-light.mp4' }]`.
+- Before and after of a finished PR: `options: [{ key: 'before', name: 'today' }, { key: 'after', name: 'this PR' }]` (every option needs a `name`), views such as `{ name: 'Plan', file: '{o}-plan-390-{g}.jpg' }`, and `clips: [{ name: 'opening a day', file: 'after-day-390-light.mp4' }]`.
 
 ### 3. Show it
 
-`.claude/launch.json` is not in git. If it has no `options-preview` entry, add this one:
+`.claude/launch.json` is not in git, so a new worktree has none. Create it as `{ "version": "0.0.1", "configurations": [] }` if it is missing, and add this entry to `configurations` if it is not there:
 
 ```json
 {
@@ -51,7 +51,7 @@ window.SET = {
 }
 ```
 
-Start it with `preview_start`, open `http://localhost:4849/<issue>/`, check it once with a screenshot, and bring the Browser pane forward. Then ask with `AskUserQuestion`, using the option keys, with the trade-off of each. When a UI PR is ready, show its before, after and clips this way before asking about the merge; they stay in the PR as well.
+Start it with `preview_start`, or skip that when another session already serves port 4849: it serves the same folder. Open `http://localhost:4849/<issue>/`, check it once with a screenshot, and bring the Browser pane forward. Then ask with `AskUserQuestion`, using the option keys, with the trade-off of each. When a UI PR is ready, show its before, after and clips this way before asking about the merge; they stay in the PR as well.
 
 ### Who does what
 
