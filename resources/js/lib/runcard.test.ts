@@ -150,7 +150,6 @@ describe('cardPropsFromDetail', () => {
             fastestKm: '5:12/km',
         });
         expect(props.zonePct).toEqual({ Z1: 10, Z2: 60, Z3: 30 });
-        expect(props.paceShape).toEqual([360, 312]);
     });
 
     it('uses the words-form duration when durationFormat is words', () => {
@@ -179,6 +178,5 @@ describe('cardPropsFromDetail', () => {
             fastestKm: undefined,
         });
         expect(props.zonePct).toBeNull();
-        expect(props.paceShape).toEqual([]);
     });
 });

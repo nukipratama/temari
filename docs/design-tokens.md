@@ -400,10 +400,8 @@ end state.
    (`useCountUp`, an ease-out curve with no overshoot — a tallying number should land exactly on
    target), route draw-ins (`.draw-in`, SVG `pathLength` 1 with an animated `stroke-dashoffset`),
    and staggered group reveals (`.reveal` children each carrying their own `--reveal-delay`, fed by
-   [`revealDelay`](../resources/js/lib/styles.ts)). `.fade-in` is the same landing without the
-   travel, for an element whose own box is smaller than the 8px `.reveal` moves through.
-   A popover, a notice or a modal panel that has to leave the way it arrived pairs its entrance
-   class with `data-closing` and
+   [`revealDelay`](../resources/js/lib/styles.ts)). A popover, a notice or a
+   modal panel that has to leave the way it arrived pairs its entrance class with `data-closing` and
    [useExitTransition](../resources/js/hooks/useExitTransition.ts), which holds the element mounted
    for one exit window and reverses the same keyframe.
 3. **Celebratory** — reserved for moments that are actually earned; never layered onto routine

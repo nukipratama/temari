@@ -61,15 +61,6 @@ function parsePaceSeconds(mmss: string): number | null {
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
-// Per-km pace seconds from stream_summary, a pace-shape fallback for when a run has no GPS polyline. Empty when no per-km data exists.
-function paceShapeFromDetail(detail?: ActivityDetail | null): number[] {
-    const perKm = detail?.stream_summary?.per_km;
-    if (!perKm?.length) return [];
-    return perKm
-        .map((split) => parsePaceSeconds(split.pace))
-        .filter((seconds): seconds is number => seconds !== null);
-}
-
 // Mean per-km cadence (spm) from stream_summary, rounded. Null when no cadence
 // data exists on any split.
 export function avgCadenceFromDetail(
@@ -157,7 +148,6 @@ export interface CardPropsFromDetail {
     subtitle: string | null;
     stats: CardStatStrings;
     zonePct: ZonePct | null;
-    paceShape: number[];
 }
 
 export interface CardPropsOptions {
@@ -170,7 +160,7 @@ export interface CardPropsOptions {
 }
 
 /**
- * Derive the `km/duration/trimp/subtitle/stats/zonePct/paceShape` prop bag a
+ * Derive the `km/duration/trimp/subtitle/stats/zonePct` prop bag a
  * `<Card>` renders from a run's detail, in one place. Every `<Card>` call site
  * feeds from this so the `… != null ? … : '—'` sentinels can't drift. `subtitle`
  * is `null` when detail is absent (callers that always have a detail get the
@@ -198,6 +188,5 @@ export function cardPropsFromDetail(
             : null,
         stats: buildCardStats(detail),
         zonePct: zonePctFromDetail(detail),
-        paceShape: paceShapeFromDetail(detail),
     };
 }
