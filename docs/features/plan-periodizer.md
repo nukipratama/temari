@@ -340,7 +340,7 @@ behind it — `GrantSeasonUnlocksAction`, the `season.{id}.track_{N}` grants and
 `season.tiers_kept_from_past_seasons` count — went with the rest of the unlock system, since
 nothing had rendered any of it since the module was cut. What remains is the `SeasonGoal` set itself, resolved
 live by [SeasonGoalResolver](../../app/Services/Gamification/SeasonGoalResolver.php) for the season
-record and the narration; no screen draws a goal. Plan's `season` prop is the season
+record; no screen draws a goal. Plan's `season` prop is the season
 frame alone, with no goals and no season record.
 
 The per-goal `GoalCard` grid under the season summary is gone: the tier module was replaced with
