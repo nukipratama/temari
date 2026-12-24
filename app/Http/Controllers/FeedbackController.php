@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFeedbackRequest;
 use App\Models\Feedback;
+use App\Support\RunningBuild;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 
@@ -33,6 +34,7 @@ class FeedbackController extends Controller
         $flag->fill([
             'reason' => $request->reason(),
             'note' => $request->note(),
+            'build_commit' => RunningBuild::commit(),
             'superseded_at' => null,
         ]);
         $flag->created_at = Carbon::now();

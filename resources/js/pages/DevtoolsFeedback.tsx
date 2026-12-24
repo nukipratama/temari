@@ -15,10 +15,12 @@ export interface FeedbackFlagRow {
     subject_url: string | null;
     reason: string | null;
     note: string | null;
+    /** The short commit it was filed on; null for older flags. */
+    build: string | null;
     superseded: boolean;
 }
 
-const COLUMNS = ['when', 'runner', 'subject', 'reason', 'note'];
+const COLUMNS = ['when', 'runner', 'subject', 'reason', 'note', 'build'];
 
 export default function DevtoolsFeedback({
     rows,
@@ -40,7 +42,7 @@ export default function DevtoolsFeedback({
                     subtitle="last 200 flags."
                     tone="accent"
                     columns={COLUMNS}
-                    minWidth={640}
+                    minWidth={720}
                     rows={rows}
                     rowKey={(row) => row.id}
                     emptyState={
@@ -89,6 +91,7 @@ function FeedbackCells({ row }: Readonly<{ row: FeedbackFlagRow }>) {
             >
                 {row.note ?? '—'}
             </td>
+            <Td className="tabular-nums">{row.build ?? '—'}</Td>
         </>
     );
 }

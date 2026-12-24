@@ -17,6 +17,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Running Build
+    |--------------------------------------------------------------------------
+    |
+    | The latest release and the commit the image was built from. The image
+    | sets both; anywhere else they are null.
+    |
+    */
+
+    'version' => env('BUILD_VERSION') ?: null,
+
+    'commit' => env('BUILD_COMMIT') ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 /** @return Collection<int, non-empty-string> */
@@ -92,4 +94,47 @@ it('loads and lists the image only when an image input changed, never on a main 
         ->and(data_get($workflow, 'jobs.image.with.inspect'))->toBe("\${{ needs.changes.outputs.image_inspect == 'true' }}")
         ->and(data_get($workflow, 'jobs.changes.outputs.image_inspect'))->toBe('${{ steps.decide.outputs.image_inspect }}')
         ->and(data_get(collect(arrayOf(data_get($workflow, 'jobs.changes.steps')))->firstWhere('id', 'decide'), 'env.IMAGE'))->toBe('${{ steps.filter.outputs.image }}');
+})->group('structure');
+
+it('builds both images from the resolved release and commit, over a checkout that has the tags', function (): void {
+    $steps = collect(arrayOf(data_get(Yaml::parseFile(base_path('.github/workflows/ci-image.yml')), 'jobs.build.steps')));
+    $builds = $steps->filter(fn (mixed $step): bool => is_string($uses = data_get($step, 'uses')) && str_starts_with($uses, 'docker/build-push-action@'));
+
+    expect(data_get($steps->first(), 'with.fetch-depth'))->toBe(0)
+        ->and($builds)->toHaveCount(2)
+        ->and($builds->map(fn (mixed $step): mixed => data_get($step, 'with.build-args'))->unique()->values()->all())
+        ->toBe(["BUILD_VERSION=\${{ steps.release.outputs.version }}\nBUILD_COMMIT=\${{ github.sha }}\n"]);
+})->group('structure');
+
+it('resolves the newest release tag in the history, and none without failing', function (array $tags, string $expected): void {
+    $run = data_get(collect(arrayOf(data_get(Yaml::parseFile(base_path('.github/workflows/ci-image.yml')), 'jobs.build.steps')))->firstWhere('id', 'release'), 'run');
+    assert(is_string($run));
+    $repo = sys_get_temp_dir().'/release-tag-'.uniqid();
+    File::ensureDirectoryExists($repo);
+    $git = 'git -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false -c core.hooksPath=/dev/null';
+    $setup = ["git init -q .", "{$git} commit -q --allow-empty -m one"];
+    foreach ($tags as $tag) {
+        $setup[] = "git tag {$tag}";
+    }
+    $setup[] = 'git checkout -q -b later';
+    $setup[] = "{$git} commit -q --allow-empty -m two";
+    $setup[] = 'git tag v9.0.0';
+    $setup[] = 'git checkout -q -';
+
+    $process = Process::fromShellCommandline("set -e\n".implode("\n", $setup)."\n".$run, $repo, ['GITHUB_OUTPUT' => "{$repo}/out"]);
+    $process->run();
+    $output = trim((string) file_get_contents("{$repo}/out"));
+    File::deleteDirectory($repo);
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
+        ->and($output)->toBe("version={$expected}");
+})->with([
+    'two-digit minor beats one digit' => [['v0.8.0', 'v0.10.0', 'v0.9.1'], 'v0.10.0'],
+    'other tags ignored' => [['archive/v2', 'v3', 'v1.0.0-rc1', 'v0.8.0'], 'v0.8.0'],
+    'no tags' => [[], ''],
+])->group('structure');
+
+it('sets the build values after every step that makes a layer', function (): void {
+    expect(Str::afterLast((string) file_get_contents(base_path('Dockerfile')), 'ARG BUILD_VERSION='))->not->toMatch('/^(RUN|COPY|ADD) /m')
+        ->and((string) file_get_contents(base_path('Dockerfile')))->toContain("ENV BUILD_VERSION=\$BUILD_VERSION BUILD_COMMIT=\$BUILD_COMMIT");
 })->group('structure');

@@ -160,3 +160,13 @@ it('rejects an unknown subject type', function (): void {
 
     expect(Feedback::query()->count())->toBe(0);
 });
+
+it('saves the running commit with the flag, or none outside a deployed image', function (?string $commit): void {
+    config(['app.commit' => $commit]);
+    $user = User::factory()->create(['onboarded_at' => now()]);
+    $day = PlannedSession::factory()->for($user)->create();
+
+    $this->actingAs($user)->post(route('feedback.store'), flagPayload($day))->assertRedirect();
+
+    expect(Feedback::query()->sole()->build_commit)->toBe($commit);
+})->with([['eaca79267000000000000000000000000000abcd'], [null]]);

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Telegram\TelegramLinkToken;
 use App\Support\Cooldown;
 use App\Support\DataUseStatement;
+use App\Support\RunningBuild;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,6 +38,7 @@ class SettingsController extends Controller
             )->remaining(),
             'hrZones' => $this->resolveHrZones($user),
             'trainingPreferences' => $this->resolveTrainingPreferences($user, $trainingPreference),
+            'build' => RunningBuild::line(),
         ]);
     }
 

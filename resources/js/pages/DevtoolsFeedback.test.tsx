@@ -15,6 +15,7 @@ function row(overrides: Partial<FeedbackFlagRow> = {}): FeedbackFlagRow {
         subject_url: '/plan',
         reason: 'wrong day',
         note: null,
+        build: null,
         superseded: false,
         ...overrides,
     };
@@ -36,6 +37,15 @@ describe('DevtoolsFeedback', () => {
             'href',
             '/plan',
         );
+    });
+
+    it('names the build a flag was filed on', () => {
+        render(<DevtoolsFeedback rows={[row({ build: 'eaca792' })]} />);
+
+        expect(
+            screen.getByRole('columnheader', { name: 'build' }),
+        ).toBeInTheDocument();
+        expect(screen.getByText('eaca792')).toBeInTheDocument();
     });
 
     it('marks a flag whose narration has since been replaced', () => {
@@ -78,7 +88,19 @@ describe('DevtoolsFeedback', () => {
     });
 
     it('shows a dash when there is no note', () => {
-        render(<DevtoolsFeedback rows={[row({ note: null })]} />);
+        render(
+            <DevtoolsFeedback rows={[row({ note: null, build: 'eaca792' })]} />,
+        );
+
+        expect(screen.getByText('—')).toBeInTheDocument();
+    });
+
+    it('shows a dash for a flag filed before builds were saved', () => {
+        render(
+            <DevtoolsFeedback
+                rows={[row({ note: 'reads wrong', build: null })]}
+            />,
+        );
 
         expect(screen.getByText('—')).toBeInTheDocument();
     });

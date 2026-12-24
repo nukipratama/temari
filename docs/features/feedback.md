@@ -28,7 +28,7 @@ The two things the app asserts that a runner can disagree with are a day the pla
 
 ## What a row is
 
-[Feedback](../../app/Models/Feedback.php) is deliberately thin: who, what they flagged, why, an optional note, when, and whether the thing it was about has since been replaced. There is no reply and no `updated_at` — nothing else is read at runtime, so anything more would be a field that only ever rots.
+[Feedback](../../app/Models/Feedback.php) is deliberately thin: who, what they flagged, why, an optional note, when, the commit that was running (`build_commit`, null on older rows and outside a deployed image), and whether the thing it was about has since been replaced. There is no reply and no `updated_at` — nothing else is read at runtime, so anything more would be a field that only ever rots.
 
 `reason` is a [FeedbackReason](../../app/Enums/FeedbackReason.php), and each case belongs to exactly one subject: `facts wrong` / `tone off` / `too long` / `ignores my plan` read a narration, `wrong day` / `too hard` / `too easy` / `wrong pace` read a prescription. The request validates the pair, not the value alone, so `tone_off` on a plan day is a 422. It is nullable because the rows written before reasons existed keep their null.
 
@@ -73,7 +73,7 @@ No flag is drawn at all on a subject this athlete has already flagged, which mea
 
 ## Reading the rows
 
-[DevtoolsFeedbackController](../../app/Http/Controllers/DevtoolsFeedbackController.php), behind the `devtools` middleware group in [web.php](../../routes/web.php) alongside `/devtools/design` and `/devtools/narration`, lists the last 200 rows newest first as [DevtoolsFeedback](../../resources/js/pages/DevtoolsFeedback.tsx): when, the runner's name, the flagged subject, the reason (lowercase, marked `superseded` when the narration has since been replaced), and the note (truncated, full text on hover). The athlete narration page carries the same mark on its own flag chip. It is read-only — no reply, no status change, matching the row shape above.
+[DevtoolsFeedbackController](../../app/Http/Controllers/DevtoolsFeedbackController.php), behind the `devtools` middleware group in [web.php](../../routes/web.php) alongside `/devtools/design` and `/devtools/narration`, lists the last 200 rows newest first as [DevtoolsFeedback](../../resources/js/pages/DevtoolsFeedback.tsx): when, the runner's name, the flagged subject, the reason (lowercase, marked `superseded` when the narration has since been replaced), the note (truncated, full text on hover), and the short commit it was filed on. The athlete narration page carries the same mark on its own flag chip. It is read-only — no reply, no status change, matching the row shape above.
 
 The subject link reuses [AnalysisMessagePresenter::url()](../../app/Services/Telegram/AnalysisMessagePresenter.php), the same resolver the tap-through notification already uses, rather than a second URL map: a `plan_day` subject links to `/plan`, a `narration` subject links through to the run/recap/month page when the presenter knows that analysis type, and reads as label-only text otherwise. A narration whose `Analysis` row is gone reads as "narration (deleted)".
 

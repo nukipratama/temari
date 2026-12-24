@@ -177,3 +177,10 @@ it('shows a connected intervals.icu athlete without ever sending the key', funct
         ->where('dataUse.points', DataUseStatement::points(intervalsIcuConnected: true)));
     expect($response->getContent())->not->toContain('never-shown');
 });
+
+it('hands the page the running build, or none outside a deployed image', function (?string $commit, ?string $line): void {
+    config(['app.version' => 'v0.8.0', 'app.commit' => $commit]);
+
+    $this->actingAs(User::factory()->create())->get('/settings')
+        ->assertInertia(fn (Assert $page) => $page->where('build', $line));
+})->with([['eaca79267000000000000000000000000000abcd', 'v0.8.0 · eaca792'], [null, null]]);
