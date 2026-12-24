@@ -11,15 +11,52 @@ interface Entry {
 
 /** One history entry per open overlay, in the order they were pushed. */
 const entries: Entry[] = [];
-let pendingPops = 0;
+/** Opened while an earlier pop is still on its way, which would take their entry instead. */
+const waiting: Entry[] = [];
+let popping = false;
+/** Entries to pop once the pop on its way has landed; two at once can land as one. */
+let owedPops = 0;
 let stateBeforePop: unknown = null;
 /** The page's latest history state while an overlay entry sits on top of it. */
 let pageState: unknown = null;
+let pageUrl = '';
+
+function rememberPage(): void {
+    pageState = window.history.state;
+    pageUrl = window.location.href;
+}
+
+function pushEntry(entry: Entry): void {
+    rememberPage();
+    window.history.pushState(pageState, '');
+    entries.push(entry);
+}
+
+/** Puts the page back when Back overtook an entry's push and landed on the page before. */
+function restorePage(): void {
+    const page = new URL(pageUrl);
+    if (
+        page.pathname === window.location.pathname &&
+        page.search === window.location.search
+    ) {
+        window.history.replaceState(pageState, '');
+        return;
+    }
+
+    window.history.pushState(pageState, '', pageUrl);
+    entries.forEach(() => window.history.pushState(pageState, ''));
+}
 
 function pop(count: number): void {
-    pendingPops++;
+    owedPops += count;
+    if (popping) {
+        return;
+    }
+
+    popping = true;
     stateBeforePop = window.history.state;
-    window.history.go(-count);
+    window.history.go(-owedPops);
+    owedPops = 0;
 }
 
 function popClosedEntries(): void {
@@ -34,11 +71,16 @@ function popClosedEntries(): void {
 }
 
 function onPopState(event: PopStateEvent): void {
-    if (pendingPops > 0) {
-        pendingPops--;
+    if (popping) {
+        popping = false;
         event.stopImmediatePropagation();
         // Inertia may have rewritten the overlay's entry (a same-URL visit), so the page underneath keeps that state.
         window.history.replaceState(stateBeforePop, '');
+        if (owedPops > 0) {
+            pop(0);
+        } else {
+            waiting.splice(0).forEach(pushEntry);
+        }
         return;
     }
 
@@ -47,7 +89,7 @@ function onPopState(event: PopStateEvent): void {
         return;
     }
     event.stopImmediatePropagation();
-    window.history.replaceState(pageState, '');
+    restorePage();
     if (top.stays) {
         window.history.pushState(pageState, '');
         entries.push(top);
@@ -57,11 +99,12 @@ function onPopState(event: PopStateEvent): void {
 }
 
 function closeAll(): number {
-    const open = entries
+    const open = [...entries, ...waiting]
         .filter((entry) => !entry.closed && !entry.stays)
         .reverse();
     const count = entries.length;
     entries.length = 0;
+    waiting.length = 0;
     open.forEach((entry) => entry.close());
     return count;
 }
@@ -70,15 +113,15 @@ function onVisitStart(event: {
     detail: { visit: { preserveState: unknown; prefetch: boolean } };
 }): void {
     const { visit } = event.detail;
-    if (entries.length === 0 || visit.preserveState || visit.prefetch) {
+    if (visit.preserveState || visit.prefetch) {
         return;
     }
 
-    pop(closeAll());
+    popOverlays();
 }
 
 function onBeforeUpdate(event: { detail: { page: { url: string } } }): void {
-    if (entries.length === 0) {
+    if (entries.length + waiting.length === 0) {
         return;
     }
 
@@ -94,7 +137,7 @@ function onBeforeUpdate(event: { detail: { page: { url: string } } }): void {
 
 function onVisitSuccess(): void {
     if (entries.length > 0) {
-        pageState = window.history.state;
+        rememberPage();
     }
 }
 
@@ -151,11 +194,16 @@ export function useOverlayHistory(
         }
 
         const entry: Entry = { close: () => close(), closed: false, stays };
-        pageState = window.history.state;
-        window.history.pushState(window.history.state, '');
-        entries.push(entry);
+        if (popping) {
+            waiting.push(entry);
+        } else {
+            pushEntry(entry);
+        }
 
         return () => {
+            if (waiting.includes(entry)) {
+                waiting.splice(waiting.indexOf(entry), 1);
+            }
             if (entries.includes(entry)) {
                 entry.closed = true;
                 popClosedEntries();
