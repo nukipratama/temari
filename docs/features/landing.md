@@ -29,7 +29,7 @@ The page shows the comparison before it explains it: opening → ask → mechani
 
 1. **The opening.** [PairHero](../../resources/js/components/landing/PairHero.tsx) is the app's own `EffortHero`: one run and its match as two rings around temari's face, and the gap as the big number. Three buttons switch the outcome (a better day, a worse one, too early), so a stranger sees that a bad day is named and that a thin history gets no trend.
 2. **The first ask.** `ConnectPanel` sits on the first screen at 390 and 1280, also under the error banner.
-3. **How the match is found.** [MatchFinder](../../resources/js/components/landing/MatchFinder.tsx) narrows 50 past runs to one, a rule at a time. The rules are readable before the tap, and the match it lands on is the pair the opening shows. They paraphrase [[past-you-engine]] (`PastYouMatcher`, on the run page's `findMatch()` path, which prefers the oldest match); if the matcher's rules change, this section is wrong.
+3. **How the match is found.** [MatchFinder](../../resources/js/components/landing/MatchFinder.tsx) narrows 50 past runs to one, a rule at a time. The rules are readable before the tap, and the match it lands on is the pair the opening shows. They paraphrase [[past-you-engine]] (`PastYouMatcher`, on the run page's `findMatch()` path, which prefers the oldest match): pace band, distance, temperature and climb, and the gap in days; if the matcher's rules change, this section is wrong.
 4. **The rest of the app.** [AppCards](../../resources/js/components/landing/AppCards.tsx) draws the app's own parts (`SplitsChart`, the plan's day bars, `StatTile`, the verdict wording from `verdict.ts`).
 5. **Your data**, with the training disclaimer, folded behind one row.
 6. A closing `ConnectPanel`.
