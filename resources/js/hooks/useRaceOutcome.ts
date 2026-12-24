@@ -5,6 +5,8 @@ import { useDemoGuard } from '@/hooks/useDemoGuard';
 
 export interface RaceOutcomeActions {
     processing: boolean;
+    /** Goes up with each saved answer. */
+    saves: number;
     confirmRun: (activityId: number) => void;
     saveTime: (finishTimeSec: number) => void;
     didNotRun: () => void;
@@ -15,6 +17,7 @@ export interface RaceOutcomeActions {
 /** What the athlete can answer about a race that has passed; any answer can be changed later. */
 export function useRaceOutcome(raceId: number): RaceOutcomeActions {
     const [processing, setProcessing] = useState(false);
+    const [saves, setSaves] = useState(0);
     const { open, setOpen, guard } = useDemoGuard();
 
     const post = (payload: Record<string, number | string>) => {
@@ -22,6 +25,7 @@ export function useRaceOutcome(raceId: number): RaceOutcomeActions {
             router.post(`/race/${raceId}/outcome`, payload, {
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
+                onSuccess: () => setSaves((count) => count + 1),
                 onFinish: () => setProcessing(false),
             }),
         );
@@ -29,6 +33,7 @@ export function useRaceOutcome(raceId: number): RaceOutcomeActions {
 
     return {
         processing,
+        saves,
         confirmRun: (activityId) =>
             post({ outcome: 'confirmed', activity_id: activityId }),
         saveTime: (finishTimeSec) =>

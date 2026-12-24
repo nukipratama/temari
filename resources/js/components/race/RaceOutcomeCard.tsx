@@ -57,6 +57,7 @@ export default function RaceOutcomeCard({
     return (
         <>
             <FoldCard
+                key={outcome.saves}
                 title={title}
                 detail={detail}
                 defaultOpen={state === 'pending'}

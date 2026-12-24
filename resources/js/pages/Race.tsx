@@ -59,11 +59,6 @@ const RaceGoalForm = tapIsland(() => import('@/components/race/RaceGoalForm'));
 
 const FORM_ID = 'race-goal-form';
 
-/** A new answer remounts the race's row, which closes it. */
-function answerKey({ id, outcome }: PastRace): string {
-    return `${id}-${outcome.state}-${outcome.finish_time_sec ?? ''}`;
-}
-
 /**
  * Race opens on the target against the time recent runs support, or, with no
  * race ahead, on the last result or the way to set one. The stepping stone,
@@ -138,7 +133,7 @@ export default function Race({
     );
     const earlierCards = pastRaces
         .filter((past) => past !== pastResult)
-        .map((past) => <RaceOutcomeCard key={answerKey(past)} race={past} />);
+        .map((past) => <RaceOutcomeCard key={past.id} race={past} />);
 
     if (!hasRace) {
         return (
@@ -146,7 +141,7 @@ export default function Race({
                 <Head title="Race" />
                 {pastResult ? (
                     <RaceResultHero
-                        key={answerKey(pastResult)}
+                        key={pastResult.id}
                         race={pastResult}
                         action={setRace('set your next race')}
                     />
@@ -174,7 +169,7 @@ export default function Race({
                     {form}
                     {pastResult?.outcome.state === 'confirmed' && (
                         <RaceOutcomeCard
-                            key={answerKey(pastResult)}
+                            key={pastResult.id}
                             race={pastResult}
                             correcting
                         />

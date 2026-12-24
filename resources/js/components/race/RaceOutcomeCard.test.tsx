@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PastRace } from '@/types/inertia';
@@ -120,6 +120,20 @@ describe('RaceOutcomeCard', () => {
         expect(
             screen.getByRole('button', { name: 'i did not run it' }),
         ).toBeInTheDocument();
+    });
+
+    it('closes after a save, even one that repeats the answer', () => {
+        render(<RaceOutcomeCard race={pastRace({ state: 'did_not_run' })} />);
+        fireEvent.click(screen.getByRole('button', { name: /Jakarta 10K/ }));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'i did not run it' }),
+        );
+
+        act(() => lastPostCall()?.[2]?.onSuccess?.({} as never));
+
+        expect(
+            screen.getByRole('button', { name: /Jakarta 10K/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('only offers the change when the hero already tells the result', () => {
