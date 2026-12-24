@@ -48,7 +48,7 @@ const tap = (name: string) =>
 
 describe('trainingSummary', () => {
     it.each([
-        [SET, '5x a week · long run Sunday'],
+        [SET, '5x a week · long run sunday'],
         [{ ...SET, long_run_day: null }, '5x a week'],
         [EMPTY, 'temari picks your days'],
     ])('says what is saved', (training, summary) => {

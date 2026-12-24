@@ -141,7 +141,7 @@ describe('Settings', () => {
         );
 
         for (const line of [
-            '4x a week · long run Sunday',
+            '4x a week · long run sunday',
             'max 180 · estimated',
             'intervals.icu · not connected',
             'off',

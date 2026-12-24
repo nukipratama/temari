@@ -59,7 +59,7 @@ function weekPlanShownReadiness(array $day): array
     return arrayOf(data_get(json_decode($payload, true, flags: JSON_THROW_ON_ERROR), 'effective.readiness_assessment'));
 }
 
-/** @return array{phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>} */
+/** @return array{phase: string, zone: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>} */
 function weekPlanHome(User $user): array
 {
     return nonNull(app(CurrentWeekPlanBuilder::class)->forUser($user, Carbon::today()));
@@ -366,6 +366,21 @@ it('renders ran_anyway true for a past, unscored rest day with a logged run', fu
 
     expect($day['status'])->toBe('done')
         ->and($day['ran_anyway'])->toBeTrue();
+
+    Carbon::setTestNow();
+});
+
+it('sends the general zone for a week of a season with no race, and the block zone with no season', function (): void {
+    Carbon::setTestNow('2026-08-12');
+    $user = User::factory()->create();
+    seedWeekOfSessions($user, Carbon::today()->startOfWeek(Carbon::MONDAY));
+
+    expect(weekPlanHome($user)['zone'])->toBe('block');
+
+    Season::factory()->for($user)->create(['starts_at' => '2026-08-10', 'ends_at' => '2026-09-06', 'race_goal_id' => null]);
+    app()->forgetScopedInstances();
+
+    expect(weekPlanHome($user)['zone'])->toBe('general');
 
     Carbon::setTestNow();
 });

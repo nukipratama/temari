@@ -32,7 +32,7 @@ export function trainingSummary(training: TrainingPreferences): string {
         training.sessions_per_week === null
             ? 'temari picks your days'
             : `${training.sessions_per_week}x a week`,
-        ...(longRun ? [`long run ${longRun.name}`] : []),
+        ...(longRun ? [`long run ${longRun.name.toLowerCase()}`] : []),
     ];
 
     return parts.join(' · ');

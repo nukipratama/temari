@@ -19,6 +19,7 @@ import { useCountUp } from '@/hooks/useCountUp';
 import { cn } from '@/lib/cn';
 import { useTodayIso } from '@/lib/pace';
 import { deltaDirection, ranHot, weekdayLabel } from '@/lib/plan';
+import { PHASE_LABEL, seasonPhaseKey } from '@/lib/planPhases';
 
 const STATUS_LABEL: Record<string, string> = {
     planned: 'upcoming',
@@ -101,6 +102,7 @@ export default function WeekPlanWidget({
     const scaleKm = weekBarScaleKm(weekPlan.days);
     const actualKm = snapshot?.distance_km ?? 0;
     const actualTweened = useCountUp(actualKm);
+    const phaseKey = seasonPhaseKey(weekPlan);
 
     return (
         <section>
@@ -111,7 +113,7 @@ export default function WeekPlanWidget({
                 </h2>
                 <p className="type-label text-text-2">
                     of {weekPlan.planned_km_this_week.toFixed(1)} ·{' '}
-                    {weekPlan.phase}
+                    {PHASE_LABEL[phaseKey] ?? phaseKey}
                 </p>
             </div>
             {weekPlan.planned_km_eased_from !== null && (

@@ -148,6 +148,7 @@
     "weekPlan.planned_km_eased_from",
     "weekPlan.planned_km_this_week",
     "weekPlan.race_today",
+    "weekPlan.zone",
     "weekSize",
     "weekSize.facts",
     "weekSize.facts[].label",

@@ -23,8 +23,6 @@ const twMerge = extendTailwindMerge({
                 'text-eyebrow-hero',
                 'text-stat',
                 'text-stat-sm',
-                'text-stat-tile',
-                'text-stat-tile-fit',
                 'text-meta',
                 'text-prose',
                 'text-stat-fluid',

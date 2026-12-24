@@ -19,7 +19,7 @@ function renderHero(overrides: Partial<EditablePlanDay> = {}) {
     render(
         <>
             <button type="button" role="tab" id="thu">
-                Thu
+                thu
             </button>
             <DayHero
                 id="panel"
@@ -41,12 +41,12 @@ describe('DayHero', () => {
     it("is the panel its bar names, painted in the day's effort", () => {
         renderHero();
 
-        const panel = screen.getByRole('tabpanel', { name: 'Thu' });
+        const panel = screen.getByRole('tabpanel', { name: 'thu' });
         expect(panel.querySelector('[data-tone]')).toHaveAttribute(
             'data-tone',
             'steady',
         );
-        expect(panel).toHaveTextContent('Thu, jun 18 · next up');
+        expect(panel).toHaveTextContent('thu, jun 18 · next up');
     });
 
     it('skips in one tap', () => {

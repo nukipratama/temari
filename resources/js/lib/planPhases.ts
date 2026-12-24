@@ -1,5 +1,7 @@
 import type { SeasonSummaryWeek } from '@/lib/plan';
 
+type PhaseWeek = Pick<SeasonSummaryWeek, 'phase' | 'zone'>;
+
 /** The shared group key every week before the race block opens displays under, regardless of the self-scaled cycle's own build/deload phase. */
 export const GENERAL_PHASE_KEY = 'general';
 
@@ -11,12 +13,12 @@ export const GENERAL_PHASE_KEY = 'general';
  * everywhere a week's phase would otherwise be shown or grouped: the phase
  * ribbon and the timeline's phase runs.
  */
-export function phaseGroupKey(week: SeasonSummaryWeek): string {
+export function phaseGroupKey(week: PhaseWeek): string {
     return week.zone === 'general' ? GENERAL_PHASE_KEY : week.phase;
 }
 
 /** The season card's phase: like phaseGroupKey, but a deload inside the general zone still reads as one. */
-export function seasonPhaseKey(week: SeasonSummaryWeek): string {
+export function seasonPhaseKey(week: PhaseWeek): string {
     return week.zone === 'general' && week.phase === 'deload'
         ? 'deload'
         : phaseGroupKey(week);

@@ -6,6 +6,7 @@ namespace App\Services\Run\Plan;
 
 use App\Enums\PlanPhase;
 use App\Enums\RaceSupport;
+use App\Models\Season;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
@@ -78,6 +79,20 @@ final class PhaseSchedule
         return $raceDate->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(
             ($raceDistanceM <= RaceSupport::MARATHON_CLASS_ABOVE_M ? self::BLOCK_WEEKS : self::LONG_RACE_BLOCK_WEEKS) - 1,
         );
+    }
+
+    /**
+     * The season's arc: built to its race, or self-scaled across its span without one.
+     *
+     * @return list<array{week_start: Carbon, phase: PlanPhase, zone: string}>
+     */
+    public static function forSeason(Season $season): array
+    {
+        $race = $season->raceGoal;
+
+        return $race === null
+            ? self::selfScaled($season->starts_at, max(1, (int) $season->starts_at->diffInWeeks($season->ends_at) + 1))
+            : self::forRace($season->starts_at, $race->race_date, (float) $race->distance_m);
     }
 
     /**

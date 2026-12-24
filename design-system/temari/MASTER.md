@@ -31,27 +31,27 @@ ground-reactive semantic classes (`bg-background`, `bg-card`, `bg-secondary`, `t
 Pewter is unchanged: sky (cold near-black), horizon (lime), cream (cold near-white), plus the
 leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../docs/design-tokens.md).
 
-| Role | Token | Notes |
-|------|-------|-------|
-| CTA | `bg-horizon` + `text-sky` | Never white or `text-foreground` on lime |
-| Page | `bg-background` | |
-| Stat tile | `bg-secondary` | A filled block inside a section |
-| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest, empty days, History, Trends, Race and Profile, lime on race day |
-| Card | `bg-card` | Soft: no border, no shadow |
-| Divider | `border-border` | A hairline between rows inside a card |
-| Focus | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` | |
+| Role       | Token                                                        | Notes                                                                                                  |
+| ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| CTA        | `bg-horizon` + `text-sky`                                    | Never white or `text-foreground` on lime                                                               |
+| Page       | `bg-background`                                              |                                                                                                        |
+| Stat tile  | `bg-secondary`                                               | A filled block inside a section                                                                        |
+| Hero block | `EFFORT_BLOCK_CLASS`                                         | The day's effort color, dark for rest, empty days, History, Trends, Race and Profile, lime on race day |
+| Card       | `bg-card`                                                    | Soft: no border, no shadow                                                                             |
+| Divider    | `border-border`                                              | A hairline between rows inside a card                                                                  |
+| Focus      | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` |                                                                                                        |
 
 ### Effort colors
 
 Every hero, run row and plan bar carries its **effort**, and color means effort everywhere it marks a run.
 
-| Effort | Source | Stripe / bar |
-|--------|--------|--------------|
-| easy | `SessionType::Easy` | `leaf` |
-| steady | `SessionType::Long`, `SessionType::Tempo` | `citrus` |
-| hard | `SessionType::Interval`, `SessionType::Race` | `ember` |
-| rest | `SessionType::Rest` | `border`, dashed |
-| unknown | no plan match and no heart rate | `border`, solid |
+| Effort  | Source                                       | Stripe / bar     |
+| ------- | -------------------------------------------- | ---------------- |
+| easy    | `SessionType::Easy`                          | `leaf`           |
+| steady  | `SessionType::Long`, `SessionType::Tempo`    | `citrus`         |
+| hard    | `SessionType::Interval`, `SessionType::Race` | `ember`          |
+| rest    | `SessionType::Rest`                          | `border`, dashed |
+| unknown | no plan match and no heart rate              | `border`, solid  |
 
 A run's effort is its matched planned session's type. An unplanned run is classified from its
 heart-rate zones (#1266). The fill carries the color; any label beside it uses the `-ink` member. A
@@ -62,11 +62,11 @@ block or bar with text **on** it uses the deeper block fill instead: cream on th
 
 Three faces, one job each. No fourth face.
 
-| Face | Class | Speaks |
-|------|-------|--------|
-| Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **page titles** |
-| Plus Jakarta Sans | `font-sans` | Everything else, **numbers included**, always with `tabular-nums` |
-| JetBrains Mono | `font-mono` | Code in the catalogue, the wordmark, the share-card prints, the operator's Pulse cards |
+| Face              | Class        | Speaks                                                                                 |
+| ----------------- | ------------ | -------------------------------------------------------------------------------------- |
+| Fraunces italic   | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **page titles**     |
+| Plus Jakarta Sans | `font-sans`  | Everything else, **numbers included**, always with `tabular-nums`                      |
+| JetBrains Mono    | `font-mono`  | Code in the catalogue, the wordmark, the share-card prints, the operator's Pulse cards |
 
 - **Six text styles** ([design-tokens.md § Type scale](../../docs/design-tokens.md)): `.type-hero`,
   `.type-figure`, `.type-title`, `.type-voice`, `.type-body`, `.type-label`. New UI uses no other
@@ -117,20 +117,20 @@ component instead of hand-rolling a near copy.
 
 `temari/EffortHero` opens a page: the ring gauge, one figure, up to three facts, Temari's line.
 
-| Day | Block | Figure |
-|-----|-------|--------|
-| Session | its effort color | km run, or km to run |
-| Rest | dark, sleepy face, dotted day ring | the word "rest" |
-| Race day | lime, the only lime block | goal time |
-| Missed session | today's own color, the missed one as a row inside with "move it" | today's |
-| No plan | dark, neutral face | this week's km, with a "set up a plan" button |
-| No runs | dark, sleepy face | none, with a "sync now" button |
-| History | dark | the newest week's km, or the viewed month's under its month arrows |
-| Trends | dark, the long-term load line as its gauge | today's long-term load |
-| Race | dark, the target facing the supported time over a line with the gap; lime on race day | the two times, one size, `type-figure` scaled to fit |
-| A finished race | dark, a whole ring | the finish time |
-| Profile | dark, a ring split by time in each heart rate zone | all-time km |
-| One run | its effort color, the run's name on top (`heading`) | distance in km, then time, pace, heart rate |
+| Day             | Block                                                                                 | Figure                                                             |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Session         | its effort color                                                                      | km run, or km to run                                               |
+| Rest            | dark, sleepy face, dotted day ring                                                    | the word "rest"                                                    |
+| Race day        | lime, the only lime block                                                             | goal time                                                          |
+| Missed session  | today's own color, the missed one as a row inside with "move it"                      | today's                                                            |
+| No plan         | dark, neutral face                                                                    | this week's km, with a "set up a plan" button                      |
+| No runs         | dark, sleepy face                                                                     | none, with a "sync now" button                                     |
+| History         | dark                                                                                  | the newest week's km, or the viewed month's under its month arrows |
+| Trends          | dark, the long-term load line as its gauge                                            | today's long-term load                                             |
+| Race            | dark, the target facing the supported time over a line with the gap; lime on race day | the two times, one size, `type-figure` scaled to fit               |
+| A finished race | dark, a whole ring                                                                    | the finish time                                                    |
+| Profile         | dark, a ring split by time in each heart rate zone                                    | all-time km                                                        |
+| One run         | its effort color, the run's name on top (`heading`)                                   | distance in km, then time, pace, heart rate                        |
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
   has nothing to fill; a solid one has not started. Its numbers are always printed beside it.
@@ -158,12 +158,11 @@ component instead of hand-rolling a near copy.
 ### Stat tiles
 
 - Two or more side-by-side numbers go in tiles: `bg-secondary`, `rounded-sm`, no border, no shadow.
-- A tile holds one eyebrow and one number.
-- The icon and label sit on top and the number reads first, big, below them: `ui/StatTile` sets it
-  at `text-stat-tile-fit` (up to 24px on a phone, never wider than its tile) and
-  `md:text-stat-tile` (30px from tablet up). A unit sits beside the number at label size and drops
-  to its own line when the tile is too narrow. A three-up tile row falls back to two columns below
-  360px (`grid-cols-2 min-[360px]:grid-cols-3`).
+- A tile holds one label and one number.
+- The icon and label sit on top and the number below them, in the same two styles as the Trends
+  record tiles: `ui/StatTile` sets the label `type-label` and the number `type-title`. A unit sits
+  beside the number at label size and drops to its own line when the tile is too narrow. A three-up
+  tile row falls back to two columns below 360px (`grid-cols-2 min-[360px]:grid-cols-3`).
 - A lone secondary number is a plain stat line, never a single tile. A section's hero number is
   never tiled either — it sits large and untiled above whatever follows.
 

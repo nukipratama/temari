@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\PlanPhase;
+use App\Models\RaceGoal;
+use App\Models\Season;
 use App\Services\Run\Plan\PhaseSchedule;
 use Illuminate\Support\Carbon;
 
@@ -503,4 +505,18 @@ it('treats the marathon distance as dedicated road preparation with its own bloc
 
     expect(array_column($weeks, 'zone'))->toContain(PhaseSchedule::ZONE_BLOCK)
         ->and($weeks[19]['phase'])->toBe(PlanPhase::Taper);
+});
+
+it('builds a season without a race as a self-scaled general arc over its span', function (): void {
+    $season = new Season(['starts_at' => '2026-08-10', 'ends_at' => '2026-09-06']);
+    $season->setRelation('raceGoal', null);
+
+    expect(PhaseSchedule::forSeason($season))->toEqual(PhaseSchedule::selfScaled(Carbon::parse('2026-08-10'), 4));
+});
+
+it('builds a season with a race as the arc to that race', function (): void {
+    $season = new Season(['starts_at' => '2026-08-10', 'ends_at' => '2026-11-01']);
+    $season->setRelation('raceGoal', new RaceGoal(['race_date' => '2026-11-01', 'distance_m' => 10_000]));
+
+    expect(PhaseSchedule::forSeason($season))->toEqual(PhaseSchedule::forRace(Carbon::parse('2026-08-10'), Carbon::parse('2026-11-01'), 10_000.0));
 });

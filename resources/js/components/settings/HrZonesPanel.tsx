@@ -93,7 +93,7 @@ function sourceCopy({ source, stravaSyncedLabel }: HrZonesPayload): string {
     if (source === 'strava') {
         return stravaSyncedLabel === null
             ? 'synced from Strava.'
-            : `synced from Strava, last on ${stravaSyncedLabel}.`;
+            : `synced from Strava, last on ${stravaSyncedLabel.toLowerCase()}.`;
     }
     if (source === 'manual') {
         return "you've set your own zones.";

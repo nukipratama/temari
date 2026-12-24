@@ -130,8 +130,7 @@ utility class lands the full spec.
 - **Headline** (`text-headline-xs` … `text-headline-lg`) — section-level headings.
 - **Quote** (`text-quote-md` / `-lg`) — fixed px; body reading should not scale with viewport.
 - **Stat** (`text-stat`, 32px) — the big tabular number on KPI / PR cards. A stat tile's number takes
-  `text-stat-tile` (30px, from tablet up) and, on a phone, `text-stat-tile-fit`: `min(1.5rem, 28cqi)`,
-  so it is at most 24px and a six-character number always fits its tile (the tile is a size container).
+  `type-title`, like the record tiles.
 
 The display tier is tuned for **Fraunces**, with `font-optical-sizing: auto` handling the `opsz`
 axis per size. Role → class mapping is encoded in the role utilities below (`.text-prose`,
@@ -510,8 +509,8 @@ A chip whose colour _is_ its meaning (an effort band, a card rarity) keeps that 
 in one of six tones; `danger` (`ember-deep` under cream) is the destructive confirmation, and
 `muted` at size `xs` is the one compact action pill (edit race, regenerate, reread all, load older).
 A row of two or more secondary numbers is [StatTile](../resources/js/components/ui/StatTile.tsx):
-MASTER's `bg-secondary` tile on the `.pad-panel` role, the icon and eyebrow on top and the number big
-below at the tile step (`text-stat-tile-fit` / `md:text-stat-tile`, see Type scale).
+MASTER's `bg-secondary` tile on the `.pad-panel` role, the icon and `type-label` on top and the number
+below in `type-title`.
 Tiles in a row whose labels can wrap pass `subgrid`, so they share one label row and their numbers share one top.
 
 **Every "pick one" control is `ToggleGroup`** ([toggle-group.tsx](../resources/js/components/ui/toggle-group.tsx)),

@@ -62,6 +62,17 @@ describe('WeekPlanWidget', () => {
         expect(screen.queryByText('eased')).not.toBeInTheDocument();
     });
 
+    it('calls a general-zone week what Plan calls it', () => {
+        render(
+            <WeekPlanWidget
+                weekPlan={weekOf([], { zone: 'general' })}
+                snapshot={snapshot}
+            />,
+        );
+
+        expect(screen.getByText('of 32.0 · maintain')).toBeInTheDocument();
+    });
+
     it('states a week with nothing run yet as a plain zero', () => {
         render(<WeekPlanWidget weekPlan={makeWeekPlan()} snapshot={null} />);
 
@@ -97,10 +108,10 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(
-            screen.getByRole('link', { name: /^Mon · overreached/ }),
+            screen.getByRole('link', { name: /^mon · overreached/ }),
         ).toBeInTheDocument();
         expect(
-            screen.getByRole('link', { name: /^Tue · done/ }),
+            screen.getByRole('link', { name: /^tue · done/ }),
         ).toBeInTheDocument();
     });
 
@@ -111,7 +122,7 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(
-            screen.getByRole('link', { name: /^Wed · skipped/ }),
+            screen.getByRole('link', { name: /^wed · skipped/ }),
         ).toBeInTheDocument();
     });
 
@@ -131,7 +142,7 @@ describe('WeekPlanWidget', () => {
 
         expect(screen.getByText('4.2')).toBeInTheDocument();
         expect(
-            screen.getByRole('link', { name: /^Tue · done/ }),
+            screen.getByRole('link', { name: /^tue · done/ }),
         ).toBeInTheDocument();
     });
 
@@ -163,7 +174,7 @@ describe('WeekPlanWidget', () => {
         expect(screen.getByText('9.4')).toBeInTheDocument();
         expect(screen.getAllByText('8.0')).toHaveLength(5);
         expect(
-            screen.getByRole('link', { name: /^Mon · done · .*ran 9\.4 km/ }),
+            screen.getByRole('link', { name: /^mon · done · .*ran 9\.4 km/ }),
         ).toBeInTheDocument();
     });
 
@@ -210,7 +221,7 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(
-            screen.getByRole('link', { name: /^Wed · .*planned 6\.0 km/ }),
+            screen.getByRole('link', { name: /^wed · .*planned 6\.0 km/ }),
         ).toHaveTextContent('6.0');
     });
 
@@ -218,11 +229,11 @@ describe('WeekPlanWidget', () => {
         const days = MON_TO_SUN.map((date) => day({ date }));
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
-        expect(screen.getByRole('link', { name: /^Mon ·/ })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /^mon ·/ })).toHaveAttribute(
             'href',
             '/plan?day=2026-01-05',
         );
-        expect(screen.getByRole('link', { name: /^Sun ·/ })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /^sun ·/ })).toHaveAttribute(
             'href',
             '/plan?day=2026-01-11',
         );
@@ -259,7 +270,7 @@ describe('WeekPlanWidget', () => {
         );
 
         expect(
-            screen.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/),
+            screen.getAllByText(/^(mon|tue|wed|thu|fri|sat|sun)$/),
         ).toHaveLength(7);
         expect(container.querySelectorAll('li a.ring-inset')).toHaveLength(1);
     });

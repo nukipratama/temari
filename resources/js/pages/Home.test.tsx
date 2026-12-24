@@ -319,7 +319,7 @@ describe('Home', () => {
             },
         });
         expect(
-            screen.getByText("was Tuesday's 5K your all-out trial?"),
+            screen.getByText("was tuesday's 5K your all-out trial?"),
         ).toBeInTheDocument();
     });
 

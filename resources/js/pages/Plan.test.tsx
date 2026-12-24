@@ -334,9 +334,9 @@ describe('Plan', () => {
 
         expect(screen.queryByText('Volume this week')).not.toBeInTheDocument();
         expect(
-            screen.getByRole('tab', { name: 'Thu, 8.0 km, tempo' }),
+            screen.getByRole('tab', { name: 'thu, 8.0 km, tempo' }),
         ).toHaveAttribute('aria-selected', 'true');
-        expect(screen.getByRole('tab', { name: 'Fri, rest' })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: 'fri, rest' })).toHaveAttribute(
             'aria-selected',
             'false',
         );
@@ -348,7 +348,7 @@ describe('Plan', () => {
 
         renderPlan();
 
-        expect(screen.getByRole('tab', { name: 'Fri, rest' })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: 'fri, rest' })).toHaveAttribute(
             'aria-selected',
             'true',
         );
@@ -361,7 +361,7 @@ describe('Plan', () => {
 
         renderPlan();
 
-        expect(screen.getByRole('tab', { name: 'Fri, rest' })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: 'fri, rest' })).toHaveAttribute(
             'aria-selected',
             'true',
         );
@@ -395,7 +395,7 @@ describe('Plan', () => {
             advised();
 
             expect(screen.getByRole('tabpanel')).toHaveTextContent(
-                'Fri, jun 19',
+                'fri, jun 19',
             );
         });
     });
@@ -407,7 +407,7 @@ describe('Plan', () => {
 
         renderPlan();
 
-        expect(screen.getByRole('tabpanel')).toHaveTextContent('Fri, jun 19');
+        expect(screen.getByRole('tabpanel')).toHaveTextContent('fri, jun 19');
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
@@ -503,7 +503,7 @@ describe('Plan', () => {
     it('moves a session onto the day picked from the weekday grid', () => {
         renderPlan();
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-        fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+        fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
         expect(router.patch).toHaveBeenCalledWith(
             '/plan/sessions/1',
@@ -536,7 +536,7 @@ describe('Plan', () => {
         };
         const move = () => {
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-            fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+            fireEvent.click(screen.getByRole('button', { name: 'fri' }));
         };
 
         it.each([
@@ -602,20 +602,20 @@ describe('Plan', () => {
 
         it('keeps the picked day when the plan props are refreshed', () => {
             const { rerender } = renderPlan();
-            fireEvent.click(screen.getByRole('tab', { name: /^Fri/ }));
+            fireEvent.click(screen.getByRole('tab', { name: /^fri/ }));
 
             rerender(<Plan {...BASE_PROPS} weeks={[...BASE_PROPS.weeks]} />);
 
-            expect(selectedTab()).toMatch(/^Fri/);
+            expect(selectedTab()).toMatch(/^fri/);
         });
 
         it('selects the day a session moved to once the move lands', () => {
             settlePatch('onSuccess');
             renderPlan();
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-            fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+            fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
-            expect(selectedTab()).toMatch(/^Fri/);
+            expect(selectedTab()).toMatch(/^fri/);
         });
     });
 
@@ -646,9 +646,9 @@ describe('Plan', () => {
             settlePatch('onSuccess');
             renderPlan();
             fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-            fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+            fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
-            expect(showToast).toHaveBeenCalledExactlyOnceWith('moved to Fri');
+            expect(showToast).toHaveBeenCalledExactlyOnceWith('moved to fri');
         });
 
         it('says skipped once the skip lands', () => {
@@ -676,7 +676,7 @@ describe('Plan', () => {
                         screen.getByRole('button', { name: /^move$/i }),
                     );
                     fireEvent.click(
-                        screen.getByRole('button', { name: 'Fri' }),
+                        screen.getByRole('button', { name: 'fri' }),
                     );
                 },
             ],

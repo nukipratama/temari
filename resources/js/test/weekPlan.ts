@@ -112,6 +112,7 @@ export function makeWeekPlan(
 ): WeekPlan {
     return {
         phase: 'build',
+        zone: 'block',
         planned_km_this_week: 32,
         planned_km_eased_from: null,
         hard_budget: null,

@@ -835,6 +835,8 @@ export interface HardBooking {
  *  week's plan, null once a user has no plan yet. */
 export interface WeekPlan {
     phase: string;
+    /** `general` before the race block opens, `block` inside it. */
+    zone: 'general' | 'block';
     planned_km_this_week: number;
     /** The week's total before a recorded ease took km off it, null when none did. */
     planned_km_eased_from: number | null;

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\PlannedSessionStatus;
 use App\Models\PlannedSession;
+use App\Models\Season;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -23,11 +25,12 @@ final readonly class CurrentWeekPlanBuilder
         private CurrentWeekKm $currentWeekKm,
         private ClampVoiceReader $clampVoiceReader,
         private WeekHardBudget $weekHardBudget,
+        private ResolveSeasonAction $season,
     ) {
     }
 
     /**
-     * @return array{phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>}|null
+     * @return array{phase: string, zone: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>}|null
      */
     public function forUser(User $user, Carbon $today): ?array
     {
@@ -83,6 +86,7 @@ final readonly class CurrentWeekPlanBuilder
 
         return [
             'phase' => $week['phase']->value,
+            'zone' => $this->zoneOf($user, $today),
             'planned_km_this_week' => $week['total_km'],
             'planned_km_eased_from' => $week['eased_from_total_km'],
             'hard_budget' => $this->weekHardBudget->of($user, $today, $week['adaptation'], $currentWeekSessions, $ranDates),
@@ -97,5 +101,16 @@ final readonly class CurrentWeekPlanBuilder
                 : null,
             'days' => $days,
         ];
+    }
+
+    private function zoneOf(User $user, Carbon $today): string
+    {
+        $season = $this->season->currentAsOf($user->id, $today);
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $arcWeek = $season instanceof Season
+            ? array_find(PhaseSchedule::forSeason($season), static fn (array $week): bool => $week['week_start']->isSameDay($weekStart))
+            : null;
+
+        return $arcWeek['zone'] ?? PhaseSchedule::ZONE_BLOCK;
     }
 }

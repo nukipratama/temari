@@ -215,7 +215,7 @@ describe('SeasonTimeline', () => {
         fireEvent.click(rowButton('Week 4'));
 
         expect(shownWeek()).toHaveAccessibleName('week 4');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, tempo');
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, tempo');
         expect(screen.getByRole('tabpanel')).toHaveTextContent('tempo');
         openWhy();
         expect(screen.queryByText('Holding the line.')).not.toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('SeasonTimeline', () => {
         fireEvent.click(rowButton('Week 2'));
 
         expect(shownWeek()).toHaveAccessibleName('week 2');
-        expect(selectedTab()).toHaveAccessibleName('Mon, 6.0 km, done');
+        expect(selectedTab()).toHaveAccessibleName('mon, 6.0 km, done');
     });
 
     it('returns to this week from the pill', () => {
@@ -279,7 +279,7 @@ describe('SeasonTimeline', () => {
 
         expect(onLoadWeek).toHaveBeenCalledWith('2026-06-01');
         await waitFor(() => expect(shownWeek()).toHaveAccessibleName('week 1'));
-        expect(selectedTab()).toHaveAccessibleName(/^Tue.*done$/);
+        expect(selectedTab()).toHaveAccessibleName(/^tue.*done$/);
     });
 
     it('keeps the week picked while a week behind was still loading', async () => {
@@ -321,7 +321,7 @@ describe('SeasonTimeline', () => {
         renderTimeline({ focusDay: '2026-06-09' });
 
         expect(shownWeek()).toHaveAccessibleName('week 2');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, missed');
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, missed');
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
@@ -329,7 +329,7 @@ describe('SeasonTimeline', () => {
         renderTimeline({ focusDay: '2026-06-16' });
 
         expect(shownWeek()).toHaveAccessibleName('week 3');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, easy');
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, easy');
     });
 
     it('does not jump back to the asked-for day after moving on', () => {
@@ -340,7 +340,7 @@ describe('SeasonTimeline', () => {
         openSeasonWeeks();
         fireEvent.click(rowButton('Week 2'));
 
-        expect(selectedTab()).toHaveAccessibleName('Mon, 6.0 km, done');
+        expect(selectedTab()).toHaveAccessibleName('mon, 6.0 km, done');
     });
 
     it("names next week's size without opening the weeks", () => {
