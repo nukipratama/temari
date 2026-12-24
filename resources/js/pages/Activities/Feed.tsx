@@ -33,7 +33,13 @@ import {
 } from './weekBuckets';
 
 const DEFERRED = ['runs', 'weeklySnapshots'];
-const EMPTY_RELOAD = [...DEFERRED, 'stravaSync', 'hasOlderWeeks'];
+const EMPTY_RELOAD = [
+    ...DEFERRED,
+    'stravaSync',
+    'hasOlderWeeks',
+    'rangeFilter',
+    'rangeAutoWidened',
+];
 
 interface RunsIndexProps {
     runs?: ReadonlyArray<RunWithDetail>;

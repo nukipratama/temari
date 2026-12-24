@@ -92,6 +92,8 @@ describe('Activities/Feed', () => {
                     'weeklySnapshots',
                     'stravaSync',
                     'hasOlderWeeks',
+                    'rangeFilter',
+                    'rangeAutoWidened',
                 ],
             },
             { autoStart: false },
