@@ -459,8 +459,7 @@ class ActivityPipeline
     public function recomputeSummary(Activity $activity, bool $rebuildAggregates = true): void
     {
         $detail = $activity->detail;
-        $stream = $activity->stream;
-        if ($detail === null || $stream === null || $stream->data === []) {
+        if ($detail === null || $activity->stream()->where('data', '!=', '[]')->doesntExist()) {
             return;
         }
 

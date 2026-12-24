@@ -51,7 +51,7 @@ class RebuildSplitsCommand extends Command
 
         $activities = $this->scopedActivities()
             ->whereHas('stream')
-            ->with(['detail', 'stream', 'user'])
+            ->with(['detail', 'user'])
             ->lazyById(50);
 
         foreach ($activities as $activity) {

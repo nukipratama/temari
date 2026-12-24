@@ -22,7 +22,7 @@ class SummaryRecomputer
      */
     public function recomputeFromStoredStreams(int $activityId): void
     {
-        $activity = Activity::with(['detail', 'stream'])->find($activityId);
+        $activity = Activity::with('detail')->find($activityId);
         if ($activity === null) {
             return;
         }

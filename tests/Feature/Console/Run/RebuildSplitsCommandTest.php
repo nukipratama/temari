@@ -116,7 +116,7 @@ it('works a run out from streams an import stored after the batch was loaded', f
     $activity = Activity::query()->where('user_id', $user->id)->orderByDesc('id')->firstOrFail();
     $replaced = false;
     DB::listen(static function (QueryExecuted $query) use ($activity, &$replaced): void {
-        if (! $replaced && str_starts_with($query->sql, 'select * from `activity_streams`') && str_contains($query->sql, ' in (')) {
+        if (! $replaced && str_starts_with($query->sql, 'update `activity_details`')) {
             $replaced = true;
             ActivityStream::query()->where('activity_id', $activity->id)->firstOrFail()->update(steadyStream(1_200, 175));
         }

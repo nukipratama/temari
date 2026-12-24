@@ -1095,6 +1095,16 @@ it('recomputeSummary is a no-op when the activity has no stored streams', functi
     Http::assertNothingSent();
 });
 
+it('recomputeSummary keeps the stored summary when the stored streams are empty', function (): void {
+    $activity = makeActivityWithConnection();
+    $detail = ActivityDetail::factory()->for($activity)->create(['stream_summary' => ['stopped_time_sec' => 12]]);
+    ActivityStream::query()->create(['activity_id' => $activity->id, 'data' => []]);
+
+    activityPipeline()->recomputeSummary($activity->refresh());
+
+    expect(nonNull($detail->fresh())->stream_summary)->toBe(['stopped_time_sec' => 12]);
+});
+
 it('rolls back analyzed_at and skips the cascade when the story layer throws', function (): void {
     $activity = makeActivityWithConnection();
     Event::fake([ActivityIngested::class]);
