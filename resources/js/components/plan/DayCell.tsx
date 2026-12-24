@@ -5,6 +5,12 @@ import { EFFORT_BAR_CLASS, sessionTypeEffort } from '@/lib/effort';
 import { formatKm } from '@/lib/pace';
 import { weekdayLabel } from '@/lib/plan';
 
+/** What a bar is drawn from. */
+export type DayCellDay = Pick<
+    PlanDay,
+    'date' | 'session_type' | 'distance_km' | 'prescribed_km' | 'actual_km'
+>;
+
 const kmFigure = (km: number | null): string =>
     formatKm(km === null ? null : km * 1000, 1);
 
@@ -13,11 +19,11 @@ const kmFigure = (km: number | null): string =>
 export const DAY_CELL_CLASS =
     'focus-ring relative flex h-full flex-col items-center gap-1 rounded-sm px-0.5 pt-1.5 pb-2 transition-colors hover:bg-muted';
 
-const plannedKm = (day: PlanDay): number =>
+const plannedKm = (day: DayCellDay): number =>
     day.session_type === 'rest' ? 0 : (day.prescribed_km ?? day.distance_km);
 
 /** The km a full-height bar stands for: the week's longest day, planned or run. */
-export function weekBarScaleKm(days: ReadonlyArray<PlanDay>): number {
+export function weekBarScaleKm(days: ReadonlyArray<DayCellDay>): number {
     return Math.max(
         0,
         ...days.map((day) => Math.max(plannedKm(day), day.actual_km ?? 0)),
@@ -40,7 +46,7 @@ export function DayCellBody({
     day,
     today,
     scaleKm,
-}: Readonly<{ day: PlanDay; today: string; scaleKm: number }>) {
+}: Readonly<{ day: DayCellDay; today: string; scaleKm: number }>) {
     const isPast = day.date < today;
     const planned = plannedKm(day);
     const ran = day.date <= today && day.actual_km !== 0 ? day.actual_km : null;

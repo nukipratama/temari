@@ -514,13 +514,6 @@ body:has(#app > *) #boot-shell {
     animation-delay: var(--reveal-delay, 0s);
 }
 
-/* The same landing without the travel, for elements whose own box is smaller
-   than the 8px `.reveal` moves through. */
-.fade-in {
-    animation: reveal-fade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: var(--reveal-delay, 0s);
-}
-
 /* A dimmed backdrop and the panel that rides in over it. */
 @keyframes panel-reveal {
     from {
@@ -597,7 +590,6 @@ body:has(#app > *) #boot-shell {
     animation-delay: 0s;
 }
 
-.fade-in[data-closing],
 .backdrop-reveal[data-closing],
 .backdrop-reveal[data-ending-style] {
     animation-name: reveal-fade-out;

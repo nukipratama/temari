@@ -91,9 +91,7 @@ There are **six tones**, defined once in [`pillButtonVariants`](../../../../reso
 **There is no gradient-text primitive.** `GradientText` clipped a `linear-gradient` to a number at
 display sizes; the prototype draws no gradient text on any screen, so `W2` swept it. Don't
 reintroduce one for a stat: a display-tier number already carries the emphasis.
-Backdrop atmospherics (e.g. the login page) are inline CSS
-`linear-gradient` + `radial-gradient` layers on the sky→horizon ramp, not a shared component;
-in-app pages stay clean.
+Pages draw no backdrop atmospherics; the colour hero carries the colour.
 
 ### Text contrast tiers
 

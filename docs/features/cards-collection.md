@@ -6,14 +6,12 @@ status: living
 reviewed: 2026-09-01
 code_refs:
   - resources/js/components/card/ShareCardModal.tsx
-  - resources/js/components/card/RouteGlyph.tsx
-  - resources/js/components/card/RunCardMini.tsx
   - resources/js/components/run/RunHero.tsx
 ---
 
 # Card — earned per run, seen as a share image
 
-Every Strava run that syncs becomes a **card** — a trading-card view of that run with a rarity, a few badges, and a Temari-written "special move" name. There is no standalone card gallery or URL, and no full-face card is drawn in the app at all: a card surfaces as the compact [RunCardMini](../../resources/js/components/card/RunCardMini.tsx) in Login's sample, as a named badge in a Calendar week of [[run-history]], and in full only as the **share image** the run's own detail page can generate.
+Every Strava run that syncs becomes a **card** — a trading-card view of that run with a rarity, a few badges, and a Temari-written "special move" name. There is no standalone card gallery or URL, and no full-face card is drawn in the app at all: a card surfaces as a named badge in a Calendar week of [[run-history]], and in full only as the **share image** the run's own detail page can generate.
 
 ## System dependencies
 
@@ -29,7 +27,7 @@ Every Strava run that syncs becomes a **card** — a trading-card view of that r
 
 `RunController::show` in [RunController.php](../../app/Http/Controllers/RunController.php) enriches the run's `RunCard` with its `CardFacts`, its edition (`index`/`total` within its rarity), and `public_share_url` — which despite the name is the ordinary authenticated `activities.show` route, not a signed public page; no public per-card page exists. The page was rebuilt to the prototype's section list, which draws **no collectible block anywhere** — so the on-page card, its rarity chip and its lore column are gone, and with them the `Kartu`, `KartuMount` and `ZoneBar` components they were the only readers of (their names then; the surviving card vocabulary was renamed to English). The share sheet's caption is the post-run speech's share caption (its headline for a speech without one), the same caption the one-liner sticker prints ([[share-card]]).
 
-What is left is one control: a **Share** icon button in the run hero ([RunHero.tsx](../../resources/js/components/run/RunHero.tsx)), rendered only when the run actually has a card, opening [ShareCardModal](../../resources/js/components/card/ShareCardModal.tsx) — which draws the share image in the browser: one of three card styles, or a transparent sticker (see [[share-card]]). The prototype draws no share button and no dialog at all; keeping one is a deliberate divergence (`cut-list.md` §4), because without it a generated card would be permanently unviewable and Login's "a card for every run" teaser would promise nothing. The pack-tear reveal modal and the "why this earned [rarity]" explainer were cut earlier.
+What is left is one control: a **Share** icon button in the run hero ([RunHero.tsx](../../resources/js/components/run/RunHero.tsx)), rendered only when the run actually has a card, opening [ShareCardModal](../../resources/js/components/card/ShareCardModal.tsx) — which draws the share image in the browser: one of three card styles, or a transparent sticker (see [[share-card]]). The prototype draws no share button and no dialog at all; keeping one is a deliberate divergence (`cut-list.md` §4), because without it a generated card would be permanently unviewable. The pack-tear reveal modal and the "why this earned [rarity]" explainer were cut earlier.
 
 ## Where rarities and badges come from
 

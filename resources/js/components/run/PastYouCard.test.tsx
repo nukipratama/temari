@@ -36,6 +36,13 @@ function duel(
 }
 
 describe('PastYouCard', () => {
+    it('opens on arrival and links nowhere as a sample', () => {
+        render(<PastYouCard match={match({ duel: duel() })} sample />);
+
+        expect(screen.getByText('Km by km')).toBeVisible();
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    });
+
     it('renders nothing when there is no match', () => {
         const { container } = render(<PastYouCard match={null} />);
         expect(container).toBeEmptyDOMElement();

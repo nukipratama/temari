@@ -70,10 +70,9 @@ It is **absent from the Login, Trends and Settings pages**, which must not gain 
 arcs, the outer on `--color-horizon` and the inner following a `color` prop. The top bar alone
 recolors the outer one (`outerColor`), to a single dark mark on the amber and lime blocks. The mascot is
 built from its geometry, but the mark itself **never reacts** to mood. It is drawn by
-[HeaderBrandMark](../../resources/js/components/HeaderBrandMark.tsx),
-[BrandMark](../../resources/js/components/BrandMark.tsx) on Login,
-[RouteGlyph](../../resources/js/components/card/RouteGlyph.tsx), and every share-card print, which
-signs off with the Login lockup (the mark plus "temari" in JetBrains Mono 700) built from the same
+[HeaderBrandMark](../../resources/js/components/HeaderBrandMark.tsx), in the top bar and on the
+[[landing]] page, and every share-card print, which
+signs off with its own lockup (the mark plus "temari" in JetBrains Mono 700) built from the same
 `MARK_ARCS` path data (see [[share-card]]).
 
 ## See also

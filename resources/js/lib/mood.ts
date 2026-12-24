@@ -1,7 +1,5 @@
 import type { Mood } from '@/types/inertia';
 
-import { PALETTE } from '@/lib/chartTokens';
-
 export const MOOD_LABEL: Record<Mood, string> = {
     blazing: 'blazing',
     easy: 'smooth',
@@ -51,21 +49,3 @@ export const MOOD_ORDER: ReadonlyArray<Mood> = [
     'overloaded',
     'chill',
 ];
-
-export function moodSigilColor(mood: Mood): string {
-    switch (mood) {
-        case 'blazing':
-            return PALETTE.citrus;
-        case 'easy':
-            return PALETTE.leaf;
-        case 'gassed':
-            return PALETTE.gassed;
-        case 'wobbly':
-            return PALETTE.ember;
-        case 'overloaded':
-            return PALETTE.overloaded;
-        case 'chill':
-        default:
-            return PALETTE.chill;
-    }
-}
