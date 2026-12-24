@@ -92,18 +92,15 @@ it('ships app-local Y-m-d ranges for the calendar and rolling load windows', fun
         ->assertJsonPath('props.weekComparison.last_week_km', null);
 })->with([
     'partial Monday week with empty history' => ['2026-09-28', [
-        'this_week' => ['start' => '2026-09-28', 'end' => '2026-09-28'],
-        'last_week' => ['start' => '2026-09-21', 'end' => '2026-09-21'],
+        'this_week' => ['end' => '2026-09-28'],
         'load' => ['start' => '2026-09-22', 'end' => '2026-09-28'],
     ]],
     'complete Sunday week' => ['2026-10-04', [
-        'this_week' => ['start' => '2026-09-28', 'end' => '2026-10-04'],
-        'last_week' => ['start' => '2026-09-21', 'end' => '2026-09-27'],
+        'this_week' => ['end' => '2026-10-04'],
         'load' => ['start' => '2026-09-28', 'end' => '2026-10-04'],
     ]],
     'month and year rollover' => ['2027-01-01', [
-        'this_week' => ['start' => '2026-12-28', 'end' => '2027-01-01'],
-        'last_week' => ['start' => '2026-12-21', 'end' => '2026-12-25'],
+        'this_week' => ['end' => '2027-01-01'],
         'load' => ['start' => '2026-12-26', 'end' => '2027-01-01'],
     ]],
 ]);
@@ -194,23 +191,17 @@ it('never surfaces another user\'s narration', function (): void {
         ->assertJsonPath('props.narration.status', 'pending');
 });
 
-it('marks a deload week and a race day from the athlete\'s plan history', function (): void {
+it('marks a deload week from the athlete\'s plan history', function (): void {
     $user = User::factory()->create();
     PlannedSession::factory()->for($user)->create([
         'date' => now()->subDays(10)->toDateString(),
         'phase' => PlanPhase::Deload,
         'session_type' => SessionType::Easy,
     ]);
-    PlannedSession::factory()->for($user)->create([
-        'date' => now()->subDays(3)->toDateString(),
-        'phase' => PlanPhase::Peak,
-        'session_type' => SessionType::Race,
-    ]);
 
     $this->actingAs($user)
         ->get('/trends', inertiaPartialHeaders($this->actingAs($user), '/trends', 'Trends', 'chartAnnotations'))
-        ->assertJsonPath('props.chartAnnotations.deload', [now()->subDays(10)->toDateString()])
-        ->assertJsonPath('props.chartAnnotations.race', [now()->subDays(3)->toDateString()]);
+        ->assertJsonPath('props.chartAnnotations.deload', [now()->subDays(10)->toDateString()]);
 });
 
 it('never surfaces another user\'s plan annotations', function (): void {
@@ -236,8 +227,7 @@ it('serves a fresh user an empty fitness trend, a pending arc verdict and empty 
         ->assertJsonPath('props.ctlTrend', [])
         ->assertJsonPath('props.narration.status', 'pending')
         ->assertJsonPath('props.narration.discriminator', 'arc')
-        ->assertJsonPath('props.chartAnnotations.deload', [])
-        ->assertJsonPath('props.chartAnnotations.race', []);
+        ->assertJsonPath('props.chartAnnotations.deload', []);
 });
 
 it('ships the athlete\'s own race-distance records, with nothing for a distance not run yet', function (): void {

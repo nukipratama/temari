@@ -222,11 +222,13 @@ describe('Activities/Feed', () => {
     });
 
     it('renders an orphans bucket when a run has no start_date_local', () => {
-        const orphan = run(999, 'No date', null);
+        const orphan = run(999, 'Treadmill', null);
         render(
             <RunsIndex runs={[orphan]} rangeFilter="1y" weeklySnapshots={[]} />,
         );
-        expect(screen.getAllByText('No date').length).toBeGreaterThan(0);
+        expect(
+            screen.getByRole('heading', { name: 'no date' }),
+        ).toBeInTheDocument();
     });
 
     // The button is a real page, not a client-side reveal — the server

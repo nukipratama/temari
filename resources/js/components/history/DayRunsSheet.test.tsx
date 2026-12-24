@@ -14,7 +14,6 @@ function makeCell(overrides: Partial<CalendarCell> = {}): CalendarCell {
         distance_km: 7.2,
         pace_sec_per_km: 300,
         avg_hr: null,
-        trimp: null,
         mood: null,
         rarity: null,
         activity_id: null,

@@ -24,11 +24,10 @@ export default {
             ),
         },
         {
-            name: 'queued, with temari thinking',
+            name: 'queued',
             render: () => (
                 <AnalysisStatus
                     analysis={analysis({ status: 'queued', content: null })}
-                    thinkingMark
                 />
             ),
         },

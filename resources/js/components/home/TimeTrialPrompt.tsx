@@ -34,7 +34,7 @@ export default function TimeTrialPrompt({
         guard,
     } = useDemoGuard();
     const date = parseNaiveLocalDate(trial.date);
-    const day = date === null ? 'that day' : WEEKDAY.format(date);
+    const day = date === null ? 'that day' : WEEKDAY.format(date).toLowerCase();
     const distance = `${Math.round(trial.distance_m / 1000)}K`;
 
     const answer = (allOut: boolean) => {

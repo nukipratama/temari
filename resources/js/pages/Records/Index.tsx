@@ -34,9 +34,7 @@ export default function RecordsIndex({
         <>
             <Head title="Records" />
             <PageContainer className="flex flex-col gap-4">
-                <PageHero size="quote-lg" italic>
-                    every best, and how it came down.
-                </PageHero>
+                <PageHero italic>every best, and how it came down.</PageHero>
 
                 {groups.map((group) => (
                     <Card key={group.key}>

@@ -16,8 +16,6 @@ export default function Skeleton({ className }: Readonly<SkeletonProps>) {
     return <div aria-hidden className={cn('skeleton rounded-xs', className)} />;
 }
 
-const PROSE_WIDTHS = ['w-full', 'w-[70%]', 'w-[85%]'];
-
 function Shape({
     className,
     children,
@@ -26,34 +24,6 @@ function Shape({
         <div role="status" aria-label="Loading" className={className}>
             {children}
         </div>
-    );
-}
-
-/** Three ragged text bars, the shape AnalysisStatus already uses for pending narration. */
-export function SkeletonProse({ className }: Readonly<SkeletonProps>) {
-    return (
-        <Shape className={cn('flex flex-col gap-1.5', className)}>
-            {PROSE_WIDTHS.map((width) => (
-                <Skeleton key={width} className={cn('h-[1.625em]', width)} />
-            ))}
-        </Shape>
-    );
-}
-
-/** A rail of stat tiles, sized like StatTile. */
-export function SkeletonStats({
-    count = 3,
-    className,
-}: Readonly<SkeletonProps & { count?: number }>) {
-    return (
-        <Shape className={cn('flex gap-2', className)}>
-            {Array.from({ length: count }, (_, i) => (
-                <Skeleton
-                    key={i}
-                    className="h-[86px] grow shrink-0 basis-[108px] rounded-sm"
-                />
-            ))}
-        </Shape>
     );
 }
 

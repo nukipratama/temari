@@ -162,7 +162,6 @@ describe('FitnessPanel', () => {
     it('hands the deload index to the overlay when a deload date falls inside the trend', async () => {
         const annotations: FitnessChartAnnotations = {
             deload: ['2026-01-05'],
-            race: ['2026-01-20'],
         };
         render(
             <FitnessPanel

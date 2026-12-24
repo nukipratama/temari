@@ -115,7 +115,7 @@ Three families (self-hosted via
 family for everything read, **numbers included**; **JetBrains Mono** is `font-mono`, for code in the
 catalogue, the wordmark, the share-card prints and the operator's Pulse cards only. Keep `tabular-nums` on numeric / stat
 displays. New UI uses the six `.type-*` styles (`hero`, `figure`, `title`, `voice`, `body`, `label`);
-the roles below stay on pages not yet rebuilt. A call site is a title (sentence case) or a caption
+some components still carry the roles below. A call site is a title (sentence case) or a caption
 (caps, `<Eyebrow kind="caption">`) by meaning.
 The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headline-*`,
 `text-quote-*`), each bundling its own line-height + letter-spacing, so one utility lands the full spec.

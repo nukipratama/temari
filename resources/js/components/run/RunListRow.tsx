@@ -40,7 +40,7 @@ function RunListRow({ detail }: Readonly<{ detail: ActivityDetail }>) {
                     '—'
                 ) : (
                     <>
-                        <span className="type-label leading-none lowercase">
+                        <span className="type-label leading-none">
                             {weekdayLabel(date)}
                         </span>{' '}
                         <span className="type-title leading-none">

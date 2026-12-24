@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Plan;
 
+use App\Actions\Run\Plan\ResolveSeasonAction;
 use App\Enums\PlannedSessionStatus;
-use App\Enums\SessionType;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
+use App\Models\Season;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -24,11 +26,12 @@ final readonly class CurrentWeekPlanBuilder
         private CurrentWeekKm $currentWeekKm,
         private ClampVoiceReader $clampVoiceReader,
         private WeekHardBudget $weekHardBudget,
+        private ResolveSeasonAction $season,
     ) {
     }
 
     /**
-     * @return array{sessions_this_week: int, phase: string, planned_km_this_week: float, planned_km_eased_from: float|null, credited_this_week: int, extra_this_week: int, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>}|null
+     * @return array{phase: string, zone: string, planned_km_this_week: float, planned_km_eased_from: float|null, hard_budget: array{cap_minutes: int, spent_minutes: int, booked_minutes: int, left_minutes: int}|null, hard_bookings: list<array{date: string, minutes: int}>, missed_yesterday: string|null, race_today: array{name: string|null, distance_km: float, goal_time_sec: int|null}|null, days: array<int, array<string, mixed>>}|null
      */
     public function forUser(User $user, Carbon $today): ?array
     {
@@ -79,34 +82,14 @@ final readonly class CurrentWeekPlanBuilder
             easyFloorKm: $baselineData['easy_floor_km'],
         ))->values()->all();
 
-        // A rest day asks for nothing and always scores Done, so counting it
-        // would credit the athlete for a day off. The ring measures training
-        // days, and against the ones this week actually holds — a plan that
-        // began mid-week has fewer rows than the baseline's weekly target,
-        // and a total nothing could reach is not a target.
-        $trainingDates = $currentWeekSessions
-            ->reject(fn (PlannedSession $s): bool => $s->session_type === SessionType::Rest)
-            ->map(fn (PlannedSession $s): string => $s->date->toDateString())
-            ->all();
-
-        $restDates = $currentWeekSessions
-            ->filter(fn (PlannedSession $s): bool => $s->session_type === SessionType::Rest)
-            ->map(fn (PlannedSession $s): string => $s->date->toDateString())
-            ->all();
-
         $ranDates = array_map(strval(...), array_keys($week['activity_by_date']));
         $bookings = WeekHardBudget::bookings($currentWeekSessions, $today, $ranDates);
 
         return [
-            'sessions_this_week' => count($trainingDates),
             'phase' => $week['phase']->value,
+            'zone' => $this->zoneOf($user, $today, $race),
             'planned_km_this_week' => $week['total_km'],
             'planned_km_eased_from' => $week['eased_from_total_km'],
-            'credited_this_week' => count(array_filter(
-                array_intersect_key($resolvedStatuses, array_flip($trainingDates)),
-                static fn (PlannedSessionStatus $status): bool => $status->isCredited(),
-            )),
-            'extra_this_week' => count(array_intersect($restDates, $ranDates)),
             'hard_budget' => $this->weekHardBudget->of($user, $today, $week['adaptation'], $currentWeekSessions, $ranDates),
             'hard_bookings' => array_map(
                 static fn (string $date, int $minutes): array => ['date' => $date, 'minutes' => $minutes],
@@ -119,5 +102,20 @@ final readonly class CurrentWeekPlanBuilder
                 : null,
             'days' => $days,
         ];
+    }
+
+    private function zoneOf(User $user, Carbon $today, ?RaceGoal $race): string
+    {
+        $season = $this->season->currentAsOf($user->id, $today);
+        if ($season instanceof Season && $race instanceof RaceGoal && $season->race_goal_id === $race->id) {
+            $season->setRelation('raceGoal', $race);
+        }
+
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $arcWeek = $season instanceof Season
+            ? array_find(PhaseSchedule::forSeason($season), static fn (array $week): bool => $week['week_start']->isSameDay($weekStart))
+            : null;
+
+        return $arcWeek['zone'] ?? PhaseSchedule::ZONE_BLOCK;
     }
 }

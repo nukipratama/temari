@@ -117,7 +117,7 @@ function RestoreButton({ day }: Readonly<{ day: WeekPlanDay }>) {
 
 /**
  * The whole of today: the hero with the session and Temari's line, what the
- * day changes in the open beneath it, and her full read with the session's
+ * day changes in the open beneath it, and the full read with the session's
  * detail behind `read more`.
  */
 export default function TodaySession({

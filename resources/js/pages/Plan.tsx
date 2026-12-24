@@ -46,10 +46,8 @@ interface SeasonSummary {
 }
 
 interface PlanAdaptation {
-    reason: string;
     headline: string;
     detail: string;
-    deload: boolean;
     /** False on a week the plan left as written. */
     changed: boolean;
 }

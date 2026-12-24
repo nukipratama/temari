@@ -166,5 +166,3 @@ export function useSettingsDraft(saved: Omit<SettingsValues, 'theme'>) {
         setDemoOpen: demo.setOpen,
     };
 }
-
-export type SettingsDraft = ReturnType<typeof useSettingsDraft>;

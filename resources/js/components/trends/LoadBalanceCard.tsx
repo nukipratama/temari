@@ -135,7 +135,7 @@ function dateParts(iso: string): {
 }
 
 function dateRangeLabel(
-    range: WeekComparisonPayload['date_ranges']['this_week'],
+    range: WeekComparisonPayload['date_ranges']['load'],
 ): string {
     if (range.start === range.end) return formatShortDateId(range.end);
 

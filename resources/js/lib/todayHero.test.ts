@@ -122,6 +122,17 @@ describe('todayHero', () => {
         });
     });
 
+    it('shows the run on a skipped day that was run after all', () => {
+        expect(
+            heroFor(makeTempoDay({ skipped: true, actual_km: 5 })),
+        ).toMatchObject({
+            tone: 'steady',
+            figure: '5.0',
+            unit: 'km',
+            facts: ['tempo day', 'of 8.0\u00a0km'],
+        });
+    });
+
     describe('on race day', () => {
         const race_today = {
             name: 'Jakarta Half',

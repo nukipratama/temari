@@ -16,6 +16,8 @@ code_refs:
 
 **Status:** Accepted (2026-09-06)
 
+> **Partly superseded (2026-12-24).** Home shows no sessions ring, so `sessions_this_week` and the credited and extra counts are no longer sent; how a day is credited stands.
+
 > **2026-09-07:** the *"this stays render-only"* clause below is superseded by
 > [[a-day-is-scored-when-it-is-run]] — a day the athlete has earned is now persisted at
 > ingest, still upward-only. Everything else in this note stands.

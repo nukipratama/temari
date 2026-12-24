@@ -89,9 +89,7 @@ export default function GoalStep({
                 <p className="type-body mb-3">got it: {prefsSummary}.</p>
             )}
             <div className="flex items-start gap-2">
-                <PageHero size="quote-lg" italic>
-                    got a race in mind?
-                </PageHero>
+                <PageHero italic>got a race in mind?</PageHero>
                 <Chip className="mt-1 flex-none">optional</Chip>
             </div>
             <p className="type-body mt-2 mb-5 text-text-2">

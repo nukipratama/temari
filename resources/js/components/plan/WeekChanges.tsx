@@ -84,9 +84,7 @@ function changeOf(day: EditablePlanDay): Change | null {
 
 /** "wed and sat, 5.2 → 4.3 km": the days, and the change itself when they all share it. */
 function summary(changes: ChangedDay[]): string {
-    const days = listed(
-        changes.map(({ day }) => weekdayLabel(day.date).toLowerCase()),
-    );
+    const days = listed(changes.map(({ day }) => weekdayLabel(day.date)));
     const pairs = new Set(changes.map(({ from, to }) => `${from} → ${to}`));
     const canBringBack = changes.some(
         ({ day }) => day.override?.state === 'offered',
@@ -138,7 +136,7 @@ export default function WeekChanges({
                             className="type-body pressable focus-ring hit-area flex w-full items-center gap-2 rounded-xs text-left"
                         >
                             <span className="w-9 flex-none font-bold">
-                                {weekdayLabel(day.date).toLowerCase()}
+                                {weekdayLabel(day.date)}
                             </span>
                             <span className="min-w-0 flex-1">
                                 <DeltaPair

@@ -88,7 +88,7 @@ logic) moved out of the deleted `useFeedFilters.ts` into their own module,
 [Feed.tsx](../../resources/js/pages/Activities/Feed.tsx) (default export
 `RunsIndex`) groups every run **by ISO week** (`groupByWeek` in
 [weekBuckets.ts](../../resources/js/pages/Activities/weekBuckets.ts),
-Monday-start; undated runs fall into a trailing "No date" bucket). Matching the
+Monday-start; undated runs fall into a trailing "no date" bucket). Matching the
 prototype's own structure, only the two most recent run-bearing weeks render up
 front. "Load older weeks" is a **real page**, not a reveal: it is an Inertia
 visit carrying `?weeks=` two higher, and the server ships exactly that many week

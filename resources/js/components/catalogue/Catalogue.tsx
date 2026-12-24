@@ -4,7 +4,6 @@ import { CATALOGUE } from '@/components/catalogue/entries';
 import EntrySection from '@/components/catalogue/EntrySection';
 import EmptyPanel from '@/components/ui/EmptyPanel';
 import Eyebrow from '@/components/ui/Eyebrow';
-import LaneStack from '@/components/ui/LaneStack';
 import { type CatalogueItem, groupItems, matchesQuery } from '@/lib/catalogue';
 import { cn } from '@/lib/cn';
 import { inputVariants } from '@/lib/variants';
@@ -84,11 +83,11 @@ export default function Catalogue({
                         body={`no component name, folder or description contains "${query.trim()}".`}
                     />
                 ) : (
-                    <LaneStack>
+                    <div className="flex flex-col gap-6 [&>*+*]:border-t [&>*+*]:border-dashed [&>*+*]:border-border [&>*+*]:pt-6">
                         {shown.map((item) => (
                             <EntrySection key={item.id} item={item} />
                         ))}
-                    </LaneStack>
+                    </div>
                 )}
             </div>
         </div>

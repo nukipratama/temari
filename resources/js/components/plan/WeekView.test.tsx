@@ -345,9 +345,9 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Wed, 6.0 km, easy, today',
+            'wed, 6.0 km, easy, today',
         );
-        expect(hero()).toHaveTextContent('Wed, jun 17 · today');
+        expect(hero()).toHaveTextContent('wed, jun 17 · today');
     });
 
     it('opens on the first session still to run when the week holds no today', () => {
@@ -355,7 +355,7 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Wed, 6.0 km, easy',
+            'wed, 6.0 km, easy',
         );
     });
 
@@ -367,7 +367,7 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Mon, 6.0 km, done',
+            'mon, 6.0 km, done',
         );
     });
 
@@ -384,7 +384,7 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Thu, 8.0 km, tempo',
+            'thu, 8.0 km, tempo',
         );
     });
 
@@ -394,14 +394,14 @@ describe('WeekView', () => {
             'data-tone',
             'easy',
         );
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
 
         const panel = screen.getByRole('tabpanel');
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Thu, 8.0 km, tempo',
+            'thu, 8.0 km, tempo',
         );
-        expect(panel).toHaveTextContent('Thu, jun 18');
+        expect(panel).toHaveTextContent('thu, jun 18');
         expect(panel).toHaveTextContent('tempo day');
         expect(panel.querySelector('[data-tone]')).toHaveAttribute(
             'data-tone',
@@ -447,7 +447,7 @@ describe('WeekView', () => {
         today.focus();
         fireEvent.keyDown(today, { key: 'ArrowRight' });
 
-        expect(selectedTab()).toHaveAccessibleName('Thu, 8.0 km, tempo');
+        expect(selectedTab()).toHaveAccessibleName('thu, 8.0 km, tempo');
         expect(selectedTab()).toHaveFocus();
         expect(hero()).toHaveTextContent('tempo day');
     });
@@ -460,9 +460,9 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Tue, 7.0 km, missed',
+            'tue, 7.0 km, missed',
         );
-        expect(hero()).toHaveTextContent('Tue, jun 16 · missed');
+        expect(hero()).toHaveTextContent('tue, jun 16 · missed');
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
@@ -511,14 +511,14 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Tue, 7.0 km, missed',
+            'tue, 7.0 km, missed',
         );
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('remembers the selected day for this session', () => {
         renderWeek();
-        fireEvent.click(screen.getByRole('tab', { name: /^Tue/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^tue/ }));
 
         expect(readPlanSelectedDay()).toBe('2026-06-16');
     });
@@ -531,7 +531,7 @@ describe('WeekView', () => {
 
         expect(selectedTab()).toHaveAttribute(
             'aria-label',
-            'Wed, 6.0 km, easy, today',
+            'wed, 6.0 km, easy, today',
         );
         expect(scrollIntoView).not.toHaveBeenCalled();
     });
@@ -611,7 +611,7 @@ describe('WeekView', () => {
         fireEvent.click(line);
         fireEvent.click(screen.getByRole('button', { name: /^thu/ }));
 
-        expect(hero()).toHaveTextContent('Thu, jun 18');
+        expect(hero()).toHaveTextContent('thu, jun 18');
         expect(
             within(hero()).getByRole('button', {
                 name: "bring back thursday's tempo",
@@ -666,7 +666,7 @@ describe('WeekView', () => {
 
     it('skips the selected session through the caller', () => {
         const { onSkip } = renderWeek();
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         fireEvent.click(screen.getByRole('button', { name: /^skip$/i }));
 
         expect(onSkip).toHaveBeenCalledWith(WEEK[3]);
@@ -682,7 +682,7 @@ describe('WeekView', () => {
         const { onUnskip } = renderWeek({
             days: WEEK.map((day) => (day.id === skipped.id ? skipped : day)),
         });
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         fireEvent.click(screen.getByRole('button', { name: 'restore' }));
 
         expect(onUnskip).toHaveBeenCalledWith(skipped);
@@ -690,11 +690,11 @@ describe('WeekView', () => {
 
     it('moves the selected session onto one of its move targets', () => {
         const { onMove } = renderWeek();
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
 
-        expect(screen.getByRole('button', { name: 'Wed' })).toBeDisabled();
-        fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+        expect(screen.getByRole('button', { name: 'wed' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
         expect(onMove).toHaveBeenCalledWith(
             WEEK[3],
@@ -706,11 +706,11 @@ describe('WeekView', () => {
     it('selects the day a session moved to once the move lands', () => {
         const onMove = vi.fn((_day, _toDate, onMoved: () => void) => onMoved());
         renderWeek({ onMove });
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-        fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+        fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
-        expect(screen.getByRole('tab', { name: /^Fri/ })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: /^fri/ })).toHaveAttribute(
             'aria-selected',
             'true',
         );
@@ -718,11 +718,11 @@ describe('WeekView', () => {
 
     it('leaves the selection where it was until the move lands', () => {
         renderWeek();
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         fireEvent.click(screen.getByRole('button', { name: /^move$/i }));
-        fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
+        fireEvent.click(screen.getByRole('button', { name: 'fri' }));
 
-        expect(screen.getByRole('tab', { name: /^Thu/ })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: /^thu/ })).toHaveAttribute(
             'aria-selected',
             'true',
         );
@@ -730,14 +730,14 @@ describe('WeekView', () => {
 
     it('keeps the selected day when its day row is replaced by an edited one', () => {
         const { rerender } = renderWeek();
-        fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
         rerender({
             days: WEEK.map((day) =>
                 day.id === WEEK[3]?.id ? { ...day, skipped: true } : day,
             ),
         });
 
-        expect(screen.getByRole('tab', { name: /^Thu/ })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: /^thu/ })).toHaveAttribute(
             'aria-selected',
             'true',
         );
@@ -806,7 +806,7 @@ describe('WeekView', () => {
             } as Response);
             renderWeek();
 
-            fireEvent.click(screen.getByRole('tab', { name: /^Thu/ }));
+            fireEvent.click(screen.getByRole('tab', { name: /^thu/ }));
 
             await waitFor(() =>
                 expect(postJson).toHaveBeenCalledWith(

@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Enums\PlanPhase;
-use App\Enums\SessionType;
 use App\Models\AI\Analysis;
 use App\Models\PersonalRecord;
 use App\Models\PlannedSession;
@@ -82,8 +81,7 @@ class TrendsController extends Controller
      *     this_week_runs: int|null,
      *     last_week_runs: int|null,
      *     date_ranges: array{
-     *         this_week: array{start: string, end: string},
-     *         last_week: array{start: string, end: string},
+     *         this_week: array{end: string},
      *         load: array{start: string, end: string}
      *     }
      * }
@@ -91,7 +89,6 @@ class TrendsController extends Controller
     private function weekComparison(User $user, Carbon $today): array
     {
         $context = BriefingContext::forUser($user, $today);
-        $weekRanges = BriefingContext::weekToDateRanges($today);
 
         return [
             'this_week_km' => $context->thisWeekKm,
@@ -99,14 +96,7 @@ class TrendsController extends Controller
             'this_week_runs' => $context->thisWeekRuns,
             'last_week_runs' => $context->lastWeekRuns,
             'date_ranges' => [
-                'this_week' => [
-                    'start' => $weekRanges['this_week_start']->toDateString(),
-                    'end' => $today->toDateString(),
-                ],
-                'last_week' => [
-                    'start' => $weekRanges['last_week_start']->toDateString(),
-                    'end' => $weekRanges['last_week_through']->toDateString(),
-                ],
+                'this_week' => ['end' => $today->toDateString()],
                 'load' => [
                     'start' => $today->copy()->subDays(6)->toDateString(),
                     'end' => $today->toDateString(),
@@ -116,29 +106,21 @@ class TrendsController extends Controller
     }
 
     /**
-     * Deload weeks and race day, read off the athlete's plan history rather
-     * than guessed from the fitness curve — the fitness chart's markers.
+     * Deload weeks, read off the athlete's plan history rather than guessed
+     * from the fitness curve — the fitness chart's markers.
      *
-     * @return array{deload: array<int, string>, race: array<int, string>}
+     * @return array{deload: array<int, string>}
      */
     private function chartAnnotations(User $user, Carbon $today): array
     {
         $start = $today->copy()->subDays(TrainingLoad::CONVERGED_LOOKBACK_DAYS - 1);
 
-        $sessions = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
-            ->where(fn ($query) => $query
-                ->where('phase', PlanPhase::Deload)
-                ->orWhere('session_type', SessionType::Race))
-            ->get(['date', 'phase', 'session_type']);
-
         return [
-            'deload' => $sessions->where('phase', PlanPhase::Deload)
-                ->map(fn (PlannedSession $session): string => $session->date->toDateString())
-                ->values()
-                ->all(),
-            'race' => $sessions->where('session_type', SessionType::Race)
+            'deload' => PlannedSession::query()
+                ->where('user_id', $user->id)
+                ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
+                ->where('phase', PlanPhase::Deload)
+                ->get(['date'])
                 ->map(fn (PlannedSession $session): string => $session->date->toDateString())
                 ->values()
                 ->all(),

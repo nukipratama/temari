@@ -18,8 +18,6 @@ const item = (overrides: Partial<InboxItem> = {}): InboxItem => ({
     created_at: '2026-08-13T07:30:00+07:00',
     read_at: null,
     url: null,
-    run_card_id: null,
-    rarity: null,
     distance_m: null,
     elapsed_time_s: null,
     ...overrides,

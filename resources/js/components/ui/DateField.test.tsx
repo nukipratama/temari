@@ -73,7 +73,7 @@ describe('DateField', () => {
         expect(dialog).toBeInTheDocument();
 
         fireEvent.click(
-            screen.getByRole('button', { name: 'Sunday, September 20, 2026' }),
+            screen.getByRole('button', { name: 'sunday, september 20, 2026' }),
         );
         expect(onChange).toHaveBeenCalledWith('2026-09-20');
         expect(
@@ -88,7 +88,7 @@ describe('DateField', () => {
 
         // Named by its full date: a six-week grid carries two days numbered 5.
         const tooEarly = screen.getByRole('button', {
-            name: 'Saturday, September 5, 2026',
+            name: 'saturday, september 5, 2026',
         });
         expect(tooEarly).toBeDisabled();
         fireEvent.click(tooEarly);

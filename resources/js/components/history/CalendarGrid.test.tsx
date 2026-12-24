@@ -22,7 +22,6 @@ function cellsFor(
         distance_km: null,
         pace_sec_per_km: null,
         avg_hr: null,
-        trimp: null,
         mood: null,
         rarity: null,
         activity_id: null,

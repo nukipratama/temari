@@ -89,8 +89,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Scoped for the same reason. The active race is read by the plan
         // engine, the season service and three controllers within one page
-        // render, and today's vibe is resolved by DashboardController and again
-        // inside BriefingComposer — both memos need a shared instance to bite.
+        // render, so its memo needs a shared instance to bite.
         $this->app->scoped(ResolveActiveRaceAction::class);
         $this->app->scoped(Vibe::class);
 

@@ -25,8 +25,8 @@ export const ZONES_DEMO_BLOCKED = {
 } as const;
 
 /**
- * Karvonen %HRR breakpoints, mirrored from {@link UpdateHrZonesRequest} so the
- * "auto-calculate" result matches the server derivation byte for byte.
+ * Karvonen %HRR breakpoints, mirrored from the server so zones worked out from
+ * max and resting match its derivation.
  */
 const ZONE_BREAKPOINTS: Record<ZoneKey, number> = {
     Z1: 0.488,
@@ -93,7 +93,7 @@ function sourceCopy({ source, stravaSyncedLabel }: HrZonesPayload): string {
     if (source === 'strava') {
         return stravaSyncedLabel === null
             ? 'synced from Strava.'
-            : `synced from Strava, last on ${stravaSyncedLabel}.`;
+            : `synced from Strava, last on ${stravaSyncedLabel.toLowerCase()}.`;
     }
     if (source === 'manual') {
         return "you've set your own zones.";

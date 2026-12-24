@@ -42,7 +42,7 @@ function DrawIn() {
 export default {
     name: 'TemariMascot',
     description:
-        "The living brand mark: the logo's two arcs posed per run mood, plus neutral, concerned, sleepy for empty states and thinking for pending narration. Below 32px the face drops to eyes only.",
+        "The living brand mark: the logo's two arcs posed per run mood, plus neutral, concerned, sleepy for empty states and thinking while the first sync runs. Below 32px the face drops to eyes only.",
     usage: `<TemariMascot pose={run.mood} size={48} />`,
     states: [
         {

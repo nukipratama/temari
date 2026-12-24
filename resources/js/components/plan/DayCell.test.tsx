@@ -145,7 +145,7 @@ describe('DayCellBody', () => {
             expect(missed).toHaveClass('border-dashed');
             expect(missed).toHaveStyle({ height: '50%' });
             expect(bar).toBeNull();
-            expect(container).toHaveTextContent(/^Sun$/);
+            expect(container).toHaveTextContent(/^sun$/);
         },
     );
 
@@ -219,7 +219,7 @@ describe('DayCellBody', () => {
             });
 
             expect(defined(rest)).toHaveClass('h-1');
-            expect(container).toHaveTextContent(/^(Sun|Mon|Tue)$/);
+            expect(container).toHaveTextContent(/^(sun|mon|tue)$/);
         },
     );
 

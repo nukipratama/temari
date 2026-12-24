@@ -45,7 +45,7 @@ function ProfileVoice({ text }: Readonly<{ text: string }>) {
     );
 }
 
-/** Temari's read on the athlete: her first sentence, and the rest behind a tap. */
+/** Temari's read on the athlete: the first sentence, and the rest behind a tap. */
 export default function ProfileVoiceCard({
     analysis,
 }: Readonly<{ analysis: AnalysisPayload }>) {

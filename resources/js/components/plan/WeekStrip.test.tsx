@@ -97,13 +97,13 @@ describe('WeekStrip', () => {
         const { tabs } = renderStrip();
 
         expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
-            'Mon, 6.4 km, done',
-            'Tue, 7.0 km, missed',
-            'Wed, 5.0 km, easy, today',
-            'Thu, rest',
-            'Fri, 8.0 km, tempo',
-            'Sat, 6.0 km, skipped',
-            'Sun, 14.0 km, long',
+            'mon, 6.4 km, done',
+            'tue, 7.0 km, missed',
+            'wed, 5.0 km, easy, today',
+            'thu, rest',
+            'fri, 8.0 km, tempo',
+            'sat, 6.0 km, skipped',
+            'sun, 14.0 km, long',
         ]);
         expect(
             defined(tabs[3]).querySelector('[data-bar="rest"]'),
@@ -156,9 +156,9 @@ describe('WeekStrip', () => {
         });
 
         expect(tabs[0]).toHaveAttribute('data-state', 'rest');
-        expect(tabs[0]).toHaveAttribute('aria-label', 'Mon, rest');
+        expect(tabs[0]).toHaveAttribute('aria-label', 'mon, rest');
         expect(tabs[1]).toHaveAttribute('data-state', 'done');
-        expect(tabs[1]).toHaveAttribute('aria-label', 'Tue, 3.0 km, done');
+        expect(tabs[1]).toHaveAttribute('aria-label', 'tue, 3.0 km, done');
     });
 
     it('names a short run partial, in the label only', () => {
@@ -166,8 +166,8 @@ describe('WeekStrip', () => {
             days: [day({ status: 'partial', actual_km: 4, prescribed_km: 6 })],
         });
 
-        expect(tabs[0]).toHaveAttribute('aria-label', 'Mon, 4.0 km, partial');
-        expect(tabs[0]).toHaveTextContent(/^4\.0Mon$/);
+        expect(tabs[0]).toHaveAttribute('aria-label', 'mon, 4.0 km, partial');
+        expect(tabs[0]).toHaveTextContent(/^4\.0mon$/);
     });
 
     it('exposes the selection as one selected tab controlling the panel', () => {
@@ -315,7 +315,7 @@ describe('WeekStrip', () => {
             days: [day({ skipped: true })],
         });
 
-        expect(tabs[0]).toHaveTextContent(/^Mon$/);
+        expect(tabs[0]).toHaveTextContent(/^mon$/);
         expect(tabs[0]).toHaveAttribute(
             'aria-label',
             expect.stringContaining('skipped'),

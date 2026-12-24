@@ -41,7 +41,7 @@ class Vibe
 
     /**
      * Answers already computed this request/job, keyed by user and date. The binding is `scoped()` in
-     * AppServiceProvider so DashboardController and BriefingComposer share the instance.
+     * AppServiceProvider.
      *
      * @var array<string, string>
      */

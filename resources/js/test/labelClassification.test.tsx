@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDetail } from '@/types/inertia';
 
 import VitalsCard from '@/components/run/VitalsCard';
-import StatTile from '@/components/ui/StatTile';
 
 const TITLE = /\btext-eyebrow-(micro|small|hero)\b/;
 const CAPTION = /\btext-label-(micro|small|hero)\b/;
@@ -34,11 +33,5 @@ describe('label classification', () => {
 
         expectCaption('Heart rate');
         expectCaption('avg bpm');
-    });
-
-    it('keeps the caption beside a raw-utility figure mono', () => {
-        render(<StatTile label="km this week" value="12.0" />);
-
-        expectCaption('km this week');
     });
 });

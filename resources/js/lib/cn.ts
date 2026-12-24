@@ -23,8 +23,6 @@ const twMerge = extendTailwindMerge({
                 'text-eyebrow-hero',
                 'text-stat',
                 'text-stat-sm',
-                'text-stat-tile',
-                'text-stat-tile-fit',
                 'text-meta',
                 'text-prose',
                 'text-stat-fluid',
@@ -41,7 +39,6 @@ const twMerge = extendTailwindMerge({
                 'text-headline-xs',
                 'text-quote-lg',
                 'text-quote-md',
-                'text-quote-sm',
             ],
             // The --container-* widths behind PageContainer and the devtools
             // header. Unregistered, tailwind-merge keeps both sides of a

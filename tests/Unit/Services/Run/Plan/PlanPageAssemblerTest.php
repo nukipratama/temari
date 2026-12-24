@@ -166,10 +166,8 @@ it('explains the current week in the adapter\'s own words', function (): void {
     ]);
 
     expect(planPageAssembler()->adaptation($user, Carbon::today()))->toBe([
-        'reason' => AdaptationReason::MissedWeek->value,
         'headline' => AdaptationReason::MissedWeek->headline(),
         'detail' => AdaptationReason::MissedWeek->detail(0),
-        'deload' => true,
         'changed' => true,
     ]);
 });

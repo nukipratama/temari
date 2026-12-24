@@ -18,7 +18,7 @@ export interface RecapStoryProps {
     stats?: ReactNode;
 }
 
-/** Temari's recap of a week or a month: the period's numbers, then her story. */
+/** Temari's recap of a week or a month: the period's numbers, then the story. */
 export default function RecapStory({
     analysis,
     fallback,
