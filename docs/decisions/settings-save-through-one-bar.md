@@ -28,6 +28,7 @@ The owner picked the layout from three rendered options and the way to save from
 - **A failed save keeps the changes** and offers "try again".
 - **Leaving with unsaved changes asks first**, on every way out of the page.
 - **Fewer runs a week keeps the picked days** and asks for some to be taken away, instead of clearing them.
+- **Taking the long run day away asks for a new one**, because the plan ignores picked days without it.
 - **Actions keep their own buttons:** connecting, disconnecting, resetting zones, the test notification, logging out and deleting the account.
 
 ## Rejected

@@ -40,7 +40,7 @@ Server entry is [SettingsController](../../app/Http/Controllers/SettingsControll
 
 Three cards, **your running**, **the app** and **you**, each a list of [SettingsGroupRow](../../resources/js/components/settings/SettingsGroupRow.tsx)s. A closed row states what is saved now ("4x a week · long run Sunday"), and a tap opens its controls in place, so every setting is at most two taps from the top of the page. Once opened, a row stays mounted, so closing it loses nothing.
 
-- **training days** — [TrainingPreferencesCard](../../resources/js/components/settings/TrainingPreferencesCard.tsx), built from the same three controls [[onboarding]] uses (`IconChoiceCard`, `SessionsDial`, `DayPicker`). Fewer runs a week keeps the picked days and asks for some to be taken away. Moved, skipped and already-run sessions stay when the plan is rebuilt.
+- **training days** — [TrainingPreferencesCard](../../resources/js/components/settings/TrainingPreferencesCard.tsx), built from the same three controls [[onboarding]] uses (`IconChoiceCard`, `SessionsDial`, `DayPicker`). Fewer runs a week keeps the picked days and asks for some to be taken away. Taking the long run's day away clears the long run and asks for a new one. Moved, skipped and already-run sessions stay when the plan is rebuilt.
 - **heart-rate zones** — see [[settings-hr-zones]].
 - **your watch** — the intervals.icu connection ([IntervalsIcuPanel](../../resources/js/components/settings/IntervalsIcuPanel.tsx)), see [[intervals-icu]]. The row starts open when the saved key has stopped working.
 - **notifications** — two groups, because the user's model is one topic with two questions:
@@ -60,7 +60,7 @@ The page opens with [PageHero](../../resources/js/components/ui/PageHero.tsx) an
 Every setting saves the same way ([[settings-save-through-one-bar]]): a change waits in [SaveBar](../../resources/js/components/settings/SaveBar.tsx) until the runner taps save. Actions (connect, disconnect, reset or resync zones, test notification, log out, delete account) are not settings, so they keep their own buttons and run at once.
 
 - **The draft.** [useSettingsDraft](../../resources/js/pages/Settings/useSettingsDraft.ts) holds the unsaved values above the rows, and [settingsDraft](../../resources/js/lib/settingsDraft.ts) counts what differs from the saved ones. Runs a week, days and the long run count as one change, as do the five zone bounds. A setting put back by hand stops counting.
-- **The bar** shows how many changes there are and whether they rebuild the plan, with undo and save. A count of days that does not match the week, a number out of range or a briefing time in the quiet hours shuts save and shows the reason.
+- **The bar** shows how many changes there are and whether they rebuild the plan, with undo and save. A count of days that does not match the week, picked days with no long run, a number out of range or a briefing time in the quiet hours shuts save and shows the reason.
 - **Saving** writes the theme to the device, then sends each changed group to its own endpoint one after another (notifications, zones, training), stopping at the first refusal. What did not save stays as a change, and the button becomes "try again".
 - **Leaving** with unsaved changes asks first ([useLeaveGuard](../../resources/js/hooks/useLeaveGuard.ts)): links, the back chevron, browser or phone Back, and logging out get temari's own question; closing or reloading the page gets the browser's, which iOS Safari may not show.
 

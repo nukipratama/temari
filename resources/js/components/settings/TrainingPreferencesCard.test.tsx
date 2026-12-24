@@ -149,6 +149,49 @@ describe('TrainingPreferencesCard', () => {
         ).toBeInTheDocument();
     });
 
+    it('keeps all six days when six runs a week become three', () => {
+        const six = {
+            ...SET,
+            sessions_per_week: 6,
+            run_days: [0, 1, 2, 3, 5, 6],
+        };
+        const onChange = renderCard(six);
+
+        tap('3x');
+
+        expect(onChange).toHaveBeenCalledWith({ ...six, sessions_per_week: 3 });
+        expect(
+            screen.getByText('take 3 days away to match 3x a week'),
+        ).toBeInTheDocument();
+    });
+
+    it('asks for a new long run when its day is taken away, until one is picked', () => {
+        const onChange = renderCard(SET);
+
+        tap('4x');
+        expect(
+            screen.queryByText('pick the long run day'),
+        ).not.toBeInTheDocument();
+
+        tap('Sun');
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...SET,
+            sessions_per_week: 4,
+            run_days: [0, 1, 3, 5],
+            long_run_day: null,
+        });
+        expect(screen.getByText('pick the long run day')).toHaveClass(
+            'text-ember-ink',
+        );
+
+        fireEvent.click(
+            defined(screen.getAllByRole('button', { name: 'Sat' })[1]),
+        );
+        expect(
+            screen.queryByText('pick the long run day'),
+        ).not.toBeInTheDocument();
+    });
+
     it('moves the long run', () => {
         const onChange = renderCard(SET);
 

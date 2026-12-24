@@ -119,6 +119,18 @@ export function runDaysProblem(training: TrainingPreferences): string | null {
         : `take ${off} ${days} away to match ${wanted}x a week`;
 }
 
+/** Asks for a long run among the picked days, since the plan ignores picked days without one. */
+export function longRunProblem(training: TrainingPreferences): string | null {
+    const { run_days: runDays, long_run_day: longRunDay } = training;
+    if (!runDays?.length) {
+        return null;
+    }
+
+    return longRunDay !== null && runDays.includes(longRunDay)
+        ? null
+        : 'pick the long run day';
+}
+
 export interface ZoneProblems {
     max_hr?: string;
     resting_hr?: string;
@@ -190,7 +202,10 @@ export function saveProblem(
     const briefing = briefingTimeProblem(values.notifications);
 
     return (
-        (changes.training > 0 ? runDaysProblem(values.training) : null) ??
+        (changes.training > 0
+            ? (runDaysProblem(values.training) ??
+              longRunProblem(values.training))
+            : null) ??
         (changes.zones > 0 ? zonesReason(values.zones) : null) ??
         (changes.notifications > 0 && briefing !== null
             ? `briefing time ${briefing}`

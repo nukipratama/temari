@@ -5,7 +5,11 @@ import IconChoiceCard from '@/components/onboarding/IconChoiceCard';
 import { EXPERIENCE_OPTIONS } from '@/components/onboarding/options';
 import SessionsDial from '@/components/onboarding/SessionsDial';
 import { cn } from '@/lib/cn';
-import { runDaysProblem, type TrainingPreferences } from '@/lib/settingsDraft';
+import {
+    longRunProblem,
+    runDaysProblem,
+    type TrainingPreferences,
+} from '@/lib/settingsDraft';
 
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 
@@ -44,6 +48,7 @@ export default function TrainingPreferencesCard({
 }>) {
     const runDays = value.run_days ?? [];
     const problem = runDaysProblem(value);
+    const longRunMissing = problem === null ? longRunProblem(value) : null;
 
     const toggleRunDay = (offset: number) => {
         const dropped = runDays.includes(offset);
@@ -131,6 +136,11 @@ export default function TrainingPreferencesCard({
                             ),
                         )}
                     />
+                    {longRunMissing !== null && (
+                        <p className="type-label mt-2 text-ember-ink">
+                            {longRunMissing}
+                        </p>
+                    )}
                 </FieldGroup>
             )}
 

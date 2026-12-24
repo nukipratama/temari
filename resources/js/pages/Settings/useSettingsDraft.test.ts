@@ -122,6 +122,21 @@ describe('useSettingsDraft', () => {
         expect(router.patch).not.toHaveBeenCalled();
     });
 
+    it('sends nothing while the long run day is missing', () => {
+        const { result } = renderDraft();
+        act(() =>
+            result.current.change('training', {
+                ...SAVED.training,
+                long_run_day: null,
+            }),
+        );
+
+        act(() => result.current.save());
+
+        expect(result.current.problem).toBe('pick the long run day');
+        expect(router.patch).not.toHaveBeenCalled();
+    });
+
     it('saves the theme on the device, only once save is tapped', () => {
         const { result } = renderDraft();
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     briefingTimeProblem,
     changesByGroup,
+    longRunProblem,
     runDaysProblem,
     saveProblem,
     saveRequest,
@@ -114,6 +115,25 @@ describe('runDaysProblem', () => {
     });
 });
 
+describe('longRunProblem', () => {
+    it.each([
+        [[1, 3, 5, 6], 6, null],
+        [[1, 3, 5, 6], null, 'pick the long run day'],
+        [[1, 3, 5, 6], 0, 'pick the long run day'],
+        [[], null, null],
+        [null, null, null],
+        [null, 6, null],
+    ])('days %j with the long run on %s says %s', (days, longRun, problem) => {
+        expect(
+            longRunProblem({
+                ...SAVED.training,
+                run_days: days,
+                long_run_day: longRun,
+            }),
+        ).toBe(problem);
+    });
+});
+
 describe('zoneProblems', () => {
     it('finds none in ordered zones', () => {
         expect(zoneProblems(SAVED.zones)).toEqual({
@@ -211,6 +231,21 @@ describe('saveProblem', () => {
         ['notifications', 'briefing time needs to be before 22:00'],
     ])('names what is wrong in changed %s', (group, reason) => {
         expect(saveProblem(broken, { ...NO_CHANGES, [group]: 1 })).toBe(reason);
+    });
+
+    it('asks for the long run day only once the days fit the week', () => {
+        const changes = { ...NO_CHANGES, training: 1 };
+        const training = { ...SAVED.training, long_run_day: null };
+
+        expect(
+            saveProblem(
+                { ...SAVED, training: { ...training, run_days: [1, 3, 5] } },
+                changes,
+            ),
+        ).toBe('pick 1 more day to match 4x a week');
+        expect(saveProblem({ ...SAVED, training }, changes)).toBe(
+            'pick the long run day',
+        );
     });
 
     it('names resting HR and zones out of order', () => {
