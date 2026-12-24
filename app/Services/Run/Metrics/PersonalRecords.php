@@ -310,16 +310,21 @@ class PersonalRecords
     }
 
     /**
-     * Stores the category times of runs saved before that column existed. Each
-     * run stays locked from the read to the write, so its times always belong to
-     * the distance and summary stored beside them.
+     * Stores the category times of the runs that have none. Each run stays
+     * locked from the read to the write, so its times always belong to the
+     * distance and summary stored beside them.
      *
      * @return array<int, array<string, float>> keyed by detail id
      */
     private function fillRecordTimes(User $user): array
     {
         $filled = [];
-        foreach ($this->datedDetails($user)->whereNull('activity_details.record_times')->pluck('activity_details.id') as $id) {
+        $missing = $this->datedDetails($user)
+            ->whereNull('activity_details.record_times')
+            ->orderBy('activity_details.activity_id')
+            ->pluck('activity_details.id');
+
+        foreach ($missing as $id) {
             DB::transaction(function () use ($id, &$filled): void {
                 $detail = ActivityDetail::query()->whereKey($id)->lockForUpdate()->first(['id', 'distance', 'stream_summary', 'record_times']);
                 if ($detail === null) {

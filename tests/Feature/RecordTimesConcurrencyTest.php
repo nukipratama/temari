@@ -67,3 +67,31 @@ it('never leaves record times from before another connection changed the run', f
     'a corrected distance' => [['distance' => 900.0]],
     'a new stream summary' => [['stream_summary' => json_encode(evenRunSummary(300))]],
 ]);
+
+it('stores times from the committed values when the open transaction still reads the old ones', function (): void {
+    $user = User::factory()->create();
+    $detail = ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'distance' => 5_000,
+        'stream_summary' => evenRunSummary(330),
+        'start_date_local' => '2026-01-01 07:00:00',
+    ]);
+    DB::table('activity_details')->update(['record_times' => null]);
+
+    try {
+        DB::beginTransaction();
+        $before = DB::table('activity_details')->where('id', $detail->id)->value('distance');
+        DB::connection('analytics')->table('activity_details')->where('id', $detail->id)->update(['distance' => 900.0]);
+        app(PersonalRecords::class)->storeWholeRunRecords($user);
+        DB::commit();
+
+        $stored = $detail->fresh() ?? throw new LogicException('The run is gone.');
+        expect($before)->toEqual(5_000)
+            ->and($stored->distance)->toBe(900.0)
+            ->and($stored->record_times)->toEqual(PersonalRecords::categoryValues($stored));
+    } finally {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        DB::table('users')->where('id', $user->id)->delete();
+    }
+});
