@@ -1,21 +1,16 @@
-import { router } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
-
 import type { PastRace, RaceOutcomeState } from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
-import DurationFields, { durationSec } from '@/components/ui/DurationFields';
-import Eyebrow from '@/components/ui/Eyebrow';
+import FinishTimeForm from '@/components/race/FinishTimeForm';
+import FoldCard from '@/components/ui/FoldCard';
 import PillButton from '@/components/ui/PillButton';
-import { useDemoGuard } from '@/hooks/useDemoGuard';
-import { cn } from '@/lib/cn';
-import { formatDurationHMS, formatKm, formatNaiveIdDate } from '@/lib/pace';
-import { RACE_DEMO_BLOCKED } from '@/lib/raceGoal';
-
-interface RaceOutcomeCardProps {
-    race: PastRace;
-    className?: string;
-}
+import { useRaceOutcome } from '@/hooks/useRaceOutcome';
+import { formatDurationHMS, formatKm, formatNaiveMonthDayId } from '@/lib/pace';
+import {
+    RACE_DEMO_BLOCKED,
+    raceKmLabel,
+    resultAgainstGoal,
+} from '@/lib/raceGoal';
 
 const STATE_COPY: Record<RaceOutcomeState, string> = {
     pending: 'waiting for you to say how it went',
@@ -24,155 +19,90 @@ const STATE_COPY: Record<RaceOutcomeState, string> = {
     cancelled: 'marked as called off',
 };
 
-const FIELD_LABEL = 'text-label-micro text-text-2';
+function summaryOf(race: PastRace): { title: string; detail: string } {
+    const name = race.name ?? raceKmLabel(race.distance_m);
+    const date = formatNaiveMonthDayId(race.race_date);
+    const { state, finish_time_sec: finishSec } = race.outcome;
+
+    return state === 'confirmed' && finishSec !== null
+        ? {
+              title: `${name} ${formatDurationHMS(finishSec)}`,
+              detail: `${date} · ${resultAgainstGoal(race.goal_time_sec, finishSec).label}`,
+          }
+        : { title: name, detail: `${date} · ${STATE_COPY[state]}` };
+}
 
 /**
- * A passed race and what became of it. Nothing is counted until the athlete
- * confirms a run, enters a time, or says they did not run; any answer can be
- * changed later.
+ * A passed race and what became of it, open while it still waits for an answer.
+ * Nothing is counted until the athlete confirms a run, enters a time, or says
+ * they did not run; any answer can be changed later.
  */
 export default function RaceOutcomeCard({
     race,
-    className,
-}: Readonly<RaceOutcomeCardProps>) {
-    const { outcome } = race;
-    const [changing, setChanging] = useState(false);
-    const [time, setTime] = useState({ hours: 0, minutes: 0, seconds: 0 });
-    const [processing, setProcessing] = useState(false);
-    const {
-        open: demoBlocked,
-        setOpen: setDemoBlocked,
-        guard,
-    } = useDemoGuard();
-
-    const timeSec = durationSec(time);
-    const open = outcome.state === 'pending' || changing;
-    const title = race.name ?? `${formatKm(race.distance_m, 1)} km`;
-
-    const post = (payload: Record<string, number | string>) => {
-        guard(() =>
-            router.post(`/race/${race.id}/outcome`, payload, {
-                preserveScroll: true,
-                onStart: () => setProcessing(true),
-                onSuccess: () => setChanging(false),
-                onFinish: () => setProcessing(false),
-            }),
-        );
-    };
-
-    const saveTime = (event: FormEvent) => {
-        event.preventDefault();
-        post({ outcome: 'confirmed', finish_time_sec: timeSec });
-    };
+    correcting = false,
+}: Readonly<{
+    race: PastRace;
+    /** The hero above already tells the result, so the row only offers to change it. */
+    correcting?: boolean;
+}>) {
+    const outcome = useRaceOutcome(race.id);
+    const { suggestion, state } = race.outcome;
+    const { title, detail } = correcting
+        ? {
+              title: 'wrong result?',
+              detail: "enter another time, or say you didn't run",
+          }
+        : summaryOf(race);
 
     return (
-        <section
-            aria-label={`${title} outcome`}
-            className={cn(
-                'rounded-lg border border-border bg-card p-4',
-                className,
-            )}
-        >
-            <Eyebrow kind="caption" token="micro" tone="ink-2">
-                {formatNaiveIdDate(race.race_date)}
-            </Eyebrow>
-            <h2 className="mt-1 font-serif text-quote-lg text-foreground italic">
-                {title}
-            </h2>
-            <p className="mt-1 text-sm text-text-2">
-                {STATE_COPY[outcome.state]}
-                {outcome.state === 'confirmed' &&
-                    outcome.finish_time_sec !== null &&
-                    ` · ${formatDurationHMS(outcome.finish_time_sec)}`}
-            </p>
-
-            {outcome.state !== 'pending' && !changing && (
-                <button
-                    type="button"
-                    onClick={() => setChanging(true)}
-                    className="focus-ring pressable hit-area mt-2 rounded-xs p-1 text-xs font-bold text-horizon-ink"
-                >
-                    change
-                </button>
-            )}
-
-            {open && (
-                <div className="mt-3 flex flex-col gap-3">
-                    {outcome.suggestion && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-muted px-3 py-2">
-                            <span className="text-sm text-foreground">
-                                {outcome.suggestion.name ?? 'run'}
+        <>
+            <FoldCard
+                title={title}
+                detail={detail}
+                defaultOpen={state === 'pending'}
+            >
+                <div className="flex flex-col gap-3">
+                    {suggestion && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="type-body">
+                                {suggestion.name ?? 'run'}
                                 {' · '}
-                                {formatKm(outcome.suggestion.distance_m)} km
+                                {formatKm(suggestion.distance_m)} km
                                 {' · '}
-                                {formatDurationHMS(
-                                    outcome.suggestion.elapsed_time_sec,
-                                )}
+                                {formatDurationHMS(suggestion.elapsed_time_sec)}
                             </span>
                             <PillButton
                                 tone="horizon"
                                 size="sm"
-                                disabled={processing}
+                                disabled={outcome.processing}
                                 onClick={() =>
-                                    post({
-                                        outcome: 'confirmed',
-                                        activity_id:
-                                            outcome.suggestion?.activity_id ??
-                                            0,
-                                    })
+                                    outcome.confirmRun(suggestion.activity_id)
                                 }
                             >
                                 confirm this run
                             </PillButton>
                         </div>
                     )}
-
-                    <form onSubmit={saveTime} className="flex flex-col gap-1.5">
-                        <span className={FIELD_LABEL}>or enter your time</span>
-                        <DurationFields
-                            value={time}
-                            onChange={setTime}
-                            withSeconds
-                            labelPrefix="finish "
-                            className="flex-wrap"
-                        >
-                            <PillButton
-                                type="submit"
-                                tone="outline"
-                                size="sm"
-                                disabled={processing || timeSec < 300}
-                            >
-                                save time
-                            </PillButton>
-                        </DurationFields>
-                    </form>
-
-                    <div className="flex flex-wrap gap-2 border-t border-dashed border-border pt-3">
-                        <PillButton
-                            tone="ghost"
-                            size="sm"
-                            disabled={processing}
-                            onClick={() => post({ outcome: 'did_not_run' })}
-                        >
-                            i did not run it
-                        </PillButton>
-                        {changing && (
-                            <PillButton
-                                tone="ghost"
-                                size="sm"
-                                onClick={() => setChanging(false)}
-                            >
-                                keep as is
-                            </PillButton>
-                        )}
-                    </div>
+                    <FinishTimeForm
+                        processing={outcome.processing}
+                        onSave={outcome.saveTime}
+                    />
+                    <PillButton
+                        tone="ghost"
+                        size="sm"
+                        className="self-start"
+                        disabled={outcome.processing}
+                        onClick={outcome.didNotRun}
+                    >
+                        i did not run it
+                    </PillButton>
                 </div>
-            )}
+            </FoldCard>
             <DemoBlockedModal
-                open={demoBlocked}
-                onClose={() => setDemoBlocked(false)}
+                open={outcome.demoBlocked}
+                onClose={outcome.closeDemoBlocked}
                 {...RACE_DEMO_BLOCKED}
             />
-        </section>
+        </>
     );
 }

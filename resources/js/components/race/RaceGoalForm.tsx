@@ -6,12 +6,12 @@ import type { RaceProjection } from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
+import { Card } from '@/components/ui/card';
 import DateField from '@/components/ui/DateField';
 import DurationFields, {
     durationFromSec,
     durationSec,
 } from '@/components/ui/DurationFields';
-import Eyebrow from '@/components/ui/Eyebrow';
 import FieldError from '@/components/ui/FieldError';
 import { Icon } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
@@ -192,17 +192,14 @@ export default function RaceGoalForm({
     };
 
     return (
-        <div
+        <Card
             ref={formRef}
             tabIndex={-1}
-            className={cn(
-                'scroll-mt-4 border-t border-dashed border-border pt-4 outline-none',
-                className,
-            )}
+            className={cn('scroll-mt-4 outline-none', className)}
         >
-            <Eyebrow as="h2" token="micro" tone="ink-2">
-                {hasRace ? 'Edit your race' : 'Set your race'}
-            </Eyebrow>
+            <h2 className="type-title">
+                {hasRace ? 'edit your race' : 'set your race'}
+            </h2>
             <form onSubmit={submit} className="mt-3.5 flex flex-col gap-3.5">
                 {hasRace && (
                     <div>
@@ -364,6 +361,6 @@ export default function RaceGoalForm({
                 onClose={() => setDemoBlocked(false)}
                 {...RACE_DEMO_BLOCKED}
             />
-        </div>
+        </Card>
     );
 }

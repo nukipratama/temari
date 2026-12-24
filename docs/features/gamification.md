@@ -27,7 +27,7 @@ code_refs:
 
 # Gamification
 
-Gamification isn't a page — it's an engine that runs as each activity is ingested. The visible payoffs (cards, rarities, records) surface across [[cards-collection]] and [[records]]; badges surface on the share card, PRs on `/records` and [[profile]]'s records card. This note describes the engine and where each piece is wired.
+Gamification isn't a page — it's an engine that runs as each activity is ingested. The visible payoffs (cards, rarities, records) surface across [[cards-collection]] and [[records]]; badges surface on the share card, PRs on `/records` and [[profile]]'s records row. This note describes the engine and where each piece is wired.
 
 **No dedicated route** — this is a service-layer engine, not a page.
 
@@ -102,7 +102,7 @@ The weekly streak (`WeeklySnapshot::consecutiveWeekStreak()`) hard-resets to 0 a
 
 [SettleStreakTokensCommand](../../app/Console/Commands/Gamification/SettleStreakTokensCommand.php) (`streak:settle`, hourly) queues chronological settlement from each athlete's durable cursor. A first run deterministically rebuilds available history; later runs process bounded batches until the cursor reaches the latest closed week. It runs every hour and queues only athletes still behind or marked dirty, so a missed run catches up on the next tick, a new or dirty athlete is settled within the hour, and an hour with nobody behind is one query. No recap reads the streak; the weekly profile voice does, and each athlete's voice waits for their own settlement (see [[scheduler]]).
 
-The streak, the open week's stake, and the held rest weeks have no panel of their own now: Profile's season & streak panel was deleted, and its replacement [SeasonCard](../../resources/js/components/profile/SeasonCard.tsx) draws the season and one goal line only. Nothing renders a control to play a rest week, since there is nothing to play. Trends' badge board was then cut too, so the week streak has no chip there either. See [[plan-periodizer]] and [[profile]].
+The streak, the open week's stake, and the held rest weeks have no panel of their own now: Profile's season & streak panel was deleted, and so was the season card that replaced it, so no screen draws a season goal. Nothing renders a control to play a rest week, since there is nothing to play. Trends' badge board was then cut too, so the week streak has no chip there either. See [[plan-periodizer]] and [[profile]].
 
 ## Badge milestones
 

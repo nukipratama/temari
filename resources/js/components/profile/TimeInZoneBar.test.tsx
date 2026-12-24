@@ -5,7 +5,12 @@ import TimeInZoneBar from './TimeInZoneBar';
 
 describe('TimeInZoneBar', () => {
     it('renders a legend entry per zone that carries time', () => {
-        render(<TimeInZoneBar zones={{ Z1: 20, Z2: 60, Z3: 20 }} />);
+        render(
+            <TimeInZoneBar
+                label="This run"
+                zones={{ Z1: 20, Z2: 60, Z3: 20 }}
+            />,
+        );
 
         expect(screen.getByText(/Z1 · recovery 20%/)).toBeInTheDocument();
         expect(screen.getByText(/Z2 · easy 60%/)).toBeInTheDocument();
@@ -13,7 +18,7 @@ describe('TimeInZoneBar', () => {
     });
 
     it('describes the whole spread to assistive tech', () => {
-        render(<TimeInZoneBar zones={{ Z2: 100 }} />);
+        render(<TimeInZoneBar label="This run" zones={{ Z2: 100 }} />);
 
         expect(
             screen.getByRole('img', {
@@ -24,7 +29,7 @@ describe('TimeInZoneBar', () => {
 
     it('renders nothing when every zone is empty', () => {
         const { container } = render(
-            <TimeInZoneBar zones={{ Z1: 0, Z2: 0 }} />,
+            <TimeInZoneBar label="This run" zones={{ Z1: 0, Z2: 0 }} />,
         );
 
         expect(container).toBeEmptyDOMElement();

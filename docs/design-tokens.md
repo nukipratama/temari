@@ -321,7 +321,7 @@ Section rhythm (unchanged): major section → next major `mt-10`; subsection →
 | `rounded-2xl` | 18px | shadcn/prototype primitives — a separate keyword vocabulary, not a continuation of the ladder above |
 | `rounded-3xl` | 22px | shadcn/prototype primitives |
 | `rounded-4xl` | 26px | shadcn/prototype primitives — lands on the same corner as `rounded-panel`, independently |
-| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`ProfileHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
+| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`EffortHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
 
 These replace Tailwind's values for the **named steps** above. They do not cover the whole
 namespace: bare `rounded` is not a step and would compile to Tailwind's 0.25rem (4px, under the

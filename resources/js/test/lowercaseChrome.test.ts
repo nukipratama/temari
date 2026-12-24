@@ -62,7 +62,6 @@ const LABEL_STRINGS = new Set([
     'Monthly Recap',
     'No date',
     'This week',
-    'Time in zone · last 12 weeks',
     'Total km',
     'Total runs',
     'Weekly Recap',

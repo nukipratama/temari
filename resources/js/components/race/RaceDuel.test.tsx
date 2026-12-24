@@ -10,6 +10,7 @@ import RaceDuel from './RaceDuel';
 const RACE = {
     name: 'Jakarta 10K',
     race_date: '2026-12-06',
+    distance_m: 10_000,
     goal_time_sec: 3_000,
 };
 
@@ -55,12 +56,13 @@ describe('RaceDuel', () => {
         expect(screen.getByText('50:00')).toBeInTheDocument();
         expect(screen.getByText('supported')).toBeInTheDocument();
         expect(screen.getByText('52:30')).toBeInTheDocument();
-        expect(screen.getByText('2:30 behind')).toHaveClass('text-ember-ink');
+        expect(screen.getByText('2:30 behind')).toBeInTheDocument();
         expect(
             screen.getByText(
-                /ambitious: your target is 4\.8% faster than your recent runs support/,
+                'your target is 4.8% faster than your recent runs support.',
             ),
         ).toBeInTheDocument();
+        expect(screen.getByText('ambitious')).toBeInTheDocument();
     });
 
     it('never says on track when the supported time is behind the target outside the on-track band', () => {
@@ -71,6 +73,7 @@ describe('RaceDuel', () => {
         });
 
         expect(screen.queryByText(/on track/)).not.toBeInTheDocument();
+        expect(screen.getByText('unsupported')).toBeInTheDocument();
         expect(screen.getByText('supported')).toBeInTheDocument();
         expect(
             screen.getByText(
@@ -87,7 +90,7 @@ describe('RaceDuel', () => {
         });
 
         expect(screen.getByText('on track for')).toBeInTheDocument();
-        expect(screen.getByText('0:50 ahead')).toHaveClass('text-leaf-ink');
+        expect(screen.getByText('0:50 ahead')).toBeInTheDocument();
     });
 
     it('keeps the on-track band neutral when the supported time trails slightly', () => {
@@ -99,11 +102,11 @@ describe('RaceDuel', () => {
 
         expect(screen.queryByText('on track for')).not.toBeInTheDocument();
         expect(screen.getByText('supported')).toBeInTheDocument();
-        expect(screen.getByText('1:00 behind')).toHaveClass('text-text-2');
-        expect(screen.getByText(/^on track:/)).toBeInTheDocument();
+        expect(screen.getByText('1:00 behind')).toBeInTheDocument();
+        expect(screen.getByText('on track')).toBeInTheDocument();
     });
 
-    it('shows low evidence without a band or gap pill', () => {
+    it('names low evidence and draws no gap for it', () => {
         renderDuel({ state: 'low_evidence', supported_time_sec: 3_150 });
 
         expect(screen.getByText('52:30')).toBeInTheDocument();
@@ -112,7 +115,7 @@ describe('RaceDuel', () => {
         ).not.toBeInTheDocument();
         expect(
             screen.getByText(
-                /low evidence: your recent results cover less than half this distance/,
+                'your recent results cover less than half this distance.',
             ),
         ).toBeInTheDocument();
     });
@@ -155,35 +158,61 @@ describe('RaceDuel', () => {
         ).toBeInTheDocument();
     });
 
-    it('carries the race line', () => {
+    it('names the race over its day and how far off it is', () => {
         renderDuel({
             state: 'unsupported',
             supported_time_sec: 3_300,
         });
 
-        expect(screen.getByText('Jakarta 10K')).toBeInTheDocument();
-        expect(screen.getByText(/· 10 days to go/)).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { level: 1, name: 'Jakarta 10K' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('sunday, dec 06 · 10 days'),
+        ).toBeInTheDocument();
     });
 
-    it('lets the times and eyebrows wrap instead of clipping in a narrow column', () => {
+    it('sets both times at one size, small enough for the longer of them', () => {
         render(
             <RaceDuel
-                race={{ ...RACE, goal_time_sec: 13_000 }}
+                race={{ ...RACE, goal_time_sec: 3_590 }}
                 ambition={{
                     ...AMBITION,
-                    state: 'on_track',
-                    target_time_sec: 13_000,
-                    supported_time_sec: 12_912,
-                    gap_pct: -0.7,
+                    target_time_sec: 3_590,
+                    supported_time_sec: 3_700,
                 }}
                 support={SUPPORT}
             />,
         );
 
-        expect(screen.getByText('on track for')).not.toHaveClass(
-            'whitespace-nowrap',
+        const goal = screen.getByText('59:50').style.fontSize;
+        expect(goal).toContain('25cqi');
+        expect(screen.getByText('1:01:40').style.fontSize).toBe(goal);
+    });
+
+    it('runs the line from slower to faster, so a target ahead of the runs sits to their right', () => {
+        const { container } = renderDuel();
+        const supported =
+            container.querySelector<HTMLElement>('[data-supported]')!;
+        const target = container.querySelector<HTMLElement>('[data-target]')!;
+
+        expect(Number.parseFloat(target.style.left)).toBeGreaterThan(
+            Number.parseFloat(supported.style.width),
         );
-        expect(screen.getByText('3:35:12')).toHaveClass('break-all');
+    });
+
+    it('turns lime on race day and shows the target alone, with the pace it takes', () => {
+        setMockPage({ today: '2026-12-06' });
+        const { container } = renderDuel();
+
+        expect(container.querySelector('[data-tone="race"]')).not.toBeNull();
+        expect(screen.getByText('today')).toBeInTheDocument();
+        expect(screen.getByText('50:00')).toBeInTheDocument();
+        expect(screen.getByText('5:00/km')).toBeInTheDocument();
+        expect(
+            screen.getByText('race day. start easy, finish strong.'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('supported')).not.toBeInTheDocument();
     });
 });
 
@@ -202,7 +231,7 @@ describe('RaceDuel basis', () => {
         });
 
         expect(
-            screen.getByText('based on your 5K on aug 26'),
+            screen.getByText('ambitious · based on your 5K on aug 26'),
         ).toBeInTheDocument();
     });
 });

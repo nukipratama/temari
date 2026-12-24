@@ -40,7 +40,7 @@ export function SkeletonProse({ className }: Readonly<SkeletonProps>) {
     );
 }
 
-/** A rail of stat tiles, sized like the ones in ProfileHero. */
+/** A rail of stat tiles, sized like StatTile. */
 export function SkeletonStats({
     count = 3,
     className,

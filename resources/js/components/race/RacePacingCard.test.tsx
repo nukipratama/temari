@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TEN_K_PACING } from '@/components/catalogue/fixtures';
 
 import RacePacingCard from './RacePacingCard';
+
+function openRow() {
+    fireEvent.click(screen.getByRole('button', { name: /pacing per km/ }));
+}
 
 describe('RacePacingCard', () => {
     it('sets the pacing for a race still to run', () => {
@@ -19,8 +23,10 @@ describe('RacePacingCard', () => {
         );
 
         expect(
-            screen.getByRole('region', { name: 'pacing' }),
-        ).toBeInTheDocument();
+            screen.getByRole('button', { name: /first km .*, last km/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+        openRow();
+
         expect(
             screen.getByText('how your goal time is spread over each km.'),
         ).toBeInTheDocument();
@@ -41,6 +47,8 @@ describe('RacePacingCard', () => {
             />,
         );
 
+        openRow();
+
         expect(
             screen.getByText('fixed now the race is over.'),
         ).toBeInTheDocument();
@@ -56,6 +64,7 @@ describe('RacePacingCard', () => {
                 pacing={{ position: 2, editable: false, by_position: {} }}
             />,
         );
+        openRow();
 
         expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     });

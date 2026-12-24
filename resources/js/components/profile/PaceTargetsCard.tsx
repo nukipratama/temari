@@ -1,6 +1,5 @@
+import { Card } from '@/components/ui/card';
 import Chip from '@/components/ui/Chip';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { cn } from '@/lib/cn';
 import { formatNaiveMonthDayId, formatPace } from '@/lib/pace';
 import { PR_CATEGORY_LABELS } from '@/lib/pr';
 import { raceDistanceLabel } from '@/lib/raceGoal';
@@ -74,9 +73,6 @@ const RUNGS: {
     },
 ];
 
-/** Every bar keeps a stub, so the slowest pace still reads as a bar. */
-const MIN_FILL = 12;
-
 function prLabel(category: string): string {
     return (PR_CATEGORY_LABELS[category] ?? category).toLowerCase();
 }
@@ -117,42 +113,26 @@ function todaysPaceKey(week: WeekSession[]): PaceKey | null {
     );
 }
 
-function sourceLabel(source: VdotSource): string {
+function evidenceLabel(source: VdotSource): string {
     if (
         PR_CATEGORY_LABELS[source.category] === undefined &&
         source.distance_m !== null
     ) {
-        return `from your ${raceDistanceLabel(source.distance_m)}`;
+        return raceDistanceLabel(source.distance_m);
     }
 
-    return `from ${prLabel(source.category)} pr`;
+    return `${prLabel(source.category)} record`;
 }
 
-function sourceChips(source: VdotSource): string[] {
-    const chips = [
-        `${sourceLabel(source)} · ${formatNaiveMonthDayId(source.set_at)}`,
-    ];
-
-    if (source.stale) {
-        chips.push('stale');
+function sourceLine(source: VdotSource | null): string {
+    if (source === null) {
+        return 'per km';
     }
 
-    // Easy and marathon stay on the endurance record; tempo and interval read a
-    // recent short one, which is a different number and should say so.
-    if (source.quality_category !== null && source.quality_set_at !== null) {
-        chips.push(
-            `tempo + interval from ${prLabel(source.quality_category)} pr · ${formatNaiveMonthDayId(source.quality_set_at)}`,
-        );
-    }
-
-    return chips;
+    return `per km, from your ${evidenceLabel(source)} on ${formatNaiveMonthDayId(source.set_at)}`;
 }
 
-/**
- * The four training paces as a ladder, slowest at the top. Each rung carries the
- * number to run, what the week asks of it, and a bar placing it between the
- * slowest and the fastest pace.
- */
+/** The four training paces, slowest first, each with what this week asks of it. */
 export default function PaceTargetsCard({
     paces,
     source = null,
@@ -162,73 +142,43 @@ export default function PaceTargetsCard({
     source?: VdotSource | null;
     weekSessions?: WeekSession[];
 }>) {
-    const values = RUNGS.map((rung) => paces[rung.key]);
-    const slowest = Math.max(...values);
-    const span = slowest - Math.min(...values);
-    const accentKey = todaysPaceKey(weekSessions);
+    const todayKey = todaysPaceKey(weekSessions);
 
     return (
-        <section>
-            <Eyebrow as="h2" token="micro" tone="ink-2">
-                Training · pace targets · per km
-            </Eyebrow>
-            <ul className="mx-4 mt-3 space-y-3.5">
-                {RUNGS.map((rung) => {
-                    const accented = rung.key === accentKey;
-                    const fill =
-                        span === 0
-                            ? 50
-                            : MIN_FILL +
-                              ((slowest - paces[rung.key]) / span) *
-                                  (100 - MIN_FILL);
-
-                    return (
-                        <li key={rung.key}>
-                            <div className="flex items-baseline justify-between gap-3">
-                                <span
-                                    className={cn(
-                                        'text-sm',
-                                        accented
-                                            ? 'font-semibold text-foreground'
-                                            : 'text-text-2',
-                                    )}
-                                >
-                                    {rung.label}
-                                </span>
-                                <b className="text-display-xs font-bold tabular-nums text-foreground">
-                                    {formatPace(paces[rung.key])}
-                                </b>
-                            </div>
-                            <p className="mt-0.5 text-xs text-text-3">
-                                {hintFor(rung, weekSessions)}
-                            </p>
-                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
-                                <div
-                                    className={cn(
-                                        'h-full rounded-full',
-                                        accented
-                                            ? 'bg-icon-accent'
-                                            : 'bg-border',
-                                    )}
-                                    style={{ width: `${fill}%` }}
-                                />
-                            </div>
-                        </li>
-                    );
-                })}
-            </ul>
-            {source && (
-                <div className="mx-4 mt-3.5 flex flex-wrap gap-1.5">
-                    {sourceChips(source).map((chip) => (
-                        <Chip
-                            key={chip}
-                            tone={chip === 'stale' ? 'horizon' : 'neutral'}
-                        >
-                            {chip}
-                        </Chip>
-                    ))}
-                </div>
+        <Card>
+            <div className="flex items-center justify-between gap-3">
+                <h2 className="type-title">your paces</h2>
+                {source?.stale && <Chip tone="horizon">old result</Chip>}
+            </div>
+            <p className="type-label text-text-2">{sourceLine(source)}</p>
+            {source?.quality_category && source.quality_set_at && (
+                <p className="type-label text-text-2">
+                    {`tempo and interval from your ${prLabel(source.quality_category)} record on ${formatNaiveMonthDayId(source.quality_set_at)}`}
+                </p>
             )}
-        </section>
+            <ul className="mt-2 -mb-2">
+                {RUNGS.map((rung) => (
+                    <li
+                        key={rung.key}
+                        className="flex items-center justify-between gap-3 py-2"
+                    >
+                        <span className="min-w-0">
+                            <span className="type-body flex items-center gap-2 font-bold">
+                                {rung.label}
+                                {rung.key === todayKey && (
+                                    <Chip tone="horizon">today</Chip>
+                                )}
+                            </span>{' '}
+                            <span className="type-label block text-text-2">
+                                {hintFor(rung, weekSessions)}
+                            </span>
+                        </span>
+                        <b className="type-title tabular-nums">
+                            {formatPace(paces[rung.key])}
+                        </b>
+                    </li>
+                ))}
+            </ul>
+        </Card>
     );
 }

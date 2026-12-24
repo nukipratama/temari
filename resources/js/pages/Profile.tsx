@@ -1,47 +1,37 @@
 import { Deferred, Head } from '@inertiajs/react';
-import { Footprints, Gauge, Route, Timer, Trophy } from 'lucide-react';
 
-import type { HeroStat } from '@/components/profile/ProfileHero';
-import type { ProfileSeason } from '@/components/profile/SeasonCard';
 import type { TimeInZone } from '@/components/profile/TimeInZoneBar';
-import type { SeasonSummaryWeek } from '@/lib/plan';
 import type { RaceDistanceRecord } from '@/lib/records';
 import type { AnalysisPayload } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
+import FitnessEstimateCard from '@/components/profile/FitnessEstimateCard';
+import HeartRateZonesCard from '@/components/profile/HeartRateZonesCard';
 import PaceTargetsCard, {
     type TrainingPaces,
     type VdotSource,
     type WeekSession,
 } from '@/components/profile/PaceTargetsCard';
-import ProfileHero from '@/components/profile/ProfileHero';
-import RaceCard from '@/components/profile/RaceCard';
-import RecordsCard from '@/components/profile/RecordsCard';
-import SeasonCard from '@/components/profile/SeasonCard';
+import ProfileHero, {
+    type LifetimeStats,
+} from '@/components/profile/ProfileHero';
+import {
+    PacesSkeleton,
+    ZonesSkeleton,
+} from '@/components/profile/ProfileSkeleton';
+import ProfileVoiceCard from '@/components/profile/ProfileVoiceCard';
+import RecordsRow from '@/components/profile/RecordsRow';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
-import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
-import { SkeletonRows } from '@/components/ui/Skeleton';
-import UserAvatar from '@/components/UserAvatar';
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { appLayout } from '@/layouts/appLayout';
-import { formatPace } from '@/lib/pace';
 import { pillButtonVariants } from '@/lib/variants';
 
 interface IdentityPayload {
     name: string;
-    avatar_url: string | null;
     first_run_at: string | null;
     member_since: string | null;
     strava_connected: boolean;
-}
-
-interface StatsPayload {
-    total_runs: number;
-    total_km: number;
-    longest_run_km: number;
-    has_activity: boolean;
 }
 
 interface FitnessPayload {
@@ -56,13 +46,11 @@ interface FitnessPayload {
 
 interface ProfileProps {
     identity: IdentityPayload;
-    stats: StatsPayload;
+    stats: LifetimeStats;
     profileVoice?: AnalysisPayload;
     records: RaceDistanceRecord[];
     fitness?: FitnessPayload | null;
     timeInZone?: TimeInZone | null;
-    season?: ProfileSeason | null;
-    seasonWeeks?: SeasonSummaryWeek[] | null;
 }
 
 export default function Profile({
@@ -72,129 +60,67 @@ export default function Profile({
     records,
     fitness,
     timeInZone,
-    season,
-    seasonWeeks,
 }: Readonly<ProfileProps>) {
-    const { auth, activeRace, stravaSync } = useSharedProps();
-    const sharedUser = auth.user;
-    const firstName =
-        sharedUser?.first_name ?? identity.name.split(' ')[0] ?? '';
-
-    const heroStats: HeroStat[] = stats.has_activity
-        ? [
-              {
-                  icon: Route,
-                  label: 'Total km',
-                  value: stats.total_km.toFixed(1),
-              },
-              {
-                  icon: Footprints,
-                  label: 'Total runs',
-                  value: stats.total_runs.toString(),
-              },
-              {
-                  icon: Trophy,
-                  label: 'Longest run',
-                  value: stats.longest_run_km.toFixed(1),
-                  unit: 'km',
-              },
-          ]
-        : [];
-    if (fitness?.vdot != null) {
-        heroStats.push({
-            icon: Gauge,
-            label: 'VDOT',
-            value: fitness.vdot.toFixed(1),
-        });
-    }
-    if (fitness?.threshold_pace_sec != null) {
-        heroStats.push({
-            icon: Timer,
-            label: 'Threshold',
-            value: formatPace(fitness.threshold_pace_sec),
-            unit: '/km',
-        });
-    }
+    const { auth, stravaSync } = useSharedProps();
+    const firstName = auth.user?.first_name ?? identity.name.split(' ')[0];
 
     return (
         <>
             <Head title="Profile" />
-            <AiOutageBanner />
-            <PageContainer>
-                <header className="mb-5 flex items-start justify-between gap-3">
-                    <PageHero size="quote-lg" italic>
-                        {firstName ? `${firstName},` : 'runner,'}
-                        <br />
-                        <em className="italic text-horizon-ink">your story.</em>
-                    </PageHero>
-                    <UserAvatar
-                        name={identity.name}
-                        avatarUrl={identity.avatar_url}
-                        size="lg"
-                        className="mt-1.5 flex-none ring-2 ring-icon-accent"
-                    />
-                </header>
-
-                <LaneStack className="mt-6">
-                    <ProfileHero
-                        firstRunAt={identity.first_run_at}
-                        voice={profileVoice}
-                        timeInZone={timeInZone}
-                        stats={heroStats}
-                        action={
-                            stravaSync?.state === 'revoked' ? (
-                                <a
-                                    href="/auth/strava/redirect?from=/profile"
-                                    className={pillButtonVariants({
-                                        tone: 'outline',
-                                        size: 'sm',
-                                    })}
-                                >
-                                    <Icon
-                                        icon={StravaIcon}
-                                        width={12}
-                                        height={12}
-                                        aria-hidden
-                                    />
-                                    reconnect
-                                </a>
-                            ) : undefined
-                        }
-                    />
-
-                    <RaceCard race={activeRace ?? null} />
-
-                    <Deferred
-                        data={['season', 'seasonWeeks']}
-                        fallback={<SkeletonRows count={2} />}
-                    >
-                        {() => (
-                            <SeasonCard
-                                season={season ?? null}
-                                weeks={seasonWeeks ?? []}
+            <ProfileHero
+                name={firstName || 'runner'}
+                firstRunAt={identity.first_run_at}
+                stats={stats}
+                timeInZone={timeInZone}
+                action={
+                    stravaSync?.state === 'revoked' ? (
+                        <a
+                            href="/auth/strava/redirect?from=/profile"
+                            className={pillButtonVariants({ tone: 'horizon' })}
+                        >
+                            <Icon
+                                icon={StravaIcon}
+                                width={14}
+                                height={14}
+                                aria-hidden
                             />
+                            reconnect Strava
+                        </a>
+                    ) : undefined
+                }
+            />
+            <AiOutageBanner />
+            <PageContainer className="flex flex-col gap-4">
+                {profileVoice && <ProfileVoiceCard analysis={profileVoice} />}
+                <Deferred data="fitness" fallback={<PacesSkeleton />}>
+                    {() =>
+                        fitness?.training_paces ? (
+                            <PaceTargetsCard
+                                paces={fitness.training_paces}
+                                source={fitness.vdot_source}
+                                weekSessions={fitness.week_sessions}
+                            />
+                        ) : null
+                    }
+                </Deferred>
+                {stats.has_activity && (
+                    <Deferred data="timeInZone" fallback={<ZonesSkeleton />}>
+                        {() => (
+                            <HeartRateZonesCard zones={timeInZone ?? null} />
                         )}
                     </Deferred>
-
-                    <Deferred
-                        data="fitness"
-                        fallback={<SkeletonRows count={2} />}
-                    >
-                        {() =>
-                            fitness?.training_paces ? (
-                                <PaceTargetsCard
-                                    paces={fitness.training_paces}
-                                    source={fitness.vdot_source}
-                                    weekSessions={fitness.week_sessions}
-                                />
-                            ) : null
-                        }
-                    </Deferred>
-
-                    {records.some((record) => record.value_sec !== null) && (
-                        <RecordsCard records={records} />
+                )}
+                <Deferred data="fitness" fallback={<></>}>
+                    {() => (
+                        <FitnessEstimateCard
+                            vdot={fitness?.vdot ?? null}
+                            thresholdPaceSec={
+                                fitness?.threshold_pace_sec ?? null
+                            }
+                        />
                     )}
-                </LaneStack>
+                </Deferred>
+                <RecordsRow records={records} />
             </PageContainer>
         </>
     );
