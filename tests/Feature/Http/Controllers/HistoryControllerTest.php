@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\Mood;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
+use App\Models\StoryLine;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
@@ -100,6 +102,28 @@ it('ships whether each run has a saved effort score, never the score itself', fu
         ->assertJsonPath('props.runs.0.detail.has_perceived_effort', false)
         ->assertJsonPath('props.runs.1.detail.has_perceived_effort', true)
         ->assertJsonMissingPath('props.runs.1.detail.perceived_effort');
+});
+
+it('sends no narration, moods or lifetime totals with the list, even when asked', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::now()]);
+    StoryLine::factory()->for($activity)->create(['kind' => StoryLine::KIND_POST_RUN, 'mood' => Mood::Easy]);
+    Analysis::factory()->done('A strong run')->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs,notes,moods,lifetime'))
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'props.runs')
+        ->assertJsonMissingPath('props.notes')
+        ->assertJsonMissingPath('props.moods')
+        ->assertJsonMissingPath('props.lifetime')
+        ->assertDontSee('A strong run');
 });
 
 it('sends where each run happened, or null when it has no place', function (): void {
