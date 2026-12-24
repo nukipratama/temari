@@ -310,23 +310,27 @@ class PersonalRecords
     }
 
     /**
-     * Stores the category times of runs saved before that column existed. The
-     * update skips a run whose times were stored meanwhile, since those are newer.
+     * Stores the category times of runs saved before that column existed. Each
+     * run stays locked from the read to the write, so its times always belong to
+     * the distance and summary stored beside them.
      *
      * @return array<int, array<string, float>> keyed by detail id
      */
     private function fillRecordTimes(User $user): array
     {
         $filled = [];
-        $missing = $this->datedDetails($user)
-            ->whereNull('activity_details.record_times')
-            ->select(['activity_details.id', 'activity_details.distance', 'activity_details.stream_summary'])
-            ->lazyById(100, 'activity_details.id', 'id');
+        foreach ($this->datedDetails($user)->whereNull('activity_details.record_times')->pluck('activity_details.id') as $id) {
+            DB::transaction(function () use ($id, &$filled): void {
+                $detail = ActivityDetail::query()->whereKey($id)->lockForUpdate()->first(['id', 'distance', 'stream_summary', 'record_times']);
+                if ($detail === null) {
+                    return;
+                }
 
-        foreach ($missing as $detail) {
-            $filled[$detail->id] = static::categoryValues($detail);
-            ActivityDetail::query()->whereKey($detail->id)->whereNull('record_times')
-                ->update(['record_times' => json_encode($filled[$detail->id], JSON_THROW_ON_ERROR)]);
+                $filled[$detail->id] = $detail->record_times ?? static::categoryValues($detail);
+                if ($detail->record_times === null) {
+                    ActivityDetail::query()->whereKey($id)->update(['record_times' => json_encode($filled[$detail->id], JSON_THROW_ON_ERROR)]);
+                }
+            });
         }
 
         return $filled;
