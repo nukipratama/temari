@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import EffortHero from '@/components/temari/EffortHero';
 import AppShell from '@/layouts/AppShell';
@@ -60,8 +60,6 @@ function renderShell(tone: HeroTone | null, hidden = false) {
 }
 
 describe('the top bar on a colored block', () => {
-    afterEach(cleanup);
-
     it.each(Object.keys(EFFORT_BLOCK_CLASS) as HeroTone[])(
         "takes the %s block's own text color, focus ring included",
         (tone) => {

@@ -302,8 +302,9 @@ banner above the block and any width from 900px keep the page's own colors. It
 skips a page that is still mounted but `hidden` behind its loading skeleton. A
 new block tone needs a rule there;
 [topBarTone.test.tsx](../../resources/js/test/topBarTone.test.tsx) fails until it
-has one. `AppShell`
-no longer reserves clearance for it at all. `MobileBottomNav` is a full-width bar
+has one.
+
+`AppShell` no longer reserves clearance for the bar at all. `MobileBottomNav` is a full-width bar
 flush to the bottom edge, on the page's own ground, with all four tabs named and
 a lime pill behind the active icon.
 
