@@ -39,6 +39,7 @@ use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use App\Services\Weather\OpenMeteoClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
@@ -248,7 +249,7 @@ class ActivityPipeline
      */
     private function storeDetail(Activity $activity, array $detail): ActivityDetail
     {
-        return DB::transaction(function () use ($activity, $detail): ActivityDetail {
+        $store = static fn (): ActivityDetail => DB::transaction(static function () use ($activity, $detail): ActivityDetail {
             $stored = ActivityDetail::query()->updateOrCreate(
                 ['activity_id' => $activity->id],
                 StravaDetailMapper::detail($detail),
@@ -257,6 +258,13 @@ class ActivityPipeline
 
             return $stored;
         }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
+
+        try {
+            return $store();
+        } catch (UniqueConstraintViolationException) {
+            // A sync inserted the row after this transaction's snapshot; only a new transaction can see it.
+            return $store();
+        }
     }
 
     /**
