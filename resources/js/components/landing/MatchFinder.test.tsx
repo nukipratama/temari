@@ -48,6 +48,14 @@ describe('MatchFinder', () => {
         expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
+    it('says a match shares the weather and the climb', () => {
+        render(<MatchFinder />);
+
+        expect(
+            screen.getByText('within 3 degrees, similar climb'),
+        ).toBeInTheDocument();
+    });
+
     it('drops runs a rule at a time until one is left', () => {
         allowMotion();
         const { container } = render(<MatchFinder />);

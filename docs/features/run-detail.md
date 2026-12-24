@@ -184,7 +184,9 @@ the pace gap was worth over the whole distance, the km-by-km duel and a link to 
 matched run. `RunController::show` calls a `PastYouMatcher` and passes the `pastYou`
 match; `findMatch` deliberately picks the **oldest** qualifying run so the
 contrast reads as progress, while the home screen's trend verdict runs off the
-same matcher but picks the most *comparable* run instead. Both selections, and
+same matcher but picks the most *comparable* run instead. Neither pairs runs whose
+climb differs by more than 15 m/km or whose planned session types differ, and a
+reading either run lacks does not rule the pair out. Both selections, and
 the verdict's outcomes, are [[past-you-engine]]. No match means no card at all,
 not an empty state.
 

@@ -3,7 +3,7 @@ title: Past You engine
 description: How "you vs your own comparable history" is matched, scored and turned into a trend verdict
 tags: [architecture, run]
 status: living
-reviewed: 2026-09-23
+reviewed: 2026-12-24
 code_refs:
   - app/Services/Run/Story/PastYouMatcher.php
   - app/Services/Run/Story/PastYouTrendBuilder.php
@@ -32,8 +32,8 @@ TRIMP, so a run still queued for lazy hydration is a valid candidate on **both**
 sides of a comparison. See
 [[run-ingest-pipeline]] for what `summary` vs `detailed` state carries.
 
-Season remains a soft ranking axis. The trend path also uses `weather_temp_c`
-as a hard gate when both runs have it; either missing value leaves the pair
+Season remains a soft ranking axis. Both selections use `weather_temp_c` as a
+hard gate when both runs have it; either missing value leaves the pair
 eligible. Temperature may arrive after initial ingest, so a weather update
 clears the daily trend cache and a pair may appear or disappear once that data
 lands.
@@ -65,7 +65,9 @@ the engine exists to find, so two candidates that differ only in HR rank equally
 ## Two selections on one rule set
 
 - `findMatch()` serves the run-detail hero and prefers the **oldest** qualifying
-  run, so the contrast reads as progress. Its temperature gate stays.
+  run, so the contrast reads as progress. It rejects candidates with
+  `isSameKindOfRun()` in PHP, over every run in its date, distance and pace-band
+  window, so no row limit can hide a later match behind rejected ones.
 - `bestMatch()` serves the home-screen trend and prefers the **most similar**
   run, ties to the older one, so the deltas feeding the verdict are not noise
   from a poorly comparable pairing.

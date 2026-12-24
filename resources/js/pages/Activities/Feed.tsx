@@ -18,6 +18,7 @@ import {
 import WeekHero from '@/components/history/WeekHero';
 import WeekSection from '@/components/history/WeekSection';
 import EmptyRunsState from '@/components/run/EmptyRunsState';
+import EffortHero from '@/components/temari/EffortHero';
 import { Icon } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
 import { appLayout } from '@/layouts/appLayout';
@@ -37,6 +38,7 @@ const EMPTY_RELOAD = [
     ...DEFERRED,
     'stravaSync',
     'hasOlderWeeks',
+    'hasRunsElsewhere',
     'rangeFilter',
     'rangeAutoWidened',
 ];
@@ -46,6 +48,8 @@ interface RunsIndexProps {
     rangeFilter: RangeFilterValue;
     /** Week deep link (that week's Sunday, YYYY-MM-DD), or null. */
     weekFilter?: string | null;
+    /** The deep-linked week is empty, but the athlete has runs in other weeks. */
+    hasRunsElsewhere?: boolean;
     /** Server widened the requested range to reach an older run. */
     rangeAutoWidened?: boolean;
     /** Week sections this page asked the server for. */
@@ -59,6 +63,7 @@ export default function RunsIndex({
     runs = [],
     rangeFilter,
     weekFilter = null,
+    hasRunsElsewhere = false,
     rangeAutoWidened = false,
     weeksShown = FEED_WEEKS_PER_PAGE,
     hasOlderWeeks = false,
@@ -87,7 +92,19 @@ export default function RunsIndex({
                         ) : (
                             <>
                                 <h1 className="sr-only">history</h1>
-                                <EmptyRunsState reloadProps={EMPTY_RELOAD} />
+                                {hasRunsElsewhere ? (
+                                    <EffortHero
+                                        tone="rest"
+                                        day={null}
+                                        week={null}
+                                        pose="sleepy"
+                                        voice="no runs that week."
+                                    />
+                                ) : (
+                                    <EmptyRunsState
+                                        reloadProps={EMPTY_RELOAD}
+                                    />
+                                )}
                             </>
                         )
                     }

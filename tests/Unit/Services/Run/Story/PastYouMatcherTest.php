@@ -6,6 +6,7 @@ use App\Enums\IngestState;
 use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Models\PlannedSession;
 use App\Models\User;
 use App\Services\Run\Story\ComparableRun;
 use App\Services\Run\Story\PastYouMatcher;
@@ -26,6 +27,7 @@ function seedRun(User $user, Carbon $when, float $distanceM, int $movingTimeSec,
         'moving_time' => $movingTimeSec,
         'elapsed_time' => $movingTimeSec,
         'start_date_local' => $when,
+        'total_elevation_gain' => 20.0,
     ], $overrides));
 }
 
@@ -41,6 +43,7 @@ function seedUnanalyzedRun(User $user, Carbon $when, float $distanceM, int $movi
         'moving_time' => $movingTimeSec,
         'elapsed_time' => $movingTimeSec,
         'start_date_local' => $when,
+        'total_elevation_gain' => 20.0,
     ], $overrides));
 }
 
@@ -381,6 +384,84 @@ it('prefers a run inside the window over an older one', function (): void {
     $match = nonNull(app(PastYouMatcher::class)->findMatch($current->activity, $current));
 
     expect($match['days_ago'])->toBe(300);
+});
+
+function seedPlanned(User $user, Carbon $date, SessionType $type): void
+{
+    PlannedSession::factory()->create([
+        'user_id' => $user->id,
+        'date' => $date->toDateString(),
+        'session_type' => $type,
+    ]);
+}
+
+it('never pairs a hilly run with a flat one on the run page', function (float $currentGain, float $pastGain, bool $pairs): void {
+    $user = User::factory()->create();
+    $temp = ['weather_temp_c' => 27];
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, [...$temp, 'total_elevation_gain' => $pastGain]);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, [...$temp, 'total_elevation_gain' => $currentGain]);
+
+    expect(app(PastYouMatcher::class)->findMatch($current->activity, $current) !== null)->toBe($pairs);
+})->with([
+    'hilly against flat' => [300.0, 20.0, false],
+    'flat against hilly' => [20.0, 300.0, false],
+    '15 m/km apart' => [200.0, 50.0, true],
+    '15.1 m/km apart' => [201.0, 50.0, false],
+]);
+
+it('does not reject a pair when either run lacks a climb reading', function (?float $currentGain, ?float $pastGain): void {
+    $user = User::factory()->create();
+    $temp = ['weather_temp_c' => 27];
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, [...$temp, 'total_elevation_gain' => $pastGain]);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, [...$temp, 'total_elevation_gain' => $currentGain]);
+
+    expect(app(PastYouMatcher::class)->findMatch($current->activity, $current))->not->toBeNull();
+})->with([
+    'current unknown' => [null, 300.0],
+    'past unknown' => [300.0, null],
+]);
+
+it('requires the same planned session type when both runs have one', function (?SessionType $pastType, bool $pairs): void {
+    $user = User::factory()->create();
+    $shared = ['weather_temp_c' => 27, 'total_elevation_gain' => 20.0];
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, $shared);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, $shared);
+    seedPlanned($user, Carbon::today(), SessionType::Easy);
+    if ($pastType instanceof SessionType) {
+        seedPlanned($user, Carbon::today()->subDays(60), $pastType);
+    }
+
+    expect(app(PastYouMatcher::class)->findMatch($current->activity, $current) !== null)->toBe($pairs);
+})->with([
+    'different types' => [SessionType::Long, false],
+    'the same type' => [SessionType::Easy, true],
+    'no plan for the past run' => [null, true],
+]);
+
+it('skips an older run that fails the rules for a newer one that passes', function (): void {
+    $user = User::factory()->create();
+    $temp = ['weather_temp_c' => 27];
+    seedRun($user, Carbon::today()->subDays(300), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 300.0]);
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 20.0]);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 20.0]);
+
+    $match = nonNull(app(PastYouMatcher::class)->findMatch($current->activity, $current));
+
+    expect($match['days_ago'])->toBe(60);
+});
+
+it('still finds a match behind more than fifty rejected runs', function (): void {
+    $user = User::factory()->create();
+    $temp = ['weather_temp_c' => 27];
+    foreach (range(100, 150) as $daysAgo) {
+        seedRun($user, Carbon::today()->subDays($daysAgo), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 300.0]);
+    }
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 20.0]);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, [...$temp, 'total_elevation_gain' => 20.0]);
+
+    $match = nonNull(app(PastYouMatcher::class)->findMatch($current->activity, $current));
+
+    expect($match['days_ago'])->toBe(60);
 });
 
 function matcherRun(

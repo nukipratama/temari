@@ -31,6 +31,7 @@ export default function HistoryNav({
                     key={tab.id}
                     href={tab.href}
                     preserveScroll
+                    aria-current={tab.id === active ? 'page' : undefined}
                     onClick={
                         tab.id === active
                             ? undefined

@@ -70,6 +70,36 @@ describe('Activities/Feed', () => {
         ).toBeInTheDocument();
     });
 
+    it('says the week is empty to someone who has other runs', () => {
+        render(
+            <RunsIndex
+                runs={[]}
+                rangeFilter="8w"
+                weekFilter="2026-05-17"
+                hasRunsElsewhere
+                weeklySnapshots={[]}
+            />,
+        );
+
+        expect(screen.getByText('no runs that week.')).toBeInTheDocument();
+        expect(screen.queryByText(/your runs are on/)).not.toBeInTheDocument();
+    });
+
+    it('keeps the first-run state for a week link with no runs at all', () => {
+        render(
+            <RunsIndex
+                runs={[]}
+                rangeFilter="8w"
+                weekFilter="2026-05-17"
+                weeklySnapshots={[]}
+            />,
+        );
+
+        expect(
+            screen.getByText(/your runs are on their way/),
+        ).toBeInTheDocument();
+    });
+
     it('hides the sync button while a sync is already running', () => {
         // state defaults to 'syncing' in beforeEach.
         render(<RunsIndex runs={[]} rangeFilter="8w" weeklySnapshots={[]} />);
@@ -92,6 +122,7 @@ describe('Activities/Feed', () => {
                     'weeklySnapshots',
                     'stravaSync',
                     'hasOlderWeeks',
+                    'hasRunsElsewhere',
                     'rangeFilter',
                     'rangeAutoWidened',
                 ],

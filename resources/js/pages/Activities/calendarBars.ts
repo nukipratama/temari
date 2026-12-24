@@ -113,8 +113,9 @@ export function consistencyOf(cells: ReadonlyArray<CalendarCell>): Consistency {
     for (const cell of cells) {
         if (!cell.is_current_month) continue;
         daysInMonth += 1;
-        if (hasRun(cell)) {
-            runs += runCount(cell);
+        const dayRuns = runCount(cell);
+        if (dayRuns > 0) {
+            runs += dayRuns;
             km += cell.distance_km ?? 0;
             ranDays += 1;
             streak += 1;

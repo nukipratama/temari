@@ -118,6 +118,25 @@ describe('bar scaling', () => {
 });
 
 describe('consistencyOf', () => {
+    it('counts a run with no distance, as its week row does', () => {
+        const cells = cellsFor([
+            {
+                date: '2026-05-01',
+                day: 1,
+                runs: [run({ distance_km: null })],
+            },
+            { date: '2026-05-02', day: 2, distance_km: 5 },
+        ]);
+
+        expect(consistencyOf(cells)).toEqual({
+            runs: 2,
+            km: 5,
+            ranDays: 2,
+            daysInMonth: 2,
+            longestStreak: 2,
+        });
+    });
+
     it('sums runs and km, and counts ran days across the month', () => {
         const cells = cellsFor([
             { date: '2026-05-01', day: 1, distance_km: 5 },

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Effort;
 use App\Enums\IngestState;
+use App\Enums\SessionType;
 use App\Services\Run\Story\ComparableRun;
 
 /**
@@ -86,4 +87,12 @@ it('serializes the effort passed in for the run\'s comparison row', function ():
     $run = nonNull(ComparableRun::fromRow(comparableRow()));
 
     expect($run->toArray(Effort::Hard)['effort'])->toBe('hard');
+});
+
+it('takes a planned session type without changing anything else', function (): void {
+    $run = nonNull(ComparableRun::fromRow(comparableRow()));
+    $planned = $run->withPlannedSessionType(SessionType::Long);
+
+    expect($planned->plannedSessionType)->toBe(SessionType::Long)
+        ->and($planned->toArray())->toBe($run->toArray());
 });
