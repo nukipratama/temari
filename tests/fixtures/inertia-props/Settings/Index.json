@@ -1,7 +1,6 @@
 [
     "build",
     "dataUse",
-    "dataUse.headline",
     "dataUse.points",
     "hrZones",
     "hrZones.canSyncFromStrava",

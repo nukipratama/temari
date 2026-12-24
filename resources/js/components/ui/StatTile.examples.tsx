@@ -6,7 +6,7 @@ import { type CatalogueEntry } from '@/lib/catalogue';
 export default {
     name: 'StatTile',
     description:
-        "MASTER's stat tile: a secondary-filled block with the icon and label on top and the number big below, only once two or more sit side by side. The number is up to 24px on a phone, fitted to its tile, and 30px from tablet up; a unit sits beside it and drops to its own line when the tile is too narrow. StatDelta is a signed change beside the number.",
+        "MASTER's stat tile: a secondary-filled block with the icon and label on top and the number below in the title style, only once two or more sit side by side. A unit sits beside the number and drops to its own line when the tile is too narrow. StatDelta is a signed change beside the number.",
     usage: `<StatTile icon={Route} label="distance" value="31.2" delta={<StatDelta value={4.1} unit=" km" />} />`,
     states: [
         {

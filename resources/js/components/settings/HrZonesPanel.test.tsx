@@ -81,7 +81,7 @@ describe('HrZonesPanel', () => {
             'observed',
             /estimated from your highest recorded heart rate\. enter a max HR/,
         ],
-        ['strava', 'synced from Strava, last on 21 Dec.'],
+        ['strava', 'synced from Strava, last on 21 dec.'],
         ['manual', "you've set your own zones."],
     ] as const)('explains %s zones', (source, copy) => {
         render(

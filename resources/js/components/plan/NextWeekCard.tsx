@@ -43,7 +43,7 @@ export default function NextWeekCard({
     const hotDays = outlook.hot_days
         .map(
             (day) =>
-                `${weekdayLabel(day.date).toLowerCase()} ${typeLabel(day.session_type)} ${day.over_cap_minutes} min`,
+                `${weekdayLabel(day.date)} ${typeLabel(day.session_type)} ${day.over_cap_minutes} min`,
         )
         .join(', ');
 
@@ -57,7 +57,7 @@ export default function NextWeekCard({
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
                 <span className="text-label-micro text-text-2">
-                    {weekdayLabel(drop.date).toLowerCase()}
+                    {weekdayLabel(drop.date)}
                 </span>
                 <DeltaPair
                     from={

@@ -74,7 +74,7 @@ describe('FitnessPanel on a real Chart.js canvas', () => {
         const { container } = render(
             <FitnessPanel
                 trend={trend}
-                annotations={{ deload: [deloadDate], race: [] }}
+                annotations={{ deload: [deloadDate] }}
             />,
         );
         const chart = await mountedChart(container);

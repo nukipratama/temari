@@ -12,8 +12,7 @@ function payload(overrides: Partial<Payload> = {}): Payload {
         this_week_runs: 3,
         last_week_runs: 4,
         date_ranges: {
-            this_week: { start: '2026-05-11', end: '2026-05-14' },
-            last_week: { start: '2026-05-04', end: '2026-05-07' },
+            this_week: { end: '2026-05-14' },
             load: { start: '2026-05-08', end: '2026-05-14' },
         },
         ...overrides,

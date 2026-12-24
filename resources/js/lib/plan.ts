@@ -164,9 +164,8 @@ export function ranHot(day: PlanDay): boolean {
 
 /**
  * The status glyph the day's result line shows, per {@see STATUS_GLYPH}. A rest day
- * kept as rest shows no glyph at all — its dashed effort edge already says
- * "rest" — and a day excused before the scorer has run is still `planned`
- * server-side, so `skipped` is checked ahead of `status`.
+ * kept as rest shows no glyph at all, and a day excused before the scorer has
+ * run is still `planned` server-side, so `skipped` is checked ahead of `status`.
  */
 export function dayStatusGlyph(day: PlanDay): IconComponent | null {
     if (day.session_type === 'rest' && !day.ran_anyway) {
@@ -839,7 +838,7 @@ export function judgedDayResult(day: PlanDay): JudgedDayResult | null {
     };
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 /** The weekday a Y-m-d falls on, as the day rows label it. */
 export function weekdayLabel(iso: string): string {

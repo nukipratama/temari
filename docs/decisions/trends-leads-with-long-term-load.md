@@ -25,7 +25,7 @@ Trends showed long-term load twice, the load balance twice, and the race target 
 
 The owner picked this from three rendered options on both grounds.
 
-- **The hero is the load line.** The chart takes the gauge's place, with the value now as the figure, the change since the range began and the best this year beside it, and Temari's line under it. Her full read is behind `read more`.
+- **The hero is the load line.** The chart takes the gauge's place, with the value now as the figure, the change since the range began and the best this year beside it, and Temari's line under it. The full read is behind `read more`.
 - **The block is dark.** Trends has no single day, so it takes no effort color. Dark now means rest, an empty state, or no single day.
 - **Each figure appears once.** The second long-term load figure, the month-ago figure and the closing load balance line are gone. The 1M range still gives the change over a month.
 - **The load balance is one row.** It says fresh, steady or heavy and what that means. The three-month strip, the signed number and the week's load, sameness and total cost open on a tap.

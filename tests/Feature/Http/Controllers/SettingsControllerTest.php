@@ -25,7 +25,6 @@ it('hands the page the shared data-use statement', function (): void {
     $this->actingAs(User::factory()->create())->get('/settings')
         ->assertSuccessful()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('dataUse.headline', DataUseStatement::HEADLINE)
             ->where('dataUse.points', DataUseStatement::points()));
 });
 

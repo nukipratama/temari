@@ -180,7 +180,7 @@ export function todayHero(
             facts: ['this week', 'nothing planned today'],
         };
     }
-    if (today.skipped) {
+    if (today.skipped && ranKm(today) === null) {
         return {
             tone: 'rest',
             day: null,

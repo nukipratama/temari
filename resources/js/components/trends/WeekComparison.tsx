@@ -43,8 +43,7 @@ export default function WeekComparison({
                     {km !== null && lastKm !== null && (
                         <li>
                             <StatDelta value={km - lastKm} unit=" km" /> on last
-                            week by{' '}
-                            {weekdayLabel(dates.this_week.end).toLowerCase()}
+                            week by {weekdayLabel(dates.this_week.end)}
                         </li>
                     )}
                     {runs !== null && <li>{runsLine(runs, lastRuns)}</li>}

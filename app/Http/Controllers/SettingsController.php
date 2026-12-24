@@ -24,7 +24,6 @@ class SettingsController extends Controller
 
         return Inertia::render('Settings/Index', [
             'dataUse' => [
-                'headline' => DataUseStatement::HEADLINE,
                 'points' => DataUseStatement::points(intervalsIcuConnected: $user->intervalsIcuConnection !== null),
             ],
             'telegram' => $this->resolveTelegram($user, $telegramLinkToken),

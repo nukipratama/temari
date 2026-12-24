@@ -57,13 +57,6 @@ const UPPERCASED_TAGS = new Set([
     'TimeInZoneBar',
 ]);
 
-const LABEL_STRINGS = new Set([
-    'Longest run',
-    'No date',
-    'Total km',
-    'Total runs',
-]);
-
 const UPPERCASING_CLASSES =
     /\buppercase\b|\btext-label-|\btext-eyebrow-|\bsr-only\b/;
 
@@ -169,11 +162,7 @@ function chromeStrings(file: string, source: string): string[] {
 
     const note = (node: ts.Node, text: string) => {
         const word = capitalisedWord(text);
-        if (
-            word !== null &&
-            !LABEL_STRINGS.has(text) &&
-            !rendersUppercase(node)
-        ) {
+        if (word !== null && !rendersUppercase(node)) {
             const line =
                 sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
             found.push(

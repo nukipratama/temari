@@ -609,7 +609,7 @@ describe('DayDetail', () => {
             made_up_on: '2026-06-17',
         });
 
-        expect(screen.getByText('made up on Wed')).toBeInTheDocument();
+        expect(screen.getByText('made up on wed')).toBeInTheDocument();
     });
 
     it('links to what was actually run', () => {

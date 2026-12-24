@@ -198,8 +198,7 @@ it('renders the feed and calendar for a summary-only run without inventing a zer
 
     expect($runCells)->toHaveCount(1)
         ->and(arrayOf($runCells->first())['distance_km'])->not->toBeNull()
-        // Unknown load reads as unknown, never as a zero-effort day.
-        ->and(arrayOf($runCells->first())['trimp'])->toBeNull();
+        ->and(arrayOf($runCells->first())['effort'])->toBe('unknown');
 });
 
 it('defers backfilled recap history until hydration finishes, without one extra Strava read', function (): void {

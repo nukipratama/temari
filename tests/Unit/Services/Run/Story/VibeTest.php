@@ -150,8 +150,6 @@ it('does not use versionless whole-run values in the vibe', function (): void {
     expect(vibeWithOptimalForm()->current($user))->not->toBe(Vibe::BOUNCY);
 });
 
-// DashboardController resolves today's vibe in the method body and BriefingComposer
-// asks again while rendering. Three statements each, on a scoped() binding.
 it('resolves a given day once per request', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->create();

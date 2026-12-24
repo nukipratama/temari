@@ -192,12 +192,14 @@ function DayCell({
     // is decoration beside it.
     const parsed = parseNaiveLocalDate(iso);
     const fullDate =
-        parsed?.toLocaleDateString('en-US', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        }) ?? iso;
+        parsed
+            ?.toLocaleDateString('en-US', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            })
+            .toLowerCase() ?? iso;
 
     return (
         <button

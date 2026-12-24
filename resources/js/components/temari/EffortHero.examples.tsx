@@ -114,7 +114,7 @@ export default {
                     gauge={false}
                     heading={
                         <p className="type-body font-bold">
-                            Sat, dec 26 · next up
+                            sat, dec 26 · next up
                         </p>
                     }
                     figure="5.0"

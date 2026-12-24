@@ -108,9 +108,7 @@ export default function PreferencesStep({
 
             {subIndex === 2 && sessionsPerWeek !== null && (
                 <div>
-                    <PageHero size="quote-lg" italic>
-                        which days do you usually run?
-                    </PageHero>
+                    <PageHero italic>which days do you usually run?</PageHero>
                     <p className="type-body mt-2 mb-5 text-text-2">
                         pick {sessionsPerWeek} &middot; {runDays.length} of{' '}
                         {sessionsPerWeek} selected.
@@ -203,9 +201,7 @@ function PreferenceQuestion({
 }: Readonly<{ heading: ReactNode; note?: string; children: ReactNode }>) {
     return (
         <div>
-            <PageHero size="quote-lg" italic>
-                {heading}
-            </PageHero>
+            <PageHero italic>{heading}</PageHero>
             <p className="type-body mt-2 mb-5 text-text-2">
                 {note && `${note} `}you can change this anytime in settings.
             </p>

@@ -50,7 +50,7 @@ The Profile page (`/profile`) is the runner's about-me: who they are, how Temari
 
 The ring ([FaceRing](resources/js/components/temari/FaceRing.tsx)) is split by `timeInZone`, in the zone colors. A part too small to draw keeps a dot, so the numbers live in the zones card below. The ring is dotted while the zones load and for an athlete whose runs carry no heart rate. Before the first run there is no figure, only a sleepy face and a line saying what will fill the page. A revoked Strava connection adds a "reconnect Strava" button.
 
-The numbers come from [LifetimeStats](app/Services/Run/LifetimeStats.php), the same service History's lifetime props use ([HistoryController](app/Http/Controllers/HistoryController.php)): one aggregate query over `ActivityDetail` (`SUM(distance)`, `MAX(distance)`, `MIN(start_date_local)`) plus a count of the athlete's runs that have a detail row, so a run whose detail never arrived is not counted, converted to km and cached per user for 5 minutes. Sharing History's cache means the totals can trail a just-ingested run by up to the TTL.
+The numbers come from [LifetimeStats](app/Services/Run/LifetimeStats.php): one aggregate query over `ActivityDetail` (`SUM(distance)`, `MAX(distance)`, `MIN(start_date_local)`) plus a count of the athlete's runs that have a detail row, so a run whose detail never arrived is not counted, converted to km and cached per user for 5 minutes. The totals can therefore trail a just-ingested run by up to the TTL.
 
 ## What Temari says about you
 

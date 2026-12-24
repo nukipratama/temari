@@ -19,7 +19,6 @@ function cellsFor(
         distance_km: null,
         pace_sec_per_km: null,
         avg_hr: null,
-        trimp: null,
         mood: null,
         rarity: null,
         activity_id: null,
@@ -90,31 +89,6 @@ describe('chunkIntoWeeks', () => {
 
     it('returns an empty list for no cells', () => {
         expect(chunkIntoWeeks([])).toEqual([]);
-    });
-
-    it('leaves TRIMP unknown when the week ran but nothing scored', () => {
-        const cells = cellsFor([
-            { date: '2026-05-01', day: 1, distance_km: 5, trimp: null },
-        ]);
-        const [maybeWeek] = chunkIntoWeeks(cells);
-        const week = defined(maybeWeek);
-        expect(week.totalTrimp).toBeNull();
-    });
-
-    it('sums TRIMP across the whole week too', () => {
-        const cells = cellsFor([
-            { date: '2026-05-01', day: 1, trimp: 40 },
-            {
-                date: '2026-04-30',
-                day: 30,
-                trimp: 100,
-                is_current_month: false,
-            },
-            { date: '2026-05-02', day: 2, trimp: 10 },
-        ]);
-        const [maybeWeek] = chunkIntoWeeks(cells);
-        const week = defined(maybeWeek);
-        expect(week.totalTrimp).toBe(150);
     });
 });
 

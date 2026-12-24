@@ -16,7 +16,7 @@ use Inertia\Response;
 /**
  * The notification centre. Rows are flattened here rather than shipped with
  * their raw `payload` blob, so the page never reaches into untyped JSON: each
- * row arrives with the deep link, the replay ids, and nothing else.
+ * row arrives with the deep link and nothing else from it.
  *
  * The list is a growing window rather than a two-way pager: "load older" asks
  * for `?shown=` more rows and the server says whether anything sits behind them.
@@ -84,7 +84,7 @@ final class InboxController extends Controller
 
     /**
      * @param  array<int, array{distance_m: float|null, elapsed_time_s: int|null}>  $runStats
-     * @return array{id: int, kind: string, title: string, body: string|null, created_at: string|null, read_at: string|null, url: string|null, run_card_id: int|null, rarity: string|null, distance_m: float|null, elapsed_time_s: int|null}
+     * @return array{id: int, kind: string, title: string, body: string|null, created_at: string|null, read_at: string|null, url: string|null, distance_m: float|null, elapsed_time_s: int|null}
      */
     private function present(InboxNotification $row, array $runStats): array
     {
@@ -102,8 +102,6 @@ final class InboxController extends Controller
             'created_at' => $row->created_at?->toIso8601String(),
             'read_at' => $row->read_at?->toIso8601String(),
             'url' => self::stringOrNull($payload['url'] ?? null),
-            'run_card_id' => self::intOrNull($payload['run_card_id'] ?? null),
-            'rarity' => self::stringOrNull($payload['rarity'] ?? null),
             'distance_m' => $stats['distance_m'] ?? null,
             'elapsed_time_s' => $stats['elapsed_time_s'] ?? null,
         ];

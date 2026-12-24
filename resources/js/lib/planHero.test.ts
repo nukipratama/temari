@@ -46,7 +46,7 @@ describe('planHero', () => {
     ])("paints a %s day in its effort's tone", (session_type, tone) => {
         expect(hero({ session_type })).toMatchObject({
             tone,
-            eyebrow: 'Thu, jun 18 · next up',
+            eyebrow: 'thu, jun 18 · next up',
             figure: '8.0',
             unit: 'km',
         });
@@ -54,9 +54,9 @@ describe('planHero', () => {
 
     it('names today, and only the next session as next up', () => {
         expect(hero({ date: TODAY }, { nextDate: TODAY }).eyebrow).toBe(
-            'Wed, jun 17 · today',
+            'wed, jun 17 · today',
         );
-        expect(hero({ date: '2026-06-19' }).eyebrow).toBe('Fri, jun 19');
+        expect(hero({ date: '2026-06-19' }).eyebrow).toBe('fri, jun 19');
     });
 
     it.each([
@@ -68,7 +68,7 @@ describe('planHero', () => {
         ['skipped', { skipped: true }],
     ] as const)('says %s in words', (word, overrides) => {
         expect(hero({ date: '2026-06-16', ...overrides }).eyebrow).toBe(
-            `Tue, jun 16 · ${word}`,
+            `tue, jun 16 · ${word}`,
         );
     });
 
@@ -142,7 +142,7 @@ describe('planHero', () => {
             voice: 'rest is part of the plan.',
         });
         expect(hero({ ...rest, made_up_on: '2026-06-19' }).voice).toBe(
-            'made up on Fri.',
+            'made up on fri.',
         );
     });
 

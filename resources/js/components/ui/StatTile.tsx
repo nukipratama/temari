@@ -17,9 +17,9 @@ interface StatProps {
 function Stat({ label, value, delta, sub, className }: Readonly<StatProps>) {
     return (
         <div className={className}>
-            <span className="text-label-micro text-text-3">{label}</span>
-            <div className="@container mt-1 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-stat-tile-fit font-bold whitespace-nowrap tabular-nums text-foreground md:text-stat-tile">
+            <span className="type-label block text-text-2">{label}</span>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <span className="type-title whitespace-nowrap text-foreground">
                     {value}
                 </span>
                 {delta}
@@ -74,7 +74,7 @@ interface StatTileProps extends Omit<StatProps, 'className'> {
     subgrid?: boolean;
 }
 
-/** MASTER's stat tile: a secondary-filled block holding one eyebrow and one number. */
+/** MASTER's stat tile: a secondary-filled block holding one label and one number. */
 export default function StatTile({
     label,
     icon,

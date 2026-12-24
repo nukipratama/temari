@@ -14,13 +14,13 @@ import {
 const SESSIONS_OPTIONS = [2, 3, 4, 5, 6] as const;
 
 const DAY_OPTIONS = [
-    { offset: 0, label: 'Mon', name: 'Monday' },
-    { offset: 1, label: 'Tue', name: 'Tuesday' },
-    { offset: 2, label: 'Wed', name: 'Wednesday' },
-    { offset: 3, label: 'Thu', name: 'Thursday' },
-    { offset: 4, label: 'Fri', name: 'Friday' },
-    { offset: 5, label: 'Sat', name: 'Saturday' },
-    { offset: 6, label: 'Sun', name: 'Sunday' },
+    { offset: 0, label: 'Mon', name: 'monday' },
+    { offset: 1, label: 'Tue', name: 'tuesday' },
+    { offset: 2, label: 'Wed', name: 'wednesday' },
+    { offset: 3, label: 'Thu', name: 'thursday' },
+    { offset: 4, label: 'Fri', name: 'friday' },
+    { offset: 5, label: 'Sat', name: 'saturday' },
+    { offset: 6, label: 'Sun', name: 'sunday' },
 ] as const;
 
 /** The row's one line: how often, and the long run's day. */

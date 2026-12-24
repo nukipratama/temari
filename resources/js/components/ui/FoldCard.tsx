@@ -16,9 +16,9 @@ interface FoldCardProps {
     title: ReactNode;
     /** The one fact worth reading before opening it. */
     detail?: ReactNode;
-    /** Drawn before the title, such as Temari beside her own line. */
+    /** Drawn before the title, such as Temari's face. */
     mark?: ReactNode;
-    /** The title is Temari speaking, so it takes her face. */
+    /** The title is Temari speaking, so it takes the voice face. */
     voice?: boolean;
     /** `horizon` paints the row lime, for something earned. */
     tone?: 'default' | 'horizon';

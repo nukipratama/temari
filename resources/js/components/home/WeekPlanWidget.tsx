@@ -10,14 +10,16 @@ import type {
 import {
     DAY_CELL_CLASS,
     DayCellBody,
+    kmFigure,
     weekBarScaleKm,
 } from '@/components/plan/DayCell';
 import { ChangeRow } from '@/components/plan/DeltaPair';
 import WeekSizeLine from '@/components/plan/WeekSizeLine';
 import { useCountUp } from '@/hooks/useCountUp';
 import { cn } from '@/lib/cn';
-import { formatKm, useTodayIso } from '@/lib/pace';
+import { useTodayIso } from '@/lib/pace';
 import { deltaDirection, ranHot, weekdayLabel } from '@/lib/plan';
+import { PHASE_LABEL, seasonPhaseKey } from '@/lib/planPhases';
 
 const STATUS_LABEL: Record<string, string> = {
     planned: 'upcoming',
@@ -29,9 +31,6 @@ const STATUS_LABEL: Record<string, string> = {
     skip: 'skipped',
 };
 
-const kmFigure = (km: number | null): string =>
-    formatKm(km === null ? null : km * 1000, 1);
-
 /** Native-tooltip + accessible detail for a day cell: status, the 0-100
  *  compliance score when one exists, and whether a rest day got run anyway. */
 function dayDetail(day: WeekPlanDay): string {
@@ -39,7 +38,9 @@ function dayDetail(day: WeekPlanDay): string {
     const status = day.skipped ? 'skip' : verdict;
     const parts = [STATUS_LABEL[status] ?? status];
     if (day.session_type !== 'rest') {
-        parts.push(`planned ${kmFigure(day.distance_km)} km`);
+        parts.push(
+            `planned ${kmFigure(day.prescribed_km ?? day.distance_km)} km`,
+        );
     }
     if (day.actual_km !== null) {
         parts.push(`ran ${kmFigure(day.actual_km)} km`);
@@ -101,6 +102,7 @@ export default function WeekPlanWidget({
     const scaleKm = weekBarScaleKm(weekPlan.days);
     const actualKm = snapshot?.distance_km ?? 0;
     const actualTweened = useCountUp(actualKm);
+    const phaseKey = seasonPhaseKey(weekPlan);
 
     return (
         <section>
@@ -111,7 +113,7 @@ export default function WeekPlanWidget({
                 </h2>
                 <p className="type-label text-text-2">
                     of {weekPlan.planned_km_this_week.toFixed(1)} ·{' '}
-                    {weekPlan.phase}
+                    {PHASE_LABEL[phaseKey] ?? phaseKey}
                 </p>
             </div>
             {weekPlan.planned_km_eased_from !== null && (

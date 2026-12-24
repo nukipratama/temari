@@ -30,16 +30,12 @@ import { pillButtonVariants } from '@/lib/variants';
 interface IdentityPayload {
     name: string;
     first_run_at: string | null;
-    member_since: string | null;
-    strava_connected: boolean;
 }
 
 interface FitnessPayload {
     vdot: number | null;
-    quality_vdot: number | null;
     vdot_source: VdotSource | null;
     threshold_pace_sec: number | null;
-    threshold_confidence: string | null;
     training_paces: TrainingPaces | null;
     week_sessions: WeekSession[];
 }
