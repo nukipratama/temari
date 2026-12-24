@@ -11,16 +11,14 @@ import {
 
 import ChartRangeChips from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
-import Eyebrow from '@/components/ui/Eyebrow';
+import FoldCard from '@/components/ui/FoldCard';
 import { useChartZoom } from '@/hooks/useChartZoom';
 import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
-import { cn } from '@/lib/cn';
 import { formatDurationHMS, formatNaiveMonthDayId } from '@/lib/pace';
 import { raceDistanceLabel } from '@/lib/raceGoal';
 
-const NO_POINTS: ReadonlyArray<SupportedHistoryPoint> = [];
 const MIN_SPAN_DAYS = 7;
 
 export interface SupportedHistoryPoint {
@@ -36,11 +34,6 @@ export interface SupportedHistory {
     target_time_sec: number;
     /** Daily snapshots for the current race within its season, oldest first. */
     points: ReadonlyArray<SupportedHistoryPoint>;
-}
-
-interface SupportedOverTimeProps {
-    history: SupportedHistory | null;
-    className?: string;
 }
 
 export interface StepLabel {
@@ -214,22 +207,47 @@ export function tickStepSec(values: ReadonlyArray<number>): number {
 const CHART_PLUGINS = [supportedLabelsPlugin];
 
 /**
- * "supported over time" follows "vs race day": the supported time at the
- * current race's distance across the season, as a stepped line where faster
- * is up, the target as a dashed reference, and a label wherever the effort it
- * rests on changed. 1M/3M/all chips, pinch and ctrl + wheel zoom the season
- * (see useChartZoom); the headline keeps reading the whole season. Absent
- * without a race, a supported time, or two days of history.
+ * The supported time across the current race's season: the time and its change
+ * as one row, and behind it a stepped line where faster is up, with the target
+ * as a dashed reference and a label wherever the effort it rests on changed.
+ * Absent without a supported time or two days of history.
  */
 export default function SupportedOverTime({
     history,
-    className,
-}: Readonly<SupportedOverTimeProps>) {
+    distanceM,
+}: Readonly<{ history: SupportedHistory | null; distanceM: number }>) {
+    const latest = history?.points.at(-1);
+    if (history === null || latest === undefined || history.points.length < 2) {
+        return null;
+    }
+    const change = changeLine(history.points);
+
+    return (
+        <FoldCard
+            title={`${formatDurationHMS(latest.supported_time_sec)} for ${raceDistanceLabel(distanceM)}`}
+            detail={
+                <>
+                    what your recent runs support,{' '}
+                    <span className={TONE_CLASS[change.tone]}>
+                        {change.text}
+                    </span>
+                </>
+            }
+        >
+            <SupportedChart history={history} latest={latest} />
+        </FoldCard>
+    );
+}
+
+/** 1M/3M/all chips, pinch and ctrl + wheel zoom the season (see useChartZoom). */
+function SupportedChart({
+    history,
+    latest,
+}: Readonly<{ history: SupportedHistory; latest: SupportedHistoryPoint }>) {
     const isDark = useIsDarkGround();
     const ground = isDark ? CHART_GROUND.dark : CHART_GROUND.light;
     const reducedMotion = useReducedMotion();
-    const points = history?.points ?? NO_POINTS;
-    const target = history?.target_time_sec ?? 0;
+    const { points, target_time_sec: target } = history;
     const chartRef = useRef<HTMLDivElement>(null);
     const plotRef = useRef<{ left: number; right: number } | null>(null);
     const full = useMemo(
@@ -241,7 +259,7 @@ export default function SupportedOverTime({
         full,
         minSpan: MIN_SPAN_DAYS,
         rememberKey: 'zoom:supported',
-        enabled: history !== null && points.length >= 2,
+        enabled: true,
         xFraction: (clientX) => {
             const rect = chartRef.current?.getBoundingClientRect();
             const width = rect?.width ?? 0;
@@ -401,12 +419,6 @@ export default function SupportedOverTime({
         tip.style.left = `${Math.min(Math.max(x, half + 4), width - half - 4)}px`;
     }, [cursorIndex, visible.length]);
 
-    const latest = points.at(-1);
-    if (history === null || points.length < 2 || latest === undefined) {
-        return null;
-    }
-
-    const change = changeLine(points);
     const pickedPoint = picked === null ? undefined : points[picked];
     const pickedText =
         pickedPoint === undefined
@@ -450,19 +462,8 @@ export default function SupportedOverTime({
     }
 
     return (
-        <section className={className}>
-            <Eyebrow as="h2" token="small" tone="ink-2">
-                Supported over time
-            </Eyebrow>
-            <div className="mt-3 flex items-baseline justify-between gap-2">
-                <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums">
-                    <span className="text-stat-sm font-bold text-foreground">
-                        {formatDurationHMS(latest.supported_time_sec)}
-                    </span>
-                    <span className={cn('text-xs', TONE_CLASS[change.tone])}>
-                        {change.text}
-                    </span>
-                </p>
+        <div>
+            <div className="flex justify-end">
                 <ChartRangeChips
                     ranges={['1M', '3M']}
                     full={full}
@@ -504,6 +505,6 @@ export default function SupportedOverTime({
                     </div>
                 )}
             </div>
-        </section>
+        </div>
     );
 }

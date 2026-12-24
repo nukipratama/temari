@@ -36,7 +36,7 @@ leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../
 | CTA | `bg-horizon` + `text-sky` | Never white or `text-foreground` on lime |
 | Page | `bg-background` | |
 | Stat tile | `bg-secondary` | A filled block inside a section |
-| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest and empty days, lime on race day |
+| Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest, empty days, History and Trends, lime on race day |
 | Card | `bg-card` | Soft: no border, no shadow |
 | Divider | `border-border`, dashed | The lane line on pages not yet rebuilt |
 | Focus | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` | |
@@ -127,6 +127,7 @@ component instead of hand-rolling a near copy.
 | No plan | dark, neutral face | this week's km, with a "set up a plan" button |
 | No runs | dark, sleepy face | none, with a "sync now" button |
 | History | dark | the newest week's km, or the viewed month's under its month arrows |
+| Trends | dark, the long-term load line as its gauge | today's long-term load |
 | One run | its effort color, the run's name on top (`heading`) | distance in km, then time, pace, heart rate |
 
 - `temari/RingGauge` is the gauge: today on the outer ring, the week on the inner one. A dotted track
@@ -136,6 +137,8 @@ component instead of hand-rolling a near copy.
   color keeps its contrast. The run's place captions it, since where a run happened is a highlight.
 - Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
   actions on it. A skipped day is dark, like rest.
+- Trends' hero has no single day, so its block is dark. The long-term load line stands where the ring does, over the
+  value now. Records and one record are pushed pages of Trends: a title or the time, then soft cards, no hero.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
   phone, in the column from 900px. The bar over it is bare and takes the block's text color.
 

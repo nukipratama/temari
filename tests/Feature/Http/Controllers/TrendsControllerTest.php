@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\PlanPhase;
+use App\Enums\PrCategory;
 use App\Enums\SessionType;
 use App\Models\AI\Analysis;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Models\PersonalRecord;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
@@ -50,6 +52,7 @@ it('paints the shell with every heavy block deferred', function (): void {
             ->missing('weekComparison')
             ->missing('load')
             ->missing('chartAnnotations')
+            ->missing('records')
             ->missing('supportedHistory')
             ->etc());
 });
@@ -223,32 +226,34 @@ it('never surfaces another user\'s plan annotations', function (): void {
         ->assertJsonPath('props.chartAnnotations.deload', []);
 });
 
-it('serves a fresh user an empty fitness trend, a pending arc verdict, empty chart annotations and no race outlook, then the active race outlook from the same presenter as /race', function (): void {
+it('serves a fresh user an empty fitness trend, a pending arc verdict and empty chart annotations', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get('/trends', inertiaPartialHeaders($this->actingAs($user), '/trends', 'Trends', 'ctlTrend,narration,chartAnnotations,raceOutlook'))
+        ->get('/trends', inertiaPartialHeaders($this->actingAs($user), '/trends', 'Trends', 'ctlTrend,narration,chartAnnotations'))
         ->assertSuccessful()
         ->assertJsonPath('component', 'Trends')
         ->assertJsonPath('props.ctlTrend', [])
         ->assertJsonPath('props.narration.status', 'pending')
         ->assertJsonPath('props.narration.discriminator', 'arc')
         ->assertJsonPath('props.chartAnnotations.deload', [])
-        ->assertJsonPath('props.chartAnnotations.race', [])
-        ->assertJsonPath('props.raceOutlook', null);
+        ->assertJsonPath('props.chartAnnotations.race', []);
+});
 
-    RaceGoal::factory()->for($user)->create(['race_date' => Carbon::today()->addWeeks(10)->toDateString(), 'distance_m' => 10_000, 'goal_time_sec' => 3_000]);
+it('ships the athlete\'s own race-distance records, with nothing for a distance not run yet', function (): void {
+    $user = User::factory()->create();
+    PersonalRecord::factory()->for($user)->create(['category' => PrCategory::Km10, 'value_sec' => 3_480, 'set_at' => '2026-04-20 07:00:00']);
+    PersonalRecord::factory()->for($user)->create(['category' => PrCategory::Km1, 'value_sec' => 278, 'set_at' => '2026-04-01 07:00:00']);
+    PersonalRecord::factory()->for(User::factory()->create())->create(['category' => PrCategory::Km5, 'value_sec' => 1_200, 'set_at' => '2026-04-01 07:00:00']);
 
-    $outlook = arrayOf($this->actingAs($user)
-        ->get('/trends', inertiaPartialHeaders($this->actingAs($user), '/trends', 'Trends', 'raceOutlook'))
-        ->json('props.raceOutlook'));
-    $raceAmbition = $this->actingAs($user)
-        ->get('/race', inertiaPartialHeaders($this->actingAs($user), '/race', 'Race', 'race'))
-        ->json('props.race.ambition');
-
-    expect(arrayOf($outlook['ambition'])['state'])->toBe('unknown')
-        ->and(arrayOf($outlook['support'])['dedicated_preparation'])->toBeTrue()
-        ->and($outlook['ambition'])->toBe($raceAmbition);
+    $this->actingAs($user)
+        ->get('/trends', inertiaPartialHeaders($this->actingAs($user), '/trends', 'Trends', 'records'))
+        ->assertJsonPath('props.records', [
+            ['category' => '5km', 'value_sec' => null, 'set_at' => null],
+            ['category' => '10km', 'value_sec' => 3_480, 'set_at' => '2026-04-20'],
+            ['category' => 'half_marathon', 'value_sec' => null, 'set_at' => null],
+            ['category' => 'marathon', 'value_sec' => null, 'set_at' => null],
+        ]);
 });
 
 function supportedSnapshot(User $user, ?RaceGoal $race, string $date, ?int $supportedSec, ?int $sourceM = 5000, ?string $sourceOn = '2026-08-01'): void

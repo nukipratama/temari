@@ -1,9 +1,9 @@
 ---
 title: Personal records
-description: The /records screen for every distance and best-pace PR and how each came down, the personal_record_steps history behind it, and the Profile card that opens it.
+description: The /records screen for every distance and best-pace PR and how each came down, the personal_record_steps history behind it, and the Trends tiles and Profile card that open it.
 tags: [feature, records]
 status: living
-reviewed: 2026-12-20
+reviewed: 2026-12-24
 code_refs:
   - app/Http/Controllers/RecordsController.php
   - resources/js/pages/Records/Index.tsx
@@ -17,6 +17,7 @@ code_refs:
   - app/Models/PersonalRecordStep.php
   - app/Services/Run/Metrics/PersonalRecords.php
   - app/Enums/PrCategory.php
+  - resources/js/components/trends/RecordTiles.tsx
   - resources/js/components/profile/RecordsCard.tsx
 ---
 
@@ -53,12 +54,12 @@ rebuilt every athlete's records once to write their past steps.
 
 ## Screens
 
-Both are pushed screens with a back chevron (`BACK_TARGETS` in [nav](../../resources/js/lib/nav.ts)),
-served by [RecordsController](../../app/Http/Controllers/RecordsController.php) and routed on the
+They belong to Trends ([[trends-leads-with-long-term-load]]): pushed screens whose back chevron goes from a record
+to the list, and from the list to Trends (`BACK_TARGETS` in [nav](../../resources/js/lib/nav.ts)). Both are served by [RecordsController](../../app/Http/Controllers/RecordsController.php) and routed on the
 `PrCategory` enum, so an unknown category 404s.
 
-- **`/records`** ([Records/Index](../../resources/js/pages/Records/Index.tsx)): two flat lists,
-  "Distances" (1 km to marathon) and "Best pace held" (5 to 60 min), each row the best and the
+- **`/records`** ([Records/Index](../../resources/js/pages/Records/Index.tsx)): two cards,
+  "distances" (1 km to marathon) and "best pace held" (5 to 60 min), each row the best and the
   date it was set, opening its detail. A record not set yet is a muted "not yet" row that says
   what sets it ("run 42.2 km"), with nothing to open. Labels and those hints live in
   [lib/records](../../resources/js/lib/records.ts).
@@ -90,7 +91,9 @@ the arrow keys pull the window along. A one-finger drag stays the scrub and a ve
 the page's. The window is kept in Inertia's history state, so it survives "open run →" and back but
 not a fresh visit.
 
-[[profile]] opens `/records` from its
+[[trends]] shows the 5K, 10K, half and marathon bests in
+[RecordTiles](../../resources/js/components/trends/RecordTiles.tsx), each opening its record, with "all 11" to
+`/records`. [[profile]] opens them too, from its
 [RecordsCard](../../resources/js/components/profile/RecordsCard.tsx): the 5K, 10K, half and
 marathon bests from `personal_records`, each tile opening its record. It replaced the weekly-best
 journey chart.

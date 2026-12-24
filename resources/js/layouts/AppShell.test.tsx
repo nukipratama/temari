@@ -367,7 +367,7 @@ describe('AppShell tab skeleton', () => {
     it.each([
         ['Today', '/', 'today'],
         ['Plan', '/plan', 'plan'],
-        ['Trends', '/trends', 'am i getting fitter,and at what cost?'],
+        ['Trends', '/trends', 'trends'],
         ['History', '/history', 'history'],
     ])(
         'shows the %s skeleton in place of the page the moment its tab is tapped',
@@ -490,7 +490,7 @@ describe('AppShell tab skeleton', () => {
         );
 
         expect(screen.getByText('trends page')).toBeVisible();
-        expect(screen.queryByText('am i getting fitter,')).toBeNull();
+        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     });
 
     it('shows no skeleton when the current tab is tapped', () => {

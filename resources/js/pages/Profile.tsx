@@ -5,6 +5,7 @@ import type { HeroStat } from '@/components/profile/ProfileHero';
 import type { ProfileSeason } from '@/components/profile/SeasonCard';
 import type { TimeInZone } from '@/components/profile/TimeInZoneBar';
 import type { SeasonSummaryWeek } from '@/lib/plan';
+import type { RaceDistanceRecord } from '@/lib/records';
 import type { AnalysisPayload } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
@@ -15,9 +16,7 @@ import PaceTargetsCard, {
 } from '@/components/profile/PaceTargetsCard';
 import ProfileHero from '@/components/profile/ProfileHero';
 import RaceCard from '@/components/profile/RaceCard';
-import RecordsCard, {
-    type ProfileRecord,
-} from '@/components/profile/RecordsCard';
+import RecordsCard from '@/components/profile/RecordsCard';
 import SeasonCard from '@/components/profile/SeasonCard';
 import { Icon, StravaIcon } from '@/components/ui/Icon';
 import LaneStack from '@/components/ui/LaneStack';
@@ -59,7 +58,7 @@ interface ProfileProps {
     identity: IdentityPayload;
     stats: StatsPayload;
     profileVoice?: AnalysisPayload;
-    records: ProfileRecord[];
+    records: RaceDistanceRecord[];
     fitness?: FitnessPayload | null;
     timeInZone?: TimeInZone | null;
     season?: ProfileSeason | null;
