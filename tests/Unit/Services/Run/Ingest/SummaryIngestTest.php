@@ -8,7 +8,9 @@ use App\Models\ActivityDetail;
 use App\Models\User;
 use App\Services\Run\Ingest\SummaryIngest;
 use App\Services\Run\Metrics\PersonalRecords;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -170,16 +172,28 @@ it('stores a treadmill run without coordinates or a polyline', function (): void
         ->and($detail->has_heartrate)->toBeFalse();
 });
 
-it('drops the stored record times of a half-hydrated run whose distance it corrects', function (): void {
+it('leaves a run alone when its full detail lands while the sync is storing it', function (): void {
     $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->create(['strava_external_id' => 111, 'ingest_state' => IngestState::Summary]);
-    ActivityDetail::factory()->for($activity)->create([
-        'distance' => 1000,
-        'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '5:00', 'elapsed_sec' => 300, 'distance_m' => 1000]]],
-    ]);
-    expect(app(PersonalRecords::class)->recordSettingActivityIds($user))->toBe([$activity->id]);
+    $stub = Activity::factory()->for($user)->stub()->create(['strava_external_id' => 111]);
+    $landed = false;
+    DB::listen(static function (QueryExecuted $query) use ($stub, &$landed): void {
+        if (! $landed && str_starts_with($query->sql, 'select') && str_contains($query->sql, '`ingest_state` = ?')) {
+            $landed = true;
+            ActivityDetail::factory()->for($stub)->create([
+                'name' => 'Full detail',
+                'distance' => 5_000,
+                'stream_summary' => ['per_km' => [['km' => 1, 'pace' => '5:00', 'elapsed_sec' => 300, 'distance_m' => 1000]]],
+            ]);
+            $stub->update(['ingest_state' => IngestState::Detailed, 'analyzed_at' => now()]);
+        }
+    });
 
     app(SummaryIngest::class)->store($user->id, [summaryPayload(111, ['distance' => 900])]);
 
-    expect(app(PersonalRecords::class)->recordSettingActivityIds($user))->toBe([]);
+    $stored = ActivityDetail::query()->where('activity_id', $stub->id)->firstOrFail();
+    expect($landed)->toBeTrue()
+        ->and($stored->name)->toBe('Full detail')
+        ->and($stored->distance)->toBe(5_000.0)
+        ->and($stored->record_times)->toEqual(PersonalRecords::categoryValues($stored))
+        ->and($stub->refresh()->ingest_state)->toBe(IngestState::Detailed);
 });
