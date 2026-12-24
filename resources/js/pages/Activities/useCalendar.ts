@@ -22,7 +22,6 @@ export interface CalendarCell {
     distance_km: number | null;
     pace_sec_per_km: number | null;
     avg_hr: number | null;
-    trimp: number | null;
     mood: Mood | null;
     /** The day's rarest earned card, when one was earned. */
     rarity: Rarity | null;
