@@ -4,47 +4,25 @@ import { Bell } from 'lucide-react';
 import type { SharedProps } from '@/types/inertia';
 
 import { Icon } from '@/components/ui/Icon';
-import { cn } from '@/lib/cn';
+import { TOP_BAR_ICON_CLASS } from '@/lib/variants';
 
-interface NotificationBellProps {
-    /** Tighter hit area for the mobile top bar. Default: desktop sizing. */
-    density?: 'default' | 'compact';
-}
-
-export default function NotificationBell({
-    density = 'default',
-}: Readonly<NotificationBellProps>) {
+export default function NotificationBell() {
     const { url, props } = usePage<SharedProps>();
     const unread = props.unreadNotifications ?? 0;
     const isActive = url.split('?')[0] === '/inbox';
-    const compact = density === 'compact';
 
     return (
         <Link
             href="/inbox"
             aria-current={isActive ? 'page' : undefined}
             aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}
-            className={cn(
-                'pressable focus-ring relative inline-flex items-center justify-center rounded-full transition',
-                compact ? 'h-9 w-9' : 'h-11 w-11',
-                isActive
-                    ? 'bg-muted text-foreground'
-                    : 'text-text-3 hover:bg-muted/60 hover:text-text-2',
-            )}
+            className={TOP_BAR_ICON_CLASS}
         >
-            <Icon
-                icon={Bell}
-                width={compact ? 19 : 21}
-                height={compact ? 19 : 21}
-                aria-hidden
-            />
+            <Icon icon={Bell} width={20} height={20} aria-hidden />
             {unread > 0 && (
                 <span
                     aria-hidden
-                    className={cn(
-                        'absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full',
-                        'bg-ember-deep px-1 text-xs font-bold leading-4 tabular-nums text-cream',
-                    )}
+                    className="absolute top-1.25 left-1/2 inline-flex min-w-4 items-center justify-center rounded-full bg-(--bar-badge) px-1 text-xs leading-4 font-bold text-(--bar-badge-ink) tabular-nums"
                 >
                     {unread > 9 ? '9+' : unread}
                 </span>

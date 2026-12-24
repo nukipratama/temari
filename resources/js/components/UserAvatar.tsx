@@ -19,7 +19,7 @@ const FALLBACK_DELAY_MS = 600;
 interface UserAvatarProps {
     name: string;
     avatarUrl: string | null;
-    /** `sm` is the mobile top bar (h-8), `md` the default (h-9), `lg` Profile's own header circle (h-11). */
+    /** `sm` is h-8, `md` the default and the top bar's (h-9), `lg` Profile's own header circle (h-11). */
     size?: 'sm' | 'md' | 'lg';
     className?: string;
 }

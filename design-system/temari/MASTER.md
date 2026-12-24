@@ -39,7 +39,7 @@ leaf / citrus / ember semantic hues. Values: [design-tokens.md § Colors](../../
 | Hero block | `EFFORT_BLOCK_CLASS` | The day's effort color, dark for rest and empty days, lime on race day |
 | Card | `bg-card` | Soft: no border, no shadow |
 | Divider | `border-border`, dashed | The lane line on pages not yet rebuilt |
-| Focus | `.focus-ring` / `.focus-ring-on-sky` | |
+| Focus | `.focus-ring` / `.focus-ring-on-sky` / `.focus-ring-top-bar` | |
 
 ### Effort colors
 
@@ -136,7 +136,7 @@ component instead of hand-rolling a near copy.
 - Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
   actions on it. A skipped day is dark, like rest.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
-  phone, in the column from 900px.
+  phone, in the column from 900px. The bar over it is bare and takes the block's text color.
 
 ### Sections
 

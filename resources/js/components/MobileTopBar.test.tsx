@@ -1,7 +1,7 @@
 import type { GlobalEvent, PendingVisit } from '@inertiajs/core';
 
 import { router } from '@inertiajs/react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { writeContextualOrigin } from '@/lib/navigationMemory';
@@ -107,7 +107,7 @@ describe('MobileTopBar', () => {
         render(<MobileTopBar />);
         const back = screen.getByLabelText('Back to History');
         expect(back.getAttribute('href')).toBe('/history');
-        expect(back).toHaveClass('min-h-11', 'min-w-11', 'pressable');
+        expect(back).toHaveClass('size-11', 'pressable');
     });
 
     it('returns to the recorded tab route from a run', () => {
@@ -172,15 +172,6 @@ describe('MobileTopBar', () => {
         );
     });
 
-    it("leaves the avatar's ring unclipped, so it shows on a lime hero", () => {
-        setMockPage({ auth: { user: makeUser() } });
-        render(<MobileTopBar />);
-
-        const avatar = screen.getByLabelText(/'s profile/);
-        expect(avatar).toHaveClass('ring-2');
-        expect(avatar.parentElement).not.toHaveClass('overflow-hidden');
-    });
-
     it('omits the avatar link when there is no signed-in user', () => {
         setMockPage({ auth: { user: null } });
         render(<MobileTopBar />);
@@ -206,36 +197,33 @@ describe('MobileTopBar', () => {
         expect(header.className).not.toMatch(/\bfixed\b|\bsticky\b/);
     });
 
-    it('needs no background of its own, nothing scrolling under it', () => {
-        const { container } = render(<MobileTopBar />);
-        const header = container.querySelector('header')!;
-        expect(header.className).not.toMatch(/\bbg-/);
-        expect(screen.getByLabelText('Home')).toHaveClass(
-            'bg-muted/70',
-            'backdrop-blur-md',
-        );
-    });
+    it.each(['Home', 'Runs/Show', 'Profile', 'Settings/Index'])(
+        'draws no pill or glass behind any control on %s',
+        (component) => {
+            setMockPage({ auth: { user: makeUser() } }, '/x', component);
+            render(<MobileTopBar />);
 
-    it('wraps the notification bell and avatar in a chip, matching the wordmark chip', () => {
-        setMockPage({ auth: { user: makeUser({ name: 'Ada Lovelace' }) } });
-        render(<MobileTopBar />);
-        expect(screen.getByLabelText('Inbox').closest('span')).toHaveClass(
-            'bg-muted/70',
-            'backdrop-blur-md',
-        );
-        expect(
-            screen.getByLabelText("Ada Lovelace's profile").closest('span'),
-        ).toHaveClass('bg-muted/70', 'backdrop-blur-md');
-    });
+            const bar = screen.getByTestId('mobile-top-bar');
+            [bar, ...within(bar).getAllByRole('link')].forEach((element) => {
+                expect(element.className).not.toMatch(
+                    /(^|\s)(bg|backdrop|shadow|ring)-/,
+                );
+            });
+        },
+    );
 
-    it('wraps the back button in the same chip treatment as the wordmark', () => {
-        setMockPage({}, '/activities/123', 'Runs/Show');
-        render(<MobileTopBar />);
-        expect(screen.getByLabelText('Back to History')).toHaveClass(
-            'bg-muted/70',
-            'backdrop-blur-md',
-        );
-    });
+    it.each(['Home', 'Runs/Show', 'Profile', 'Settings/Index'])(
+        'gives every control on %s a 44px tap area and the bar focus ring',
+        (component) => {
+            setMockPage({ auth: { user: makeUser() } }, '/x', component);
+            render(<MobileTopBar />);
+
+            screen.getAllByRole('link').forEach((link) => {
+                expect(link.className).toMatch(/\b(size|h|min-h)-11\b/);
+                expect(link).toHaveClass('focus-ring-top-bar');
+            });
+        },
+    );
 });
 
 describe('MobileTopBar column cap', () => {

@@ -56,11 +56,4 @@ describe('NotificationBell', () => {
             'aria-current',
         );
     });
-
-    it('shrinks its hit area in the compact density', () => {
-        setMockPage({ unreadNotifications: 0 });
-        render(<NotificationBell density="compact" />);
-
-        expect(screen.getByLabelText('Inbox').className).toContain('h-9');
-    });
 });

@@ -83,6 +83,10 @@ export const iconButtonVariants = cva(
     },
 );
 
+/** A bare icon in the top bar, in the ink `.top-bar` gives it. */
+export const TOP_BAR_ICON_CLASS =
+    'pressable focus-ring-top-bar relative inline-flex size-11 items-center justify-center rounded-full hover:opacity-70';
+
 /**
  * Bordered action pill — the hairline outline for an inline action that is
  * not a choice (AskAboutRun's suggested questions). A "pick one" control is

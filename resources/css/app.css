@@ -300,7 +300,9 @@
        rather than overwriting --radius-lg/--shadow-e*, which are reused across
        ~170 unrelated call sites. New surfaces opt in by name. */
     --radius-panel: 26px;
-    --shadow-panel: 0 4px 6px -1px rgba(23, 31, 40, 0.11), 0 2px 4px -2px rgba(23, 31, 40, 0.08);
+    --shadow-panel:
+        0 4px 6px -1px rgba(23, 31, 40, 0.11),
+        0 2px 4px -2px rgba(23, 31, 40, 0.08);
 
     /* Fixed on both grounds: the modal backdrop and the mark on a saturated fill
        (switch thumb, skip link label). */
@@ -310,10 +312,14 @@
     /* ─── Elevation ────────────────────────────────────────────────────
        Warm-tinted, never neutral: a grey shadow on a cream ground reads
        dirty. e1 resting card · e2 floating UI · e3 sheet · e4 modal. */
-    --shadow-e1: 0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
-    --shadow-e2: 0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
-    --shadow-e3: 0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
-    --shadow-e4: 0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
+    --shadow-e1:
+        0 1px 2px rgba(58, 45, 20, 0.06), 0 1px 1px rgba(58, 45, 20, 0.04);
+    --shadow-e2:
+        0 4px 10px rgba(58, 45, 20, 0.08), 0 2px 4px rgba(58, 45, 20, 0.05);
+    --shadow-e3:
+        0 12px 28px rgba(58, 45, 20, 0.12), 0 4px 10px rgba(58, 45, 20, 0.07);
+    --shadow-e4:
+        0 24px 56px rgba(23, 15, 56, 0.2), 0 8px 20px rgba(23, 15, 56, 0.12);
 
     /* Page content width — the centered column cap shared by the top nav,
        PageContainer, and the devtools header (`max-w-page`). Eases up at 2xl
@@ -847,9 +853,19 @@ body:has(#app > *) #boot-shell {
             padding-top: 0;
         }
         main:first-child .page-hero > [data-tone] {
+            position: relative;
             padding-top: calc(var(--top-bar) + 1rem);
             border-start-start-radius: 0;
             border-start-end-radius: 0;
+        }
+        /* More of the block above the screen, so pulling to refresh never slides it out from behind the bar. */
+        main:first-child .page-hero > [data-tone]::before {
+            content: '';
+            position: absolute;
+            inset-inline: 0;
+            bottom: calc(100% - 1px);
+            height: 8rem;
+            background: inherit;
         }
     }
 }
@@ -931,6 +947,62 @@ body:has(#app > *) #boot-shell {
     /* Focus ring on dark sky panels (offset color flips to sky). */
     .focus-ring-on-sky {
         @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
+    }
+    /* The top bar's colors. It sits in the layout while the block behind it
+       belongs to the page, so below 900px it reads that block's tone, under the
+       same `main:first-child` condition `.page-hero` reaches up behind it on.
+       A page its loading skeleton stands in for is still mounted, `hidden`. */
+    .top-bar {
+        --bar-ink: var(--color-foreground);
+        --bar-mark: var(--color-horizon);
+        --bar-focus: var(--color-ring);
+        --bar-badge: var(--color-ember-deep);
+        --bar-badge-ink: var(--color-cream);
+        --bar-avatar: var(--color-horizon);
+        --bar-avatar-ink: var(--color-sky);
+        color: var(--bar-ink);
+    }
+    @media (width < 900px) {
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is(
+                    [data-tone='easy'],
+                    [data-tone='hard'],
+                    [data-tone='rest'],
+                    [data-tone='unknown']
+                )
+        ) {
+            --bar-ink: var(--color-cream);
+            --bar-focus: var(--color-cream);
+        }
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is([data-tone='steady'], [data-tone='race'])
+        ) {
+            --bar-ink: var(--color-sky);
+            --bar-mark: var(--color-sky);
+            --bar-focus: var(--color-sky);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='hard']
+        ) {
+            --bar-badge: var(--color-cream);
+            --bar-badge-ink: var(--color-ember-deep);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='race']
+        ) {
+            --bar-avatar: var(--color-sky);
+            --bar-avatar-ink: var(--color-horizon);
+        }
+    }
+    /* Focus ring in the top bar, which can sit on any block color. */
+    .focus-ring-top-bar {
+        @apply focus-visible:outline-2 focus-visible:outline-(--bar-focus);
     }
     /* Tactile press feedback for any tappable control — the local, instant
        "I felt that" a native app gives. It carries all touch confirmation now
@@ -1039,7 +1111,8 @@ body:has(#app > *) #boot-shell {
     .card-glow {
         box-shadow:
             0 0 0 1px color-mix(in oklab, var(--rarity, white) 55%, transparent),
-            inset 0 0 calc(16px * var(--glow-strength, 1)) color-mix(in oklab, var(--rarity, white) 65%, transparent);
+            inset 0 0 calc(16px * var(--glow-strength, 1))
+                color-mix(in oklab, var(--rarity, white) 65%, transparent);
     }
 }
 
@@ -1139,4 +1212,3 @@ body:has(#app > *) #boot-shell {
             0 0 0 1px rgba(241, 245, 248, 0.2), 0 24px 56px rgba(0, 0, 0, 0.55);
     }
 }
-

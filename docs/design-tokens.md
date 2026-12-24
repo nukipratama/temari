@@ -432,6 +432,7 @@ built with `@apply` so they compose with token utilities. Prefer these over re-t
 | `.pad-chip` / `.pad-panel` / `.pad-card` / `.pad-hero` / `.pad-page` | the matching `--pad-*` role | Named padding (see Spacing) |
 | `.focus-ring` | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-none`) | Keyboard focus on cream surfaces (the app default) |
 | `.focus-ring-on-sky` | same, but `ring-offset-sky` | Keyboard focus on dark sky panels |
+| `.focus-ring-top-bar` | `focus-visible:outline-2` in `--bar-focus` | Keyboard focus in the top bar: leaf on the page, the block's text color on a colored block |
 | `.text-label-micro` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Smallest uppercase data caption (card / stat captions, chips, nav) |
 | `.text-label-small` | `font-sans text-[12px] font-bold uppercase tracking-[0.08em] tabular-nums` | Chip-sized and form-field data captions |
 | `.text-label-hero` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Hero data caption |
