@@ -69,6 +69,9 @@ class VdotEstimator
     /** @var array<int, Collection<int, PlannedSession>> */
     private array $qualitySessionsByUser = [];
 
+    /** @var array<string, float> */
+    private array $raceTimes = [];
+
     public function __construct(
         private readonly ResolveDistanceRecordsAction $distanceRecords,
         private readonly ResolveHardEffortsAction $hardEfforts,
@@ -857,6 +860,11 @@ class VdotEstimator
             return null;
         }
 
+        return $this->raceTimes[pack('d2', $vdot, $distanceMeters)] ??= $this->solveRaceTime($vdot, $distanceMeters);
+    }
+
+    private function solveRaceTime(float $vdot, float $distanceMeters): float
+    {
         $fastest = 60.0;
         $slowest = 604_800.0;
         for ($i = 0; $i < 60; $i++) {

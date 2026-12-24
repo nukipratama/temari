@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Run\Plan;
 
 use App\Models\WeeklySnapshot;
-use Illuminate\Support\Carbon;
+use App\Support\IsoWeek;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,7 +37,7 @@ class ResolveTrailingWeeksAction
         }
 
         return $this->week($userId, $asOfDate)
-            ->filter(fn (WeeklySnapshot $row): bool => $row->week_ending->toDateString() <= $asOfDate)
+            ->filter(fn (WeeklySnapshot $row): bool => $row->weekEndingDay() <= $asOfDate)
             ->take($weeks)
             ->values();
     }
@@ -70,7 +70,7 @@ class ResolveTrailingWeeksAction
      */
     private function week(int $userId, string $asOfDate): Collection
     {
-        $weekEnding = Carbon::parse($asOfDate)->endOfWeek(Carbon::SUNDAY)->toDateString();
+        $weekEnding = IsoWeek::sundayOf($asOfDate);
 
         return $this->memo[$userId.'|'.$weekEnding] ??= $this->fetch($userId, $weekEnding, self::MAX_WEEKS + 1);
     }
@@ -80,7 +80,7 @@ class ResolveTrailingWeeksAction
     {
         if (isset($this->remembered[$userId])) {
             return $this->remembered[$userId]
-                ->filter(static fn (WeeklySnapshot $row): bool => $row->week_ending->toDateString() <= $ceiling)
+                ->filter(static fn (WeeklySnapshot $row): bool => $row->weekEndingDay() <= $ceiling)
                 ->take($weeks)
                 ->values();
         }

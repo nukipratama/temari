@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePoll } from '@inertiajs/react';
 import {
     act,
     fireEvent,
@@ -266,6 +266,39 @@ describe('Race', () => {
         const raceDay = await screen.findByLabelText('Race day');
         expect(raceDay).toHaveValue(RACE.race_date);
         expect(raceDay).toHaveFocus();
+    });
+
+    it('keeps the placeholder and asks again while the later race is worked out', () => {
+        const start = vi.fn();
+        const stop = vi.fn();
+        vi.mocked(usePoll).mockReturnValue({ start, stop, polling: false });
+        const page = (laterRace: LaterRace | 'pending') => (
+            <Race
+                has_race
+                race={UNSUPPORTED_RACE}
+                projection={PROJECTION}
+                longest_run={SHORT_LONG_RUN}
+                later_race={laterRace}
+            />
+        );
+
+        const { rerender } = render(page('pending'));
+        expect(usePoll).toHaveBeenCalledWith(
+            1000,
+            { only: ['later_race'] },
+            { autoStart: false },
+        );
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(
+            screen.queryByRole('button', { name: /^race on/ }),
+        ).not.toBeInTheDocument();
+
+        stop.mockClear();
+        rerender(page(LATER_RACE));
+        expect(stop).toHaveBeenCalledTimes(1);
+        expect(
+            screen.getByRole('button', { name: 'race on jan 10' }),
+        ).toBeInTheDocument();
     });
 
     it.each([

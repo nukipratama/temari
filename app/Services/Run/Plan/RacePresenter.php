@@ -6,6 +6,7 @@ namespace App\Services\Run\Plan;
 
 use App\Enums\RaceOutcome;
 use App\Enums\RaceSupport;
+use App\Jobs\Run\PrepareForecastJob;
 use App\Models\RaceGoal;
 use App\Models\RaceGoalChange;
 use App\Models\Season;
@@ -23,7 +24,7 @@ final readonly class RacePresenter
     public function __construct(
         private RaceAmbitionAssessor $ambition,
         private RaceOutcomeMatcher $matcher,
-        private LongRunReach $longRunReach,
+        private ForecastStore $forecasts,
         private SeasonService $seasons,
     ) {
     }
@@ -70,27 +71,33 @@ final readonly class RacePresenter
         $today = Carbon::today();
         $season = $this->seasons->peekCurrent($user, $today);
 
-        return $season instanceof Season ? $this->longRunReach->shortfall($user, $season, $race, $today) : null;
+        return $season instanceof Season ? $this->forecasts->shortfall($user, $season, $race, $today) : null;
     }
 
     /**
-     * The later race day to offer for that shortfall, while there is still a choice to make. Plans
-     * toward several dates, so it is read apart from the rest of the page.
+     * The later race day to offer for that shortfall, while there is still a choice to make. Planning
+     * toward several dates is {@see PrepareForecastJob}'s work: until it is done this says so.
      *
-     * @return array{race_date: string, long_run_km: float}|null
+     * @return array{race_date: string, long_run_km: float}|'pending'|null
      */
-    public function laterRace(User $user, RaceGoal $race): ?array
+    public function laterRace(User $user, RaceGoal $race): array|string|null
     {
         $today = Carbon::today();
-        if ($race->date_kept_at !== null || $race->inRaceWeek($today)) {
+        if (! LongRunReach::mayMove($race, $today)) {
             return null;
         }
         $season = $this->seasons->peekCurrent($user, $today);
-        if (! $season instanceof Season || $this->longRunReach->shortfall($user, $season, $race, $today) === null) {
+        if (! $season instanceof Season || $this->forecasts->shortfall($user, $season, $race, $today) === null) {
             return null;
         }
+        $known = $this->forecasts->knownLaterRace($user, $season, $today);
+        if ($known === null) {
+            PrepareForecastJob::dispatch($user->id);
 
-        return $this->longRunReach->laterRace($user, $season, $race, $today);
+            return 'pending';
+        }
+
+        return $known['answer'];
     }
 
     /**

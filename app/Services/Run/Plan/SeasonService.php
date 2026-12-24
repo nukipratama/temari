@@ -18,6 +18,7 @@ use App\Models\WeeklySnapshot;
 use App\Services\Run\Ingest\HydrationBacklog;
 use App\Services\Gamification\SeasonGamificationContext;
 use App\Services\Gamification\SeasonRecordBuilder;
+use App\Support\IsoWeek;
 use App\Support\Numeric;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -458,14 +459,14 @@ final readonly class SeasonService
 
         $prescribedKmByWeek = ($this->plannedSessions)($user->id, $from->toDateString(), $weekStart->copy()->subDay()->toDateString())
             ->whereNotNull('prescribed_km')
-            ->groupBy(fn (PlannedSession $session): string => $session->date->copy()->endOfWeek(Carbon::SUNDAY)->toDateString())
+            ->groupBy(fn (PlannedSession $session): string => IsoWeek::sundayOf($session->day()))
             ->map(fn ($sessions): float => Numeric::float($sessions->sum('prescribed_km')));
         if ($prescribedKmByWeek->isEmpty()) {
             return null;
         }
 
         $actualKm = Numeric::float(($this->trailingWeeks)($user->id, $today->toDateString(), ResolveTrailingWeeksAction::MAX_WEEKS)
-            ->filter(static fn (WeeklySnapshot $week): bool => $prescribedKmByWeek->has($week->week_ending->toDateString()))
+            ->filter(static fn (WeeklySnapshot $week): bool => $prescribedKmByWeek->has($week->weekEndingDay()))
             ->sum('distance_km'));
 
         return $actualKm >= array_sum($prescribedKmByWeek->all()) * self::FOLLOWED_SHARE;

@@ -62,7 +62,7 @@ class ResolvePlannedSessionsAction
     {
         $rows = $rows->values();
 
-        return ['from' => $from, 'to' => $to, 'dates' => array_map(static fn (PlannedSession $row): string => $row->date->toDateString(), array_values($rows->all())), 'rows' => $rows];
+        return ['from' => $from, 'to' => $to, 'dates' => array_map(static fn (PlannedSession $row): string => $row->day(), array_values($rows->all())), 'rows' => $rows];
     }
 
     public function forget(int $userId): void

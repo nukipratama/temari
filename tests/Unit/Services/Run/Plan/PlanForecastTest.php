@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\ActivityDetail;
 use App\Models\PerformanceEvidence;
 use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Services\Run\Plan\Periodizer;
 use App\Services\Run\Plan\PlanForecast;
@@ -67,6 +68,23 @@ it('counts increases held for unscored load as released by next week', function 
 
     expect(array_slice(forecastFor($user), 1))->toBe(array_slice($free, 1));
 });
+
+it('tells whether a moved race lets the longest run reach a distance, as the whole forecast for that date does', function (float $km): void {
+    $user = forecastAthlete(array_fill(0, 20, 15.0), 3, 21_097, '2026-11-15', 1_917);
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    app()->forgetScopedInstances();
+    $season = Season::query()->where('user_id', $user->id)->sole();
+    $race = RaceGoal::query()->where('user_id', $user->id)->sole();
+    $reaches = app(PlanForecast::class)->reaching($user, $season, Carbon::today(), $km);
+
+    foreach ([1, 5, 9, 14] as $weeks) {
+        $moved = (clone $race)->fill(['race_date' => $race->race_date->copy()->addWeeks($weeks)]);
+        app()->forgetScopedInstances();
+        $longestKm = nonNull(app(PlanForecast::class)->following($user, $season, Carbon::today(), $moved))['longest_run_km'];
+
+        expect($reaches($moved))->toBe($longestKm >= $km);
+    }
+})->with([11.0, 15.0, 21.0]);
 
 it('writes nothing, reads little, and leaves the season as it stands', function (): void {
     $user = forecastAthlete(array_fill(0, 20, 10.0), 3, 10_000, '2026-12-13', 1_917);

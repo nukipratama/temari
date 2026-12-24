@@ -1,6 +1,6 @@
-import { Deferred, Head, router } from '@inertiajs/react';
+import { Deferred, Head, router, usePoll } from '@inertiajs/react';
 import { CalendarX, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { RacePrefill } from '@/components/race/RaceGoalForm';
 import type {
@@ -48,8 +48,8 @@ interface RaceProps {
     pacing?: RacePacing | null;
     /** Undefined until it loads; null when the longest run gets far enough. */
     longest_run?: LongestRunShortfall | null;
-    /** Undefined until it loads, after the rest; null when there is none to offer. */
-    later_race?: LaterRace | null;
+    /** Undefined until it loads, after the rest; 'pending' while it is worked out; null when there is none to offer. */
+    later_race?: LaterRace | 'pending' | null;
     /** The race that just closed, while a new date still moves it. */
     closed_race?: ClosedRace | null;
     past_races?: PastRace[];
@@ -58,6 +58,8 @@ interface RaceProps {
 const RaceGoalForm = tapIsland(() => import('@/components/race/RaceGoalForm'));
 
 const FORM_ID = 'race-goal-form';
+
+const LATER_RACE_POLL_MS = 1000;
 
 /**
  * Race opens on the target against the time recent runs support, or, with no
@@ -84,6 +86,21 @@ export default function Race({
         setOpen: setDemoBlocked,
         guard,
     } = useDemoGuard();
+
+    const findingLaterRace = laterRace === 'pending';
+    const { start, stop } = usePoll(
+        LATER_RACE_POLL_MS,
+        { only: ['later_race'] },
+        { autoStart: false },
+    );
+
+    useEffect(() => {
+        if (findingLaterRace) {
+            start();
+        } else {
+            stop();
+        }
+    }, [findingLaterRace, start, stop]);
 
     const openWith = (prefill: RacePrefill) => {
         setOffer((last) => ({ id: (last?.id ?? 0) + 1, prefill }));
@@ -214,7 +231,11 @@ export default function Race({
                                 {longestRun && (
                                     <LongestRunCard
                                         longestRun={longestRun}
-                                        laterRace={laterRace}
+                                        laterRace={
+                                            findingLaterRace
+                                                ? undefined
+                                                : laterRace
+                                        }
                                         race={race}
                                         onLaterRace={(race_date) =>
                                             openWith({ race_date })

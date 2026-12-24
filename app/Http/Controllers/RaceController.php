@@ -41,7 +41,7 @@ class RaceController extends Controller
             'projection' => Inertia::defer(fn (): ?array => $race === null ? null : $projector->project($user, (float) $race->distance_m)),
             'pacing' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->pacing($race)),
             'longest_run' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->longestRun($user, $race)),
-            'later_race' => Inertia::defer(fn (): ?array => $race === null ? null : $presenter->laterRace($user, $race), 'later-race'),
+            'later_race' => Inertia::defer(fn (): array|string|null => $race === null ? null : $presenter->laterRace($user, $race), 'later-race'),
             'past_races' => $race === null ? $pastRaces : Inertia::defer($pastRaces),
         ]);
     }
