@@ -286,7 +286,7 @@ describe('Race', () => {
         expect(usePoll).toHaveBeenCalledWith(
             1000,
             { only: ['later_race'] },
-            { autoStart: false },
+            { autoStart: false, mode: 'rest' },
         );
         expect(start).toHaveBeenCalledTimes(1);
         expect(
@@ -299,6 +299,38 @@ describe('Race', () => {
         expect(
             screen.getByRole('button', { name: 'race on jan 10' }),
         ).toBeInTheDocument();
+    });
+
+    it('stops asking for a later race that never comes', () => {
+        vi.useFakeTimers();
+        try {
+            const stop = vi.fn();
+            vi.mocked(usePoll).mockReturnValue({
+                start: vi.fn(),
+                stop,
+                polling: false,
+            });
+            render(
+                <Race
+                    has_race
+                    race={UNSUPPORTED_RACE}
+                    projection={PROJECTION}
+                    longest_run={SHORT_LONG_RUN}
+                    later_race="pending"
+                />,
+            );
+
+            act(() => {
+                vi.advanceTimersByTime(119_000);
+            });
+            expect(stop).not.toHaveBeenCalled();
+            act(() => {
+                vi.advanceTimersByTime(1_000);
+            });
+            expect(stop).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it.each([

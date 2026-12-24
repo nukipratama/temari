@@ -61,6 +61,8 @@ const FORM_ID = 'race-goal-form';
 
 const LATER_RACE_POLL_MS = 1000;
 
+const LATER_RACE_WAIT_MS = 120_000;
+
 /**
  * Race opens on the target against the time recent runs support, or, with no
  * race ahead, on the last result or the way to set one. The stepping stone,
@@ -91,15 +93,20 @@ export default function Race({
     const { start, stop } = usePoll(
         LATER_RACE_POLL_MS,
         { only: ['later_race'] },
-        { autoStart: false },
+        { autoStart: false, mode: 'rest' },
     );
 
     useEffect(() => {
-        if (findingLaterRace) {
-            start();
-        } else {
+        if (!findingLaterRace) {
             stop();
+
+            return;
         }
+
+        start();
+        const giveUp = setTimeout(stop, LATER_RACE_WAIT_MS);
+
+        return () => clearTimeout(giveUp);
     }, [findingLaterRace, start, stop]);
 
     const openWith = (prefill: RacePrefill) => {
