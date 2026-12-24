@@ -15,7 +15,7 @@ export interface SeasonGoal {
 function percentDone(goal: SeasonGoal): number {
     return goal.is_completed
         ? 100
-        : Math.min(99, Math.floor((goal.current / goal.target) * 100));
+        : Math.min(99, Math.floor((goal.current / goal.target) * 100 + 1e-6));
 }
 
 function closestToDone(goals: SeasonGoal[]): SeasonGoal | null {

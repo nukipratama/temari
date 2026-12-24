@@ -49,6 +49,17 @@ it('caps each scored day before averaging season adherence', function (): void {
     expect(seasonSummaryBuilder()->adherencePct($user, $season))->toBe(50);
 });
 
+it('scores the season from its own start day and its first week from the Monday', function (): void {
+    $user = User::factory()->create();
+    $season = Season::factory()->for($user)->create(['race_goal_id' => null, 'starts_at' => '2026-08-05', 'ends_at' => '2026-10-28']);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-04', 'compliance_score' => 0]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-05', 'compliance_score' => 80]);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-06', 'compliance_score' => null]);
+
+    expect(seasonSummaryBuilder()->adherencePct($user, $season))->toBe(80)
+        ->and(seasonSummaryBuilder()->build($user, $season, Carbon::today())[0]['adherence_pct'])->toBe(40);
+});
+
 it('covers every week from season start to season end for a self-scaled season', function (): void {
     $user = User::factory()->create();
     $season = Season::factory()->for($user)->create([

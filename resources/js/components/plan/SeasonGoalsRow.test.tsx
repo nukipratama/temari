@@ -93,6 +93,12 @@ describe('SeasonGoalsRow', () => {
         expect(screen.getByRole('listitem')).toHaveTextContent('11.9 / 12 km');
     });
 
+    it('shows a whole percentage exactly', () => {
+        render(<SeasonGoalsRow goals={[goal({ current: 29, target: 50 })]} />);
+
+        expect(screen.getByRole('button')).toHaveTextContent('58%');
+    });
+
     it('draws nothing for a season without goals', () => {
         const { container } = render(<SeasonGoalsRow goals={[]} />);
 

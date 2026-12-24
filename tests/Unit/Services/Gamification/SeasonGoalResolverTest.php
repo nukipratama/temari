@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\SessionType;
+use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\SeasonGoal;
@@ -134,3 +136,18 @@ it('reads neither the race result nor the load history when no listed goal needs
     expect(array_filter($reads, static fn (string $sql): bool => str_contains($sql, 'race_goals') || str_contains($sql, 'elapsed_time') || str_contains($sql, 'trimp')))->toBe([])
         ->and($reads)->not->toBe([]);
 })->with(['race season' => ['2026-10-26'], 'no race' => [null]]);
+
+it('counts planned days from the season start through yesterday, and again after a write', function (): void {
+    $user = User::factory()->create();
+    $season = Season::factory()->for($user)->create(['race_goal_id' => null, 'starts_at' => '2026-08-05', 'ends_at' => '2026-10-28']);
+    SeasonGoal::factory()->for($season)->create(['metric' => 'season_rest_honored', 'target' => 9]);
+    foreach (['2026-08-04', '2026-08-05', '2026-08-09', '2026-08-10'] as $date) {
+        PlannedSession::factory()->for($user)->create(['date' => $date, 'session_type' => SessionType::Rest]);
+    }
+
+    expect(array_column(seasonGoalResolver()->forSeason($user, $season), 'current'))->toBe([2]);
+
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-06', 'session_type' => SessionType::Rest]);
+
+    expect(array_column(seasonGoalResolver()->forSeason($user, $season), 'current'))->toBe([3]);
+});
