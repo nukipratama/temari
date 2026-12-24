@@ -4,8 +4,8 @@ import type {
     FitnessChartAnnotations,
     FitnessTrendPoint,
 } from '@/components/trends/panels/FitnessPanel';
-import type { RaceDistanceRecord } from '@/components/trends/RecordTiles';
 import type { SupportedHistory } from '@/components/trends/SupportedOverTime';
+import type { RaceDistanceRecord } from '@/lib/records';
 import type {
     AnalysisPayload,
     TrainingLoad,

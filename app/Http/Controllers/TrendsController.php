@@ -73,8 +73,8 @@ class TrendsController extends Controller
     }
 
     /**
-     * The gain half of "vs last week" — km and runs this week against last week
-     * through the same weekday, reusing BriefingContext's own comparison.
+     * Km and runs this week against last week through the same weekday, reusing
+     * BriefingContext's own comparison.
      *
      * @return array{
      *     this_week_km: float|null,
@@ -146,7 +146,7 @@ class TrendsController extends Controller
     }
 
     /**
-     * The verdict card's own Analysis payload — the single `arc` row.
+     * The hero's Analysis payload, the single `arc` row.
      *
      * @return array<string, mixed>
      */

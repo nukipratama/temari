@@ -5,19 +5,13 @@ import { formatShortDateId } from '@/lib/pace';
 import {
     formatRecord,
     RECORD_CATEGORIES,
-    type RecordCategoryKey,
+    type RaceDistanceRecord,
 } from '@/lib/records';
-
-export interface ProfileRecord {
-    category: RecordCategoryKey;
-    value_sec: number | null;
-    set_at: string | null;
-}
 
 /** The four race-distance bests, each set one opening its record, with the way to all of them. */
 export default function RecordsCard({
     records,
-}: Readonly<{ records: ReadonlyArray<ProfileRecord> }>) {
+}: Readonly<{ records: ReadonlyArray<RaceDistanceRecord> }>) {
     return (
         <section>
             <div className="flex items-baseline justify-between gap-3">

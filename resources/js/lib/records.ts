@@ -27,6 +27,13 @@ export const RECORD_CATEGORIES = {
 
 export type RecordCategoryKey = keyof typeof RECORD_CATEGORIES;
 
+/** One of the four race distances with its best, as Trends and Profile receive it. */
+export interface RaceDistanceRecord {
+    category: RecordCategoryKey;
+    value_sec: number | null;
+    set_at: string | null;
+}
+
 /** A record's value: a finish time for a distance, a pace for a held window. */
 export function formatRecord(valueSec: number, kind: RecordKind): string {
     return kind === 'pace' ? formatPace(valueSec) : formatDurationHMS(valueSec);

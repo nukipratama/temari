@@ -7,17 +7,11 @@ import { formatShortDateId } from '@/lib/pace';
 import {
     formatRecord,
     RECORD_CATEGORIES,
-    type RecordCategoryKey,
+    type RaceDistanceRecord,
 } from '@/lib/records';
 
 const TILE_CLASS = 'block h-full rounded-sm bg-secondary pad-card';
 const RECORD_COUNT = Object.keys(RECORD_CATEGORIES).length;
-
-export interface RaceDistanceRecord {
-    category: RecordCategoryKey;
-    value_sec: number | null;
-    set_at: string | null;
-}
 
 /** The four race-distance records, each opening its own page, and the way to the rest. */
 export default function RecordTiles({

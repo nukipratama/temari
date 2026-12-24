@@ -1,6 +1,5 @@
 import type { FitnessTrendPoint } from '@/components/trends/panels/FitnessPanel';
 import type {
-    FormStatus,
     TrainingLoad,
     WeekComparison as WeekComparisonPayload,
 } from '@/types/inertia';
@@ -14,6 +13,8 @@ import {
     formatSignedForm,
     formStatusMeaning,
     formStatusWord,
+    type LoadBalance,
+    loadBalanceOf,
 } from '@/lib/formStatus';
 import { ID_MONTH_SHORT, formatShortDateId } from '@/lib/pace';
 
@@ -29,14 +30,7 @@ function warmUpLine(knownFrom: string, asOf: string): string {
     return `still learning your load · ${daysToGo} ${daysToGo === 1 ? 'day' : 'days'} to go`;
 }
 
-type BandBucket = 'fresh' | 'steady' | 'heavy' | 'learning';
-
-const BAND_BUCKET: Record<FormStatus, BandBucket> = {
-    fresh: 'fresh',
-    optimal: 'steady',
-    fatigued: 'heavy',
-    overreaching: 'heavy',
-};
+type BandBucket = LoadBalance | 'learning';
 
 const BAND_COLOR: Record<BandBucket, string> = {
     fresh: PALETTE.leaf,
@@ -67,7 +61,7 @@ function bandRuns(trend: ReadonlyArray<FitnessTrendPoint>): BandRun[] {
         const bucket =
             point.form_status === null
                 ? 'learning'
-                : BAND_BUCKET[point.form_status];
+                : loadBalanceOf(point.form_status);
         const last = runs[runs.length - 1];
         if (last && last.bucket === bucket) {
             last.length += 1;

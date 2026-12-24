@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { ProfileRecord } from '@/components/profile/RecordsCard';
+import type { RaceDistanceRecord } from '@/lib/records';
 
 import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
@@ -21,7 +21,7 @@ const records = [
     { category: '10km', value_sec: null, set_at: null },
     { category: 'half_marathon', value_sec: null, set_at: null },
     { category: 'marathon', value_sec: null, set_at: null },
-] satisfies ProfileRecord[];
+] satisfies RaceDistanceRecord[];
 
 const stats = {
     total_runs: 63,
