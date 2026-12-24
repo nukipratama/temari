@@ -28,9 +28,13 @@ class RecordsController extends Controller
         $user = $request->user();
 
         $best = PersonalRecordStep::query()
-            ->where('user_id', $user->id)
-            ->orderBy('set_at')
-            ->orderBy('id')
+            ->fromSub(
+                PersonalRecordStep::query()
+                    ->where('user_id', $user->id)
+                    ->selectRaw('*, ROW_NUMBER() OVER (PARTITION BY category ORDER BY set_at DESC, id DESC) AS newest'),
+                'personal_record_steps',
+            )
+            ->where('newest', 1)
             ->get()
             ->keyBy(fn (PersonalRecordStep $step): string => $step->category->value);
 

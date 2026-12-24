@@ -66,6 +66,11 @@ final class SchedulerChain
         self::store()->put(self::weekKey($command, now()), true, now()->addDays(15));
     }
 
+    public static function forgetDoneThisWeek(string $command): void
+    {
+        self::store()->forget(self::weekKey($command, now()));
+    }
+
     public static function isDoneThisWeek(string $command): bool
     {
         return self::store()->has(self::weekKey($command, now()));
