@@ -66,6 +66,22 @@ beforeEach(() => {
 });
 
 describe('Settings', () => {
+    it('closes with the running build, as plain text', () => {
+        render(<Settings build="v0.8.0 · eaca792" />);
+
+        const line = screen.getByText('v0.8.0 · eaca792');
+        expect(line.closest('a, button')).toBeNull();
+    });
+
+    it('draws no build line without one', () => {
+        const { rerender } = render(<Settings build="v0.8.0 · eaca792" />);
+        const line = screen.getByText('v0.8.0 · eaca792');
+
+        rerender(<Settings build={null} />);
+
+        expect(line).not.toBeInTheDocument();
+    });
+
     it('shows nothing about an AI pause, since it renders no narration', () => {
         setMockPage({ auth: { user: makeUser() }, aiPaused: true });
 

@@ -9,6 +9,7 @@ use App\Models\AI\Analysis;
 use App\Models\Feedback;
 use App\Models\User;
 use App\Services\Telegram\AnalysisMessagePresenter;
+use App\Support\RunningBuild;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -47,7 +48,7 @@ class DevtoolsFeedbackController extends Controller
 
     /**
      * @param  Collection<int, Analysis>  $analyses
-     * @return array{id:int, created_at:string, created_at_full:string, runner:string, subject_label:string, subject_url:string|null, reason:string|null, note:string|null, superseded:bool}
+     * @return array{id:int, created_at:string, created_at_full:string, runner:string, subject_label:string, subject_url:string|null, reason:string|null, note:string|null, build:string|null, superseded:bool}
      */
     private function rowPayload(Feedback $row, Collection $analyses, AnalysisMessagePresenter $presenter): array
     {
@@ -67,6 +68,7 @@ class DevtoolsFeedbackController extends Controller
             'subject_url' => $url,
             'reason' => $row->reason === null ? null : str_replace('_', ' ', $row->reason->value),
             'note' => $row->note,
+            'build' => $row->build_commit === null ? null : RunningBuild::short($row->build_commit),
             'superseded' => $row->superseded_at !== null,
         ];
     }

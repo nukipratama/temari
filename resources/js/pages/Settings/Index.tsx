@@ -58,6 +58,8 @@ interface SettingsProps {
     testCooldownSeconds?: number | null;
     hrZones?: HrZonesPayload;
     trainingPreferences?: TrainingPreferences;
+    /** The running release and commit; null outside a deployed image. */
+    build?: string | null;
 }
 
 const TELEGRAM_DEFAULT: TelegramPayload = {
@@ -116,6 +118,7 @@ export default function Settings({
     testCooldownSeconds = null,
     hrZones = HR_ZONES_DEFAULT,
     trainingPreferences = TRAINING_PREFERENCES_DEFAULT,
+    build = null,
 }: Readonly<SettingsProps>) {
     const draft = useSettingsDraft({
         notifications: notificationPrefs,
@@ -220,6 +223,11 @@ export default function Settings({
                         <AccountActions confirmLeave={guard.confirmLeave} />
                     </SettingsGroupRow>
                 </Card>
+                {build && (
+                    <p className="text-center text-xs text-text-3 tabular-nums">
+                        {build}
+                    </p>
+                )}
             </PageContainer>
 
             <SaveBar
