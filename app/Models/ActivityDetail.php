@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Actions\Run\Story\ResolveLastRunStartAction;
+use App\Services\Run\Metrics\PersonalRecords;
 use App\Services\Run\Story\PastYouTrendBuilder;
 use App\Services\Run\Metrics\PaceCalculator;
 use App\Services\Weather\HeatIndex;
@@ -50,6 +51,7 @@ use Override;
  * @property float|null $max_speed
  * @property array<string, mixed>|null $stream_summary
  * @property float|null $whole_run_record_sec
+ * @property array<string, float>|null $record_times
  * @property int|null $weather_temp_c
  * @property int|null $weather_temp_max_c
  * @property int|null $weather_humidity_pct
@@ -142,6 +144,12 @@ class ActivityDetail extends Model
     #[Override]
     protected static function booted(): void
     {
+        static::saving(static function (ActivityDetail $detail): void {
+            if ($detail->isDirty(['distance', 'stream_summary'])) {
+                $detail->record_times = PersonalRecords::categoryValues($detail);
+            }
+        });
+
         $bust = static function (): void {
             app(ResolveLastRunStartAction::class)->flush();
         };
@@ -289,6 +297,7 @@ class ActivityDetail extends Model
             'max_speed' => 'float',
             'stream_summary' => 'array',
             'whole_run_record_sec' => 'float',
+            'record_times' => 'array',
             'weather_temp_c' => 'integer',
             'weather_temp_max_c' => 'integer',
             'weather_humidity_pct' => 'integer',

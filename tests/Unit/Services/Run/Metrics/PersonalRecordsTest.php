@@ -644,3 +644,105 @@ it('rebuildForUser rewrites the steps from the surviving runs', function (): voi
         [1750.0, $third->id, '2026-05-01'],
     ]);
 });
+
+/** @return list<array{Activity, ActivityDetail}> */
+function variedHistory(User $user): array
+{
+    $runs = [];
+    foreach (range(0, 23) as $i) {
+        $kilometres = [5, 10, 3, 21, 16, 7][$i % 6];
+        $perKm = array_map(static fn (int $km): array => [
+            'km' => $km, 'pace' => '5:00', 'elapsed_sec' => 400 - 3 * $i + ($i * 37 + $km * 13) % 41, 'distance_m' => 1000,
+        ], range(1, $kilometres));
+        $activity = Activity::factory()->for($user)->create();
+        $runs[] = [$activity, ActivityDetail::factory()->for($activity)->create([
+            'distance' => $kilometres * 1000 + 200,
+            'start_date_local' => Carbon::parse('2026-01-01 07:00:00')->addDays(($i * 5) % 24),
+            'stream_summary' => [
+                'per_km' => $perKm,
+                'partial_split' => ['distance_m' => 200, 'pace' => PaceFormatter::format(390.0 - $i)],
+                'best_5min_pace' => PaceFormatter::format(330.0 - ($i * 7) % 29),
+                'best_20min_pace' => PaceFormatter::format(350.0 - ($i * 11) % 31),
+            ],
+        ])];
+    }
+
+    return $runs;
+}
+
+/** @return array{records: list<array<string, mixed>>, steps: list<array<string, mixed>>} */
+function storedRecords(User $user): array
+{
+    $columns = ['category', 'value_sec', 'activity_id', 'set_at'];
+    $rows = static fn (string $table): array => array_values(DB::table($table)->where('user_id', $user->id)->orderBy('id')->get($columns)
+        ->map(static fn (stdClass $row): array => (array) $row)->all());
+
+    return ['records' => $rows('personal_records'), 'steps' => $rows('personal_record_steps')];
+}
+
+it('rebuilds the same records and steps as judging each run in turn', function (): void {
+    $user = User::factory()->create();
+    $runs = variedHistory($user);
+    usort($runs, static fn (array $a, array $b): int => $a[1]->start_date_local <=> $b[1]->start_date_local);
+    foreach ($runs as [$activity, $detail]) {
+        personalRecords()->detectAndStore($activity, $detail);
+    }
+    $oneByOne = storedRecords($user);
+
+    personalRecords()->rebuildForUser($user);
+
+    expect($oneByOne['steps'])->not->toHaveCount(count($oneByOne['records']))
+        ->and(storedRecords($user))->toBe($oneByOne);
+});
+
+it('rebuilds a longer history without another query per run', function (): void {
+    $queries = static function (User $user): int {
+        personalRecords()->rebuildForUser($user);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        personalRecords()->rebuildForUser($user);
+
+        return count(DB::getQueryLog());
+    };
+    [$short, $long] = [User::factory()->create(), User::factory()->create()];
+    wholeRunFixture($short, '2026-01-01 07:00:00', 5_000, 330);
+    foreach (range(1, 9) as $day) {
+        wholeRunFixture($long, "2026-01-0{$day} 07:00:00", 5_000, 330 - $day);
+    }
+
+    expect($queries($long))->toBe($queries($short));
+});
+
+it('judges runs saved before their category times were stored, and stores them', function (): void {
+    $user = User::factory()->create();
+    variedHistory($user);
+    personalRecords()->rebuildForUser($user);
+    $expected = storedRecords($user);
+    $times = ActivityDetail::query()->orderBy('id')->pluck('record_times', 'id')->all();
+    ActivityDetail::query()->update(['record_times' => null]);
+
+    personalRecords()->rebuildForUser($user);
+
+    expect(storedRecords($user))->toBe($expected)
+        ->and(ActivityDetail::query()->orderBy('id')->pluck('record_times', 'id')->all())->toBe($times);
+});
+
+it('ends with the same records, whole-run times and card claims when two runs arrive at once', function (bool $atOnce): void {
+    $user = User::factory()->create();
+    $first = cardedFiveKm($user, '2026-01-01 07:00:00', 330, false);
+    personalRecords()->rebuildForUser($user);
+    $ingest = static function (string $date, int $secPerKm) use ($user): Activity {
+        $activity = cardedFiveKm($user, $date, $secPerKm, true);
+        personalRecords()->detectAndStore($activity, nonNull($activity->detail));
+
+        return $activity;
+    };
+    $arrivals = static fn (): array => [$ingest('2026-03-01 07:00:00', 320), $ingest('2026-02-01 07:00:00', 310)];
+
+    [$later, $earlier] = $atOnce ? DB::transaction($arrivals) : $arrivals();
+
+    expect(cardClaims($user))->toBe([$first->id => true, $later->id => false, $earlier->id => true])
+        ->and(wholeRunRecordTimes())->toBe([$first->id => 1_650.0, $earlier->id => 1_550.0])
+        ->and(fiveKmSteps($user))->toBe([[1650.0, $first->id, '2026-01-01'], [1550.0, $earlier->id, '2026-02-01']])
+        ->and(PersonalRecord::query()->where('user_id', $user->id)->where('category', '5km')->value('activity_id'))->toBe($earlier->id);
+})->with(['one after the other' => false, 'at once' => true]);

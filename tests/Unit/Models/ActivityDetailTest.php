@@ -160,3 +160,15 @@ it('startedOn matches the whole local day and nothing outside it', function (str
     'a date string' => '2026-05-24',
     'a Carbon with a time of day' => fn () => Carbon::parse('2026-05-24 15:30:00'),
 ]);
+
+it('keeps its category times in step with the distance and splits they come from', function (): void {
+    $split = static fn (int $sec): array => ['per_km' => [['km' => 1, 'pace' => '5:00', 'elapsed_sec' => $sec, 'distance_m' => 1000]]];
+    $detail = ActivityDetail::factory()->create(['distance' => 1000, 'stream_summary' => $split(300)]);
+    expect($detail->refresh()->record_times)->toEqual(['1km' => 300.0]);
+
+    $detail->update(['stream_summary' => $split(280)]);
+    expect($detail->refresh()->record_times)->toEqual(['1km' => 280.0]);
+
+    $detail->update(['distance' => 900]);
+    expect($detail->refresh()->record_times)->toBe([]);
+});
