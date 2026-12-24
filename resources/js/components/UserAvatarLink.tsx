@@ -19,11 +19,12 @@ export default function UserAvatarLink({
         <Link
             href="/profile"
             aria-label={`${name}'s profile`}
-            className="pressable focus-ring-top-bar -mx-1 flex size-11 items-center justify-center rounded-full"
+            className="pressable focus-ring-top-bar -mr-1.5 -ml-1 flex size-11 items-center justify-center rounded-full"
         >
             <UserAvatar
                 name={name}
                 avatarUrl={avatarUrl}
+                size="sm"
                 className="bg-(--bar-avatar) text-(--bar-avatar-ink)"
             />
         </Link>

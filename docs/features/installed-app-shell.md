@@ -286,7 +286,7 @@ cannot parse fails the suite instead of dropping out of the sweep.
 
 The bar's controls (the wordmark or back button on the left, the gear, bell and
 avatar on the right) sit bare on the page: no pill, glass or ring, a 44px tap
-area each, and a 36px avatar whose edge lines up with the content column. The
+area each, and a 32px avatar whose edge lines up with the content column. The
 *floating* half is gone — see above; the bar is in normal flow and scrolls away,
 which is what stopped content passing under the iOS status bar. A page that opens
 on a color block wraps it in `.page-hero`
