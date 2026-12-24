@@ -9,7 +9,7 @@ export default {
     states: [
         {
             name: 'moved',
-            render: () => <ToastMessage>moved to Thu</ToastMessage>,
+            render: () => <ToastMessage>moved to thu</ToastMessage>,
         },
         {
             name: 'short',

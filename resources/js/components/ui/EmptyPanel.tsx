@@ -25,13 +25,11 @@ export default function EmptyPanel({
             padding="hero"
             className={cn('text-center', className)}
         >
-            <div>
-                <p className="text-2xl text-text-2">{title}</p>
-                {body && (
-                    <p className="mt-2 font-sans text-sm text-text-2">{body}</p>
-                )}
-                {action}
-            </div>
+            <p className="text-2xl text-text-2">{title}</p>
+            {body && (
+                <p className="mt-2 font-sans text-sm text-text-2">{body}</p>
+            )}
+            {action}
         </Card>
     );
 }
