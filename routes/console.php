@@ -80,13 +80,13 @@ $alertOnFailure(Schedule::command('plan:score-compliance')->hourlyAt(9)->without
     ->when(static fn (): bool => ! SchedulerChain::isDoneToday(SchedulerChain::PLAN_SCORE_COMPLIANCE)), 'plan:score-compliance')
     ->onSuccess(static fn () => SchedulerChain::markDoneToday(SchedulerChain::PLAN_SCORE_COMPLIANCE));
 
-// Monday 00:26: regenerate every user's plan today-forward against their
-// current fitness/race state. Past weeks and pinned rows are never touched.
+// Monday 00:26: queue one job per user that regenerates their plan today-forward
+// against their current fitness/race state. Past weeks and pinned rows are never touched.
 // On-demand regeneration is also available from the Plan page. Chained after
 // plan:close-finished-races (00:04) and plan:score-compliance (00:09): the
 // ->when() below refuses to start until both have marked themselves done for
-// today. Retried at :26 every Monday hour until one run succeeds, then held for
-// the rest of the ISO week; see the Monday window in
+// today. Retried at :26 every Monday hour until one run succeeds and no user's
+// job gives up, then held for the rest of the ISO week; see the Monday window in
 // docs/architecture/scheduler.md.
 //
 // The periodizer is deterministic and free, and this command is LLM-free.

@@ -132,3 +132,25 @@ it('rebuilds one athlete without touching another', function (): void {
 
     expect(routePairs())->toBe([[$theirs[1]->id, $theirs[0]->id], [$mine[1]->id, $mine[0]->id]]);
 });
+
+it('rebuilds the same pairs as recording every run in turn, up to a neighbouring cell and the distance gap', function (): void {
+    $user = User::factory()->create();
+    $runs = [];
+    foreach ([0.0, 0.0004, 0.0009, 0.0011, 0.0016, 0.003] as $i => $eastDeg) {
+        foreach ([4_400, 5_100, 5_300] as $j => $distance) {
+            $runs[] = routedRun($user, sprintf('2026-03-%02d 06:00:00', $i * 3 + $j + 1), [
+                'summary_polyline' => loopPolyline($eastDeg),
+                'distance' => $distance,
+            ]);
+        }
+    }
+    foreach ($runs as $run) {
+        app(RouteMatchRecorder::class)->record($run);
+    }
+    $oneByOne = routePairs();
+
+    app(RouteMatchRecorder::class)->rebuildForUser($user);
+
+    expect(routePairs())->toBe($oneByOne)
+        ->and(count($oneByOne))->toBeGreaterThan(0)->toBeLessThan(intdiv(count($runs) * (count($runs) - 1), 2));
+});

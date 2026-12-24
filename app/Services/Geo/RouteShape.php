@@ -23,8 +23,9 @@ final readonly class RouteShape
 
     /**
      * @param  array<int, true>  $cells
+     * @param  array<int, true>  $reach  the cells and their neighbours
      */
-    private function __construct(private array $cells, private float $distanceM)
+    private function __construct(private array $cells, private array $reach, private float $distanceM)
     {
     }
 
@@ -47,7 +48,7 @@ final readonly class RouteShape
             $previous = $point;
         }
 
-        return count($cells) < self::MIN_CELLS ? null : new self($cells, $distanceM);
+        return count($cells) < self::MIN_CELLS ? null : new self($cells, self::reachOf($cells), $distanceM);
     }
 
     /** @return array{0: float, 1: float} the shortest and longest distance that can still be the same route */
@@ -67,24 +68,24 @@ final readonly class RouteShape
 
     private function shareCoveredBy(self $other): float
     {
-        $covered = 0;
-        foreach (array_keys($this->cells) as $cell) {
-            $covered += $other->reaches($cell) ? 1 : 0;
-        }
-
-        return $covered / count($this->cells);
+        return count(array_intersect_key($this->cells, $other->reach)) / count($this->cells);
     }
 
-    private function reaches(int $cell): bool
+    /**
+     * @param  array<int, true>  $cells
+     * @return array<int, true>
+     */
+    private static function reachOf(array $cells): array
     {
-        for ($row = -1; $row <= 1; $row++) {
-            for ($column = -1; $column <= 1; $column++) {
-                if (isset($this->cells[$cell + $row * self::ROW_STRIDE + $column])) {
-                    return true;
+        $reach = [];
+        foreach (array_keys($cells) as $cell) {
+            for ($row = -1; $row <= 1; $row++) {
+                for ($column = -1; $column <= 1; $column++) {
+                    $reach[$cell + $row * self::ROW_STRIDE + $column] = true;
                 }
             }
         }
 
-        return false;
+        return $reach;
     }
 }

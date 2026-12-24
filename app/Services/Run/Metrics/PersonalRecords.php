@@ -22,7 +22,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\LazyCollection;
+use App\Support\Numeric;
 use Throwable;
 use App\Actions\Run\Metrics\ResolveDistanceRecordsAction;
 
@@ -45,8 +45,8 @@ class PersonalRecords
      * Rebuild the user's personal records from scratch across their remaining
      * activities, oldest-first. Used after an activity is deleted: detectAndStore
      * only ever *lowers* a record, so a deleted run leaves its PR row orphaned
-     * (activity_id nulled) with a now-unbeatable time. Dropping every PR and
-     * re-detecting chronologically restores the true best of the surviving runs.
+     * (activity_id nulled) with a now-unbeatable time. Replacing every PR with
+     * the surviving runs' records in date order restores the true best of the surviving runs.
      * Whole-run record times are re-judged first, so the anchor reads them current.
      * The post-commit walk then replays the records again if a run another
      * transaction committed meanwhile changes them.
@@ -60,35 +60,51 @@ class PersonalRecords
 
     private function replayRecords(User $user): void
     {
-        $this->vdotEstimator->captureProvisionalAnchor($user);
-        PersonalRecord::query()->where('user_id', $user->id)->delete();
-        PersonalRecordStep::query()->where('user_id', $user->id)->delete();
-        $this->distanceRecords->forget($user->id);
+        DB::transaction(function () use ($user): void {
+            // A read before this lock would hide a run that commits while the lock is awaited.
+            PersonalRecord::query()->where('user_id', $user->id)->lockForUpdate()->get();
+            $this->vdotEstimator->captureProvisionalAnchor($user);
+            PersonalRecord::query()->where('user_id', $user->id)->delete();
+            PersonalRecordStep::query()->where('user_id', $user->id)->delete();
 
-        foreach ($this->chronologically($user) as $activity) {
-            $detail = $activity->detail;
-            if ($detail !== null) {
-                $this->storeRecords($activity, $detail);
+            $now = Carbon::now();
+            $steps = [];
+            $bests = [];
+            foreach ($this->recordsOnTheirDate($user) as $run) {
+                foreach ($run['records'] as $category => $value) {
+                    $steps[] = $bests[$category] = [
+                        'user_id' => $user->id,
+                        'category' => $category,
+                        'value_sec' => $value,
+                        'activity_id' => $run['activity_id'],
+                        'set_at' => $run['start_date_local'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
             }
-        }
+            PersonalRecord::query()->insert(array_values($bests));
+            PersonalRecordStep::query()->insert($steps);
+            $this->distanceRecords->forget($user->id);
 
-        $this->vdotEstimator->forget($user);
-        $this->vdotEstimator->captureProvisionalAnchor($user);
+            $this->vdotEstimator->forget($user);
+            $this->vdotEstimator->captureProvisionalAnchor($user);
+        }, attempts: 3);
     }
 
     /**
      * The runs that set a record on the day they were run, each judged against
      * every earlier run rather than against whatever happened to be ingested
-     * before it. Writes nothing.
+     * before it. Stores none of its verdicts.
      *
      * @return list<int>
      */
     public function recordSettingActivityIds(User $user): array
     {
         $setters = [];
-        foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
-            if ($records !== []) {
-                $setters[] = $detail->activity_id;
+        foreach ($this->recordsOnTheirDate($user) as $run) {
+            if ($run['records'] !== []) {
+                $setters[] = $run['activity_id'];
             }
         }
 
@@ -124,7 +140,7 @@ class PersonalRecords
                 $records = $this->writeWholeRunRecords($user);
                 $this->rejudgeCardClaims($user, array_map(static fn (array $set): bool => $set !== [], $records));
                 if ($convergeRecords && ! $this->storedRecordsMatch($user, $records)) {
-                    DB::transaction(fn () => $this->replayRecords($user));
+                    $this->replayRecords($user);
                 }
             } catch (Throwable $e) {
                 report($e);
@@ -199,12 +215,12 @@ class PersonalRecords
     {
         $recordsByRun = [];
         $changed = [];
-        foreach ($this->recordsOnTheirDate($user) as $detail => $records) {
-            $recordsByRun[$detail->activity_id] = $records;
-            $category = ResolveHardEffortsAction::wholeRunCategory((float) ($detail->distance ?? 0));
-            $recordSec = $category instanceof PrCategory ? $records[$category->value] ?? null : null;
-            if ($recordSec !== $detail->whole_run_record_sec) {
-                $changed[$detail->id] = $recordSec;
+        foreach ($this->recordsOnTheirDate($user) as $run) {
+            $recordsByRun[$run['activity_id']] = $run['records'];
+            $category = ResolveHardEffortsAction::wholeRunCategory($run['distance']);
+            $recordSec = $category instanceof PrCategory ? $run['records'][$category->value] ?? null : null;
+            if ($recordSec !== $run['whole_run_record_sec']) {
+                $changed[$run['detail_id']] = $recordSec;
             }
         }
 
@@ -249,47 +265,77 @@ class PersonalRecords
     }
 
     /**
-     * Each run with the records it set, judged against every earlier run.
+     * Each run, oldest first, with the records it set, judged against every earlier run.
      *
-     * @return Generator<ActivityDetail, array<string, float>>
+     * @return Generator<int, array{detail_id: int, activity_id: int, start_date_local: string, distance: float, whole_run_record_sec: float|null, records: array<string, float>}>
      */
     private function recordsOnTheirDate(User $user): Generator
     {
+        $filled = $this->fillRecordTimes($user);
+        $rows = $this->datedDetails($user)
+            ->orderBy('activity_details.start_date_local')
+            ->orderBy('activity_details.activity_id')
+            ->toBase()
+            ->get([
+                'activity_details.id', 'activity_details.activity_id', 'activity_details.start_date_local',
+                'activity_details.distance', 'activity_details.whole_run_record_sec', 'activity_details.record_times',
+            ]);
+
         $best = [];
-        foreach ($this->chronologically($user) as $activity) {
-            $detail = $activity->detail;
-            if ($detail === null) {
-                continue;
-            }
+        foreach ($rows as $row) {
+            $detailId = Numeric::int($row->id);
+            $times = is_string($row->record_times) ? json_decode($row->record_times, true) : $filled[$detailId] ?? [];
+            assert(is_array($times) && is_string($row->start_date_local));
 
             $records = [];
-            foreach (static::categoryValues($detail) as $category => $value) {
+            foreach ($times as $category => $value) {
+                $value = Numeric::float($value);
                 if (isset($best[$category]) && $value >= $best[$category]) {
                     continue;
                 }
 
                 $best[$category] = $value;
-                $records[$category] = $value;
+                $records[(string) $category] = $value;
             }
 
-            yield $detail => $records;
+            yield [
+                'detail_id' => $detailId,
+                'activity_id' => Numeric::int($row->activity_id),
+                'start_date_local' => $row->start_date_local,
+                'distance' => Numeric::float($row->distance),
+                'whole_run_record_sec' => $row->whole_run_record_sec === null ? null : Numeric::float($row->whole_run_record_sec),
+                'records' => $records,
+            ];
         }
     }
 
     /**
-     * @return LazyCollection<int, Activity>
+     * Stores the category times of runs saved before that column existed. The
+     * update skips a run whose times were stored meanwhile, since those are newer.
+     *
+     * @return array<int, array<string, float>> keyed by detail id
      */
-    private function chronologically(User $user): LazyCollection
+    private function fillRecordTimes(User $user): array
     {
-        return Activity::query()
-            ->join('activity_details', 'activity_details.activity_id', '=', 'activities.id')
-            ->where('activities.user_id', $user->id)
-            ->whereNotNull('activity_details.start_date_local')
-            ->orderBy('activity_details.start_date_local')
-            ->orderBy('activities.id')
-            ->with('detail')
-            ->select('activities.*')
-            ->lazy();
+        $filled = [];
+        $missing = $this->datedDetails($user)
+            ->whereNull('activity_details.record_times')
+            ->select(['activity_details.id', 'activity_details.distance', 'activity_details.stream_summary'])
+            ->lazyById(100, 'activity_details.id', 'id');
+
+        foreach ($missing as $detail) {
+            $filled[$detail->id] = static::categoryValues($detail);
+            ActivityDetail::query()->whereKey($detail->id)->whereNull('record_times')
+                ->update(['record_times' => json_encode($filled[$detail->id], JSON_THROW_ON_ERROR)]);
+        }
+
+        return $filled;
+    }
+
+    /** @return Builder<ActivityDetail> */
+    private function datedDetails(User $user): Builder
+    {
+        return ActivityDetail::query()->forUser($user->id)->whereNotNull('activity_details.start_date_local');
     }
 
     /**

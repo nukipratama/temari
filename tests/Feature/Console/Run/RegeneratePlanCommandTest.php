@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Actions\Run\Plan\ResolveTrainingPreferenceAction;
+use App\Jobs\Run\RegenerateWeekPlanJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
-use App\Models\TrainingPreference;
 use Illuminate\Support\Facades\Queue;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -16,7 +15,6 @@ use App\Models\WeeklySnapshot;
 use App\Enums\PlanPhase;
 use App\Notifications\PlanWeekNotification;
 use App\Services\Run\Plan\TimeTrial;
-use App\Services\Run\Plan\PlanRegenerateCooldown;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 
@@ -27,7 +25,7 @@ it('regenerates the plan for every user', function (): void {
     $b = User::factory()->create();
 
     $this->artisan('plan:regenerate')
-        ->expectsOutputToContain('Regenerated the plan for 2 user(s).')
+        ->expectsOutputToContain('Queued the plan regeneration for 2 user(s).')
         ->assertSuccessful();
 
     expect(PlannedSession::query()->where('user_id', $a->id)->exists())->toBeTrue()
@@ -39,7 +37,7 @@ it('limits to a single user via --user', function (): void {
     $b = User::factory()->create();
 
     $this->artisan("plan:regenerate --user={$a->id}")
-        ->expectsOutputToContain('Regenerated the plan for 1 user(s).')
+        ->expectsOutputToContain('Queued the plan regeneration for 1 user(s).')
         ->assertSuccessful();
 
     expect(PlannedSession::query()->where('user_id', $a->id)->exists())->toBeTrue()
@@ -67,48 +65,17 @@ it('regenerates a user whose race day has passed instead of throwing', function 
     Carbon::setTestNow();
 });
 
-it('keeps regenerating later athletes when one athlete throws, and fails the run', function (): void {
-    $failing = User::factory()->create();
-    $later = User::factory()->create();
-    $realPreference = app(ResolveTrainingPreferenceAction::class);
-    $preference = Mockery::mock(ResolveTrainingPreferenceAction::class);
-    $preference->shouldReceive('__invoke')->andReturnUsing(
-        static fn (int $userId): ?TrainingPreference => $userId === $failing->id
-            ? throw new LogicException('test regenerate failure')
-            : $realPreference($userId),
-    );
-    app()->instance(ResolveTrainingPreferenceAction::class, $preference);
-
-    $this->artisan('plan:regenerate')
-        ->expectsOutputToContain('Regenerated the plan for 1 user(s). 1 failed; see the log.')
-        ->assertFailed();
-
-    expect(PlannedSession::query()->where('user_id', $failing->id)->exists())->toBeFalse()
-        ->and(PlannedSession::query()->where('user_id', $later->id)->exists())->toBeTrue();
-});
-
-it('regenerates the plan for a dormant athlete too', function (): void {
+it('queues one job per athlete, demo and dormant included', function (): void {
     Queue::fake();
-    $active = User::factory()->seenToday()->create();
-    $dormant = User::factory()->create(['last_seen_at' => Carbon::today()->subDays(30)]);
-
-    $this->artisan('plan:regenerate')
-        ->expectsOutputToContain('Regenerated the plan for 2 user(s).')
-        ->assertSuccessful();
-
-    expect(PlannedSession::query()->where('user_id', $dormant->id)->exists())->toBeTrue();
-});
-
-it('starts the manual regenerate cooldown only for recently active athletes', function (): void {
-    Queue::fake();
-    $active = User::factory()->seenToday()->create();
-    $dormant = User::factory()->create(['last_seen_at' => Carbon::today()->subDays(30)]);
+    $ids = [
+        User::factory()->seenToday()->create()->id,
+        User::factory()->demo()->create()->id,
+        User::factory()->create(['last_seen_at' => Carbon::today()->subDays(30)])->id,
+    ];
 
     $this->artisan('plan:regenerate')->assertSuccessful();
 
-    $cooldown = new PlanRegenerateCooldown();
-    expect($cooldown->remaining($active))->not->toBeNull()
-        ->and($cooldown->remaining($dormant))->toBeNull();
+    expect(pushedJobs(RegenerateWeekPlanJob::class)->pluck('userId')->all())->toBe($ids);
 });
 
 function athleteFallenUnderTheirLevel(bool $demo = false): User

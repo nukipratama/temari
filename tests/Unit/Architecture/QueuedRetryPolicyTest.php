@@ -27,6 +27,7 @@ use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Jobs\Run\ReconcilePlanJob;
 use App\Jobs\Run\ReconcileScheduledTrendSnapshotsJob;
 use App\Jobs\Run\RegeneratePlanJob;
+use App\Jobs\Run\RegenerateWeekPlanJob;
 use App\Jobs\Run\RollWeeklySnapshotsForwardJob;
 use App\Jobs\Strava\CleanupDeletedActivityJob;
 use App\Jobs\Strava\HydrateBacklogForUserJob;
@@ -142,6 +143,7 @@ $expectedRetryPolicies = [
     ReconcilePlanJob::class => [10, '30,120', 60, 3, 3600],
     ReconcileScheduledTrendSnapshotsJob::class => [3, '30,120', 60, null, 3600],
     RegeneratePlanJob::class => [null, '30,120', 120, null, 3600],
+    RegenerateWeekPlanJob::class => [null, '30,120', 120, 3, 3600],
     RollWeeklySnapshotsForwardJob::class => [3, '30,120', 60, null, 900],
     CleanupDeletedActivityJob::class => [null, '60,300,900,3600', 60, null, null],
     HydrateBacklogForUserJob::class => [3, null, 60, null, null],
