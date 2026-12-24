@@ -7,6 +7,7 @@ namespace App\Services\Run\Ingest;
 use App\Enums\IngestState;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Support\Numeric;
 use Illuminate\Support\Facades\DB;
 
@@ -96,7 +97,10 @@ class SummaryIngest
         }
 
         foreach (array_chunk($detailRows, self::CHUNK) as $chunk) {
-            ActivityDetail::query()->upsert($chunk, ['activity_id'], [...self::SUMMARY_COLUMNS, 'record_times' => null]);
+            DB::transaction(function () use ($chunk): void {
+                ActivityDetail::query()->upsert($chunk, ['activity_id'], [...self::SUMMARY_COLUMNS, 'record_times' => null]);
+                RecalibratedSummaries::forget(...array_map(static fn (array $row): int => Numeric::int($row['activity_id']), $chunk));
+            }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
         }
 
         // A stub left behind by an earlier failed ingest now carries honest

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
+use App\Models\Activity;
+use App\Models\ActivityDetail;
+use App\Models\ActivityStream;
 use App\Models\User;
 use App\Services\Run\Plan\PlanRecalibrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -51,4 +54,20 @@ it('does not dispatch a follow-up after a clean run', function (): void {
     new RecalibrateTrainingHistoryJob($user->id)->handle(app(PlanRecalibrationService::class));
 
     Bus::assertNothingDispatched();
+});
+
+it('queues its next step at once while runs are left, and leaves the dirty mark for the last one', function (): void {
+    Bus::fake();
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->create();
+    ActivityDetail::factory()->for($activity)->create();
+    ActivityStream::factory()->for($activity)->create();
+    RecalibrateTrainingHistoryJob::markDirty($user->id);
+
+    new RecalibrateTrainingHistoryJob($user->id)->handle(app(PlanRecalibrationService::class));
+
+    Bus::assertDispatchedTimes(RecalibrateTrainingHistoryJob::class, 1);
+    Bus::assertDispatched(fn (RecalibrateTrainingHistoryJob $job): bool => $job->userId === $user->id && $job->delay === null);
+    expect(Cache::has(RecalibrateTrainingHistoryJob::dirtyMarkerKey($user->id)))->toBeTrue()
+        ->and($user->refresh()->plan_recalibration_completed_at)->toBeNull();
 });
