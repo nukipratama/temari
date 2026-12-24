@@ -11,8 +11,8 @@ face speaks, effort colors on run rows) is owned by
 
 **What owns what.** `app.css` owns the emitted values — the radius, spacing, elevation and type
 scales are declared there directly and nowhere else.
-[resources/brand/build-tokens.mjs](../resources/brand/build-tokens.mjs) owns the _colour
-derivation rules_: the raw palette, the fill/text split, the outline rule, and the `-ink` tiers
+[resources/brand/build-tokens.mjs](../resources/brand/build-tokens.mjs) owns the *colour
+derivation rules*: the raw palette, the fill/text split, the outline rule, and the `-ink` tiers
 computed per ground so a label clears contrast on whatever it lands on. Change a derived colour's
 rule there; change a scale value in `app.css`. The two are held together by
 `DesignTokenContrastTest`, which scores the shipped stylesheet against the derivation, and by
@@ -25,7 +25,7 @@ prevent.
 
 > The palette carried the codename **Threadwork** through v1, borrowed from an
 > embroidery metaphor the product no longer tells. The name is retired: this is
-> just the design system now. (Unrelated: the AI layer's _mood vocabulary_ —
+> just the design system now. (Unrelated: the AI layer's *mood vocabulary* —
 > `blazing`, `easy`, `gassed` … — is a separate list, documented in
 > [[voice-and-tone]].)
 
@@ -39,7 +39,7 @@ of the live stylesheet, and a pruned variable would read there as a missing toke
 (`npm run check:palette`) fails CI on a value that never reached a token — a raw Tailwind
 shade, a default `shadow-lg`, a bare `rounded`, a sub-11px rem font size outside the card art. The tokens
 tab of `/devtools/design` ([TokenSheet.tsx](../resources/js/components/catalogue/TokenSheet.tsx))
-catches the other half: values that _are_ tokenised but inconsistent, by rendering the audits
+catches the other half: values that *are* tokenised but inconsistent, by rendering the audits
 against the live CSS. It draws Pewter's families only; Tailwind's default palette, which the
 vendored Pulse view pulls into the build, is left out.
 
@@ -47,11 +47,11 @@ vendored Pulse view pulls into the build, is left out.
 
 Three families, one job each:
 
-| Token        | Family            | Use                                                                                                                                                                                                    |
-| ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Token | Family | Use |
+|---|---|---|
 | `font-serif` | Fraunces (italic) | Page titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
-| `font-sans`  | Plus Jakarta Sans | Everything read, **numbers included** (the **default** family). Numbers carry `tabular-nums`                                                                                                           |
-| `font-mono`  | JetBrains Mono    | Code in the catalogue, the "temari" wordmark, the share-card prints and the operator's Pulse cards                                                                                                     |
+| `font-sans` | Plus Jakarta Sans | Everything read, **numbers included** (the **default** family). Numbers carry `tabular-nums` |
+| `font-mono` | JetBrains Mono | Code in the catalogue, the "temari" wordmark, the share-card prints and the operator's Pulse cards |
 
 There used to be a fourth, Oswald, scoped to the collectible Card. It was the single biggest
 reason the collection read as a different product from the rest of the app, so it is retired
@@ -82,13 +82,13 @@ from the pinned `@fontsource-variable/*` packages rather than being committed as
 the largest single asset on Home, where it sets exactly one line of text — and a first paint there
 pulls 149.3 kB of font in total. Three ways to cut that were measured against the built output:
 
-| what                                                                                        | italic  | upright | visible change                                                                                   |
-| ------------------------------------------------------------------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------ |
-| ship as-is                                                                                  | 81.5 kB | 67.3 kB | —                                                                                                |
-| glyph-subset to the latin range fonts.css declares                                          | 80.8 kB | —       | none, and no saving: the fontsource latin subset is already that tight                           |
-| drop the `opsz` axis (fontsource's `wght`-only file)                                        | 45.7 kB | 36.6 kB | **yes** — every headline would render Fraunces' 14pt design, and the app sets it from 17 to 52px |
-| instance the axes to the _declared_ type scale (`wght` 400–800, `opsz` 12–96)               | 75.8 kB | 62.6 kB | none                                                                                             |
-| instance the axes to the sizes actually rendered today (`opsz` 16–56 italic, 14–32 upright) | 65.9 kB | 49.4 kB | none today; a headline at a larger token would silently lose optical sizing                      |
+| what | italic | upright | visible change |
+|---|---|---|---|
+| ship as-is | 81.5 kB | 67.3 kB | — |
+| glyph-subset to the latin range fonts.css declares | 80.8 kB | — | none, and no saving: the fontsource latin subset is already that tight |
+| drop the `opsz` axis (fontsource's `wght`-only file) | 45.7 kB | 36.6 kB | **yes** — every headline would render Fraunces' 14pt design, and the app sets it from 17 to 52px |
+| instance the axes to the *declared* type scale (`wght` 400–800, `opsz` 12–96) | 75.8 kB | 62.6 kB | none |
+| instance the axes to the sizes actually rendered today (`opsz` 16–56 italic, 14–32 upright) | 65.9 kB | 49.4 kB | none today; a headline at a larger token would silently lose optical sizing |
 
 Only the last two are honest options, and the safe one saves ~7%: 11.2 kB across two faces, 5.7 kB
 of it on Home's critical path. That does not pay for a font-subsetting build step, a wasm
@@ -112,14 +112,14 @@ when the app, and therefore the Vite manifest, cannot.
 **Six text styles.** New UI picks one of these; some components still carry the older roles
 below.
 
-| Class          | Face and size             | Use                                  |
-| -------------- | ------------------------- | ------------------------------------ |
-| `.type-hero`   | sans 800, 72–96px         | The one figure in a hero             |
-| `.type-figure` | sans 800, 32px            | The lead number of a card or section |
-| `.type-title`  | sans 800, 22px            | A section or card title              |
-| `.type-voice`  | Fraunces italic 600, 23px | Temari's line                        |
-| `.type-body`   | sans 500, 15px            | Body copy and facts                  |
-| `.type-label`  | sans 600, 13px            | Labels, captions, tab names          |
+| Class | Face and size | Use |
+|---|---|---|
+| `.type-hero` | sans 800, 72–96px | The one figure in a hero |
+| `.type-figure` | sans 800, 32px | The lead number of a card or section |
+| `.type-title` | sans 800, 22px | A section or card title |
+| `.type-voice` | Fraunces italic 600, 23px | Temari's line |
+| `.type-body` | sans 500, 15px | Body copy and facts |
+| `.type-label` | sans 600, 13px | Labels, captions, tab names |
 
 The older scale:
 
@@ -150,13 +150,13 @@ gets misused, and it is what the audit on `/devtools/design` exists to catch.
 
 **Paper is not one colour, and the list of them is never written down.** Every derived value
 targets the **darkest** ground the app can render, and every audit scores a paper pair against
-all of them and reports its **worst**. What counts as "all of them" is _derived_, by
+all of them and reports its **worst**. What counts as "all of them" is *derived*, by
 [grounds.mjs](../resources/brand/grounds.mjs): token values come out of the shipped `@theme`
 block and its `[data-theme]` overrides ([app.css](../resources/css/app.css):404), and the
 set of backgrounds in play comes out of every `bg-*` utility `resources/js` actually paints.
 The `body[data-time-of-day]` rules this once also read are gone — dawn-shift was cut and the
 reader removed.
-[grounds.json](../resources/brand/grounds.json) records only what _kind_ each background is, and
+[grounds.json](../resources/brand/grounds.json) records only what *kind* each background is, and
 one it does not classify **fails the build** rather than being skipped.
 
 An `-ink` token is scored on three things: every `paper` ground, its own `-bg` cell when it
@@ -172,20 +172,20 @@ reported a pass. See [[ink-grounds-derived-not-listed]].
 
 **The outline rule.** Two fills (legendary gold, uncommon green) cannot reach even 3:1 on paper
 without losing the vibrancy that makes a legendary pull feel legendary. WCAG 1.4.11 is satisfied
-by an object's _edge_, so those keep their fill and are drawn with a **2px `-ink` outline** — the
+by an object's *edge*, so those keep their fill and are drawn with a **2px `-ink` outline** — the
 edge carries the contrast. Never darken them instead.
 
-| Family  | Tokens                                                                                                    | Role                                                                                                                                                                                                                                                                                                                         |
-| ------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sky     | `sky` (`#171f28`), `sky-deep` (`#0b1017`), `sky-2` (`#26303d`)                                            | Structure, dark hero panels — and the dark ground itself (`background`/`card`/`popover` map to this family under `[data-theme="dark"]`; see below). Pewter: cold near-black.                                                                                                                                                 |
-| Horizon | `horizon` (`#ade047`), `horizon-deep`, `horizon-ink`                                                      | Primary CTA, "earned" / PR state, Temari accent. Pewter: lime. `horizon-ink` for the lime **as text**; `horizon-deep` is a _fill_ and is never text.                                                                                                                                                                         |
-| Cream   | `cream` (`#f1f5f8`), `cream-deep`                                                                         | Paper / secondary surface, on-dark text. Pewter: cold near-white.                                                                                                                                                                                                                                                            |
-| Ink     | `ink` / `ink-2` / `ink-3` (+ `ink-on-sky`, `ink-on-rarity`)                                               | 3-tier text contrast (primary / supporting / meta); `ink-on-sky` = muted label on a dark sky panel, `ink-on-rarity` = label on a vivid rarity fill                                                                                                                                                                           |
-| Surface | `surface`, `surface-card`, `surface-elev`, `surface-warm`, `surface-sunken`                               | App surfaces; `surface-card` = the one linen every card shares; `surface-elev` = floating UI only                                                                                                                                                                                                                            |
-| Line    | `line`, `line-strong`                                                                                     | Borders. `line` is the default hairline; `line-strong` is the dashed placeholder edge                                                                                                                                                                                                                                        |
-| Mood    | `mood-{blazing,easy,wobbly,gassed,overloaded,chill}` (+ `-bg`, `-ink`)                                    | Calendar cells, mood badges. `-bg` is the pastel cell tint, `-ink` the label                                                                                                                                                                                                                                                 |
-| Rarity  | `rarity-{common,uncommon,rare,epic,legendary}` (+ `-ink`)                                                 | Card rarity. Loud on purpose: it is the collectible signal                                                                                                                                                                                                                                                                   |
-| Hues    | `leaf` / `leaf-deep` / `leaf-ink`, `ember` / `ember-deep` / `ember-ink`, `citrus` / `citrus-ink`, `stone` | Semantic accents, and the effort scale on run rows and plan tiles (easy `leaf`, steady `citrus`, hard `ember`; mapping in MASTER.md). `citrus` otherwise marks PR / legendary celebration. `-ink` carries the label, `-deep` fills a dark CTA under `text-cream` and is never text. `citrus` has no `-deep`: it fills no CTA |
+| Family | Tokens | Role |
+|---|---|---|
+| Sky | `sky` (`#171f28`), `sky-deep` (`#0b1017`), `sky-2` (`#26303d`) | Structure, dark hero panels — and the dark ground itself (`background`/`card`/`popover` map to this family under `[data-theme="dark"]`; see below). Pewter: cold near-black. |
+| Horizon | `horizon` (`#ade047`), `horizon-deep`, `horizon-ink` | Primary CTA, "earned" / PR state, Temari accent. Pewter: lime. `horizon-ink` for the lime **as text**; `horizon-deep` is a *fill* and is never text. |
+| Cream | `cream` (`#f1f5f8`), `cream-deep` | Paper / secondary surface, on-dark text. Pewter: cold near-white. |
+| Ink | `ink` / `ink-2` / `ink-3` (+ `ink-on-sky`, `ink-on-rarity`) | 3-tier text contrast (primary / supporting / meta); `ink-on-sky` = muted label on a dark sky panel, `ink-on-rarity` = label on a vivid rarity fill |
+| Surface | `surface`, `surface-card`, `surface-elev`, `surface-warm`, `surface-sunken` | App surfaces; `surface-card` = the one linen every card shares; `surface-elev` = floating UI only |
+| Line | `line`, `line-strong` | Borders. `line` is the default hairline; `line-strong` is the dashed placeholder edge |
+| Mood | `mood-{blazing,easy,wobbly,gassed,overloaded,chill}` (+ `-bg`, `-ink`) | Calendar cells, mood badges. `-bg` is the pastel cell tint, `-ink` the label |
+| Rarity | `rarity-{common,uncommon,rare,epic,legendary}` (+ `-ink`) | Card rarity. Loud on purpose: it is the collectible signal |
+| Hues | `leaf` / `leaf-deep` / `leaf-ink`, `ember` / `ember-deep` / `ember-ink`, `citrus` / `citrus-ink`, `stone` | Semantic accents, and the effort scale on run rows and plan tiles (easy `leaf`, steady `citrus`, hard `ember`; mapping in MASTER.md). `citrus` otherwise marks PR / legendary celebration. `-ink` carries the label, `-deep` fills a dark CTA under `text-cream` and is never text. `citrus` has no `-deep`: it fills no CTA |
 
 Every Strava/Telegram connect and reconnect button uses the standard pill
 (`pillButtonVariants` in [variants.ts](../resources/js/lib/variants.ts)) with the vendor logo kept
@@ -211,24 +211,24 @@ them parses `#rrggbb` by regex, so either one would silently score nothing). **T
 follows the device** ([[system-is-the-default-ground]]); an explicit light or dark is reached via
 Settings.
 
-| Token                                            | Light                                       | Dark                                                   | Role                                                                                                                       |
-| ------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `background` / `foreground`                      | `#e9eff4`, a step darker than cream / ink   | sky-deep / cream                                       | Page ground and its text                                                                                                   |
-| `card` / `card-foreground`                       | `#f8fbfe`, a step lighter than cream / ink  | sky / cream                                            | The default card                                                                                                           |
-| `popover` / `popover-foreground`                 | surface-elev / ink                          | sky-2 / cream                                          | Floating UI                                                                                                                |
-| `primary` / `primary-foreground`                 | horizon / ink                               | horizon / ink                                          | The app's CTA identity, unchanged across grounds                                                                           |
-| `secondary`, `muted`, `accent` (+ `-foreground`) | surface-sunken / ink or ink-3               | sky-2 / cream or ink-on-sky                            | Secondary surfaces and de-emphasised text                                                                                  |
-| `destructive`                                    | ember                                       | ember                                                  | Constant — not brand, held across grounds like the mood/rarity fills                                                       |
-| `border` / `input`                               | line                                        | one step lighter than sky-2                            | Separators, form-control borders                                                                                           |
-| `ring`                                           | leaf                                        | leaf                                                   | Focus ring — matches `.focus-ring` below on both grounds                                                                   |
-| `icon-accent`                                    | horizon-ink                                 | horizon                                                | Icon tint; the fill/`-ink` split inverts the same way the accent hues do                                                   |
-| `text-2` / `text-3`                              | = `ink-2` / `ink-3`                         | derived, lighter than `muted-foreground` / equal to it | A secondary/tertiary text pair distinct from `ink-2`/`ink-3`                                                               |
-| `border-strong`                                  | line                                        | one step lighter than sky-2                            | A stronger separator (e.g. the date picker's edge)                                                                         |
-| `today-accent`                                   | horizon-ink at 30% over the card            | transparent                                            | The Today card's accent edge — no added edge needed on dark                                                                |
-| `stat-ground`                                    | surface-sunken                              | sky                                                    | The gut-check tile (`EffortScore`): the stat-tile ground on light, the sky panel on dark. Equals `secondary` on light only |
-| `btn-primary-bg` / `btn-primary-fg`              | horizon-ink / white                         | horizon / ink                                          | Settings' solid "primary" pill                                                                                             |
-| `mood-*-bg` / `mood-*-ink`                       | pastel cell / darkened label                | fill at 15% over sky-deep / lightened label            | The six mood cells and their labels, derived as a pair                                                                     |
-| `chart-1`..`chart-5`                             | horizon-ink, sky-2, leaf, ember, citrus-ink | same                                                   | Unused by Chart.js (see above); reserved for any future SVG/shadcn chart primitive                                         |
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `background` / `foreground` | `#e9eff4`, a step darker than cream / ink | sky-deep / cream | Page ground and its text |
+| `card` / `card-foreground` | `#f8fbfe`, a step lighter than cream / ink | sky / cream | The default card |
+| `popover` / `popover-foreground` | surface-elev / ink | sky-2 / cream | Floating UI |
+| `primary` / `primary-foreground` | horizon / ink | horizon / ink | The app's CTA identity, unchanged across grounds |
+| `secondary`, `muted`, `accent` (+ `-foreground`) | surface-sunken / ink or ink-3 | sky-2 / cream or ink-on-sky | Secondary surfaces and de-emphasised text |
+| `destructive` | ember | ember | Constant — not brand, held across grounds like the mood/rarity fills |
+| `border` / `input` | line | one step lighter than sky-2 | Separators, form-control borders |
+| `ring` | leaf | leaf | Focus ring — matches `.focus-ring` below on both grounds |
+| `icon-accent` | horizon-ink | horizon | Icon tint; the fill/`-ink` split inverts the same way the accent hues do |
+| `text-2` / `text-3` | = `ink-2` / `ink-3` | derived, lighter than `muted-foreground` / equal to it | A secondary/tertiary text pair distinct from `ink-2`/`ink-3` |
+| `border-strong` | line | one step lighter than sky-2 | A stronger separator (e.g. the date picker's edge) |
+| `today-accent` | horizon-ink at 30% over the card | transparent | The Today card's accent edge — no added edge needed on dark |
+| `stat-ground` | surface-sunken | sky | The gut-check tile (`EffortScore`): the stat-tile ground on light, the sky panel on dark. Equals `secondary` on light only |
+| `btn-primary-bg` / `btn-primary-fg` | horizon-ink / white | horizon / ink | Settings' solid "primary" pill |
+| `mood-*-bg` / `mood-*-ink` | pastel cell / darkened label | fill at 15% over sky-deep / lightened label | The six mood cells and their labels, derived as a pair |
+| `chart-1`..`chart-5` | horizon-ink, sky-2, leaf, ember, citrus-ink | same | Unused by Chart.js (see above); reserved for any future SVG/shadcn chart primitive |
 
 **The `-ink` tier inverts on dark**, for `leaf-ink` / `ember-ink` / `citrus-ink` and the ten
 `rarity-*-ink` tokens: on paper the vivid fill is unreadable as text, so it is darkened; on Sky the
@@ -288,16 +288,16 @@ All five clear WCAG AA on their intended background.
 ## Spacing
 
 A 4px base scale (`--spacing-1` … `--spacing-16`, i.e. `p-4` = 16px), plus **named padding
-roles** so a component asks for its _kind_ of padding instead of picking a number. Before the
+roles** so a component asks for its *kind* of padding instead of picking a number. Before the
 roles existed there were 23 distinct padding values across the brand previews.
 
-| Role          | Value            | Utility      | Use                                    |
-| ------------- | ---------------- | ------------ | -------------------------------------- |
-| `--pad-chip`  | `4px 12px`       | `.pad-chip`  | Chips, pills, small badges             |
-| `--pad-panel` | `12px 16px`      | `.pad-panel` | Dense panels, list rows, compact cards |
-| `--pad-card`  | `16px`           | `.pad-card`  | The default card                       |
-| `--pad-hero`  | `24px`           | `.pad-hero`  | Hero cards, big sections               |
-| `--pad-page`  | `48px 40px 80px` | `.pad-page`  | Page gutter                            |
+| Role | Value | Utility | Use |
+|---|---|---|---|
+| `--pad-chip` | `4px 12px` | `.pad-chip` | Chips, pills, small badges |
+| `--pad-panel` | `12px 16px` | `.pad-panel` | Dense panels, list rows, compact cards |
+| `--pad-card` | `16px` | `.pad-card` | The default card |
+| `--pad-hero` | `24px` | `.pad-hero` | Hero cards, big sections |
+| `--pad-page` | `48px 40px 80px` | `.pad-page` | Page gutter |
 
 Padding is not a Tailwind theme namespace, so the roles ship as `.pad-*` classes in the
 `@layer components` block of `app.css`. They sit in the components layer, so a call-site `p-*`
@@ -308,18 +308,18 @@ Section rhythm (unchanged): major section → next major `mt-10`; subsection →
 
 ## Radius
 
-| Token           | Value    | Use                                                                                                                                                                                                                                                                                                                   |
-| --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rounded-xs`    | 6px      | Bars, progress fills, tiny inner tiles                                                                                                                                                                                                                                                                                |
-| `rounded-sm`    | 10px     | Inputs, small tiles, swatches                                                                                                                                                                                                                                                                                         |
-| `rounded-md`    | **14px** | Panels and tiles inside a section                                                                                                                                                                                                                                                                                     |
-| `rounded-lg`    | 18px     | Larger panels, modals, sheets                                                                                                                                                                                                                                                                                         |
-| `rounded-xl`    | 24px     | Takeover surfaces, bottom sheets                                                                                                                                                                                                                                                                                      |
-| `rounded-full`  | 9999px   | Pills, chips, avatars, dots                                                                                                                                                                                                                                                                                           |
-| `rounded-2xl`   | 18px     | shadcn/prototype primitives — a separate keyword vocabulary, not a continuation of the ladder above                                                                                                                                                                                                                   |
-| `rounded-3xl`   | 22px     | shadcn/prototype primitives                                                                                                                                                                                                                                                                                           |
-| `rounded-4xl`   | 26px     | shadcn/prototype primitives — lands on the same corner as `rounded-panel`, independently                                                                                                                                                                                                                              |
-| `rounded-panel` | 26px     | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`EffortHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
+| Token | Value | Use |
+|---|---|---|
+| `rounded-xs` | 6px | Bars, progress fills, tiny inner tiles |
+| `rounded-sm` | 10px | Inputs, small tiles, swatches |
+| `rounded-md` | **14px** | Panels and tiles inside a section |
+| `rounded-lg` | 18px | Larger panels, modals, sheets |
+| `rounded-xl` | 24px | Takeover surfaces, bottom sheets |
+| `rounded-full` | 9999px | Pills, chips, avatars, dots |
+| `rounded-2xl` | 18px | shadcn/prototype primitives — a separate keyword vocabulary, not a continuation of the ladder above |
+| `rounded-3xl` | 22px | shadcn/prototype primitives |
+| `rounded-4xl` | 26px | shadcn/prototype primitives — lands on the same corner as `rounded-panel`, independently |
+| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`EffortHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
 
 These replace Tailwind's values for the **named steps** above. They do not cover the whole
 namespace: bare `rounded` is not a step and would compile to Tailwind's 0.25rem (4px, under the
@@ -334,12 +334,12 @@ outside it.
 
 Four warm-tinted steps. Warm, not neutral: a grey shadow on a cream ground reads dirty.
 
-| Step     | Token       | Surface                         | Use                                                                            |
-| -------- | ----------- | ------------------------------- | ------------------------------------------------------------------------------ |
-| Resting  | `shadow-e1` | `surface-card` / `surface-warm` | Controls and older panels that sit in the document flow; `Card` itself is flat |
-| Floating | `shadow-e2` | `surface-elev`                  | Popovers, dropdowns, toasts, tooltips                                          |
-| Sheet    | `shadow-e3` | `surface-elev` / `cream`        | Bottom sheets, large detached panels                                           |
-| Modal    | `shadow-e4` | `cream` / `sky-deep`            | Full modals (share card, card mount)                                           |
+| Step | Token | Surface | Use |
+|---|---|---|---|
+| Resting | `shadow-e1` | `surface-card` / `surface-warm` | Controls and older panels that sit in the document flow; `Card` itself is flat |
+| Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, toasts, tooltips |
+| Sheet | `shadow-e3` | `surface-elev` / `cream` | Bottom sheets, large detached panels |
+| Modal | `shadow-e4` | `cream` / `sky-deep` | Full modals (share card, card mount) |
 
 On the dark ground the elevation scale is redefined as a rim rather than a cast, because a shadow
 has nowhere to go on a near-black surface: pure black at 60% over `sky-deep` measures 1.06:1,
@@ -359,10 +359,10 @@ reads by its fill against the page ground. Do not add `shadow-e1` to one at a ca
 
 Two more tokens hold one value on both grounds, so they sit outside the ground-reactive layer.
 
-| Token     | Value                | Use                                                                                                                                                                  |
-| --------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--scrim` | `rgba(0, 0, 0, 0.5)` | Modal backdrop behind the share-card sheet and the Temari nudge dialog, read as `var(--scrim)`: no `bg-*` utility, so it stays outside the literal-hex colour guard  |
-| `on-fill` | `#ffffff`            | The switch thumb and the skip link label on `leaf-deep` (6.07:1): a mark on a saturated fill, never on paper. Not for text on `leaf` (4.02:1, under the 4.5:1 guard) |
+| Token | Value | Use |
+|---|---|---|
+| `--scrim` | `rgba(0, 0, 0, 0.5)` | Modal backdrop behind the share-card sheet and the Temari nudge dialog, read as `var(--scrim)`: no `bg-*` utility, so it stays outside the literal-hex colour guard |
+| `on-fill` | `#ffffff` | The switch thumb and the skip link label on `leaf-deep` (6.07:1): a mark on a saturated fill, never on paper. Not for text on `leaf` (4.02:1, under the 4.5:1 guard) |
 
 ## Motion
 
@@ -419,24 +419,24 @@ holds it if the treatment is ever wanted back.
 Reusable atomic classes in the `@layer components` block of [app.css](../resources/css/app.css),
 built with `@apply` so they compose with token utilities. Prefer these over re-typing the combo.
 
-| Class                                                                | Expands to                                                                           | Use                                                                                        |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `.pad-chip` / `.pad-panel` / `.pad-card` / `.pad-hero` / `.pad-page` | the matching `--pad-*` role                                                          | Named padding (see Spacing)                                                                |
-| `.focus-ring`                                                        | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-none`)  | Keyboard focus on cream surfaces (the app default)                                         |
-| `.focus-ring-on-sky`                                                 | same, but `ring-offset-sky`                                                          | Keyboard focus on dark sky panels                                                          |
-| `.focus-ring-top-bar`                                                | `focus-visible:outline-2` in `--bar-focus`                                           | Keyboard focus in the top bar: leaf on the page, the block's text color on a colored block |
-| `.text-label-micro`                                                  | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums`           | Smallest uppercase data caption (card / stat captions, chips, nav)                         |
-| `.text-label-small`                                                  | `font-sans text-[12px] font-bold uppercase tracking-[0.08em] tabular-nums`           | Chip-sized and form-field data captions                                                    |
-| `.text-label-hero`                                                   | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums`           | Hero data caption                                                                          |
-| `.text-eyebrow-micro`                                                | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em] tabular-nums` | Sentence-case section label, smallest tier (sub-section titles)                            |
-| `.text-eyebrow-small`                                                | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em] tabular-nums`    | Sentence-case section label (card and section titles)                                      |
-| `.text-eyebrow-hero`                                                 | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em] tabular-nums`    | Sentence-case page-hero eyebrow                                                            |
-| `.text-prose`                                                        | `font-sans text-quote-md text-text-2`                                                | Narrator / body sentences                                                                  |
-| `.text-stat`                                                         | `font-sans text-stat font-bold tabular-nums text-foreground`                         | The big tabular KPI / PR number                                                            |
-| `.text-stat-sm`                                                      | `font-sans text-2xl font-bold tabular-nums text-foreground`                          | Smaller stat figure (compact tiles)                                                        |
-| `.text-meta`                                                         | `font-sans text-[11px] tracking-[0.01em] tabular-nums text-text-3`                   | Date / timestamp / footnote (non-uppercase metadata)                                       |
-| `.narration`                                                         | `font-sans text-[14px] leading-[1.45] text-foreground`                               | Narrator prose — the reading register for LLM and rule-based output                        |
-| `.narration-dense`                                                   | `font-sans text-[12px] leading-[1.45] text-foreground`                               | Narrator prose, compact tier (list rows, calendar cells, recap cards)                      |
+| Class | Expands to | Use |
+|---|---|---|
+| `.pad-chip` / `.pad-panel` / `.pad-card` / `.pad-hero` / `.pad-page` | the matching `--pad-*` role | Named padding (see Spacing) |
+| `.focus-ring` | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-none`) | Keyboard focus on cream surfaces (the app default) |
+| `.focus-ring-on-sky` | same, but `ring-offset-sky` | Keyboard focus on dark sky panels |
+| `.focus-ring-top-bar` | `focus-visible:outline-2` in `--bar-focus` | Keyboard focus in the top bar: leaf on the page, the block's text color on a colored block |
+| `.text-label-micro` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Smallest uppercase data caption (card / stat captions, chips, nav) |
+| `.text-label-small` | `font-sans text-[12px] font-bold uppercase tracking-[0.08em] tabular-nums` | Chip-sized and form-field data captions |
+| `.text-label-hero` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Hero data caption |
+| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em] tabular-nums` | Sentence-case section label, smallest tier (sub-section titles) |
+| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em] tabular-nums` | Sentence-case section label (card and section titles) |
+| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em] tabular-nums` | Sentence-case page-hero eyebrow |
+| `.text-prose` | `font-sans text-quote-md text-text-2` | Narrator / body sentences |
+| `.text-stat` | `font-sans text-stat font-bold tabular-nums text-foreground` | The big tabular KPI / PR number |
+| `.text-stat-sm` | `font-sans text-2xl font-bold tabular-nums text-foreground` | Smaller stat figure (compact tiles) |
+| `.text-meta` | `font-sans text-[11px] tracking-[0.01em] tabular-nums text-text-3` | Date / timestamp / footnote (non-uppercase metadata) |
+| `.narration` | `font-sans text-[14px] leading-[1.45] text-foreground` | Narrator prose — the reading register for LLM and rule-based output |
+| `.narration-dense` | `font-sans text-[12px] leading-[1.45] text-foreground` | Narrator prose, compact tier (list rows, calendar cells, recap cards) |
 
 A section label is [Eyebrow](../resources/js/components/ui/Eyebrow.tsx) over the three
 `.text-eyebrow-*` tiers, drawn plain with no trailing line. The split follows meaning, not the code
@@ -485,10 +485,10 @@ className={cn(pillButtonVariants({ tone, size }), className)}
 says where it goes: soft cards sit under a page's colour hero, and nothing nests inside one. It is a
 single surface — `bg-card` at `rounded-panel`, with no border and no shadow — in two tones:
 
-| Tone      | What it is                                                                                |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `default` | The card. Every resting surface in the app.                                               |
-| `empty`   | The card standing in for content that is not there yet, on a dashed `border-strong` edge. |
+| Tone | What it is |
+|---|---|
+| `default` | The card. Every resting surface in the app. |
+| `empty` | The card standing in for content that is not there yet, on a dashed `border-strong` edge. |
 
 The `sky`, `onSky` and `narration` tones of the retired `cardVariants` had no product caller and
 went with it, as did `LegacyCard` and `LinkCard`: a card that is a link or a list item
@@ -505,7 +505,7 @@ matching `horizon`'s 18% tint. Every tinted tone is registered in
 [grounds.json](../resources/brand/grounds.json) over `paper`, because a chip can land on any surface,
 and `DesignTokenContrastTest` fails if one is narrowed to a single mount. `positive` and `warning`
 clear AA on every surface on both grounds; `positive` is lowest on the dark sky-2 surfaces (4.63:1).
-A chip whose colour _is_ its meaning (an effort band, a card rarity) keeps that colour through `className` on top of the `Chip` shape. Buttons are `PillButton`
+A chip whose colour *is* its meaning (an effort band, a card rarity) keeps that colour through `className` on top of the `Chip` shape. Buttons are `PillButton`
 in one of six tones; `danger` (`ember-deep` under cream) is the destructive confirmation, and
 `muted` at size `xs` is the one compact action pill (edit race, regenerate, reread all, load older).
 A row of two or more secondary numbers is [StatTile](../resources/js/components/ui/StatTile.tsx):
@@ -524,14 +524,14 @@ The retired primitives (`LegacyCard`, `LinkCard`, `cardVariants`, the shadcn `bu
 `toggle`, `toggleButtonVariants`, `SectionLabel`) cannot come back: `no-restricted-imports` in
 [eslint.config.js](../eslint.config.js) fails `npm run lint` with the replacement to use.
 
-Data maps that are _not_ style-variant matrices — [lib/mood.ts](../resources/js/lib/mood.ts) (mood →
+Data maps that are *not* style-variant matrices — [lib/mood.ts](../resources/js/lib/mood.ts) (mood →
 label) and [lib/tones.ts](../resources/js/lib/tones.ts) (icon-tile tones) — stay as
 plain `Record` lookups; do **not** fold those into cva.
 
 ## Common pitfalls
 
 - **Using a fill colour as a label.** `text-mood-blazing` / `text-rarity-legendary` / `text-horizon-deep` / `text-leaf-deep` / `text-ember-deep` fail contrast on paper. Reach for the `-ink` member. This is exactly the bug the fill/text split exists to prevent, and it happened once inside the generator itself.
-- **Reading `-deep` as "the dark one".** `-deep` is a _fill_ for a dark CTA, sized to carry `text-cream`; it is never a label colour. The semantic accents had no `-ink` member until the tier gained one, which is how ~85 call sites reached for `-deep` and how `citrus-deep` shipped at **2.96:1** on the page ground and **2.68:1** on its own `bg-citrus/15` chip. On a _dark_ ground the vivid fill is still the right label colour (`text-leaf` on a sky panel), not the ink.
+- **Reading `-deep` as "the dark one".** `-deep` is a *fill* for a dark CTA, sized to carry `text-cream`; it is never a label colour. The semantic accents had no `-ink` member until the tier gained one, which is how ~85 call sites reached for `-deep` and how `citrus-deep` shipped at **2.96:1** on the page ground and **2.68:1** on its own `bg-citrus/15` chip. On a *dark* ground the vivid fill is still the right label colour (`text-leaf` on a sky panel), not the ink.
 - **Checking contrast against a ground list you wrote by hand.** The app's own page ground is `cream-deep`, not `surface`, a mood chip sits on its `-bg` cell, and a tinted chip sits on the tint rather than the paper. Score against every ground the render produces and take the worst; if you are adding a background, classify it in [grounds.json](../resources/brand/grounds.json) — the build fails until you do.
 - **Darkening a light fill instead of outlining it.** Legendary gold and uncommon green stay vivid and take a 2px `-ink` outline; the edge carries the contrast.
 - **Raw Tailwind colors, default shadows, off-scale radii.** Every utility must resolve to a token. Enforced in CI by [scripts/check-raw-palette.mjs](../scripts/check-raw-palette.mjs).

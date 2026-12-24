@@ -5,16 +5,16 @@ tags: [feature, story]
 status: living
 reviewed: 2026-10-09
 code_refs:
-    - app/Services/Run/Story/Vibe.php
-    - app/Services/Run/Story/VibeMatrix.php
-    - app/Services/Run/Story/Temari.php
-    - app/Services/Run/Story/PastYouMatcher.php
-    - app/Services/AI/Narrators/BriefingMascotVoiceNarrator.php
+  - app/Services/Run/Story/Vibe.php
+  - app/Services/Run/Story/VibeMatrix.php
+  - app/Services/Run/Story/Temari.php
+  - app/Services/Run/Story/PastYouMatcher.php
+  - app/Services/AI/Narrators/BriefingMascotVoiceNarrator.php
 ---
 
 # Vibe & mood system
 
-Two distinct "feelings" drive how the app speaks. The **vibe** is a daily, _whole-runner_ read derived from training-load signals — it colours the dashboard headline and steers the LLM's tone. The **mood** is a _per-run_ reaction attached to a single activity's card. They share a vocabulary at the seams (the vibe maps onto a mood for the daily greeting) but answer different questions: "how are you doing lately?" vs "how did _that run_ go?".
+Two distinct "feelings" drive how the app speaks. The **vibe** is a daily, *whole-runner* read derived from training-load signals — it colours the dashboard headline and steers the LLM's tone. The **mood** is a *per-run* reaction attached to a single activity's card. They share a vocabulary at the seams (the vibe maps onto a mood for the daily greeting) but answer different questions: "how are you doing lately?" vs "how did *that run* go?".
 
 **No dedicated route** — this is a service-layer system that feeds [[dashboard]], [[run-detail]], and [[profile]].
 
@@ -35,16 +35,16 @@ Two distinct "feelings" drive how the app speaks. The **vibe** is a daily, _whol
 
 A fixed vocabulary — keys are internal, the labels + emoji are the display surface ([the vibe constants](../../app/Services/Run/Story/Vibe.php)):
 
-| Vibe (key)       | Label          | Emoji | Roughly means                                                          |
-| ---------------- | -------------- | ----- | ---------------------------------------------------------------------- |
-| `bouncy`         | Bouncy         | 🦘    | Aerobically sharp — pace held with HR _dropping_ (negative decoupling) |
-| `steady`         | Steady         | 🚶    | Nothing flagged; normal training rhythm                                |
-| `worn_down`      | Worn Down      | 🥵    | `fatigued` form — tired but not over the edge                          |
-| `cooked`         | Cooked         | 🍳    | `overreaching` without the drift flag — dug a hole                     |
-| `fresh`          | Fresh          | 🌧️    | Rested and primed (`fresh` form)                                       |
-| `stretched_thin` | Stretched Thin | 🧵    | `overreaching` _with_ high decoupling — running on fumes               |
-| `pumped`         | Pumped         | 💥    | A recent PR (and not already fatigued/overreaching)                    |
-| `hibernating`    | Hibernating    | 🐻    | No run for a long stretch (or none ever)                               |
+| Vibe (key) | Label | Emoji | Roughly means |
+| --- | --- | --- | --- |
+| `bouncy` | Bouncy | 🦘 | Aerobically sharp — pace held with HR *dropping* (negative decoupling) |
+| `steady` | Steady | 🚶 | Nothing flagged; normal training rhythm |
+| `worn_down` | Worn Down | 🥵 | `fatigued` form — tired but not over the edge |
+| `cooked` | Cooked | 🍳 | `overreaching` without the drift flag — dug a hole |
+| `fresh` | Fresh | 🌧️ | Rested and primed (`fresh` form) |
+| `stretched_thin` | Stretched Thin | 🧵 | `overreaching` *with* high decoupling — running on fumes |
+| `pumped` | Pumped | 💥 | A recent PR (and not already fatigued/overreaching) |
+| `hibernating` | Hibernating | 🐻 | No run for a long stretch (or none ever) |
 
 ## Run-level moods
 
@@ -55,8 +55,8 @@ The bridge between the two systems is `moodForVibe` ([`Temari::moodForVibe()`](.
 ## How the vibe is consumed
 
 - **Mascot pose.** A run `Mood` picks Temari's pose on run surfaces (RunLenses). See [[temari-mascot]].
-- **Vibe bar.** Gone. It surfaced as text in `VitalBars`' "Vibe" row on `/trends`, until that component was deleted along with the range toggle it belonged to (see [[trends]]). `BriefingResult` no longer carries `vibeLabel`/`vibeEmoji` (nor does [Vibe](../../app/Services/Run/Story/Vibe.php) expose `label()`/`emoji()`/`LABELS`/`EMOJI` any more) — nothing rendered them once the bar was gone. The vibe itself still feeds `moodForVibe` below for the daily greeting; `BriefingResult` carries neither the vibe nor a mood.
-- **LLM tone.** [BriefingMascotVoiceNarrator](../../app/Services/AI/Narrators/BriefingMascotVoiceNarrator.php) calls `Vibe::current` itself, and the vibe _key_ is a context field it keys its tone to: the mascot voice keys its register to the vibe band — energetic for `pumped`/`fresh`/`bouncy`, gentle for `worn_down`/`cooked`, coaxing for `hibernating`. The pipeline itself is documented in [[ai-pipeline]].
+- **Vibe bar.** Gone. It surfaced as text in `VitalBars`' "Vibe" row on `/trends`, until that component was deleted along with the range toggle it belonged to (see [[trends]]). `BriefingResult` no longer carries `vibeLabel`/`vibeEmoji` (nor does [Vibe](../../app/Services/Run/Story/Vibe.php) expose `label()`/`emoji()`/`LABELS`/`EMOJI` any more) — nothing rendered them once the bar was gone. The vibe itself still feeds `moodForVibe` above for the daily greeting; `BriefingResult` carries neither the vibe nor a mood.
+- **LLM tone.** [BriefingMascotVoiceNarrator](../../app/Services/AI/Narrators/BriefingMascotVoiceNarrator.php) calls `Vibe::current` itself, and the vibe *key* is a context field it keys its tone to: the mascot voice keys its register to the vibe band — energetic for `pumped`/`fresh`/`bouncy`, gentle for `worn_down`/`cooked`, coaxing for `hibernating`. The pipeline itself is documented in [[ai-pipeline]].
 
 ## Featured kartu
 
@@ -68,7 +68,7 @@ holds the picker if the surface ever returns.
 
 ## Past-you matcher
 
-[PastYouMatcher::findMatch](../../app/Services/Run/Story/PastYouMatcher.php) is a sibling story tool, not part of the vibe path: given a current run, it finds an _older_ baseline run that's comparable enough to say "you've changed". It matches on pace-band, distance, and temperature within tolerances and a minimum age gap (all constants at the top of the class, [`bestMatch`](../../app/Services/Run/Story/PastYouMatcher.php)), preferring the _oldest_ qualifying run, then reports the pace/time/HR deltas. The pace-band edges are in `paceBand` ([`findMatchContext`](../../app/Services/Run/Story/PastYouMatcher.php)).
+[PastYouMatcher::findMatch](../../app/Services/Run/Story/PastYouMatcher.php) is a sibling story tool, not part of the vibe path: given a current run, it finds an *older* baseline run that's comparable enough to say "you've changed". It matches on pace-band, distance, and temperature within tolerances and a minimum age gap (all constants at the top of the class, [`bestMatch`](../../app/Services/Run/Story/PastYouMatcher.php)), preferring the *oldest* qualifying run, then reports the pace/time/HR deltas. The pace-band edges are in `paceBand` ([`findMatchContext`](../../app/Services/Run/Story/PastYouMatcher.php)).
 
 ## See also
 
