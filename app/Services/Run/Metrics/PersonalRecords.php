@@ -61,6 +61,8 @@ class PersonalRecords
     private function replayRecords(User $user): void
     {
         DB::transaction(function () use ($user): void {
+            // A read before this lock would hide a run that commits while the lock is awaited.
+            PersonalRecord::query()->where('user_id', $user->id)->lockForUpdate()->get();
             $this->vdotEstimator->captureProvisionalAnchor($user);
             PersonalRecord::query()->where('user_id', $user->id)->delete();
             PersonalRecordStep::query()->where('user_id', $user->id)->delete();
@@ -93,7 +95,7 @@ class PersonalRecords
     /**
      * The runs that set a record on the day they were run, each judged against
      * every earlier run rather than against whatever happened to be ingested
-     * before it. Writes nothing.
+     * before it. Stores none of its verdicts.
      *
      * @return list<int>
      */
@@ -138,7 +140,7 @@ class PersonalRecords
                 $records = $this->writeWholeRunRecords($user);
                 $this->rejudgeCardClaims($user, array_map(static fn (array $set): bool => $set !== [], $records));
                 if ($convergeRecords && ! $this->storedRecordsMatch($user, $records)) {
-                    DB::transaction(fn () => $this->replayRecords($user));
+                    $this->replayRecords($user);
                 }
             } catch (Throwable $e) {
                 report($e);

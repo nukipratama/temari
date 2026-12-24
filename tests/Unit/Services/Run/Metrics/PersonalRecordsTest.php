@@ -713,6 +713,18 @@ it('rebuilds a longer history without another query per run', function (): void 
     expect($queries($long))->toBe($queries($short));
 });
 
+it('locks the records before any other read of a rebuild, so a run that commits during the wait is seen', function (): void {
+    $user = User::factory()->create();
+    wholeRunFixture($user, '2026-01-01 07:00:00', 5_000, 330);
+    $statements = [];
+    DB::listen(static function (QueryExecuted $query) use (&$statements): void {
+        $statements[] = $query->sql;
+    });
+    new ReflectionMethod(PersonalRecords::class, 'replayRecords')->invoke(personalRecords(), $user);
+
+    expect($statements[0])->toContain('`personal_records`')->toContain('for update');
+});
+
 it('judges runs saved before their category times were stored, and stores them', function (): void {
     $user = User::factory()->create();
     variedHistory($user);

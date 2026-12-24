@@ -96,7 +96,7 @@ class SummaryIngest
         }
 
         foreach (array_chunk($detailRows, self::CHUNK) as $chunk) {
-            ActivityDetail::query()->upsert($chunk, ['activity_id'], self::SUMMARY_COLUMNS);
+            ActivityDetail::query()->upsert($chunk, ['activity_id'], [...self::SUMMARY_COLUMNS, 'record_times' => null]);
         }
 
         // A stub left behind by an earlier failed ingest now carries honest
