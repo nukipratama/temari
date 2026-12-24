@@ -347,45 +347,42 @@ class ActivityPipeline
         $user = $activity->user;
         $observed = $this->highestPlausibleMaxHr($user);
 
-        if ($observed === null) {
+        if ($observed === null || $observed <= $user->unsetRelation('runnerProfile')->hrProfile()['max_hr']) {
             return;
         }
 
-        $profile = $user->unsetRelation('runnerProfile')->runnerProfile;
+        $raised = DB::transaction(function () use ($user, $observed): bool {
+            if (! User::query()->whereKey($user->id)->lockForUpdate()->exists()) {
+                return false;
+            }
 
-        // Most athletes have no profile row (one only exists after a manual edit
-        // or a Strava sync with custom zones), so compare against the effective
-        // default too — keying off the row alone would leave that majority
-        // never corrected.
-        $currentMax = $profile->max_hr ?? config()->integer('runner.max_hr');
-        if ($observed <= $currentMax) {
-            return;
-        }
+            $profile = $user->runnerProfile()->lockForUpdate()->first();
+            if ($observed <= ($profile->max_hr ?? config()->integer('runner.max_hr'))) {
+                return false;
+            }
 
-        $restingHr = $profile->resting_hr ?? config()->integer('runner.resting_hr');
+            $restingHr = $profile->resting_hr ?? config()->integer('runner.resting_hr');
 
-        if ($profile === null) {
-            $user->runnerProfile()->create([
-                'source' => 'observed',
-                'max_hr' => $observed,
-                'resting_hr' => $restingHr,
-                'hr_zones' => HeartRateZones::derive($observed, $restingHr),
-                'optimal_cadence_spm' => config()->integer('runner.optimal_cadence_spm'),
-            ]);
+            if ($profile === null) {
+                $user->runnerProfile()->create([
+                    'source' => 'observed',
+                    'max_hr' => $observed,
+                    'resting_hr' => $restingHr,
+                    'hr_zones' => HeartRateZones::derive($observed, $restingHr),
+                    'optimal_cadence_spm' => config()->integer('runner.optimal_cadence_spm'),
+                ]);
 
-            // The relation cached a null before the row existed.
-            $user->unsetRelation('runnerProfile');
+                return true;
+            }
+
+            return $profile->update($profile->hasExplicitZones()
+                ? ['max_hr' => $observed]
+                : ['max_hr' => $observed, 'hr_zones' => HeartRateZones::derive($observed, $restingHr)]);
+        });
+
+        if ($raised) {
             PlanRecalibrationDispatch::forUserId($user->id);
-
-            return;
         }
-
-        // Updating in place keeps the loaded relation current, so the zone read
-        // that follows sees the new bands without another query.
-        $profile->update($profile->hasExplicitZones()
-            ? ['max_hr' => $observed]
-            : ['max_hr' => $observed, 'hr_zones' => HeartRateZones::derive($observed, $restingHr)]);
-        PlanRecalibrationDispatch::forUserId($user->id);
     }
 
     /**
