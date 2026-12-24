@@ -113,7 +113,8 @@ function comparison(
         direction,
         metric: 'ef',
         pace_relation: direction === 'flat' ? 'same' : 'faster',
-        days_apart: EASY_PAIR.daysAgo,
+        days_apart:
+            (Date.parse(DEMO_TODAY) - Date.parse(pastDate)) / 86_400_000,
         similarity: 1,
         pace_delta_sec: pastPace - nowPace,
         hr_delta_bpm: nowHr - pastHr,
@@ -141,7 +142,12 @@ export const DEMO_TREND: PastYouTrend = {
     window_days: 42,
     comparison_count: 4,
     comparisons: [
-        comparison(EASY_PAIR.past.date, 'better', [419, 448], [149, 152]),
+        comparison(
+            EASY_PAIR.past.date,
+            'better',
+            [EASY_PAIR.now.paceSec, EASY_PAIR.past.paceSec],
+            [EASY_PAIR.now.hr, EASY_PAIR.past.hr],
+        ),
         comparison('2026-09-02', 'better', [424, 441], [148, 153]),
         comparison('2026-07-19', 'better', [417, 439], [147, 151]),
         comparison('2026-10-11', 'flat', [421, 423], [150, 150]),

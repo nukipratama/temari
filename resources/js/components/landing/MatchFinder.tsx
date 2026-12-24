@@ -39,7 +39,7 @@ const RULES: readonly Rule[] = [
     },
     {
         label: 'same sort of day',
-        detail: 'similar climb, and within 3 degrees',
+        detail: 'temperature within 3 degrees',
         left: [3, 9, 16, 24, 30, 42],
     },
     {
