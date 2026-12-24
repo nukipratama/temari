@@ -415,9 +415,17 @@ class ActivityPipeline
 
         $this->reconcileMaxHeartRate($activity);
 
-        // Not $detail->activity: during ingest the row is still a stub, and
-        // AnalyzedScope would resolve that belongsTo to null.
-        $detail->update($this->summaryFor($activity->user, $detail, $streams));
+        DB::transaction(function () use ($activity, $detail, $streams): void {
+            $current = ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->first();
+            if ($current === null) {
+                return;
+            }
+            $detail->setRawAttributes($current->getAttributes(), sync: true);
+
+            // Not $detail->activity: during ingest the row is still a stub, and
+            // AnalyzedScope would resolve that belongsTo to null.
+            $detail->update($this->summaryFor($activity->user, $detail, $streams));
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
     }
 
     /**
