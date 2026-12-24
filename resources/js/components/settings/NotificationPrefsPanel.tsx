@@ -36,6 +36,7 @@ export default function NotificationPrefsPanel({
     testCooldownSeconds: number | null;
 }>) {
     const { open, setOpen, guard } = useDemoGuard();
+    const timeProblem = briefingTimeProblem(value);
     const set = (part: Partial<NotificationPrefs>) =>
         onChange({ ...value, ...part });
 
@@ -83,10 +84,11 @@ export default function NotificationPrefsPanel({
                     <BriefingSendTime
                         minute={value.briefing_push_minute}
                         disabled={
-                            !value.notifications_enabled ||
-                            !value.briefing_push_enabled
+                            timeProblem === null &&
+                            (!value.notifications_enabled ||
+                                !value.briefing_push_enabled)
                         }
-                        problem={briefingTimeProblem(value)}
+                        problem={timeProblem}
                         onChange={(minute) =>
                             set({ briefing_push_minute: minute })
                         }

@@ -155,6 +155,26 @@ describe('NotificationPrefsPanel', () => {
         );
     });
 
+    it.each([
+        { notifications_enabled: false },
+        { notifications_enabled: true, briefing_push_enabled: false },
+    ])('keeps a refused time open to correct with %o', (off) => {
+        const onChange = renderPanel({
+            ...off,
+            briefing_push_minute: 22 * 60 + 30,
+        });
+
+        expect(
+            screen.getByLabelText('send the morning briefing at'),
+        ).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+            ...prefs,
+            ...off,
+            briefing_push_minute: null,
+        });
+    });
+
     it('passes the cooldown on to the test button', () => {
         renderPanel({}, 45);
 
