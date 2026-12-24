@@ -123,7 +123,7 @@ describe('Trends', () => {
             'load balance: steady',
             'records',
             'Bandung 10K in',
-            '51:45 for 10K today',
+            '51:45 for 10K',
         ].map((part) => text.indexOf(part));
 
         expect(order).not.toContain(-1);
@@ -167,7 +167,7 @@ describe('Trends', () => {
         expect(
             screen.getByRole('link', { name: 'set a race' }),
         ).toBeInTheDocument();
-        expect(screen.queryByText(/for 10K today/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/for 10K/)).not.toBeInTheDocument();
     });
 
     it('holds every block back behind a skeleton until its props land', () => {

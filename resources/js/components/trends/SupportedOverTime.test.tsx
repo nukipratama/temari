@@ -110,7 +110,7 @@ describe('tickStepSec', () => {
 });
 
 function openRow() {
-    fireEvent.click(screen.getByRole('button', { name: /for 10K today/ }));
+    fireEvent.click(screen.getByRole('button', { name: /for 10K/ }));
 }
 
 describe('SupportedOverTime', () => {
@@ -125,7 +125,7 @@ describe('SupportedOverTime', () => {
             />,
         );
 
-        expect(screen.getByText('51:45 for 10K today')).toBeInTheDocument();
+        expect(screen.getByText('51:45 for 10K')).toBeInTheDocument();
         expect(screen.getByText('3:15 faster since aug 3')).toHaveClass(
             'text-leaf-ink',
         );
@@ -219,7 +219,7 @@ describe('SupportedOverTime', () => {
         expect(lastData!.datasets[0]!.data).toHaveLength(60);
         expect(
             screen.getAllByRole('button').map((button) => button.textContent),
-        ).toEqual([expect.stringContaining('for 10K today'), '1M', 'all']);
+        ).toEqual([expect.stringContaining('for 10K'), '1M', 'all']);
 
         fireEvent.click(screen.getByRole('button', { name: '1M' }));
 

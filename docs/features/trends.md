@@ -116,7 +116,7 @@ prop is [PersonalRecord::raceDistanceBests()](app/Models/PersonalRecord.php), wh
 ## Supported over time
 
 [SupportedOverTime](resources/js/components/trends/SupportedOverTime.tsx) closes the page as a row: the
-supported time at the current race's distance ("58:00 for 10K today") and its change since the first point
+supported time at the current race's distance ("58:00 for 10K") and its change since the first point
 ("3:15 faster since aug 3" in leaf-ink, "slower" in ember-ink). Opened, it draws the season as a stepped line in
 leaf with faster up, the target as a dashed ink-3 line labelled "your target m:ss". A step is labelled
 "10K · oct 1" only when the effort under it changed. It zooms like the load chart: 1M and 3M chips when the season

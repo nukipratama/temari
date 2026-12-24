@@ -224,7 +224,7 @@ export default function SupportedOverTime({
 
     return (
         <FoldCard
-            title={`${formatDurationHMS(latest.supported_time_sec)} for ${raceDistanceLabel(distanceM)} today`}
+            title={`${formatDurationHMS(latest.supported_time_sec)} for ${raceDistanceLabel(distanceM)}`}
             detail={
                 <>
                     what your recent runs support,{' '}
