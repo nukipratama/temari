@@ -5,7 +5,6 @@ import type { SeasonSummaryWeek } from '@/lib/plan';
 import type { PlanRaceCard } from '@/types/inertia';
 
 import { defined } from '@/test/defined';
-import { labelText } from '@/test/labelText';
 
 import SeasonHeaderCard from './SeasonHeaderCard';
 
@@ -90,14 +89,14 @@ function raceCard(overrides: Partial<PlanRaceCard> = {}): PlanRaceCard {
 }
 
 describe('SeasonHeaderCard', () => {
-    it('invites a race under the meta line when there is none', () => {
+    it('invites a race when there is none', () => {
         renderCard({ raceCard: null });
 
         expect(
             screen.getByText(
                 'add a race and the plan builds base → build → peak → taper to it.',
-            ).parentElement,
-        ).toHaveClass('border-dashed');
+            ),
+        ).toBeInTheDocument();
         expect(
             screen.getByRole('link', { name: '+ add a race' }),
         ).toHaveAttribute('href', '/race');
@@ -159,24 +158,21 @@ describe('SeasonHeaderCard', () => {
     it('places the athlete in the season', () => {
         renderCard();
 
-        expect(
-            screen.getByText(labelText('Season · week 2 of 12')),
-        ).toBeInTheDocument();
+        expect(screen.getByText(/week 2 of 12/)).toBeInTheDocument();
     });
 
-    it('leads with the current phase as the headline', () => {
-        renderCard();
+    it('leads with the current phase when no race leads', () => {
+        renderCard({ raceCard: null });
 
-        const headline = screen.getByRole('heading', { level: 2 });
-
-        expect(headline).toHaveTextContent('build week.');
-        expect(screen.getByText('week.')).toHaveClass('text-horizon-ink');
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+            'build week',
+        );
     });
 
     it('names the next phase and how many weeks away it starts', () => {
         renderCard();
 
-        expect(screen.getByText(/next: peak in 1 week\b/)).toBeInTheDocument();
+        expect(screen.getByText(/ · peak in 1 week\b/)).toBeInTheDocument();
     });
 
     it('pluralises the weeks until the next phase', () => {
@@ -188,7 +184,7 @@ describe('SeasonHeaderCard', () => {
             ],
         });
 
-        expect(screen.getByText(/next: build in 2 weeks/)).toBeInTheDocument();
+        expect(screen.getByText(/build in 2 weeks/)).toBeInTheDocument();
     });
 
     it('omits "next" when the season stays in the current phase', () => {
@@ -199,44 +195,26 @@ describe('SeasonHeaderCard', () => {
             ],
         });
 
-        expect(screen.queryByText(/next:/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/ in \d+ week/)).not.toBeInTheDocument();
     });
 
-    it('shows the season adherence figure in the accent colour', () => {
-        renderCard();
+    it('leads with the race it is given, with the phase on the meta line', () => {
+        renderCard({ race: <h2>City 10K</h2> });
 
-        expect(screen.getByText('82%')).toHaveClass('text-horizon-ink');
-        expect(screen.getByText(/adherence/)).toBeInTheDocument();
-    });
-
-    it('joins next and adherence on one meta line, leaving the race countdown to the race card', () => {
-        renderCard();
-
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+            'City 10K',
+        );
         expect(
             screen.getByText(
-                (_, element) =>
-                    element?.tagName === 'P' &&
-                    element.textContent ===
-                        'next: peak in 1 week · 82% adherence',
+                'build, week 2 of 12 · peak in 1 week · 82% adherence',
             ),
         ).toBeInTheDocument();
-        expect(screen.queryByText(/race in/)).not.toBeInTheDocument();
     });
 
     it('omits adherence entirely when nothing has been scored yet', () => {
         renderCard({ adherencePct: null });
 
         expect(screen.queryByText(/adherence/)).not.toBeInTheDocument();
-        expect(screen.getByText(/^next: peak in 1 week$/)).toBeInTheDocument();
-    });
-
-    it('draws no meta line when there is nothing to put on it', () => {
-        renderCard({
-            adherencePct: null,
-            weeks: [week({ type: 'current' })],
-        });
-
-        expect(screen.queryByText(/next:|adherence|race/)).toBeNull();
     });
 
     it('is not collapsible and keeps no phase bars or date range', () => {
@@ -271,30 +249,32 @@ describe('SeasonHeaderCard', () => {
         ).toBeInTheDocument();
     });
 
-    it('omits the phase ribbon and reads "maintain week." for a season with no race block', () => {
+    it('omits the phase ribbon and reads "maintain week" for a season with no race block', () => {
         renderCard({
+            raceCard: null,
             weeks: RACE_SEASON.map((w) => ({ ...w, zone: 'general' })),
         });
 
         expect(screen.queryAllByRole('button')).toHaveLength(0);
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-            'maintain week.',
+            'maintain week',
         );
-        expect(screen.queryByText(/next:/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/ in \d+ week/)).not.toBeInTheDocument();
     });
 
     it('names the general zone as "maintain" and its coming deload as next', () => {
-        renderCard({ weeks: GENERAL_ZONE_CURRENT });
+        renderCard({ raceCard: null, weeks: GENERAL_ZONE_CURRENT });
 
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-            'maintain week.',
+            'maintain week',
         );
-        expect(screen.getByText(/next: deload in 1 week/)).toBeInTheDocument();
-        expect(screen.queryByText(/build/)).not.toBeInTheDocument();
+        expect(screen.getByText(/deload in 1 week/)).toBeInTheDocument();
+        expect(screen.queryByText(/build week/)).not.toBeInTheDocument();
     });
 
-    it('reads a general-zone deload week as "deload week.", with maintain next', () => {
+    it('reads a general-zone deload week as "deload week", with maintain next', () => {
         renderCard({
+            raceCard: null,
             weeks: [
                 {
                     ...defined(GENERAL_ZONE_CURRENT[0]),
@@ -305,10 +285,8 @@ describe('SeasonHeaderCard', () => {
         });
 
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-            'deload week.',
+            'deload week',
         );
-        expect(
-            screen.getByText(/next: maintain in 1 week/),
-        ).toBeInTheDocument();
+        expect(screen.getByText(/maintain in 1 week/)).toBeInTheDocument();
     });
 });

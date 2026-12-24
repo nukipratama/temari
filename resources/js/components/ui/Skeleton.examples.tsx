@@ -3,13 +3,14 @@ import Skeleton, {
     SkeletonProse,
     SkeletonRows,
     SkeletonStats,
+    SkeletonWeekBars,
 } from '@/components/ui/Skeleton';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
 export default {
     name: 'Skeleton',
     description:
-        'Loading placeholders. Skeleton is one bar sized by className; the named shapes mock prose, a stat rail, a chart and rows.',
+        'Loading placeholders. Skeleton is one bar sized by className; the named shapes mock prose, a stat rail, a chart, rows and the week bars.',
     usage: `<SkeletonProse />`,
     states: [
         {
@@ -30,5 +31,6 @@ export default {
             render: () => <SkeletonChart className="h-[120px]" />,
         },
         { name: 'rows', render: () => <SkeletonRows count={2} /> },
+        { name: 'week bars', render: () => <SkeletonWeekBars /> },
     ],
 } satisfies CatalogueEntry;

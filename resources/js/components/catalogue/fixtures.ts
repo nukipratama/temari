@@ -1,4 +1,4 @@
-import type { PlanDay } from '@/lib/plan';
+import type { EditablePlanDay, PlanDay } from '@/lib/plan';
 import type {
     AnalysisPayload,
     AuthUser,
@@ -81,6 +81,21 @@ export function planDay(overrides: Partial<PlanDay> = {}): PlanDay {
         credited_km: null,
         activities: [],
         override: null,
+        ...overrides,
+    };
+}
+
+/** The same day as the Plan page ships it, with the edits it takes. */
+export function editablePlanDay(
+    overrides: Partial<EditablePlanDay> = {},
+): EditablePlanDay {
+    return {
+        ...planDay(overrides),
+        actions: { move: false, skip: false, restore: false },
+        move_targets: [],
+        move_warnings: {},
+        made_up_on: null,
+        pending_drop: null,
         ...overrides,
     };
 }

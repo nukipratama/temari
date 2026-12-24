@@ -33,6 +33,12 @@ enum AdaptationReason: string
         };
     }
 
+    /** Whether the reason moved the week off what the phase schedule asked for. */
+    public function changesWeek(): bool
+    {
+        return ! in_array($this, [self::Steady, self::AheadOfRacePace], true);
+    }
+
     public function headline(): string
     {
         return match ($this) {

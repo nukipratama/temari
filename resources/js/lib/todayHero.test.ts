@@ -11,7 +11,7 @@ import {
     weekSnapshot,
 } from '@/test/weekPlan';
 
-import { missedRow, sessionDetails, todayHero } from './todayHero';
+import { dayHero, missedRow, sessionDetails, todayHero } from './todayHero';
 
 function heroFor(
     today: Partial<WeekPlanDay>,
@@ -339,5 +339,14 @@ describe('sessionDetails', () => {
             }),
         ).toEqual(['your easy runs after a rest day go 0:12/km quicker.']);
         expect(sessionDetails(makeRestDay(), null)).toEqual([]);
+    });
+});
+
+describe('dayHero', () => {
+    it('says where an unrun distance stands, as the page words it', () => {
+        const day = makeDay({});
+
+        expect(dayHero(day, null).facts).toContain('to run');
+        expect(dayHero(day, null, 'planned').facts).toContain('planned');
     });
 });

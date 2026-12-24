@@ -107,6 +107,24 @@ export default {
             ),
         },
         {
+            name: 'without the ring',
+            render: () => (
+                <EffortHero
+                    tone="easy"
+                    gauge={false}
+                    heading={
+                        <p className="type-body font-bold">
+                            Sat, dec 26 · next up
+                        </p>
+                    }
+                    figure="5.0"
+                    unit="km"
+                    facts={['easy day', 'to run', '6:59/km']}
+                    voice="slow enough to talk."
+                />
+            ),
+        },
+        {
             name: 'no plan',
             render: () => (
                 <EffortHero

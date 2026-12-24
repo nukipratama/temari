@@ -1,15 +1,15 @@
-import { planDay } from '@/components/catalogue/fixtures';
+import { editablePlanDay } from '@/components/catalogue/fixtures';
 import WeekChanges from '@/components/plan/WeekChanges';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
 const DAYS = [
-    planDay({
+    editablePlanDay({
         id: 1,
         date: '2026-11-17',
         distance_km: 7,
         asked_km: 8,
     }),
-    planDay({
+    editablePlanDay({
         id: 2,
         date: '2026-11-19',
         dropped_from: { session_type: 'tempo', time_trial: false },
@@ -20,7 +20,7 @@ const DAYS = [
             reason: 'one less quality session.',
         },
     }),
-    planDay({
+    editablePlanDay({
         id: 3,
         date: '2026-11-21',
         session_type: 'long',
@@ -42,7 +42,7 @@ const DAYS = [
 export default {
     name: 'WeekChanges',
     description:
-        'Every day the plan changed this week, as was → now with whether it can come back or the rule that locks it. Each row opens its day.',
+        "The week's plan changes as one line that opens to each day's was → now, why, and its bring-back or the rule that locks it. Picking a day shows it in the hero.",
     usage: `<WeekChanges days={days} onSelect={selectDate} />`,
     states: [
         {

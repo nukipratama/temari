@@ -19,10 +19,26 @@ function LegendItem({
     );
 }
 
+/** What the week's hard minutes went to: run so far, and booked on the days ahead. */
+export function HardMinuteLegend({ budget }: Readonly<{ budget: HardBudget }>) {
+    return (
+        <p className="type-label flex flex-wrap gap-x-3 gap-y-0.5 text-text-2">
+            <LegendItem dot="bg-ember">
+                {budget.spent_minutes} hard min run
+            </LegendItem>
+            {budget.booked_minutes > 0 && (
+                <LegendItem dot="bg-ember/38">
+                    {budget.booked_minutes} booked
+                </LegendItem>
+            )}
+            <span>cap {budget.cap_minutes}</span>
+        </p>
+    );
+}
+
 /**
  * The current week's hard minutes against the cap locked at its first
- * regeneration, leading with what is left or over, then what has been run
- * and what the days ahead have booked.
+ * regeneration, leading with what is left or over.
  */
 export default function HardMinuteWallet({
     budget,
@@ -40,17 +56,12 @@ export default function HardMinuteWallet({
 
     return (
         <div>
-            <p className="text-eyebrow-micro text-text-2">Hard min this week</p>
-            <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="text-stat-sm">{balance}</span>
-                <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-2 tabular-nums">
-                    <LegendItem dot="bg-ember">{spent} spent</LegendItem>
-                    {booked > 0 && (
-                        <LegendItem dot="bg-ember/18">
-                            {booked} booked
-                        </LegendItem>
-                    )}
-                    <span>cap {cap}</span>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <span className="type-body font-bold">
+                    hard minutes: {balance}
+                </span>
+                <span className="type-label text-text-2">
+                    {used} of {cap}
                 </span>
             </p>
             <div
@@ -63,7 +74,7 @@ export default function HardMinuteWallet({
                     style={{ width: width(spent) }}
                 />
                 <span
-                    className="h-full bg-ember/18"
+                    className="h-full bg-ember/38"
                     style={{ width: width(booked) }}
                 />
                 {used > cap && (

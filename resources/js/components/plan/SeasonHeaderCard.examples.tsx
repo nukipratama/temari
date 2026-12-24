@@ -1,5 +1,7 @@
 import type { SeasonSummaryWeek } from '@/lib/plan';
+import type { PlanRaceCard as PlanRaceCardPayload } from '@/types/inertia';
 
+import PlanRaceCard from '@/components/plan/PlanRaceCard';
 import SeasonHeaderCard from '@/components/plan/SeasonHeaderCard';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
@@ -43,11 +45,22 @@ const GOALLESS_SEASON: SeasonSummaryWeek[] = [
     }),
 ];
 
+const RACE_AHEAD: PlanRaceCardPayload = {
+    state: 'ahead',
+    race_id: 1,
+    race_date: '2026-11-08',
+    distance_m: 10_000,
+    goal_time_sec: 3600,
+    name: 'City 10K',
+    days_to_race: 28,
+    finish_time_sec: null,
+};
+
 export default {
     name: 'SeasonHeaderCard',
     description:
-        "Plan's season card: the current phase leads, then what's next and adherence over one phase ribbon. With no race it invites one; for a week after a recorded race it shows the result.",
-    usage: `<SeasonHeaderCard weekIndex={4} totalWeeks={12} adherencePct={83} weeks={seasonSummary} raceCard={raceCard} />`,
+        "Plan's season card: the race leads, or the current phase when there is none, over one phase ribbon, then the week, what's next and adherence. With no race it invites one; for a week after a recorded race it shows the result.",
+    usage: `<SeasonHeaderCard weekIndex={4} totalWeeks={12} adherencePct={83} weeks={seasonSummary} raceCard={raceCard} race={<PlanRaceCard card={raceCard} />} />`,
     states: [
         {
             name: 'race season',
@@ -57,16 +70,8 @@ export default {
                     totalWeeks={7}
                     adherencePct={83}
                     weeks={RACE_SEASON}
-                    raceCard={{
-                        state: 'ahead',
-                        race_id: 1,
-                        race_date: '2026-11-08',
-                        distance_m: 10_000,
-                        goal_time_sec: 3600,
-                        name: 'City 10K',
-                        days_to_race: 28,
-                        finish_time_sec: null,
-                    }}
+                    raceCard={RACE_AHEAD}
+                    race={<PlanRaceCard card={RACE_AHEAD} />}
                 />
             ),
         },

@@ -366,7 +366,7 @@ describe('AppShell tab skeleton', () => {
 
     it.each([
         ['Today', '/', 'today'],
-        ['Plan', '/plan', 'the weeks ahead.'],
+        ['Plan', '/plan', 'plan'],
         ['Trends', '/trends', 'am i getting fitter,and at what cost?'],
         ['History', '/history', 'every runhas a story.'],
     ])(

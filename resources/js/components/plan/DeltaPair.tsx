@@ -64,9 +64,7 @@ export function DeltaTag({ children }: Readonly<{ children: string }>) {
 
 /**
  * One changed thing, labelled: `type`, `km` or `pace`, its delta pair, and
- * the tag naming why. Lives in a day's expanded panel — the collapsed row
- * shows only the current numbers and the tags themselves (see `DeltaTag`
- * usage at each call site), never the old value or the arrow.
+ * the tag naming why. Lives in a day's full session, never in its hero.
  */
 export function ChangeRow({
     label,

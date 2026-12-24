@@ -12,6 +12,8 @@ code_refs:
 
 # Week bars carry no status mark
 
+> **Fact update, 2026-12-24.** The day panel is now the hero, which says missed, skipped or partial in words ([[the-plan-hero-is-the-selected-day]]).
+
 Partly supersedes [[plan-leads-with-the-next-session-over-distance-bars]]: its status glyph beside the weekday, and its two-tone bar on past days.
 
 ## Context

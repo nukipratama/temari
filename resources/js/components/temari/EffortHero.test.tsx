@@ -122,6 +122,25 @@ describe('EffortHero', () => {
         ).toBeInTheDocument();
     });
 
+    it('stands without the ring, under its own first line, where the page asks', () => {
+        const { container, rerender } = render(
+            <EffortHero {...base} tone="easy" figure="5.0" />,
+        );
+        const withGauge = container.querySelectorAll('svg').length;
+
+        rerender(
+            <EffortHero
+                tone="easy"
+                figure="5.0"
+                gauge={false}
+                heading={<p>Sat, dec 26 · next up</p>}
+            />,
+        );
+        expect(withGauge).toBeGreaterThan(0);
+        expect(container.querySelectorAll('svg')).toHaveLength(0);
+        expect(screen.getByText('Sat, dec 26 · next up')).toBeInTheDocument();
+    });
+
     it('takes another gauge in place of the day and week rings, under a heading', () => {
         const { container } = render(
             <EffortHero

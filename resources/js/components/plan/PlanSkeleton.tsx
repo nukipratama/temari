@@ -1,23 +1,24 @@
-import PlanHeading from '@/components/plan/PlanHeading';
+import EffortHero from '@/components/temari/EffortHero';
 import PageContainer from '@/components/ui/PageContainer';
-import Skeleton, {
-    SkeletonRows,
-    SkeletonStats,
-} from '@/components/ui/Skeleton';
+import Skeleton, { SkeletonWeekBars } from '@/components/ui/Skeleton';
 
+/** The day's color is not known yet, so the hero waits in the dark one, at its usual height. */
 export default function PlanSkeleton() {
     return (
-        <PageContainer reveal={false}>
-            <PlanHeading
-                action={
-                    <Skeleton className="h-8 w-9.5 flex-none rounded-full" />
-                }
-            />
-            <Skeleton className="mt-1 mb-4 h-4 w-64 max-w-full" />
-            <div className="mt-6 flex flex-col gap-4">
-                <SkeletonStats />
-                <SkeletonRows count={4} />
+        <>
+            <h1 className="sr-only">plan</h1>
+            <div className="page-hero">
+                <EffortHero
+                    tone="unknown"
+                    gauge={false}
+                    action={<div className="h-48" />}
+                />
             </div>
-        </PageContainer>
+            <PageContainer reveal={false} className="flex flex-col gap-4">
+                <SkeletonWeekBars />
+                <Skeleton className="h-28 w-full rounded-panel" />
+                <Skeleton className="h-19 w-full rounded-panel" />
+            </PageContainer>
+        </>
     );
 }

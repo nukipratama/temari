@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActivityDetail } from '@/types/inertia';
 
-import HardMinuteWallet from '@/components/plan/HardMinuteWallet';
 import VitalsCard from '@/components/run/VitalsCard';
 import { Stat } from '@/components/ui/StatTile';
 
@@ -23,12 +22,6 @@ const detail: ActivityDetail = {
     trimp_edwards: 70,
 };
 
-function expectTitle(text: string) {
-    const className = screen.getByText(text).className;
-    expect(className).toMatch(TITLE);
-    expect(className).not.toMatch(CAPTION);
-}
-
 function expectCaption(text: string) {
     const className = screen.getByText(text).className;
     expect(className).toMatch(CAPTION);
@@ -36,21 +29,6 @@ function expectCaption(text: string) {
 }
 
 describe('label classification', () => {
-    it('sets a block title that used a raw utility in sans', () => {
-        render(
-            <HardMinuteWallet
-                budget={{
-                    cap_minutes: 60,
-                    spent_minutes: 29,
-                    booked_minutes: 15,
-                    left_minutes: 16,
-                }}
-            />,
-        );
-
-        expectTitle('Hard min this week');
-    });
-
     it('sets the labels beside the figures of a card as captions', () => {
         render(<VitalsCard detail={detail} summary={{}} />);
 

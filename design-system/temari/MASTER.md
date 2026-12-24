@@ -133,6 +133,8 @@ component instead of hand-rolling a near copy.
 - `run/RunRing` takes its place on the run page (`gauge`): one arc per km around the route, a faster km
   thicker, one unbroken ring past 12 km. It uses the same `RING_STROKES`, so every ring on a block
   color keeps its contrast. The run's place captions it, since where a run happened is a highlight.
+- Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
+  actions on it. A skipped day is dark, like rest.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a
   phone, in the column from 900px.
 

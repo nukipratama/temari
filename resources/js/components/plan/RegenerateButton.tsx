@@ -12,10 +12,13 @@ import { formatDurationHMS } from '@/lib/pace';
 interface RegenerateButtonProps {
     /** Seconds left before Regenerate may run again, or null when it's free to click. */
     cooldownSeconds: number | null;
+    /** The page's one call to action, while there is no plan yet. */
+    primary?: boolean;
 }
 
 export default function RegenerateButton({
     cooldownSeconds,
+    primary = false,
 }: Readonly<RegenerateButtonProps>) {
     const [regenerating, setRegenerating] = useState(false);
     const [confirming, setConfirming] = useState(false);
@@ -38,8 +41,8 @@ export default function RegenerateButton({
     return (
         <>
             <PillButton
-                tone="muted"
-                size="xs"
+                tone={primary ? 'horizon' : 'muted'}
+                size={primary ? 'md' : 'xs'}
                 className="flex-none"
                 onClick={() => setConfirming(true)}
                 disabled={regenerating || cooling}
@@ -56,9 +59,9 @@ export default function RegenerateButton({
                     className={cn('size-3.5', regenerating && 'animate-spin')}
                     aria-hidden
                 />
-                {cooling && (
-                    <span aria-hidden>{formatDurationHMS(cooldown)}</span>
-                )}
+                <span aria-hidden>
+                    {cooling ? formatDurationHMS(cooldown) : 'regenerate'}
+                </span>
             </PillButton>
             <TemariNudgeModal
                 open={confirming}

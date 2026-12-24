@@ -37,7 +37,7 @@ interface EffortHeroProps {
     day?: number | null;
     week?: number | null;
     pose?: MascotPose;
-    /** Drawn in place of the day and week rings. */
+    /** Drawn in place of the day and week rings; false leaves the figure to lead. */
     gauge?: ReactNode;
     /** The one big number, or a word on a day without one. */
     figure?: string;

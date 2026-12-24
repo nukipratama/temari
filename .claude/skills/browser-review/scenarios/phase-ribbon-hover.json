@@ -159,7 +159,7 @@
         ],
         [
             "hover",
-            "h1"
+            "[role='tabpanel']"
         ],
         [
             "wait",
