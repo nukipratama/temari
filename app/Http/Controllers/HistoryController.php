@@ -37,6 +37,8 @@ class HistoryController extends Controller
 
     private const array RUN_FIELDS = ['id', 'user_id', 'strava_external_id', 'analyzed_at', 'ingest_state', 'detail'];
 
+    private const array SERVER_ONLY_DETAIL_FIELDS = ['stream_summary', 'perceived_effort', 'average_heartrate', 'trimp_edwards', 'workout_type'];
+
     public function __construct(
         private readonly BuildCalendarCellsAction $calendarBuilder,
     ) {
@@ -94,10 +96,10 @@ class HistoryController extends Controller
 
     /**
      * Resolves each row's effort once for the whole page batch and stamps it
-     * onto its `detail`, so `RunListRow` never recomputes it per row. The heavy
-     * `stream_summary` column FeedQuery selects for this is hidden again once
-     * the effort is resolved rather than shipped to the client, and the
-     * athlete's own effort score ships only as whether one is saved.
+     * onto its `detail`, so `RunListRow` never recomputes it per row. The columns
+     * FeedQuery selects only for this, the heavy `stream_summary` among them,
+     * are hidden again rather than shipped to the client, and the athlete's own
+     * effort score ships only as whether one is saved.
      *
      * @param  Collection<int, Activity>  $runs
      */
@@ -109,7 +111,7 @@ class HistoryController extends Controller
         foreach ($details as $detail) {
             $detail->setAttribute('effort', ($efforts[$detail->activity_id] ?? Effort::Unknown)->value);
             $detail->setAttribute('has_perceived_effort', $detail->perceived_effort !== null);
-            $detail->makeHidden(['stream_summary', 'perceived_effort']);
+            $detail->makeHidden(self::SERVER_ONLY_DETAIL_FIELDS);
         }
     }
 

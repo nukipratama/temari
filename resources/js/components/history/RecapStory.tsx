@@ -11,7 +11,6 @@ export interface RecapStoryProps {
     fallback?: string;
     /** The period is still running, so its recap waits and cannot be asked for. */
     awaitingSchedule?: boolean;
-    awaitingScheduleLabel?: string;
     /** Only the latest closed period may be reread. */
     isChainHead?: boolean;
     inertiaReloadProps: string[];
@@ -24,7 +23,6 @@ export default function RecapStory({
     analysis,
     fallback,
     awaitingSchedule = false,
-    awaitingScheduleLabel,
     isChainHead = false,
     inertiaReloadProps,
     stats,
@@ -36,7 +34,6 @@ export default function RecapStory({
                 analysis={analysis}
                 inertiaReloadProps={inertiaReloadProps}
                 awaitingSchedule={awaitingSchedule}
-                awaitingScheduleLabel={awaitingScheduleLabel}
                 chained
                 isChainHead={isChainHead}
                 size="sm"

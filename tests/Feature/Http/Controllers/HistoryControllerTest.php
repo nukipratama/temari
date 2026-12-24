@@ -133,7 +133,10 @@ it('sends each run only the activity fields the list reads', function (): void {
         ->assertJsonMissingPath('props.runs.0.milestones_detected_at')
         ->assertJsonMissingPath('props.runs.0.detail_fail_count')
         ->assertJsonMissingPath('props.runs.0.run_card')
-        ->assertJsonMissingPath('props.runs.0.detail.summary_polyline');
+        ->assertJsonMissingPath('props.runs.0.detail.summary_polyline')
+        ->assertJsonMissingPath('props.runs.0.detail.average_heartrate')
+        ->assertJsonMissingPath('props.runs.0.detail.trimp_edwards')
+        ->assertJsonMissingPath('props.runs.0.detail.workout_type');
 });
 
 it('renders the empty state when the user has no analyzed runs yet', function (): void {
