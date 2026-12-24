@@ -7,9 +7,12 @@ use App\Models\ActivityDetail;
 use App\Models\ActivityStream;
 use App\Models\PersonalRecord;
 use App\Models\User;
+use App\Services\Run\Ingest\ActivityPipeline;
 use App\Services\Run\Metrics\WeeklyAggregator;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -106,4 +109,24 @@ it('leaves another user untouched when scoped with --user', function (): void {
         ->assertSuccessful();
 
     expect((float) $stale->refresh()->value_sec)->toBe(300.0);
+});
+
+it('works a run out from streams an import stored after the batch was loaded', function (): void {
+    $user = athleteWithStoredRuns(2);
+    $activity = Activity::query()->where('user_id', $user->id)->orderByDesc('id')->firstOrFail();
+    $replaced = false;
+    DB::listen(static function (QueryExecuted $query) use ($activity, &$replaced): void {
+        if (! $replaced && str_starts_with($query->sql, 'select * from `activity_streams`') && str_contains($query->sql, ' in (')) {
+            $replaced = true;
+            ActivityStream::query()->where('activity_id', $activity->id)->firstOrFail()->update(steadyStream(1_200, 175));
+        }
+    });
+
+    $this->artisan('run:rebuild-splits', ['--user' => $user->id])->assertSuccessful();
+
+    $stored = ActivityDetail::query()->where('activity_id', $activity->id)->firstOrFail();
+    $expected = app(ActivityPipeline::class)->summaryFor($user->refresh(), $stored, steadyStream(1_200, 175)['data']);
+    expect($replaced)->toBeTrue()
+        ->and($stored->trimp_edwards)->toEqual($expected['trimp_edwards'])
+        ->and($stored->stream_summary)->toEqual($expected['stream_summary']);
 });

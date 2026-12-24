@@ -127,9 +127,9 @@ class ActivityPipeline
         if ($streams !== null) {
             $this->storeStreams($activity, $streams);
             RecalibratedSummaries::forget($activity->id);
+            $this->computeAndStoreSummary($activity, $detailModel);
         }
 
-        $this->computeAndStoreSummary($activity, $detailModel, $streams);
         $this->lookupWeather($detailModel);
 
         // A run whose older history (within past-you's reach) hasn't hydrated
@@ -404,27 +404,21 @@ class ActivityPipeline
         return $max === null ? null : (int) round((float) $max);
     }
 
-    /**
-     * @param  array<string, mixed>|null  $streams
-     */
-    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail, ?array $streams): void
+    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail): void
     {
-        if ($streams === null) {
-            return;
-        }
-
         $this->reconcileMaxHeartRate($activity);
 
-        DB::transaction(function () use ($activity, $detail, $streams): void {
+        DB::transaction(function () use ($activity, $detail): void {
             $current = ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->first();
-            if ($current === null) {
+            $stream = ActivityStream::query()->where('activity_id', $activity->id)->sharedLock()->first();
+            if ($current === null || $stream === null) {
                 return;
             }
             $detail->setRawAttributes($current->getAttributes(), sync: true);
 
             // Not $detail->activity: during ingest the row is still a stub, and
             // AnalyzedScope would resolve that belongsTo to null.
-            $detail->update($this->summaryFor($activity->user, $detail, $streams));
+            $detail->update($this->summaryFor($activity->user, $detail, $stream->data));
         }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
     }
 
@@ -470,7 +464,7 @@ class ActivityPipeline
             return;
         }
 
-        $this->computeAndStoreSummary($activity, $detail, $stream->data);
+        $this->computeAndStoreSummary($activity, $detail);
 
         if ($rebuildAggregates && $detail->start_date_local !== null) {
             $this->weeklyAggregator->rebuildForwardFrom($activity->user, $detail->start_date_local);
