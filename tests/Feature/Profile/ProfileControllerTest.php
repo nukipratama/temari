@@ -75,22 +75,16 @@ it('paints a fresh athlete\'s identity, empty stats and voice while the heavy bl
             ->has('profileVoice')
             ->missing('fitness')
             ->missing('timeInZone')
-            ->missing('season')
-            ->missing('seasonWeeks')
             ->etc());
 });
 
-it('never ensures or mutates a season of its own', function (): void {
-    Carbon::setTestNow('2026-08-10 08:00:00');
+it('leaves the season to Plan, neither sending nor opening one', function (): void {
     $user = User::factory()->create();
-    app(SeasonService::class)->ensureCurrent($user, Carbon::today());
 
-    $this->actingAs($user)->get('/profile')
-        ->assertSuccessful()
-        ->assertInertia(fn (Assert $page) => $page->missing('seasonStreak'));
+    $response = $this->actingAs($user)->get('/profile')->assertSuccessful();
 
-    expect(Season::query()->where('user_id', $user->id)->count())->toBe(1);
-    Carbon::setTestNow();
+    expect(collect(arrayOf(arrayOf($response->viewData('page'))['deferredProps']))->flatten()->all())->toEqualCanonicalizing(['fitness', 'timeInZone'])
+        ->and(Season::query()->where('user_id', $user->id)->count())->toBe(0);
 });
 
 it('includes training_paces derived from VDOT when the user has a qualifying PR', function (): void {
@@ -230,7 +224,7 @@ it('serves the hero stats from LifetimeStats, keeping 1dp total km and 2dp longe
             ->etc());
 });
 
-it('hands the records card the 5K, 10K, half and marathon bests, nothing for one not yet set', function (): void {
+it('hands the records row the 5K, 10K, half and marathon bests, nothing for one not yet set', function (): void {
     $user = User::factory()->create();
     PersonalRecord::factory()->for($user)->create(['category' => '10km', 'value_sec' => 2_900.0, 'set_at' => '2026-04-09 07:00:00']);
     PersonalRecord::factory()->for($user)->create(['category' => '1km', 'value_sec' => 240.0]);
@@ -298,7 +292,7 @@ it('resolves the deferred Profile props inside their query budget', function ():
         $this->actingAs($user),
         '/profile',
         'Profile',
-        'fitness,timeInZone,season,seasonWeeks',
+        'fitness,timeInZone',
     );
 
     $queries = 0;

@@ -6,12 +6,12 @@ import type { RaceProjection } from '@/types/inertia';
 
 import DemoBlockedModal from '@/components/DemoBlockedModal';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
+import { Card } from '@/components/ui/card';
 import DateField from '@/components/ui/DateField';
 import DurationFields, {
     durationFromSec,
     durationSec,
 } from '@/components/ui/DurationFields';
-import Eyebrow from '@/components/ui/Eyebrow';
 import FieldError from '@/components/ui/FieldError';
 import { Icon } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
@@ -54,7 +54,6 @@ interface RaceGoalFormProps {
     projection: RaceProjection | null;
     prefill?: RacePrefill;
     onSaved: () => void;
-    className?: string;
 }
 
 const DISTANCE_PRESETS = [
@@ -77,7 +76,6 @@ export default function RaceGoalForm({
     projection,
     prefill,
     onSaved,
-    className,
 }: Readonly<RaceGoalFormProps>) {
     const startsNew = race?.ran === true && prefill === undefined;
     const initial = startsNew ? null : race;
@@ -192,17 +190,10 @@ export default function RaceGoalForm({
     };
 
     return (
-        <div
-            ref={formRef}
-            tabIndex={-1}
-            className={cn(
-                'scroll-mt-4 border-t border-dashed border-border pt-4 outline-none',
-                className,
-            )}
-        >
-            <Eyebrow as="h2" token="micro" tone="ink-2">
-                {hasRace ? 'Edit your race' : 'Set your race'}
-            </Eyebrow>
+        <Card ref={formRef} tabIndex={-1} className="scroll-mt-4 outline-none">
+            <h2 className="type-title">
+                {hasRace ? 'edit your race' : 'set your race'}
+            </h2>
             <form onSubmit={submit} className="mt-3.5 flex flex-col gap-3.5">
                 {hasRace && (
                     <div>
@@ -364,6 +355,6 @@ export default function RaceGoalForm({
                 onClose={() => setDemoBlocked(false)}
                 {...RACE_DEMO_BLOCKED}
             />
-        </div>
+        </Card>
     );
 }

@@ -21,6 +21,10 @@ const UNSUPPORTED: RaceAmbition = {
     stepping_stone_pace_sec_per_km: 320,
 };
 
+function openRow() {
+    fireEvent.click(screen.getByRole('button', { name: /stepping stone/ }));
+}
+
 function show(props: Partial<ComponentProps<typeof SteppingStoneCard>> = {}) {
     const handlers = { onAim: vi.fn(), onKeep: vi.fn(), onLaterRace: vi.fn() };
     const view = render(
@@ -39,20 +43,23 @@ describe('SteppingStoneCard', () => {
     it('says an unsupported goal trains at paces in reach and still races the target', () => {
         show();
 
-        expect(
-            screen.getByRole('region', { name: 'stepping stone' }),
-        ).toBeInTheDocument();
-        expect(screen.getByText('53:21')).toBeInTheDocument();
-        expect(screen.getByText('5:20/km')).toBeInTheDocument();
+        const row = screen.getByRole('button', {
+            name: /stepping stone 53:21/,
+        });
+        expect(row).toHaveAttribute('aria-expanded', 'false');
+        expect(row).toHaveTextContent('a nearer target your runs can reach');
+        openRow();
+
         expect(
             screen.getByText(
-                'training uses paces you can hold, with race-pace work at this pace. race day still runs at your 50:00, unless you change it.',
+                'training uses paces you can hold, with race-pace work at 5:20/km. race day still runs at your 50:00, unless you change it.',
             ),
         ).toBeInTheDocument();
     });
 
     it('offers the stepping stone as the target, a later race, or keeping the target', () => {
         const { onAim, onLaterRace, onKeep } = show();
+        openRow();
 
         fireEvent.click(screen.getByRole('button', { name: 'aim for 53:21' }));
         fireEvent.click(
@@ -67,17 +74,22 @@ describe('SteppingStoneCard', () => {
 
     it('leaves the later race out when another card offers one', () => {
         show({ onLaterRace: undefined });
+        openRow();
 
         expect(
             screen.queryByRole('button', { name: 'pick a later race' }),
         ).not.toBeInTheDocument();
-        expect(screen.getAllByRole('button')).toHaveLength(2);
+        expect(screen.getAllByRole('button')).toHaveLength(3);
     });
 
     it('states the facts without the offer once it is settled', () => {
         show({ settled: true });
+        openRow();
 
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+        expect(
+            screen.getByText('race-pace work runs at 5:20/km'),
+        ).toBeInTheDocument();
         expect(
             screen.getByText(/race day still runs at your 50:00\.$/),
         ).toBeInTheDocument();
@@ -85,13 +97,14 @@ describe('SteppingStoneCard', () => {
 
     it('tells an ambitious goal its race-pace work runs here, and offers nothing', () => {
         show({ ambition: { ...UNSUPPORTED, state: 'ambitious' } });
+        openRow();
 
         expect(
             screen.getByText(
                 '3% faster than your supported time: where your race-pace work runs.',
             ),
         ).toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('button')).toHaveLength(1);
     });
 
     it.each<RaceAmbitionState>(['on_track', 'low_evidence', 'unknown'])(

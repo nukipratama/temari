@@ -8,8 +8,8 @@ export default {
     description:
         "A page's column of sections, each in its own lane, split by a dashed hairline. A card lane keeps its own outline and padding.",
     usage: `<LaneStack className="mt-6">
-    <ProfileHero … />
-    <RaceCard … />
+    <section>…</section>
+    <section>…</section>
 </LaneStack>`,
     states: [
         {

@@ -8,16 +8,12 @@ use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Models\AI\Analysis;
 use App\Models\PersonalRecord;
 use App\Models\RaceGoal;
-use App\Models\Season;
 use App\Models\User;
 use App\Actions\Run\Metrics\EstimateThresholdAction;
-use App\Services\Gamification\SeasonPayloadBuilder;
 use App\Services\Run\LifetimeStats;
 use App\Services\Run\Metrics\TimeInZoneSummary;
 use App\Services\Run\Metrics\TrainingPaceCalculator;
 use App\Services\Run\Metrics\VdotEstimator;
-use App\Services\Run\Plan\SeasonService;
-use App\Services\Run\Plan\SeasonSummaryBuilder;
 use App\Services\Run\Plan\WeekSessionTypesBuilder;
 use App\Services\AI\AnalysisType;
 use Illuminate\Http\Request;
@@ -34,9 +30,6 @@ class ProfileController extends Controller
         EstimateThresholdAction $thresholdEstimator,
         TrainingPaceCalculator $trainingPaceCalculator,
         TimeInZoneSummary $timeInZoneSummary,
-        SeasonService $seasonService,
-        SeasonPayloadBuilder $seasonPayloadBuilder,
-        SeasonSummaryBuilder $seasonSummaryBuilder,
         ResolveActiveRaceAction $activeRace,
         WeekSessionTypesBuilder $weekSessionTypes,
     ): Response {
@@ -55,23 +48,9 @@ class ProfileController extends Controller
             return $lifetime;
         };
 
-        // peekCurrent, never ensureCurrent: opening Profile must not create a
-        // season or fire the grant side effects a Plan page load does.
-        $season = null;
-        $seasonResolved = false;
-        $loadSeason = function () use (&$season, &$seasonResolved, $seasonService, $user, $today): ?Season {
-            if (! $seasonResolved) {
-                $season = $seasonService->peekCurrent($user, $today);
-                $seasonResolved = true;
-            }
-
-            return $season;
-        };
-
         return Inertia::render('Profile', [
             'identity' => fn (): array => [
                 'name' => $user->name,
-                'avatar_url' => $user->avatar_url,
                 'first_run_at' => $loadLifetime()['first_run_at'],
                 'member_since' => $user->created_at?->toIso8601String(),
                 'strava_connected' => $user->stravaConnection !== null,
@@ -86,12 +65,6 @@ class ProfileController extends Controller
             'records' => fn (): array => PersonalRecord::raceDistanceBests($user->id),
             'fitness' => Inertia::defer(fn (): ?array => $this->fitness($vdotEstimator, $thresholdEstimator, $trainingPaceCalculator, $weekSessionTypes, $user, $today, $activeRace)),
             'timeInZone' => Inertia::defer(fn (): ?array => $timeInZoneSummary->forUser($user, $today) ?: null),
-            'season' => Inertia::defer(fn (): ?array => $seasonPayloadBuilder->profileSeasonPayload($user, $loadSeason(), $today)),
-            'seasonWeeks' => Inertia::defer(function () use ($loadSeason, $seasonSummaryBuilder, $user, $today): ?array {
-                $season = $loadSeason();
-
-                return $season instanceof Season ? $seasonSummaryBuilder->build($user, $season, $today) : null;
-            }),
         ]);
     }
 

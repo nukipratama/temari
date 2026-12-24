@@ -66,7 +66,7 @@ it('paints the shell with the race, projection and past races deferred', functio
             ->etc());
 });
 
-it('tells the shell there is no race without loading anything deferred', function (): void {
+it('tells the shell there is no race and sends the past races with it', function (): void {
     $user = User::factory()->create();
     RaceGoal::factory()->create();
 
@@ -77,7 +77,7 @@ it('tells the shell there is no race without loading anything deferred', functio
             ->missing('race')
             ->missing('projection')
             ->missing('pacing')
-            ->missing('past_races')
+            ->has('past_races', 0)
             ->etc());
 });
 

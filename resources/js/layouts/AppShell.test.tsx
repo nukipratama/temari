@@ -414,7 +414,7 @@ describe('AppShell tab skeleton', () => {
         startVisit(pageVisit('/race'));
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'your race.',
+            'your race',
         );
         expect(screen.getByText('current page')).not.toBeVisible();
     });
@@ -604,12 +604,12 @@ describe('AppShell pushed-screen skeleton', () => {
     });
 
     it.each([
-        ['Inbox', '/', 'Home', '/inbox'],
-        ['Profile', '/', 'Home', '/profile'],
-        ['tune it your way.', '/profile', 'Profile', '/settings'],
+        ['Inbox', 'Inbox', '/', 'Home', '/inbox'],
+        ['Profile', 'Andi', '/', 'Home', '/profile'],
+        ['Settings', 'tune it your way.', '/profile', 'Profile', '/settings'],
     ])(
         'shows the %s skeleton the moment it is pushed',
-        (title, url, from, href) => {
+        (_, title, url, from, href) => {
             renderPhoneShell(url, from);
 
             pushVisit(pageVisit(href));

@@ -137,6 +137,14 @@
             ],
             "graphic": true
         },
+        "cream/0.17": {
+            "over": {
+                "resources/js/components/race/RaceDuel.tsx": [
+                    "sky-2"
+                ]
+            },
+            "text": []
+        },
         "cream-deep/0.3": {
             "over": {
                 "resources/js/components/settings/AccountActions.tsx": [

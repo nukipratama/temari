@@ -18,7 +18,7 @@ _Pages_
 - [[run-history]] — Feed/Calendar, weekly snapshots, week deep link
 - [[run-detail]] — single run: story + adaptive claims lenses, route map, splits, HR zones
 - [[run-qa]] — ask about this run: run-derived suggested questions, an answer scoped to that one activity
-- [[profile]] — persona, profile voice
+- [[profile]] — lifetime distance, zones, paces, profile voice
 - [[settings]] — Settings hub (Telegram toggles, HR-zone entry, account deletion)
 - [[settings-hr-zones]] — HR zones (Karvonen zones)
 - [[intervals-icu]] — intervals.icu connection (Settings → Integrations)

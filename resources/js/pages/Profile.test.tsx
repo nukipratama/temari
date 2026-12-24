@@ -3,14 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { RaceDistanceRecord } from '@/lib/records';
 
-import { labelText } from '@/test/labelText';
 import { makeUser, setMockDeferred, setMockPage } from '@/test/setup';
 
 import Profile from './Profile';
 
 const identity = {
     name: 'Ada Lovelace',
-    avatar_url: null,
     first_run_at: '2024-08-12',
     member_since: '2024-08-12',
     strava_connected: true,
@@ -53,30 +51,31 @@ describe('Profile', () => {
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('titles the page with the greeting alone, with the first name', () => {
+    it('opens on the athlete and their all-time distance', () => {
         render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.queryByText('Profile')).not.toBeInTheDocument();
-        expect(screen.getByText('Ada,')).toBeInTheDocument();
-        expect(screen.getByText('your story.')).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { level: 1, name: 'Ada' }),
+        ).toBeInTheDocument();
+        expect(screen.getByText('running since aug 2024')).toBeInTheDocument();
+        expect(screen.getByText('544')).toBeInTheDocument();
+        expect(screen.getByText('63 runs')).toBeInTheDocument();
+        expect(screen.getByText('18.0 km')).toBeInTheDocument();
     });
 
-    it('paints identity and lifetime stats while the deferred blocks skeleton', () => {
-        setMockDeferred(['season', 'seasonWeeks', 'fitness', 'timeInZone']);
+    it('paints the hero while the deferred blocks skeleton', () => {
+        setMockDeferred(['fitness', 'timeInZone']);
 
         const { container } = render(
             <Profile identity={identity} stats={stats} records={records} />,
         );
 
-        expect(screen.getByText('Ada,')).toBeInTheDocument();
-        expect(screen.getByText('544.1')).toBeInTheDocument();
-        expect(screen.queryByText('Season')).not.toBeInTheDocument();
-        expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
-            0,
-        );
+        expect(screen.getByText('544')).toBeInTheDocument();
+        expect(screen.queryByText('your paces')).not.toBeInTheDocument();
+        expect(container.querySelectorAll('.skeleton')).toHaveLength(2);
     });
 
-    it('falls back to "Runner," when no first name is available', () => {
+    it('calls an athlete without a name "runner"', () => {
         setMockPage({
             auth: { user: null },
             flash: {},
@@ -91,17 +90,9 @@ describe('Profile', () => {
             />,
         );
 
-        expect(screen.getByText('runner,')).toBeInTheDocument();
-    });
-
-    it('renders the lifetime stat tiles in the hero', () => {
-        render(<Profile identity={identity} stats={stats} records={records} />);
-
-        expect(screen.getByText('Total km')).toBeInTheDocument();
-        expect(screen.getByText('544.1')).toBeInTheDocument();
-        expect(screen.getByText('Total runs')).toBeInTheDocument();
-        expect(screen.getByText('Longest run')).toBeInTheDocument();
-        expect(screen.getByText('18.0')).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { level: 1, name: 'runner' }),
+        ).toBeInTheDocument();
     });
 
     it('shows an empty state instead of zeros for a brand-new athlete with no activity', () => {
@@ -125,50 +116,46 @@ describe('Profile', () => {
         expect(
             screen.getByText(/no runs yet\. sync your first one/),
         ).toBeInTheDocument();
-        expect(screen.queryByText('Total km')).not.toBeInTheDocument();
-        expect(screen.queryByText('0.0')).not.toBeInTheDocument();
-        expect(screen.queryByText('0.00')).not.toBeInTheDocument();
-        expect(screen.queryByText('Records')).not.toBeInTheDocument();
+        expect(screen.queryByText('0')).not.toBeInTheDocument();
+        expect(screen.queryByText('records')).not.toBeInTheDocument();
+        expect(screen.queryByText(/heart rate/)).not.toBeInTheDocument();
     });
 
-    it('renders the time-in-zone bar when the window has zone time', () => {
-        render(
+    it('rings the hero with the zones and lists the share of each', () => {
+        const { container } = render(
             <Profile
                 identity={identity}
                 stats={stats}
                 records={records}
-                timeInZone={{ Z1: 15, Z2: 60, Z3: 25 }}
+                timeInZone={{ Z1: 15, Z2: 60, Z3: 25, Z4: 0, Z5: 0 }}
             />,
         );
 
+        expect(container.querySelectorAll('[data-part]')).toHaveLength(3);
         expect(
-            screen.getByText(labelText('Time in zone · last 12 weeks')),
+            screen.getByText('time in each heart rate zone'),
         ).toBeInTheDocument();
-        expect(screen.getByText(/Z2 · easy 60%/)).toBeInTheDocument();
+        expect(screen.getByText('60%')).toBeInTheDocument();
     });
 
-    it('omits the time-in-zone bar when no run recorded heart rate', () => {
-        render(<Profile identity={identity} stats={stats} records={records} />);
+    it('still opens on the distance for an athlete who runs without heart rate', () => {
+        const { container } = render(
+            <Profile
+                identity={identity}
+                stats={stats}
+                records={records}
+                timeInZone={null}
+            />,
+        );
 
-        expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
+        expect(container.querySelector('[data-ring="dotted"]')).not.toBeNull();
+        expect(screen.getByText('544')).toBeInTheDocument();
+        expect(
+            screen.getByText(/no heart rate in your last 12 weeks/),
+        ).toBeInTheDocument();
     });
 
-    it('prompts for a race when none is active', () => {
-        render(<Profile identity={identity} stats={stats} records={records} />);
-
-        expect(screen.getByText('got a race coming up?')).toBeInTheDocument();
-    });
-
-    it('sits the race card in its own lane slot, so the lane divider never restyles its border or padding', () => {
-        render(<Profile identity={identity} stats={stats} records={records} />);
-
-        const card = screen.getByText('got a race coming up?').closest('a')!;
-
-        expect(card.parentElement).toHaveAttribute('data-slot', 'lane');
-        expect(card.className).not.toMatch(/divide|dashed/);
-    });
-
-    it('shows the active race from the shared prop', () => {
+    it('leaves the race and the season to their own pages', () => {
         setMockPage({
             auth: { user: makeUser() },
             flash: {},
@@ -184,76 +171,27 @@ describe('Profile', () => {
 
         render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.getByText('Jakarta Half Marathon')).toBeInTheDocument();
+        expect(screen.queryByText(/Jakarta Half/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/season/i)).not.toBeInTheDocument();
     });
 
-    it('points at Plan when there is no season', () => {
+    it('links to the records in one row', () => {
         render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.getByText(/no season yet/)).toBeInTheDocument();
-    });
-
-    it('renders the season card when a season exists', () => {
-        render(
-            <Profile
-                identity={identity}
-                stats={stats}
-                records={records}
-                season={{
-                    starts_at: '2026-06-12',
-                    ends_at: '2026-09-04',
-                    goals: [
-                        {
-                            id: 1,
-                            title: 'Honor your rest days',
-                            current: 6,
-                            target: 12,
-                            unit: 'days',
-                            is_completed: false,
-                        },
-                    ],
-                }}
-                seasonWeeks={[
-                    {
-                        week_start: '2026-06-15',
-                        phase: 'base',
-                        zone: 'block',
-                        type: 'current',
-                        planned_km: 30,
-                        actual_km: null,
-                        sessions: 5,
-                        adherence_pct: null,
-                    },
-                ]}
-            />,
-        );
-
-        expect(
-            screen.getByText('50% · Honor your rest days'),
-        ).toBeInTheDocument();
-    });
-
-    it('shows the records card, its bests opening each record', () => {
-        render(<Profile identity={identity} stats={stats} records={records} />);
-
-        expect(screen.getByRole('link', { name: 'see all' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /records/ })).toHaveAttribute(
             'href',
             '/records',
         );
-        expect(
-            screen.getByRole('link', { name: /5 km\s*28:32/ }),
-        ).toHaveAttribute('href', '/records/5km');
     });
 
-    it('renders no VDOT, threshold or pace-target rail when fitness is absent', () => {
+    it('renders no paces or fitness estimate when fitness is absent', () => {
         render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.queryByText('VDOT')).not.toBeInTheDocument();
-        expect(screen.queryByText('Threshold')).not.toBeInTheDocument();
-        expect(screen.queryByText(/pace targets/)).not.toBeInTheDocument();
+        expect(screen.queryByText('fitness estimate')).not.toBeInTheDocument();
+        expect(screen.queryByText('your paces')).not.toBeInTheDocument();
     });
 
-    it('renders VDOT, threshold and the pace ladder when fitness is provided', async () => {
+    it('renders the paces and the fitness estimate when fitness is provided', async () => {
         render(
             <Profile
                 identity={identity}
@@ -287,10 +225,8 @@ describe('Profile', () => {
         await waitFor(() =>
             expect(screen.getByText('52.3')).toBeInTheDocument(),
         );
-        expect(screen.getByText('Threshold')).toBeInTheDocument();
-        expect(
-            screen.getByText('Training · pace targets · per km'),
-        ).toBeInTheDocument();
+        expect(screen.getByText('threshold')).toBeInTheDocument();
+        expect(screen.getByText('your paces')).toBeInTheDocument();
         expect(screen.getByText('easy')).toBeInTheDocument();
         expect(screen.getByText('interval')).toBeInTheDocument();
     });
@@ -321,10 +257,9 @@ describe('Profile', () => {
 
         render(<Profile identity={identity} stats={stats} records={records} />);
 
-        expect(screen.getByText('reconnect').closest('a')).toHaveAttribute(
-            'href',
-            '/auth/strava/redirect?from=/profile',
-        );
+        expect(
+            screen.getByRole('link', { name: 'reconnect Strava' }),
+        ).toHaveAttribute('href', '/auth/strava/redirect?from=/profile');
     });
 
     it('renders the profile voice quote when profileVoice is provided', () => {
