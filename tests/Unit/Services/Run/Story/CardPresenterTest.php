@@ -48,6 +48,5 @@ it('whitelists the card columns, never internal ones', function (): void {
         'activity_id' => $card->activity_id,
         'rarity' => 'epic',
         'special_move' => $card->special_move,
-        'badges' => $card->badges,
     ]);
 });

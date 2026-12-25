@@ -2,17 +2,15 @@ import type { Point } from '@/lib/card/svg';
 import type {
     CardFactsPayload,
     CardOptions,
-    Cell,
     RunForm,
     SplitsPayload,
     WorkoutPayload,
 } from '@/lib/card/types';
-import type { Rarity } from '@/types/inertia';
+import type { HeroTone } from '@/lib/effort';
 
-import { RARITY_INK_HEX } from '@/lib/card/palette';
 import { sessionName } from '@/lib/card/splits';
+import { placeName, splitLocationLines } from '@/lib/location';
 import { projectPolyline } from '@/lib/route';
-import { RARITY_HEX, RARITY_ORDER, RARITY_SYMBOL } from '@/lib/runcard';
 
 /**
  * The run's facts as one print reads them: the server payload with the
@@ -22,44 +20,32 @@ import { RARITY_HEX, RARITY_ORDER, RARITY_SYMBOL } from '@/lib/runcard';
  */
 export interface PrintFacts {
     form: RunForm;
-    rarity: Rarity;
-    rarityHex: string;
-    rarityInk: string;
-    raritySymbol: string;
-    rarityLabel: string;
-    /** 1 at common through 5 at legendary, the ladder every style escalates on. */
-    level: number;
+    tone: HeroTone;
+    /** The one word a card marks out: a new best, else a rarity from uncommon up. */
+    pill: string | null;
+    /** What the run was, e.g. `easy run` or `intervals`. */
     kind: string;
+    /** The workout's reps or blocks, e.g. `6 × 800 m`, when the run shows them. */
+    shape: string | null;
     km: string;
-    distanceKm: number;
     time: string;
-    pace: string;
+    pace: string | null;
     heartRate: string | null;
     elevation: string | null;
-    place: string;
-    placeShort: string;
+    place: string | null;
+    /** The place, then its city or region, as the run page splits them. */
+    placeLines: [string, string | null] | null;
     weather: string | null;
-    dateLong: string;
-    dateShort: string;
+    date: string;
     clock: string;
-    badges: string[];
     serial: string;
     polyline: string | null;
     raceName: string | null;
-    raceDistance: string | null;
-    paceProfile: number[];
+    kms: Array<{ pace: string }>;
+    partialKm: { distance_m: number; pace: string } | null;
     flavor: string | null;
     splits: SplitsPayload | null;
-    workout: WorkoutPayload | null;
 }
-
-const RARITY_LABELS: Record<Rarity, string> = {
-    common: 'Common',
-    uncommon: 'Uncommon',
-    rare: 'Rare',
-    epic: 'Epic',
-    legendary: 'Legendary',
-};
 
 /**
  * Whether a run has the fact behind a chip at all. A chip for a fact the run
@@ -76,8 +62,6 @@ export function hasFact(
             return facts.elevation !== null;
         case 'weather':
             return facts.weather !== null;
-        case 'badges':
-            return facts.badges.length > 0;
     }
 }
 
@@ -93,59 +77,50 @@ export function printFacts(
     payload: CardFactsPayload,
     options: CardOptions,
 ): PrintFacts {
-    const rank = RARITY_ORDER.indexOf(payload.rarity);
+    const race = payload.form === 'race';
+    const workout = race ? null : payload.workout;
+    const place = payload.place?.toLowerCase() ?? null;
 
     return {
         form: payload.form,
-        rarity: payload.rarity,
-        rarityHex: RARITY_HEX[payload.rarity],
-        rarityInk: RARITY_INK_HEX[payload.rarity],
-        raritySymbol: RARITY_SYMBOL[payload.rarity],
-        rarityLabel: RARITY_LABELS[payload.rarity],
-        level: rank + 1,
-        kind: kindOf(payload),
+        tone: race ? 'race' : payload.effort,
+        pill: pillOf(payload),
+        kind: workout?.type ?? payload.kind,
+        shape: shapeOf(workout, payload.splits),
         km: payload.km,
-        distanceKm: payload.distance_km,
         time: payload.time,
         pace: payload.pace,
         heartRate: options.hr ? payload.heart_rate : null,
         elevation: options.elevation ? payload.elevation : null,
-        place: payload.place,
-        placeShort: payload.place_short,
+        place: place === null ? null : placeName(place),
+        placeLines: place === null ? null : splitLocationLines(place),
         weather: options.weather ? payload.weather : null,
-        dateLong: payload.date_long,
-        dateShort: payload.date_short,
+        date: payload.date,
         clock: payload.clock,
-        badges: options.badges ? payload.badges : [],
         serial: payload.serial,
         polyline: payload.polyline,
         raceName: payload.race_name,
-        raceDistance: payload.race_distance,
-        paceProfile: payload.pace_profile,
+        kms: payload.km_paces.map((pace) => ({ pace })),
+        partialKm: payload.partial_km,
         flavor: payload.flavor,
         splits: payload.splits,
-        workout: payload.workout,
     };
 }
 
-/**
- * The run's kind as every style heads it: a race keeps its own, and a quality
- * session names itself with its shape when the run shows one, e.g.
- * `INTERVALS · 7 × 400 m` or `TEMPO · 20 min`.
- */
-function kindOf(payload: CardFactsPayload): string {
-    const workout = payload.workout;
-    if (workout === null || payload.form === 'race') return payload.kind;
+function pillOf(payload: CardFactsPayload): string | null {
+    if (payload.new_best) return 'new best';
 
-    const shape =
-        workout.type === 'intervals'
-            ? payload.splits === null
-                ? null
-                : sessionName(payload.splits)
-            : blocksOf(workout.blocks);
-    const name = workout.type === 'intervals' ? 'INTERVALS' : 'TEMPO';
+    return payload.rarity === 'common' ? null : payload.rarity;
+}
 
-    return shape === null ? name : `${name} · ${shape}`;
+function shapeOf(
+    workout: WorkoutPayload | null,
+    splits: SplitsPayload | null,
+): string | null {
+    if (workout === null) return null;
+    if (workout.type === 'tempo') return blocksOf(workout.blocks);
+
+    return splits === null ? null : sessionName(splits);
 }
 
 function blocksOf(blocks: WorkoutPayload['blocks']): string | null {
@@ -154,27 +129,6 @@ function blocksOf(blocks: WorkoutPayload['blocks']): string | null {
     return blocks.count > 1
         ? `${blocks.count} × ${blocks.minutes} min`
         : `${blocks.minutes} min`;
-}
-
-/**
- * TIME, PACE and one flex cell, in the order the broadsheet and the ticket
- * rule them. A long run always spends the flex cell on elevation; every other
- * form prefers heart rate and falls back to elevation, then to the start clock,
- * so the row is never short a cell.
- */
-export function statCells(facts: PrintFacts): Cell[] {
-    let flex: Cell;
-    if (facts.form === 'long' && facts.elevation !== null) {
-        flex = ['ELEV', `${facts.elevation} m`];
-    } else if (facts.heartRate !== null) {
-        flex = ['AVG HR', facts.heartRate];
-    } else if (facts.elevation !== null) {
-        flex = ['ELEV', `${facts.elevation} m`];
-    } else {
-        flex = ['START', facts.clock];
-    }
-
-    return [['TIME', facts.time], ['PACE', `${facts.pace}/km`], flex];
 }
 
 /**

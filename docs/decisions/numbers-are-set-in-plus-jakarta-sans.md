@@ -11,6 +11,8 @@ code_refs:
 
 # Numbers are set in Plus Jakarta Sans
 
+> **Superseded in part (2026-12-25)** by [[share-prints-follow-the-run-page]]: the share-card prints are set in Plus Jakarta Sans too.
+
 ## Context
 
 Every number was JetBrains Mono, including digits inside a sans label, which `MonoDigits` wrapped one run at a time. A single row therefore changed face two or three times. The page audit behind the UI revamp counted 26 font, size and weight combinations on Run and 17 on Home, and the owner named "busy" and "nothing leads" as two of the app's four faults.

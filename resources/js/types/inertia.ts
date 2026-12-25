@@ -460,7 +460,6 @@ export interface RunCard {
     activity_id: number;
     rarity: Rarity;
     special_move: string;
-    badges: string[] | null;
     edition?: CardEdition | null;
     activity?: Activity;
 }

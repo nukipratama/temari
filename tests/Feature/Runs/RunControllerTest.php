@@ -305,12 +305,13 @@ it('hands the merged speech its claims beside the headline and body, and an old 
     'an old plain speech' => ['A quiet morning.', null, 'A quiet morning.', null],
 ]);
 
-it('stamps the viewed run\'s own effort onto detail on a full load', function (): void {
+it('stamps the viewed run\'s own effort onto detail and its share card on a full load', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
     ActivityDetail::factory()->for($activity)->create([
         'start_date_local' => Carbon::today(),
     ]);
+    RunCard::factory()->for($activity)->create();
     PlannedSession::factory()->for($user)->create([
         'date' => Carbon::today()->toDateString(),
         'session_type' => SessionType::Easy,
@@ -319,7 +320,8 @@ it('stamps the viewed run\'s own effort onto detail on a full load', function ()
     $this->actingAs($user)->get("/activities/{$activity->id}")
         ->assertSuccessful()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('detail.effort', 'easy'));
+            ->where('detail.effort', 'easy')
+            ->where('card.facts.effort', 'easy'));
 });
 
 /**

@@ -3,84 +3,17 @@ import type { StreamSummaryPartial, StreamSummaryPerKm } from '@/types/inertia';
 
 import { GAUGE_FRAME_CLASS, RING_STROKES } from '@/components/temari/RingGauge';
 import TemariMascot, {
-    arcPath,
     type MascotPose,
 } from '@/components/temari/TemariMascot';
 import { cn } from '@/lib/cn';
-import { projectPolyline } from '@/lib/route';
-import { computeBarWidth, paceScale, paceSecOf } from '@/lib/splits';
-
-const RING_R = 43;
-const RING_WIDTH = 8.5;
-const SLOWEST_WIDTH = 5.5;
-const FASTEST_WIDTH = 10.5;
-/** Past this many kms the arcs are too short to read, so the ring runs unbroken. */
-const MAX_KM_ARCS = 12;
-/** The bare track between two arcs' round caps, in viewBox units. */
-const GAP = 2.6;
-/** A last part-km draws at least this share of a full arc, or its caps would swallow it. */
-const MIN_PART_ARC = 0.6;
-const ROUTE_BOX = 46;
-
-interface KmArc {
-    km: number;
-    d: string;
-    width: number;
-}
-
-function arcWidth(pace: string, rows: readonly StreamSummaryPerKm[]): number {
-    const { fastest, slowest } = paceScale(rows);
-    const share = computeBarWidth(paceSecOf({ pace }), fastest, slowest);
-
-    return (
-        SLOWEST_WIDTH + ((share - 40) / 50) * (FASTEST_WIDTH - SLOWEST_WIDTH)
-    );
-}
-
-function kmArcs(
-    rows: readonly StreamSummaryPerKm[],
-    partial: StreamSummaryPartial | null,
-): KmArc[] {
-    const parts = rows.map((row) => ({ pace: row.pace, share: 1 }));
-    if (partial !== null) {
-        parts.push({
-            pace: partial.pace,
-            share: Math.max(partial.distance_m / 1000, MIN_PART_ARC),
-        });
-    }
-    const total = parts.reduce((sum, part) => sum + part.share, 0);
-
-    let from = 0;
-
-    return parts.map(({ pace, share }, i) => {
-        const width = arcWidth(pace, rows);
-        const cap = (((width + GAP) / 2 / RING_R) * 180) / Math.PI;
-        const start = from;
-        const end = start + (share / total) * 360;
-        from = end;
-
-        return {
-            km: i + 1,
-            width,
-            d: arcPath(
-                [start + cap, Math.max(end - cap, start + cap + 0.1)],
-                RING_R,
-            ),
-        };
-    });
-}
-
-function routePath(polyline: string | null): string | null {
-    const route = projectPolyline(polyline, ROUTE_BOX, ROUTE_BOX, 0);
-    if (route === null) {
-        return null;
-    }
-    const inset = 50 - ROUTE_BOX / 2;
-
-    return `M${route.points
-        .map(([x, y]) => `${(x + inset).toFixed(1)} ${(y + inset).toFixed(1)}`)
-        .join('L')}`;
-}
+import {
+    kmArcs,
+    RING_R,
+    RING_ROUTE_WIDTH,
+    RING_WIDTH,
+    ringRoute,
+    SLOWEST_WIDTH,
+} from '@/lib/runRing';
 
 /**
  * The run as a gauge: one arc per km around its route, a faster km thicker, and
@@ -106,9 +39,8 @@ export default function RunRing({
     className?: string;
 }>) {
     const strokes = RING_STROKES[tone];
-    const arcs =
-        waiting || rows.length > MAX_KM_ARCS ? [] : kmArcs(rows, partial);
-    const route = routePath(polyline);
+    const arcs = waiting ? [] : kmArcs(rows, partial);
+    const route = ringRoute(polyline);
     const whole = !waiting && arcs.length === 0;
 
     return (
@@ -142,7 +74,7 @@ export default function RunRing({
                             data-route
                             d={route}
                             stroke="currentColor"
-                            strokeWidth={2.4}
+                            strokeWidth={RING_ROUTE_WIDTH}
                             strokeLinejoin="round"
                         />
                     )}

@@ -1,5 +1,5 @@
 import type { StickerInk } from '@/lib/card/types';
-import type { Rarity } from '@/types/inertia';
+import type { HeroTone } from '@/lib/effort';
 
 /**
  * The fixed export palette. A shared image has no ground to follow, so every
@@ -7,19 +7,18 @@ import type { Rarity } from '@/types/inertia';
  * rather than a ground-reactive one — the popup chrome follows the ground, the
  * print never does.
  */
-export const SKY_DEEP = '#0b1017';
 export const SKY = '#171f28';
+export const SKY_2 = '#26303d';
 export const HORIZON = '#ade047';
 export const HORIZON_INK = '#546d23';
 export const CREAM = '#f1f5f8';
 export const CREAM_DEEP = '#e2e8ee';
-export const SURFACE_ELEV = '#f8fbfe';
-export const INK = '#16181b';
-export const INK_2 = '#34373c';
-export const INK_3 = '#60666d';
-export const INK_ON_SKY = '#9c9ea7';
-export const LINE = '#bfc5cc';
+export const LEAF_DEEP = '#256f4d';
 export const CITRUS = '#c9971f';
+export const CITRUS_INK = '#7b5c13';
+export const EMBER_DEEP = '#8d2c3d';
+export const INK = '#16181b';
+export const LINE = '#bfc5cc';
 export const WHITE = '#ffffff';
 
 export const STICKER_INK_HEX: Record<StickerInk, string> = {
@@ -27,35 +26,40 @@ export const STICKER_INK_HEX: Record<StickerInk, string> = {
     black: INK,
 };
 
-/**
- * The `-ink` tier of each rarity family, mirrored from the light ground's
- * `--color-rarity-*-ink` tokens. An exported card has no ground to follow, so
- * it always takes the light value — the only member of the pair allowed to
- * carry text on paper.
- */
-export const RARITY_INK_HEX: Record<Rarity, string> = {
-    common: '#5f6671',
-    uncommon: '#1f7434',
-    rare: '#2463be',
-    epic: '#8543c4',
-    legendary: '#865b13',
+/** The colours a card takes from the run's effort, as the run page's hero paints them. */
+export interface PrintTone {
+    ground: string;
+    ink: string;
+    /** The ring, the fastest bar and the pill. */
+    accent: string;
+    accentInk: string;
+    /** The effort's own colour where it draws on paper. */
+    onPaper: string;
+}
+
+const onDark = (ground: string): PrintTone => ({
+    ground,
+    ink: CREAM,
+    accent: HORIZON,
+    accentInk: SKY,
+    onPaper: ground,
+});
+
+const onLight = (ground: string, onPaper: string): PrintTone => ({
+    ground,
+    ink: SKY,
+    accent: SKY,
+    accentInk: CREAM,
+    onPaper,
+});
+
+export const PRINT_TONES: Record<HeroTone, PrintTone> = {
+    easy: onDark(LEAF_DEEP),
+    steady: onLight(CITRUS, CITRUS_INK),
+    hard: onDark(EMBER_DEEP),
+    rest: onDark(SKY_2),
+    unknown: onDark(SKY_2),
+    race: onLight(HORIZON, HORIZON_INK),
 };
 
-/** Vendored italic-only; always paired with `italic: true`. */
-export const DISPLAY = 'Fraunces';
 export const SANS = 'Plus Jakarta Sans';
-export const MONO = 'JetBrains Mono';
-
-/** Dark ink on a light fill, cream on a dark one, by relative luminance. */
-export function readableInk(hex: string): string {
-    const channel = (offset: number) => {
-        const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-        return value <= 0.03928
-            ? value / 12.92
-            : ((value + 0.055) / 1.055) ** 2.4;
-    };
-    const luminance =
-        0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-
-    return luminance > 0.42 ? INK : CREAM;
-}

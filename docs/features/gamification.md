@@ -27,7 +27,7 @@ code_refs:
 
 # Gamification
 
-Gamification isn't a page — it's an engine that runs as each activity is ingested. The visible payoffs (cards, rarities, records) surface across [[cards-collection]] and [[records]]; badges surface on the share card, PRs on `/records` and [[profile]]'s records row. This note describes the engine and where each piece is wired.
+Gamification isn't a page — it's an engine that runs as each activity is ingested. The visible payoffs (cards, rarities, records) surface across [[cards-collection]] and [[records]]; badges are stored but shown nowhere, PRs on `/records` and [[profile]]'s records row. This note describes the engine and where each piece is wired.
 
 **No dedicated route** — this is a service-layer engine, not a page.
 
@@ -106,7 +106,7 @@ The streak, the open week's stake, and the held rest weeks have no panel of thei
 
 ## Badge milestones
 
-The standalone badge board (`/badges`) retired once its content moved onto `/trends`, and Trends' badge board was then cut too. A card's badges are stored on the `run_cards` row and drawn on the share card, where [ShareCardModal](../../resources/js/components/card/ShareCardModal.tsx) offers a `badges` toggle. The frontend's `BADGE_LABELS`/`BADGE_ABILITY` catalog that once fed the name/criterion text has been deleted: nothing read it. Rest days honored aren't part of this list — that's a `SeasonGoal`, with no `Badge` case and no earned-activity date.
+The standalone badge board (`/badges`) retired once its content moved onto `/trends`, and Trends' badge board was then cut too. A card's badges are stored on the `run_cards` row and shown nowhere: the share prints dropped them ([[share-prints-follow-the-run-page]]). The frontend's `BADGE_LABELS`/`BADGE_ABILITY` catalog that once fed the name/criterion text has been deleted: nothing read it. Rest days honored aren't part of this list — that's a `SeasonGoal`, with no `Badge` case and no earned-activity date.
 
 ## See also
 

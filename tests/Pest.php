@@ -1,8 +1,5 @@
 <?php
 
-use App\Services\Run\Story\Card\RunForm;
-use App\Enums\Rarity;
-use App\Services\Run\Story\Card\CardFacts;
 use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Responses\Meta\MetaInformation;
 use App\Enums\PerformanceEvidenceKind;
@@ -554,51 +551,6 @@ function stravaBadRequest(string $resource, string $field): array
         'message' => 'Bad Request',
         'errors' => [['resource' => $resource, 'field' => $field, 'code' => 'invalid']],
     ];
-}
-
-/**
- * A share-card fixture built straight from the value object, so a style test
- * asserts on what it draws rather than on how a run resolves into facts (that
- * is CardFactsTest's job). Override any field by name.
- *
- * @param  list<string>  $badges
- * @param  list<float>  $paceProfile
- */
-function cardFacts(
-    RunForm $form = RunForm::Easy,
-    Rarity $rarity = Rarity::Common,
-    ?string $polyline = '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
-    ?string $heartRate = '142',
-    ?string $elevation = '18',
-    ?string $weather = '29°C',
-    string $dateShort = '13.09.26',
-    string $clock = '05:41',
-    array $badges = [],
-    array $paceProfile = [],
-): CardFacts {
-    return new CardFacts(
-        form: $form,
-        rarity: $rarity,
-        kind: mb_strtoupper(str_replace('nogps', 'no gps', $form->value)).' RUN',
-        km: '5.28',
-        distanceKm: 5.28,
-        time: '32:18',
-        pace: '6:07',
-        heartRate: $heartRate,
-        elevation: $elevation,
-        place: 'Senayan, Jakarta Pusat',
-        placeShort: 'SENAYAN',
-        weather: $weather,
-        dateLong: 'SUN 13 SEP 2026',
-        dateShort: $dateShort,
-        clock: $clock,
-        badges: $badges,
-        serial: 'TMR-0418',
-        polyline: $polyline,
-        raceName: $form === RunForm::Race ? 'JAKARTA CITY 10K' : null,
-        raceDistance: $form === RunForm::Race ? '10K' : null,
-        paceProfile: $paceProfile,
-    );
 }
 
 /** Push ONE athlete's spend to $2.50, over a $1.00 per-athlete ceiling. */

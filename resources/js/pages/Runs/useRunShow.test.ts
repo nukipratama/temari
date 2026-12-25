@@ -35,7 +35,6 @@ const runCard: RunCardDetail = {
     activity_id: 99,
     rarity: 'epic',
     special_move: 'Iron Lungs',
-    badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
     public_share_url: '/activities/255',
@@ -129,7 +128,7 @@ describe('useRunShow', () => {
             name: 'Iron Lungs',
             shareUrl: '/activities/255',
         });
-        expect(withCard.current.shareData?.facts?.km).toBe('5.28');
+        expect(withCard.current.shareData?.facts?.km).toBe('5.3');
 
         const { result: withLine } = renderHook(() =>
             useRunShow(

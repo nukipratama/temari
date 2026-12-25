@@ -113,7 +113,8 @@ the exact distance.
 
 [RunRing](../../resources/js/components/run/RunRing.tsx) draws one arc per km, a faster km
 thicker, around the route's outline. A trailing part-km gets a shorter arc. Past
-`MAX_KM_ARCS` (12) the arcs are too short to read, so the ring runs unbroken. A run with no
+`MAX_KM_ARCS` (12) the arcs are too short to read, so the ring runs unbroken. The arcs and the fitted
+route come from [runRing.ts](../../resources/js/lib/runRing.ts), which the [[share-card]] prints draw from too. A run with no
 route shows Temari's face, and one still being fetched a dotted ring. The ring is
 decorative; the splits carry the numbers.
 

@@ -74,7 +74,6 @@ const runCard: NonNullable<Parameters<typeof RunsShow>[0]['card']> = {
     activity_id: 99,
     rarity: 'epic',
     special_move: 'Iron Lungs',
-    badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
     public_share_url: '/activities/255',

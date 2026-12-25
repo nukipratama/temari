@@ -1,17 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MARK_ARCS } from '@/components/TemariMark';
-import { DISPLAY, HORIZON } from '@/lib/card/palette';
 import {
     cardDoc,
     circle,
     closedLoop,
     doc,
+    DIGIT_ADVANCE,
     escape,
-    filledCells,
+    fitRows,
     fitSize,
     group,
-    joinWithin,
     line,
     lockup,
     mark,
@@ -23,7 +22,6 @@ import {
     resetMeasureContext,
     serialSeed,
     text,
-    truncate,
     wrap,
 } from '@/lib/card/svg';
 
@@ -76,26 +74,31 @@ describe('svg primitives', () => {
         expect(card.svg).toContain('<defs><mask/></defs>');
     });
 
-    it("draws TemariMark's own arcs, the outer on horizon and the inner in the ink it is given", () => {
+    it("draws TemariMark's own arcs in the one ink it is given", () => {
         const svg = mark(10, 20, 50, '#16181b');
 
-        expect(svg).toContain(`stroke="${HORIZON}" d="${MARK_ARCS.outer}"`);
-        expect(svg).toContain(`stroke="#16181b" d="${MARK_ARCS.inner}"`);
+        expect(svg).toContain(`d="${MARK_ARCS.outer}"`);
+        expect(svg).toContain(`d="${MARK_ARCS.inner}"`);
+        expect(svg.match(/stroke="[^"]+"/g)).toEqual(['stroke="#16181b"']);
         expect(svg).toContain('transform="translate(10 20) scale(0.5)"');
     });
 
-    it('locks the mark up with the mono wordmark, as on Login', () => {
-        const start = lockup(100, 200, 56, '#16181b');
-        const end = lockup(900, 200, 56, '#16181b', 'end');
+    it('locks the mark up with the wordmark, its ink starting at x', () => {
+        const { svg, width } = lockup(100, 200, 50, '#16181b');
 
-        expect(start.svg).toContain(MARK_ARCS.inner);
-        expect(start.svg).toContain(
-            'font-family="JetBrains Mono" font-size="39.76" font-weight="700"',
-        );
-        expect(start.svg).toContain('>temari<');
-        expect(end.width).toBeCloseTo(start.width, 5);
-        expect(end.svg).toContain(
-            `translate(${num(900 - end.width)} ${num(200 - 28)})`,
+        expect(svg).toContain(MARK_ARCS.inner);
+        expect(svg).toContain('translate(96.5 175)');
+        expect(svg).toContain('>temari<');
+        expect(width).toBeGreaterThan(50);
+        expect(lockup(400, 80, 50, '#16181b').width).toBeCloseTo(width, 5);
+    });
+
+    it('asks for tabular figures on every document', () => {
+        const tabular = 'font-variant-numeric:tabular-nums';
+
+        expect(doc(1, 1, '')).toContain(tabular);
+        expect(cardDoc({ x: 0, y: 0, width: 1, height: 1 }, '').svg).toContain(
+            tabular,
         );
     });
 
@@ -119,7 +122,7 @@ describe('measurement', () => {
     it('scales linearly with the size and adds the tracking per glyph', () => {
         const single = measure('ABCD', 100);
         expect(measure('ABCD', 200)).toBeCloseTo(single * 2, 5);
-        expect(measure('ABCD', 100, { tracking: 5 })).toBeCloseTo(
+        expect(measure('ABCD', 100, { tracking: 0.05 })).toBeCloseTo(
             single + 20,
             5,
         );
@@ -136,44 +139,49 @@ describe('measurement', () => {
         expect(fitSize('', 120, 500)).toBe(120);
     });
 
-    it('clips a label to a width budget rather than a character count', () => {
-        const long = 'JAKARTA SELATAN, DAERAH KHUSUS IBUKOTA';
-        const clipped = truncate(long, 20, 200);
+    it('counts every digit at the tabular advance and measures the rest', () => {
+        const measured: string[] = [];
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            measureText: (value: string) => {
+                measured.push(value);
 
-        expect(clipped.length).toBeLessThan(long.length);
-        expect(measure(clipped, 20)).toBeLessThanOrEqual(200);
-        expect(truncate('SHORT', 20, 500)).toBe('SHORT');
-        expect(truncate('SHORT', 900, 1)).toBe('');
-    });
-
-    it('measures a face below its optical maximum at the size it is set, not scaled down from 1000px', () => {
-        const metrics = vi.fn((value: string) => ({ width: value.length }));
-        let px = 0;
-        const fake = {
-            set font(value: string) {
-                px = Number(/(\d+)px/.exec(value)?.[1]);
+                return { width: value.length * 300 };
             },
-            measureText: (value: string) => ({
-                width: metrics(value).width * px * (px < 144 ? 0.7 : 0.5),
-            }),
-        };
-        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-            fake as unknown as CanvasRenderingContext2D,
-        );
+        } as never);
         resetMeasureContext();
 
-        const font = { family: DISPLAY, weight: 600, italic: true };
-        expect(measure('optical', 46, font)).toBeCloseTo(7 * 0.7 * 46, 5);
-        expect(measure('optical', 300, font)).toBeCloseTo(7 * 0.5 * 300, 5);
+        expect(measure('11:47', 100)).toBeCloseTo(
+            (4 * DIGIT_ADVANCE + 0.3) * 100,
+            5,
+        );
+        expect(measured).toEqual([':']);
     });
 
-    it('joins as many parts as fit and never splits one', () => {
-        const parts = ['HEAT TAMER', 'SPEEDSTER', 'NIGHT OWL'];
-        const joined = joinWithin(parts, '  ·  ', 20, 260);
+    it('sets a label on one row while it fits, then on as many as it may take', () => {
+        const label = 'one two three four five six';
 
-        expect(joined).toBe('HEAT TAMER');
-        expect(joinWithin(parts, '  ·  ', 20, 10)).toBe('');
-        expect(joinWithin(parts, '  ·  ', 20, 5000)).toContain('NIGHT OWL');
+        expect(fitRows(label, 10, 5000, 2)).toEqual({
+            rows: [label],
+            size: 10,
+        });
+
+        const { rows, size } = fitRows(label, 10, 90, 2);
+        expect(rows).toHaveLength(2);
+        expect(rows.join(' ')).toBe(label);
+        for (const row of rows) {
+            expect(measure(row, size)).toBeLessThanOrEqual(90);
+        }
+
+        const only = fitRows(label, 10, 90, 1);
+        expect(only.rows).toEqual([label]);
+        expect(measure(label, only.size)).toBeCloseTo(90, 5);
+    });
+
+    it('shrinks a word too long for the room rather than cutting it', () => {
+        const { rows, size } = fitRows('unbreakable', 20, 40, 2);
+
+        expect(rows).toEqual(['unbreakable']);
+        expect(measure('unbreakable', size)).toBeLessThanOrEqual(40);
     });
 });
 
@@ -216,18 +224,9 @@ describe('geometry', () => {
         );
     });
 
-    it('seeds a plate off its serial, the same way the server did', () => {
+    it('seeds a map off its serial', () => {
         expect(serialSeed('TMR-0418')).toBe(serialSeed('TMR-0418'));
         expect(serialSeed('TMR-0418')).not.toBe(serialSeed('TMR-0419'));
         expect(serialSeed('TMR-0418')).toBeLessThan(997);
-    });
-
-    it('drops a cell it has no value for, so a row never divides by it', () => {
-        expect(
-            filledCells([
-                ['TIME', '32:18'],
-                ['AVG HR', ''],
-            ]),
-        ).toEqual([['TIME', '32:18']]);
     });
 });

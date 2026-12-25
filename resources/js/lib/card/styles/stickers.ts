@@ -1,7 +1,7 @@
 import type { PrintFacts } from '@/lib/card/facts';
 import type { SplitsPayload, StickerInk, StickerStyle } from '@/lib/card/types';
 
-import { SANS, STICKER_INK_HEX } from '@/lib/card/palette';
+import { HORIZON, STICKER_INK_HEX } from '@/lib/card/palette';
 import {
     isQuiet,
     printedRows,
@@ -12,41 +12,40 @@ import {
     strengthOf,
     type PrintedRow,
 } from '@/lib/card/splits';
-import { FIGURE, routeIn } from '@/lib/card/styles/parts';
 import {
-    circle,
+    FACT,
+    figure,
+    figureBlock,
+    FINE,
+    joined,
+    ring,
+    routeIn,
+} from '@/lib/card/styles/parts';
+import {
     doc,
+    fitRows,
     fitSize,
     group,
     lockup,
-    mark,
     measure,
     num,
     path,
+    rect,
     text,
     wrap,
     type Font,
 } from '@/lib/card/svg';
 
 /**
- * The transparent stickers: glyphs only, in one ink, with nothing behind them.
- * Each draws inside a square box centred on its middle; the export crops the
- * file down to whatever was drawn.
+ * The transparent stickers: glyphs only, in one ink, with nothing behind them
+ * and temari's name under the content. Each draws inside a square box; the
+ * export crops the file down to whatever was drawn.
  */
 
 export const STICKER_BOX = 1200;
 
 const CENTRE = STICKER_BOX / 2;
-const ROOM = STICKER_BOX - 100;
-const LABEL: Font = { weight: 500, tracking: 7 };
-
-function stats(f: PrintFacts): Array<[string, string]> {
-    return [
-        ['DISTANCE', `${f.km} km`],
-        ['PACE', `${f.pace}/km`],
-        ['TIME', f.time],
-    ];
-}
+const LOCKUP = 96;
 
 function centredLockup(cy: number, size: number, ink: string): string {
     const { width } = lockup(0, 0, size, ink);
@@ -54,100 +53,108 @@ function centredLockup(cy: number, size: number, ink: string): string {
     return lockup(CENTRE - width / 2, cy, size, ink).svg;
 }
 
-function trace(
-    f: PrintFacts,
-    box: [number, number, number, number],
-    ink: string,
-    width: number,
-): string {
-    const route = routeIn(f, ...box);
-    if (route === null) return '';
+function ringSticker(f: PrintFacts, ink: string): string {
+    const width = 944;
+    const left = CENTRE - width / 2;
+    const size = 575;
 
     return (
-        path(route.d, { stroke: ink, strokeWidth: width }) +
-        circle(route.start[0], route.start[1], width * 1.1, { fill: ink })
+        ring(f, CENTRE, 340, size, HORIZON, ink) +
+        figureBlock(f, { left, right: left + width, y: 915 }, ink, {
+            figure: 256,
+            unit: 80,
+            fact: 56,
+        }) +
+        lockup(left, 1047, LOCKUP, ink).svg
     );
 }
 
 function statsColumn(f: PrintFacts, ink: string): string {
+    const nominal = { figure: 200, unit: 80 };
+    const room = STICKER_BOX - 100;
+    const cells: Array<[string, string, string | null]> = [
+        ['distance', f.km, 'km'],
+        ...(f.pace === null
+            ? []
+            : [['pace', f.pace, '/km'] satisfies [string, string, string]]),
+        ['time', f.time, null],
+    ];
+    let y = 120;
     let svg = '';
-    let y = 140;
-    for (const [label, value] of stats(f)) {
-        svg += text(label, CENTRE, y, 30, ink, { ...LABEL, anchor: 'middle' });
-        svg += text(
+    for (const [label, value, unit] of cells) {
+        const { width } = figure(value, unit, 0, 0, room, ink, nominal);
+        svg += text(label, CENTRE, y, 48, ink, { ...FACT, anchor: 'middle' });
+        svg += figure(
             value,
-            CENTRE,
-            y + 140,
-            fitSize(value, 140, ROOM, FIGURE),
+            unit,
+            CENTRE - width / 2,
+            y + 188,
+            room,
             ink,
-            {
-                ...FIGURE,
-                anchor: 'middle',
-            },
-        );
-        y += 250;
+            nominal,
+        ).svg;
+        y += 304;
     }
 
-    return svg + centredLockup(y, 44, ink);
-}
-
-function routeStats(f: PrintFacts, ink: string): string {
-    const cells = stats(f);
-    const gap = 70;
-    const nominal = 84;
-    const natural = cells.map(([label, value]) =>
-        Math.max(measure(value, nominal, FIGURE), measure(label, 24, LABEL)),
-    );
-    const total = natural.reduce((sum, each) => sum + each, 0);
-    const scale = Math.min(1, (ROOM - gap * 2) / total);
-    const size = nominal * scale;
-
-    let svg = trace(f, [300, 100, 600, 560], ink, 9);
-    let x = CENTRE - (total * scale + gap * 2) / 2;
-    cells.forEach(([label, value], i) => {
-        svg += text(label, x, 760, 24, ink, LABEL);
-        svg += text(value, x, 860, size, ink, FIGURE);
-        x += (natural[i] ?? 0) * scale + gap;
-    });
-
-    return svg + centredLockup(960, 40, ink);
+    return svg + centredLockup(y - 4, LOCKUP, ink);
 }
 
 function bigFigure(f: PrintFacts, ink: string): string {
-    const size = fitSize(f.km, 420, 1000, FIGURE);
-    const baseline = 120 + size * 0.75;
-    const caption = `KM  ·  ${f.kind}  ·  ${f.time}`;
-    const captionY = baseline + 90;
-    const markSize = 54;
-    const indent = markSize + 22;
-    const width = indent + measure(caption, 30, LABEL);
-    const left = CENTRE - width / 2;
+    const left = 80;
+    const drawn = figure(f.km, 'km', left, 420, STICKER_BOX - 160, ink, {
+        figure: 480,
+        unit: 80,
+    });
+    const name = lockup(left, 540, LOCKUP, ink);
+    const caption = `${f.kind} · ${f.time}`;
+    const size = 60;
+    const right = Math.max(
+        left + drawn.width,
+        left + name.width + 76 + measure(caption, size, FACT),
+    );
 
     return (
-        text(f.km, CENTRE, baseline, size, ink, {
-            ...FIGURE,
-            anchor: 'middle',
-        }) +
-        mark(left, captionY - 40, markSize, ink) +
-        text(caption, left + indent, captionY, 30, ink, LABEL)
+        drawn.svg +
+        name.svg +
+        text(caption, right, 540 + size * 0.35, size, ink, {
+            ...FACT,
+            anchor: 'end',
+        })
     );
 }
 
-function traceMark(f: PrintFacts, ink: string): string {
-    return (
-        trace(f, [150, 100, 900, 860], ink, 12) +
-        mark(CENTRE - 32, 1010, 64, ink)
-    );
+function routePlace(f: PrintFacts, ink: string): string {
+    const side = 700;
+    const route = routeIn(f, CENTRE - side / 2, 40, side, side);
+    if (route === null) return '';
+
+    let y = route.bottom + 40;
+    let svg = path(route.d, { stroke: ink, strokeWidth: 20 });
+    const [place, region] = f.placeLines ?? [null, null];
+    for (const [value, nominal, font, opacity] of [
+        [place, 52, FACT, undefined],
+        [region, 45, FINE, 0.8],
+    ] as const) {
+        if (value === null) continue;
+        const { rows, size } = fitRows(value, nominal, 900, 2, font);
+        for (const row of rows) {
+            y += nominal * 1.25;
+            svg += text(row, CENTRE, y, size, ink, {
+                ...font,
+                opacity,
+                anchor: 'middle',
+            });
+        }
+    }
+
+    return svg + centredLockup(y + 88, 77, ink);
 }
 
-const LINE_MEASURE = 900;
-const LINE_ROWS = 8;
-const LINE_FONT: Font = { family: SANS, weight: 600 };
-const LINE_LEADING = 1.3;
-const CAP_HEIGHT = 0.7;
-const MARK_GAP = 0.3;
-const MARK_DRAWN = 0.86;
-const MARK_INSET = 0.07;
+const LINE_WIDTH = 1088;
+const LINE_SIZE = 62;
+const LINE_HEIGHT = 1100;
+const LINE_FONT: Font = { weight: 650 };
+const LINE_LEADING = 1.42;
 
 /** One row set across `width`, its words spread to both edges. */
 function justified(
@@ -175,234 +182,202 @@ function justified(
         .join('');
 }
 
+/** Temari's line as a justified paragraph, stepped down until all of it stands over the name. */
 function line(f: PrintFacts, ink: string): string {
     if (f.flavor === null) return '';
     const caption = f.flavor;
-    const indent = (size: number) => size * (CAP_HEIGHT + MARK_GAP);
-    const rowsAt = (size: number) =>
-        wrap(caption, size, LINE_MEASURE - indent(size), LINE_FONT);
+    const left = CENTRE - LINE_WIDTH / 2;
+    const rowsAt = (size: number) => wrap(caption, size, LINE_WIDTH, LINE_FONT);
+    const heightAt = (size: number) =>
+        rowsAt(size).length * size * LINE_LEADING + size * 3;
 
-    let size = 64;
-    while (size > 12 && rowsAt(size).length > LINE_ROWS) {
+    let size = LINE_SIZE;
+    while (size > 12 && heightAt(size) > LINE_HEIGHT) {
         size -= 1;
     }
-
-    const left = CENTRE - LINE_MEASURE / 2;
-    const baseline = 100 + size * 0.8;
-    const capHeight = size * CAP_HEIGHT;
-    const markSize = capHeight / MARK_DRAWN;
-    const x = left + indent(size);
-    const width = LINE_MEASURE - indent(size);
     const rows = rowsAt(size);
+    const step = size * LINE_LEADING;
 
     return (
-        mark(
-            left - markSize * MARK_INSET,
-            baseline - capHeight / 2 - markSize / 2,
-            markSize,
-            ink,
-        ) +
         rows
             .map((row, i) => {
-                const y = baseline + i * size * LINE_LEADING;
+                const y = 40 + size + i * step;
 
                 return i === rows.length - 1 || !row.includes(' ')
-                    ? text(row, x, y, size, ink, LINE_FONT)
-                    : justified(row, x, y, width, size, ink);
+                    ? text(row, left, y, size, ink, LINE_FONT)
+                    : justified(row, left, y, LINE_WIDTH, size, ink);
             })
-            .join('')
+            .join('') +
+        lockup(left, 40 + rows.length * step + size * 1.5, size * 1.55, ink).svg
     );
 }
 
-function box(x: number, y: number, width: number, height: number): string {
-    return `M${num(x)},${num(y)}h${num(width)}v${num(height)}h${num(-width)}Z`;
-}
+const SPLIT_LEFT = (STICKER_BOX - LINE_WIDTH) / 2;
+const SPLIT_TOP = 130;
+const SPLIT_FOOT = 150;
+const SPLIT_GAP = 60;
+const MAX_BAR = 700;
+/** The share of its column the fastest bar keeps, whatever follows the paces. */
+const LEAST_BAR = 0.45;
+const SPLIT_PACE = 0.68;
+const SPLIT_NOTE = 0.48;
+const SPLIT_AIR = 0.36;
+const PACE: Font = { weight: 800 };
+const REST_SHARE = 0.12;
+const QUIET_BAR = 0.45;
+const QUIET_TEXT = 0.7;
 
-function caret(cx: number, tip: number, size: number, ink: string): string {
-    return path(
-        `M${num(cx - size)},${num(tip - size * 1.2)}L${num(cx + size)},${num(tip - size * 1.2)}L${num(cx)},${num(tip)}Z`,
-        { fill: ink },
-    );
-}
-
-const SPLIT_TOP = 170;
-const SUMMARY_BASELINE = 110;
-const SUMMARY_SIZE = 40;
-const UNIT = '/km';
-const UNIT_FONT: Font = { weight: 500 };
-const SPLIT_FOOT = 160;
-const REST_STEP = 26;
-
-interface SplitColumn {
-    left: number;
-    width: number;
-    gutter: number;
-    items: Array<PrintedRow | 'rest'>;
-}
-
-/** The rows in one column, two above ten reps, three above twenty, side by side, each with a tick after any rep a recovery follows. */
+/** The rows in one column, two above ten reps, three above twenty. */
 function splitColumns(
     rows: PrintedRow[],
     splits: SplitsPayload,
-): SplitColumn[] {
+): PrintedRow[][] {
     const count = stickerColumns(splits);
     const perColumn = Math.ceil(rows.length / count);
-    const groups = Array.from({ length: count }, (_, c) =>
+
+    return Array.from({ length: count }, (_, c) =>
         rows.slice(c * perColumn, (c + 1) * perColumn),
     );
-
-    return groups.map((group, c) => {
-        const items: Array<PrintedRow | 'rest'> = [];
-        group.forEach((row, i) => {
-            items.push(row);
-            if (
-                i < group.length - 1 &&
-                splits.segments[row.to + 1]?.kind === 'recovery'
-            ) {
-                items.push('rest');
-            }
-        });
-
-        return count === 3
-            ? { left: 12 + c * 392, width: 380, gutter: 60, items }
-            : count === 2
-              ? { left: 40 + c * 580, width: 540, gutter: 70, items }
-              : { left: 120, width: 1000, gutter: 130, items };
-    });
 }
 
-/** A bar per printed row with its pace at the bar's end, a caret on the fastest and a tick for each recovery. */
+/** What follows a pace, only where the bar alone does not say it. */
+function noteOf(row: PrintedRow, lengths: boolean): string {
+    switch (row.kind) {
+        case 'chunk':
+            return `km ${row.from + 1}–${row.label}`;
+        case 'km':
+            return `km ${row.label}`;
+        case 'partial':
+            return `${row.label} km`;
+        case 'rep':
+            return lengths ? rowSize(row) : '';
+        default:
+            return row.label;
+    }
+}
+
+/** A bar per printed row flush left with its pace after it, the fastest in lime and a thin line for each recovery. */
 function splitBars(f: PrintFacts, ink: string): string {
     const splits = f.splits;
     if (splits === null) return '';
     const rows = printedRows(splits);
-    const firm = rows.filter(
-        (row) => !isQuiet(row.kind) && row.kind !== 'partial',
+    const top = Math.max(
+        0,
+        ...rows
+            .filter((row) => !isQuiet(row.kind) && row.kind !== 'partial')
+            .map((row) => row.metres / row.seconds),
     );
-    const top = Math.max(0, ...firm.map((row) => row.metres / row.seconds));
     const columns = splitColumns(rows, splits);
     const session = sessionName(splits);
-    const lengthLabels = splits.mode === 'reps' && session === null;
-    const labelOf = (row: PrintedRow) =>
-        lengthLabels && row.kind === 'rep' ? rowSize(row) : row.label;
-
-    const many = columns.length === 3 || rows.length / columns.length > 9;
-    const step = many ? 66 : 80;
+    const lengths = splits.mode === 'reps' && session === null;
+    const rested = (row: PrintedRow) =>
+        splits.segments[row.to + 1]?.kind === 'recovery';
     const natural = Math.max(
-        ...columns.map(({ items }) =>
-            items.reduce(
-                (total, item) => total + (item === 'rest' ? REST_STEP : step),
+        ...columns.map((column) =>
+            column.reduce(
+                (total, row) => total + 1 + (rested(row) ? REST_SHARE : 0),
                 0,
             ),
         ),
     );
-    const fit = Math.min(1, (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural);
-    const rowH = step * fit;
-    const figure =
-        (columns.length === 3 ? 42 : many || columns.length > 1 ? 58 : 68) *
-        fit;
-    const barH = rowH * 0.62;
-    const unitSize = figure * 0.55;
-    const unitGap = figure * 0.1;
-    const unitWidth = unitGap + measure(UNIT, unitSize, UNIT_FONT);
-    const room =
-        Math.max(
-            0,
-            ...rows.map((row) => measure(rowPace(row), figure, FIGURE)),
-        ) +
-        unitWidth +
-        30;
+    const width =
+        (LINE_WIDTH - SPLIT_GAP * (columns.length - 1)) / columns.length;
+    const strength = (row: PrintedRow) =>
+        strengthOf(row.metres / row.seconds, top);
+    const tail = (row: PrintedRow, step: number) => {
+        const note = noteOf(row, lengths);
+
+        return (
+            step * SPLIT_AIR +
+            measure(rowPace(row), step * SPLIT_PACE, PACE) +
+            (note === ''
+                ? 0
+                : step * SPLIT_AIR * 0.7 +
+                  measure(note, step * SPLIT_NOTE, FACT))
+        );
+    };
+    const step = Math.min(
+        columns.length === 3 ? 74 : columns.length === 2 ? 88 : 100,
+        (STICKER_BOX - SPLIT_TOP - SPLIT_FOOT) / natural,
+        ...rows.map(
+            (row) => (width * (1 - LEAST_BAR * strength(row))) / tail(row, 1),
+        ),
+    );
+    const barHeight = step * 0.76;
+    const paceSize = step * SPLIT_PACE;
+    const noteSize = step * SPLIT_NOTE;
+    const gap = step * SPLIT_AIR;
+    const longest = Math.min(
+        MAX_BAR,
+        ...rows.map((row) => (width - tail(row, step)) / strength(row)),
+    );
+    const summary = joined([session, `${f.km} km`, f.time]);
     let bottom = SPLIT_TOP;
-    const labelWidth =
-        Math.max(
-            0,
-            ...rows.map((row) =>
-                measure(labelOf(row), 30 * fit, { weight: 500, tracking: 2 }),
-            ),
-        ) + 20;
     let svg = text(
-        [session, `${f.km} km`, f.time]
-            .filter((part) => part !== null)
-            .join(' · '),
-        CENTRE,
-        SUMMARY_BASELINE,
-        SUMMARY_SIZE,
+        summary,
+        SPLIT_LEFT,
+        80,
+        fitSize(summary, 52, LINE_WIDTH, FACT),
         ink,
-        {
-            ...LABEL,
-            anchor: 'middle',
-        },
+        FACT,
     );
 
-    for (const { left, width, items, ...column } of columns) {
-        const gutter = Math.max(column.gutter, labelWidth);
-        const maxLen = width - gutter - room - (columns.length === 3 ? 26 : 40);
-        const x0 = left + gutter;
+    columns.forEach((column, c) => {
+        const x = SPLIT_LEFT + c * (width + SPLIT_GAP);
         let y = SPLIT_TOP;
-        for (const item of items) {
-            if (item === 'rest') {
-                svg += path(box(x0, y + 4 * fit, 60, 8 * fit), { fill: ink });
-                y += REST_STEP * fit;
-                continue;
-            }
-            const h =
-                item.kind === 'partial'
-                    ? barH * Math.max(0.4, item.metres / 1000)
-                    : barH;
-            const len = Math.max(
-                strengthOf(item.metres / item.seconds, top) * maxLen,
-                20,
-            );
-            svg += isQuiet(item.kind)
-                ? path(box(x0 + 3, y + 3, len - 6, h - 6), {
-                      stroke: ink,
-                      strokeWidth: 6,
-                  })
-                : path(box(x0, y, len, h), { fill: ink });
+        column.forEach((row, i) => {
+            const quiet = isQuiet(row.kind);
+            const height =
+                row.kind === 'partial'
+                    ? barHeight * Math.max(0.4, row.metres / 1000)
+                    : barHeight;
+            const length = strength(row) * longest;
+            const cy = y + barHeight / 2;
+            const opacity = quiet ? QUIET_TEXT : undefined;
+            const paceX = x + length + gap;
+            svg += rect(x, cy - height / 2, length, height, {
+                fill: row.fastest ? HORIZON : ink,
+                opacity: quiet ? QUIET_BAR : undefined,
+                radius: Math.min(height / 2, step * 0.28),
+            });
             svg += text(
-                labelOf(item),
-                left,
-                y + h / 2 + 11 * fit,
-                30 * fit,
+                rowPace(row),
+                paceX,
+                cy + paceSize * 0.35,
+                paceSize,
                 ink,
-                {
-                    weight: 500,
-                    tracking: 2,
-                },
+                { ...PACE, opacity },
             );
-            const pace = rowPace(item);
-            const baseline = y + h / 2 + figure * 0.34;
-            const paceWidth = measure(pace, figure, FIGURE);
-            svg += text(pace, x0 + len + 20, baseline, figure, ink, FIGURE);
             svg += text(
-                UNIT,
-                x0 + len + 20 + paceWidth + unitGap,
-                baseline,
-                unitSize,
+                noteOf(row, lengths),
+                paceX + measure(rowPace(row), paceSize, PACE) + gap * 0.7,
+                cy + paceSize * 0.35,
+                noteSize,
                 ink,
-                UNIT_FONT,
+                { ...FACT, opacity: QUIET_TEXT },
             );
-            if (item.fastest) {
-                svg += caret(
-                    x0 + len + 20 + paceWidth + unitWidth + 34,
-                    y + h / 2 + 12 * fit,
-                    12 * fit,
-                    ink,
-                );
+            y += step;
+            if (i < column.length - 1 && rested(row)) {
+                const line = step * REST_SHARE;
+                svg += rect(x, y - (step - barHeight) / 2, step * 1.36, line, {
+                    fill: ink,
+                    opacity: 0.5,
+                    radius: line / 2,
+                });
+                y += line;
             }
-            y += rowH;
-        }
+        });
         bottom = Math.max(bottom, y);
-    }
+    });
 
-    return svg + centredLockup(bottom + 80, 46, ink);
+    return svg + lockup(SPLIT_LEFT, bottom + 70, LOCKUP, ink).svg;
 }
 
 const BUILDERS: Record<StickerStyle, (f: PrintFacts, ink: string) => string> = {
+    ring: ringSticker,
     stats: statsColumn,
-    route: routeStats,
     figure: bigFigure,
-    trace: traceMark,
+    trace: routePlace,
     line,
     splitbars: splitBars,
 };

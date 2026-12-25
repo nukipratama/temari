@@ -113,7 +113,7 @@ Three families (self-hosted via
 `font-serif` (onboarding titles and Temari's one- or two-line voice lines; multi-sentence narrator prose is sans; renamed from
 `font-display` in F3 to match the prototype's own token name); **Plus Jakarta Sans** is `font-sans`, the default
 family for everything read, **numbers included**; **JetBrains Mono** is `font-mono`, for code in the
-catalogue, the wordmark, the share-card prints and the operator's Pulse cards only. Keep `tabular-nums` on numeric / stat
+catalogue, the app's wordmark and the operator's Pulse cards only. Keep `tabular-nums` on numeric / stat
 displays. New UI uses the six `.type-*` styles (`hero`, `figure`, `title`, `voice`, `body`, `label`);
 some components still carry the roles below. A call site is a title (sentence case) or a caption
 (caps, `<Eyebrow kind="caption">`) by meaning.
