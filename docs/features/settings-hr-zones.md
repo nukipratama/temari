@@ -49,7 +49,7 @@ Source `strava`/`manual` also show "reset to default", and `manual` a scope-gate
 
 `RunnerZonesController` still owns the three mutations, unchanged:
 
-- `update()` validates through [UpdateHrZonesRequest](../../app/Http/Requests/UpdateHrZonesRequest.php), re-keys the submitted zones to `Z1`–`Z5`, and `updateOrCreate`s the [RunnerProfile](../../app/Models/RunnerProfile.php) row. The model's `saving` hook stamps `hr_zones_changed_at` whenever max/resting/zones change, and a `saved` hook busts the cached Inertia marker.
+- `update()` validates through [UpdateHrZonesRequest](../../app/Http/Requests/UpdateHrZonesRequest.php), re-keys the submitted zones to `Z1`–`Z5`, and `updateOrCreate`s the [RunnerProfile](../../app/Models/RunnerProfile.php) row under user and profile row locks, so every submitted value is stored even when an import or sync writes at the same time. The model's `saving` hook stamps `hr_zones_changed_at` whenever max/resting/zones change, and a `saved` hook busts the cached Inertia marker once the save commits.
 - `resetToDefault()` deletes the profile row, falling back to config defaults.
 - `resyncFromStrava()` runs `SyncZonesJob::dispatchSync(..., force: true)` inline (not queued), scope-gated on `profile:read_all`.
 
