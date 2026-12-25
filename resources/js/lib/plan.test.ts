@@ -44,6 +44,7 @@ import {
     weeksLabel,
     withSessionSkipped,
     workLabel,
+    workPaceLabel,
 } from './plan';
 
 function week(overrides: Partial<SeasonSummaryWeek> = {}): SeasonSummaryWeek {
@@ -996,6 +997,34 @@ describe('a time trial', () => {
         expect(workLabel(baseline)).toBe('baseline trial');
         expect(targetLabel(baseline)).toBe('all-out · no pace yet');
         expect(sessionHint(baseline)).toBe(TIME_TRIAL_HINT);
+    });
+});
+
+describe('workPaceLabel', () => {
+    it('names race pace on race day, never the band behind it', () => {
+        expect(workPaceLabel(planDay({ session_type: 'race' }))).toBe(
+            'race pace',
+        );
+    });
+
+    it('names the pace of a time trial, goal-pace work and a fast finish, and nothing on a plain day', () => {
+        expect(
+            workPaceLabel(
+                planDay({
+                    time_trial: { distance_m: 5_000, aim_time_sec: 1_410 },
+                }),
+            ),
+        ).toBe('time trial');
+        expect(workPaceLabel(planDay({ goal_pace: '10k' }))).toBe('goal pace');
+        expect(
+            workPaceLabel(
+                planDay({
+                    session_type: 'long',
+                    fast_finish: { pace_kind: '10k', pace_source: 'supported' },
+                }),
+            ),
+        ).toBe('supported 10K pace');
+        expect(workPaceLabel(planDay({}))).toBeUndefined();
     });
 });
 

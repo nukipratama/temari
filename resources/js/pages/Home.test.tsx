@@ -120,7 +120,7 @@ const HERO_STATES: HeroState[] = [
         weekPlan: makeWeekPlan(),
         tone: 'easy',
         figure: '8.0 km',
-        shows: 'to run',
+        shows: '6:00/km',
     },
     {
         state: 'a tempo day',

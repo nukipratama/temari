@@ -10,6 +10,7 @@ import type {
 import { type HeroTone, sessionTypeEffort } from '@/lib/effort';
 import { formatPace, formatRaceTime } from '@/lib/pace';
 import {
+    briefLongLabel,
     judgedDayResult,
     SESSION_TYPE_LABEL,
     sessionHint,
@@ -40,8 +41,12 @@ function share(done: number, whole: number): number | null {
     return whole > 0 ? done / whole : null;
 }
 
-/** "easy day", "tempo day"; a long run or named work keeps its own name. */
+/** "easy day", "tempo day"; a long run or named work keeps its own name, shortened to fit. */
 function heroSessionName(day: WeekPlanDay): string {
+    const brief = briefLongLabel(day);
+    if (brief !== null) {
+        return brief;
+    }
     const label = sessionLabel(day);
     const plain = label === SESSION_TYPE_LABEL[day.session_type];
 
@@ -85,14 +90,12 @@ function raceHero(
         facts: present([
             race.name,
             'race day',
-            goal === null
-                ? 'to race'
-                : `${formatPace(goal / race.distance_km)}/km`,
+            goal === null ? null : `${formatPace(goal / race.distance_km)}/km`,
         ]),
     };
 }
 
-function sessionHero(day: WeekPlanDay, unrun: string): DayHero {
+function sessionHero(day: WeekPlanDay, unrun: string | null): DayHero {
     const ran = ranKm(day);
     const tone = sessionTypeEffort(day.session_type);
 
@@ -135,7 +138,7 @@ function sessionHero(day: WeekPlanDay, unrun: string): DayHero {
 export function dayHero(
     day: WeekPlanDay,
     race: WeekPlan['race_today'],
-    unrun = 'to run',
+    unrun: string | null = null,
 ): DayHero {
     return race === null ? sessionHero(day, unrun) : raceHero(race, ranKm(day));
 }
@@ -187,7 +190,10 @@ export function todayHero(
             week,
             pose: 'sleepy',
             figure: 'rest',
-            facts: [`${sessionLabel(today)} skipped`, ...weekFacts],
+            facts: [
+                `${briefLongLabel(today) ?? sessionLabel(today)} skipped`,
+                ...weekFacts,
+            ],
         };
     }
 

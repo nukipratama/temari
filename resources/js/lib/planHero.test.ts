@@ -110,7 +110,17 @@ describe('planHero', () => {
         });
     });
 
-    it('counts a day that has gone by as planned, not to run', () => {
+    it('keeps the short name of a skipped marathon race long', () => {
+        expect(
+            hero({
+                session_type: 'long',
+                skipped: true,
+                race_long: { pace_kind: 'marathon', pace_source: 'goal' },
+            }).facts[0],
+        ).toBe('goal-pace long');
+    });
+
+    it('counts only a day that has gone by as planned', () => {
         expect(
             hero({
                 date: '2026-06-16',
@@ -118,7 +128,7 @@ describe('planHero', () => {
                 status: 'missed',
             }).facts,
         ).toContain('planned');
-        expect(hero().facts).toContain('to run');
+        expect(hero().facts).not.toContain('planned');
     });
 
     it('invites a move only while a missed day can still take one', () => {
