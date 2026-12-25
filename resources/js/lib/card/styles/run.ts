@@ -18,12 +18,11 @@ const RING_SIZE = 600;
 export function renderRun(facts: PrintFacts): CardDrawing {
     const tone = PRINT_TONES[facts.tone];
     const paint = onGround(tone);
-    const box = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
     const foot = summary(facts, paint);
 
     return cardDoc(
-        box,
-        rect(box.x, box.y, box.width, box.height, { fill: tone.ground }) +
+        CARD_HEIGHT,
+        rect(0, 0, CARD_WIDTH, CARD_HEIGHT, { fill: tone.ground }) +
             header(facts, facts.date, paint) +
             ring(
                 facts,

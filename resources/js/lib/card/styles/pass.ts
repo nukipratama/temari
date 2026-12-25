@@ -63,7 +63,6 @@ export function renderPass(facts: PrintFacts): CardDrawing {
     const rows = footRows(facts, bars === '' ? INNER : TEXT_ROOM);
     const footHeight = Math.max(PACE_HEIGHT, rows.length * FOOT_ROW);
     const tear = CARD_HEIGHT - 2 * FOOT_PAD - footHeight;
-    const box = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
 
     const body =
         rect(0, 0, CARD_WIDTH, CARD_HEIGHT, { fill: CREAM }) +
@@ -80,7 +79,7 @@ export function renderPass(facts: PrintFacts): CardDrawing {
         circle(CARD_WIDTH, tear, NOTCH, { fill: '#000' }) +
         '</mask>';
 
-    return cardDoc(box, group(body, { mask: 'url(#pass)' }), cut);
+    return cardDoc(CARD_HEIGHT, group(body, { mask: 'url(#pass)' }), cut);
 }
 
 function routeWindow(

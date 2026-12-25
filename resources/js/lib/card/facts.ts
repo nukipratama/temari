@@ -65,7 +65,7 @@ export function hasFact(
     }
 }
 
-export function hasRoute(facts: CardFactsPayload): boolean {
+export function hasRoute(facts: { polyline: string | null }): boolean {
     return tracePoints(facts.polyline, 1, 1) !== null;
 }
 

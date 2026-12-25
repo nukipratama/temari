@@ -142,21 +142,8 @@ export interface CardDrawing {
     height: number;
 }
 
-/** The card cut to `box` in its own units, exported 1080 wide and as tall as that box. */
-export function cardDoc(
-    box: { x: number; y: number; width: number; height: number },
-    body: string,
-    defs = '',
-): CardDrawing {
-    const height = Math.round((CARD_WIDTH * box.height) / box.width);
-    const defsBlock = defs === '' ? '' : `<defs>${defs}</defs>`;
-
-    return {
-        svg:
-            `<svg xmlns="http://www.w3.org/2000/svg" style="${TABULAR}" width="${CARD_WIDTH}" height="${height}" ` +
-            `viewBox="${num(box.x)} ${num(box.y)} ${num(box.width)} ${num(box.height)}">${defsBlock}${body}</svg>`,
-        height,
-    };
+export function cardDoc(height: number, body: string, defs = ''): CardDrawing {
+    return { svg: doc(CARD_WIDTH, height, body, defs), height };
 }
 
 export interface TextOptions extends Font {
@@ -304,8 +291,6 @@ export interface ShapeOptions {
     strokeWidth?: number;
     radius?: number;
     opacity?: number;
-    strokeOpacity?: number;
-    dash?: string;
 }
 
 export function rect(
@@ -325,13 +310,8 @@ export function rect(
         stroke: options.stroke,
         'stroke-width':
             options.strokeWidth === undefined ? null : num(options.strokeWidth),
-        'stroke-dasharray': options.dash,
         'fill-opacity':
             options.opacity === undefined ? null : num(options.opacity),
-        'stroke-opacity':
-            options.strokeOpacity === undefined
-                ? null
-                : num(options.strokeOpacity),
     });
 }
 
@@ -341,12 +321,7 @@ export function line(
     x2: number,
     y2: number,
     stroke: string,
-    options: {
-        width?: number;
-        opacity?: number;
-        dash?: string;
-        cap?: string;
-    } = {},
+    options: { width?: number; dash?: string } = {},
 ): string {
     return tag('line', {
         x1: num(x1),
@@ -355,10 +330,7 @@ export function line(
         y2: num(y2),
         stroke,
         'stroke-width': num(options.width ?? 1),
-        'stroke-opacity':
-            options.opacity === undefined ? null : num(options.opacity),
         'stroke-dasharray': options.dash,
-        'stroke-linecap': options.cap,
     });
 }
 
@@ -378,10 +350,6 @@ export function circle(
             options.strokeWidth === undefined ? null : num(options.strokeWidth),
         'fill-opacity':
             options.opacity === undefined ? null : num(options.opacity),
-        'stroke-opacity':
-            options.strokeOpacity === undefined
-                ? null
-                : num(options.strokeOpacity),
     });
 }
 
@@ -394,11 +362,6 @@ export function path(d: string, options: ShapeOptions = {}): string {
             options.strokeWidth === undefined ? null : num(options.strokeWidth),
         'fill-opacity':
             options.opacity === undefined ? null : num(options.opacity),
-        'stroke-opacity':
-            options.strokeOpacity === undefined
-                ? null
-                : num(options.strokeOpacity),
-        'stroke-dasharray': options.dash,
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
     });
@@ -457,14 +420,9 @@ export function closedLoop(
     rx: number,
     ry: number,
     seed: number,
-    wobble = 0.16,
 ): string {
     const random = seeded(seed + 3);
-    const amplitudes: [number, number, number] = [
-        wobble,
-        wobble * 0.6,
-        wobble * 0.35,
-    ];
+    const amplitudes: [number, number, number] = [0.16, 0.096, 0.056];
     const harmonics: [number, number, number] = [
         2 + Math.trunc(random() * 3),
         4 + Math.trunc(random() * 3),

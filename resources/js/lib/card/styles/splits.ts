@@ -362,7 +362,7 @@ export function renderSplits(facts: PrintFacts): CardDrawing {
     );
 
     return cardDoc(
-        { x: 0, y: 0, width: CARD_WIDTH, height },
+        height,
         rect(0, 0, CARD_WIDTH, height, { fill: tone.ground }) + out,
     );
 }

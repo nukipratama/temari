@@ -33,7 +33,6 @@ export function renderMap(facts: PrintFacts): CardDrawing {
         pillFill: tone.ground,
         pillInk: tone.ink,
     };
-    const box = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
     const side = MAP_HEIGHT - ROUTE_TOP - 70;
     const route = routeIn(facts, 80, ROUTE_TOP, CARD_WIDTH - 160, side);
     const seed = serialSeed(facts.serial);
@@ -51,7 +50,7 @@ export function renderMap(facts: PrintFacts): CardDrawing {
     ).join('');
 
     return cardDoc(
-        box,
+        CARD_HEIGHT,
         rect(0, 0, CARD_WIDTH, CARD_HEIGHT, { fill: CREAM }) +
             rect(0, 0, CARD_WIDTH, MAP_HEIGHT, {
                 fill: tone.ground,

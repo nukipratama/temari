@@ -2,7 +2,7 @@ import type { PrintFacts } from '@/lib/card/facts';
 import type { PrintTone } from '@/lib/card/palette';
 
 import { NEUTRAL_FACE } from '@/components/temari/TemariMascot';
-import { tracePoints } from '@/lib/card/facts';
+import { hasRoute, tracePoints } from '@/lib/card/facts';
 import {
     circle,
     fitRows,
@@ -278,11 +278,7 @@ export function bottomRows(facts: PrintFacts): BottomRow[] {
 }
 
 function placeOf(facts: PrintFacts): string {
-    return facts.place ?? (hasTrace(facts) ? '' : 'no route');
-}
-
-function hasTrace(facts: PrintFacts): boolean {
-    return tracePoints(facts.polyline, 1, 1) !== null;
+    return facts.place ?? (hasRoute(facts) ? '' : 'no route');
 }
 
 /** The figure, its facts and the bottom rows of the run and map cards; returns the figure's top. */

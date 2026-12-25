@@ -60,16 +60,12 @@ describe('svg primitives', () => {
         expect(doc(1, 1, '')).not.toContain('<defs>');
     });
 
-    it('cuts a card to its own box and exports it 1080 wide, as tall as that box', () => {
-        const card = cardDoc(
-            { x: 80, y: 0, width: 920, height: 1380 },
-            '<g/>',
-            '<mask/>',
-        );
+    it('exports a card 1080 wide, as tall as it is asked to be', () => {
+        const card = cardDoc(1620, '<g/>', '<mask/>');
 
         expect(card.height).toBe(1620);
         expect(card.svg).toContain(
-            'width="1080" height="1620" viewBox="80 0 920 1380"',
+            'width="1080" height="1620" viewBox="0 0 1080 1620"',
         );
         expect(card.svg).toContain('<defs><mask/></defs>');
     });
@@ -97,9 +93,7 @@ describe('svg primitives', () => {
         const tabular = 'font-variant-numeric:tabular-nums';
 
         expect(doc(1, 1, '')).toContain(tabular);
-        expect(cardDoc({ x: 0, y: 0, width: 1, height: 1 }, '').svg).toContain(
-            tabular,
-        );
+        expect(cardDoc(1, '').svg).toContain(tabular);
     });
 
     it('emits the other primitives with their own geometry', () => {
