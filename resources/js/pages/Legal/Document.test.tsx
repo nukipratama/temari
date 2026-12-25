@@ -1,20 +1,22 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { makeUser, setMockPage } from '@/test/setup';
 
 import LegalDocument from './Document';
 
 const SECTIONS = [
     {
-        heading: 'What is stored',
+        heading: 'what is stored',
         paragraphs: ['Your name and your Strava athlete id.'],
     },
     {
         id: 'notes',
-        heading: 'How Temari writes your notes',
+        heading: 'how temari writes your notes',
         paragraphs: ['Each note is written once and stored.'],
     },
     {
-        heading: 'Cutting access from Strava',
+        heading: 'cutting access from Strava',
         paragraphs: [
             'Revoke at https://www.strava.com/settings/apps at any time.',
         ],
@@ -26,7 +28,7 @@ function renderDocument(overrides = {}) {
         <LegalDocument
             slug="privacy"
             title="privacy policy"
-            updated="2026-08-13"
+            updated="13 aug 2026"
             intro="What is held, and what leaves the server."
             summary={[
                 'Only you see your runs.',
@@ -39,6 +41,11 @@ function renderDocument(overrides = {}) {
     );
 }
 
+afterEach(() => {
+    window.location.hash = '';
+    vi.restoreAllMocks();
+});
+
 describe('Legal/Document', () => {
     it('renders the title, the date and every section', () => {
         renderDocument();
@@ -46,11 +53,9 @@ describe('Legal/Document', () => {
         expect(
             screen.getByRole('heading', { level: 1, name: 'privacy policy' }),
         ).toBeInTheDocument();
+        expect(screen.getByText('updated 13 aug 2026')).toBeInTheDocument();
         expect(
-            screen.getByText(/last updated 2026-08-13/i),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole('heading', { level: 2, name: 'What is stored' }),
+            screen.getByRole('heading', { level: 2, name: 'what is stored' }),
         ).toBeInTheDocument();
         expect(
             screen.getByText('Your name and your Strava athlete id.'),
@@ -73,52 +78,50 @@ describe('Legal/Document', () => {
         expect(summary).toHaveTextContent('No ads, no trackers.');
     });
 
-    it('anchors a section by its id so the old AI-use link lands on it', () => {
+    it('folds every section until it is tapped', () => {
         renderDocument();
 
-        expect(
-            screen
-                .getByRole('heading', {
-                    level: 2,
-                    name: 'How Temari writes your notes',
-                })
-                .closest('section'),
-        ).toHaveAttribute('id', 'notes');
-    });
-
-    it('spaces each section rule evenly above and below', () => {
-        renderDocument();
-
-        const sections = SECTIONS.map((section) =>
-            screen
-                .getByRole('heading', { level: 2, name: section.heading })
-                .closest('section'),
-        );
-        const sectionList = sections[0]?.parentElement;
-
-        expect(sectionList).toHaveClass(
-            '[&>*:not(:last-child)]:pb-10',
-            '[&>*:not(:first-child)]:pt-10',
-        );
-        expect(sectionList).not.toHaveClass(
-            '[&>*]:pt-10',
-            '[&>*:first-child]:pt-0',
-        );
-    });
-
-    it('caps paragraphs and list items at a readable measure', () => {
-        renderDocument();
-
-        for (const text of [
-            'What is held, and what leaves the server.',
-            'Your name and your Strava athlete id.',
-            'Only you see your runs.',
-        ]) {
-            expect(screen.getByText(text)).toHaveClass('max-w-[44ch]');
+        for (const section of SECTIONS) {
+            expect(
+                screen.getByText(section.heading).closest('details'),
+            ).not.toHaveAttribute('open');
         }
+    });
+
+    it('opens the section the address points at, so the old AI-use link lands on it', () => {
+        window.location.hash = '#notes';
+        const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+        renderDocument();
+
         expect(
-            screen.getByRole('heading', { level: 1, name: 'privacy policy' }),
-        ).not.toHaveClass('max-w-[44ch]');
+            screen.getByText('how temari writes your notes').closest('details'),
+        ).toHaveAttribute('open');
+        expect(
+            screen.getByText('what is stored').closest('details'),
+        ).not.toHaveAttribute('open');
+        expect(scrolled).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['terms', '/settings', 'Settings'],
+        ['privacy', '/settings', 'Settings'],
+        ['training-disclaimer', '/plan', 'Plan'],
+    ])('leads a signed-in reader of %s back to %s', (slug, href, label) => {
+        setMockPage({ auth: { user: makeUser() } });
+        renderDocument({ slug });
+
+        expect(
+            screen.getByRole('link', { name: `Back to ${label}` }),
+        ).toHaveAttribute('href', href);
+    });
+
+    it('leads a signed-out reader back to login', () => {
+        setMockPage({ auth: { user: null } });
+        renderDocument();
+
+        expect(
+            screen.getByRole('link', { name: 'Back to Login' }),
+        ).toHaveAttribute('href', '/login');
     });
 
     it('turns a bare URL in the copy into a link', () => {
@@ -132,6 +135,25 @@ describe('Legal/Document', () => {
             'https://www.strava.com/settings/apps',
         );
         expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    });
+
+    it('leaves the punctuation after a URL out of the link', () => {
+        renderDocument({
+            sections: [
+                {
+                    heading: 'ending it',
+                    paragraphs: [
+                        'Go to https://www.strava.com/settings/apps, then.',
+                    ],
+                },
+            ],
+        });
+
+        expect(
+            screen.getByRole('link', {
+                name: 'https://www.strava.com/settings/apps',
+            }),
+        ).toHaveAttribute('href', 'https://www.strava.com/settings/apps');
     });
 
     it('links to the other documents but not to itself', () => {

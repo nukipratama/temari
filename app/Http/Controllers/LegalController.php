@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Support\LegalDocuments;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,6 +31,9 @@ class LegalController extends Controller
      */
     private static function render(array $document): Response
     {
-        return Inertia::render('Legal/Document', $document);
+        return Inertia::render('Legal/Document', [
+            ...$document,
+            'updated' => mb_strtolower(Carbon::parse($document['updated'])->format('j M Y')),
+        ]);
     }
 }
