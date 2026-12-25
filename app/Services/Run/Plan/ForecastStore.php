@@ -118,8 +118,8 @@ final readonly class ForecastStore
     /** Works out everything the Plan and Race pages ask of the forecast, where it is not known yet. */
     public function prepare(User $user, Season $season, RaceGoal $race, Carbon $today): void
     {
-        $this->following($user, $season, $today);
-        if ($this->shortfall($user, $season, $race, $today) !== null && LongRunReach::mayMove($race, $today)) {
+        $following = $this->following($user, $season, $today);
+        if ($this->longRunReach->shortfall($user, $season, $race, $today, $following) !== null && LongRunReach::mayMove($race, $today)) {
             $this->answer('later-race', $user, $season, $today, fn (): ?array => $this->longRunReach->laterRace($user, $season, $race->fresh() ?? $race, $today));
         }
     }

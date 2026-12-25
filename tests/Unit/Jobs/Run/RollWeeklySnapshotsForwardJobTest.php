@@ -17,7 +17,8 @@ it('is unique per athlete and rolls their dirty weeks forward', function (): voi
     $user = User::factory()->create();
     /** @var WeeklyAggregator&MockInterface $aggregator */
     $aggregator = Mockery::mock(WeeklyAggregator::class);
-    $aggregator->shouldReceive('rollForwardDirty')->once()->with(Mockery::on(fn (User $u): bool => $u->id === $user->id));
+    $aggregator->shouldReceive('rollForwardDirty')->once()->with(Mockery::on(fn (User $u): bool => $u->id === $user->id))
+        ->andReturnUsing(fn () => Queue::assertNotPushed(PrepareForecastJob::class));
 
     $job = new RollWeeklySnapshotsForwardJob($user->id);
     expect($job)->toBeInstanceOf(ShouldBeUnique::class)

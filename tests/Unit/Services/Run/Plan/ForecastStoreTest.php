@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\SeasonPerformance;
 use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
@@ -208,13 +209,21 @@ it('runs no forecast for a race the longest run is never held against, and answe
     'a race day gone by' => [21_097, false, '2026-11-16'],
 ]);
 
-it('still knows its answers once a page view stamps the season with what no forecast reads', function (): void {
+it('still knows its answers once a page view or a settled record stamps the season with what no forecast reads', function (): void {
     [$user, $season, $race] = forecastStoreAthlete();
     app(ForecastStore::class)->prepare($user, $season, $race, Carbon::today());
 
-    $season->update(['under_ready_noted_at' => now(), 'block_goals_appended_at' => now()->addMinute()]);
+    DB::table('seasons')->where('id', $season->id)->update([
+        'under_ready_noted_at' => now(),
+        'block_goals_appended_at' => now()->addMinute(),
+        'process_pct' => 81,
+        'performance_state' => SeasonPerformance::cases()[0]->value,
+        'record_settled_at' => now(),
+        'updated_at' => now()->addMinute(),
+    ]);
+    $season = nonNull($season->fresh());
     app()->forgetScopedInstances();
 
     expect(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->following($user, $season, Carbon::today())))->toBeFalse()
-        ->and(app(ForecastStore::class)->knownLaterRace($user, nonNull($season->fresh()), $race, Carbon::today()))->not->toBeNull();
+        ->and(app(ForecastStore::class)->knownLaterRace($user, $season, $race, Carbon::today()))->not->toBeNull();
 });
