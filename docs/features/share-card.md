@@ -154,7 +154,7 @@ photo or video in a story editor, in the genre of Strava's stats overlay. Six sh
 | Ring | The run card's ring over the figure and its facts |
 | Three numbers | Distance, pace and time stacked, each under its label |
 | Big number | The distance as one huge figure, with what the run was and its time beside temari's name |
-| Route + place | The route line, then the place on two lines split as the run page splits them; no place, no lines |
+| Route + place | The route line, then the place over its city; no place, no lines |
 | Temari's line | The run's caption as a justified paragraph, stepped down until all of it stands |
 | Splits | The session, distance and time over a bar per printed row. Every bar starts flush left with its pace after its end, and a small note follows only where the pace does not say it: warm-up, cool-down, a rep's length or time when reps differ, a race's kms. Recoveries are short thin lines. More than ten reps sit in two columns, more than twenty in three |
 

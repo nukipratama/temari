@@ -43,7 +43,7 @@ describe('print facts', () => {
         );
     });
 
-    it('prints places in lowercase, split as the run page splits them, and a race name as typed', () => {
+    it('prints a place over its city in lowercase, and a race name as typed', () => {
         const print = facts({
             place: 'Gelora Bung Karno, Jakarta Pusat, DKI Jakarta, Indonesia',
             race_name: 'Jakarta City 10K',
@@ -51,9 +51,10 @@ describe('print facts', () => {
 
         expect(print.place).toBe('gelora bung karno');
         expect(print.placeLines).toEqual([
-            'gelora bung karno, jakarta pusat',
-            'dki jakarta, indonesia',
+            'gelora bung karno',
+            'jakarta pusat',
         ]);
+        expect(facts({ place: 'Monas' }).placeLines).toEqual(['monas', null]);
         expect(print.raceName).toBe('Jakarta City 10K');
         expect(facts({ place: null }).placeLines).toBeNull();
     });

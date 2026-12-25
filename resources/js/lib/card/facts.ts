@@ -9,7 +9,7 @@ import type {
 import type { HeroTone } from '@/lib/effort';
 
 import { sessionName } from '@/lib/card/splits';
-import { placeName, splitLocationLines } from '@/lib/location';
+import { placeName } from '@/lib/location';
 import { projectPolyline } from '@/lib/route';
 
 /**
@@ -33,7 +33,7 @@ export interface PrintFacts {
     heartRate: string | null;
     elevation: string | null;
     place: string | null;
-    /** The place, then its city or region, as the run page splits them. */
+    /** The place, then its city. */
     placeLines: [string, string | null] | null;
     weather: string | null;
     date: string;
@@ -93,7 +93,7 @@ export function printFacts(
         heartRate: options.hr ? payload.heart_rate : null,
         elevation: options.elevation ? payload.elevation : null,
         place: place === null ? null : placeName(place),
-        placeLines: place === null ? null : splitLocationLines(place),
+        placeLines: place === null ? null : [placeName(place), cityOf(place)],
         weather: options.weather ? payload.weather : null,
         date: payload.date,
         clock: payload.clock,
@@ -105,6 +105,10 @@ export function printFacts(
         flavor: payload.flavor,
         splits: payload.splits,
     };
+}
+
+function cityOf(place: string): string | null {
+    return place.split(', ')[1] ?? null;
 }
 
 function pillOf(payload: CardFactsPayload): string | null {
