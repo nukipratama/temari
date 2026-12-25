@@ -242,7 +242,7 @@ one call that commits to a single reading of the run (`pacing`, `heart_rate`,
 `{title, body, caption, claims}`: a lowercase headline, a 150-220 word body in 2
 connected paragraphs, a share caption in temari's voice (no pronoun for the
 athlete, sentence case) that is one paragraph of 3-4 full sentences and at most 80 words about the whole run: the session's shape and, on a session of reps, their pace, then whichever of the distance, time and average pace tells the story, leading with what went well and stating a fade as a fact. It holds at most 6 numbers besides an interval session's rep count and rep distance, and never mentions the heart rate, which the card shows on its own. And 0-3 claims that each back the reading with one concrete thing. The
-caption prints only on the share card, its stickers and the share sheet
+caption prints only on temari's line sticker and goes with a shared link
 ([[share-card]]), never on this page. Opened, the card renders the whole body, capped at prose width with its paragraph breaks kept, then the claims under a hairline (`AnalysisStatus` `renderDetails`). `RunController` sends the claims beside the `title` and `content`
 (body) every narration payload carries. Each claim is `{anchor, text, value?,
 delta?}`, with its value and delta as chips and a control that opens the row

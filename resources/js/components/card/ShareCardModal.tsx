@@ -35,7 +35,7 @@ export interface ShareCardTarget {
     facts: CardFactsPayload | null;
     /** Run detail page URL, the fallback when native file sharing isn't available. */
     shareUrl: string;
-    /** Temari's share caption. It rides along as the share sheet's text; temari's line sticker prints it. */
+    /** Temari's share caption. It goes along with a shared link; temari's line sticker prints it. */
     quote: string | null;
 }
 
@@ -168,10 +168,12 @@ export default function ShareCardModal({
                         title: `${card.name} · Temari`,
                     });
                 } catch (error) {
-                    const closed =
+                    const closedOrAlreadyOpen =
                         error instanceof DOMException &&
-                        error.name === 'AbortError';
-                    if (!closed) {
+                        ['AbortError', 'InvalidStateError'].includes(
+                            error.name,
+                        );
+                    if (!closedOrAlreadyOpen) {
                         setStatus({
                             tone: 'err',
                             text: "couldn't share the print. try download instead.",

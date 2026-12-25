@@ -388,6 +388,11 @@ describe('ShareCardModal', () => {
             message: null,
         },
         {
+            outcome: 'stays quiet when a second tap finds it open',
+            error: new DOMException('pending', 'InvalidStateError'),
+            message: null,
+        },
+        {
             outcome: 'says so when the sheet fails',
             error: new DOMException('denied', 'NotAllowedError'),
             message: "couldn't share the print. try download instead.",
