@@ -45,6 +45,16 @@ final readonly class ForecastStore
         'weekly_snapshots',
     ];
 
+    /** What a page view or a finished season writes on the season row and no forecast reads. */
+    private const array SEASON_STAMPS = [
+        'block_goals_appended_at',
+        'performance_state',
+        'process_pct',
+        'record_settled_at',
+        'under_ready_noted_at',
+        'updated_at',
+    ];
+
     /** How far back a run's time in each zone is read. */
     private const int ZONE_WEEKS = 8;
 
@@ -74,7 +84,9 @@ final readonly class ForecastStore
     /** @return array{km: float, tapering: bool}|null {@see LongRunReach::shortfall()} */
     public function shortfall(User $user, Season $season, RaceGoal $race, Carbon $today): ?array
     {
-        return $this->longRunReach->shortfall($user, $season, $race, $today, $this->following($user, $season, $today));
+        return LongRunReach::isMeasured($season, $race, $today)
+            ? $this->longRunReach->shortfall($user, $season, $race, $today, $this->following($user, $season, $today))
+            : null;
     }
 
     /**
@@ -85,6 +97,10 @@ final readonly class ForecastStore
      */
     public function knownLaterRace(User $user, Season $season, RaceGoal $race, Carbon $today): ?array
     {
+        if (! LongRunReach::isMeasured($season, $race, $today)) {
+            return ['answer' => null];
+        }
+
         $state = self::state($user, $season, $today);
         /** @var array{answer: Following}|null $following */
         $following = Cache::get(self::key('following', $user, $state));
@@ -99,9 +115,10 @@ final readonly class ForecastStore
         return Cache::get(self::key('later-race', $user, $state));
     }
 
-    /** Works out everything the Race page asks of the forecast, where it is not known yet. */
+    /** Works out everything the Plan and Race pages ask of the forecast, where it is not known yet. */
     public function prepare(User $user, Season $season, RaceGoal $race, Carbon $today): void
     {
+        $this->following($user, $season, $today);
         if ($this->shortfall($user, $season, $race, $today) !== null && LongRunReach::mayMove($race, $today)) {
             $this->answer('later-race', $user, $season, $today, fn (): ?array => $this->longRunReach->laterRace($user, $season, $race->fresh() ?? $race, $today));
         }
@@ -150,7 +167,16 @@ final readonly class ForecastStore
 
     private static function state(User $user, Season $season, Carbon $today): string
     {
-        return hash('xxh128', serialize([RunningBuild::commit(), $today->toDateString(), $season->getAttributes(), self::fingerprint($user, $season, $today)]));
+        return hash('xxh128', serialize([RunningBuild::commit(), $today->toDateString(), self::withoutStamps($season->getAttributes()), self::fingerprint($user, $season, $today)]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $season
+     * @return array<string, mixed>
+     */
+    private static function withoutStamps(array $season): array
+    {
+        return array_diff_key($season, array_flip(self::SEASON_STAMPS));
     }
 
     /** @return list<mixed> */
@@ -158,7 +184,8 @@ final readonly class ForecastStore
     {
         $rows = [];
         foreach (self::TABLES as $table) {
-            $rows[] = DB::table($table)->where('user_id', $user->id)->orderBy('id')->get()->map(static fn (object $row): array => (array) $row)->all();
+            $rows[] = DB::table($table)->where('user_id', $user->id)->orderBy('id')->get()
+                ->map(static fn (object $row): array => $table === 'seasons' ? self::withoutStamps((array) $row) : (array) $row)->all();
         }
         $since = $today->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(self::ZONE_WEEKS);
 

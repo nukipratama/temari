@@ -18,7 +18,7 @@ use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Carbon;
 
-/** Works out what the Race page asks of the forecast before the page asks, as the plan toward the race now stands. */
+/** Works out what the Plan and Race pages ask of the forecast before they ask, as the plan toward the race now stands. */
 #[Tries(3)]
 #[Backoff([30, 120])]
 #[Timeout(60)]

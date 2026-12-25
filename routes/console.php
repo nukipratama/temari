@@ -115,6 +115,11 @@ $alertOnFailure(Schedule::command('ai:trend-read arc')->dailyAt('06:00')->withou
 // repairs the affected date immediately; this is the rest-day and missed-event backstop.
 $alertOnFailure(Schedule::command('trend:snapshot-daily')->dailyAt('03:45')->withoutOverlapping(55), 'trend:snapshot-daily');
 
+// 03:52 daily: work out the forecast Plan and Race open with, for the day just begun. After
+// the nightly entries that change what it reads: the race close, the compliance pass, Monday's
+// regeneration and the weather corrections. Free and LLM-free; a miss is worked out on the first view.
+Schedule::command('plan:prepare-forecasts')->dailyAt('03:52')->withoutOverlapping(10);
+
 // Hourly self-heal sweep: re-kicks the earliest stalled AI block per user
 // (weekly + monthly + per-activity chains, plus card/PR/briefing/profile/trend narration) — for
 // cost-ceiling pauses (release at the midnight dailyCost() reset) and transient

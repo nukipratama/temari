@@ -183,3 +183,38 @@ it('works an answer out from the rows as they stand, whatever the request read b
     'the days to run on' => ['training_preferences', 'sessions_per_week', 5],
     'the runs' => ['activity_details', 'distance', 4_321],
 ]);
+
+it('runs no forecast for a race the longest run is never held against, and answers as before', function (int $distanceM, bool $increasesHeld, string $today): void {
+    [$user, $season, $race] = forecastStoreAthlete();
+    DB::table('race_goals')->where('id', $race->id)->update(['distance_m' => $distanceM]);
+    DB::table('seasons')->where('id', $season->id)->update(['increases_held' => $increasesHeld]);
+    $season = nonNull($season->fresh());
+    $race = nonNull($race->fresh());
+    $today = Carbon::parse($today);
+    $shortfall = 'unread';
+    $laterRace = 'unread';
+
+    $workedOut = forecastWorkedOut(function () use ($user, $season, $race, $today, &$shortfall, &$laterRace): void {
+        $shortfall = app(ForecastStore::class)->shortfall($user, $season, $race, $today);
+        $laterRace = app(ForecastStore::class)->knownLaterRace($user, $season, $race, $today);
+    });
+
+    expect($workedOut)->toBeFalse()
+        ->and($shortfall)->toBeNull()->toBe(app(LongRunReach::class)->shortfall($user, $season, $race, $today))
+        ->and($laterRace)->toBe(['answer' => null]);
+})->with([
+    'a marathon' => [42_195, false, '2026-09-21'],
+    'a season holding its increases' => [21_097, true, '2026-09-21'],
+    'a race day gone by' => [21_097, false, '2026-11-16'],
+]);
+
+it('still knows its answers once a page view stamps the season with what no forecast reads', function (): void {
+    [$user, $season, $race] = forecastStoreAthlete();
+    app(ForecastStore::class)->prepare($user, $season, $race, Carbon::today());
+
+    $season->update(['under_ready_noted_at' => now(), 'block_goals_appended_at' => now()->addMinute()]);
+    app()->forgetScopedInstances();
+
+    expect(forecastWorkedOut(fn (): ?array => app(ForecastStore::class)->following($user, $season, Carbon::today())))->toBeFalse()
+        ->and(app(ForecastStore::class)->knownLaterRace($user, nonNull($season->fresh()), $race, Carbon::today()))->not->toBeNull();
+});

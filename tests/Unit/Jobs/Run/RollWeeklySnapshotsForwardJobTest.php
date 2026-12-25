@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Jobs\Run\PrepareForecastJob;
 use App\Jobs\Run\RollWeeklySnapshotsForwardJob;
 use App\Models\User;
 use App\Services\Run\Metrics\WeeklyAggregator;
@@ -19,12 +20,15 @@ it('is unique per athlete and rolls their dirty weeks forward', function (): voi
     $aggregator->shouldReceive('rollForwardDirty')->once()->with(Mockery::on(fn (User $u): bool => $u->id === $user->id));
 
     $job = new RollWeeklySnapshotsForwardJob($user->id);
-    $job->handle($aggregator);
-
     expect($job)->toBeInstanceOf(ShouldBeUnique::class)
         ->and($job->uniqueId())->toBe((string) $user->id)
         ->and(Queue::connection('sync')->getJobTries($job))->toBe(3)
         ->and(Queue::connection('sync')->getJobBackoff($job))->toBe('30,120');
+
+    Queue::fake();
+    $job->handle($aggregator);
+
+    Queue::assertPushed(PrepareForecastJob::class, fn (PrepareForecastJob $prepare): bool => $prepare->userId === $user->id);
 });
 
 it('never rolls the demo forward', function (): void {
