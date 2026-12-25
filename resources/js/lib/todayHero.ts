@@ -10,6 +10,7 @@ import type {
 import { type HeroTone, sessionTypeEffort } from '@/lib/effort';
 import { formatPace, formatRaceTime } from '@/lib/pace';
 import {
+    briefLongLabel,
     judgedDayResult,
     SESSION_TYPE_LABEL,
     sessionHint,
@@ -40,8 +41,12 @@ function share(done: number, whole: number): number | null {
     return whole > 0 ? done / whole : null;
 }
 
-/** "easy day", "tempo day"; a long run or named work keeps its own name. */
+/** "easy day", "tempo day"; a long run or named work keeps its own name, shortened to fit. */
 function heroSessionName(day: WeekPlanDay): string {
+    const brief = briefLongLabel(day);
+    if (brief !== null) {
+        return brief;
+    }
     const label = sessionLabel(day);
     const plain = label === SESSION_TYPE_LABEL[day.session_type];
 

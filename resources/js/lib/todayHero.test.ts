@@ -69,6 +69,32 @@ describe('todayHero', () => {
         ).toBe('time trial');
     });
 
+    it.each([
+        [
+            'fast finish',
+            { fast_finish: { pace_kind: '10k', pace_source: 'goal' } },
+        ],
+        [
+            'goal-pace long',
+            { race_long: { pace_kind: 'marathon', pace_source: 'goal' } },
+        ],
+        [
+            'stepping-stone long',
+            {
+                race_long: {
+                    pace_kind: 'marathon',
+                    pace_source: 'stepping_stone',
+                },
+            },
+        ],
+        [
+            'marathon-pace long',
+            { race_long: { pace_kind: 'marathon', pace_source: 'supported' } },
+        ],
+    ] as const)('shortens a long run with hard work to "%s"', (name, work) => {
+        expect(heroFor({ session_type: 'long', ...work }).facts[0]).toBe(name);
+    });
+
     it('fills the day ring with what was run, against the distance the day was judged at', () => {
         expect(
             heroFor({

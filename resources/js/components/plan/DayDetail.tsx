@@ -22,17 +22,15 @@ import {
     deltaDirection,
     easedFromDelta,
     fallOffTiltWhy,
-    fastFinishPaceLabel,
     judgedDayResult,
     paceEaseDelta,
-    raceLongPaceLabel,
     sessionHint,
     SESSION_TYPE_LABEL,
     sessionLabel,
     TIME_TRIAL_LABEL,
     UNAIMED_TRIAL_LABEL,
     VERDICT_MEANING,
-    workLabel,
+    workPaceLabel,
     volumeAdjustedFrom,
     weekdayLabel,
 } from '@/lib/plan';
@@ -511,11 +509,7 @@ export default function DayDetail({ day }: Readonly<{ day: EditablePlanDay }>) {
             )}
             <SessionBarGraph
                 segments={day.segments}
-                workPaceLabel={
-                    workLabel(day) ??
-                    fastFinishPaceLabel(day) ??
-                    raceLongPaceLabel(day)
-                }
+                workPaceLabel={workPaceLabel(day)}
                 closesAtGoalPace={day.closes_at_goal_pace}
             />
             {day.pacing && (
