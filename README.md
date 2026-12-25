@@ -17,9 +17,9 @@
 
 1. **Sync.** Connect Strava once; each new run arrives by itself, with weather and a place name added.
 2. **Measure.** Pace, splits, heart rate zones, training load, records and fitness estimates. [Training load](docs/architecture/training-load-metrics.md)
-3. **Match.** temari looks for the most similar run from your own past year, never other runners. [Matching](docs/architecture/past-you-engine.md)
+3. **Match.** temari looks for a similar run from your own past year, never other runners. [Matching](docs/architecture/past-you-engine.md)
 4. **Plan.** A fixed set of training rules builds the week; no AI decides what you run. [Plan](docs/features/plan-periodizer.md)
-5. **Tell.** A language model writes the notes from those numbers. When it is off or over its daily budget, simple rules write them. [Narration](docs/architecture/ai-pipeline.md)
+5. **Tell.** A language model writes the notes from those numbers. Past its daily budget, simple rules write them; with no model set up, they wait. [Narration](docs/architecture/ai-pipeline.md)
 
 ## Built with
 
