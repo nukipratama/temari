@@ -54,7 +54,7 @@ class RunnerProfile extends Model
         // Keep the shared `hrZonesChangedAt` Inertia prop in step with the
         // stored marker.
         static::saved(function (RunnerProfile $profile): void {
-            SharedPropCacheKey::HrZonesChangedAt->forget($profile->user_id);
+            DB::afterCommit(fn () => SharedPropCacheKey::HrZonesChangedAt->forget($profile->user_id));
         });
     }
 
