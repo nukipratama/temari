@@ -112,7 +112,7 @@ export default function Calendar({
                     gauge={false}
                     heading={
                         <MonthNav
-                            label={monthLabel}
+                            label={monthLabel.toLowerCase()}
                             prevMonth={prevMonth}
                             nextMonth={nextMonth}
                         />

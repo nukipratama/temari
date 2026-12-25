@@ -32,7 +32,7 @@ A runner's personal heart-rate zones, so every run is scored against *their* phy
 
 ## The panel
 
-The closed row reads "max 180 · estimated" (or "from Strava", "set by you"). Opened, [HrZonesPanel](../../resources/js/components/settings/HrZonesPanel.tsx) says where the zones came from, then draws:
+The closed row reads "max 180 · estimated" (or "zones from Strava", "set by you"). Opened, [HrZonesPanel](../../resources/js/components/settings/HrZonesPanel.tsx) says where the zones came from, then draws:
 
 1. **max HR and resting HR** — two bpm inputs, two-up on the mobile column and four-up above 900px. "work them out from max and resting" recomputes the bounds from these, only when tapped.
 2. **The five zone bounds** — one input per zone, its **lower** bound. Bounds are derived client-side by `deriveBounds(maxHr, restingHr)` as `round(resting + pct × (max − resting))` using the **Karvonen %HRR** breakpoints `[0.488, 0.664, 0.792, 0.904, 0.968]`, mirrored from the server request so the preview matches the stored result byte for byte.
@@ -41,7 +41,7 @@ There is deliberately **no upper-bound field**. `UpdateHrZonesRequest` rejects a
 
 Edits wait in the page's save bar ([[settings]]), which sends `max_hr`, `resting_hr` and the five pairs to `PATCH /settings/zones`. `zoneProblems()` mirrors the server's rules, so a number out of range or zones out of order are marked on the field and shut save.
 
-Source `strava`/`manual` also show "reset to default", and `manual` a scope-gated "resync from Strava". Both ask first in a `TemariNudgeModal`, since each overwrites the zones in place, then act at once and reload just the `hrZones` Inertia prop (`router.reload({ only: ['hrZones'] })`). Unsaved zone edits are dropped then, because the zones they were made on are gone; every other unsaved setting stays.
+Source `strava`/`manual` also show "reset to default", and `manual` a scope-gated "resync from Strava". Both ask first in a `TemariNudgeModal`, since each overwrites the zones in place, then act at once and reload just the `hrZones` Inertia prop (`router.reload({ only: ['hrZones'] })`). Unsaved zone edits are dropped then, because the zones they were made on are gone, unless a paused Strava link meant nothing was synced; every other unsaved setting stays.
 
 ## Server side
 

@@ -155,7 +155,7 @@ describe('calendar', () => {
     it('renders the month label and the three-letter weekday header', () => {
         render(<Calendar {...BASE_PROPS} cells={TWO_WEEK_CELLS} />);
         expect(
-            screen.getByRole('heading', { name: 'May 2026' }),
+            screen.getByRole('heading', { name: 'may 2026' }),
         ).toBeInTheDocument();
         for (const day of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) {
             expect(screen.getByText(day)).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('calendar', () => {
         );
 
         expect(
-            screen.getByRole('heading', { name: 'May 2026' }),
+            screen.getByRole('heading', { name: 'may 2026' }),
         ).toBeInTheDocument();
         expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
             0,
@@ -386,7 +386,7 @@ describe('calendar', () => {
     it('renders the page chrome even with an empty cells array', () => {
         render(<Calendar {...BASE_PROPS} cells={[]} />);
         expect(
-            screen.getByRole('heading', { name: 'May 2026' }),
+            screen.getByRole('heading', { name: 'may 2026' }),
         ).toBeInTheDocument();
         expect(
             screen.getByRole('button', { name: 'effort key' }),

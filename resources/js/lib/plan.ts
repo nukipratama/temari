@@ -310,8 +310,10 @@ export function easedFromDelta(
         typeFrom: fromType === toType ? null : fromType,
         typeTo: toType,
         distanceFrom:
-            easedFrom.distance_km === null ? null : `${easedFrom.distance_km}`,
-        distanceTo: `${day.distance_km}`,
+            easedFrom.distance_km === null
+                ? null
+                : easedFrom.distance_km.toFixed(1),
+        distanceTo: day.distance_km.toFixed(1),
         direction:
             easedFrom.distance_km === null
                 ? 'down'

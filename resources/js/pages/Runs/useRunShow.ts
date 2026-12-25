@@ -11,12 +11,8 @@ import type {
     StreamSummary,
 } from '@/types/inertia';
 
-import { formatKm, formatPace, paceSecPerKm } from '@/lib/pace';
-import {
-    avgCadenceFromDetail,
-    fastestKmFromDetail,
-    cardPropsFromDetail,
-} from '@/lib/runcard';
+import { paceSecPerKm } from '@/lib/pace';
+import { cardPropsFromDetail } from '@/lib/runcard';
 
 /** The run's RunCard, enriched with the facts/edition/share fields this page's
  *  card section needs (see RunController::cardPayload). */
@@ -46,17 +42,12 @@ export function useRunShow({
 
     const mood: Mood = storyLine?.mood ?? moodFallback;
 
-    const km = formatKm(detail.distance);
     const paceSec = paceSecPerKm(detail.elapsed_time, detail.distance);
-    const pace = paceSec != null ? formatPace(paceSec) : '—';
     const hr =
         detail.average_heartrate != null
             ? Math.round(detail.average_heartrate)
             : null;
     const cardProps = useMemo(() => cardPropsFromDetail(detail), [detail]);
-    const cardBadges = useMemo(() => (card?.badges ?? []).slice(0, 3), [card]);
-    const cadence = avgCadenceFromDetail(detail);
-    const fastestKm = fastestKmFromDetail(detail);
 
     const shareData: ShareCardTarget | null = useMemo(
         () =>
@@ -77,14 +68,9 @@ export function useRunShow({
         laps,
         partialSplit,
         mood,
-        km,
-        pace,
         paceSec,
         hr,
         cardProps,
-        cardBadges,
-        cadence,
-        fastestKm,
         shareData,
     };
 }

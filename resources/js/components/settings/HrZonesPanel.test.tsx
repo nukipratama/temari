@@ -67,7 +67,7 @@ describe('zonesSummary', () => {
     it.each([
         ['default', 'max 180 · estimated'],
         ['observed', 'max 180 · estimated'],
-        ['strava', 'max 180 · from Strava'],
+        ['strava', 'max 180 · zones from Strava'],
         ['manual', 'max 180 · set by you'],
     ] as const)('says where %s zones came from', (source, summary) => {
         expect(zonesSummary({ ...DEFAULT_PAYLOAD, source })).toBe(summary);
@@ -283,10 +283,16 @@ describe('HrZonesPanel', () => {
         const [, , options] = vi.mocked(router).post.mock.calls[0] as [
             string,
             unknown,
-            { onSuccess?: () => void },
+            { onSuccess?: (page: { props: object }) => void },
         ];
-        act(() => options.onSuccess?.());
+        vi.mocked(router.reload).mockReset();
+        act(() =>
+            options.onSuccess?.({ props: { flash: { info: 'paused' } } }),
+        );
+        expect(onReplaced).not.toHaveBeenCalled();
+        expect(router.reload).not.toHaveBeenCalled();
 
+        act(() => options.onSuccess?.({ props: { flash: { info: null } } }));
         expect(onReplaced).toHaveBeenCalledOnce();
         expect(router.reload).toHaveBeenCalledWith({ only: ['hrZones'] });
     });

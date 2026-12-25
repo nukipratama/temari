@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Jobs\Run\PrepareForecastJob;
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
@@ -47,13 +48,15 @@ it('dispatches one follow-up after a run that was marked dirty', function (): vo
     expect(Cache::has(RecalibrateTrainingHistoryJob::dirtyMarkerKey($user->id)))->toBeFalse();
 });
 
-it('does not dispatch a follow-up after a clean run', function (): void {
+it('has only the forecast prepared after a clean run', function (): void {
     Bus::fake();
     $user = User::factory()->create();
 
     new RecalibrateTrainingHistoryJob($user->id)->handle(app(PlanRecalibrationService::class));
 
-    Bus::assertNothingDispatched();
+    Bus::assertDispatchedTimes(PrepareForecastJob::class, 1);
+    Bus::assertDispatched(fn (PrepareForecastJob $job): bool => $job->userId === $user->id);
+    Bus::assertNotDispatched(RecalibrateTrainingHistoryJob::class);
 });
 
 it('queues its next step at once while runs are left, and leaves the dirty mark for the last one', function (): void {
@@ -68,6 +71,7 @@ it('queues its next step at once while runs are left, and leaves the dirty mark 
 
     Bus::assertDispatchedTimes(RecalibrateTrainingHistoryJob::class, 1);
     Bus::assertDispatched(fn (RecalibrateTrainingHistoryJob $job): bool => $job->userId === $user->id && $job->delay === null);
+    Bus::assertNotDispatched(PrepareForecastJob::class);
     expect(Cache::has(RecalibrateTrainingHistoryJob::dirtyMarkerKey($user->id)))->toBeTrue()
         ->and($user->refresh()->plan_recalibration_completed_at)->toBeNull();
 });

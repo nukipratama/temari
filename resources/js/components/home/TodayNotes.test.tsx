@@ -68,7 +68,7 @@ describe('TodayNotes', () => {
             }),
         });
 
-        expect(container).toHaveTextContent(/km\s*9\s*↓\s*6/);
+        expect(container).toHaveTextContent(/km\s*9\.0\s*↓\s*6\.0/);
     });
 
     it('shows an eased pace without calling it up or down', () => {

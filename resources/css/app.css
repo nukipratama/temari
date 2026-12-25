@@ -1083,19 +1083,9 @@ body:has(#app > *) #boot-shell {
     .narration {
         @apply font-sans text-[0.875rem] leading-[1.45] text-foreground;
     }
-    /* Narrator prose, compact tier — list rows, calendar cells, recap cards. */
+    /* Narrator prose, compact tier, for the devtools narration rows. */
     .narration-dense {
         @apply font-sans text-[0.75rem] leading-[1.45] text-foreground;
-    }
-
-    /* Rarity halo — every card gets a calm, static glow ring in its own
-       `--rarity` color (the loot-ladder hex, set per card from JS), same
-       strength on every tier. `inset` keeps the bloom inside the card's own
-       border. This is the ONLY foil treatment, so the route stays the hero. */
-    .card-glow {
-        box-shadow:
-            0 0 0 1px color-mix(in oklab, var(--rarity, white) 55%, transparent),
-            inset 0 0 calc(16px * var(--glow-strength, 1)) color-mix(in oklab, var(--rarity, white) 65%, transparent);
     }
 }
 

@@ -74,10 +74,8 @@ describe('useRunShow', () => {
         expect(result.current.mood).toBe('wobbly');
     });
 
-    it('formats km, pace and hr from the detail', () => {
+    it('reads the average heart rate from the detail', () => {
         const { result } = renderHook(() => useRunShow(hookProps()));
-        expect(result.current.km).toBe('10.00');
-        expect(result.current.pace).not.toBe('—');
         expect(result.current.hr).toBe(150);
     });
 
@@ -121,25 +119,6 @@ describe('useRunShow', () => {
         );
         expect(result.current.perKm).toEqual([]);
         expect(result.current.partialSplit).toBeNull();
-    });
-
-    it('caps the share-card badge tags at 3', () => {
-        const { result } = renderHook(() =>
-            useRunShow(
-                hookProps({
-                    card: {
-                        ...runCard,
-                        badges: [
-                            'negative_split',
-                            'negative_split',
-                            'negative_split',
-                            'negative_split',
-                        ],
-                    },
-                }),
-            ),
-        );
-        expect(result.current.cardBadges).toHaveLength(3);
     });
 
     it('builds share data from the card, or null when there is no card', () => {

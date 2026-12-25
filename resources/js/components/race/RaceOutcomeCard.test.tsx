@@ -64,7 +64,7 @@ describe('RaceOutcomeCard', () => {
             />,
         );
 
-        expect(screen.getByText(/10\.04 km/)).toBeInTheDocument();
+        expect(screen.getByText(/10\.0 km/)).toBeInTheDocument();
         expect(screen.getByText(/49:10/)).toBeInTheDocument();
 
         fireEvent.click(

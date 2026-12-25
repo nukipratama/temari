@@ -406,8 +406,8 @@ describe('DayDetail', () => {
         renderDetail({ distance_km: 3, asked_km: 8 });
 
         expect(screen.getByText('km')).toBeInTheDocument();
-        expect(screen.getByText('8')).toBeInTheDocument();
-        expect(screen.getByText('3')).toBeInTheDocument();
+        expect(screen.getByText('8.0')).toBeInTheDocument();
+        expect(screen.getByText('3.0')).toBeInTheDocument();
         expect(screen.getByText('ahead on the week')).toBeInTheDocument();
         expect(screen.getByText('↓')).toHaveClass('text-text-2');
     });
@@ -649,14 +649,14 @@ describe('DayDetail', () => {
         expect(links).toHaveLength(2);
         expect(links[0]).toHaveAttribute('href', '/activities/11');
         expect(links[0]).toHaveAccessibleName(
-            'view activity · 06:00 · 5 km · 23:00',
+            'view activity · 06:00 · 5.0 km · 23:00',
         );
         expect(links[1]).toHaveAttribute('href', '/activities/12');
         expect(links[1]).toHaveAccessibleName(
-            'view activity · 06:00 · 7 km · 55:00',
+            'view activity · 06:00 · 7.0 km · 55:00',
         );
         // The summed distance must never appear beside one run's duration.
-        expect(screen.queryByText(/12 km · 55:00/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/12\.0 km · 55:00/)).not.toBeInTheDocument();
     });
 
     it('lists every run, each led by its start time', () => {
@@ -701,7 +701,7 @@ describe('DayDetail', () => {
         });
 
         expect(
-            screen.getByText('ran anyway · 12 km · 1:18:00'),
+            screen.getByText('ran anyway · 12.0 km · 1:18:00'),
         ).toBeInTheDocument();
     });
 
@@ -719,7 +719,7 @@ describe('DayDetail', () => {
         });
 
         expect(
-            screen.getByText('ran anyway · 5 km · 30:00'),
+            screen.getByText('ran anyway · 5.0 km · 30:00'),
         ).toBeInTheDocument();
     });
 

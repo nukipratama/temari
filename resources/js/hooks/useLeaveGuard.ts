@@ -21,6 +21,9 @@ export function useLeaveGuard(active: boolean, backHref: string) {
     const [leaving, setLeaving] = useState(false);
     const leavingRef = useRef(false);
     const armed = active && !leaving;
+    if (!active && exit !== null) {
+        setExit(null);
+    }
 
     const markLeaving = (value: boolean) => {
         leavingRef.current = value;

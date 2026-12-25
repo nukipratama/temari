@@ -34,9 +34,11 @@ const STATUS_LABEL: Record<string, string> = {
 /** Native-tooltip + accessible detail for a day cell: status, the 0-100
  *  compliance score when one exists, and whether a rest day got run anyway. */
 function dayDetail(day: WeekPlanDay): string {
+    const restKept =
+        day.session_type === 'rest' && !day.ran_anyway && !day.skipped;
     const verdict = ranHot(day) ? 'hot' : day.status;
     const status = day.skipped ? 'skip' : verdict;
-    const parts = [STATUS_LABEL[status] ?? status];
+    const parts = [restKept ? 'rest' : (STATUS_LABEL[status] ?? status)];
     if (day.session_type !== 'rest') {
         parts.push(
             `planned ${kmFigure(day.prescribed_km ?? day.distance_km)} km`,

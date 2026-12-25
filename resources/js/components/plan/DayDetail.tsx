@@ -6,6 +6,7 @@ import type { EditablePlanDay, PlanDay } from '@/lib/plan';
 
 import PacingSetter from '@/components/pacing/PacingSetter';
 import PacingSplits from '@/components/pacing/PacingSplits';
+import { kmFigure } from '@/components/plan/DayCell';
 import { AskedRanResult, ChangeRow } from '@/components/plan/DeltaPair';
 import QualityOverrideAction, {
     WhyLink,
@@ -41,7 +42,7 @@ import {
  * totals: mixing a summed distance with one run's clock would misreport it.
  */
 function daySummary(day: PlanDay): string {
-    const km = day.actual_km == null ? null : `${day.actual_km} km`;
+    const km = day.actual_km == null ? null : `${kmFigure(day.actual_km)} km`;
     const seconds = day.activities.reduce<number | null>(
         (total, run) =>
             run.seconds == null ? total : (total ?? 0) + run.seconds,
@@ -58,7 +59,9 @@ function daySummary(day: PlanDay): string {
  */
 function runSummary(run: PlanDay['activities'][number]): string {
     const time = run.seconds == null ? null : formatDurationHMS(run.seconds);
-    return [`${run.km} km`, time].filter((part) => part !== null).join(' · ');
+    return [`${kmFigure(run.km)} km`, time]
+        .filter((part) => part !== null)
+        .join(' · ');
 }
 
 function RunList({ runs }: Readonly<{ runs: PlanDay['activities'] }>) {
@@ -78,7 +81,9 @@ function RunList({ runs }: Readonly<{ runs: PlanDay['activities'] }>) {
                             <span className="w-12 flex-none">
                                 {run.started_at}
                             </span>
-                            <span className="flex-1">{run.km} km</span>
+                            <span className="flex-1">
+                                {kmFigure(run.km)} km
+                            </span>
                             {run.seconds != null && (
                                 <span>{formatDurationHMS(run.seconds)}</span>
                             )}
@@ -166,8 +171,8 @@ export function dayChanges(day: PlanDay) {
             adjustedFrom === null
                 ? null
                 : {
-                      from: `${adjustedFrom}`,
-                      to: `${day.distance_km}`,
+                      from: kmFigure(adjustedFrom),
+                      to: kmFigure(day.distance_km),
                       direction: deltaDirection(adjustedFrom, day.distance_km),
                       tag: trimmed ? 'trimmed' : 'topped up',
                       why: trimmed ? 'ahead on the week' : 'making up the week',
