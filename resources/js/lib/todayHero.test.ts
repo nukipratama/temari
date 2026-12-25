@@ -35,14 +35,13 @@ describe('todayHero', () => {
             pose: 'neutral',
             figure: '8.0',
             unit: 'km',
-            facts: ['easy day', 'to run', '6:00/km'],
+            facts: ['easy day', '6:00/km'],
         });
     });
 
     it('gives the work of a hard day without its range or approximate distance', () => {
         expect(heroFor(makeTempoDay()).facts).toEqual([
             'tempo day',
-            'to run',
             '20 min at 5:00/km',
         ]);
         expect(heroFor({ session_type: 'interval' }).tone).toBe('hard');
@@ -67,6 +66,32 @@ describe('todayHero', () => {
                 time_trial: { distance_m: 5_000, aim_time_sec: 1_410 },
             }).facts[0],
         ).toBe('time trial');
+    });
+
+    it.each([
+        [
+            'fast finish',
+            { fast_finish: { pace_kind: '10k', pace_source: 'goal' } },
+        ],
+        [
+            'goal-pace long',
+            { race_long: { pace_kind: 'marathon', pace_source: 'goal' } },
+        ],
+        [
+            'stepping-stone long',
+            {
+                race_long: {
+                    pace_kind: 'marathon',
+                    pace_source: 'stepping_stone',
+                },
+            },
+        ],
+        [
+            'marathon-pace long',
+            { race_long: { pace_kind: 'marathon', pace_source: 'supported' } },
+        ],
+    ] as const)('shortens a long run with hard work to "%s"', (name, work) => {
+        expect(heroFor({ session_type: 'long', ...work }).facts[0]).toBe(name);
     });
 
     it('fills the day ring with what was run, against the distance the day was judged at', () => {
@@ -122,6 +147,18 @@ describe('todayHero', () => {
         });
     });
 
+    it('keeps the short name of a skipped fast-finish long run', () => {
+        expect(
+            heroFor(
+                makeTempoDay({
+                    session_type: 'long',
+                    skipped: true,
+                    fast_finish: { pace_kind: '10k', pace_source: 'goal' },
+                }),
+            ).facts[0],
+        ).toBe('fast finish skipped');
+    });
+
     it('shows the run on a skipped day that was run after all', () => {
         expect(
             heroFor(makeTempoDay({ skipped: true, actual_km: 5 })),
@@ -160,7 +197,7 @@ describe('todayHero', () => {
             ).toMatchObject({
                 figure: '21.1',
                 unit: 'km',
-                facts: ['Jakarta Half', 'race day', 'to race'],
+                facts: ['Jakarta Half', 'race day'],
             });
         });
 
@@ -354,10 +391,10 @@ describe('sessionDetails', () => {
 });
 
 describe('dayHero', () => {
-    it('says where an unrun distance stands, as the page words it', () => {
+    it('words an unrun day only when the page asks for it', () => {
         const day = makeDay({});
 
-        expect(dayHero(day, null).facts).toContain('to run');
+        expect(dayHero(day, null).facts).toEqual(['easy day', '6:00/km']);
         expect(dayHero(day, null, 'planned').facts).toContain('planned');
     });
 });

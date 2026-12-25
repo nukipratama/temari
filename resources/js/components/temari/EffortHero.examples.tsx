@@ -32,7 +32,7 @@ export default {
             ),
         },
         {
-            name: 'steady, to run',
+            name: 'steady, ahead',
             render: () => (
                 <EffortHero
                     tone="steady"
@@ -40,13 +40,13 @@ export default {
                     week={0.38}
                     figure="7.0"
                     unit="km"
-                    facts={['tempo day', 'to run', '4 km at 5:49']}
+                    facts={['tempo day', '4 km at 5:49']}
                     voice="settle in first. the pace comes to you."
                 />
             ),
         },
         {
-            name: 'hard, to run',
+            name: 'hard, ahead',
             render: () => (
                 <EffortHero
                     tone="hard"
@@ -54,7 +54,7 @@ export default {
                     week={0.27}
                     figure="8.0"
                     unit="km"
-                    facts={['interval day', 'to run', '5 × 1 km at 5:17']}
+                    facts={['interval day', '5 × 1 km at 5:17']}
                     voice="the one that counts this week. start slower than you want to."
                 />
             ),
@@ -96,7 +96,7 @@ export default {
                     week={0.4}
                     figure="4.0"
                     unit="km"
-                    facts={['easy day', 'to run', '6:59/km']}
+                    facts={['easy day', '6:59/km']}
                     voice="yesterday's tempo is still open. today stays easy either way."
                     row={{
                         label: 'missed: tempo, 7.0 km',
@@ -119,7 +119,7 @@ export default {
                     }
                     figure="5.0"
                     unit="km"
-                    facts={['easy day', 'to run', '6:59/km']}
+                    facts={['easy day', '6:59/km']}
                     voice="slow enough to talk."
                 />
             ),

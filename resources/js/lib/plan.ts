@@ -417,6 +417,25 @@ export function raceLongPaceLabel(
     return paceSourceLabel(day.race_long);
 }
 
+const RACE_LONG_BRIEF: typeof RACE_LONG_LABEL = {
+    goal: 'goal-pace long',
+    stepping_stone: 'stepping-stone long',
+    supported: 'marathon-pace long',
+};
+
+/** A long run's hard work in two words, for the narrow column beside a hero's figure. */
+export function briefLongLabel(
+    day: Pick<PlanDay, 'fast_finish' | 'race_long'>,
+): string | null {
+    if (day.fast_finish !== null) {
+        return 'fast finish';
+    }
+
+    return day.race_long === null
+        ? null
+        : RACE_LONG_BRIEF[day.race_long.pace_source];
+}
+
 /** The session's name: a time trial, goal-pace work, a fast-finish long run or a marathon race long by its own, every other day by its type. */
 export function sessionLabel(
     day: Pick<
@@ -455,6 +474,27 @@ export function workLabel(
     }
 
     return goalPaceLabel(day);
+}
+
+const RACE_PACE_LABEL = 'race pace';
+
+/** The pace a day's hard segments name in its session graph, if it has one of its own. */
+export function workPaceLabel(
+    day: Pick<
+        PlanDay,
+        | 'session_type'
+        | 'goal_pace'
+        | 'stepping_stone'
+        | 'time_trial'
+        | 'fast_finish'
+        | 'race_long'
+    >,
+): string | undefined {
+    if (day.session_type === 'race') {
+        return RACE_PACE_LABEL;
+    }
+
+    return workLabel(day) ?? fastFinishPaceLabel(day) ?? raceLongPaceLabel(day);
 }
 
 export const TIME_TRIAL_HINT =
