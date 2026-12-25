@@ -167,10 +167,18 @@ export default function ShareCardModal({
                         files: [file],
                         title: `${card.name} · Temari`,
                     });
-                    return;
-                } catch {
-                    // fall through to the URL share
+                } catch (error) {
+                    const closed =
+                        error instanceof DOMException &&
+                        error.name === 'AbortError';
+                    if (!closed) {
+                        setStatus({
+                            tone: 'err',
+                            text: "couldn't share the print. try download instead.",
+                        });
+                    }
                 }
+                return;
             }
             try {
                 await navigator.share({

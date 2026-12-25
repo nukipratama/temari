@@ -381,6 +381,38 @@ describe('ShareCardModal', () => {
         expect(defined(files[0]).name).toBe('counter-kick-run.png');
     });
 
+    it.each([
+        {
+            outcome: 'stays quiet when the athlete closes the sheet',
+            error: new DOMException('cancelled', 'AbortError'),
+            message: null,
+        },
+        {
+            outcome: 'says so when the sheet fails',
+            error: new DOMException('denied', 'NotAllowedError'),
+            message: "couldn't share the print. try download instead.",
+        },
+    ])('opens one share sheet and $outcome', async ({ error, message }) => {
+        const share = vi
+            .fn<(data: ShareData) => Promise<void>>()
+            .mockRejectedValue(error);
+        Object.defineProperty(navigator, 'share', {
+            value: share,
+            configurable: true,
+        });
+        Object.defineProperty(navigator, 'canShare', {
+            value: () => true,
+            configurable: true,
+        });
+        await openModal();
+
+        fireEvent.click(screen.getByRole('button', { name: 'share' }));
+        await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+        expect(share).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('status')?.textContent ?? null).toBe(message);
+    });
+
     it('falls back to the run link when the sheet will not take a file', async () => {
         const share = vi
             .fn<(data: ShareData) => Promise<void>>()
