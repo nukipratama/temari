@@ -1,38 +1,35 @@
 import AiOutageBanner from '@/components/AiOutageBanner';
-import Eyebrow from '@/components/ui/Eyebrow';
-import LaneStack from '@/components/ui/LaneStack';
+import EffortHero from '@/components/temari/EffortHero';
 import PageContainer from '@/components/ui/PageContainer';
-import Skeleton, {
-    SkeletonChart,
-    SkeletonProse,
-    SkeletonStats,
-} from '@/components/ui/Skeleton';
+import Skeleton, { SkeletonChart } from '@/components/ui/Skeleton';
 
-/** Draws the effort picker's block unless the run is known to have a saved effort. */
+/**
+ * The run's color is not known yet, so its hero waits in the dark one, at its
+ * usual height. Draws the effort picker's block unless the run is known to have
+ * a saved effort.
+ */
 export default function RunShowSkeleton({
     effortSaved = null,
 }: Readonly<{ effortSaved?: boolean | null }>) {
     return (
         <>
+            <div className="page-hero">
+                <EffortHero
+                    tone="unknown"
+                    heading={<div className="hero-bar-row mb-3 h-11" />}
+                    action={<div className="h-32" />}
+                />
+            </div>
             <AiOutageBanner />
-            <PageContainer reveal={false}>
+            <PageContainer reveal={false} className="flex flex-col gap-4">
+                <Skeleton className="h-20 rounded-panel" />
+                <SkeletonChart />
                 {effortSaved !== true && (
-                    <section className="mb-6">
+                    <section>
                         <Skeleton className="h-[196px] rounded-panel" />
                     </section>
                 )}
-                <Eyebrow token="hero" tone="ink-2">
-                    Activity
-                </Eyebrow>
-                <LaneStack className="mt-6">
-                    <div>
-                        <Skeleton className="h-8 w-3/4" />
-                        <Skeleton className="mt-2 h-5 w-40" />
-                        <SkeletonStats count={4} className="mt-5" />
-                    </div>
-                    <SkeletonProse />
-                    <SkeletonChart />
-                </LaneStack>
+                <Skeleton className="h-20 rounded-panel" />
             </PageContainer>
         </>
     );

@@ -44,7 +44,7 @@ export default function PacingSplitStrip({
                             />
                         </span>
                         <span
-                            className="mt-1 font-mono text-xs font-semibold text-foreground tabular-nums"
+                            className="mt-1 text-xs font-semibold text-foreground tabular-nums"
                             aria-hidden
                         >
                             {formatPace(split.pace_sec_per_km)}

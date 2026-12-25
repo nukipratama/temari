@@ -80,13 +80,13 @@ $alertOnFailure(Schedule::command('plan:score-compliance')->hourlyAt(9)->without
     ->when(static fn (): bool => ! SchedulerChain::isDoneToday(SchedulerChain::PLAN_SCORE_COMPLIANCE)), 'plan:score-compliance')
     ->onSuccess(static fn () => SchedulerChain::markDoneToday(SchedulerChain::PLAN_SCORE_COMPLIANCE));
 
-// Monday 00:26: regenerate every user's plan today-forward against their
-// current fitness/race state. Past weeks and pinned rows are never touched.
+// Monday 00:26: queue one job per user that regenerates their plan today-forward
+// against their current fitness/race state. Past weeks and pinned rows are never touched.
 // On-demand regeneration is also available from the Plan page. Chained after
 // plan:close-finished-races (00:04) and plan:score-compliance (00:09): the
 // ->when() below refuses to start until both have marked themselves done for
-// today. Retried at :26 every Monday hour until one run succeeds, then held for
-// the rest of the ISO week; see the Monday window in
+// today. Retried at :26 every Monday hour until one run succeeds and no user's
+// job gives up, then held for the rest of the ISO week; see the Monday window in
 // docs/architecture/scheduler.md.
 //
 // The periodizer is deterministic and free, and this command is LLM-free.
@@ -114,6 +114,11 @@ $alertOnFailure(Schedule::command('ai:trend-read arc')->dailyAt('06:00')->withou
 // Reconcile the seven closed days, never the open current day. Activity ingest
 // repairs the affected date immediately; this is the rest-day and missed-event backstop.
 $alertOnFailure(Schedule::command('trend:snapshot-daily')->dailyAt('03:45')->withoutOverlapping(55), 'trend:snapshot-daily');
+
+// 03:52 daily: work out the forecast Plan and Race open with, for the day just begun. After
+// the nightly entries that change what it reads: the race close, the compliance pass, Monday's
+// regeneration and the weather corrections. Free and LLM-free; a miss is worked out on the first view.
+Schedule::command('plan:prepare-forecasts')->dailyAt('03:52')->withoutOverlapping(10);
 
 // Hourly self-heal sweep: re-kicks the earliest stalled AI block per user
 // (weekly + monthly + per-activity chains, plus card/PR/briefing/profile/trend narration) — for

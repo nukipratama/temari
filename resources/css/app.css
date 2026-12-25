@@ -23,9 +23,9 @@
    references it. /devtools/design reads the token set back out of the live
    stylesheet, and a pruned variable would read as a missing token there. */
 @theme static {
-    /* Three families, each with one job: Fraunces italic for display/voice,
-       Plus Jakarta Sans for prose/UI, JetBrains Mono for telemetry only
-       (numbers, stats, uppercase metadata labels). Faces are self-hosted and
+    /* Three families, each with one job: Plus Jakarta Sans for everything read,
+       numbers included, Fraunces italic for Temari's voice, JetBrains Mono for
+       code, the wordmark and the share-card prints. Faces are self-hosted and
        declared in fonts.css. */
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
@@ -77,22 +77,11 @@
     --text-quote-lg--line-height: 1.3;
     --text-quote-md: 1.125rem;
     --text-quote-md--line-height: 1.4;
-    --text-quote-sm: 0.9375rem;
-    --text-quote-sm--line-height: 1.5;
 
     /* Stat value — the big tabular number on KPI tiles / PR cards. Fixed px
        (not fluid): these sit in fixed-height card layouts. */
     --text-stat: 2rem;
     --text-stat--line-height: 1;
-
-    /* Stat tile number: full size from tablet up, and on a phone up to 24px
-       but never wider than a six-character number fits in its tile (28cqi). */
-    --text-stat-tile: 1.875rem;
-    --text-stat-tile--line-height: 1;
-    --text-stat-tile--letter-spacing: -0.02em;
-    --text-stat-tile-fit: min(1.5rem, 28cqi);
-    --text-stat-tile-fit--line-height: 1;
-    --text-stat-tile-fit--letter-spacing: -0.02em;
 
     /* Fluid variant for stat numbers in narrow grid columns (e.g. the 3-up
        VitalChips row): shrinks on small viewports so signed values still fit
@@ -214,9 +203,9 @@
        Semantic slots (shadcn `base-luma` vocabulary) mapped onto Pewter:
        primary/ring follow the app's own identity (horizon is the CTA colour,
        leaf is the focus-ring colour per .focus-ring below). */
-    --color-background: #f1f5f8; /* cream */
+    --color-background: #e9eff4; /* between cream and cream-deep, so a card reads on it */
     --color-foreground: #16181b; /* ink */
-    --color-card: #f1f5f8; /* surface-card */
+    --color-card: #f8fbfe; /* surface-elev */
     --color-card-foreground: #16181b;
     --color-popover: #f8fbfe; /* surface-elev */
     --color-popover-foreground: #16181b;
@@ -302,12 +291,10 @@
     --radius-panel: 26px;
     --shadow-panel: 0 4px 6px -1px rgba(23, 31, 40, 0.11), 0 2px 4px -2px rgba(23, 31, 40, 0.08);
 
-    /* Fixed on both grounds: the modal backdrop, the mark on a saturated fill
-       (switch thumb, skip link label) and the active bottom-nav tab's glow. */
+    /* Fixed on both grounds: the modal backdrop and the mark on a saturated fill
+       (switch thumb, skip link label). */
     --scrim: rgba(0, 0, 0, 0.5);
     --color-on-fill: #ffffff;
-    --shadow-glow:
-        0 2px 10px -2px rgba(173, 224, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 
     /* ─── Elevation ────────────────────────────────────────────────────
        Warm-tinted, never neutral: a grey shadow on a cream ground reads
@@ -327,10 +314,13 @@
        pages still use. 760px is the prototype's own container-query value and
        holds from 900px; `-wide` is ours. It is 54rem, not px, so the column
        keeps its proportion to the text at each type step (about 1037px at
-       19.2px, 1166px at 21.6px). The nav pill and the banners have to track the
+       19.2px, 1166px at 21.6px). The tab bar and the banners have to track the
        column or they visibly drift out of alignment with it. */
     --container-column: 760px;
     --container-column-wide: 54rem;
+
+    /* MobileTopBar's height, which a page's hero reaches up behind. */
+    --top-bar: calc(max(1rem, env(safe-area-inset-top)) + 2.75rem);
 }
 
 /* One type step, at the same 1280px the content column widens at. Everything
@@ -513,13 +503,6 @@ body:has(#app > *) #boot-shell {
     animation-delay: var(--reveal-delay, 0s);
 }
 
-/* The same landing without the travel, for elements whose own box is smaller
-   than the 8px `.reveal` moves through. */
-.fade-in {
-    animation: reveal-fade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: var(--reveal-delay, 0s);
-}
-
 /* A dimmed backdrop and the panel that rides in over it. */
 @keyframes panel-reveal {
     from {
@@ -596,7 +579,6 @@ body:has(#app > *) #boot-shell {
     animation-delay: 0s;
 }
 
-.fade-in[data-closing],
 .backdrop-reveal[data-closing],
 .backdrop-reveal[data-ending-style] {
     animation-name: reveal-fade-out;
@@ -820,6 +802,62 @@ body:has(#app > *) #boot-shell {
         width: 100vw;
         margin-inline: calc(50% - 50vw);
     }
+
+    /* The slot a page's opening EffortHero sits in: the content column, and on a
+       phone the full width up behind the top bar, unless a shell banner sits
+       between them. */
+    .page-hero {
+        width: 100%;
+        margin-inline: auto;
+        padding-top: 1rem;
+    }
+    @media (width >= 900px) {
+        .page-hero {
+            max-width: var(--container-column);
+            padding-inline: 1.5rem;
+        }
+    }
+    @media (width >= 1280px) {
+        .page-hero {
+            max-width: var(--container-column-wide);
+        }
+    }
+    /* A page without a hero lifts its title into the top bar's row, over PageContainer's own top padding. */
+    main:first-child .page-title {
+        margin-top: -3.75rem;
+        pointer-events: none;
+    }
+    @media (width < 900px) {
+        main:first-child .page-hero {
+            margin-top: calc(-1 * var(--top-bar));
+            padding-top: 0;
+        }
+        main:first-child .page-hero > [data-tone] {
+            position: relative;
+            padding-top: calc(var(--top-bar) + 1rem);
+            border-start-start-radius: 0;
+            border-start-end-radius: 0;
+        }
+        /* More of the block above the screen, so pulling to refresh never slides it out from behind the bar. */
+        main:first-child .page-hero > [data-tone]::before {
+            content: '';
+            position: absolute;
+            inset-inline: 0;
+            bottom: calc(100% - 1px);
+            height: 8rem;
+            background: inherit;
+        }
+        /* A heading that shares the top bar's row, on a page whose bar holds only the back chevron. */
+        main:first-child .page-hero > [data-tone] > .hero-bar-row {
+            position: relative;
+            z-index: 20;
+            margin-top: -3.75rem;
+            pointer-events: none;
+        }
+        main:first-child .page-hero > [data-tone] > .hero-bar-row > * {
+            pointer-events: auto;
+        }
+    }
 }
 
 /* Reusable atomic component classes — the duplicated combos that recur
@@ -879,7 +917,7 @@ body:has(#app > *) #boot-shell {
 
     /* Focus ring on cream surfaces (the app default). */
     .focus-ring {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream;
+        @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream;
     }
     /* Invisible tap area: 44px tall (or --hit-h where a neighbour is closer), never narrower than 24px, centred on the control. */
     .hit-area,
@@ -898,7 +936,63 @@ body:has(#app > *) #boot-shell {
     }
     /* Focus ring on dark sky panels (offset color flips to sky). */
     .focus-ring-on-sky {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
+        @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
+    }
+    /* The top bar's colors. It sits in the layout while the block behind it
+       belongs to the page, so below 900px it reads that block's tone, under the
+       same `main:first-child` condition `.page-hero` reaches up behind it on.
+       A page its loading skeleton stands in for is still mounted, `hidden`. */
+    .top-bar {
+        --bar-ink: var(--color-foreground);
+        --bar-mark: var(--color-horizon);
+        --bar-focus: var(--color-ring);
+        --bar-badge: var(--color-ember-deep);
+        --bar-badge-ink: var(--color-cream);
+        --bar-avatar: var(--color-horizon);
+        --bar-avatar-ink: var(--color-sky);
+        color: var(--bar-ink);
+    }
+    @media (width < 900px) {
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is(
+                    [data-tone='easy'],
+                    [data-tone='hard'],
+                    [data-tone='rest'],
+                    [data-tone='unknown']
+                )
+        ) {
+            --bar-ink: var(--color-cream);
+            --bar-focus: var(--color-cream);
+        }
+        .top-bar:has(
+            + *
+                main:first-child
+                .page-hero:not([hidden] *)
+                > :is([data-tone='steady'], [data-tone='race'])
+        ) {
+            --bar-ink: var(--color-sky);
+            --bar-mark: var(--color-sky);
+            --bar-focus: var(--color-sky);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='hard']
+        ) {
+            --bar-badge: var(--color-cream);
+            --bar-badge-ink: var(--color-ember-deep);
+        }
+        .top-bar:has(
+            + * main:first-child .page-hero:not([hidden] *) > [data-tone='race']
+        ) {
+            --bar-avatar: var(--color-sky);
+            --bar-avatar-ink: var(--color-horizon);
+        }
+    }
+    /* Focus ring in the top bar, which can sit on any block color. */
+    .focus-ring-top-bar {
+        @apply focus-visible:outline-2 focus-visible:outline-(--bar-focus);
     }
     /* Tactile press feedback for any tappable control — the local, instant
        "I felt that" a native app gives. It carries all touch confirmation now
@@ -925,34 +1019,64 @@ body:has(#app > *) #boot-shell {
     }
     /* ─── Typography role utilities ──────────────────────────────────
        Each role bundles font + size + color so call sites name a role
-       instead of hardcoding. The rule they encode: mono = numbers +
-       uppercase data captions, sans (default) = prose + section
-       labels, Fraunces italic = display + headlines. Mirror in
-       docs/design-tokens.md. */
+       instead of hardcoding. The rule they encode: sans = everything
+       read, numbers included, Fraunces italic = Temari's voice, mono =
+       code and the wordmark. Mirror in docs/design-tokens.md. */
+
+    /* The settings save bar covers the page's end, so toasts sit above it. */
+    :root:has([data-save-bar]) {
+        --dock: 6.25rem;
+    }
+    /* A focused control scrolls clear of either floating bar. */
+    :root:has([data-save-bar], [data-bottom-nav]) {
+        scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+    }
+
+    /* The six text styles. Numbers are sans with tabular figures; the serif
+       is Temari's voice only. The older `text-*` roles below stay until the
+       pages that use them move onto these. */
+    .type-hero {
+        @apply font-sans text-[clamp(4.5rem,24vw,6rem)] leading-[0.86] font-extrabold tracking-[-0.055em] tabular-nums;
+    }
+    .type-figure {
+        @apply font-sans text-[2rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums;
+    }
+    .type-title {
+        @apply font-sans text-[1.375rem] leading-[1.15] font-extrabold tracking-[-0.025em] tabular-nums;
+    }
+    .type-voice {
+        @apply font-serif text-[1.4375rem] leading-[1.24] font-semibold tracking-[-0.01em] italic;
+    }
+    .type-body {
+        @apply font-sans text-[0.9375rem] leading-[1.45] font-medium tabular-nums;
+    }
+    .type-label {
+        @apply font-sans text-[0.8125rem] leading-[1.35] font-semibold tabular-nums;
+    }
 
     /* Uppercase data caption — micro tier (11px). */
     .text-label-micro {
-        @apply font-mono text-[0.6875rem] font-bold uppercase tracking-[0.12em];
+        @apply font-sans text-[0.6875rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
     /* Uppercase data caption — small tier (12px). */
     .text-label-small {
-        @apply font-mono text-[0.75rem] font-bold uppercase tracking-[0.14em];
+        @apply font-sans text-[0.75rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
-    /* Uppercase data caption — hero tier (11px, wide tracking). */
+    /* Uppercase data caption — hero tier (11px). */
     .text-label-hero {
-        @apply font-mono text-[0.6875rem] font-bold uppercase tracking-[0.18em];
+        @apply font-sans text-[0.6875rem] font-bold uppercase tracking-[0.08em] tabular-nums;
     }
     /* Sentence-case section label — micro tier (12px). */
     .text-eyebrow-micro {
-        @apply font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em];
+        @apply font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em] tabular-nums;
     }
     /* Sentence-case section label — small tier (14px). */
     .text-eyebrow-small {
-        @apply font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em];
+        @apply font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em] tabular-nums;
     }
     /* Sentence-case section label — hero tier (13px). */
     .text-eyebrow-hero {
-        @apply font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em];
+        @apply font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em] tabular-nums;
     }
     /* Narrator / body sentences. */
     .text-prose {
@@ -960,33 +1084,23 @@ body:has(#app > *) #boot-shell {
     }
     /* KPI / PR number — the big tabular figure. */
     .text-stat {
-        @apply font-mono text-stat font-bold tabular-nums tracking-[-0.02em] text-foreground;
+        @apply font-sans text-stat font-bold tabular-nums tracking-[-0.02em] text-foreground;
     }
     /* Smaller stat figure (compact tiles). */
     .text-stat-sm {
-        @apply font-mono text-2xl font-bold tabular-nums tracking-[-0.02em] text-foreground;
+        @apply font-sans text-2xl font-bold tabular-nums tracking-[-0.02em] text-foreground;
     }
     /* Date / timestamp / footnote — metadata, non-uppercase. */
     .text-meta {
-        @apply font-mono text-[0.6875rem] tracking-[0.04em] text-text-3;
+        @apply font-sans text-[0.6875rem] tracking-[0.01em] text-text-3 tabular-nums;
     }
     /* Narrator prose — the reading register for LLM and rule-based output. */
     .narration {
         @apply font-sans text-[0.875rem] leading-[1.45] text-foreground;
     }
-    /* Narrator prose, compact tier — list rows, calendar cells, recap cards. */
+    /* Narrator prose, compact tier, for the devtools narration rows. */
     .narration-dense {
         @apply font-sans text-[0.75rem] leading-[1.45] text-foreground;
-    }
-
-    /* Rarity halo — every card gets a calm, static glow ring in its own
-       `--rarity` color (the loot-ladder hex, set per card from JS), same
-       strength on every tier. `inset` keeps the bloom inside the card's own
-       border. This is the ONLY foil treatment, so the route stays the hero. */
-    .card-glow {
-        box-shadow:
-            0 0 0 1px color-mix(in oklab, var(--rarity, white) 55%, transparent),
-            inset 0 0 calc(16px * var(--glow-strength, 1)) color-mix(in oklab, var(--rarity, white) 65%, transparent);
     }
 }
 
@@ -996,6 +1110,73 @@ body:has(#app > *) #boot-shell {
    single definition of the value; these four rules point the utility at it on
    the dark ground. */
 @layer utilities {
+    /* Clear glass for small floating controls. The filter lifts black and dims
+       white behind it far enough that foreground text passes 4.5:1 over any
+       content; contrast.mjs scores it against both. */
+    .glass {
+        background-color: color-mix(
+            in srgb,
+            var(--color-card) 45%,
+            transparent
+        );
+        backdrop-filter: blur(9px) saturate(1.9) contrast(0.7) brightness(1.2);
+        box-shadow:
+            0 10px 28px rgb(0 0 0 / 0.25),
+            inset 0 1px 1px rgb(255 255 255 / 0.7),
+            inset 0 -1px 1px rgb(255 255 255 / 0.25),
+            inset 1px 0 1px rgb(255 255 255 / 0.3),
+            inset -1px 0 1px rgb(255 255 255 / 0.3);
+    }
+    [data-theme='dark'] .glass {
+        backdrop-filter: blur(9px) saturate(1.9) brightness(0.65);
+        box-shadow:
+            0 10px 28px rgb(0 0 0 / 0.5),
+            inset 0 1px 1px rgb(255 255 255 / 0.33),
+            inset 0 -1px 1px rgb(255 255 255 / 0.1),
+            inset 1px 0 1px rgb(255 255 255 / 0.13),
+            inset -1px 0 1px rgb(255 255 255 / 0.13);
+    }
+    .glass-active {
+        background-color: color-mix(
+            in srgb,
+            var(--color-horizon) 58%,
+            transparent
+        );
+    }
+    .glass-active:not(:focus-visible) {
+        box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55);
+    }
+    [data-theme='dark'] .glass-active {
+        background-color: color-mix(
+            in srgb,
+            color-mix(in srgb, var(--color-horizon) 30%, var(--color-card)) 80%,
+            transparent
+        );
+    }
+    [data-theme='dark'] .glass-active:not(:focus-visible) {
+        box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.25);
+    }
+    @media (prefers-reduced-transparency: reduce),
+        (prefers-contrast: more),
+        (forced-colors: active) {
+        .glass,
+        [data-theme='dark'] .glass {
+            background-color: var(--color-popover);
+            backdrop-filter: none;
+        }
+    }
+    @media (forced-colors: active) {
+        .glass {
+            outline: 1px solid;
+        }
+        .glass-active,
+        [data-theme='dark'] .glass-active {
+            background-color: Highlight;
+            color: HighlightText;
+            forced-color-adjust: none;
+        }
+    }
+
     [data-theme='dark'] .shadow-e1 {
         --tw-shadow: var(--shadow-e1);
     }

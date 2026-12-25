@@ -187,7 +187,7 @@ distance/pace stat chips render.
 
 ## Grouped sections and the time toggle
 
-Rows render grouped into **Today / This week / Earlier**
+Rows render grouped into **today / this week / earlier**
 ([inboxBuckets.ts](../../resources/js/components/inbox/inboxBuckets.ts)), a pure client-side
 grouping over whatever rows the window holds, no backend shape change. The "this week"
 boundary is Monday-start, matching the backend's own week convention (`startOfWeek(Carbon::MONDAY)`,
@@ -220,13 +220,13 @@ same `unreadNotifications` prop.
 The same prop puts a dot on the Today tab
 ([MobileBottomNav](../../resources/js/components/MobileBottomNav.tsx)). On mobile the bell sits
 in a header a runner glancing at their dashboard after a run need never scroll up to, and a four-tab
-pill has no fifth slot to give the inbox. A dot rather than a count, and decorative rather than
+bar has no fifth slot to give the inbox. A dot rather than a count, and decorative rather than
 announced: the bell is the labelled, actionable control, and this tab does not open the inbox — it
 is a reason to look up, not a second way in. It carries the *unread dot's* own token rather than the
 bell badge's: `ember-deep` is a fixed-identity fill built to sit under `text-cream`, and bare on the
 pill it falls under 3:1 on the dark ground, while `icon-accent` — what
 [InboxRow](../../resources/js/components/inbox/InboxRow.tsx) already dots an unread row with —
-is ground-reactive. A ring keeps it off the lime the active tab tints its own icon with.
+is ground-reactive. On the active tab's lime pill the dot takes the text color, so it still shows.
 
 `/inbox?item={id}` is the per-row deep link. The controller widens the window far enough to contain
 that row ([InboxController](../../app/Http/Controllers/InboxController.php)) so the target is on

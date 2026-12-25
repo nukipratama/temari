@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Strava;
 
-use Illuminate\Support\Collection;
 use App\Enums\StravaReadSource;
 use App\Models\Activity;
 use App\Models\StravaConnection;
@@ -52,13 +51,6 @@ class ActivityFetcher
         ?int $before = null,
         ?int $maxPages = null,
     ): array {
-        /** @var Collection<int, int|string> $externalIds */
-        $externalIds = Activity::query()
-            ->withStubs()
-            ->where('user_id', $connection->user_id)
-            ->pluck('strava_external_id');
-        $existing = $externalIds->map(fn (int|string $id): int => (int) $id)->all();
-        $existingSet = array_flip($existing);
         $windowStart = CarbonImmutable::now()->subDays(self::DISCOVERY_WINDOW_DAYS);
 
         $summaries = [];
@@ -80,7 +72,7 @@ class ActivityFetcher
                 break;
             }
 
-            $stop = $this->collectNewSummaries($items, $existingSet, $windowStart, $since, $summaries, stopOnKnown: $before === null);
+            $stop = $this->collectNewSummaries($items, $this->storedIds($connection->user_id, $items), $windowStart, $since, $summaries, stopOnKnown: $before === null);
 
             if ($stop || count($items) < self::PER_PAGE) {
                 break;
@@ -97,6 +89,22 @@ class ActivityFetcher
         usort($summaries, fn (array $a, array $b): int => Numeric::int($a['id']) <=> Numeric::int($b['id']));
 
         return ['summaries' => $summaries, 'api_calls' => $apiCalls, 'resume_before' => $resumeBefore];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return array<int, int> the page's runs already stored, keyed by their Strava id
+     */
+    private function storedIds(int $userId, array $items): array
+    {
+        return Activity::query()
+            ->withStubs()
+            ->where('user_id', $userId)
+            ->whereIn('strava_external_id', array_map(static fn (array $item): int => Numeric::int($item['id'] ?? 0), $items))
+            ->toBase()
+            ->pluck('id', 'strava_external_id')
+            ->map(static fn (mixed $id): int => Numeric::int($id))
+            ->all();
     }
 
     /**

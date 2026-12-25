@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('AccountActions', () => {
     // A button pair that turns sideways above 900px, not a SettingsRow list.
     it('draws the account actions as the prototype button pair', () => {
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         const logOut = screen.getByRole('button', { name: /log out/ });
         expect(logOut).toHaveClass('w-full');
@@ -30,7 +30,7 @@ describe('AccountActions', () => {
 
     it('posts to /logout when the Log out row is clicked', async () => {
         vi.mocked(router.post).mockReset();
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         fireEvent.click(screen.getByText('log out'));
 
@@ -39,8 +39,19 @@ describe('AccountActions', () => {
         );
     });
 
+    it('leaves signing out to the page when it has unsaved changes', () => {
+        vi.mocked(router.post).mockReset();
+        const confirmLeave = vi.fn();
+        render(<AccountActions confirmLeave={confirmLeave} />);
+
+        fireEvent.click(screen.getByText('log out'));
+
+        expect(confirmLeave).toHaveBeenCalledOnce();
+        expect(router.post).not.toHaveBeenCalled();
+    });
+
     it('tints the destructive row so it stops reading as routine', () => {
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
         expect(screen.getByText('delete account')).toHaveClass(
             'text-ember-ink',
         );
@@ -52,7 +63,7 @@ describe('AccountActions', () => {
             flash: {},
             demoLoginEnabled: false,
         });
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         expect(screen.queryByText('delete account')).not.toBeInTheDocument();
         expect(screen.getByText('log out')).toBeInTheDocument();
@@ -60,7 +71,7 @@ describe('AccountActions', () => {
 
     it('opens a confirmation before deleting the account', async () => {
         vi.mocked(router.delete).mockReset();
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         fireEvent.click(screen.getByText('delete account'));
         expect(
@@ -78,7 +89,7 @@ describe('AccountActions', () => {
 
     it('deletes the account via DELETE /account when confirmed', async () => {
         vi.mocked(router.delete).mockReset();
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         fireEvent.click(screen.getByText('delete account'));
         fireEvent.click(
@@ -92,7 +103,7 @@ describe('AccountActions', () => {
 
     it('dismisses the confirmation without deleting', async () => {
         vi.mocked(router.delete).mockReset();
-        render(<AccountActions />);
+        render(<AccountActions confirmLeave={(action) => action()} />);
 
         fireEvent.click(screen.getByText('delete account'));
         expect(

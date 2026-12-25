@@ -7,9 +7,9 @@ namespace App\Services\Run\Story;
 use App\Enums\SessionType;
 use App\Enums\ComparisonMetric;
 use App\Services\Run\Metrics\DistanceFormatter;
-use Illuminate\Database\Eloquent\Collection;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
+use App\Services\Run\Plan\PlannedSessionTypes;
 
 /**
  * Every comparison this class makes is between two runs of the same user.
@@ -75,14 +75,26 @@ class PastYouMatcher
      */
     public function findMatch(Activity $activity, ActivityDetail $detail): ?array
     {
-        $currentPaceSec = $detail->paceSecPerKm();
-        $currentDistance = (float) ($detail->distance ?? 0);
         $startDate = $detail->start_date_local;
+        $current = ComparableRun::fromRow([
+            ...$detail->only([
+                'activity_id',
+                'distance',
+                'elapsed_time',
+                'average_heartrate',
+                'total_elevation_gain',
+                'weather_temp_c',
+            ]),
+            'start_date_local' => $startDate?->toDateTimeString(),
+            'ingest_state' => $activity->ingest_state->value,
+        ]);
 
-        if ($currentPaceSec === null || $currentDistance <= 0 || $startDate === null) {
+        if (! $current instanceof ComparableRun || $startDate === null) {
             return null;
         }
 
+        $currentPaceSec = $current->paceSecPerKm;
+        $currentDistance = $current->distanceM;
         $band = $this->paceBand($currentPaceSec);
         $minDate = $startDate->copy()->subDays(self::MIN_GAP_DAYS)->endOfDay();
         $maxDate = $startDate->copy()->subDays(self::MAX_GAP_DAYS)->startOfDay();
@@ -91,8 +103,7 @@ class PastYouMatcher
 
         $paceExpr = '(activity_details.elapsed_time * 1000.0 / activity_details.distance)';
 
-        /** @var Collection<int, ActivityDetail> $candidates */
-        $candidates = Activity::analyzedJoinConstraint(
+        $rows = Activity::analyzedJoinConstraint(
             ActivityDetail::query()->join('activities', 'activities.id', '=', 'activity_details.activity_id'),
         )
             ->where('activities.user_id', $activity->user_id)
@@ -119,21 +130,34 @@ class PastYouMatcher
                 fn ($q) => $q->whereRaw("$paceExpr < ?", [self::EASY_PACE_FLOOR_SEC]),
             )
             ->orderBy('activity_details.start_date_local') // ASC — oldest first wins
-            ->select('activity_details.*')
-            ->limit(50)
+            ->select([
+                'activity_details.activity_id',
+                'activity_details.start_date_local',
+                'activity_details.distance',
+                'activity_details.elapsed_time',
+                'activity_details.average_heartrate',
+                'activity_details.total_elevation_gain',
+                'activity_details.weather_temp_c',
+                'activities.ingest_state',
+            ])
+            ->toBase()
             ->get();
 
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
         $currentKm = $currentDistance / 1000;
+        $candidates = array_values($rows->map(static function (object $row): ComparableRun {
+            $candidate = ComparableRun::fromRow((array) $row);
+            assert($candidate instanceof ComparableRun);
 
-        foreach ($candidates as $past) {
-            // The SQL above filters distance > 0 AND elapsed_time > 0, so
-            // paceSecPerKm cannot return null here — assert narrows for PHPStan.
-            $pastPace = $past->paceSecPerKm();
-            assert($pastPace !== null);
+            return $candidate;
+        })->all());
 
-            if (! $this->isWithinTempTolerance($detail, $past)) {
-                continue;
-            }
+        foreach ($this->sameKindOfRuns($activity->user_id, $current, $candidates) as $candidate) {
+            $past = ActivityDetail::query()->where('activity_id', $candidate->activityId)->firstOrFail();
+            $pastPace = $candidate->paceSecPerKm;
 
             assert($past->start_date_local !== null);
 
@@ -309,6 +333,30 @@ class PastYouMatcher
                 || abs($currentElevation - $pastElevation) <= self::ELEVATION_TOLERANCE_M_PER_KM);
     }
 
+    /**
+     * The runs of `$pasts` that are {@see self::isSameKindOfRun()} as `$current` once each carries its
+     * planned type, reading the plan only for the days every other rule lets through.
+     *
+     * @param  list<ComparableRun>  $pasts
+     * @return list<ComparableRun>
+     */
+    public function sameKindOfRuns(int $userId, ComparableRun $current, array $pasts): array
+    {
+        $pasts = array_values(array_filter($pasts, fn (ComparableRun $past): bool => $this->isSameKindOfRun($current, $past)));
+        if ($pasts === []) {
+            return [];
+        }
+
+        $day = static fn (ComparableRun $run): string => $run->startedAt->toDateString();
+        $types = PlannedSessionTypes::onDates($userId, array_map($day, [$current, ...$pasts]));
+        $current = $current->withPlannedSessionType($types[$day($current)] ?? null);
+
+        return array_values(array_filter(
+            $pasts,
+            fn (ComparableRun $past): bool => $this->isSameKindOfRun($current, $past->withPlannedSessionType($types[$day($past)] ?? null)),
+        ));
+    }
+
     /** Minutes apart on the clock, wrapping midnight, so 23:30 and 00:30 read as an hour. */
     private function timeOfDayGap(ComparableRun $current, ComparableRun $past): float
     {
@@ -323,11 +371,6 @@ class PastYouMatcher
         $gap = abs($current->month() - $past->month());
 
         return (float) min($gap, 12 - $gap);
-    }
-
-    private function isWithinTempTolerance(ActivityDetail $current, ActivityDetail $past): bool
-    {
-        return $this->temperaturesMatch($current->weather_temp_c, $past->weather_temp_c);
     }
 
     private function temperaturesMatch(?int $current, ?int $past): bool

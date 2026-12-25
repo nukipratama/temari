@@ -101,16 +101,6 @@ export function nextPhaseOf(
     return null;
 }
 
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
-
-/** Whole weeks from the week starting `weekStartIso` to the week the race date falls in; 0 in race week. */
-export function weeksToRace(weekStartIso: string, raceDateIso: string): number {
-    return Math.round(
-        (mondayOf(raceDateIso).getTime() - mondayOf(weekStartIso).getTime()) /
-            MS_PER_WEEK,
-    );
-}
-
 /** "1 week", "8 weeks". */
 export function weeksLabel(count: number): string {
     return `${count} ${count === 1 ? 'week' : 'weeks'}`;
@@ -143,21 +133,19 @@ export const STATUS_LABEL: Record<string, string> = {
     skip: 'skipped',
 };
 
-/** What each verdict means: a day is graded on its distance and on the session's intent. */
-export const STATUS_MEANING: Record<string, string> = {
+/** What each verdict of {@link dayVerdict} means: a day is graded on its distance and on the session's intent. */
+export const VERDICT_MEANING: Record<string, string> = {
     done: 'ran the distance and the session it asked for',
     partial:
         'short on the distance, or the run missed what the session was for',
     missed: 'no run, or too little to count',
     overreached: 'well past the distance',
-    hot: 'ran harder than the session asked',
-    skip: 'excused, not graded',
+    'ran hot': 'ran harder than the session asked',
+    skipped: 'excused, not graded',
 };
 
 /**
- * Day status as a glyph, never a colour (design-system/temari/MASTER.md §
- * Plan week strip): the day tile, day cell and headline status label all read
- * their icon from here rather than each keeping their own status→icon table.
+ * Day status as a glyph, never a colour: the day's result line reads its icon from here.
  * `planned`/`hot` carry no entry — an upcoming day shows no glyph, and `hot`
  * is `overreached` read for intent rather than a status of its own.
  */
@@ -175,10 +163,9 @@ export function ranHot(day: PlanDay): boolean {
 }
 
 /**
- * The status glyph a day tile/cell shows, per {@see STATUS_GLYPH}. A rest day
- * kept as rest shows no glyph at all — its dashed effort edge already says
- * "rest" — and a day excused before the scorer has run is still `planned`
- * server-side, so `skipped` is checked ahead of `status`.
+ * The status glyph the day's result line shows, per {@see STATUS_GLYPH}. A rest day
+ * kept as rest shows no glyph at all, and a day excused before the scorer has
+ * run is still `planned` server-side, so `skipped` is checked ahead of `status`.
  */
 export function dayStatusGlyph(day: PlanDay): IconComponent | null {
     if (day.session_type === 'rest' && !day.ran_anyway) {
@@ -188,6 +175,44 @@ export function dayStatusGlyph(day: PlanDay): IconComponent | null {
         return STATUS_GLYPH.skip ?? null;
     }
     return STATUS_GLYPH[day.status] ?? null;
+}
+
+/** The one word a day's verdict reads as; null on a rest day or one not judged yet. */
+export function dayVerdict(day: PlanDay): string | null {
+    if (day.session_type === 'rest') {
+        return null;
+    }
+    if (day.skipped) {
+        return 'skipped';
+    }
+
+    return STATUS_LABEL[ranHot(day) ? 'hot' : day.status] ?? null;
+}
+
+/** Whether a day still asks for a run: a session from today on, not excused and not credited yet. */
+export function stillToRun(day: PlanDay, today: string): boolean {
+    return (
+        day.date >= today &&
+        day.session_type !== 'rest' &&
+        day.status === 'planned' &&
+        !day.skipped
+    );
+}
+
+/** Why today's session should be eased or left, while it is still unrun; null when nothing is advised. */
+export function safetyAdvice(day: PlanDay, today: string): string | null {
+    if (day.date !== today || day.skipped || (day.actual_km ?? 0) > 0) {
+        return null;
+    }
+
+    return (
+        day.advice_note ??
+        day.eased_from?.voice ??
+        day.pace_eased_from?.voice ??
+        (day.eased_from !== null && day.session_type === 'rest'
+            ? 'rest today, the session can wait.'
+            : null)
+    );
 }
 
 /**
@@ -285,8 +310,10 @@ export function easedFromDelta(
         typeFrom: fromType === toType ? null : fromType,
         typeTo: toType,
         distanceFrom:
-            easedFrom.distance_km === null ? null : `${easedFrom.distance_km}`,
-        distanceTo: `${day.distance_km}`,
+            easedFrom.distance_km === null
+                ? null
+                : easedFrom.distance_km.toFixed(1),
+        distanceTo: day.distance_km.toFixed(1),
         direction:
             easedFrom.distance_km === null
                 ? 'down'
@@ -390,6 +417,25 @@ export function raceLongPaceLabel(
     return paceSourceLabel(day.race_long);
 }
 
+const RACE_LONG_BRIEF: typeof RACE_LONG_LABEL = {
+    goal: 'goal-pace long',
+    stepping_stone: 'stepping-stone long',
+    supported: 'marathon-pace long',
+};
+
+/** A long run's hard work in two words, for the narrow column beside a hero's figure. */
+export function briefLongLabel(
+    day: Pick<PlanDay, 'fast_finish' | 'race_long'>,
+): string | null {
+    if (day.fast_finish !== null) {
+        return 'fast finish';
+    }
+
+    return day.race_long === null
+        ? null
+        : RACE_LONG_BRIEF[day.race_long.pace_source];
+}
+
 /** The session's name: a time trial, goal-pace work, a fast-finish long run or a marathon race long by its own, every other day by its type. */
 export function sessionLabel(
     day: Pick<
@@ -428,6 +474,27 @@ export function workLabel(
     }
 
     return goalPaceLabel(day);
+}
+
+const RACE_PACE_LABEL = 'race pace';
+
+/** The pace a day's hard segments name in its session graph, if it has one of its own. */
+export function workPaceLabel(
+    day: Pick<
+        PlanDay,
+        | 'session_type'
+        | 'goal_pace'
+        | 'stepping_stone'
+        | 'time_trial'
+        | 'fast_finish'
+        | 'race_long'
+    >,
+): string | undefined {
+    if (day.session_type === 'race') {
+        return RACE_PACE_LABEL;
+    }
+
+    return workLabel(day) ?? fastFinishPaceLabel(day) ?? raceLongPaceLabel(day);
 }
 
 export const TIME_TRIAL_HINT =
@@ -590,11 +657,17 @@ function corePaceSecPerKm(day: Pick<PlanDay, 'segments'>): number | null {
     return coreSegment(day)?.pace_sec_per_km ?? null;
 }
 
-function corePaceWithRange(day: Pick<PlanDay, 'segments'>): string | null {
+function corePaceWithRange(
+    day: Pick<PlanDay, 'segments'>,
+    brief: boolean,
+): string | null {
     const core = coreSegment(day);
     return core?.pace_sec_per_km == null
         ? null
-        : formatPaceWithRange(core.pace_sec_per_km, core.pace_range);
+        : formatPaceWithRange(
+              core.pace_sec_per_km,
+              brief ? null : core.pace_range,
+          );
 }
 
 /** The core set's pace target, which is the one pace an unrun day is read at. */
@@ -678,13 +751,17 @@ function workUnits(segments: PlanSessionSegment[]): WorkUnit[] {
 /** What a day is run to, in the terms it is judged in: the blocks or reps of
  *  a tempo or interval day, the block and the cap on a long run that has
  *  one, the heart-rate cap on an easy or long run, and the pace of a time
- *  trial or race. */
-export function targetLabel(day: PlanDay): string | null {
+ *  trial or race. The brief form leaves out pace ranges, approximate
+ *  distances and the cap beside a block. */
+export function targetLabel(
+    day: PlanDay,
+    { brief = false }: Readonly<{ brief?: boolean }> = {},
+): string | null {
     if (isUnaimedTrial(day)) {
         return UNAIMED_TRIAL_TARGET;
     }
     if (day.time_trial !== null || day.session_type === 'race') {
-        return corePaceWithRange(day);
+        return corePaceWithRange(day, brief);
     }
 
     const units = workUnits(day.segments);
@@ -692,13 +769,13 @@ export function targetLabel(day: PlanDay): string | null {
     if (firstUnit === undefined) {
         return day.hr_cap_bpm !== null
             ? `under ${day.hr_cap_bpm} bpm`
-            : corePaceWithRange(day);
+            : corePaceWithRange(day, brief);
     }
 
     const pace =
         firstUnit.paceSecPerKm === null
             ? ''
-            : ` at ${formatPaceWithRange(firstUnit.paceSecPerKm, firstUnit.paceRange)}`;
+            : ` at ${formatPaceWithRange(firstUnit.paceSecPerKm, brief ? null : firstUnit.paceRange)}`;
     if (day.session_type === 'long') {
         const km = oneDecimal(
             units.reduce((sum, unit) => sum + (unit.km ?? 0), 0),
@@ -709,7 +786,7 @@ export function targetLabel(day: PlanDay): string | null {
         const length = km > 0 ? `${km} km` : `${minutes} min`;
         const block = `${day.fast_finish !== null ? 'last ' : ''}${length}${pace}`;
 
-        return day.hr_cap_bpm !== null
+        return day.hr_cap_bpm !== null && !brief
             ? `${block} · easy part under ${day.hr_cap_bpm} bpm`
             : block;
     }
@@ -718,7 +795,7 @@ export function targetLabel(day: PlanDay): string | null {
         unit.minutes === null ? [] : [unit.minutes],
     );
     if (minutes.length < units.length) {
-        return corePaceWithRange(day);
+        return corePaceWithRange(day, brief);
     }
     const total = minutes.reduce((sum, value) => sum + value, 0);
     const equal =
@@ -734,11 +811,12 @@ export function targetLabel(day: PlanDay): string | null {
             sum + ((unit.minutes ?? 0) * 60) / (unit.paceSecPerKm ?? 1),
         0,
     );
-    const distance = units.every((unit) => unit.paceSecPerKm !== null)
-        ? equal
-            ? approxDistance(total / minutes.length, firstUnit.paceSecPerKm)
-            : approxDistance(total, (total * 60) / km)
-        : null;
+    const distance =
+        !brief && units.every((unit) => unit.paceSecPerKm !== null)
+            ? equal
+                ? approxDistance(total / minutes.length, firstUnit.paceSecPerKm)
+                : approxDistance(total, (total * 60) / km)
+            : null;
 
     return `${work}${distance === null ? '' : ` (${distance})`}${pace}`;
 }
@@ -802,7 +880,7 @@ export function judgedDayResult(day: PlanDay): JudgedDayResult | null {
     };
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 /** The weekday a Y-m-d falls on, as the day rows label it. */
 export function weekdayLabel(iso: string): string {
@@ -813,7 +891,7 @@ export function weekdayLabel(iso: string): string {
 /** Below this much headroom over the booked sessions, Today names what the budget still has to cover. */
 const HARD_BUDGET_HEADROOM_MINUTES = 10;
 
-function listed(items: string[]): string {
+export function listed(items: string[]): string {
     return items.length < 2
         ? (items[0] ?? '')
         : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Effort } from '@/types/inertia';
+
 import {
     buildCardSvg,
     contentBox,
@@ -19,11 +21,12 @@ import {
     STICKER_STYLES,
     type CardStyle,
     type CardFactsPayload,
+    type CardOptions,
     type PrintTarget,
     type RunForm,
 } from '@/lib/card/types';
 import { makeCardFacts } from '@/test/cardFacts';
-import { offCard } from '@/test/cardLayout';
+import { offCard, overlaps } from '@/test/cardLayout';
 import { stubBrowserTextMetrics } from '@/test/cardMetrics';
 import { splitFacts } from '@/test/splitRuns';
 
@@ -31,19 +34,22 @@ const card = (style: CardStyle): PrintTarget => ({ kind: 'card', style });
 
 const FORMS: RunForm[] = ['easy', 'long', 'race', 'pr', 'nogps'];
 
-const NO_FACTS = {
-    hr: false,
-    elevation: false,
-    weather: false,
-    badges: false,
-};
+const NO_FACTS = { hr: false, elevation: false, weather: false };
+
+const OPTION_SETS: CardOptions[] = [true, false].flatMap((hr) =>
+    [true, false].flatMap((elevation) =>
+        [true, false].map((weather) => ({ hr, elevation, weather })),
+    ),
+);
+
+const EFFORTS: Effort[] = ['easy', 'steady', 'hard', 'rest', 'unknown'];
 
 const forForm = (form: RunForm) =>
     makeCardFacts({
         form,
         polyline: form === 'nogps' ? null : makeCardFacts().polyline,
-        race_name: form === 'race' ? 'JAKARTA CITY 10K' : null,
-        race_distance: form === 'race' ? '10K' : null,
+        new_best: form === 'pr',
+        race_name: form === 'race' ? 'Jakarta City 10K' : null,
     });
 
 describe('card svg', () => {
@@ -90,21 +96,22 @@ describe('card svg', () => {
     });
 
     it('knows which facts a style leaves off, so their chips can hide', () => {
-        expect(printsFact(card('broadsheet'), 'badges')).toBe(true);
-        expect(printsFact(card('topo'), 'hr')).toBe(true);
-        expect(printsFact(card('topo'), 'elevation')).toBe(true);
-        expect(printsFact(card('topo'), 'badges')).toBe(true);
-        expect(printsFact(card('ticket'), 'badges')).toBe(true);
-        expect(printsFact(card('splits'), 'badges')).toBe(false);
+        for (const style of ['run', 'pass', 'map'] as const) {
+            for (const key of ['hr', 'elevation', 'weather'] as const) {
+                expect(printsFact(card(style), key), style).toBe(true);
+            }
+        }
         expect(printsFact(card('splits'), 'hr')).toBe(true);
+        expect(printsFact(card('splits'), 'elevation')).toBe(false);
+        expect(printsFact(card('splits'), 'weather')).toBe(false);
     });
 
     it('keys a print by its style and facts, and nothing else', () => {
-        expect(printKey(card('ticket'), ALL_FACTS)).toBe('card:ticket:1:1:1:1');
-        expect(printKey(card('ticket'), { ...ALL_FACTS, hr: false })).not.toBe(
-            printKey(card('ticket'), ALL_FACTS),
+        expect(printKey(card('pass'), ALL_FACTS)).toBe('card:pass:1:1:1');
+        expect(printKey(card('pass'), { ...ALL_FACTS, hr: false })).not.toBe(
+            printKey(card('pass'), ALL_FACTS),
         );
-        expect(printKey(card('splits'), { ...ALL_FACTS, badges: false })).toBe(
+        expect(printKey(card('splits'), { ...ALL_FACTS, weather: false })).toBe(
             printKey(card('splits'), ALL_FACTS),
         );
     });
@@ -140,13 +147,65 @@ describe('every card at its natural height', () => {
         ),
         [
             'legendary intervals',
-            splitFacts('eight', {
+            splitFacts('eight', { rarity: 'legendary', workout: interval }),
+        ],
+        [
+            'a marathon record at a race with a long name',
+            splitFacts('long', {
+                form: 'race',
+                new_best: true,
                 rarity: 'legendary',
-                badges: ['Heat Tamer', 'Early Bird', 'Negative Split'],
-                workout: interval,
+                kind: 'race day',
+                km: '42.4',
+                time: '5:39:54',
+                pace: '8:01',
+                race_name:
+                    'Pocari Sweat Run Bandung Half Marathon 2026 presented by Bank',
+            }),
+        ],
+        [
+            'an ultra walked home',
+            splitFacts('long', {
+                rarity: 'uncommon',
+                km: '101.3',
+                time: '23:39:54',
+                pace: '104:05',
+                heart_rate: '204',
+                elevation: '12345',
+                weather: '-12°C',
+                place: 'Taman Nasional Bromo Tengger Semeru Barat, Kabupaten Probolinggo, Jawa Timur, Indonesia',
+            }),
+        ],
+        [
+            'a record ultra with no route',
+            makeCardFacts({
+                form: 'pr',
+                new_best: true,
+                km: '101.3',
+                time: '23:39:54',
+                pace: '104:05',
+                polyline: null,
+                place: null,
             }),
         ],
     ];
+
+    const walk = (
+        visit: (svg: string, name: string) => void,
+        style: CardStyle,
+    ) => {
+        for (const [name, payload] of runs) {
+            for (const effort of EFFORTS) {
+                for (const options of OPTION_SETS) {
+                    visit(
+                        buildCardSvg({ ...payload, effort }, options, style)
+                            .svg,
+                        `${name}/${effort}/${JSON.stringify(options)}`,
+                    );
+                }
+            }
+        }
+    };
 
     it('is checked by a guard that does catch a drawing past the edge', () => {
         expect(
@@ -161,28 +220,39 @@ describe('every card at its natural height', () => {
         ).toEqual([]);
     });
 
+    it('is checked by a guard that does catch one text over another', () => {
+        const pair = (y: number) =>
+            `<svg viewBox="0 0 100 100"><text x="0" y="20" font-size="20">a</text><text x="0" y="${y}" font-size="20">b</text></svg>`;
+
+        expect(overlaps(pair(25))).toEqual(['"a" over "b"']);
+        expect(overlaps(pair(60))).toEqual([]);
+    });
+
     it.each(CARD_STYLES)(
-        'draws nothing past the edge of the %s export, with every chip on or off',
+        'draws nothing past the edge of the %s export, for every run, effort and set of chips',
         (style) => {
-            for (const [name, payload] of runs) {
-                for (const options of [ALL_FACTS, NO_FACTS]) {
-                    expect(
-                        offCard(buildCardSvg(payload, options, style).svg),
-                        name,
-                    ).toEqual([]);
-                }
-            }
+            walk((svg, name) => expect(offCard(svg), name).toEqual([]), style);
         },
     );
 
-    it('grows the card with what it prints rather than squeezing it', () => {
-        for (const style of ['broadsheet', 'topo'] as const) {
-            expect(
-                buildCardSvg(makeCardFacts(), ALL_FACTS, style).height,
-                style,
-            ).toBeGreaterThan(
-                buildCardSvg(makeCardFacts(), NO_FACTS, style).height,
-            );
+    it.each(CARD_STYLES)(
+        'sets no text or pill of the %s export over another, for every run, effort and set of chips',
+        (style) => {
+            walk((svg, name) => expect(overlaps(svg), name).toEqual([]), style);
+        },
+    );
+
+    it('makes a card taller than 4:5 only for a long list of reps', () => {
+        for (const style of CARD_STYLES) {
+            for (const [name, payload] of runs) {
+                const { height } = buildCardSvg(payload, ALL_FACTS, style);
+
+                if (style === 'splits' && name === 'many') {
+                    expect(height).toBeGreaterThan(1350);
+                } else {
+                    expect(height, `${style}/${name}`).toBe(1350);
+                }
+            }
         }
     });
 });
@@ -221,42 +291,32 @@ describe('stickers', () => {
         );
     });
 
-    it('offers the one-liner sticker only when the run has a caption', () => {
+    it("offers temari's line as a sticker only when the run has one", () => {
         const styles = (flavor: string | null) =>
             printTargets(makeCardFacts({ flavor }), 'sticker', 'white').map(
                 (target) => target.style,
             );
 
-        expect(styles(null)).toEqual([
-            'stats',
-            'route',
-            'figure',
-            'trace',
-            'splitbars',
-        ]);
-        expect(styles('Held the line.')).toEqual([
-            'stats',
-            'route',
-            'figure',
-            'trace',
-            'line',
-            'splitbars',
-        ]);
+        const all = ['ring', 'stats', 'figure', 'trace', 'line', 'splitbars'];
+        expect(styles(null)).toEqual(all.filter((style) => style !== 'line'));
+        expect(styles('Held the line.')).toEqual(all);
     });
 
-    it('offers no route-led sticker for a run with no drawable route', () => {
+    it('offers no map card and no route sticker for a run with no drawable route', () => {
+        const styles = (kind: 'card' | 'sticker', polyline: string | null) =>
+            printTargets(makeCardFacts({ polyline }), kind, 'white').map(
+                (target) => target.style,
+            );
+
         for (const polyline of [null, '']) {
-            expect(
-                printTargets(
-                    makeCardFacts({ polyline }),
-                    'sticker',
-                    'white',
-                ).map((target) => target.style),
-            ).toEqual(['stats', 'figure', 'splitbars']);
+            expect(styles('card', polyline)).toEqual(['run', 'pass', 'splits']);
+            expect(styles('sticker', polyline)).toEqual([
+                'ring',
+                'stats',
+                'figure',
+                'splitbars',
+            ]);
         }
-        expect(
-            printTargets(makeCardFacts({ polyline: null }), 'card', 'white'),
-        ).toHaveLength(CARD_STYLES.length);
     });
 
     it('leaves the splits style of either kind out when the run has no splits, for the popup to grey out', () => {
@@ -267,7 +327,7 @@ describe('stickers', () => {
         const styles = (kind: 'card' | 'sticker') =>
             printTargets(off, kind, 'white').map((target) => target.style);
 
-        expect(styles('card')).toEqual(['broadsheet', 'ticket', 'topo']);
+        expect(styles('card')).toEqual(['run', 'pass', 'map']);
         expect(styles('sticker')).not.toContain('splitbars');
         expect(
             printTargets(
@@ -279,9 +339,7 @@ describe('stickers', () => {
     });
 
     it('keys a sticker by its kind, style and ink, and not by facts it never prints', () => {
-        expect(printKey(sticker, ALL_FACTS)).toBe(
-            'sticker:stats:white:0:0:0:0',
-        );
+        expect(printKey(sticker, ALL_FACTS)).toBe('sticker:stats:white:0:0:0');
         expect(printKey(sticker, { ...ALL_FACTS, hr: false })).toBe(
             printKey(sticker, ALL_FACTS),
         );
@@ -451,26 +509,26 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet'),
+            card('run'),
         );
 
         expect(fontsResolved).toBe(true);
         expect(print.width).toBe(CARD_WIDTH);
         expect(print.height).toBe(
-            buildCardSvg(makeCardFacts(), ALL_FACTS, 'broadsheet').height,
+            buildCardSvg(makeCardFacts(), ALL_FACTS, 'run').height,
         );
         expect(print.blob.type).toBe('image/png');
     });
 
-    it('carries the faces inside the file, since an <img> SVG has no page fonts', async () => {
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
+    it('carries the face inside the file, since an <img> SVG has no page fonts', async () => {
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('pass'));
 
         expect(drawn).toContain('@font-face');
-        expect(drawn).toContain("font-family:'JetBrains Mono'");
+        expect(drawn).toContain("font-family:'Plus Jakarta Sans'");
         expect(drawn).toContain('data:font/woff2;base64,');
     });
 
-    it('embeds the one Fraunces italic face the hero figures set in', async () => {
+    it('embeds one face, the only one a print sets', async () => {
         const fetched: string[] = [];
         vi.stubGlobal('fetch', (url: string) => {
             fetched.push(url);
@@ -482,11 +540,18 @@ describe('rasterising', () => {
             });
         });
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('broadsheet'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('run'));
 
-        const fraunces = fetched.filter((url) => url.includes('fraunces'));
-        expect(fraunces).toHaveLength(1);
-        expect(fraunces[0]).toContain('fraunces-latin-standard-italic.woff2');
+        expect(fetched).toHaveLength(1);
+        expect(fetched[0]).toContain('plus-jakarta-sans-latin');
+        const families = CARD_STYLES.flatMap((style) =>
+            [
+                ...buildCardSvg(makeCardFacts(), ALL_FACTS, style).svg.matchAll(
+                    /font-family="([^"]+)"/g,
+                ),
+            ].map((match) => match[1]),
+        );
+        expect(new Set(families)).toEqual(new Set(['Plus Jakarta Sans']));
     });
 
     it('hands back a png 1080 wide and as tall as the card for every style and form', async () => {
@@ -510,21 +575,21 @@ describe('rasterising', () => {
         }
     });
 
-    it('still draws when the faces cannot be fetched', async () => {
+    it('still draws when the face cannot be fetched', async () => {
         vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
         resetEmbeddedFonts();
 
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet'),
+            card('run'),
         );
 
         expect(print.blob.type).toBe('image/png');
         expect(drawn).not.toContain('@font-face');
     });
 
-    it('fetches the faces again on the next print after a failed fetch', async () => {
+    it('fetches the face again on the next print after a failed fetch', async () => {
         const fetchFaces = vi
             .fn()
             .mockRejectedValueOnce(new Error('offline'))
@@ -535,12 +600,12 @@ describe('rasterising', () => {
             });
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('pass'));
         expect(drawn).not.toContain('@font-face');
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('pass'));
         await vi.waitFor(() => expect(drawn).toContain('@font-face'));
-        expect(fetchFaces.mock.calls.length).toBeGreaterThan(3);
+        expect(fetchFaces).toHaveBeenCalledTimes(2);
     });
 
     it('never embeds an error page as a face', async () => {
@@ -559,7 +624,7 @@ describe('rasterising', () => {
         const print = await renderPrint(
             makeCardFacts(),
             ALL_FACTS,
-            card('broadsheet'),
+            card('run'),
         );
 
         expect(print.blob.type).toBe('image/png');
@@ -567,7 +632,7 @@ describe('rasterising', () => {
         expect(drawn).not.toContain('data:font/woff2');
     });
 
-    it('fetches the faces once across prints after a successful fetch', async () => {
+    it('fetches the face once across prints after a successful fetch', async () => {
         const fetchFaces = vi.fn(() =>
             Promise.resolve({
                 ok: true,
@@ -577,10 +642,10 @@ describe('rasterising', () => {
         );
         vi.stubGlobal('fetch', fetchFaces);
 
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('ticket'));
-        await renderPrint(makeCardFacts(), ALL_FACTS, card('topo'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('pass'));
+        await renderPrint(makeCardFacts(), ALL_FACTS, card('map'));
 
-        expect(fetchFaces).toHaveBeenCalledTimes(3);
+        expect(fetchFaces).toHaveBeenCalledTimes(1);
     });
 
     it('rejects when the svg will not load', async () => {
@@ -594,7 +659,7 @@ describe('rasterising', () => {
         });
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('topo')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('map')),
         ).rejects.toThrow('svg failed to load');
     });
 
@@ -604,7 +669,7 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('pass')),
         ).rejects.toThrow('canvas produced no png');
     });
 
@@ -614,7 +679,7 @@ describe('rasterising', () => {
         );
 
         await expect(
-            renderPrint(makeCardFacts(), ALL_FACTS, card('ticket')),
+            renderPrint(makeCardFacts(), ALL_FACTS, card('pass')),
         ).rejects.toThrow('no 2d context');
     });
 
@@ -684,7 +749,7 @@ describe('rasterising', () => {
         ).rejects.toThrow('sticker drew nothing');
     });
 
-    it('prints the run caption on the one-liner sticker', async () => {
+    it("prints temari's line on its sticker", async () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
             drawImage: vi.fn(),
             getImageData: () => {
@@ -701,8 +766,6 @@ describe('rasterising', () => {
             { kind: 'sticker', style: 'line', ink: 'white' },
         );
 
-        await vi.waitFor(() =>
-            expect(drawn).toMatch(/>Held<.*>the<.*>line\.</),
-        );
+        await vi.waitFor(() => expect(drawn).toContain('>Held the line.<'));
     });
 });

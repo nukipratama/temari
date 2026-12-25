@@ -108,7 +108,7 @@ final class PlanProjection
             'intent_evidence' => $hard ? ['quality_progression' => 'eligible'] : null,
         ]);
         if (! $alreadyRan && $askedKm > 0.0) {
-            $this->runs[] = ['date' => $row->date->toDateString(), 'distance_m' => $askedKm * 1000];
+            $this->runs[] = ['date' => $row->day(), 'distance_m' => $askedKm * 1000];
             $this->longestRun->remember($this->user->id, $this->runs);
         }
     }

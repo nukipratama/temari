@@ -1,8 +1,5 @@
 <?php
 
-use App\Services\Run\Story\Card\RunForm;
-use App\Enums\Rarity;
-use App\Services\Run\Story\Card\CardFacts;
 use OpenAI\Responses\Responses\CreateResponse;
 use OpenAI\Responses\Meta\MetaInformation;
 use App\Enums\PerformanceEvidenceKind;
@@ -16,7 +13,10 @@ use App\Models\PerformanceEvidence;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\Season;
+use App\Models\ActivityStream;
+use App\Models\RunnerProfile;
 use App\Models\User;
+use App\Services\Run\Metrics\HeartRateZones;
 use App\Models\WeeklySnapshot;
 use App\Enums\PlanPhase;
 use App\Services\AI\AnalysisService;
@@ -553,51 +553,6 @@ function stravaBadRequest(string $resource, string $field): array
     ];
 }
 
-/**
- * A share-card fixture built straight from the value object, so a style test
- * asserts on what it draws rather than on how a run resolves into facts (that
- * is CardFactsTest's job). Override any field by name.
- *
- * @param  list<string>  $badges
- * @param  list<float>  $paceProfile
- */
-function cardFacts(
-    RunForm $form = RunForm::Easy,
-    Rarity $rarity = Rarity::Common,
-    ?string $polyline = '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
-    ?string $heartRate = '142',
-    ?string $elevation = '18',
-    ?string $weather = '29°C',
-    string $dateShort = '13.09.26',
-    string $clock = '05:41',
-    array $badges = [],
-    array $paceProfile = [],
-): CardFacts {
-    return new CardFacts(
-        form: $form,
-        rarity: $rarity,
-        kind: mb_strtoupper(str_replace('nogps', 'no gps', $form->value)).' RUN',
-        km: '5.28',
-        distanceKm: 5.28,
-        time: '32:18',
-        pace: '6:07',
-        heartRate: $heartRate,
-        elevation: $elevation,
-        place: 'Senayan, Jakarta Pusat',
-        placeShort: 'SENAYAN',
-        weather: $weather,
-        dateLong: 'SUN 13 SEP 2026',
-        dateShort: $dateShort,
-        clock: $clock,
-        badges: $badges,
-        serial: 'TMR-0418',
-        polyline: $polyline,
-        raceName: $form === RunForm::Race ? 'JAKARTA CITY 10K' : null,
-        raceDistance: $form === RunForm::Race ? '10K' : null,
-        paceProfile: $paceProfile,
-    );
-}
-
 /** Push ONE athlete's spend to $2.50, over a $1.00 per-athlete ceiling. */
 function breachTheCeilingFor(int $userId): void
 {
@@ -924,4 +879,40 @@ function expectForecastHeld(array $asked, array $forecast): void
     foreach ($asked as $monday => $km) {
         expect($forecast[$monday])->toEqualWithDelta($km, 0.1001, "week of {$monday}");
     }
+}
+
+/** @return array{data: array<string, array{data: list<int|float>}>} */
+function steadyStream(int $seconds, int $heartRate): array
+{
+    $ticks = range(0, $seconds, 10);
+
+    return ['data' => [
+        'time' => ['data' => $ticks],
+        'distance' => ['data' => array_map(static fn (int $t): float => $t * 2.9, $ticks)],
+        'velocity_smooth' => ['data' => array_fill(0, count($ticks), 2.9)],
+        'heartrate' => ['data' => array_map(static fn (int $t): int => $heartRate + intdiv($t, 120), $ticks)],
+    ]];
+}
+
+function athleteWithStoredRuns(int $count): User
+{
+    $user = User::factory()->create();
+    RunnerProfile::factory()->for($user)->create(['max_hr' => 190, 'resting_hr' => 50, 'hr_zones' => HeartRateZones::derive(190, 50)]);
+    foreach (range(1, $count) as $daysAgo) {
+        $activity = Activity::factory()->for($user)->create();
+        ActivityDetail::factory()->for($activity)->create([
+            'start_date_local' => Carbon::today()->subDays($daysAgo)->setTime(6, 0),
+            'distance' => 3_480,
+            'elapsed_time' => 1_200,
+            'max_heartrate' => 170,
+            'splits_metric' => array_map(static fn (int $km): array => [
+                'split' => $km, 'distance' => 1_003.7, 'moving_time' => 345 + $km, 'elapsed_time' => 345 + $km, 'elevation_difference' => 0,
+            ], [1, 2, 3]),
+            'stream_summary' => null,
+            'trimp_edwards' => null,
+        ]);
+        ActivityStream::factory()->for($activity)->create(steadyStream(1_200, 120 + $daysAgo));
+    }
+
+    return $user;
 }

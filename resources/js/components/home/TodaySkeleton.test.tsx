@@ -14,12 +14,12 @@ describe('TodaySkeleton', () => {
         );
     });
 
-    it("stacks today's session, the week's plan and the past-you read in lanes", () => {
+    it('holds the space of the color hero, in the dark tone until the day is known', () => {
         const { container } = render(<TodaySkeleton />);
 
-        expect(container.querySelectorAll('[data-slot="lane"]')).toHaveLength(
-            3,
-        );
+        expect(
+            container.querySelector('.page-hero > [data-tone="unknown"]'),
+        ).toBeInTheDocument();
     });
 
     it("draws the week's seven days", () => {
@@ -33,12 +33,12 @@ describe('TodaySkeleton', () => {
     it('appears at once rather than through the page entrance', () => {
         const { container } = render(<TodaySkeleton />);
 
-        expect(container.firstElementChild).not.toHaveClass('reveal');
+        expect(container.querySelector('.reveal')).toBeNull();
     });
 });
 
 describe('TodaySkeleton outage banner', () => {
-    it('shows the AI outage banner above the page while AI is paused', () => {
+    it('shows the AI outage banner while AI is paused', () => {
         setMockPage({
             auth: { user: null },
             flash: {},
@@ -47,6 +47,6 @@ describe('TodaySkeleton outage banner', () => {
         });
         render(<TodaySkeleton />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 });

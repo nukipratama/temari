@@ -3,14 +3,6 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconComponent } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 
-type StatSize = 'lg' | 'sm' | 'tile';
-
-const VALUE_SIZE: Record<StatSize, string> = {
-    lg: 'text-stat',
-    sm: 'text-stat-sm',
-    tile: 'text-stat-tile-fit md:text-stat-tile',
-};
-
 interface StatProps {
     /** Usually a plain string; a jargon label pairs it with an inline
      *  MetricExplainer instead. */
@@ -19,36 +11,15 @@ interface StatProps {
     /** Rendered next to the value — {@link StatDelta} or a plain string. */
     delta?: ReactNode;
     sub?: string;
-    /** Default `lg`; `sm` for a secondary stat line; `tile` is StatTile's own step. */
-    size?: StatSize;
     className?: string;
 }
 
-/** One labelled number — the shared shape every /trends comparison card
- *  states its evidence in. Every number keeps its own label. */
-export function Stat({
-    label,
-    value,
-    delta,
-    sub,
-    size = 'lg',
-    className,
-}: Readonly<StatProps>) {
+function Stat({ label, value, delta, sub, className }: Readonly<StatProps>) {
     return (
         <div className={className}>
-            <span className="text-label-micro text-text-3">{label}</span>
-            <div
-                className={cn(
-                    'mt-1 flex flex-wrap items-baseline gap-x-2',
-                    size === 'tile' && '@container',
-                )}
-            >
-                <span
-                    className={cn(
-                        VALUE_SIZE[size],
-                        'font-mono font-bold whitespace-nowrap tabular-nums text-foreground',
-                    )}
-                >
+            <span className="type-label block text-text-2">{label}</span>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <span className="type-title whitespace-nowrap text-foreground">
                     {value}
                 </span>
                 {delta}
@@ -65,7 +36,7 @@ export function Stat({
 /**
  * A signed change, colour-toned by direction — the pattern every stat that
  * carries a "vs before" reading uses (`+3.8`, `−1`, `±0`). Never used on its
- * own: it always sits beside the {@link Stat} it explains.
+ * own: it always sits beside the number it explains.
  */
 export function StatDelta({
     value,
@@ -82,7 +53,7 @@ export function StatDelta({
     const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±';
 
     return (
-        <span className={cn('font-mono text-xs font-bold tabular-nums', tone)}>
+        <span className={cn('text-xs font-bold tabular-nums', tone)}>
             {sign}
             {Math.abs(rounded)}
             {unit}
@@ -90,7 +61,7 @@ export function StatDelta({
     );
 }
 
-interface StatTileProps extends Omit<StatProps, 'className' | 'size'> {
+interface StatTileProps extends Omit<StatProps, 'className'> {
     /** Drawn before the label. */
     icon?: IconComponent;
     as?: 'div' | 'li';
@@ -103,7 +74,7 @@ interface StatTileProps extends Omit<StatProps, 'className' | 'size'> {
     subgrid?: boolean;
 }
 
-/** MASTER's stat tile: a secondary-filled block holding one eyebrow and one number. */
+/** MASTER's stat tile: a secondary-filled block holding one label and one number. */
 export default function StatTile({
     label,
     icon,
@@ -126,7 +97,6 @@ export default function StatTile({
             )}
         >
             <Stat
-                size="tile"
                 className={subgrid ? 'contents' : undefined}
                 label={
                     icon ? (

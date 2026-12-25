@@ -30,6 +30,7 @@ it('renders with rows, newest first, linking a plan day and a resolvable narrati
     ]);
     $newer = Feedback::factory()->for($user)->onNarration($analysis->id)->create([
         'note' => 'this is off',
+        'build_commit' => 'eaca79267000000000000000000000000000abcd',
         'created_at' => now(),
     ]);
 
@@ -42,6 +43,8 @@ it('renders with rows, newest first, linking a plan day and a resolvable narrati
             ->where('rows.0.id', $newer->id)
             ->where('rows.0.runner', 'Ada')
             ->where('rows.0.note', 'this is off')
+            ->where('rows.0.build', 'eaca792')
+            ->where('rows.1.build', null)
             ->where('rows.0.subject_url', route('activities.show', $analysis->subject_id))
             ->where('rows.1.id', $older->id)
             ->where('rows.1.subject_label', 'plan day')

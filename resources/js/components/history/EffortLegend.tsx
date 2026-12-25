@@ -22,7 +22,7 @@ export default function EffortLegend({
                 {EFFORTS.map((effort) => (
                     <li
                         key={effort}
-                        className="flex items-center gap-3 text-sm text-text-2"
+                        className="flex items-center gap-3 type-body text-text-2"
                     >
                         <span
                             aria-hidden

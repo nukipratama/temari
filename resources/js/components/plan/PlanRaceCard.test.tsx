@@ -12,8 +12,6 @@ import PlanRaceCard from './PlanRaceCard';
 
 preloadIslands(nudgeDialog);
 
-const TODAY = '2026-10-11';
-
 function card(
     overrides: Partial<PlanRaceCardPayload> = {},
 ): PlanRaceCardPayload {
@@ -52,7 +50,6 @@ describe('PlanRaceCard', () => {
             render(
                 <PlanRaceCard
                     card={card()}
-                    today={TODAY}
                     longestRun={{ km: 7.7, tapering }}
                 />,
             );
@@ -62,9 +59,7 @@ describe('PlanRaceCard', () => {
     );
 
     it('renders nothing without a race, or for a result the season card states', () => {
-        const { container, rerender } = render(
-            <PlanRaceCard card={null} today={TODAY} />,
-        );
+        const { container, rerender } = render(<PlanRaceCard card={null} />);
         expect(container).toBeEmptyDOMElement();
 
         rerender(
@@ -74,139 +69,61 @@ describe('PlanRaceCard', () => {
                     days_to_race: null,
                     finish_time_sec: 3_521,
                 })}
-                today={TODAY}
             />,
         );
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('counts a race ahead down in weeks, links to the race, and adds the supported time once it loads', () => {
-        const { rerender } = render(
-            <PlanRaceCard card={card()} today={TODAY} />,
-        );
+    it('counts a race ahead down in days, links to the race, and adds the supported time once it loads', () => {
+        const { rerender } = render(<PlanRaceCard card={card()} />);
 
         const link = screen.getByRole('link');
         expect(link).toHaveAttribute('href', '/race');
-        expect(link).toHaveTextContent('race · dec 6 · in 8 weeks');
-        expect(link).toHaveTextContent('10K 60:00');
+        expect(link).toHaveTextContent('City 10K');
+        expect(link).toHaveTextContent('56 days');
+        expect(link).toHaveTextContent('dec 6 · 10K · goal 60:00');
         expect(link).not.toHaveTextContent('supported');
 
-        rerender(
-            <PlanRaceCard
-                card={card()}
-                today={TODAY}
-                supportedTimeSec={3_730}
-            />,
-        );
+        rerender(<PlanRaceCard card={card()} supportedTimeSec={3_730} />);
         expect(screen.getByRole('link')).toHaveTextContent(
-            '10K 60:00 vs supported 62:10',
+            'goal 60:00 · supported 62:10',
         );
-        const supported = screen.getByText('vs supported 62:10');
-        expect(supported).toHaveClass('whitespace-nowrap');
-        expect(supported.textContent).toBe('vs supported 62:10');
     });
 
-    it('counts a race under two weeks out in days', () => {
-        render(
-            <PlanRaceCard
-                card={card({ race_date: '2026-10-21', days_to_race: 10 })}
-                today={TODAY}
-                supportedTimeSec={null}
-            />,
-        );
+    it('names an unnamed race by its distance, once', () => {
+        render(<PlanRaceCard card={card({ name: null })} />);
 
+        expect(screen.getByRole('heading')).toHaveTextContent('10K');
         expect(screen.getByRole('link')).toHaveTextContent(
-            'race · oct 21 · in 10 days',
-        );
-        expect(screen.getByRole('link')).not.toHaveTextContent('supported');
-    });
-
-    it('marks race week in citrus with the goal pace, naming the weekday inside six days', () => {
-        render(
-            <PlanRaceCard
-                card={card({
-                    state: 'week',
-                    race_date: '2026-10-17',
-                    days_to_race: 6,
-                    goal_time_sec: 3_600,
-                })}
-                today={TODAY}
-            />,
-        );
-
-        const link = screen.getByRole('link');
-        expect(link).toHaveAttribute('href', '/race');
-        expect(link).toHaveClass('border-citrus');
-        expect(link).toHaveTextContent('race saturday');
-        expect(
-            screen.getByText('10K 60:00 · pace 6:00 /km'),
-        ).toBeInTheDocument();
-        expect(screen.getByText('stay fresh').tagName).toBe('P');
-    });
-
-    it('says seven days at the edge of race week', () => {
-        render(
-            <PlanRaceCard
-                card={card({
-                    state: 'week',
-                    race_date: '2026-10-18',
-                    days_to_race: 7,
-                })}
-                today={TODAY}
-            />,
-        );
-
-        expect(screen.getByRole('link')).toHaveTextContent('race in 7 days');
-    });
-
-    it('turns into a lime hero on race day with dark text, linking to the race', () => {
-        render(
-            <PlanRaceCard
-                card={card({
-                    state: 'day',
-                    race_date: TODAY,
-                    days_to_race: 0,
-                    goal_time_sec: 3_000,
-                })}
-                today={TODAY}
-            />,
-        );
-
-        const hero = screen.getByRole('link');
-        expect(hero).toHaveAttribute('href', '/race');
-        expect(hero).toHaveClass('bg-horizon');
-        expect(hero).toHaveTextContent('race day · 10K');
-        expect(screen.getByText('go get your 50:00.')).toHaveClass('text-sky');
-        expect(screen.getByText('5:00 /km')).toHaveClass('text-sky-2');
-        expect(screen.getByText('start easy, finish strong')).toHaveClass(
-            'text-sky-2',
+            'dec 6 · goal 60:00',
         );
     });
 
-    it('draws the result card with the neutral border, not the text colour', () => {
-        render(
-            <PlanRaceCard
-                card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
-                candidate={null}
-            />,
-        );
+    it.each([
+        ['week', 6, '6 days'],
+        ['week', 1, 'tomorrow'],
+        ['day', 0, 'today'],
+    ] as const)(
+        'adds the goal pace in the %s of the race, %i days out',
+        (state, days_to_race, countdown) => {
+            render(<PlanRaceCard card={card({ state, days_to_race })} />);
 
-        expect(screen.getByLabelText('race result')).toHaveClass(
-            'border-border',
-        );
-    });
+            const link = screen.getByRole('link');
+            expect(link).toHaveAttribute('href', '/race');
+            expect(link).toHaveTextContent(countdown);
+            expect(link).toHaveTextContent('goal 60:00 · 6:00/km');
+        },
+    );
 
     it('writes times under 100 minutes in minutes and longer ones with hours', () => {
         const { rerender } = render(
-            <PlanRaceCard card={card({ goal_time_sec: 5999 })} today={TODAY} />,
+            <PlanRaceCard card={card({ goal_time_sec: 5999 })} />,
         );
         expect(screen.getByRole('link')).toHaveTextContent('99:59');
 
         rerender(
             <PlanRaceCard
                 card={card({ distance_m: 21_097, goal_time_sec: 6900 })}
-                today={TODAY}
             />,
         );
         expect(screen.getByRole('link')).toHaveTextContent('1:55:00');
@@ -216,13 +133,13 @@ describe('PlanRaceCard', () => {
         const { container } = render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
             />,
         );
 
-        expect(
-            screen.getByText(/dec 6 · is this your race\?/),
-        ).toBeInTheDocument();
+        expect(screen.getByRole('heading')).toHaveTextContent(
+            'is this your race?',
+        );
+        expect(screen.getByText('City 10K · dec 6')).toBeInTheDocument();
         expect(container.querySelector('.skeleton')).toBeInTheDocument();
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
@@ -231,7 +148,6 @@ describe('PlanRaceCard', () => {
         render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
                 candidate={CANDIDATE}
             />,
         );
@@ -256,7 +172,6 @@ describe('PlanRaceCard', () => {
         render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
                 candidate={CANDIDATE}
             />,
         );
@@ -271,12 +186,11 @@ describe('PlanRaceCard', () => {
         render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
                 candidate={null}
             />,
         );
 
-        expect(screen.getByText(/dec 6 · how did it go\?/)).toBeInTheDocument();
+        expect(screen.getByRole('heading')).toHaveTextContent('how did it go?');
         expect(screen.queryByText(/is this your race/)).not.toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: 'yes' }),
@@ -293,7 +207,6 @@ describe('PlanRaceCard', () => {
         render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
                 candidate={CANDIDATE}
             />,
         );
@@ -321,7 +234,6 @@ describe('PlanRaceCard', () => {
         render(
             <PlanRaceCard
                 card={card({ state: 'result_pending', days_to_race: null })}
-                today={TODAY}
                 candidate={CANDIDATE}
             />,
         );

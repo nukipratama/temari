@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Options</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:16px;font:14px/1.45 system-ui;background:#f3f3ee;color:#1d211b}
+h1{font-size:19px;margin:0 0 10px}
+h2{font-size:16px;margin:24px 0 8px}
+.bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:#f3f3ee}
+.gap{flex:1}
+button{font:inherit;min-height:34px;padding:4px 12px;border:1px solid #6f7568;border-radius:17px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1d211b;color:#fff;border-color:#1d211b}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px}
+@media(max-width:1100px){.cols.wide{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figcaption{min-height:34px}
+figcaption b{padding:1px 8px;border-radius:11px;background:#1d211b;color:#fff}
+figcaption i{font-style:normal;font-weight:600;color:#2b6b2f}
+.shot,.frame{display:block;width:100%;padding:0;overflow:hidden;border:1px solid #b9bdb2;border-radius:10px;background:#fff}
+.shot{cursor:zoom-in}
+.frame iframe{display:block;border:0;transform-origin:0 0}
+img,video{display:block;width:100%;height:auto}
+video{border:1px solid #b9bdb2;border-radius:10px}
+#box{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;background:#f3f3ee}
+#box .bar{padding:8px 16px;align-items:center}
+#box .big{flex:1;overflow:auto}
+#box img{width:auto;max-width:100%;margin:auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="box" hidden></div>
+<script src="set.js"></script>
+<script>
+(() => {
+    const set = window.SET;
+    const state = { view: 0, ground: 'light', open: 0 };
+    const app = document.getElementById('app');
+    const box = document.getElementById('box');
+    const make = (tag, props = {}, ...children) => {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+    };
+    const toggle = (text, on, onclick) => {
+        const node = make('button', { type: 'button', textContent: text, onclick });
+        node.setAttribute('aria-pressed', on);
+        return node;
+    };
+    const view = () => set.views[state.view];
+    const options = () => view().options ?? set.options;
+    const isPage = () => /\.html($|\?)/.test(view().file);
+    const source = (option) => {
+        const path = view().file.replaceAll('{o}', option.key).replaceAll('{g}', state.ground);
+        return isPage() ? `${path}${path.includes('?') ? '&' : '?'}ground=${state.ground}` : path;
+    };
+
+    function media(option, index) {
+        if (!isPage()) {
+            const image = make('img', { src: source(option), alt: `${option.key}: ${option.name}` });
+            return make('button', { type: 'button', className: 'shot', title: 'tap to enlarge', onclick: () => enlarge(index) }, image);
+        }
+        const frame = make('iframe', { src: source(option), title: `${option.key}: ${option.name}` });
+        frame.width = view().width ?? 390;
+        frame.height = view().height ?? 844;
+        return make('div', { className: 'frame' }, frame);
+    }
+
+    function fit() {
+        for (const frame of app.querySelectorAll('iframe')) {
+            const holder = frame.parentElement;
+            const scale = Math.min(1, holder.parentElement.clientWidth / frame.width);
+            frame.style.transform = `scale(${scale})`;
+            holder.style.width = `${frame.width * scale}px`;
+            holder.style.height = `${frame.height * scale}px`;
+        }
+    }
+
+    function enlarge(index) {
+        state.open = index;
+        const option = options()[index];
+        box.replaceChildren(
+            make(
+                'div',
+                { className: 'bar' },
+                ...options().map((other, i) => toggle(other.key, i === index, () => enlarge(i))),
+                make('strong', { textContent: option.name }),
+                make('span', { className: 'gap', textContent: '← → to switch, Esc to close' }),
+                make('button', { type: 'button', textContent: 'close', onclick: () => (box.hidden = true) }),
+            ),
+            make('div', { className: 'big' }, make('img', { src: source(option), alt: `${option.key}: ${option.name}` })),
+        );
+        box.hidden = false;
+    }
+
+    function caption(option) {
+        const line = make('figcaption', {}, make('b', { textContent: option.key }), ` ${option.name} `);
+        if (option.tag) line.append(make('i', { textContent: `${option.tag} ` }));
+        if (isPage()) line.append(make('a', { href: source(option), target: '_blank', textContent: 'open full size' }));
+        return line;
+    }
+
+    function draw() {
+        const columns = make(
+            'div',
+            { className: view().wide ? 'cols wide' : 'cols' },
+            ...options().map((option, i) => make('figure', {}, caption(option), media(option, i), make('p', { textContent: option.note ?? '' }))),
+        );
+        columns.style.setProperty('--n', options().length);
+        app.replaceChildren(
+            make('h1', { textContent: set.title }),
+            make(
+                'div',
+                { className: 'bar' },
+                ...set.views.map((item, i) => toggle(item.name, i === state.view, () => { state.view = i; draw(); })),
+                make('span', { className: 'gap' }),
+                ...['light', 'dark'].map((ground) => toggle(ground, ground === state.ground, () => { state.ground = ground; draw(); })),
+            ),
+            columns,
+        );
+        if (set.clips?.length) {
+            const clips = make('div', { className: 'cols' }, ...set.clips.map((clip) => make('figure', {}, make('figcaption', { textContent: clip.name }), make('video', { src: clip.file, controls: true, muted: true, loop: true, playsInline: true, preload: 'metadata' }))));
+            clips.style.setProperty('--n', 3);
+            app.append(make('h2', { textContent: 'Clips' }), clips);
+        }
+        fit();
+    }
+
+    addEventListener('resize', fit);
+    addEventListener('keydown', (event) => {
+        if (box.hidden) return;
+        const count = options().length;
+        if (event.key === 'Escape') box.hidden = true;
+        if (event.key === 'ArrowRight') enlarge((state.open + 1) % count);
+        if (event.key === 'ArrowLeft') enlarge((state.open + count - 1) % count);
+    });
+    document.title = set.title;
+    draw();
+})();
+</script>
+</body>
+</html>

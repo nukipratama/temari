@@ -11,12 +11,11 @@ import { cn } from '@/lib/cn';
 const INTERVALS_ICU_SETTINGS_URL = 'https://intervals.icu/settings';
 
 const INPUT =
-    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 font-mono text-sm font-bold text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon';
+    'focus-ring mt-1 block w-full rounded-lg border bg-muted px-2.5 py-2 text-sm font-bold text-foreground motion-safe:transition-colors motion-safe:duration-150 focus:border-horizon tabular-nums';
 
 export default function IntervalsIcuConnectForm({
     athleteId,
-    onConnected,
-}: Readonly<{ athleteId: string; onConnected: () => void }>) {
+}: Readonly<{ athleteId: string }>) {
     const { data, setData, post, processing, errors, reset } = useForm({
         athlete_id: athleteId,
         api_key: '',
@@ -26,13 +25,12 @@ export default function IntervalsIcuConnectForm({
         event.preventDefault();
         post('/settings/intervals-icu', {
             preserveScroll: true,
-            onSuccess: onConnected,
             onFinish: () => reset('api_key'),
         });
     };
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-3 pt-2 pb-2 pl-11">
+        <form onSubmit={submit} className="flex flex-col gap-3 pt-2">
             <p className="font-sans text-xs leading-relaxed text-text-2">
                 temari puts your planned runs on your intervals.icu calendar,
                 and intervals.icu passes the next one to your watch app. tested

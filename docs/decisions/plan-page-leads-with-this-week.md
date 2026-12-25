@@ -28,6 +28,13 @@ code_refs:
 > **Fact update, 2026-10-21.** A week behind the loaded window is no longer a plain row: tapping it loads
 > that week's days on demand (`pastWeek`), so the page payload is still unchanged; see [[plan-periodizer]].
 
+> **Partly superseded (2026-12-23) by [[plan-leads-with-the-next-session-over-distance-bars]].** The day tiles
+> are distance bars coloured by effort, and the page will open on the next session; the day panel, Move and
+> the weeks list stand.
+
+> **Partly superseded (2026-12-24) by [[the-plan-hero-is-the-selected-day]].** A day leads as the hero in place of
+> the day panel, the header and season band left the top, and the weeks list is folded.
+
 ## Context
 
 The prototype-parity program (`PS4`, decisions P22–P24) gave the Plan page one nested timeline: a season card, then a rail of week cards, with the current week open onto a volume chart and seven stacked day rows. The owner's review (#1143) found three faults:

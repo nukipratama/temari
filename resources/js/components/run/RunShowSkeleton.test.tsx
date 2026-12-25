@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest';
 import RunShowSkeleton from './RunShowSkeleton';
 
 describe('RunShowSkeleton', () => {
-    it('keeps the page eyebrow over loading shapes', () => {
-        render(<RunShowSkeleton />);
+    it('waits in the dark hero over loading shapes', () => {
+        const { container } = render(<RunShowSkeleton />);
 
-        expect(screen.getByText('Activity')).toBeInTheDocument();
+        expect(container.querySelector('.page-hero > section')).toHaveAttribute(
+            'data-tone',
+            'unknown',
+        );
         expect(
             screen.getAllByRole('status', { name: 'Loading' }).length,
         ).toBeGreaterThan(0);

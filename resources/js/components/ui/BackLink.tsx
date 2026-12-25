@@ -24,7 +24,7 @@ const TONE_CLASS: Record<BackLinkTone, string> = {
 };
 
 /**
- * The one back/breadcrumb link. A left arrow + a label, in the mono-uppercase
+ * The one back/breadcrumb link. A left arrow + a label, in the uppercase
  * micro-label register, so every "go back" affordance reads identically across
  * detail pages and empty states.
  */

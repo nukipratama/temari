@@ -1,40 +1,40 @@
 import AiOutageBanner from '@/components/AiOutageBanner';
-import HistoryHeader from '@/components/history/HistoryHeader';
+import HistoryNav from '@/components/history/HistoryNav';
+import EffortHero from '@/components/temari/EffortHero';
+import { Card } from '@/components/ui/card';
 import PageContainer from '@/components/ui/PageContainer';
 import Skeleton, { SkeletonRows } from '@/components/ui/Skeleton';
 
-export function FeedRunsSkeleton() {
-    return <SkeletonRows count={4} className="mt-8" />;
+/** The room a hero's big figure takes, held while the number is on its way. */
+export function HeroFigureSkeleton() {
+    return <div className="type-hero mt-1">&nbsp;</div>;
 }
 
-export function ConsistencyLineSkeleton() {
-    return <Skeleton className="mx-auto mb-3 h-3 w-56" />;
+export function FeedHeroSkeleton() {
+    return (
+        <EffortHero
+            tone="unknown"
+            gauge={false}
+            heading={<h1 className="type-body font-bold">history</h1>}
+            action={<HeroFigureSkeleton />}
+        />
+    );
+}
+
+export function FeedRunsSkeleton() {
+    return (
+        <Card>
+            <SkeletonRows count={4} />
+        </Card>
+    );
 }
 
 export function MonthRecapSkeleton() {
-    return <Skeleton className="mb-2.5 h-16 w-full" />;
+    return <Skeleton className="h-16 w-full rounded-panel" />;
 }
 
 export function CalendarGridSkeleton() {
     return <SkeletonRows count={6} />;
-}
-
-function CalendarSkeleton() {
-    return (
-        <>
-            <div className="mt-8 mb-2.5 flex items-center justify-between gap-2">
-                <Skeleton className="size-7 rounded-full" />
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="size-7 rounded-full" />
-            </div>
-            <ConsistencyLineSkeleton />
-            <MonthRecapSkeleton />
-            <Skeleton className="mt-3 mb-3 h-17 min-[900px]:h-11.5" />
-            <div className="rounded-md border border-border p-3">
-                <CalendarGridSkeleton />
-            </div>
-        </>
-    );
 }
 
 export default function HistorySkeleton({ href }: Readonly<{ href: string }>) {
@@ -43,10 +43,22 @@ export default function HistorySkeleton({ href }: Readonly<{ href: string }>) {
 
     return (
         <>
+            <div className="page-hero">
+                <FeedHeroSkeleton />
+            </div>
             <AiOutageBanner />
-            <PageContainer reveal={false}>
-                <HistoryHeader active={calendar ? 'calendar' : 'feed'} />
-                {calendar ? <CalendarSkeleton /> : <FeedRunsSkeleton />}
+            <PageContainer reveal={false} className="flex flex-col gap-4">
+                <HistoryNav active={calendar ? 'calendar' : 'feed'} />
+                {calendar ? (
+                    <>
+                        <MonthRecapSkeleton />
+                        <Card>
+                            <CalendarGridSkeleton />
+                        </Card>
+                    </>
+                ) : (
+                    <FeedRunsSkeleton />
+                )}
             </PageContainer>
         </>
     );

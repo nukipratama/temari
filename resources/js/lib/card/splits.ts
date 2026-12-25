@@ -205,9 +205,9 @@ function repRows(
             kind: s.kind,
             label:
                 s.kind === 'warmup'
-                    ? 'WU'
+                    ? 'warm-up'
                     : s.kind === 'cooldown'
-                      ? 'CD'
+                      ? 'cool-down'
                       : String(rep),
             metres: s.metres,
             seconds: s.seconds,
@@ -272,15 +272,6 @@ export function printedRows(splits: SplitsPayload): PrintedRow[] {
 
 export function rowPace(row: { metres: number; seconds: number }): string {
     return formatPace(paceOf(row.metres, row.seconds));
-}
-
-/** A rep row's length and pace, e.g. "800 m · 4:05/km"; a km row's pace alone. */
-export function rowText(row: PrintedRow): string {
-    if (row.kind === 'km' || row.kind === 'chunk' || row.kind === 'partial') {
-        return rowPace(row);
-    }
-
-    return `${rowSize(row)} · ${rowPace(row)}/km`;
 }
 
 /** A row's length, or a timed rep's duration. */

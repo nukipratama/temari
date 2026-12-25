@@ -4,26 +4,9 @@ import { describe, expect, it } from 'vitest';
 import Trends from '@/pages/Trends';
 import { setMockDeferred, setMockPage } from '@/test/setup';
 
-import TrendsSkeleton, { TrendsSectionSkeleton } from './TrendsSkeleton';
-
-function withoutEmptyLanes(root: Element): string {
-    const copy = root.cloneNode(true) as Element;
-    copy.querySelectorAll('[data-slot="lane"]:empty').forEach((lane) =>
-        lane.remove(),
-    );
-    return copy.innerHTML;
-}
+import TrendsSkeleton from './TrendsSkeleton';
 
 describe('TrendsSkeleton', () => {
-    it('keeps the real title above the placeholders', () => {
-        render(<TrendsSkeleton />);
-
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'am i getting fitter,and at what cost?',
-        );
-        expect(screen.getAllByRole('status').length).toBe(4);
-    });
-
     it('lays out exactly what Trends shows while every block is deferred', () => {
         setMockDeferred([
             'narration',
@@ -31,39 +14,24 @@ describe('TrendsSkeleton', () => {
             'load',
             'ctlTrend',
             'chartAnnotations',
-            'raceOutlook',
+            'records',
             'supportedHistory',
         ]);
-        const page = render(<Trends />).container.querySelector('.reveal')!;
-        const skeleton = render(<TrendsSkeleton />).container
-            .firstElementChild!;
+        const page = render(<Trends />).container;
+        const skeleton = render(<TrendsSkeleton />).container;
 
-        expect(withoutEmptyLanes(skeleton)).toBe(withoutEmptyLanes(page));
+        page.querySelector('.reveal')!.classList.remove('reveal');
+
+        expect(skeleton.innerHTML).toBe(page.innerHTML);
     });
 
     it('appears at once rather than through the page entrance', () => {
         const { container } = render(<TrendsSkeleton />);
 
-        expect(container.firstElementChild).not.toHaveClass('reveal');
-    });
-});
-
-describe('TrendsSectionSkeleton', () => {
-    it('stands in a stat rail under a heading bar by default', () => {
-        const { container } = render(<TrendsSectionSkeleton />);
-
-        expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
+        expect(container.querySelector('.reveal')).toBeNull();
     });
 
-    it('stands in the fitness chart at its rem height', () => {
-        const { container } = render(<TrendsSectionSkeleton chart />);
-
-        expect(container.querySelector('.h-\\[10\\.5rem\\]')).not.toBeNull();
-    });
-});
-
-describe('TrendsSkeleton outage banner', () => {
-    it('shows the AI outage banner above the page while AI is paused', () => {
+    it('shows the AI outage banner under the hero while AI is paused', () => {
         setMockPage({
             auth: { user: null },
             flash: {},
@@ -72,6 +40,6 @@ describe('TrendsSkeleton outage banner', () => {
         });
         render(<TrendsSkeleton />);
 
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
     });
 });

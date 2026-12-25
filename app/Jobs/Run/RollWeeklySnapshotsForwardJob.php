@@ -39,5 +39,6 @@ final class RollWeeklySnapshotsForwardJob implements ShouldBeUnique, ShouldQueue
         }
 
         $aggregator->rollForwardDirty($user);
+        PrepareForecastJob::dispatch($user->id);
     }
 }

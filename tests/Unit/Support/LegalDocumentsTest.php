@@ -48,11 +48,12 @@ it('opens every document with a short version of three to five lines', function 
     }
 });
 
-it('writes section headings in sentence case, one capital to open and none after', function (): void {
+it('writes section headings in lowercase, bar the name Strava', function (): void {
     foreach (allLegalDocuments() as $document) {
         foreach ($document['sections'] as $section) {
-            expect($section['heading'])->toBe(ucfirst($section['heading']))
-                ->and(preg_match('/^\S+(?:\s+[a-z]\S*|\s+Strava)*$/u', $section['heading']))->toBe(1);
+            $heading = str_replace('Strava', 'strava', $section['heading']);
+
+            expect($heading)->toBe(mb_strtolower($heading));
         }
     }
 });
@@ -75,7 +76,7 @@ it('gives the three documents distinct slugs', function (): void {
 
 it('serves the data-use wording from DataUseStatement rather than a second copy', function (): void {
     $privacyData = collect(LegalDocuments::privacy()['sections'])->firstOrFail(
-        fn (array $section): bool => $section['heading'] === DataUseStatement::HEADLINE,
+        fn (array $section): bool => $section['heading'] === lcfirst(DataUseStatement::HEADLINE),
     );
 
     expect($privacyData['paragraphs'])->toBe(DataUseStatement::points(pointToPrivacyPolicy: false));
@@ -94,14 +95,14 @@ it('serves the training disclaimer from TrainingDisclaimer rather than a second 
     expect(LegalDocuments::trainingDisclaimer()['intro'])->toBe(TrainingDisclaimer::TEXT);
 
     $terms = collect(LegalDocuments::terms()['sections'])->firstOrFail(
-        fn (array $section): bool => $section['heading'] === TrainingDisclaimer::HEADLINE,
+        fn (array $section): bool => $section['heading'] === lcfirst(TrainingDisclaimer::HEADLINE),
     );
     expect($terms['paragraphs'])->toContain(TrainingDisclaimer::TEXT);
 });
 
 it('discloses the one thing account deletion keeps, so the promise stays true', function (): void {
     $deletion = collect(LegalDocuments::privacy()['sections'])->firstOrFail(
-        fn (array $section): bool => $section['heading'] === 'Deleting your account',
+        fn (array $section): bool => $section['heading'] === 'deleting your account',
     );
 
     expect(implode(' ', $deletion['paragraphs']))->toContain('what your notes cost to write')

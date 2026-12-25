@@ -60,9 +60,8 @@ function handleActiveTabClick(
 }
 
 /**
- * Floating frosted-glass pill, per the prototype's AppBottomNav, centred on the
- * content column at both steps rather than spanning the viewport.
- * `bottom-[max(...)]` keeps it clear of the home-indicator area.
+ * A floating glass pill of four named tabs, centred on the content column at
+ * both steps rather than spanning the viewport.
  *
  * The pill lights the tapped tab immediately and reconciles on Inertia's
  * `finish`, so a cancelled or failed visit falls back to the page the app is
@@ -70,8 +69,6 @@ function handleActiveTabClick(
  *
  * Today carries a decorative dot while the inbox has unread rows; the bell is
  * the labelled control, so the dot is a reason to look up, not a second way in.
- * It borrows the unread dot's token from `InboxRow`; the ring keeps it off the
- * lime the active tab tints its own icon with.
  */
 export default function MobileBottomNav() {
     const { component, props, url } = usePage<SharedProps>();
@@ -98,10 +95,11 @@ export default function MobileBottomNav() {
     }
 
     return (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))] z-30 pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))] z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pl-[max(0.875rem,env(safe-area-inset-left))]">
             <nav
                 aria-label="Primary"
-                className="pointer-events-auto mx-auto flex min-[900px]:max-w-column gap-1 min-[1280px]:max-w-column-wide rounded-full border border-foreground/20 bg-card/60 p-1.5 shadow-e2 backdrop-blur-xl backdrop-saturate-150"
+                data-bottom-nav
+                className="glass pointer-events-auto mx-auto flex gap-0.5 rounded-full p-1.5 min-[900px]:max-w-column min-[1280px]:max-w-column-wide"
             >
                 {ITEMS.map((item) => {
                     const isCurrent = current === item.id;
@@ -126,45 +124,32 @@ export default function MobileBottomNav() {
                                     : () => armPendingTab(item.id, component)
                             }
                             className={cn(
-                                'pressable focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-text-3 no-underline transition-[flex-grow,background-color,color] duration-150',
-                                isActive &&
-                                    'grow-[1.6] bg-gradient-to-br from-horizon/34 to-horizon/14 text-icon-accent shadow-glow',
+                                'type-label pressable focus-ring relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-foreground lowercase no-underline transition-colors duration-150 focus-visible:z-10',
+                                isActive && 'glass-active',
                             )}
                         >
-                            <span className="relative block">
-                                <span
-                                    key={isActive ? 'active' : 'idle'}
-                                    className={cn(
-                                        'block',
-                                        isActive && 'pop-once',
-                                    )}
-                                >
-                                    <TabIcon
-                                        className={cn(
-                                            'transition-[width,height] duration-150',
-                                            isActive ? 'size-5' : 'size-4.5',
-                                        )}
-                                        aria-hidden
-                                    />
-                                </span>
+                            <span
+                                key={isActive ? 'active' : 'idle'}
+                                className={cn(
+                                    'relative block',
+                                    isActive && 'pop-once',
+                                )}
+                            >
+                                <TabIcon className="size-5" aria-hidden />
                                 {item.id === 'today' && hasUnread && (
                                     <span
                                         data-testid="unread-dot"
                                         aria-hidden
-                                        className="absolute -right-1 -top-0.5 size-1.5 rounded-full bg-icon-accent ring-2 ring-card"
+                                        className={cn(
+                                            'absolute -top-0.5 -right-1 size-1.5 rounded-full',
+                                            isActive
+                                                ? 'bg-foreground'
+                                                : 'bg-icon-accent',
+                                        )}
                                     />
                                 )}
                             </span>
-                            <span
-                                className={cn(
-                                    'overflow-hidden text-label-micro font-extrabold tracking-[.05em] transition-[max-width,opacity] duration-200',
-                                    isActive
-                                        ? 'max-w-[60px] opacity-100'
-                                        : 'max-w-0 opacity-0',
-                                )}
-                            >
-                                {item.label}
-                            </span>
+                            {item.label}
                         </Link>
                     );
                 })}

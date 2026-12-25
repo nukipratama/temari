@@ -39,31 +39,30 @@ describe('Toaster', () => {
         expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
-    it('sits above the nav pill and its safe-area offset when the nav shows', () => {
+    it('sits above the tab bar and its safe-area offset when the nav shows', () => {
         render(<Toaster aboveNav />);
 
         expect(screen.getByRole('status')).toHaveClass(
-            'bottom-[calc(max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))+4rem)]',
+            'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+4.75rem)]',
         );
     });
 
-    it('drops to the safe area when the page has no nav', () => {
+    it('drops to the safe area, or above a docked bar, when the page has no nav', () => {
         render(<Toaster aboveNav={false} />);
 
         expect(screen.getByRole('status')).toHaveClass(
-            'bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]',
+            'bottom-[calc(max(0.875rem,env(safe-area-inset-bottom)+0.25rem)+var(--dock,0rem))]',
         );
     });
 });
 
 describe('ToastMessage', () => {
-    it('draws on the ground-reactive popover tokens', () => {
+    it('draws on the shared glass', () => {
         render(<ToastMessage>skipped</ToastMessage>);
 
         expect(screen.getByText('skipped')).toHaveClass(
-            'bg-popover',
-            'text-popover-foreground',
-            'shadow-e2',
+            'glass',
+            'text-foreground',
         );
     });
 

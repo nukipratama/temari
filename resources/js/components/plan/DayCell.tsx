@@ -1,91 +1,123 @@
-import { Flame } from 'lucide-react';
-
 import type { PlanDay } from '@/lib/plan';
 
-import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
-import {
-    EFFORT_EDGE_CLASS,
-    EFFORT_ICON_CLASS,
-    sessionTypeEffort,
-} from '@/lib/effort';
+import { EFFORT_BAR_CLASS, sessionTypeEffort } from '@/lib/effort';
 import { formatKm } from '@/lib/pace';
-import { dayStatusGlyph, SESSION_TYPE_ICON, weekdayLabel } from '@/lib/plan';
+import { weekdayLabel } from '@/lib/plan';
 
-const kmFigure = (km: number | null): string =>
+/** What a bar is drawn from. */
+export type DayCellDay = Pick<
+    PlanDay,
+    'date' | 'session_type' | 'distance_km' | 'prescribed_km' | 'actual_km'
+>;
+
+export const kmFigure = (km: number | null): string =>
     formatKm(km === null ? null : km * 1000, 1);
 
-/** The borderless column both Today's and Plan's week strip wrap their day
+/** The borderless column both Today's and Plan's week bars wrap their day
  *  content in — only the ring/selection state differs between the two. */
 export const DAY_CELL_CLASS =
-    'focus-ring relative flex flex-col items-center gap-0.5 h-full pt-1.5 pb-2 transition-colors hover:bg-muted';
+    'focus-ring relative flex h-full flex-col items-center gap-1 rounded-sm px-0.5 pt-1.5 pb-2 transition-colors hover:bg-muted';
+
+const plannedKm = (day: DayCellDay): number =>
+    day.session_type === 'rest' ? 0 : (day.prescribed_km ?? day.distance_km);
+
+/** The km a full-height bar stands for: the week's longest day, planned or run. */
+export function weekBarScaleKm(days: ReadonlyArray<DayCellDay>): number {
+    return Math.max(
+        0,
+        ...days.map((day) => Math.max(plannedKm(day), day.actual_km ?? 0)),
+    );
+}
+
+function barHeight(km: number, scaleKm: number): string {
+    return `${Math.max(12, (km / scaleKm) * 100)}%`;
+}
 
 /**
- * The shared day cell content for Today's week widget and Plan's week strip:
- * weekday, the session-type icon in its planned effort color, the km line, the
- * status glyph in the corner, and the square, full-width effort bar along the
- * bottom. The interactive wrapper (a `Link` on Today, a tab `button` on Plan)
- * and its selection/ring treatment stay with each caller.
+ * One day of the week bars on Today and Plan: the km above a bar as tall as the
+ * day's distance against the week's longest, in the session's effort color, then
+ * the weekday. What was run is solid and what is planned is faint, so only today
+ * can show both; a past day that was not run is a hollow bar with no number. The
+ * interactive wrapper (a `Link` on Today, a tab `button` on Plan) names the day
+ * and its status in words and owns the ring.
  */
 export function DayCellBody({
     day,
-    hasElapsed,
-}: Readonly<{ day: PlanDay; hasElapsed: boolean }>) {
-    const isRest = day.session_type === 'rest';
-    const ran = hasElapsed && day.actual_km !== null;
-    const glyph = dayStatusGlyph(day);
-    const effort = sessionTypeEffort(day.session_type);
-    const planned = isRest ? null : (day.prescribed_km ?? day.distance_km);
+    today,
+    scaleKm,
+}: Readonly<{ day: DayCellDay; today: string; scaleKm: number }>) {
+    const isPast = day.date < today;
+    const planned = plannedKm(day);
+    const ran = day.date <= today && day.actual_km !== 0 ? day.actual_km : null;
+    const barKm = isPast ? (ran ?? planned) : Math.max(planned, ran ?? 0);
+    const isMissed = isPast && ran === null;
+    const fill = EFFORT_BAR_CLASS[sessionTypeEffort(day.session_type)];
 
     return (
         <>
-            {glyph !== null && (
-                <Icon
-                    icon={glyph}
-                    width={8}
-                    height={8}
-                    className="absolute top-1 right-1 text-foreground"
-                    aria-hidden
-                />
-            )}
-            <span className="text-label-micro text-foreground">
+            <span className="flex h-24 w-full flex-col items-center justify-end gap-1">
+                {barKm === 0 ? (
+                    <span
+                        data-bar="rest"
+                        className="h-1 w-full rounded-full bg-border"
+                    />
+                ) : (
+                    <>
+                        <span
+                            className={cn(
+                                'type-label',
+                                ran === null
+                                    ? 'text-text-2'
+                                    : 'font-extrabold text-foreground',
+                            )}
+                        >
+                            {isMissed ? '\u00a0' : kmFigure(ran ?? planned)}
+                        </span>
+                        <span className="flex min-h-0 w-full flex-1 items-end">
+                            {isMissed ? (
+                                <span
+                                    data-bar="missed"
+                                    className="w-full rounded-sm border-[1.5px] border-dashed border-text-3"
+                                    style={{
+                                        height: barHeight(barKm, scaleKm),
+                                    }}
+                                />
+                            ) : (
+                                <span
+                                    data-bar="day"
+                                    className="relative w-full overflow-hidden rounded-sm"
+                                    style={{
+                                        height: barHeight(barKm, scaleKm),
+                                    }}
+                                >
+                                    <span
+                                        className={cn(
+                                            'absolute inset-0 opacity-38',
+                                            fill,
+                                        )}
+                                    />
+                                    {ran !== null && (
+                                        <span
+                                            data-bar="ran"
+                                            className={cn(
+                                                'absolute inset-x-0 bottom-0',
+                                                fill,
+                                            )}
+                                            style={{
+                                                height: `${(ran / barKm) * 100}%`,
+                                            }}
+                                        />
+                                    )}
+                                </span>
+                            )}
+                        </span>
+                    </>
+                )}
+            </span>
+            <span className="type-label text-text-2">
                 {weekdayLabel(day.date)}
             </span>
-            <Icon
-                icon={SESSION_TYPE_ICON[day.session_type] ?? Flame}
-                width={13}
-                height={13}
-                className={EFFORT_ICON_CLASS[effort]}
-                aria-hidden
-            />
-            {ran ? (
-                <>
-                    <span className="text-meta font-bold tracking-tight whitespace-nowrap tabular-nums text-foreground">
-                        {kmFigure(day.actual_km)}
-                    </span>
-                    {!isRest && (
-                        <span className="text-meta leading-tight tracking-tight whitespace-nowrap text-text-2">
-                            <span className="max-[359px]:hidden">
-                                of {kmFigure(planned)}
-                            </span>
-                            <span className="hidden max-[359px]:inline">
-                                /{kmFigure(planned)}
-                            </span>
-                        </span>
-                    )}
-                </>
-            ) : (
-                <span className="text-meta tracking-tight whitespace-nowrap text-foreground">
-                    {isRest ? 'rest' : kmFigure(planned)}
-                </span>
-            )}
-            <span
-                aria-hidden
-                className={cn(
-                    'absolute inset-x-0 -bottom-[3px]',
-                    EFFORT_EDGE_CLASS[effort],
-                )}
-            />
         </>
     );
 }

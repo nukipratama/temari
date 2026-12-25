@@ -23,6 +23,14 @@ interface PoseSpec {
 
 const OUTER_R = 37.5;
 const INNER_R = 23;
+/** The neutral face in the mascot's 100-unit box, shared with the share prints. */
+export const NEUTRAL_FACE = {
+    eyes: [43, 57],
+    eyeY: 48,
+    eyeR: 3.4,
+    smile: 'M45 56 Q50 60.5 55 56',
+    stroke: 3.2,
+} as const;
 const EYES_ONLY_BELOW = 32;
 const FACE_ONLY_ZOOM = 100 / 40;
 
@@ -141,17 +149,16 @@ function Dot(props: Readonly<{ cx: number; cy: number; r: number }>) {
 }
 
 function EyesShape({ eyes, bold }: Readonly<{ eyes: Eyes; bold: boolean }>) {
-    const r = bold ? 5 : 3.4;
+    const r = bold ? 5 : NEUTRAL_FACE.eyeR;
     const pair = (render: (x: number) => React.ReactNode) => (
-        <>
-            {render(43)}
-            {render(57)}
-        </>
+        <>{NEUTRAL_FACE.eyes.map(render)}</>
     );
 
     switch (eyes) {
         case 'dot':
-            return pair((x) => <Dot key={x} cx={x} cy={48} r={r} />);
+            return pair((x) => (
+                <Dot key={x} cx={x} cy={NEUTRAL_FACE.eyeY} r={r} />
+            ));
         case 'up':
             return pair((x) => <Dot key={x} cx={x + 2} cy={45} r={r} />);
         case 'happy':
@@ -193,7 +200,7 @@ function BrowsShape({ brows }: Readonly<{ brows: Brows }>) {
 function MouthShape({ mouth }: Readonly<{ mouth: Mouth }>) {
     switch (mouth) {
         case 'smile':
-            return <path d="M45 56 Q50 60.5 55 56" />;
+            return <path d={NEUTRAL_FACE.smile} />;
         case 'grin':
             return <path d="M44 55 Q50 63 56 55 Z" fill="currentColor" />;
         case 'o':
@@ -214,6 +221,8 @@ interface TemariMascotProps {
     drawIn?: boolean;
     /** Just the face, cropped to fill the box, for a slot another ring already frames. */
     faceOnly?: boolean;
+    /** The face's colour. Pass `currentColor` on a fixed-colour block. */
+    color?: string;
     className?: string;
 }
 
@@ -226,6 +235,7 @@ export default function TemariMascot({
     size = 48,
     drawIn = false,
     faceOnly = false,
+    color = 'var(--color-foreground)',
     className,
 }: Readonly<TemariMascotProps>) {
     const spec = POSES[pose];
@@ -296,10 +306,10 @@ export default function TemariMascot({
                 </g>
             )}
             <g
-                color="var(--color-foreground)"
+                color={color}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={eyesOnly ? 4.5 : 3.2}
+                strokeWidth={eyesOnly ? 4.5 : NEUTRAL_FACE.stroke}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 data-face={eyesOnly ? 'eyes' : 'full'}

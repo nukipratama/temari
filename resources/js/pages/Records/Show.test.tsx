@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { labelText } from '@/test/labelText';
 import { setMockDeferred } from '@/test/setup';
 
 import RecordsShow from './Show';
@@ -22,7 +21,9 @@ describe('Records/Show', () => {
             />,
         );
 
-        expect(screen.getByText(labelText('10 km record'))).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { level: 1, name: '10 km record' }),
+        ).toBeInTheDocument();
         expect(screen.getAllByText('55:30')).toHaveLength(2);
         expect(screen.getByText(/set 1 may 2026/)).toHaveTextContent(
             'set 1 may 2026 · 4:30 faster than the one before',
@@ -59,7 +60,10 @@ describe('Records/Show', () => {
         );
 
         expect(
-            screen.getByText(labelText('best pace, 20 min')),
+            screen.getByRole('heading', {
+                level: 1,
+                name: 'best pace, 20 min',
+            }),
         ).toBeInTheDocument();
         expect(screen.getByText(/set 1 apr 2026/)).toHaveTextContent(
             '0:08/km faster than the one before',
@@ -89,6 +93,6 @@ describe('Records/Show', () => {
 
         expect(screen.getByText('not yet')).toBeInTheDocument();
         expect(screen.getByText('run 42.2 km to set it.')).toBeInTheDocument();
-        expect(screen.queryByText('How it came down')).not.toBeInTheDocument();
+        expect(screen.queryByText('how it came down')).not.toBeInTheDocument();
     });
 });

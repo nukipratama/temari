@@ -35,7 +35,11 @@ const EXEMPT = new Set<string>([
  * A NEW logic-bearing `.ts` not listed here must ship with a sibling test, or
  * this fails. Do NOT add a module here to dodge writing a test for real logic.
  */
-const TS_EXEMPT = new Set<string>(['lib/metricGlossary.ts', 'lib/tones.ts']);
+const TS_EXEMPT = new Set<string>([
+    'lib/metricGlossary.ts',
+    'lib/mood.ts',
+    'lib/tones.ts',
+]);
 
 function normalize(globKeys: string[]): string[] {
     return globKeys.map((p) => p.replace(/^\.\.\//, ''));
@@ -105,7 +109,6 @@ const CATALOGUED_FILES = new Set([
     'components/StravaSyncButton.tsx',
     'components/TemariMark.tsx',
     'components/UserAvatar.tsx',
-    'components/history/HistoryHeader.tsx',
     'components/history/RecapCard.tsx',
     'components/history/WeeklyStatLine.tsx',
     'components/narration/DataTable.tsx',

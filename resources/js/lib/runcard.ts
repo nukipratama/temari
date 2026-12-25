@@ -27,88 +27,6 @@ export const RARITY_ORDER: Rarity[] = [
     'legendary',
 ];
 
-// Escalating "set symbol" glyph per rarity (circle to star), TCG-style. Colored
-// via RARITY_TEXT.
-export const RARITY_SYMBOL: Record<Rarity, string> = {
-    common: '●',
-    uncommon: '◆',
-    rare: '★',
-    epic: '✦',
-    legendary: '✺',
-};
-
-// Loot-ladder rarity hex — mirrors the --color-rarity-* tokens in app.css.
-// Lives here so every JS/SVG reader (RouteGlyph, the Card CSS var) shares one
-// source where a CSS var can't reach (an inline SVG fill attribute).
-export const RARITY_HEX: Record<Rarity, string> = {
-    common: '#7d8694',
-    uncommon: '#2fb350',
-    rare: '#2f81f7',
-    epic: '#a855f7',
-    legendary: '#f5a623',
-};
-
-// Thread-band accent density: more stitches at higher tiers.
-export const RARITY_BAND_COUNT: Record<Rarity, number> = {
-    common: 1,
-    uncommon: 2,
-    rare: 3,
-    epic: 4,
-    legendary: 5,
-};
-
-/** A single thread-band stitch, normalized to a 0..1 x 0..1 unit box. */
-export interface ThreadBandLine {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-    opacity: number;
-}
-
-// Hand-placed stitch positions per count rather than an evenly-divided loop,
-// so 1-3 stitches read as a deliberate, balanced cluster instead of bunching
-// at one edge. From 4 on, a second set leans the opposite way and crosses
-// the rest — the "elaborate interwoven" look the top two tiers get.
-const THREAD_BAND_PRIMARY_X: Record<number, number[]> = {
-    1: [0.5],
-    2: [0.32, 0.68],
-    3: [0.18, 0.5, 0.82],
-};
-const THREAD_BAND_CROSS_X: Record<number, number[]> = {
-    1: [0.36],
-    2: [0.22, 0.6],
-};
-
-/**
- * Thread-band stitch geometry for a tier's band count (1-5). Shared by the
- * React card glyph ({@see ThreadBandGlyph}) and the canvas share-card
- * renderer so both draw the identical pattern from one source.
- */
-export function threadBandLines(count: number): ThreadBandLine[] {
-    const primaryCount = Math.min(count, 3);
-    const crossCount = Math.max(count - 3, 0);
-    const lean = 0.09;
-    const lines: ThreadBandLine[] = [];
-    for (const x of THREAD_BAND_PRIMARY_X[primaryCount] ?? []) {
-        lines.push({ x1: x - lean, y1: 1, x2: x + lean, y2: 0, opacity: 0.95 });
-    }
-    for (const x of THREAD_BAND_CROSS_X[crossCount] ?? []) {
-        lines.push({ x1: x - lean, y1: 0, x2: x + lean, y2: 1, opacity: 0.6 });
-    }
-    return lines;
-}
-
-// The vivid fill as a text colour. Only legible on the card's dark frame —
-// on paper use RARITY_INK.
-export const RARITY_TEXT: Record<Rarity, string> = {
-    common: 'text-rarity-common',
-    uncommon: 'text-rarity-uncommon',
-    rare: 'text-rarity-rare',
-    epic: 'text-rarity-epic',
-    legendary: 'text-rarity-legendary',
-};
-
 // The only rarity colours allowed to carry text or an icon on paper.
 export const RARITY_INK: Record<Rarity, string> = {
     common: 'text-rarity-common-ink',
@@ -122,16 +40,6 @@ export const RARITY_INK: Record<Rarity, string> = {
 function parsePaceSeconds(mmss: string): number | null {
     const match = /^(\d+):(\d{2})$/.exec(mmss.trim());
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-}
-
-// Per-km pace seconds from stream_summary, for the RouteGlyph pace-shape
-// fallback when a run has no GPS polyline. Empty when no per-km data exists.
-function paceShapeFromDetail(detail?: ActivityDetail | null): number[] {
-    const perKm = detail?.stream_summary?.per_km;
-    if (!perKm?.length) return [];
-    return perKm
-        .map((split) => parsePaceSeconds(split.pace))
-        .filter((seconds): seconds is number => seconds !== null);
 }
 
 // Mean per-km cadence (spm) from stream_summary, rounded. Null when no cadence
@@ -221,7 +129,6 @@ export interface CardPropsFromDetail {
     subtitle: string | null;
     stats: CardStatStrings;
     zonePct: ZonePct | null;
-    paceShape: number[];
 }
 
 export interface CardPropsOptions {
@@ -234,7 +141,7 @@ export interface CardPropsOptions {
 }
 
 /**
- * Derive the `km/duration/trimp/subtitle/stats/zonePct/paceShape` prop bag a
+ * Derive the `km/duration/trimp/subtitle/stats/zonePct` prop bag a
  * `<Card>` renders from a run's detail, in one place. Every `<Card>` call site
  * feeds from this so the `… != null ? … : '—'` sentinels can't drift. `subtitle`
  * is `null` when detail is absent (callers that always have a detail get the
@@ -262,6 +169,5 @@ export function cardPropsFromDetail(
             : null,
         stats: buildCardStats(detail),
         zonePct: zonePctFromDetail(detail),
-        paceShape: paceShapeFromDetail(detail),
     };
 }

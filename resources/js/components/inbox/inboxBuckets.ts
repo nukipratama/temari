@@ -3,9 +3,9 @@ import { isoDateLocal, mondayOf, parseNaiveLocalDate } from '@/lib/pace';
 export type InboxBucket = 'today' | 'week' | 'earlier';
 
 export const BUCKET_LABEL: Record<InboxBucket, string> = {
-    today: 'Today',
-    week: 'This week',
-    earlier: 'Earlier',
+    today: 'today',
+    week: 'this week',
+    earlier: 'earlier',
 };
 
 const BUCKET_ORDER: readonly InboxBucket[] = ['today', 'week', 'earlier'];

@@ -7,7 +7,6 @@ import {
     ambitiousGoalWarning,
     earliestRaceDate,
     goalGap,
-    goalGapPose,
     goalTimeError,
     impossiblePaceWarning,
     MAX_GOAL_TIME_SEC,
@@ -142,31 +141,12 @@ describe('goalGap', () => {
     });
 });
 
-describe('goalGapPose', () => {
-    it.each([
-        [9_000, 'blazing'],
-        [10_000, 'blazing'],
-        [10_100, 'blazing'],
-        [10_101, 'easy'],
-        [10_300, 'easy'],
-        [10_301, 'wobbly'],
-        [10_800, 'wobbly'],
-        [10_801, 'gassed'],
-    ] as const)(
-        'poses a %i projection against a 10000 goal as %s',
-        (predicted, pose) => {
-            expect(goalGapPose(10_000, predicted)).toBe(pose);
-        },
-    );
-});
-
 describe('ambitionNote', () => {
     const ambition: RaceAmbition = {
         state: 'on_track',
         target_time_sec: 3_000,
         target_pace_sec_per_km: 300,
         supported_time_sec: 3_050,
-        supported_pace_sec_per_km: 305,
         prescribed_time_sec: 3_000,
         gap_pct: 1.6,
         evidence_confidence: 'confirmed',
@@ -183,19 +163,19 @@ describe('ambitionNote', () => {
     it.each([
         [
             'on_track',
-            'on track: your target is within 3% of what your recent runs support.',
+            'your target is within 3% of what your recent runs support.',
         ],
         [
             'ambitious',
-            'ambitious: your target is 1.6% faster than your recent runs support.',
+            'your target is 1.6% faster than your recent runs support.',
         ],
         [
             'unsupported',
-            'unsupported: your target is 1.6% faster than your recent runs support.',
+            'your target is 1.6% faster than your recent runs support.',
         ],
         [
             'low_evidence',
-            'low evidence: your recent results cover less than half this distance.',
+            'your recent results cover less than half this distance.',
         ],
     ] as const)('words the %s state', (state, expected) => {
         expect(ambitionNote({ ...ambition, state }, support)).toBe(expected);
@@ -226,7 +206,6 @@ describe('supportedEyebrow', () => {
         target_time_sec: 3_000,
         target_pace_sec_per_km: 300,
         supported_time_sec: 2_990,
-        supported_pace_sec_per_km: 299,
         prescribed_time_sec: 3_000,
         gap_pct: -0.3,
         evidence_confidence: 'confirmed',
@@ -271,7 +250,6 @@ describe('supportedBasisLine', () => {
         target_time_sec: 3_480,
         target_pace_sec_per_km: 348,
         supported_time_sec: 3_570,
-        supported_pace_sec_per_km: 357,
         prescribed_time_sec: 3_480,
         gap_pct: 2.5,
         evidence_confidence: 'provisional',

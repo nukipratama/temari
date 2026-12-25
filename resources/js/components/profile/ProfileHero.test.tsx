@@ -1,178 +1,100 @@
 import { render, screen } from '@testing-library/react';
-import { Footprints, Route } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
-
-import { labelText } from '@/test/labelText';
-import { makeUser, setMockPage } from '@/test/setup';
 
 import ProfileHero from './ProfileHero';
 
-const STATS = [
-    { icon: Route, label: 'Total km', value: '284.6' },
-    { icon: Footprints, label: 'Total runs', value: '42' },
-];
-
-beforeEach(() => {
-    setMockPage({
-        auth: { user: makeUser() },
-        flash: {},
-        demoLoginEnabled: false,
-    });
-});
+const STATS = {
+    total_runs: 81,
+    total_km: 544.6,
+    longest_run_km: 42.64,
+    has_activity: true,
+};
 
 function renderHero(
     overrides: Partial<Parameters<typeof ProfileHero>[0]> = {},
 ) {
     return render(
         <ProfileHero
-            mood="easy"
+            name="Ada"
             firstRunAt="2026-06-12"
-            timeInZone={null}
             stats={STATS}
+            timeInZone={null}
             {...overrides}
         />,
     );
 }
 
+function ringParts(container: HTMLElement) {
+    return [...container.querySelectorAll('[data-part]')].map((part) =>
+        part.getAttribute('data-part'),
+    );
+}
+
 describe('ProfileHero', () => {
-    it('draws Temari as the panel watermark, posed to the daily mood', () => {
-        const { container } = renderHero({ mood: 'gassed' });
-        const mascot = container.querySelector('svg[data-mascot]');
-
-        expect(mascot?.getAttribute('data-mascot')).toBe('gassed');
-        expect(mascot?.getAttribute('width')).toBe('200');
-    });
-
-    it('bleeds the watermark off the top-right corner at every width', () => {
-        const { container } = renderHero();
-        const classes =
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('class')
-                ?.split(/\s+/) ?? [];
-
-        expect(classes).toEqual(
-            expect.arrayContaining(['-top-20', '-right-14']),
-        );
-        expect(classes.filter((c) => c.startsWith('min-['))).toEqual([]);
-    });
-
-    it('renders the eyebrow with the merged est. date and every stat tile', () => {
+    it('leads with the all-time distance, the runs and the longest of them', () => {
         renderHero();
 
         expect(
-            screen.getByText(
-                labelText('What temari says about you · est. 12 jun 2026'),
-            ),
+            screen.getByRole('heading', { level: 1, name: 'Ada' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('284.6')).toBeInTheDocument();
-        expect(screen.getByText('Total runs')).toBeInTheDocument();
-    });
-
-    it('omits the est. suffix when the athlete has no first run yet', () => {
-        renderHero({ firstRunAt: null });
-
+        expect(screen.getByText('running since jun 2026')).toBeInTheDocument();
+        expect(screen.getByText('545')).toHaveTextContent('545 km');
         expect(
-            screen.getByText('What temari says about you'),
-        ).toBeInTheDocument();
-        expect(screen.queryByText(/est\./)).not.toBeInTheDocument();
+            screen.getAllByRole('listitem').map((fact) => fact.textContent),
+        ).toEqual(['81 runs', 'longest', '42.6 km']);
     });
 
-    it('renders the zone bar only when zone time exists', () => {
-        renderHero();
-        expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
+    it('counts one run as one run', () => {
+        renderHero({ stats: { ...STATS, total_runs: 1 } });
 
-        renderHero({ timeInZone: { Z2: 100 } });
-        expect(
-            screen.getByText(labelText('Time in zone · last 12 weeks')),
-        ).toBeInTheDocument();
+        expect(screen.getByText('1 run')).toBeInTheDocument();
     });
 
-    it("holds the zone bar's space with a skeleton while it is still deferred", () => {
-        const { container } = renderHero({ timeInZone: undefined });
-
-        expect(screen.queryByText(/Time in zone/)).not.toBeInTheDocument();
-        expect(container.querySelector('.skeleton')).not.toBeNull();
-    });
-
-    it('thinks in the corner while the voice is being written', () => {
+    it('rings Temari with the zones the training time went to', () => {
         const { container } = renderHero({
-            mood: 'easy',
-            voice: {
-                id: 3,
-                status: 'queued',
-                content: null,
-                title: null,
-                type: 'profile_voice',
-                subject_type: 'profile_voice_user',
-                subject_id: 1,
-                discriminator: '2026-W24',
-            },
+            timeInZone: { Z1: 30, Z2: 65, Z3: 4.6, Z4: 0.4, Z5: 0 },
         });
 
-        expect(
-            container
-                .querySelector('svg[data-mascot]')
-                ?.getAttribute('data-mascot'),
-        ).toBe('thinking');
+        expect(ringParts(container)).toEqual(['Z1', 'Z2', 'Z3', 'Z4']);
     });
 
-    it('renders the narration quote when a done analysis is passed', () => {
-        renderHero({
-            voice: {
-                id: 3,
-                status: 'done',
-                content: 'You keep showing up on the hard days.',
-                title: null,
-                type: 'profile_voice',
-                subject_type: 'profile_voice_user',
-                subject_id: 1,
-                discriminator: '2026-W24',
-            },
-        });
+    it.each([
+        ['without heart rate data', null],
+        ['while the zones load', undefined],
+    ])('keeps a dotted ring %s', (_, timeInZone) => {
+        const { container } = renderHero({ timeInZone });
 
-        expect(
-            screen.getByText(/You keep showing up on the hard days/),
-        ).toBeInTheDocument();
+        expect(container.querySelector('[data-ring="dotted"]')).not.toBeNull();
+        expect(ringParts(container)).toEqual([]);
+        expect(screen.getByText('545')).toBeInTheDocument();
     });
 
-    it('splits a multi-sentence narration into a serif lead and sans prose', () => {
+    it('says what fills the page before the first run, with no zeros', () => {
         const { container } = renderHero({
-            voice: {
-                id: 3,
-                status: 'done',
-                content:
-                    'You keep showing up on the hard days. That adds up more than any single fast one.',
-                title: null,
-                type: 'profile_voice',
-                subject_type: 'profile_voice_user',
-                subject_id: 1,
-                discriminator: '2026-W24',
+            firstRunAt: null,
+            stats: {
+                total_runs: 0,
+                total_km: 0,
+                longest_run_km: 0,
+                has_activity: false,
             },
         });
-
-        expect(container.querySelector('.font-serif.italic')?.textContent).toBe(
-            'You keep showing up on the hard days.',
-        );
-        expect(container.querySelector('.narration')?.textContent).toBe(
-            'That adds up more than any single fast one.',
-        );
-    });
-
-    it('renders a caller-supplied action', () => {
-        renderHero({ action: <button type="button">Reconnect</button> });
-
-        expect(
-            screen.getByRole('button', { name: 'Reconnect' }),
-        ).toBeInTheDocument();
-    });
-
-    it('shows an empty message instead of the stat rail when there are no stats', () => {
-        renderHero({ stats: [] });
 
         expect(
             screen.getByText(/no runs yet\. sync your first one/),
         ).toBeInTheDocument();
-        expect(screen.queryByText('Total runs')).not.toBeInTheDocument();
+        expect(screen.queryByText(/running since/)).not.toBeInTheDocument();
+        expect(screen.queryByText('0')).not.toBeInTheDocument();
+        expect(
+            container.querySelector('[data-mascot="sleepy"]'),
+        ).not.toBeNull();
+    });
+
+    it('renders a caller-supplied action', () => {
+        renderHero({ action: <button type="button">reconnect</button> });
+
+        expect(
+            screen.getByRole('button', { name: 'reconnect' }),
+        ).toBeInTheDocument();
     });
 });

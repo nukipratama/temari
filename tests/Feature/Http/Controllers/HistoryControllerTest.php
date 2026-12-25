@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Mood;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\AI\Analysis;
@@ -9,7 +10,6 @@ use App\Models\StoryLine;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
-use App\Services\Run\LifetimeStats;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -52,8 +52,6 @@ it('paints the shell with every heavy block deferred', function (): void {
             ->component('History')
             ->where('activeView', 'list')
             ->missing('runs')
-            ->missing('notes')
-            ->missing('moods')
             ->missing('weeklySnapshots')
             ->etc());
 });
@@ -106,6 +104,42 @@ it('ships whether each run has a saved effort score, never the score itself', fu
         ->assertJsonMissingPath('props.runs.1.detail.perceived_effort');
 });
 
+it('sends no narration, moods or lifetime totals with the list, even when asked', function (): void {
+    $user = User::factory()->create();
+    $activity = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::now()]);
+    StoryLine::factory()->for($activity)->create(['kind' => StoryLine::KIND_POST_RUN, 'mood' => Mood::Easy]);
+    Analysis::factory()->done('A strong run')->create([
+        'subject_type' => Activity::class,
+        'subject_id' => $activity->id,
+        'analysis_type' => AnalysisType::PostRunSpeech,
+        'discriminator' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs,notes,moods,lifetime'))
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'props.runs')
+        ->assertJsonMissingPath('props.notes')
+        ->assertJsonMissingPath('props.moods')
+        ->assertJsonMissingPath('props.lifetime')
+        ->assertDontSee('A strong run');
+});
+
+it('sends where each run happened, or null when it has no place', function (): void {
+    $user = User::factory()->create();
+    $placed = Activity::factory()->for($user)->analyzed()->create();
+    $unplaced = Activity::factory()->for($user)->analyzed()->create();
+    ActivityDetail::factory()->for($placed)->create(['start_date_local' => Carbon::now()->subDay(), 'location_name' => 'Senayan, Jakarta Pusat']);
+    ActivityDetail::factory()->for($unplaced)->create(['start_date_local' => Carbon::now(), 'location_name' => null]);
+
+    $this->actingAs($user)
+        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs'))
+        ->assertSuccessful()
+        ->assertJsonPath('props.runs.0.detail.location_name', null)
+        ->assertJsonPath('props.runs.1.detail.location_name', 'Senayan, Jakarta Pusat');
+});
+
 it('sends each run only the activity fields the list reads', function (): void {
     $user = User::factory()->create();
     $activity = Activity::factory()->for($user)->analyzed()->create();
@@ -115,25 +149,21 @@ it('sends each run only the activity fields the list reads', function (): void {
         ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs'))
         ->assertSuccessful()
         ->assertJsonPath('props.runs.0.id', $activity->id)
-        ->assertJsonPath('props.runs.0.user_id', $user->id)
         ->assertJsonPath('props.runs.0.detail.activity_id', $activity->id)
+        ->assertJsonMissingPath('props.runs.0.user_id')
+        ->assertJsonMissingPath('props.runs.0.strava_external_id')
+        ->assertJsonMissingPath('props.runs.0.analyzed_at')
+        ->assertJsonMissingPath('props.runs.0.ingest_state')
         ->assertJsonMissingPath('props.runs.0.created_at')
         ->assertJsonMissingPath('props.runs.0.updated_at')
         ->assertJsonMissingPath('props.runs.0.fetched_at')
         ->assertJsonMissingPath('props.runs.0.milestones_detected_at')
-        ->assertJsonMissingPath('props.runs.0.detail_fail_count');
-});
-
-it('ships the persisted post-run mood per run so the list mascot matches the backend', function (): void {
-    $user = User::factory()->create();
-    $activity = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($activity)->create(['start_date_local' => Carbon::now()]);
-    StoryLine::factory()->for($activity)->create(['kind' => StoryLine::KIND_POST_RUN, 'mood' => 'overloaded']);
-
-    $this->actingAs($user)
-        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'moods'))
-        ->assertSuccessful()
-        ->assertJsonPath("props.moods.{$activity->id}", 'overloaded');
+        ->assertJsonMissingPath('props.runs.0.detail_fail_count')
+        ->assertJsonMissingPath('props.runs.0.run_card')
+        ->assertJsonMissingPath('props.runs.0.detail.summary_polyline')
+        ->assertJsonMissingPath('props.runs.0.detail.average_heartrate')
+        ->assertJsonMissingPath('props.runs.0.detail.trimp_edwards')
+        ->assertJsonMissingPath('props.runs.0.detail.workout_type');
 });
 
 it('renders the empty state when the user has no analyzed runs yet', function (): void {
@@ -193,6 +223,18 @@ describe('week deep link', function (): void {
             ->assertJsonCount(1, 'props.weeklySnapshots')
             ->assertJsonPath('props.weeklySnapshots.0.week_ending', fn (mixed $w): bool => is_string($w) && str_starts_with($w, '2026-05-17'));
     });
+
+    it('says whether an empty week belongs to someone with other runs', function (bool $ranElsewhere): void {
+        $user = User::factory()->create();
+        if ($ranElsewhere) {
+            $activity = Activity::factory()->for($user)->analyzed()->create();
+            ActivityDetail::factory()->for($activity)->create(['start_date_local' => '2026-05-05 06:00:00']);
+        }
+
+        $this->actingAs($user)
+            ->get('/history?week=2026-05-17')
+            ->assertInertia(fn (Assert $page): Assert => $page->where('hasRunsElsewhere', $ranElsewhere));
+    })->with([true, false]);
 
     // The head flag drives whether "Reread" regenerates in place; getting it
     // wrong on a stale deep link (an old weekly-recap notification, opened after
@@ -337,20 +379,20 @@ it('exposes prev / next month strings for navigation', function (): void {
             ->where('nextMonth', '2026-06'));
 });
 
-it('exposes a lifetime stats payload', function (): void {
+it('stops at the current month', function (?string $month): void {
+    $this->travelTo('2026-06-15 10:00:00');
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get('/history?view=calendar&month=2026-05')
-        ->assertSuccessful()
+    $this->actingAs($user)->get('/history?view=calendar'.($month === null ? '' : "&month={$month}"))
         ->assertInertia(fn (Assert $page) => $page
-            ->component('History')
-            ->where('activeView', 'calendar')
-            ->has('lifetime.total_runs')
-            ->missing('lifetime.total_km')
-            ->missing('lifetime.first_run_at')
-            ->missing('lifetime.longest_km')
-            ->missing('lifetime.has_activity'));
-});
+            ->where('month', '2026-06')
+            ->where('prevMonth', '2026-05')
+            ->where('nextMonth', null));
+})->with([
+    'opened on it' => null,
+    'asked for the month after it' => '2026-07',
+    'asked for a far month' => '2030-01',
+]);
 
 it('passes the MonthlyRecap analysis for the viewed month as the monthlyRecap prop', function (): void {
     $user = User::factory()->create();
@@ -433,9 +475,7 @@ it('does not resolve the run payload on a partial reload that only wants snapsho
 
     $response->assertJsonPath('component', 'History');
     $response->assertJsonCount(1, 'props.weeklySnapshots');
-    foreach (['runs', 'notes', 'moods'] as $skipped) {
-        $response->assertJsonMissingPath("props.{$skipped}");
-    }
+    $response->assertJsonMissingPath('props.runs');
 });
 
 it('runs no activity queries when only snapshots are requested', function (): void {
@@ -454,35 +494,10 @@ it('runs no activity queries when only snapshots are requested', function (): vo
 
     // `latestRunDaysAgo` and the week window still run — both are eager scalars
     // driving `rangeFilter` / `hasOlderWeeks` — so the assertion targets the
-    // payload queries the poll must not drag along: the run fetch and the
-    // story-line reads behind `notes` and `moods`.
-    $runFetches = array_filter($queries, isRunFetch(...));
-    $storyLineReads = array_filter($queries, fn (string $sql): bool => str_contains($sql, '`story_lines`'));
-
-    expect($runFetches)->toBeEmpty()
-        ->and($storyLineReads)->toBeEmpty();
-});
-
-it('fetches the paged run list exactly once when runs, notes and moods resolve together', function (): void {
-    $user = User::factory()->create();
-    $run = Activity::factory()->for($user)->analyzed()->create();
-    ActivityDetail::factory()->for($run)->create(['start_date_local' => Carbon::now()]);
-
-    $headers = inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs,notes,moods');
-
-    $queries = [];
-    DB::listen(function ($query) use (&$queries): void {
-        $queries[] = $query->sql;
-    });
-
-    $this->actingAs($user)->get('/history', $headers)->assertSuccessful();
-
-    // `runs`, `notes` and `moods` are three separate closures over one memoized
-    // loader; more than one fetch means the memoization broke and every prop
-    // re-ran the query.
+    // payload query the poll must not drag along: the run fetch.
     $runFetches = array_filter($queries, isRunFetch(...));
 
-    expect($runFetches)->toHaveCount(1);
+    expect($runFetches)->toBeEmpty();
 });
 
 it('still returns every deferred block once the shell asks for it', function (): void {
@@ -491,10 +506,10 @@ it('still returns every deferred block once the shell asks for it', function ():
     ActivityDetail::factory()->for($run)->create(['start_date_local' => Carbon::now()]);
 
     $this->actingAs($user)
-        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs,notes,moods,weeklySnapshots,hasOlderWeeks'))
+        ->get('/history', inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs,weeklySnapshots,hasOlderWeeks'))
         ->assertSuccessful()
         ->assertJsonCount(1, 'props.runs')
-        ->assertJsonStructure(['props' => ['notes', 'moods', 'weeklySnapshots']])
+        ->assertJsonStructure(['props' => ['weeklySnapshots']])
         ->assertJsonPath('props.hasOlderWeeks', false);
 });
 
@@ -520,20 +535,3 @@ function snapshotOnlyHeaders(TestCase $actingAs): array
         'X-Inertia-Partial-Data' => 'weeklySnapshots',
     ];
 }
-
-it('does not recompute the lifetime totals on the request that only fetches the deferred props', function (): void {
-    $user = User::factory()->create();
-
-    // Headers first: the helper resolves the asset version with a real request
-    // of its own, which the mock below would otherwise count.
-    $headers = inertiaPartialHeaders($this->actingAs($user), '/history', 'History', 'runs');
-
-    $lifetime = Mockery::mock(LifetimeStats::class);
-    $lifetime->shouldNotReceive('forUser');
-    app()->instance(LifetimeStats::class, $lifetime);
-
-    $response = $this->actingAs($user)->get('/history', $headers)->assertSuccessful();
-
-    expect($response->json('props'))->toHaveKey('runs')
-        ->and($response->json('props'))->not->toHaveKey('lifetime');
-});

@@ -1,20 +1,21 @@
 import type { RaceAmbition, RaceSupport } from '@/types/inertia';
 
-import MascotWatermark from '@/components/temari/MascotWatermark';
-import Chip, { type ChipTone } from '@/components/ui/Chip';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { cn } from '@/lib/cn';
+import RaceHeading from '@/components/race/RaceHeading';
+import EffortHero from '@/components/temari/EffortHero';
+import FaceRing from '@/components/temari/FaceRing';
+import TemariMascot from '@/components/temari/TemariMascot';
 import {
     daysUntilId,
     formatDurationHMS,
-    formatNaiveIdDate,
+    formatPace,
     useTodayIso,
 } from '@/lib/pace';
 import {
+    ambitionBand,
     ambitionNote,
-    type GoalGapVerdict,
     goalGap,
-    goalGapPose,
+    raceKmLabel,
+    raceWhen,
     supportedBasisLine,
     supportedEyebrow,
 } from '@/lib/raceGoal';
@@ -23,105 +24,197 @@ interface RaceDuelProps {
     race: {
         name: string | null;
         race_date: string;
+        distance_m: number;
         goal_time_sec: number;
     };
     ambition: RaceAmbition;
     support: RaceSupport;
-    className?: string;
 }
 
-const GAP_PILL: Record<GoalGapVerdict, ChipTone> = {
-    behind: 'warning',
-    ahead: 'positive',
-    on: 'neutral',
-};
+/** The line runs a little past both times, so neither mark sits on its end. */
+const LINE_MARGIN = 0.02;
 
-const SUPPORTED_TONE: Record<GoalGapVerdict, string> = {
-    behind: 'text-ember-ink',
-    ahead: 'text-leaf-ink',
-    on: 'text-foreground',
-};
+function placeOnLine(timeSec: number, goalSec: number, supportedSec: number) {
+    const slowest = Math.max(goalSec, supportedSec) * (1 + LINE_MARGIN);
+    const fastest = Math.min(goalSec, supportedSec) * (1 - LINE_MARGIN);
 
-const TIME =
-    'mt-1 font-mono text-headline-xs font-extrabold break-all tabular-nums';
+    return ((slowest - timeSec) / (slowest - fastest)) * 100;
+}
 
-/** The race's target facing the time recent runs support, with the gap and the ambition band in words. */
+function TimeFigure({
+    label,
+    time,
+    chars,
+    className,
+}: Readonly<{
+    label: string;
+    time: string;
+    /** The longer of the two times, so both are set at one size. */
+    chars: number;
+    className?: string;
+}>) {
+    return (
+        <div className={className}>
+            <p className="type-label">{label}</p>
+            <p
+                className="type-figure mt-1 whitespace-nowrap"
+                style={{ fontSize: `min(3.25rem, ${175 / chars}cqi)` }}
+            >
+                {time}
+            </p>
+        </div>
+    );
+}
+
+/** From slower to faster: Temari where recent runs are, a mark at the target. */
+function GapLine({
+    goalSec,
+    supportedSec,
+    label,
+}: Readonly<{ goalSec: number; supportedSec: number; label: string }>) {
+    const supported = placeOnLine(supportedSec, goalSec, supportedSec);
+    const goal = placeOnLine(goalSec, goalSec, supportedSec);
+
+    return (
+        <div className="mt-3">
+            <div aria-hidden="true" className="relative pt-13">
+                <div
+                    className="absolute top-0 -translate-x-1/2"
+                    style={{ left: `${supported}%` }}
+                >
+                    <TemariMascot
+                        pose="easy"
+                        size={52}
+                        faceOnly
+                        color="currentColor"
+                    />
+                </div>
+                <div className="relative h-3 rounded-full bg-cream/17">
+                    <div
+                        data-supported
+                        className="h-full rounded-full bg-horizon"
+                        style={{ width: `${supported}%` }}
+                    />
+                    <div
+                        data-target
+                        className="absolute -inset-y-2 w-1 -translate-x-1/2 rounded-full bg-cream"
+                        style={{ left: `${goal}%` }}
+                    />
+                </div>
+            </div>
+            <div className="type-label mt-3 grid grid-cols-[1fr_auto_1fr] gap-2">
+                <span aria-hidden="true">slower</span>
+                <span className="font-bold">{label}</span>
+                <span aria-hidden="true" className="text-right">
+                    faster
+                </span>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * The race still to run: its target facing the time recent runs support, with
+ * the gap on a line between them. Race day shows the target alone, in lime.
+ */
 export default function RaceDuel({
     race,
     ambition,
     support,
-    className,
 }: Readonly<RaceDuelProps>) {
+    const days = daysUntilId(race.race_date, useTodayIso());
     const goalSec = race.goal_time_sec;
+    const goal = formatDurationHMS(goalSec);
     const supportedSec = ambition.supported_time_sec;
-    const banded =
-        supportedSec !== null &&
-        ambition.state !== 'unknown' &&
-        ambition.state !== 'low_evidence';
-    const gap = banded ? goalGap(goalSec, supportedSec) : null;
-    const tone: GoalGapVerdict =
-        gap === null ||
-        (ambition.state === 'on_track' && gap.verdict === 'behind')
-            ? 'on'
-            : gap.verdict;
-    const daysToGo = daysUntilId(race.race_date, useTodayIso());
-    const basisLine = supportedBasisLine(ambition);
+    const heading = (
+        <RaceHeading
+            name={race.name ?? 'your race'}
+            line={raceWhen(race.race_date, days)}
+        />
+    );
+
+    if (days === 0) {
+        return (
+            <EffortHero
+                tone="race"
+                heading={heading}
+                gauge={
+                    <FaceRing
+                        tone="race"
+                        ring="whole"
+                        pose="blazing"
+                        className="mx-auto"
+                    />
+                }
+                figure={goal}
+                facts={[
+                    'your target',
+                    raceKmLabel(race.distance_m),
+                    `${formatPace(goalSec / (race.distance_m / 1000))}/km`,
+                ]}
+                voice="race day. start easy, finish strong."
+            />
+        );
+    }
+
+    if (supportedSec === null) {
+        return (
+            <EffortHero
+                tone="rest"
+                heading={heading}
+                gauge={
+                    <FaceRing tone="rest" ring="dotted" className="mx-auto" />
+                }
+                figure={goal}
+                facts={['your target', raceKmLabel(race.distance_m)]}
+                action={
+                    <p className="type-body">
+                        {ambitionNote(ambition, support)}
+                    </p>
+                }
+            />
+        );
+    }
+
+    const supported = formatDurationHMS(supportedSec);
+    const chars = Math.max(goal.length, supported.length);
+    const compared =
+        ambition.state !== 'unknown' && ambition.state !== 'low_evidence';
+    const ground = [ambitionBand(ambition), supportedBasisLine(ambition)]
+        .filter((part) => part !== null)
+        .join(' · ');
 
     return (
-        <section className={cn('relative isolate overflow-hidden', className)}>
-            <MascotWatermark
-                pose={banded ? goalGapPose(goalSec, supportedSec) : 'neutral'}
-                className="-right-14 -bottom-15"
-            />
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-                <div className="min-w-0">
-                    <Eyebrow kind="caption" token="micro" tone="ink-2">
-                        your target
-                    </Eyebrow>
-                    <p className={cn(TIME, 'text-foreground')}>
-                        {formatDurationHMS(goalSec)}
-                    </p>
-                </div>
-                {gap ? (
-                    <Chip
-                        tone={GAP_PILL[tone]}
-                        size="md"
-                        className="mb-0.5 font-mono tabular-nums"
-                    >
-                        {gap.label}
-                    </Chip>
-                ) : (
-                    <span aria-hidden />
-                )}
-                {supportedSec !== null && (
-                    <div className="min-w-0 text-right">
-                        <Eyebrow kind="caption" token="micro" tone="ink-2">
-                            {supportedEyebrow(ambition)}
-                        </Eyebrow>
-                        <p className={cn(TIME, SUPPORTED_TONE[tone])}>
-                            {formatDurationHMS(supportedSec)}
-                        </p>
+        <EffortHero
+            tone="rest"
+            heading={heading}
+            gauge={
+                <>
+                    <div className="grid grid-cols-2 gap-3">
+                        <TimeFigure
+                            label="your target"
+                            time={goal}
+                            chars={chars}
+                            className="@container"
+                        />
+                        <TimeFigure
+                            label={supportedEyebrow(ambition)}
+                            time={supported}
+                            chars={chars}
+                            className="@container text-right"
+                        />
                     </div>
-                )}
-            </div>
-            {basisLine !== null && (
-                <p className="mt-1 text-right text-xs text-text-3">
-                    {basisLine}
-                </p>
-            )}
-
-            <p className="mt-4 text-xs leading-relaxed text-text-2">
-                {ambitionNote(ambition, support)}
-            </p>
-
-            <p className="mt-4 font-mono text-xs tabular-nums text-text-2">
-                <span className="font-sans text-sm font-semibold text-foreground">
-                    {race.name ?? 'your race'}
-                </span>
-                {' · '}
-                {formatNaiveIdDate(race.race_date)} · {daysToGo}{' '}
-                {daysToGo === 1 ? 'day' : 'days'} to go
-            </p>
-        </section>
+                    {compared && (
+                        <GapLine
+                            goalSec={goalSec}
+                            supportedSec={supportedSec}
+                            label={goalGap(goalSec, supportedSec).label}
+                        />
+                    )}
+                </>
+            }
+            voice={ambitionNote(ambition, support)}
+            action={ground && <p className="type-label">{ground}</p>}
+        />
     );
 }

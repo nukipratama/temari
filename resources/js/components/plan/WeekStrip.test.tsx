@@ -97,15 +97,17 @@ describe('WeekStrip', () => {
         const { tabs } = renderStrip();
 
         expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
-            'Mon, 6.4 km, done',
-            'Tue, 7.0 km, missed',
-            'Wed, 5.0 km, easy, today',
-            'Thu, rest',
-            'Fri, 8.0 km, tempo',
-            'Sat, 6.0 km, skipped',
-            'Sun, 14.0 km, long',
+            'mon, 6.4 km, done',
+            'tue, 7.0 km, missed',
+            'wed, 5.0 km, easy, today',
+            'thu, rest',
+            'fri, 8.0 km, tempo',
+            'sat, 6.0 km, skipped',
+            'sun, 14.0 km, long',
         ]);
-        expect(tabs[3]).toHaveTextContent('rest');
+        expect(
+            defined(tabs[3]).querySelector('[data-bar="rest"]'),
+        ).toBeInTheDocument();
     });
 
     it('marks today, a missed day, a done day, rest and a planned day apart', () => {
@@ -154,21 +156,18 @@ describe('WeekStrip', () => {
         });
 
         expect(tabs[0]).toHaveAttribute('data-state', 'rest');
-        expect(tabs[0]).toHaveAttribute('aria-label', 'Mon, rest');
+        expect(tabs[0]).toHaveAttribute('aria-label', 'mon, rest');
         expect(tabs[1]).toHaveAttribute('data-state', 'done');
-        expect(tabs[1]).toHaveAttribute('aria-label', 'Tue, 3.0 km, done');
+        expect(tabs[1]).toHaveAttribute('aria-label', 'tue, 3.0 km, done');
     });
 
-    it('names a short run partial, and shows its glyph rather than the word', () => {
+    it('names a short run partial, in the label only', () => {
         const { tabs } = renderStrip({
             days: [day({ status: 'partial', actual_km: 4, prescribed_km: 6 })],
         });
 
-        expect(tabs[0]).toHaveAttribute('aria-label', 'Mon, 4.0 km, partial');
-        expect(
-            defined(tabs[0]).querySelector('[data-icon="CircleDashed"]'),
-        ).not.toBe(null);
-        expect(tabs[0]).not.toHaveTextContent('short');
+        expect(tabs[0]).toHaveAttribute('aria-label', 'mon, 4.0 km, partial');
+        expect(tabs[0]).toHaveTextContent(/^4\.0mon$/);
     });
 
     it('exposes the selection as one selected tab controlling the panel', () => {
@@ -221,14 +220,14 @@ describe('WeekStrip', () => {
         expect(onSelect).not.toHaveBeenCalled();
     });
 
-    it('shows a still-ahead session type as its icon in the effort color, not a word, with the full word kept in the label', () => {
+    it('shows a still-ahead session type as its bar color, not a word, with the full word kept in the label', () => {
         const { tabs } = renderStrip({
-            days: [day({ session_type: 'interval', status: 'planned' })],
+            days: [day({ date: TODAY, session_type: 'interval' })],
         });
 
         expect(
-            defined(tabs[0]).querySelector('[data-icon="Flame"]'),
-        ).toHaveClass('text-ember-ink');
+            defined(tabs[0]).querySelector('[data-bar="day"] .bg-ember'),
+        ).toBeInTheDocument();
         expect(tabs[0]).not.toHaveTextContent('interval');
         expect(tabs[0]).toHaveAttribute(
             'aria-label',
@@ -300,7 +299,7 @@ describe('WeekStrip', () => {
         );
     });
 
-    it('tells overreached apart from a plain done day in its label, matching the glyph shown', () => {
+    it('tells overreached apart from a plain done day in its label', () => {
         const { tabs } = renderStrip({
             days: [day({ status: 'overreached', actual_km: 12 })],
         });
@@ -309,20 +308,14 @@ describe('WeekStrip', () => {
             'aria-label',
             expect.stringContaining('overreached'),
         );
-        expect(
-            defined(tabs[0]).querySelector('[data-icon="ArrowUp"]'),
-        ).not.toBe(null);
     });
 
-    it('shows a skipped day as its glyph, not the word, with the word kept in the label', () => {
+    it('names a skipped day in the label only', () => {
         const { tabs } = renderStrip({
             days: [day({ skipped: true })],
         });
 
-        expect(defined(tabs[0]).querySelector('[data-icon="Minus"]')).not.toBe(
-            null,
-        );
-        expect(tabs[0]).not.toHaveTextContent('skip');
+        expect(tabs[0]).toHaveTextContent(/^mon$/);
         expect(tabs[0]).toHaveAttribute(
             'aria-label',
             expect.stringContaining('skipped'),
@@ -336,17 +329,25 @@ describe('WeekStrip', () => {
         expect(defined(tabs[0]).className).not.toContain('bg-card');
     });
 
-    it("colors every tile's edge by its session-type effort, not by status", () => {
+    it("colors every bar by its session-type effort, not by status, against the week's longest day", () => {
         const { tabs } = renderStrip({
             days: [
-                day({ session_type: 'tempo', status: 'done' }),
-                day({ id: 2, date: '2026-06-16', session_type: 'rest' }),
+                day({
+                    session_type: 'tempo',
+                    status: 'done',
+                    distance_km: 5,
+                    actual_km: 5,
+                }),
+                day({ id: 2, date: TODAY, distance_km: 10 }),
             ],
         });
 
-        expect(defined(tabs[0]).querySelector('.border-citrus')).not.toBeNull();
-        expect(
-            defined(tabs[1]).querySelector('.border-dashed.border-border'),
-        ).not.toBeNull();
+        const [tempo, easy] = tabs.map((tab) =>
+            defined(tab.querySelector('[data-bar="day"]')),
+        );
+        expect(defined(tempo).querySelector('.bg-citrus')).not.toBeNull();
+        expect(tempo).toHaveStyle({ height: '50%' });
+        expect(defined(easy).querySelector('.bg-leaf')).not.toBeNull();
+        expect(easy).toHaveStyle({ height: '100%' });
     });
 });

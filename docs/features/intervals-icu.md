@@ -1,6 +1,6 @@
 ---
 title: intervals.icu connection
-description: Connecting an athlete's intervals.icu account from Settings → Integrations, and keeping today's planned run on their intervals.icu calendar so it reaches their watch.
+description: Connecting an athlete's intervals.icu account from Settings → your watch, and keeping today's planned run on their intervals.icu calendar so it reaches their watch.
 tags: [feature, integrations]
 status: living
 reviewed: 2026-11-01
@@ -16,7 +16,7 @@ code_refs:
   - app/Services/Run/Plan/RecommendationHistory.php
   - app/Jobs/IntervalsIcu/SyncIntervalsIcuWorkoutJob.php
   - app/Console/Commands/IntervalsIcu/SyncCommand.php
-  - resources/js/components/home/IntervalsIcuStatus.tsx
+  - resources/js/lib/intervalsIcu.ts
   - app/Livewire/Pulse/IntervalsIcuHealth.php
 ---
 
@@ -26,7 +26,7 @@ Huawei offers third parties no way to put a workout on a watch, but intervals.ic
 
 ## Connecting
 
-The athlete pastes their intervals.icu **athlete ID** and **API key** (intervals.icu → Settings → Developer settings) into the intervals.icu row under Settings → **Integrations**, an inline disclosure like [[settings-hr-zones]]. No OAuth app approval is involved: intervals.icu's personal-key API takes Basic auth with the literal username `API_KEY` and the key as the password (`IntervalsIcuClient::verify`).
+The athlete pastes their intervals.icu **athlete ID** and **API key** (intervals.icu → Settings → Developer settings) into the form under Settings → **your watch**, a row that opens in place like [[settings-hr-zones]]. No OAuth app approval is involved: intervals.icu's personal-key API takes Basic auth with the literal username `API_KEY` and the key as the password (`IntervalsIcuClient::verify`).
 
 `IntervalsIcuConnectionController::store` checks the pair against `GET /athlete/{id}` before saving anything. `StoreIntervalsIcuConnectionRequest` accepts the ID with or without its leading `i`. A 401/403/404 means the ID and key don't match; anything else (a 5xx, a timeout) means intervals.icu is unreachable, and the form says so rather than blaming the key (`IntervalsIcuVerification`). Saving again replaces the key in place and clears a broken state.
 
@@ -36,9 +36,9 @@ One row per user in `intervals_icu_connections` (`IntervalsIcuConnection`), with
 
 ## States
 
-- **not connected**: the row folds open to the form.
+- **not connected**: the row opens to the form.
 - **connected**: a static row showing the athlete ID, with a demoted disconnect beneath it, like Telegram in [[settings]].
-- **broken** (`broken_at` set): the row says the key stopped working and folds open to the same form with the ID prefilled. The sync sets it on a 401/403 (see below).
+- **broken** (`broken_at` set): the row says it needs a new key and starts open on the same form with the ID prefilled. The sync sets it on a 401/403 (see below).
 
 Disconnecting asks first in a `TemariNudgeModal`, then removes today's temari workout from the calendar, then deletes the row; if intervals.icu can't be reached, the row goes anyway, the failure is logged and the workout stays. Connecting a different athlete ID, and deleting the account through [UserEraser](app/Services/User/UserEraser.php), remove today's workout the same way, before the old credentials are replaced or deleted; reconnecting the same athlete leaves it alone. The demo account can't connect or disconnect: both routes carry `block-demo-writes`, and the row opens the demo notice instead of the form.
 
@@ -71,7 +71,7 @@ Measured against a throwaway account on 2026-10-20 by posting the same workout t
 
 Workouts from earlier days stay on the calendar, and temari never touches events the athlete made. A 401/403 marks the connection broken (`broken_at`), stops its syncs, and sends `IntervalsIcuDisconnectedNotification` once; reconnecting clears it. Any other failure sets the day's status to unreachable and the next tick tries again.
 
-`sync_status` (`IntervalsIcuSyncStatus`) drives the chip beside the session on Today (`IntervalsIcuStatus.tsx`): green "on intervals.icu" when sent, and a warning "not sent" with a reason line when there is no threshold heart rate, intervals.icu is unreachable, or the key is broken. Rest days show no chip. The `IntervalsIcuHealth` Pulse card counts working and broken connections, today's statuses, and the sends, updates, removals, failures and broken keys recorded under `intervals_icu_sync`.
+`sync_status` (`IntervalsIcuSyncStatus`) is what Today says about the send: a sent workout is a quiet line behind `read more`, and one that did not go out says why in the open under the hero (`intervalsIcuProblem()` in [intervalsIcu.ts](resources/js/lib/intervalsIcu.ts)): no threshold heart rate, intervals.icu unreachable, or a broken key. Rest days say nothing. The `IntervalsIcuHealth` Pulse card counts working and broken connections, today's statuses, and the sends, updates, removals, failures and broken keys recorded under `intervals_icu_sync`.
 
 ## Privacy
 

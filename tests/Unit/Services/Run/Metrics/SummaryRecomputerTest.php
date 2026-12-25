@@ -10,7 +10,7 @@ use Mockery\MockInterface;
 
 uses(RefreshDatabase::class);
 
-it('loads the activity with its detail and stream, then hands it to the pipeline', function (): void {
+it('loads the activity with its detail, then hands it to the pipeline', function (): void {
     $activity = Activity::factory()->create();
 
     /** @var ActivityPipeline&MockInterface $pipeline */
@@ -18,8 +18,7 @@ it('loads the activity with its detail and stream, then hands it to the pipeline
     $pipeline->shouldReceive('recomputeSummary')
         ->once()
         ->withArgs(fn (Activity $passed): bool => $passed->is($activity)
-            && $passed->relationLoaded('detail')
-            && $passed->relationLoaded('stream'));
+            && $passed->relationLoaded('detail'));
 
     new SummaryRecomputer($pipeline)->recomputeFromStoredStreams($activity->id);
 });

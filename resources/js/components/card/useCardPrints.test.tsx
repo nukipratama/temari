@@ -54,14 +54,14 @@ afterEach(() => vi.restoreAllMocks());
 describe('useCardPrints', () => {
     it('draws the style on screen first, then its neighbours', async () => {
         renderHook(() =>
-            useCardPrints(facts, ALL_FACTS, 'card', 'topo', 'white'),
+            useCardPrints(facts, ALL_FACTS, 'card', 'map', 'white'),
         );
 
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
         expect(renderPrint.mock.calls.map((call) => call[2].style)).toEqual([
-            'topo',
-            'broadsheet',
-            'ticket',
+            'map',
+            'run',
+            'pass',
         ]);
     });
 
@@ -72,7 +72,7 @@ describe('useCardPrints', () => {
                     facts,
                     { ...ALL_FACTS, hr },
                     'card',
-                    'broadsheet',
+                    'run',
                     'white',
                 ),
             { initialProps: { hr: true } },
@@ -85,7 +85,7 @@ describe('useCardPrints', () => {
 
         rerender({ hr: true });
         await waitFor(() =>
-            expect(result.current.states.broadsheet?.print).not.toBeNull(),
+            expect(result.current.states.run?.print).not.toBeNull(),
         );
         expect(renderPrint).toHaveBeenCalledTimes(6);
     });
@@ -104,7 +104,7 @@ describe('useCardPrints', () => {
                     facts,
                     { ...ALL_FACTS, hr },
                     'card',
-                    'broadsheet',
+                    'run',
                     'white',
                 ),
             { initialProps: { hr: true } },
@@ -118,7 +118,7 @@ describe('useCardPrints', () => {
         const drawn = renderPrint.mock.calls.length;
         rerender({ hr: true });
         await waitFor(() =>
-            expect(result.current.states.broadsheet?.print).not.toBeNull(),
+            expect(result.current.states.run?.print).not.toBeNull(),
         );
         // Only the two neighbours are left to draw; the print the
         // superseded pass finished is not drawn a second time.
@@ -132,26 +132,26 @@ describe('useCardPrints', () => {
                     facts,
                     { ...ALL_FACTS, hr },
                     'card',
-                    'broadsheet',
+                    'run',
                     'white',
                 ),
             { initialProps: { hr: true } },
         );
 
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
-        const first = result.current.states.broadsheet?.print;
+        const first = result.current.states.run?.print;
         expect(first).not.toBeNull();
         rerender({ hr: false });
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(6));
 
         rerender({ hr: true });
 
-        expect(result.current.states.broadsheet?.print).toBe(first);
+        expect(result.current.states.run?.print).toBe(first);
     });
 
     it('draws nothing at all without facts', () => {
         renderHook(() =>
-            useCardPrints(null, ALL_FACTS, 'card', 'ticket', 'white'),
+            useCardPrints(null, ALL_FACTS, 'card', 'pass', 'white'),
         );
 
         expect(renderPrint).not.toHaveBeenCalled();
@@ -160,25 +160,25 @@ describe('useCardPrints', () => {
     it('marks a style failed and redraws it on retry', async () => {
         renderPrint.mockRejectedValue(new Error('boom'));
         const { result } = renderHook(() =>
-            useCardPrints(facts, ALL_FACTS, 'card', 'broadsheet', 'white'),
+            useCardPrints(facts, ALL_FACTS, 'card', 'run', 'white'),
         );
 
         await waitFor(() =>
-            expect(result.current.states.broadsheet?.failed).toBe(true),
+            expect(result.current.states.run?.failed).toBe(true),
         );
 
         renderPrint.mockImplementation(() => Promise.resolve(print()));
         act(() => result.current.retry());
 
         await waitFor(() =>
-            expect(result.current.states.broadsheet?.print).not.toBeNull(),
+            expect(result.current.states.run?.print).not.toBeNull(),
         );
-        expect(result.current.states.broadsheet?.failed).toBe(false);
+        expect(result.current.states.run?.failed).toBe(false);
     });
 
     it('releases every object url it held when the popup goes', async () => {
         const { unmount } = renderHook(() =>
-            useCardPrints(facts, ALL_FACTS, 'card', 'broadsheet', 'white'),
+            useCardPrints(facts, ALL_FACTS, 'card', 'run', 'white'),
         );
 
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
@@ -192,13 +192,13 @@ describe('useCardPrints', () => {
             { ...ALL_FACTS, hr: false },
             { ...ALL_FACTS, elevation: false },
             { ...ALL_FACTS, weather: false },
-            { ...ALL_FACTS, badges: false },
+            { hr: false, elevation: false, weather: false },
             { ...ALL_FACTS, hr: false, elevation: false },
             { ...ALL_FACTS, hr: false, weather: false },
         ];
         const { result, rerender } = renderHook(
             ({ options }: { options: CardOptions }) =>
-                useCardPrints(facts, options, 'card', 'broadsheet', 'white'),
+                useCardPrints(facts, options, 'card', 'run', 'white'),
             { initialProps: { options: defined(tuples[0]) } },
         );
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(3));
@@ -212,7 +212,7 @@ describe('useCardPrints', () => {
             );
         }
         await waitFor(() =>
-            expect(result.current.states.topo?.print).not.toBeNull(),
+            expect(result.current.states.map?.print).not.toBeNull(),
         );
 
         const revoked = vi
@@ -241,8 +241,8 @@ describe('useCardPrints', () => {
         await waitFor(() => expect(renderPrint).toHaveBeenCalledTimes(4));
         expect(renderPrint.mock.calls.map((call) => call[2])).toEqual([
             { kind: 'sticker', style: 'figure', ink: 'black' },
+            { kind: 'sticker', style: 'ring', ink: 'black' },
             { kind: 'sticker', style: 'stats', ink: 'black' },
-            { kind: 'sticker', style: 'route', ink: 'black' },
             { kind: 'sticker', style: 'trace', ink: 'black' },
         ]);
     });
@@ -278,7 +278,7 @@ describe('useCardPrints', () => {
                     voiced,
                     ALL_FACTS,
                     kind,
-                    kind === 'card' ? 'ticket' : 'trace',
+                    kind === 'card' ? 'pass' : 'trace',
                     'white',
                 ),
             { initialProps: { kind: 'card' as PrintKind } },
@@ -296,7 +296,7 @@ describe('useCardPrints', () => {
         expect(Object.keys(result.current.states)).toEqual([...STICKER_STYLES]);
 
         rerender({ kind: 'card' });
-        expect(result.current.states.ticket?.print).not.toBeNull();
+        expect(result.current.states.pass?.print).not.toBeNull();
         expect(renderPrint).toHaveBeenCalledTimes(
             CARD_STYLES.length + STICKER_STYLES.length,
         );

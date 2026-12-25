@@ -14,6 +14,7 @@ use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -46,9 +47,37 @@ final readonly class PlanForecast
     public function following(User $user, Season $season, Carbon $today, ?RaceGoal $movedRace = null): ?array
     {
         $today = $today->copy()->startOfDay();
+        $rows = $this->rowsByDate($user, $season, $today);
+
+        return $this->simulate($user, $season, $today, $rows, $this->gatherer->forSeason($user, $today, $season), $movedRace);
+    }
+
+    /**
+     * Whether following the plan toward a race date not yet saved brings the longest run before it to
+     * `$km`. One reading of today serves every date asked about.
+     *
+     * @return Closure(RaceGoal): bool
+     */
+    public function reaching(User $user, Season $season, Carbon $today, float $km): Closure
+    {
+        $today = $today->copy()->startOfDay();
+        $rows = $this->rowsByDate($user, $season, $today);
+        $known = $this->gatherer->forSeason($user, $today, $season);
+
+        return fn (RaceGoal $movedRace): bool => ($this->simulate($user, $season, $today, $rows, $known, $movedRace, $km)['longest_run_km'] ?? 0.0) >= $km;
+    }
+
+    /**
+     * @param  Collection<string, PlannedSession>  $rows
+     * @param  PlanInputs  $known  the inputs as they stand today, under the race as saved
+     * @param  float  $enoughKm  the longest run past which the weeks left no longer matter
+     * @return array{km_by_week: array<string, float>, longest_run_km: float}|null
+     */
+    private function simulate(User $user, Season $season, Carbon $today, Collection $rows, PlanInputs $known, ?RaceGoal $movedRace, float $enoughKm = INF): ?array
+    {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $season = clone $season;
-        $projection = $this->projectionFrom($user, $season, $today, $movedRace ?? ($this->activeRace)($user->id));
+        $projection = $this->projectionFrom($user, $today, $rows, $movedRace ?? ($this->activeRace)($user->id));
         if ($projection->week($weekStart)->isEmpty()) {
             return null;
         }
@@ -59,15 +88,16 @@ final readonly class PlanForecast
         if ($movedRace instanceof RaceGoal) {
             $season->fill(['ends_at' => $movedRace->race_date]);
             $seasons->projectLevel($season, $user, $today);
-            $known = $this->gatherer->withRace($projection->activeRace)->forSeason($user, $today, $season);
+            $known = $this->gatherer->withMovedRace($user, $season, $known, $movedRace);
             $projection->plan($this->periodizer->weekSessions($known));
-        } else {
-            $known = $this->gatherer->forSeason($user, $today, $season);
         }
         $this->follow($projection, $baseline, $user, $season, $weekStart);
 
         $kmByWeek = [];
         for ($monday = $weekStart->copy()->addWeek(); $monday->lte($season->ends_at); $monday->addWeek()) {
+            if ($projection->longestRunKmBefore($season->ends_at) >= $enoughKm) {
+                break;
+            }
             $seasons->projectLevel($season, $user, $monday);
             $projection->plan($this->periodizer->weekSessions($gatherer->atWeek($user, $monday, $season, $known)));
             $kmByWeek[$monday->toDateString()] = round(array_sum(self::kmByDate($projection->week($monday), $baseline->forSeason($user, $monday, $season))), 1);
@@ -77,7 +107,16 @@ final readonly class PlanForecast
         return ['km_by_week' => $kmByWeek, 'longest_run_km' => $projection->longestRunKmBefore($season->ends_at)];
     }
 
-    private function projectionFrom(User $user, Season $season, Carbon $today, ?RaceGoal $race): PlanProjection
+    /** @return Collection<string, PlannedSession> */
+    private function rowsByDate(User $user, Season $season, Carbon $today): Collection
+    {
+        return $this->gatherer->seasonRows($user, $today, $season)->toBase()
+            ->keyBy(static fn (PlannedSession $row): string => $row->day())
+            ->map(static fn (PlannedSession $row): PlannedSession => ProjectedSession::from($row));
+    }
+
+    /** @param  Collection<string, PlannedSession>  $rows */
+    private function projectionFrom(User $user, Carbon $today, Collection $rows, ?RaceGoal $race): PlanProjection
     {
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         $runs = ActivityDetail::query()
@@ -90,7 +129,7 @@ final readonly class PlanForecast
         return new PlanProjection(
             $user,
             $today,
-            $this->gatherer->seasonRows($user, $today, $season)->toBase()->mapWithKeys(static fn (PlannedSession $row): array => [$row->date->toDateString() => clone $row]),
+            $rows->map(static fn (PlannedSession $row): PlannedSession => clone $row),
             ($this->trailingWeeks)($user->id, $today->toDateString(), TrainingBaseline::ESTABLISHED_LEVEL_WEEKS)->toBase()->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($weekStart))->values(),
             array_values($runs->all()),
             $race,
@@ -111,7 +150,7 @@ final readonly class PlanForecast
             if ($row->status !== PlannedSessionStatus::Planned) {
                 continue;
             }
-            $date = $row->date->toDateString();
+            $date = $row->day();
             $before = ($projection->longestRun)($user->id, $row->date, TrainingBaseline::RECENT_RUN_WINDOW_DAYS);
             if ($askedKmByDate === null || $before !== $longestM) {
                 $longestM = $before;
@@ -121,7 +160,7 @@ final readonly class PlanForecast
             }
             $ranKm = $projection->ranKmOn($date);
             $askedKm = EffectiveSession::of($row, $askedKmByDate[$date])->coreKm;
-            $missed = $row->date->lt($projection->knownOn) && $ranKm <= 0.0 && $row->session_type !== SessionType::Rest;
+            $missed = $date < $projection->knownOn->toDateString() && $ranKm <= 0.0 && $row->session_type !== SessionType::Rest;
             if ($row->isExcused() || $missed) {
                 $row->fill([
                     'status' => $row->isExcused() ? PlannedSessionStatus::Skip : PlannedSessionStatus::Missed,

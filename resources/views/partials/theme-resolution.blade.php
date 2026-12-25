@@ -12,4 +12,4 @@
     })();
 </script>
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1017">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f5f8">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9eff4">

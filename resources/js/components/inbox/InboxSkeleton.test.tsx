@@ -4,10 +4,15 @@ import { describe, expect, it } from 'vitest';
 import InboxSkeleton from './InboxSkeleton';
 
 describe('InboxSkeleton', () => {
-    it('keeps the page eyebrow over loading shapes', () => {
+    it('keeps the page title over loading shapes', () => {
         render(<InboxSkeleton />);
 
-        expect(screen.getByText('Inbox')).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', {
+                level: 1,
+                name: 'inbox',
+            }),
+        ).toBeInTheDocument();
         expect(
             screen.getAllByRole('status', { name: 'Loading' }).length,
         ).toBeGreaterThan(0);

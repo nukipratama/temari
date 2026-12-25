@@ -58,6 +58,7 @@ it('lists every record in its group, with the best and when it was set, and noth
     $user = User::factory()->create();
     $run = Activity::factory()->for($user)->create();
     recordStep($user, '5km', 1800.0, '2026-03-01');
+    recordStep($user, '5km', 1750.0, '2026-04-01');
     recordStep($user, '5km', 1700.0, '2026-04-01', $run);
     recordStep($user, 'best_20min', 330.0, '2026-04-01', $run);
     recordStep(User::factory()->create(), '10km', 3000.0, '2026-04-01');

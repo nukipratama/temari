@@ -3,15 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDetail } from '@/types/inertia';
 
 import {
-    RARITY_BAND_COUNT,
     RARITY_INK,
     RARITY_LABELS,
     RARITY_ORDER,
-    RARITY_TEXT,
     avgCadenceFromDetail,
     fastestKmFromDetail,
     cardPropsFromDetail,
-    threadBandLines,
     zonePctFromDetail,
 } from './runcard';
 
@@ -57,48 +54,10 @@ describe('RARITY_LABELS', () => {
 // is the fill, the `-ink` value is the only one that may carry text on paper.
 // Shipping `text-rarity-legendary` on a cream surface is the bug this catches.
 describe('rarity text colours', () => {
-    it('keeps RARITY_TEXT on the vivid fill, for the card frame only', () => {
-        RARITY_ORDER.forEach((r) => {
-            expect(RARITY_TEXT[r]).toBe(`text-rarity-${r}`);
-        });
-    });
-
     it('gives RARITY_INK the -ink variant for every tier', () => {
         RARITY_ORDER.forEach((r) => {
             expect(RARITY_INK[r]).toBe(`text-rarity-${r}-ink`);
         });
-    });
-});
-
-describe('RARITY_BAND_COUNT', () => {
-    it('scales from 1 (common) to 5 (legendary)', () => {
-        expect(RARITY_BAND_COUNT).toEqual({
-            common: 1,
-            uncommon: 2,
-            rare: 3,
-            epic: 4,
-            legendary: 5,
-        });
-    });
-});
-
-describe('threadBandLines', () => {
-    it('draws one stitch leaning the same way for count 1', () => {
-        const lines = threadBandLines(1);
-        expect(lines).toHaveLength(1);
-        expect(lines[0]).toMatchObject({ y1: 1, y2: 0 });
-    });
-
-    it('adds a second, opposite-leaning crossing set from count 4 on', () => {
-        const epic = threadBandLines(4);
-        const legendary = threadBandLines(5);
-        expect(epic).toHaveLength(4);
-        expect(legendary).toHaveLength(5);
-
-        const crossing = (lines: ReturnType<typeof threadBandLines>) =>
-            lines.filter((l) => l.y1 === 0);
-        expect(crossing(epic)).toHaveLength(1);
-        expect(crossing(legendary)).toHaveLength(2);
     });
 });
 
@@ -191,7 +150,6 @@ describe('cardPropsFromDetail', () => {
             fastestKm: '5:12/km',
         });
         expect(props.zonePct).toEqual({ Z1: 10, Z2: 60, Z3: 30 });
-        expect(props.paceShape).toEqual([360, 312]);
     });
 
     it('uses the words-form duration when durationFormat is words', () => {
@@ -220,6 +178,5 @@ describe('cardPropsFromDetail', () => {
             fastestKm: undefined,
         });
         expect(props.zonePct).toBeNull();
-        expect(props.paceShape).toEqual([]);
     });
 });

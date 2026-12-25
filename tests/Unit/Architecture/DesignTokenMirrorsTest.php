@@ -27,7 +27,6 @@ const OFF_TOKEN = [
 
 const MIRROR_FILES = [
     'resources/js/lib/chartTokens.ts',
-    'resources/js/lib/runcard.ts',
     'resources/views/app.blade.php',
     'resources/views/errors/layout.blade.php',
     'resources/js/lib/card/palette.ts',

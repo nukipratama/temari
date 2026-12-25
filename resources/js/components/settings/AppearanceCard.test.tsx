@@ -1,37 +1,32 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import AppearanceCard from './AppearanceCard';
+import AppearanceCard, { themeSummary } from './AppearanceCard';
 
-function mockMatchMedia(matches: boolean) {
-    window.matchMedia = ((query: string) => ({
-        matches,
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-}
+describe('themeSummary', () => {
+    it.each([
+        ['light', 'light'],
+        ['dark', 'dark'],
+        ['system', 'follows your device'],
+    ] as const)('says %s as %s', (theme, summary) => {
+        expect(themeSummary(theme)).toBe(summary);
+    });
+});
 
 describe('AppearanceCard', () => {
-    beforeEach(() => {
-        mockMatchMedia(false);
-        localStorage.clear();
-        delete document.documentElement.dataset.theme;
-        document.documentElement.style.colorScheme = '';
-    });
+    it('marks the current choice among the three', () => {
+        render(<AppearanceCard value="light" onChange={vi.fn()} />);
 
-    it('renders all three options with their icons', () => {
-        render(<AppearanceCard />);
-
-        expect(
-            screen.getByRole('button', { name: 'light' }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'dark' }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'system' }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'light' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        for (const name of ['dark', 'system']) {
+            expect(screen.getByRole('button', { name })).toHaveAttribute(
+                'aria-pressed',
+                'false',
+            );
+        }
         expect(
             screen
                 .getByRole('button', { name: 'light' })
@@ -39,55 +34,16 @@ describe('AppearanceCard', () => {
         ).toBeInTheDocument();
     });
 
-    it('shows the stored preference as pressed on mount', () => {
-        localStorage.setItem('temari-theme', 'light');
-        render(<AppearanceCard />);
+    it('hands over a pick without switching the page itself', () => {
+        localStorage.clear();
+        delete document.documentElement.dataset.theme;
+        const onChange = vi.fn();
+        render(<AppearanceCard value="light" onChange={onChange} />);
 
-        expect(screen.getByRole('button', { name: 'light' })).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-        expect(screen.getByRole('button', { name: 'dark' })).toHaveAttribute(
-            'aria-pressed',
-            'false',
-        );
-    });
+        fireEvent.click(screen.getByRole('button', { name: 'dark' }));
 
-    it('defaults to system pressed when nothing is stored', () => {
-        render(<AppearanceCard />);
-
-        expect(screen.getByRole('button', { name: 'system' })).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-        expect(screen.getByRole('button', { name: 'dark' })).toHaveAttribute(
-            'aria-pressed',
-            'false',
-        );
-    });
-
-    it('switches the ground live and persists the choice when a different option is tapped', () => {
-        render(<AppearanceCard />);
-
-        fireEvent.click(screen.getByRole('button', { name: 'light' }));
-
-        expect(document.documentElement.dataset.theme).toBe('light');
-        expect(document.documentElement.style.colorScheme).toBe('light');
-        expect(localStorage.getItem('temari-theme')).toBe('light');
-        expect(screen.getByRole('button', { name: 'light' })).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-    });
-
-    it('resolves system against the current OS preference', () => {
-        mockMatchMedia(true);
-        localStorage.setItem('temari-theme', 'light');
-        render(<AppearanceCard />);
-
-        fireEvent.click(screen.getByRole('button', { name: 'system' }));
-
-        expect(localStorage.getItem('temari-theme')).toBe('system');
-        expect(document.documentElement.dataset.theme).toBe('dark');
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('dark');
+        expect(document.documentElement.dataset.theme).toBeUndefined();
+        expect(localStorage.getItem('temari-theme')).toBeNull();
     });
 });

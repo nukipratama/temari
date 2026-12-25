@@ -14,11 +14,8 @@ use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\FeedQuery;
-use App\Services\Run\LifetimeStats;
 use App\Services\Run\Metrics\RunEffort;
-use App\Services\Run\PostRunNoteReader;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 use Inertia\Inertia;
@@ -38,14 +35,12 @@ class HistoryController extends Controller
     /** Safety cap on weekly snapshots loaded into memory (10 years ≈ 520 weeks). */
     private const int MAX_WEEKS = 520;
 
-    private const array RUN_FIELDS = ['id', 'user_id', 'strava_external_id', 'analyzed_at', 'ingest_state', 'detail', 'runCard'];
+    private const array RUN_FIELDS = ['id', 'detail'];
 
-    private const array LIFETIME_FIELDS = ['total_runs'];
+    private const array SERVER_ONLY_DETAIL_FIELDS = ['stream_summary', 'perceived_effort', 'average_heartrate', 'trimp_edwards', 'workout_type'];
 
     public function __construct(
         private readonly BuildCalendarCellsAction $calendarBuilder,
-        private readonly LifetimeStats $lifetimeStats,
-        private readonly PostRunNoteReader $noteReader,
     ) {
     }
 
@@ -76,40 +71,20 @@ class HistoryController extends Controller
         ['since' => $since, 'hasOlder' => $hasOlderWeeks] = $feed->weekWindow($user, $filters, $weeks);
         $runsQuery = $feed->for($user, $filters, $since);
 
-        // Memoized — three props share this query set.
-        /** @var Collection<int, Activity>|null $loadedRuns */
-        $loadedRuns = null;
-        $loadRuns = function () use ($runsQuery, &$loadedRuns, $user): Collection {
-            if ($loadedRuns === null) {
-                $loadedRuns = $runsQuery->get()->each->setVisible(self::RUN_FIELDS);
-                $this->attachEfforts($loadedRuns, $user->id);
-            }
-
-            return $loadedRuns;
-        };
-
-        /** @var array{notes: array<int, array{oneline: string, mood: string}>, moods: array<int, string>}|null $loadedNotes */
-        $loadedNotes = null;
-        $loadNotes = function () use ($loadRuns, &$loadedNotes): array {
-            $loadedNotes ??= $this->noteReader->bundleFor($loadRuns()->map(fn (Activity $run): int => $run->id)->all());
-
-            return $loadedNotes;
-        };
-
         $currentWeekEnding = $this->currentWeekEnding();
 
         return [
-            'runs' => Inertia::defer(fn (): Collection => $loadRuns()),
-            'notes' => Inertia::defer(fn (): array => $loadNotes()['notes']),
-            // Persisted post-run mood per run, so the list mascot matches the
-            // backend mood even before the speech (and its note) is ready.
-            'moods' => Inertia::defer(fn (): array => $loadNotes()['moods']),
+            'runs' => Inertia::defer(function () use ($runsQuery, $user): Collection {
+                $runs = $runsQuery->get()->each->setVisible(self::RUN_FIELDS);
+                $this->attachEfforts($runs, $user->id);
+
+                return $runs;
+            }),
             'rangeFilter' => $filters->range,
             'weekFilter' => $filters->week?->toDateString(),
+            'hasRunsElsewhere' => $filters->week instanceof Carbon
+                && ActivityDetail::query()->forUser($user->id)->whereNotNull('start_date_local')->exists(),
             'rangeAutoWidened' => $filters->rangeAutoWidened,
-            // The header's activity count is lifetime, not page-scoped: paging
-            // by week would otherwise shrink it on first paint.
-            'lifetime' => fn (): array => Arr::only($this->lifetimeStats->forUser($user), self::LIFETIME_FIELDS),
             'weeksShown' => $weeks,
             'hasOlderWeeks' => $hasOlderWeeks,
             'weeklySnapshots' => Inertia::defer(fn (): SupportCollection => $this->weeklySnapshotPayload(
@@ -123,10 +98,10 @@ class HistoryController extends Controller
 
     /**
      * Resolves each row's effort once for the whole page batch and stamps it
-     * onto its `detail`, so `RunListRow` never recomputes it per row. The heavy
-     * `stream_summary` column FeedQuery selects for this is hidden again once
-     * the effort is resolved rather than shipped to the client, and the
-     * athlete's own effort score ships only as whether one is saved.
+     * onto its `detail`, so `RunListRow` never recomputes it per row. The columns
+     * FeedQuery selects only for this, the heavy `stream_summary` among them,
+     * are hidden again rather than shipped to the client, and the athlete's own
+     * effort score ships only as whether one is saved.
      *
      * @param  Collection<int, Activity>  $runs
      */
@@ -138,7 +113,7 @@ class HistoryController extends Controller
         foreach ($details as $detail) {
             $detail->setAttribute('effort', ($efforts[$detail->activity_id] ?? Effort::Unknown)->value);
             $detail->setAttribute('has_perceived_effort', $detail->perceived_effort !== null);
-            $detail->makeHidden(['stream_summary', 'perceived_effort']);
+            $detail->makeHidden(self::SERVER_ONLY_DETAIL_FIELDS);
         }
     }
 
@@ -250,10 +225,9 @@ class HistoryController extends Controller
             'month' => $discriminator,
             'monthLabel' => $this->formatMonthLabel($monthStart),
             'prevMonth' => $monthStart->copy()->subMonthNoOverflow()->format('Y-m'),
-            'nextMonth' => $monthStart->copy()->addMonthNoOverflow()->format('Y-m'),
+            'nextMonth' => $monthStart->isSameMonth(Carbon::today()) ? null : $monthStart->copy()->addMonthNoOverflow()->format('Y-m'),
             'todayMonth' => Carbon::today()->format('Y-m'),
             'cells' => Inertia::defer(fn (): array => ($this->calendarBuilder)($user, $gridStart, $gridEnd, $monthStart, $monthEnd)),
-            'lifetime' => fn (): array => Arr::only($this->lifetimeStats->forUser($user), self::LIFETIME_FIELDS),
             // The grid's own weeks, so each week row can disclose Temari's
             // weekly recap without leaving the calendar.
             'weeklySnapshots' => Inertia::defer(fn (): SupportCollection => $this->weeklySnapshotPayload(
@@ -320,15 +294,16 @@ class HistoryController extends Controller
 
     private function resolveMonth(mixed $raw): Carbon
     {
+        $current = Carbon::today()->startOfMonth();
         if (is_string($raw) && preg_match('/^\d{4}-\d{2}$/', $raw) === 1) {
             try {
-                return Carbon::parse($raw.'-01')->startOfMonth();
+                return Carbon::parse($raw.'-01')->startOfMonth()->min($current);
             } catch (Throwable) {
                 // fall through to today
             }
         }
 
-        return Carbon::today()->startOfMonth();
+        return $current;
     }
 
     private function formatMonthLabel(Carbon $month): string

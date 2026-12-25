@@ -7,6 +7,7 @@ use App\Support\DataUseStatement;
 use App\Support\LegalDocuments;
 use App\Support\TrainingDisclaimer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -24,7 +25,7 @@ it('serves every legal document to a signed-out stranger', function (string $rou
             ->component('Legal/Document')
             ->where('slug', $slug)
             ->has('title')
-            ->has('updated')
+            ->where('updated', mb_strtolower(Carbon::parse(LegalDocuments::UPDATED)->format('j M Y')))
             ->has('intro')
             ->has('summary')
             ->has('sections'));

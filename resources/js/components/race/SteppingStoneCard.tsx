@@ -1,8 +1,7 @@
 import type { RaceAmbition } from '@/types/inertia';
 
-import Eyebrow from '@/components/ui/Eyebrow';
+import FoldCard from '@/components/ui/FoldCard';
 import PillButton from '@/components/ui/PillButton';
-import { cn } from '@/lib/cn';
 import { formatDurationHMS, formatPace } from '@/lib/pace';
 
 interface SteppingStoneCardProps {
@@ -13,7 +12,6 @@ interface SteppingStoneCardProps {
     onLaterRace?: () => void;
     onAim: (goalTimeSec: number) => void;
     onKeep: () => void;
-    className?: string;
 }
 
 /**
@@ -26,7 +24,6 @@ export default function SteppingStoneCard({
     onLaterRace,
     onAim,
     onKeep,
-    className,
 }: Readonly<SteppingStoneCardProps>) {
     const timeSec = ambition.stepping_stone_time_sec;
     const paceSec = ambition.stepping_stone_pace_sec_per_km;
@@ -37,28 +34,18 @@ export default function SteppingStoneCard({
     const offering = ambition.state === 'unsupported' && !settled;
 
     return (
-        <section
-            aria-label="stepping stone"
-            className={cn(
-                'rounded-lg border border-border bg-card p-4',
-                className,
-            )}
+        <FoldCard
+            title={`stepping stone ${formatDurationHMS(timeSec)}`}
+            detail={
+                offering
+                    ? 'a nearer target your runs can reach first'
+                    : `race-pace work runs at ${formatPace(paceSec)}/km`
+            }
         >
-            <Eyebrow as="h2" token="micro" tone="ink-2">
-                Stepping stone
-            </Eyebrow>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
-                <span className="text-headline-xs font-extrabold text-foreground">
-                    {formatDurationHMS(timeSec)}
-                </span>
-                <span className="text-xs text-text-2">
-                    {formatPace(paceSec)}/km
-                </span>
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-text-2">
+            <p className="type-body text-text-2">
                 {ambition.state === 'ambitious'
                     ? '3% faster than your supported time: where your race-pace work runs.'
-                    : `training uses paces you can hold, with race-pace work at this pace. race day still runs at your ${target}${offering ? ', unless you change it' : ''}.`}
+                    : `training uses paces you can hold, with race-pace work at ${formatPace(paceSec)}/km. race day still runs at your ${target}${offering ? ', unless you change it' : ''}.`}
             </p>
             {offering && (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -83,6 +70,6 @@ export default function SteppingStoneCard({
                     </PillButton>
                 </div>
             )}
-        </section>
+        </FoldCard>
     );
 }

@@ -32,8 +32,8 @@ export default function SameRouteLine({
     return (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-strong px-4 py-3 font-sans text-xs text-text-2">
             <p className="font-bold text-foreground">
-                <span className="font-mono tabular-nums">{ordinal(visit)}</span>{' '}
-                time on this route
+                <span className="tabular-nums">{ordinal(visit)}</span> time on
+                this route
             </p>
             {fastest === null ? (
                 <p>
@@ -56,7 +56,7 @@ function PaceLink({ label, run }: Readonly<{ label: string; run: RouteRun }>) {
             className="pressable focus-ring hit-area rounded-xs whitespace-nowrap"
         >
             {label}{' '}
-            <b className="font-mono tabular-nums text-foreground">
+            <b className="tabular-nums text-foreground">
                 {formatPace(run.pace_sec_per_km)}/km
             </b>
         </Link>

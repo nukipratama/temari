@@ -17,7 +17,6 @@ import { useState } from 'react';
 
 import type { InboxItem, NotificationKind } from '@/types/inertia';
 
-import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import {
@@ -31,20 +30,20 @@ import {
 import { ICON_TONE, type Tone } from '@/lib/tones';
 
 const KIND_LABEL: Record<NotificationKind, string> = {
-    post_run: 'Post-run',
-    weekly_recap: 'Weekly Recap',
-    monthly_recap: 'Monthly Recap',
-    streak_reminder: 'Streak',
-    plan_clamp: 'Plan',
+    post_run: 'post-run',
+    weekly_recap: 'weekly recap',
+    monthly_recap: 'monthly recap',
+    streak_reminder: 'streak',
+    plan_clamp: 'plan',
     strava_disconnected: 'Strava',
     intervals_icu_disconnected: 'intervals.icu',
-    race_tomorrow: 'Race',
-    race_outcome: 'Race',
-    fitness_improved: 'Race',
-    time_trial: 'Plan',
-    easy_too_hard: 'Plan',
-    plan_change: 'Plan',
-    test: 'Test',
+    race_tomorrow: 'race',
+    race_outcome: 'race',
+    fitness_improved: 'race',
+    time_trial: 'plan',
+    easy_too_hard: 'plan',
+    plan_change: 'plan',
+    test: 'test',
 };
 
 const KIND_ICON: Record<NotificationKind, IconComponent> = {
@@ -96,11 +95,11 @@ function statsFor(item: InboxItem): { label: string; value: string }[] {
     }
 
     const stats = [
-        { label: 'Distance', value: `${formatKm(item.distance_m, 1)} km` },
+        { label: 'distance', value: `${formatKm(item.distance_m, 1)} km` },
     ];
     const pace = paceSecPerKm(item.elapsed_time_s, item.distance_m);
     if (pace !== null) {
-        stats.push({ label: 'Pace', value: `${formatPace(pace)}/km` });
+        stats.push({ label: 'pace', value: `${formatPace(pace)}/km` });
     }
 
     return stats;
@@ -118,8 +117,9 @@ export default function InboxRow({
     return (
         <article
             className={cn(
-                'relative scroll-mt-24 py-3.5 transition has-[>a:active]:opacity-70 motion-safe:has-[>a:active]:scale-[0.97]',
-                focused && 'rounded-md ring-2 ring-horizon',
+                'relative -mx-2 scroll-mt-24 rounded-md px-2 py-3 transition has-[>a:active]:opacity-70 motion-safe:has-[>a:active]:scale-[0.97]',
+                item.url && 'hover:bg-muted',
+                focused && 'ring-2 ring-horizon',
             )}
         >
             {item.url && (
@@ -135,7 +135,7 @@ export default function InboxRow({
                 <span
                     aria-hidden
                     className={cn(
-                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                        'flex size-9 shrink-0 items-center justify-center rounded-full',
                         ICON_TONE[KIND_TONE[item.kind]],
                     )}
                 >
@@ -144,13 +144,13 @@ export default function InboxRow({
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                        <Eyebrow kind="caption" token="micro">
+                        <span className="type-label text-text-2">
                             {KIND_LABEL[item.kind]}
-                        </Eyebrow>
+                        </span>
                         <button
                             type="button"
                             onClick={() => setShowAbsolute((prev) => !prev)}
-                            className="pressable hit-area z-20 shrink-0 font-mono text-xs tabular-nums text-text-3"
+                            className="type-label pressable hit-area z-20 shrink-0 text-text-3"
                         >
                             <time
                                 dateTime={item.created_at ?? undefined}
@@ -163,7 +163,7 @@ export default function InboxRow({
                         </button>
                     </div>
 
-                    <h3 className="mt-1 font-sans text-sm font-semibold text-foreground">
+                    <h3 className="type-body mt-0.5 font-bold text-foreground">
                         {item.title}
                     </h3>
 
@@ -172,10 +172,10 @@ export default function InboxRow({
                             {stats.map((stat) => (
                                 <span
                                     key={stat.label}
-                                    className="inline-flex items-baseline gap-1 rounded-sm bg-secondary px-2 py-1 font-mono text-xs font-bold tabular-nums text-foreground"
+                                    className="type-label inline-flex items-baseline gap-1 rounded-sm bg-secondary px-2 py-1 text-foreground"
                                 >
                                     {stat.value}
-                                    <span className="text-label-micro text-text-3">
+                                    <span className="text-text-3">
                                         {stat.label}
                                     </span>
                                 </span>
@@ -184,7 +184,7 @@ export default function InboxRow({
                     )}
 
                     {item.body && (
-                        <p className="mt-1.5 line-clamp-3 font-sans text-sm leading-relaxed text-text-2">
+                        <p className="type-body mt-1.5 line-clamp-3 text-text-2">
                             {item.body}
                         </p>
                     )}

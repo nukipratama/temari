@@ -1,16 +1,24 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type {
     BriefingResult,
     PastYouComparison,
     PastYouTrend,
+    StravaSyncState,
     WeekPlan,
-    WeeklySnapshot,
 } from '@/types/inertia';
 
-import { defined } from '@/test/defined';
 import { makeUser, setMockPage } from '@/test/setup';
+import {
+    makeRestDay,
+    makeTempoDay,
+    makeWeekPlan,
+    TODAY,
+    weekSnapshot,
+} from '@/test/weekPlan';
 
 import Home from './Home';
 
@@ -24,26 +32,8 @@ const briefing: BriefingResult = {
         type: 'briefing_mascot_voice',
         subject_type: 'briefing_user_day',
         subject_id: 1,
-        discriminator: '2026-06-12',
+        discriminator: TODAY,
     },
-    mood: 'blazing',
-};
-
-const snapshot: WeeklySnapshot = {
-    id: 1,
-    user_id: 1,
-    week_ending: '2026-06-14',
-    runs: 4,
-    distance_km: 35.5,
-    weekly_trimp: 280,
-    ctl_42d: 42,
-    atl_7d: 44.5,
-    form: -2.5,
-    form_status: 'optimal',
-    avg_decoupling: 3.2,
-    avg_decoupling_v2: 3.2,
-    monotony: 1.4,
-    strain: 392,
 };
 
 const pair: PastYouComparison = {
@@ -97,370 +87,281 @@ function trend(overrides: Partial<PastYouTrend> = {}): PastYouTrend {
     };
 }
 
-function renderHome(
-    pastYouTrend: PastYouTrend | null = trend(),
-    weekPlan: WeekPlan | null = null,
-) {
+function renderHome(props: Partial<ComponentProps<typeof Home>> = {}) {
     return render(
         <Home
             briefing={briefing}
-            snapshot={snapshot}
+            snapshot={weekSnapshot}
             hasRuns
-            pastYouTrend={pastYouTrend}
-            weekPlan={weekPlan}
+            pastYouTrend={trend()}
+            weekPlan={makeWeekPlan()}
+            {...props}
         />,
     );
 }
 
-const weekPlan: WeekPlan = {
-    sessions_this_week: 5,
-    phase: 'build',
-    planned_km_this_week: 32,
-    planned_km_eased_from: null,
-    credited_this_week: 2,
-    extra_this_week: 0,
-    hard_budget: null,
-    hard_bookings: [],
-    days: [
-        {
-            id: 1,
-            date: '2026-06-08',
-            phase: 'build',
-            session_type: 'easy',
-            segments: [
-                {
-                    key: 'main',
-                    minutes: 48,
-                    zone: 'Z2',
-                    pace_label: 'easy',
-                    km: 5.2,
-                    pace_sec_per_km: 360,
-                },
-            ],
-            distance_km: 8,
-            asked_km: 8,
-            pinned: false,
-            skipped: false,
-            status: 'done',
-            compliance_score: 100,
-            ran_anyway: false,
-            prescribed_km: null,
-            prescription_why: null,
-            budget_change: null,
-            fall_off_tilt: null,
-            goal_pace: null,
-            stepping_stone: false,
-            closes_at_goal_pace: false,
-            fast_finish: null,
-            race_long: null,
-            time_trial: null,
-            pacing: null,
-            purpose: null,
-            hr_cap_bpm: null,
-            advice_note: null,
-            eased_from: null,
-            pace_eased_from: null,
-            dropped_from: null,
-            hard_day_why: null,
-            credit_note: null,
-            ran_hot: false,
-            result_note: null,
-            ran_pace_sec_per_km: null,
-            ran_label: null,
-            actual_km: null,
-            credited_km: null,
-            activities: [],
-            override: null,
-        },
-    ],
+const race_today = {
+    name: 'Jakarta Half',
+    distance_km: 21.1,
+    goal_time_sec: 6_300,
 };
+
+interface HeroState {
+    state: string;
+    weekPlan: WeekPlan | null;
+    tone: string;
+    figure: string;
+    shows: string;
+}
+
+const HERO_STATES: HeroState[] = [
+    {
+        state: 'a day still ahead',
+        weekPlan: makeWeekPlan(),
+        tone: 'easy',
+        figure: '8.0 km',
+        shows: '6:00/km',
+    },
+    {
+        state: 'a tempo day',
+        weekPlan: makeWeekPlan(makeTempoDay()),
+        tone: 'steady',
+        figure: '8.0 km',
+        shows: '20 min at 5:00/km',
+    },
+    {
+        state: 'an interval day',
+        weekPlan: makeWeekPlan({ session_type: 'interval' }),
+        tone: 'hard',
+        figure: '8.0 km',
+        shows: 'interval day',
+    },
+    {
+        state: 'a run done',
+        weekPlan: makeWeekPlan({
+            status: 'done',
+            prescribed_km: 6,
+            actual_km: 6.4,
+        }),
+        tone: 'easy',
+        figure: '6.4 km',
+        shows: 'of 6.0 km',
+    },
+    {
+        state: 'a rest day',
+        weekPlan: makeWeekPlan(makeRestDay()),
+        tone: 'rest',
+        figure: 'rest',
+        shows: '16.0 of 32.0 km',
+    },
+    {
+        state: 'a race day',
+        weekPlan: makeWeekPlan({ session_type: 'race' }, { race_today }),
+        tone: 'race',
+        figure: '1:45:00',
+        shows: 'Jakarta Half',
+    },
+    {
+        state: 'a race run',
+        weekPlan: makeWeekPlan(
+            { session_type: 'race', actual_km: 21.3 },
+            { race_today },
+        ),
+        tone: 'race',
+        figure: '21.3 km',
+        shows: 'goal 1:45:00',
+    },
+    {
+        state: 'a session missed yesterday',
+        weekPlan: makeWeekPlan({}, { missed_yesterday: '2026-01-06' }),
+        tone: 'easy',
+        figure: '8.0 km',
+        shows: 'move it',
+    },
+    {
+        state: 'a skipped day',
+        weekPlan: makeWeekPlan({ skipped: true }),
+        tone: 'rest',
+        figure: 'rest',
+        shows: 'restore',
+    },
+    {
+        state: 'no plan',
+        weekPlan: null,
+        tone: 'rest',
+        figure: '16.0 km',
+        shows: 'set up a plan',
+    },
+];
 
 beforeEach(() => {
     setMockPage({
         auth: { user: makeUser() },
         flash: {},
         demoLoginEnabled: false,
+        today: TODAY,
     });
 });
 
 describe('Home', () => {
-    it('shows the AI pause banner while generation is paused', () => {
-        setMockPage({ auth: { user: makeUser() }, aiPaused: true });
+    it.each(HERO_STATES)(
+        'opens $state on its own color, figure and facts',
+        ({ weekPlan, tone, figure, shows }) => {
+            const { container } = renderHome({ weekPlan });
+            const hero = container.querySelector('.page-hero > [data-tone]');
+
+            expect(hero).toHaveAttribute('data-tone', tone);
+            expect(hero?.querySelector('.type-hero')).toHaveTextContent(figure);
+            expect(hero).toContainElement(screen.getByText(shows));
+        },
+    );
+
+    it.each([
+        'disconnected',
+        'revoked',
+        'syncing',
+        'failed',
+        'ready',
+    ] satisfies StravaSyncState[])(
+        'opens on the hero alone before the first run, with Strava %s',
+        (state) => {
+            setMockPage({
+                auth: { user: makeUser() },
+                today: TODAY,
+                stravaSync: { state, last_synced_at: null },
+            });
+            const { container } = renderHome({ hasRuns: false });
+            const hero = container.querySelector('.page-hero > [data-tone]');
+
+            expect(hero).toHaveAttribute('data-tone', 'rest');
+            expect(hero?.querySelector('.type-hero')).toBeNull();
+            expect(hero?.querySelector('.type-voice')).not.toBeNull();
+            expect(screen.queryByText(/km this week/)).toBeNull();
+            expect(screen.queryByText(/better$/)).toBeNull();
+        },
+    );
+
+    it('leads with the hero, then the week, then you against past you', () => {
         renderHome();
-
-        expect(screen.getByText(/catching her breath/)).toBeInTheDocument();
-    });
-
-    it("leads with today, then the week's plan, retrospective last", () => {
-        const { container } = renderHome(trend(), weekPlan);
 
         const order = [
             screen.getByText('Easy 6k.'),
-            screen.getByText("This week's plan"),
-            screen.getByText("you're faster than you were in march."),
+            screen.getByRole('heading', { name: /km this week$/ }),
+            screen.getByRole('button', { name: /^2 of 2 better/ }),
         ];
 
-        order.forEach((node, i) => {
-            expect(container).toContainElement(node);
-            const next = order[i + 1];
-            if (next) {
-                expect(
-                    node.compareDocumentPosition(next) &
-                        Node.DOCUMENT_POSITION_FOLLOWING,
-                ).toBeTruthy();
-            }
+        order.slice(1).forEach((node, i) => {
+            expect(
+                order[i]!.compareDocumentPosition(node) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
         });
     });
 
-    it('asks about a passed race with no outcome yet, and stays quiet otherwise', () => {
-        const { rerender } = renderHome();
-        expect(screen.queryByText(/^how did /)).not.toBeInTheDocument();
+    it('says each thing once: no tiles, no fixed easy line, no matched runs until asked', () => {
+        const purpose =
+            "easy means easy. slow enough to talk, that's the whole point.";
+        renderHome({ weekPlan: makeWeekPlan({ purpose }) });
 
-        rerender(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns
-                pastYouTrend={trend()}
-                weekPlan={null}
-                pendingRaceOutcome={{
-                    id: 9,
-                    name: 'Bandung Half',
-                    race_date: '2026-10-04',
-                }}
-            />,
-        );
+        expect(screen.queryByText(/sessions|trimp/i)).toBeNull();
+        expect(screen.queryByText('8.2 km vs mar 14')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'read more' }));
+        expect(screen.queryByText(purpose)).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: /^2 of 2 better/ }));
+        expect(screen.getAllByText('8.2 km vs mar 14')).toHaveLength(2);
+    });
+
+    it('shows the AI pause banner while generation is paused, with and without runs', () => {
+        setMockPage({
+            auth: { user: makeUser() },
+            today: TODAY,
+            aiPaused: true,
+        });
+        const { unmount } = renderHome();
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
+        unmount();
+
+        renderHome({ hasRuns: false });
+        expect(screen.getByText(/catching our breath/)).toBeInTheDocument();
+    });
+
+    it('asks about a passed race with no outcome yet, and stays quiet otherwise', () => {
+        const { unmount } = renderHome();
+        expect(screen.queryByText(/^how did /)).not.toBeInTheDocument();
+        unmount();
+
+        renderHome({
+            pendingRaceOutcome: {
+                id: 9,
+                name: 'Bandung Half',
+                race_date: '2026-10-04',
+            },
+        });
         expect(
             screen.getByText('how did Bandung Half go?'),
         ).toBeInTheDocument();
     });
 
     it('asks once about a time trial waiting on its answer, and stays quiet otherwise', () => {
-        const { rerender } = renderHome();
+        const { unmount } = renderHome();
         expect(
             screen.queryByText(/your all-out trial\?$/),
         ).not.toBeInTheDocument();
+        unmount();
 
-        rerender(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns
-                pastYouTrend={trend()}
-                weekPlan={null}
-                pendingTimeTrial={{
-                    id: 12,
-                    date: '2026-10-06',
-                    distance_m: 5_000,
-                }}
-            />,
-        );
-        expect(
-            screen.getByText("was Tuesday's 5K your all-out trial?"),
-        ).toBeInTheDocument();
-    });
-
-    it("draws the prototype's no-plan card when the backend shipped no plan", () => {
-        renderHome(trend(), null);
-
-        expect(screen.queryByText("This week's plan")).not.toBeInTheDocument();
-        expect(screen.getByText('no plan yet.')).toBeInTheDocument();
-    });
-
-    it('shows the evidence the verdict was computed from', () => {
-        renderHome();
-
-        expect(screen.getAllByText('8.2 km vs mar 14')).toHaveLength(2);
-        expect(screen.getAllByText('-12 s/km')).toHaveLength(2);
-    });
-
-    it('renders the plateaued verdict', () => {
-        renderHome(trend({ verdict: 'plateaued', mean_pace_delta_sec: 0.4 }));
-
-        expect(
-            screen.getByText("you're holding where you were in march."),
-        ).toBeInTheDocument();
-    });
-
-    it('renders the slipped verdict', () => {
-        renderHome(
-            trend({
-                verdict: 'slipped',
-                mean_pace_delta_sec: -9,
-                comparisons: [
-                    { ...pair, direction: 'worse', pace_delta_sec: -10 },
-                ],
-                comparison_count: 1,
-            }),
-        );
-
-        expect(
-            screen.getByText("you've slipped since march."),
-        ).toBeInTheDocument();
-        expect(screen.getByText('+10 s/km')).toBeInTheDocument();
-    });
-
-    it('renders the not-enough-history state as an empty state, not a verdict', () => {
-        renderHome(
-            trend({
-                verdict: 'not_enough_history',
-                comparison_count: 0,
-                comparisons: [],
-                mean_pace_delta_sec: null,
-                mean_hr_delta_bpm: null,
-            }),
-        );
-
-        expect(
-            screen.getByText('nothing to measure this against yet.'),
-        ).toBeInTheDocument();
-        expect(
-            screen.queryByText(/faster than you were/),
-        ).not.toBeInTheDocument();
-    });
-
-    it("renders Temari's read on today", () => {
-        renderHome();
-
-        expect(screen.getByText('Easy 6k.')).toBeInTheDocument();
-        expect(
-            screen.getByText('Legs are asking for it, keep it under 6:00.'),
-        ).toBeInTheDocument();
-    });
-
-    it("folds the week's own numbers into the plan card, deep stats gone to Trends", async () => {
-        renderHome(trend(), weekPlan);
-
-        await waitFor(() => {
-            expect(
-                screen.getByText('35.5', { selector: '.text-stat' }),
-            ).toBeInTheDocument();
-            expect(screen.getByText('/ 32.0 km')).toBeInTheDocument();
+        renderHome({
+            pendingTimeTrial: {
+                id: 12,
+                date: '2026-10-06',
+                distance_m: 5_000,
+            },
         });
-        expect(screen.getByText('280')).toBeInTheDocument();
-        expect(screen.queryByText('Pumped')).not.toBeInTheDocument();
-        expect(screen.queryByText(/^Last run · /)).not.toBeInTheDocument();
-    });
-
-    it('keeps the week numbers visible on the no-plan card', () => {
-        renderHome(trend(), null);
-
         expect(
-            screen.getByText('this week · 35.5 km · 280 trimp'),
+            screen.getByText("was tuesday's 5K your all-out trial?"),
         ).toBeInTheDocument();
     });
 
-    it('titles the page with one visually hidden h1 on both the run and the empty branch', () => {
+    it('titles the page with one visually hidden h1 with and without runs', () => {
         const { unmount } = renderHome();
         const heading = screen.getByRole('heading', { level: 1 });
         expect(heading).toHaveTextContent('today');
         expect(heading).toHaveClass('sr-only');
         unmount();
 
-        render(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns={false}
-                pastYouTrend={trend()}
-            />,
-        );
+        renderHome({ hasRuns: false });
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('omits the verdict block entirely when the backend shipped no trend', () => {
-        renderHome(null);
-
-        expect(screen.queryByText(/You vs Past You/)).not.toBeInTheDocument();
-        expect(screen.getByText('no plan yet.')).toBeInTheDocument();
-    });
-
-    it('shows the no-runs empty state instead of a verdict on a brand new account', () => {
-        render(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns={false}
-                pastYouTrend={trend()}
-            />,
-        );
-
-        expect(screen.queryByText(/You vs Past You/)).not.toBeInTheDocument();
-        expect(screen.queryByText('no plan yet.')).not.toBeInTheDocument();
-    });
-
-    it("warns in today's advice slot when the week's hard minutes are nearly gone", () => {
-        setMockPage({ auth: { user: makeUser() }, today: '2026-06-08' });
-
-        render(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns
-                pastYouTrend={trend()}
-                weekPlan={{
-                    ...weekPlan,
-                    days: [
-                        {
-                            ...defined(weekPlan.days[0]),
-                            status: 'planned',
-                        },
-                    ],
-                    hard_budget: {
-                        cap_minutes: 60,
-                        spent_minutes: 51,
-                        booked_minutes: 0,
-                        left_minutes: 9,
-                    },
-                }}
-            />,
-        );
+    it('leaves out the week without a plan, and the score without a trend', () => {
+        renderHome({ weekPlan: null, pastYouTrend: null });
 
         expect(
-            screen.getByText('9 hard min left this week, so today stays easy.'),
-        ).toBeInTheDocument();
-    });
-
-    it("passes restDayEasePace through to today's session on a rest day", () => {
-        setMockPage({ auth: { user: makeUser() }, today: '2026-06-08' });
-
-        const restDayPlan: WeekPlan = {
-            ...weekPlan,
-            days: [{ ...defined(weekPlan.days[0]), session_type: 'rest' }],
-        };
-
-        render(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns
-                pastYouTrend={trend()}
-                weekPlan={restDayPlan}
-                restDayEasePace={{ deltaSecPerKm: 12, direction: 'quicker' }}
-            />,
-        );
-
-        expect(
-            screen.getByText(/your easy runs after a rest day go/),
-        ).toBeInTheDocument();
+            screen.queryByRole('heading', { name: /km this week$/ }),
+        ).toBeNull();
+        expect(screen.queryByText(/better/)).toBeNull();
     });
 
     it("leaves the week's dropped session to the plan page", () => {
-        setMockPage({ auth: { user: makeUser() }, today: '2026-06-08' });
-        const today = defined(weekPlan.days[0]);
-        const offer = {
-            kind: 'weekly_drop',
-            state: 'offered',
-            label: "bring back wednesday's tempo",
-            reason: 'one less quality session.',
-        } as const;
-
-        renderHome(trend(), {
-            ...weekPlan,
-            days: [
-                today,
-                { ...today, id: 3, date: '2026-06-10', override: offer },
-            ],
+        const plan = makeWeekPlan();
+        renderHome({
+            weekPlan: {
+                ...plan,
+                days: plan.days.map((day) =>
+                    day.date === '2026-01-09'
+                        ? {
+                              ...day,
+                              override: {
+                                  kind: 'weekly_drop',
+                                  state: 'offered',
+                                  label: "bring back wednesday's tempo",
+                                  reason: 'one less quality session.',
+                              },
+                          }
+                        : day,
+                ),
+            },
         });
 
         expect(
@@ -468,29 +369,5 @@ describe('Home', () => {
                 name: "bring back wednesday's tempo",
             }),
         ).not.toBeInTheDocument();
-    });
-
-    it('renders no effort picker on Today, even when the props name a run', () => {
-        const staleProps = {
-            effortPrompt: {
-                activity_id: 7,
-                score: null,
-                name: 'Treadmill',
-                start_date_local: '2026-06-11T06:00:00',
-            },
-        };
-        render(
-            <Home
-                briefing={briefing}
-                snapshot={snapshot}
-                hasRuns
-                pastYouTrend={trend()}
-                weekPlan={null}
-                {...staleProps}
-            />,
-        );
-
-        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-        expect(screen.queryByText('Gut check')).not.toBeInTheDocument();
     });
 });

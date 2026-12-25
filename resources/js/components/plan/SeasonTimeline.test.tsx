@@ -144,6 +144,10 @@ function renderTimeline(
     );
 }
 
+const openSeasonWeeks = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^season weeks/ }));
+const openWhy = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'why this week' }));
 const shownWeek = () => screen.getByRole('region', { name: /^week/ });
 const selectedTab = () =>
     screen
@@ -174,13 +178,18 @@ describe('SeasonTimeline', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    it('opens on this week, today selected, above the list of every week', () => {
+    it('opens on this week, the next session leading, with every week behind one tap', () => {
         renderTimeline();
 
         expect(shownWeek()).toHaveAccessibleName('week 3');
         expect(selectedTab()).toHaveAccessibleName(/today/);
+        expect(screen.queryByRole('list', { name: 'season weeks' })).toBeNull();
+
+        openWhy();
         expect(screen.getByText('Holding the line.')).toBeInTheDocument();
         expect(screen.getByText(WEEK_SIZE.line)).toBeInTheDocument();
+
+        openSeasonWeeks();
         expect(
             within(
                 screen.getByRole('list', { name: 'season weeks' }),
@@ -202,11 +211,13 @@ describe('SeasonTimeline', () => {
 
     it('swaps a week ahead into the strip and panel, opening on its first session to run', () => {
         renderTimeline();
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 4'));
 
         expect(shownWeek()).toHaveAccessibleName('week 4');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, tempo');
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, tempo');
         expect(screen.getByRole('tabpanel')).toHaveTextContent('tempo');
+        openWhy();
         expect(screen.queryByText('Holding the line.')).not.toBeInTheDocument();
         expect(screen.queryByText(WEEK_SIZE.line)).not.toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
@@ -214,14 +225,16 @@ describe('SeasonTimeline', () => {
 
     it('swaps a week behind in, opening on its first day', () => {
         renderTimeline();
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 2'));
 
         expect(shownWeek()).toHaveAccessibleName('week 2');
-        expect(selectedTab()).toHaveAccessibleName('Mon, 6.0 km, done');
+        expect(selectedTab()).toHaveAccessibleName('mon, 6.0 km, done');
     });
 
     it('returns to this week from the pill', () => {
         renderTimeline();
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 2'));
         fireEvent.click(
             screen.getByRole('button', { name: /back to this week/i }),
@@ -261,11 +274,12 @@ describe('SeasonTimeline', () => {
             return Promise.resolve(true);
         });
 
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 1'));
 
         expect(onLoadWeek).toHaveBeenCalledWith('2026-06-01');
         await waitFor(() => expect(shownWeek()).toHaveAccessibleName('week 1'));
-        expect(selectedTab()).toHaveAccessibleName(/^Tue.*done$/);
+        expect(selectedTab()).toHaveAccessibleName(/^tue.*done$/);
     });
 
     it('keeps the week picked while a week behind was still loading', async () => {
@@ -278,6 +292,7 @@ describe('SeasonTimeline', () => {
         );
         renderTimeline({ onLoadWeek });
 
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 1'));
         fireEvent.click(rowButton('Week 2'));
         finishLoad(true);
@@ -292,6 +307,7 @@ describe('SeasonTimeline', () => {
         const onLoadWeek = vi.fn(() => Promise.resolve(false));
         renderTimeline({ onLoadWeek });
 
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 1'));
 
         expect(rowButton('Week 1')).toHaveAttribute('aria-busy', 'true');
@@ -305,15 +321,15 @@ describe('SeasonTimeline', () => {
         renderTimeline({ focusDay: '2026-06-09' });
 
         expect(shownWeek()).toHaveAccessibleName('week 2');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, missed');
-        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, missed');
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('selects the asked-for day in this week too', () => {
         renderTimeline({ focusDay: '2026-06-16' });
 
         expect(shownWeek()).toHaveAccessibleName('week 3');
-        expect(selectedTab()).toHaveAccessibleName('Tue, 6.0 km, easy');
+        expect(selectedTab()).toHaveAccessibleName('tue, 6.0 km, easy');
     });
 
     it('does not jump back to the asked-for day after moving on', () => {
@@ -321,8 +337,17 @@ describe('SeasonTimeline', () => {
         fireEvent.click(
             screen.getByRole('button', { name: /back to this week/i }),
         );
+        openSeasonWeeks();
         fireEvent.click(rowButton('Week 2'));
 
-        expect(selectedTab()).toHaveAccessibleName('Mon, 6.0 km, done');
+        expect(selectedTab()).toHaveAccessibleName('mon, 6.0 km, done');
+    });
+
+    it("names next week's size without opening the weeks", () => {
+        renderTimeline({ forecast: [{ week_start: '2026-06-22', km: 32.2 }] });
+
+        expect(
+            screen.getByRole('button', { name: /^season weeks/ }),
+        ).toHaveTextContent('32.2 km next');
     });
 });

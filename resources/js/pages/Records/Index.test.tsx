@@ -40,16 +40,18 @@ describe('Records/Index', () => {
         );
 
         expect(
-            screen.getByRole('heading', { name: 'Distances' }),
+            screen.getByRole('heading', { name: 'distances' }),
         ).toBeInTheDocument();
         expect(
-            screen.getByRole('heading', { name: 'Best pace held' }),
+            screen.getByRole('heading', { name: 'best pace held' }),
         ).toBeInTheDocument();
         expect(
-            screen.getByRole('link', { name: /5 km\s*28:32\s*1 apr 2026/ }),
+            screen.getByRole('link', { name: /5 km\s*1 apr 2026\s*28:32/ }),
         ).toHaveAttribute('href', '/records/5km');
         expect(
-            screen.getByRole('link', { name: /20 min\s*5:01\s*\/km/ }),
+            screen.getByRole('link', {
+                name: /20 min\s*2 may 2026\s*5:01\s*\/km/,
+            }),
         ).toHaveAttribute('href', '/records/best_20min');
         expect(screen.getByText('not yet')).toBeInTheDocument();
         expect(screen.getByText('run 42.2 km')).toBeInTheDocument();

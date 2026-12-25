@@ -113,6 +113,14 @@ it('orders newest first', function (): void {
     expect(feedRunNames($user))->toBe(['Second', 'First']);
 });
 
+it('orders by when a run happened, not by when it was imported', function (): void {
+    $user = User::factory()->create();
+    feedRun($user, 'Newest', Carbon::now()->subDays(1));
+    feedRun($user, 'Imported later', Carbon::now()->subDays(10));
+
+    expect(feedRunNames($user))->toBe(['Newest', 'Imported later']);
+});
+
 it('never leaks another user\'s runs', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
@@ -180,4 +188,17 @@ it('loads each run\'s saved effort score with its detail', function (): void {
     $run = nonNull(app(FeedQuery::class)->for($user, feedFiltersFor($user))->first());
 
     expect(nonNull($run->detail)->perceived_effort)->toBe(6);
+});
+
+it('starts the window on Monday for runs on either edge of the week, and stops at the deep-linked one', function (): void {
+    $user = User::factory()->create();
+    $monday = Carbon::now()->startOfWeek(Carbon::MONDAY)->subWeeks(3);
+    feedRun($user, 'late sunday', $monday->copy()->addDays(6)->setTime(23, 59, 59));
+    feedRun($user, 'early monday', $monday->copy()->subWeek());
+    feedRun($user, 'newer', $monday->copy()->addWeek());
+
+    $filters = new FeedFilters(FeedFilters::RANGE_ALL, false, null, $monday->copy()->addDays(6));
+
+    expect(app(FeedQuery::class)->weekWindow($user, $filters, 1))
+        ->toEqual(['since' => $monday->copy()->startOfDay(), 'hasOlder' => true]);
 });

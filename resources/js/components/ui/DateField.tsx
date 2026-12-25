@@ -192,12 +192,14 @@ function DayCell({
     // is decoration beside it.
     const parsed = parseNaiveLocalDate(iso);
     const fullDate =
-        parsed?.toLocaleDateString('en-US', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-        }) ?? iso;
+        parsed
+            ?.toLocaleDateString('en-US', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            })
+            .toLowerCase() ?? iso;
 
     return (
         <button
@@ -208,7 +210,7 @@ function DayCell({
             aria-pressed={selected}
             onClick={() => onPick(iso)}
             className={cn(
-                'focus-ring pressable flex h-7 items-center justify-center rounded-sm font-mono text-xs tabular-nums transition-colors',
+                'focus-ring pressable flex h-7 items-center justify-center rounded-sm text-xs tabular-nums transition-colors',
                 'disabled:cursor-not-allowed disabled:opacity-35',
                 selected && 'bg-horizon text-sky',
                 !selected && outside && 'text-text-3',

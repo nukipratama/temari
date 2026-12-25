@@ -6,7 +6,6 @@ import {
     formatSignedForm,
     formStatusLabel,
     formStatusMeaning,
-    formStatusTone,
     formStatusWord,
     loadBalanceOf,
 } from './formStatus';
@@ -38,17 +37,16 @@ describe('formatSignedForm', () => {
     });
 });
 
-describe('formStatusWord / formStatusTone / formStatusMeaning', () => {
+describe('formStatusWord / formStatusMeaning', () => {
     it.each([
-        ['fresh', 'fresh', 'positive'],
-        ['optimal', 'steady', 'neutral'],
-        ['fatigued', 'heavy', 'warning'],
-        ['overreaching', 'heavy', 'warning'],
-    ] satisfies Array<[FormStatus, string, string]>)(
-        'maps %s to word %s and tone %s',
-        (status, word, tone) => {
+        ['fresh', 'fresh'],
+        ['optimal', 'steady'],
+        ['fatigued', 'heavy'],
+        ['overreaching', 'heavy'],
+    ] satisfies Array<[FormStatus, string]>)(
+        'maps %s to word %s',
+        (status, word) => {
             expect(formStatusWord(status)).toBe(word);
-            expect(formStatusTone(status)).toBe(tone);
             expect(loadBalanceOf(status)).toBe(word);
             expect(formStatusMeaning(status)).not.toBe('');
         },

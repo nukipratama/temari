@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 
 import type { Effort, Mood, Rarity } from '@/types/inertia';
 
-import { dominantMood as pickDominantMood } from '@/lib/mood';
 import { RARITY_ORDER } from '@/lib/runcard';
 
 /** One run's own detail, for the multi-run day sheet. */
@@ -23,7 +22,6 @@ export interface CalendarCell {
     distance_km: number | null;
     pace_sec_per_km: number | null;
     avg_hr: number | null;
-    trimp: number | null;
     mood: Mood | null;
     /** The day's rarest earned card, when one was earned. */
     rarity: Rarity | null;
@@ -38,27 +36,10 @@ export interface WeekRow {
     weekStart: string;
     /** ISO date of the week's Sunday — matches WeeklySnapshot.week_ending. */
     weekEnding: string;
-    weekNumber: number;
     days: CalendarCell[];
     totalKm: number;
-    /** Null when the week ran but nothing scored (unknown, not zero). */
-    totalTrimp: number | null;
     /** The week's rarest earned card, across all seven days. */
     rarity: Rarity | null;
-}
-
-/**
- * The mood Temari wears on the month's recap: the most frequent run mood among
- * the viewed month's own days (padding days from adjacent months are
- * excluded). Null when the month has no runs, letting the card fall back to a
- * neutral pose.
- */
-export function dominantMoodOf(
-    cells: ReadonlyArray<CalendarCell>,
-): Mood | null {
-    return pickDominantMood(
-        cells.filter((cell) => cell.is_current_month).map((cell) => cell.mood),
-    );
 }
 
 /**
@@ -95,22 +76,16 @@ export function chunkIntoWeeks(cells: ReadonlyArray<CalendarCell>): WeekRow[] {
         const lastDay = days.at(-1);
         if (firstDay === undefined || lastDay === undefined) continue;
         let totalKm = 0;
-        let totalTrimp: number | null = null;
         for (const day of days) {
             if (day.distance_km !== null && day.distance_km > 0) {
                 totalKm += day.distance_km;
-            }
-            if (day.trimp !== null) {
-                totalTrimp = (totalTrimp ?? 0) + day.trimp;
             }
         }
         weeks.push({
             weekStart: firstDay.date,
             weekEnding: lastDay.date,
-            weekNumber: weeks.length + 1,
             days,
             totalKm,
-            totalTrimp,
             rarity: rarestRarityOf(days),
         });
     }
@@ -125,12 +100,10 @@ interface CalendarDataProps {
 
 export function useCalendar({ cells, month, todayMonth }: CalendarDataProps) {
     const weeks = useMemo<WeekRow[]>(() => chunkIntoWeeks(cells), [cells]);
-    const dominantMood = useMemo(() => dominantMoodOf(cells), [cells]);
     const isCurrentMonth = month === todayMonth;
 
     return {
         weeks,
-        dominantMood,
         isCurrentMonth,
     };
 }

@@ -30,6 +30,7 @@ use Override;
  * @property int $subject_id
  * @property FeedbackReason|null $reason
  * @property string|null $note
+ * @property string|null $build_commit the commit running when it was filed
  * @property Carbon|null $superseded_at
  * @property Carbon|null $created_at
  */
@@ -39,6 +40,7 @@ use Override;
     'subject_id',
     'reason',
     'note',
+    'build_commit',
     'superseded_at',
 ])]
 #[Table(name: 'feedback')]

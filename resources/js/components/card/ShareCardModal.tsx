@@ -1,14 +1,4 @@
-import {
-    Award,
-    ChartColumn,
-    Cloud,
-    Copy,
-    Download,
-    Heart,
-    Mountain,
-    Share,
-    X,
-} from 'lucide-react';
+import { ChartColumn, Copy, Download, Share, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -45,20 +35,20 @@ export interface ShareCardTarget {
     facts: CardFactsPayload | null;
     /** Run detail page URL, the fallback when native file sharing isn't available. */
     shareUrl: string;
-    /** Temari's share caption. It rides along as the share sheet's text; the one-liner sticker prints it. */
+    /** Temari's share caption. It rides along as the share sheet's text; temari's line sticker prints it. */
     quote: string | null;
 }
 
 const STYLE_LABELS: Record<CardStyle | StickerStyle, string> = {
-    broadsheet: 'broadsheet',
-    ticket: 'ticket',
-    topo: 'topo plate',
+    run: 'run',
+    pass: 'pass',
+    map: 'map',
     splits: 'splits',
-    stats: 'stats column',
-    route: 'route + stats',
-    figure: 'big figure',
-    trace: 'trace + mark',
-    line: 'one-liner',
+    ring: 'ring',
+    stats: 'three numbers',
+    figure: 'big number',
+    trace: 'route + place',
+    line: "temari's line",
     splitbars: 'splits',
 };
 
@@ -76,22 +66,22 @@ function checker(base: string, square: string): React.CSSProperties {
     };
 }
 
-const FACT_CHIPS: Array<{
-    key: keyof CardOptions;
-    label: string;
-    icon: IconComponent;
-}> = [
-    { key: 'hr', label: 'HR', icon: Heart },
-    { key: 'elevation', label: 'elevation', icon: Mountain },
-    { key: 'weather', label: 'weather', icon: Cloud },
-    { key: 'badges', label: 'badges', icon: Award },
+const FACT_CHIPS: Array<{ key: keyof CardOptions; label: string }> = [
+    { key: 'hr', label: 'heart rate' },
+    { key: 'elevation', label: 'climb' },
+    { key: 'weather', label: 'weather' },
 ];
+
+/** The shared toggle group as one full-width segmented bar. */
+const SEGMENTS_CLASS = 'flex-nowrap gap-1 rounded-full bg-muted p-1';
+const SEGMENT_CLASS =
+    'flex-1 border-transparent text-sm font-bold text-muted-foreground hover:border-transparent data-[pressed]:border-transparent data-[pressed]:bg-card data-[pressed]:text-foreground data-[pressed]:shadow-e1';
 
 /**
  * The share popup: a bottom sheet at phone width, a centred dialog on a
- * desktop. A card/sticker switch in the header, one large preview with a
- * thumbnail picker under it, the sticker ink and the optional-fact chips,
- * and an action bar pinned at the foot with copy image as its lead.
+ * desktop. A card/sticker switch, one large preview with a thumbnail picker
+ * under it, the sticker ink or the optional-fact chips, and an action bar
+ * pinned at the foot with share as its lead.
  *
  * Everything is drawn in the browser, so a switch is a local redraw and only a
  * genuinely new tuple shows any progress.
@@ -106,8 +96,8 @@ export default function ShareCardModal({
     onClose: () => void;
 }>) {
     const [kind, setKind] = useState<PrintKind>('card');
-    const [cardStyle, setCardStyle] = useState<CardStyle>('broadsheet');
-    const [stickerStyle, setStickerStyle] = useState<StickerStyle>('stats');
+    const [cardStyle, setCardStyle] = useState<CardStyle>('run');
+    const [stickerStyle, setStickerStyle] = useState<StickerStyle>('ring');
     const [ink, setInk] = useState<StickerInk>('white');
     const [facts, setFacts] = useState<CardOptions>(ALL_FACTS);
     const [status, setStatus] = useState<{
@@ -120,8 +110,9 @@ export default function ShareCardModal({
     const splitsOff = payload?.splits_unavailable ?? null;
     const targets = payload === null ? [] : printTargets(payload, kind, ink);
     const styles = targets.map((each) => each.style);
-    const shownSticker = styles.includes(stickerStyle) ? stickerStyle : 'stats';
-    const style = sticker ? shownSticker : cardStyle;
+    const picked = sticker ? stickerStyle : cardStyle;
+    const fallback = sticker ? 'ring' : 'run';
+    const style = styles.includes(picked) ? picked : fallback;
     const target = targets.find((each) => each.style === style);
     const chips =
         payload === null || target === undefined
@@ -259,43 +250,40 @@ export default function ShareCardModal({
             }}
             aria-label="share this run"
             className={cn(
-                'panel-reveal fixed inset-x-0 bottom-0 z-[51] flex max-h-[96dvh] flex-col overflow-y-auto rounded-t-2xl bg-card pt-2 text-card-foreground shadow-e4',
-                'min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:left-1/2 min-[900px]:top-1/2 min-[900px]:w-[480px] min-[900px]:max-h-[94dvh] min-[900px]:-translate-x-1/2 min-[900px]:-translate-y-1/2 min-[900px]:rounded-2xl min-[900px]:pt-0',
-                '[--print-h:372px] min-[900px]:[--print-h:486px]',
+                'panel-reveal fixed inset-x-0 bottom-0 z-[51] flex max-h-[96dvh] flex-col gap-3.5 overflow-y-auto rounded-t-panel bg-card px-5 pt-3.5 text-card-foreground shadow-e4',
+                'min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:left-1/2 min-[900px]:top-1/2 min-[900px]:w-[480px] min-[900px]:max-h-[94dvh] min-[900px]:-translate-x-1/2 min-[900px]:-translate-y-1/2 min-[900px]:rounded-panel',
+                '[--print-h:min(375px,46dvh)] min-[900px]:[--print-h:clamp(16rem,94dvh-23rem,486px)]',
             )}
         >
-            <div className="flex items-center gap-2.5 px-[18px] pb-2 pt-2.5 min-[900px]:px-[22px] min-[900px]:pt-4">
-                <div className="min-w-0 flex-1">
-                    <div className="text-label-micro text-text-3">share</div>
-                    <div className="truncate font-serif text-xl italic leading-tight tracking-tight">
-                        {card.name}
-                    </div>
-                </div>
-                <ToggleGroup
-                    value={kind}
-                    onValueChange={setKind}
-                    size="md"
-                    aria-label="print kind"
-                    className="flex-none flex-nowrap"
-                >
-                    {PRINT_KINDS.map((option) => (
-                        <ToggleGroupItem key={option} value={option}>
-                            {option}
-                        </ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
+            <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
+                <h2 className="type-title col-start-2 text-center">share</h2>
                 <button
                     type="button"
                     onClick={onClose}
                     aria-label="close"
-                    className={cn(
-                        iconButtonVariants(),
-                        'flex-none border border-border',
-                    )}
+                    className={iconButtonVariants()}
                 >
-                    <Icon icon={X} width={15} aria-hidden />
+                    <Icon icon={X} width={20} aria-hidden />
                 </button>
             </div>
+
+            <ToggleGroup
+                value={kind}
+                onValueChange={setKind}
+                size="md"
+                aria-label="print kind"
+                className={SEGMENTS_CLASS}
+            >
+                {PRINT_KINDS.map((option) => (
+                    <ToggleGroupItem
+                        key={option}
+                        value={option}
+                        className={SEGMENT_CLASS}
+                    >
+                        {option}
+                    </ToggleGroupItem>
+                ))}
+            </ToggleGroup>
 
             <div
                 role="toolbar"
@@ -307,9 +295,9 @@ export default function ShareCardModal({
                 }}
                 {...touchHandlers}
                 className={cn(
-                    'focus-ring mx-[18px] flex touch-pan-y items-center justify-center min-[900px]:mx-[22px]',
+                    'focus-ring flex flex-none touch-pan-y items-center justify-center rounded-panel',
                     sticker
-                        ? 'h-[300px] rounded-xl p-5 min-[900px]:h-[380px]'
+                        ? 'h-[calc(var(--print-h)*0.85)] p-5'
                         : 'h-[var(--print-h)]',
                 )}
                 style={sticker ? CHECKER[ink] : undefined}
@@ -332,7 +320,7 @@ export default function ShareCardModal({
             <div
                 role="group"
                 aria-label="style"
-                className="mx-[18px] mt-3 flex gap-2 min-[900px]:mx-[22px]"
+                className="flex flex-wrap justify-center gap-2.5"
             >
                 {targets.map((each) => (
                     <Thumbnail
@@ -352,41 +340,42 @@ export default function ShareCardModal({
                 )}
             </div>
             {splitsOff !== null && (
-                <p className="mx-[18px] mt-2 flex items-center gap-1.5 text-xs text-text-3 min-[900px]:mx-[22px]">
+                <p className="type-label flex items-center justify-center gap-1.5 text-text-3">
                     <Icon icon={ChartColumn} width={13} aria-hidden />
                     splits are off: {splitsOff}
                 </p>
             )}
 
             {sticker && (
-                <div className="mx-[18px] mt-3.5 min-[900px]:mx-[22px]">
-                    <ToggleGroup
-                        value={ink}
-                        onValueChange={setInk}
-                        size="md"
-                        aria-label="ink"
-                        className="flex-nowrap *:flex-1"
-                    >
-                        {STICKER_INKS.map((option) => (
-                            <ToggleGroupItem key={option} value={option}>
-                                <span
-                                    aria-hidden
-                                    className="size-3.5 rounded-full border border-border-strong"
-                                    style={{
-                                        backgroundColor:
-                                            STICKER_INK_HEX[option],
-                                    }}
-                                />
-                                {option} ink
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                </div>
+                <ToggleGroup
+                    value={ink}
+                    onValueChange={setInk}
+                    size="md"
+                    aria-label="ink"
+                    className={SEGMENTS_CLASS}
+                >
+                    {STICKER_INKS.map((option) => (
+                        <ToggleGroupItem
+                            key={option}
+                            value={option}
+                            className={SEGMENT_CLASS}
+                        >
+                            <span
+                                aria-hidden
+                                className="size-3.5 rounded-full border border-border-strong"
+                                style={{
+                                    backgroundColor: STICKER_INK_HEX[option],
+                                }}
+                            />
+                            {option} ink
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
             )}
 
             {chips.length > 0 && (
-                <div className="mx-[18px] mt-3.5 flex flex-wrap justify-center gap-[7px] min-[900px]:mx-[22px]">
-                    {chips.map(({ key, label, icon }) => (
+                <div className="flex flex-wrap justify-center gap-2">
+                    {chips.map(({ key, label }) => (
                         <button
                             key={key}
                             type="button"
@@ -398,35 +387,34 @@ export default function ShareCardModal({
                             }
                             aria-pressed={facts[key]}
                             className={cn(
-                                'focus-ring pressable inline-flex items-center gap-1.5 rounded-full border py-1.5 pl-2.5 pr-3 text-[0.78125rem] transition',
+                                'focus-ring pressable type-label min-h-11 rounded-full border px-4 font-bold transition',
                                 facts[key]
-                                    ? 'border-foreground bg-secondary font-semibold text-foreground'
-                                    : 'border-border font-medium text-text-3',
+                                    ? 'border-transparent bg-secondary text-foreground'
+                                    : 'border-border text-text-3',
                             )}
                         >
-                            <Icon icon={icon} width={14} aria-hidden />
                             {label}
                         </button>
                     ))}
                 </div>
             )}
 
-            <div className="sticky bottom-0 mt-4 border-t border-border bg-card px-[18px] pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 min-[900px]:px-[22px] min-[900px]:pb-5">
-                <div className="flex items-center gap-2">
+            <div className="sticky bottom-0 -mx-5 mt-auto bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1">
+                <div className="flex items-center gap-2.5">
                     <PillButton
                         tone="horizon"
-                        onClick={() => void handleCopy()}
+                        onClick={() => void handleShare()}
                         disabled={!ready}
-                        className="flex-1 justify-center py-3.5 text-base font-semibold disabled:opacity-40"
+                        className="type-body min-h-13 flex-1 justify-center font-extrabold"
                     >
-                        <Icon icon={Copy} width={18} aria-hidden />
-                        copy image
+                        <Icon icon={Share} width={20} aria-hidden />
+                        share
                     </PillButton>
                     <IconAction
-                        icon={Share}
-                        label="share"
+                        icon={Copy}
+                        label="copy image"
                         disabled={!ready}
-                        onClick={() => void handleShare()}
+                        onClick={() => void handleCopy()}
                     />
                     <IconAction
                         icon={Download}
@@ -441,7 +429,7 @@ export default function ShareCardModal({
                         role="status"
                         aria-live="polite"
                         className={cn(
-                            'mt-2.5 text-center font-sans text-xs',
+                            'type-label mt-2.5 text-center',
                             status.tone === 'ok'
                                 ? 'text-leaf-ink'
                                 : 'text-ember-ink',
@@ -476,13 +464,16 @@ function IconAction({
             aria-label={label}
             className={cn(
                 iconButtonVariants(),
-                'size-12 flex-none border border-border disabled:opacity-40',
+                'size-13 flex-none bg-secondary text-foreground disabled:pointer-events-none disabled:opacity-60',
             )}
         >
-            <Icon icon={icon} width={18} aria-hidden />
+            <Icon icon={icon} width={20} aria-hidden />
         </button>
     );
 }
+
+const THUMBNAIL_CLASS =
+    'flex h-15 max-w-13 flex-[1_0_2.75rem] items-center justify-center rounded-md border';
 
 function Thumbnail({
     label,
@@ -507,10 +498,11 @@ function Thumbnail({
             aria-pressed={selected}
             title={label}
             className={cn(
-                'focus-ring pressable flex aspect-[6/7] w-12 min-w-0 shrink items-center justify-center overflow-hidden rounded-md border p-1 transition',
-                selected
-                    ? 'border-foreground ring-2 ring-horizon'
-                    : 'border-border',
+                THUMBNAIL_CLASS,
+                'focus-ring pressable overflow-hidden border-border transition',
+                checker !== undefined && 'p-1.5',
+                selected &&
+                    'outline-2 outline-offset-2 outline-icon-accent outline-solid',
             )}
             style={checker}
         >
@@ -520,7 +512,12 @@ function Thumbnail({
                 <img
                     src={showing.url}
                     alt=""
-                    className="max-h-full max-w-full object-contain"
+                    className={cn(
+                        'size-full',
+                        checker === undefined
+                            ? 'object-cover'
+                            : 'object-contain',
+                    )}
                 />
             )}
         </button>
@@ -538,7 +535,10 @@ function UnavailableThumbnail({
             aria-label={`${label}: ${reason}`}
             aria-disabled
             title={reason}
-            className="flex aspect-[6/7] w-12 min-w-0 shrink cursor-not-allowed items-center justify-center rounded-md border border-dashed border-border-strong bg-muted text-text-3 opacity-60"
+            className={cn(
+                THUMBNAIL_CLASS,
+                'cursor-not-allowed border-dashed border-border-strong bg-muted text-text-3 opacity-60',
+            )}
         >
             <Icon icon={ChartColumn} width={18} aria-hidden />
         </button>
@@ -589,7 +589,7 @@ function PrintFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
             <button
                 type="button"
                 onClick={onRetry}
-                className="focus-ring pressable rounded-full border border-border-strong bg-card px-4 py-2 text-[0.8125rem] font-semibold text-foreground"
+                className="focus-ring pressable type-label min-h-11 rounded-full border border-border-strong bg-card px-4 text-foreground"
             >
                 try again
             </button>
@@ -617,7 +617,7 @@ function PrintSlot({
     if (showing === null) {
         return (
             <div
-                className="skeleton aspect-[1080/1500] h-full rounded-md"
+                className="skeleton aspect-[4/5] h-full rounded-panel"
                 aria-hidden
             />
         );
@@ -629,7 +629,7 @@ function PrintSlot({
                 src={showing.url}
                 alt={`${label} print`}
                 className={cn(
-                    'block max-h-full max-w-full rounded-md shadow-e3 transition-opacity',
+                    'block max-h-full max-w-full rounded-panel transition-opacity',
                     state.print === null ? 'opacity-[0.34]' : '',
                 )}
             />

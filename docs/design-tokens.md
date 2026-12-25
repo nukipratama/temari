@@ -2,10 +2,10 @@
 
 Single source of truth for the design system. All values are declared in the
 `@theme static` block of [resources/css/app.css](../resources/css/app.css); this file is the
-human-readable index. When a token moves, reflect it here. CLAUDE.md and the README point here
+human-readable index. When a token moves, reflect it here. CLAUDE.md points here
 instead of re-describing the palette so they do not drift again.
 
-**Composition lives elsewhere.** How screens use these tokens (sections and lane dividers, which
+**Composition lives elsewhere.** How screens use these tokens (the colour hero, soft cards, which
 face speaks, effort colors on run rows) is owned by
 [design-system/temari/MASTER.md](../design-system/temari/MASTER.md). This page owns the values and the mechanics behind them.
 
@@ -49,30 +49,25 @@ Three families, one job each:
 
 | Token | Family | Use |
 |---|---|---|
-| `font-serif` | Fraunces (italic) | Page titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
-| `font-sans` | Plus Jakarta Sans | Prose + UI (the readable **default** family) and sentence-case section labels and eyebrows (`.text-eyebrow-*`) |
-| `font-mono` | JetBrains Mono | **Telemetry only** — numbers, stats, splits, and the uppercase data captions beside a figure (`.text-label-*`) |
+| `font-serif` | Fraunces (italic) | Onboarding titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
+| `font-sans` | Plus Jakarta Sans | Everything read, **numbers included** (the **default** family). Numbers carry `tabular-nums` |
+| `font-mono` | JetBrains Mono | Code in the catalogue, the app's "temari" wordmark and the operator's Pulse cards |
 
 There used to be a fourth, Oswald, scoped to the collectible Card. It was the single biggest
 reason the collection read as a different product from the rest of the app, so it is retired
-and the card chrome uses the same sans/mono stack, the server-rendered [[share-card]] included.
+and the [[share-card]] prints use the same sans as the app.
 
-`font-sans` is Tailwind's default family, so prose / UI resolve to Plus Jakarta Sans
-automatically. **Telemetry must carry an explicit `font-mono`** (numbers/stats via `.text-stat`,
-data captions via `.text-label-micro` / `.text-label-small`). Keep `tabular-nums` on any
-numeric / stat display. Rule of thumb: **mono = numbers and data captions · sans = prose (narrator
-prose included) and section labels · serif italic = display/headlines**. A digit inside a sans
-label stays mono: [MonoDigits](../resources/js/components/ui/MonoDigits.tsx) wraps the digit runs
-(`Eyebrow` applies it to its own labels).
+`font-sans` is Tailwind's default family, so numbers and prose resolve to Plus Jakarta Sans
+without a class. Its `tabular-nums` figures share one advance at every weight the app uses, so keep
+that utility on any number that changes or lines up in a column. Rule of thumb: **sans = everything
+read · serif italic = Temari's lines and onboarding titles · mono = code**. Why numbers left mono:
+[[numbers-are-set-in-plus-jakarta-sans]].
 
-**Exemption — the card art layer.** The share card is art, not UI chrome: its type is composed
-into the print rather than tokenised. The exemption has one shape — the print styles in
-[resources/js/lib/card/styles/](../resources/js/lib/card/styles/)
-set every label in mono and the big figures in mono or Fraunces italic; the lockup's wordmark is
-mono. No sans is drawn on a card at all; the one sans on any print is the one-liner sticker's
-caption paragraph, in Plus Jakarta Sans 600.
-[RunCardMini.tsx](../resources/js/components/card/RunCardMini.tsx) stays mono the same way,
-and the mono-for-numbers-and-data-captions rule is absolute everywhere else in the app.
+**Exemption — the card art layer.** The share prints are composed as SVG, so the styles in
+[resources/js/lib/card/styles/](../resources/js/lib/card/styles/) set their own sizes and weights
+rather than the `.type-*` tokens. The face is the app's: every word and number on a print is
+Plus Jakarta Sans with tabular figures ([[share-prints-follow-the-run-page]]).
+Only the operator's Pulse cards set numbers in mono.
 
 All three are **self-hosted**: [fonts.css](../resources/css/fonts.css) declares the faces and
 Vite fingerprints the `.woff2` into `/build/assets`, which
@@ -112,15 +107,28 @@ when the app, and therefore the Vite manifest, cannot.
 
 ## Type scale
 
+**Six text styles.** New UI picks one of these; some components still carry the older roles
+below.
+
+| Class | Face and size | Use |
+|---|---|---|
+| `.type-hero` | sans 800, 72–96px | The one figure in a hero |
+| `.type-figure` | sans 800, 32px | The lead number of a card or section |
+| `.type-title` | sans 800, 22px | A section or card title |
+| `.type-voice` | Fraunces italic 600, 23px | Temari's line |
+| `.type-body` | sans 500, 15px | Body copy and facts |
+| `.type-label` | sans 600, 13px | Labels, captions, tab names |
+
+The older scale:
+
 Fluid `clamp()` tokens; each bundles line-height + letter-spacing, so one
 utility class lands the full spec.
 
 - **Display** (`text-display-xs` … `text-display-2xl`) — editorial / hero headlines.
 - **Headline** (`text-headline-xs` … `text-headline-lg`) — section-level headings.
-- **Quote** (`text-quote-sm` / `-md` / `-lg`) — fixed px; body reading should not scale with viewport.
+- **Quote** (`text-quote-md` / `-lg`) — fixed px; body reading should not scale with viewport.
 - **Stat** (`text-stat`, 32px) — the big tabular number on KPI / PR cards. A stat tile's number takes
-  `text-stat-tile` (30px, from tablet up) and, on a phone, `text-stat-tile-fit`: `min(1.5rem, 28cqi)`,
-  so it is at most 24px and a six-character number always fits its tile (the tile is a size container).
+  `type-title`, like the record tiles.
 
 The display tier is tuned for **Fraunces**, with `font-optical-sizing: auto` handling the `opsz`
 axis per size. Role → class mapping is encoded in the role utilities below (`.text-prose`,
@@ -203,8 +211,8 @@ Settings.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `background` / `foreground` | cream / ink | sky-deep / cream | Page ground and its text |
-| `card` / `card-foreground` | surface-card / ink | sky / cream | The default card |
+| `background` / `foreground` | `#e9eff4`, a step darker than cream / ink | sky-deep / cream | Page ground and its text |
+| `card` / `card-foreground` | `#f8fbfe`, a step lighter than cream / ink | sky / cream | The default card |
 | `popover` / `popover-foreground` | surface-elev / ink | sky-2 / cream | Floating UI |
 | `primary` / `primary-foreground` | horizon / ink | horizon / ink | The app's CTA identity, unchanged across grounds |
 | `secondary`, `muted`, `accent` (+ `-foreground`) | surface-sunken / ink or ink-3 | sky-2 / cream or ink-on-sky | Secondary surfaces and de-emphasised text |
@@ -213,7 +221,7 @@ Settings.
 | `ring` | leaf | leaf | Focus ring — matches `.focus-ring` below on both grounds |
 | `icon-accent` | horizon-ink | horizon | Icon tint; the fill/`-ink` split inverts the same way the accent hues do |
 | `text-2` / `text-3` | = `ink-2` / `ink-3` | derived, lighter than `muted-foreground` / equal to it | A secondary/tertiary text pair distinct from `ink-2`/`ink-3` |
-| `border-strong` | line | one step lighter than sky-2 | A stronger separator (e.g. Login) |
+| `border-strong` | line | one step lighter than sky-2 | A stronger separator (e.g. the date picker's edge) |
 | `today-accent` | horizon-ink at 30% over the card | transparent | The Today card's accent edge — no added edge needed on dark |
 | `stat-ground` | surface-sunken | sky | The gut-check tile (`EffortScore`): the stat-tile ground on light, the sky panel on dark. Equals `secondary` on light only |
 | `btn-primary-bg` / `btn-primary-fg` | horizon-ink / white | horizon / ink | Settings' solid "primary" pill |
@@ -238,7 +246,7 @@ that, and its dark value is now the vivid `#ade047`.
 ground — `#d7ecdf` is `mood-easy` at ~15% over cream — so on Sky it is that same fill at 15% over
 `sky-deep`, via `tintOnDark()`. Its `mood-*-ink` partner is then derived against that cell as well
 as the three Sky surfaces, because the cell is the ground the label most often lands on. Leaving the
-pastel behind is what put a pale-green pill on near-black in `RunHero`.
+pastel behind is what once put a pale-green pill on near-black.
 
 **Season-phase identity colours** live in TypeScript, not in the token layer. The
 prototype's `PHASE_COLOR` literals were promoted into four CSS colour tokens, but the periodization display went
@@ -309,7 +317,7 @@ Section rhythm (unchanged): major section → next major `mt-10`; subsection →
 | `rounded-2xl` | 18px | shadcn/prototype primitives — a separate keyword vocabulary, not a continuation of the ladder above |
 | `rounded-3xl` | 22px | shadcn/prototype primitives |
 | `rounded-4xl` | 26px | shadcn/prototype primitives — lands on the same corner as `rounded-panel`, independently |
-| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`ProfileHero`, `RunHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
+| `rounded-panel` | 26px | **The card corner** ([card.tsx](../resources/js/components/ui/card.tsx)) and the hero-panel corner (`EffortHero`). A separate name on purpose: `--radius-lg`/`--shadow-e*` are reused across ~170 unrelated call sites, so new surfaces opt in by name rather than moving shape on everything that already uses them. |
 
 These replace Tailwind's values for the **named steps** above. They do not cover the whole
 namespace: bare `rounded` is not a step and would compile to Tailwind's 0.25rem (4px, under the
@@ -326,8 +334,8 @@ Four warm-tinted steps. Warm, not neutral: a grey shadow on a cream ground reads
 
 | Step | Token | Surface | Use |
 |---|---|---|---|
-| Resting | `shadow-e1` | `surface-card` / `surface-warm` | Cards in the normal document flow |
-| Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, toasts, tooltips |
+| Resting | `shadow-e1` | `surface-card` / `surface-warm` | Controls and older panels that sit in the document flow; `Card` itself is flat |
+| Floating | `shadow-e2` | `surface-elev` | Popovers, dropdowns, tooltips |
 | Sheet | `shadow-e3` | `surface-elev` / `cream` | Bottom sheets, large detached panels |
 | Modal | `shadow-e4` | `cream` / `sky-deep` | Full modals (share card, card mount) |
 
@@ -342,20 +350,25 @@ Tailwind's default `shadow-*` scale is not used and is rejected by the source gu
 `surface-elev` is reserved for the floating step — never a resting card (that is `surface-card` /
 `surface-warm`). Pair each step with its matching surface rather than mixing tiers.
 
-The resting step ships inside `Card` ([card.tsx](../resources/js/components/ui/card.tsx)), so
-every card carries it already — do not re-apply `shadow-e1` at a call site. Elevation
-applies once per stack: a tile nested inside a card stays flat, because the card it sits in already
-carries the resting step.
+`Card` ([card.tsx](../resources/js/components/ui/card.tsx)) carries no elevation and no border: it
+reads by its fill against the page ground. Do not add `shadow-e1` to one at a call site.
+
+### Glass
+
+`.glass` and `.glass-active` ([app.css](../resources/css/app.css)) are the one see-through surface, for the bottom
+nav, toasts and the settings save bar. The backdrop filter lifts black and dims white before the
+45% card fill goes on, so `text-foreground` passes 4.5:1 over any content; no other text colour is
+safe there. [contrast.mjs](../.claude/skills/browser-review/scripts/contrast.mjs) scores glass against both extremes. The surface turns solid when
+the device asks for reduced transparency, more contrast or its own forced colours.
 
 ### Fixed overlay and fill tokens
 
-Three more tokens hold one value on both grounds, so they sit outside the ground-reactive layer.
+Two more tokens hold one value on both grounds, so they sit outside the ground-reactive layer.
 
 | Token | Value | Use |
 |---|---|---|
 | `--scrim` | `rgba(0, 0, 0, 0.5)` | Modal backdrop behind the share-card sheet and the Temari nudge dialog, read as `var(--scrim)`: no `bg-*` utility, so it stays outside the literal-hex colour guard |
 | `on-fill` | `#ffffff` | The switch thumb and the skip link label on `leaf-deep` (6.07:1): a mark on a saturated fill, never on paper. Not for text on `leaf` (4.02:1, under the 4.5:1 guard) |
-| `shadow-glow` | `0 2px 10px -2px rgba(173, 224, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25)` | The active bottom-nav tab's lime glow |
 
 ## Motion
 
@@ -392,10 +405,8 @@ end state.
    (`useCountUp`, an ease-out curve with no overshoot — a tallying number should land exactly on
    target), route draw-ins (`.draw-in`, SVG `pathLength` 1 with an animated `stroke-dashoffset`),
    and staggered group reveals (`.reveal` children each carrying their own `--reveal-delay`, fed by
-   [`revealDelay`](../resources/js/lib/styles.ts)). `.fade-in` is the same landing without the
-   travel, for an element whose own box is smaller than the 8px `.reveal` moves through.
-   A popover, a notice or a modal panel that has to leave the way it arrived pairs its entrance
-   class with `data-closing` and
+   [`revealDelay`](../resources/js/lib/styles.ts)). A popover, a notice or a
+   modal panel that has to leave the way it arrived pairs its entrance class with `data-closing` and
    [useExitTransition](../resources/js/hooks/useExitTransition.ts), which holds the element mounted
    for one exit window and reverses the same keyframe.
 3. **Celebratory** — reserved for moments that are actually earned; never layered onto routine
@@ -403,15 +414,11 @@ end state.
    reveal, the unlock toast and the accessory takeover) were cut, as was the mascot whose
    fidget keyframes defined it.
 
-## Gradients & atmospherics
+## Gradients
 
 There is no gradient-text primitive any more. `GradientText` clipped a `linear-gradient` to a
 number at display sizes; no screen the prototype draws uses one, so it was swept. Git history
 holds it if the treatment is ever wanted back.
-
-The sky→horizon backdrop atmospherics (Login's inline `linear-gradient` / `radial-gradient`
-layers) are not yet re-tuned for the dark ground — that lands with the screen slice that ports
-Login, not with the token infrastructure.
 
 ## Component utilities
 
@@ -421,27 +428,28 @@ built with `@apply` so they compose with token utilities. Prefer these over re-t
 | Class | Expands to | Use |
 |---|---|---|
 | `.pad-chip` / `.pad-panel` / `.pad-card` / `.pad-hero` / `.pad-page` | the matching `--pad-*` role | Named padding (see Spacing) |
-| `.focus-ring` | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-none`) | Keyboard focus on cream surfaces (the app default) |
+| `.focus-ring` | `focus-visible:ring-2 ring-leaf ring-offset-2 ring-offset-cream` (+ `outline-hidden`, so forced colours still draw an outline) | Keyboard focus on cream surfaces (the app default) |
 | `.focus-ring-on-sky` | same, but `ring-offset-sky` | Keyboard focus on dark sky panels |
-| `.text-label-micro` | `font-mono text-[11px] font-bold uppercase tracking-[0.12em]` | Smallest uppercase data caption (card / stat captions, chips, nav) |
-| `.text-label-small` | `font-mono text-[12px] font-bold uppercase tracking-[0.14em]` | Chip-sized and form-field data captions |
-| `.text-label-hero` | `font-mono text-[11px] font-bold uppercase tracking-[0.18em]` | Wide-tracked data caption |
-| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em]` | Sentence-case section label, smallest tier (sub-section titles) |
-| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em]` | Sentence-case section label (card and section titles) |
-| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em]` | Sentence-case page-hero eyebrow |
+| `.focus-ring-top-bar` | `focus-visible:outline-2` in `--bar-focus` | Keyboard focus in the top bar: leaf on the page, the block's text color on a colored block |
+| `.text-label-micro` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Smallest uppercase data caption (card / stat captions, chips, nav) |
+| `.text-label-small` | `font-sans text-[12px] font-bold uppercase tracking-[0.08em] tabular-nums` | Chip-sized and form-field data captions |
+| `.text-label-hero` | `font-sans text-[11px] font-bold uppercase tracking-[0.08em] tabular-nums` | Hero data caption |
+| `.text-eyebrow-micro` | `font-sans text-[0.75rem] font-semibold normal-case tracking-[0.005em] tabular-nums` | Sentence-case section label, smallest tier (sub-section titles) |
+| `.text-eyebrow-small` | `font-sans text-[0.875rem] font-bold normal-case tracking-[0.005em] tabular-nums` | Sentence-case section label (card and section titles) |
+| `.text-eyebrow-hero` | `font-sans text-[0.8125rem] font-bold normal-case tracking-[0.01em] tabular-nums` | Sentence-case page-hero eyebrow |
 | `.text-prose` | `font-sans text-quote-md text-text-2` | Narrator / body sentences |
-| `.text-stat` | `font-mono text-stat font-bold tabular-nums text-foreground` | The big tabular KPI / PR number |
-| `.text-stat-sm` | `font-mono text-2xl font-bold tabular-nums text-foreground` | Smaller stat figure (compact tiles) |
-| `.text-meta` | `font-mono text-[11px] tracking-[0.04em] text-text-3` | Date / timestamp / footnote (non-uppercase metadata) |
+| `.text-stat` | `font-sans text-stat font-bold tabular-nums text-foreground` | The big tabular KPI / PR number |
+| `.text-stat-sm` | `font-sans text-2xl font-bold tabular-nums text-foreground` | Smaller stat figure (compact tiles) |
+| `.text-meta` | `font-sans text-[11px] tracking-[0.01em] tabular-nums text-text-3` | Date / timestamp / footnote (non-uppercase metadata) |
 | `.narration` | `font-sans text-[14px] leading-[1.45] text-foreground` | Narrator prose — the reading register for LLM and rule-based output |
-| `.narration-dense` | `font-sans text-[12px] leading-[1.45] text-foreground` | Narrator prose, compact tier (list rows, calendar cells, recap cards) |
+| `.narration-dense` | `font-sans text-[12px] leading-[1.45] text-foreground` | Narrator prose, compact tier (the devtools narration rows) |
 
 A section label is [Eyebrow](../resources/js/components/ui/Eyebrow.tsx) over the three
 `.text-eyebrow-*` tiers, drawn plain with no trailing line. The split follows meaning, not the code
 boundary: a **title** names a section or block and is sans sentence case; a **caption** labels one
-figure, control, chip, tab, unit or column and stays mono caps (`<Eyebrow kind="caption">`, or the
+figure, control, chip, unit or column and is set in caps (`<Eyebrow kind="caption">`, or the
 `.text-label-*` utility directly in a form or table). "Hard min this week" is a title; the eyebrow
-above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`; comparison titles write "vs" lowercase and the rest in Title Case ("vs Last Week"). A label whose content is a date or countdown is a
+above a figure in VitalsCard is a caption. A title is never fainter than `text-text-2`. A label whose content is a date or countdown is a
 caption, since the date formatters write lowercase months. The operator screens keep their own sans
 [SectionHeading](../resources/js/components/narration/SectionHeading.tsx), which nothing outside
 `components/narration/` imports.
@@ -457,17 +465,15 @@ Text floor is **11px** in app chrome — no `text-[9px]` / `text-[10px]`, and no
 `text-[0.6875rem]`, which renders under 11px on the 16px phone root. Prefer a role utility over a raw
 size. `npm run check:palette` enforces the rem floor everywhere outside `resources/js/components/card/`.
 
-**Card-scoped exception:** the collectible **card** (`RunCardMini`, and the two share-image
-renderers) is a deliberate TCG artifact, where a sub-11px nameplate, `km` unit and edition number
-are part of the trading-card look, not app chrome. Sub-11px is allowed **only inside the card
-art**; everywhere else the 11px floor holds.
+**Card-scoped exception:** the share prints are drawn 1080 units wide and shown smaller, so their
+sizes are in print units and the 11px floor does not apply inside them.
 
 ## Variant maps (cva)
 
 Component style variants live in [resources/js/lib/variants.ts](../resources/js/lib/variants.ts)
 as [class-variance-authority](https://cva.style) definitions: `pillButtonVariants`,
 `chipVariants`, `outlineChipVariants` (an inline action pill that is not a choice),
-`iconButtonVariants` (bare-icon buttons), `rarityVariants`. The axes of `pillButtonVariants`,
+`iconButtonVariants` (bare-icon buttons). The axes of `pillButtonVariants`,
 `chipVariants` and `eyebrowVariants` are exported on their own (`pillButtonVariantMap`,
 `chipVariantMap`, `eyebrowVariantMap`) so the design catalogue draws its variant matrix from the
 same map the component renders. Consume the variants with the `cn()` merge helper:
@@ -480,14 +486,13 @@ className={cn(pillButtonVariants({ tone, size }), className)}
 ```
 
 **There is one card**, `Card` in [card.tsx](../resources/js/components/ui/card.tsx), and MASTER.md
-limits where it goes: page sections are split by lane dividers, not wrapped in cards, and nothing
-nests inside one. It is a single surface — `bg-card` on a `border` edge at `rounded-panel` with
-`shadow-e1` — in two tones:
+says where it goes: soft cards sit under a page's colour hero, and nothing nests inside one. It is a
+single surface — `bg-card` at `rounded-panel`, with no border and no shadow — in two tones:
 
 | Tone | What it is |
 |---|---|
 | `default` | The card. Every resting surface in the app. |
-| `empty` | The card standing in for content that is not there yet. The prototype gives empty states no distinct treatment at all, so the invented dashed edge and 40%-opacity fill went; it keeps only a heavier `border-strong` edge to stay distinguishable from a resting card. |
+| `empty` | The card standing in for content that is not there yet, on a dashed `border-strong` edge. |
 
 The `sky`, `onSky` and `narration` tones of the retired `cardVariants` had no product caller and
 went with it, as did `LegacyCard` and `LinkCard`: a card that is a link or a list item
@@ -498,7 +503,7 @@ Padding names its role (`panel` / `card` / `hero` / `none`, default `card`), nev
 that "just needs to be a bit different" at one call site is the drift this collapse removed —
 override with `className` if a one-off is genuinely required, so it stays visible in review.
 
-**Every chip is `Chip` or `MoodChip`.** `chipVariants` carries four tones: `neutral`, `horizon`,
+**Every chip is `Chip`.** `chipVariants` carries four tones: `neutral`, `horizon`,
 and the two status tones `positive` (leaf at 18%) and `warning` (ember at 18%),
 matching `horizon`'s 18% tint. Every tinted tone is registered in
 [grounds.json](../resources/brand/grounds.json) over `paper`, because a chip can land on any surface,
@@ -508,12 +513,12 @@ A chip whose colour *is* its meaning (an effort band, a card rarity) keeps that 
 in one of six tones; `danger` (`ember-deep` under cream) is the destructive confirmation, and
 `muted` at size `xs` is the one compact action pill (edit race, regenerate, reread all, load older).
 A row of two or more secondary numbers is [StatTile](../resources/js/components/ui/StatTile.tsx):
-MASTER's `bg-secondary` tile on the `.pad-panel` role, the icon and eyebrow on top and the number big
-below at the tile step (`text-stat-tile-fit` / `md:text-stat-tile`, see Type scale).
+MASTER's `bg-secondary` tile on the `.pad-panel` role, the icon and `type-label` on top and the number
+below in `type-title`.
 Tiles in a row whose labels can wrap pass `subgrid`, so they share one label row and their numbers share one top.
 
 **Every "pick one" control is `ToggleGroup`** ([toggle-group.tsx](../resources/js/components/ui/toggle-group.tsx)),
-the Base UI group restyled to Pewter: rounded hairline pills on the mono label tier, the chosen
+the Base UI group restyled to Pewter: rounded hairline pills on the caption tier, the chosen
 one on the `horizon` 18% tint with a `horizon-ink` label, in `sm` (inline filters, 32px) or `md`
 (sheets and settings, 44px). Base UI owns the arrow-key roving focus and `aria-pressed`. An item
 that navigates passes its link as `render` with `nativeButton={false}`, and the group then takes
@@ -524,7 +529,7 @@ The retired primitives (`LegacyCard`, `LinkCard`, `cardVariants`, the shadcn `bu
 [eslint.config.js](../eslint.config.js) fails `npm run lint` with the replacement to use.
 
 Data maps that are *not* style-variant matrices — [lib/mood.ts](../resources/js/lib/mood.ts) (mood →
-face / label / fill) and [lib/tones.ts](../resources/js/lib/tones.ts) (icon-tile tones) — stay as
+label) and [lib/tones.ts](../resources/js/lib/tones.ts) (icon-tile tones) — stay as
 plain `Record` lookups; do **not** fold those into cva.
 
 ## Common pitfalls
@@ -535,7 +540,7 @@ plain `Record` lookups; do **not** fold those into cva.
 - **Darkening a light fill instead of outlining it.** Legendary gold and uncommon green stay vivid and take a 2px `-ink` outline; the edge carries the contrast.
 - **Raw Tailwind colors, default shadows, off-scale radii.** Every utility must resolve to a token. Enforced in CI by [scripts/check-raw-palette.mjs](../scripts/check-raw-palette.mjs).
 - **`text-text-3` on body prose.** The `ink-3` tier is for labels/timestamps/metadata only, never wrapping a `<p>` of running text. Sweep `grep text-text-3` before merging.
-- **Missing `tabular-nums` on stat displays.** Any big-number display must carry it so digits don't jitter as they change. The `.text-stat` / `.text-stat-sm` utilities include it; raw `font-mono` alone does not.
-- **`font-mono` omitted from data captions.** The `.text-label-*` utilities carry `font-mono`; a caption built by hand needs it explicitly or it renders in the body font.
-- **A sans label with a bare digit.** Numbers stay mono everywhere: a `.text-eyebrow-*` element outside `Eyebrow` wraps its text in `MonoDigits`.
+- **Missing `tabular-nums` on stat displays.** Any big-number display must carry it so digits don't jitter as they change. The `.text-stat` / `.text-stat-sm` utilities include it, and so do the six `.type-*` styles.
+- **`font-mono` on a number.** Numbers are sans everywhere outside the operator's Pulse cards.
+- **Lime text on an effort block.** It measures 3.9:1 on green. Text on a block is `cream` or `sky`, from `EFFORT_BLOCK_CLASS` in [effort.ts](../resources/js/lib/effort.ts).
 - **Reaching for gradient text.** There is no `GradientText` primitive; it was swept once no screen used one. A display-sized number carries its own weight.

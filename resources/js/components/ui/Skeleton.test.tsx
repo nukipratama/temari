@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import Skeleton, {
     SkeletonChart,
-    SkeletonProse,
     SkeletonRows,
-    SkeletonStats,
+    SkeletonWeekBars,
 } from './Skeleton';
 
 describe('Skeleton', () => {
@@ -25,27 +24,6 @@ describe('Skeleton', () => {
     });
 });
 
-describe('SkeletonProse', () => {
-    it('draws three ragged bars announced as a loading status', () => {
-        const { container } = render(<SkeletonProse />);
-        expect(screen.getByRole('status')).toHaveAccessibleName('Loading');
-        expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
-        expect(container.querySelector('.w-\\[70\\%\\]')).not.toBeNull();
-    });
-});
-
-describe('SkeletonStats', () => {
-    it('draws three tiles by default', () => {
-        const { container } = render(<SkeletonStats />);
-        expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
-    });
-
-    it('draws the requested number of tiles', () => {
-        const { container } = render(<SkeletonStats count={5} />);
-        expect(container.querySelectorAll('.skeleton')).toHaveLength(5);
-    });
-});
-
 describe('SkeletonChart', () => {
     it('defaults to a plot-sized block', () => {
         const { container } = render(<SkeletonChart />);
@@ -62,5 +40,13 @@ describe('SkeletonRows', () => {
     it('repeats a row per requested item', () => {
         const { container } = render(<SkeletonRows count={4} />);
         expect(container.querySelectorAll('.skeleton')).toHaveLength(4);
+    });
+});
+
+describe('SkeletonWeekBars', () => {
+    it('holds a total over seven bars, announced as loading', () => {
+        const { container } = render(<SkeletonWeekBars />);
+        expect(screen.getByRole('status')).toHaveAccessibleName('Loading');
+        expect(container.querySelectorAll('.skeleton')).toHaveLength(8);
     });
 });

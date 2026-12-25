@@ -93,10 +93,10 @@ export default function RuleBasedPanel({
                                 >
                                     {REASON_LABEL[reason]}
                                 </span>
-                                <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                                <span className="text-sm font-bold text-foreground tabular-nums">
                                     {fmt(totals[reason] ?? 0)}
                                 </span>
-                                <span className="col-span-2 font-mono text-[0.6875rem] text-text-3">
+                                <span className="col-span-2 text-[0.6875rem] text-text-3 tabular-nums">
                                     {contributors[reason]?.join(' · ')}
                                 </span>
                             </li>
@@ -107,7 +107,7 @@ export default function RuleBasedPanel({
                                 <span className="text-sm">
                                     pre-dates served_by, producer not recorded
                                 </span>
-                                <span className="font-mono text-sm tabular-nums">
+                                <span className="text-sm tabular-nums">
                                     {fmt(unknown)}
                                 </span>
                             </li>
@@ -117,7 +117,7 @@ export default function RuleBasedPanel({
                             <span className="text-sm">
                                 written by an llm narrator
                             </span>
-                            <span className="font-mono text-sm tabular-nums">
+                            <span className="text-sm tabular-nums">
                                 {fmt(llm)}
                             </span>
                         </li>

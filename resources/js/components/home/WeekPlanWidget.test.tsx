@@ -1,120 +1,30 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { WeekPlan, WeekPlanDay, WeeklySnapshot } from '@/types/inertia';
+import type { WeekPlan, WeekPlanDay } from '@/types/inertia';
 
 import { setMockPage } from '@/test/setup';
+import {
+    makeDay as day,
+    makeWeekPlan,
+    TODAY,
+    WEEK_DATES as MON_TO_SUN,
+    weekSnapshot,
+} from '@/test/weekPlan';
 
 import WeekPlanWidget from './WeekPlanWidget';
 
-const snapshot: WeeklySnapshot = {
-    id: 1,
-    user_id: 1,
-    week_ending: '2026-01-11',
-    runs: 3,
-    distance_km: 18.2,
-    weekly_trimp: 214,
-    ctl_42d: 42,
-    atl_7d: 44.5,
-    form: -2.5,
-    form_status: 'optimal',
-    avg_decoupling: 3.2,
-    avg_decoupling_v2: 3.2,
-    monotony: 1.4,
-    strain: 392,
-};
+const snapshot = { ...weekSnapshot, distance_km: 18.2 };
 
 beforeEach(() => {
-    setMockPage({ today: '2026-01-07' });
+    setMockPage({ today: TODAY });
 });
-
-function day(overrides: Partial<WeekPlanDay>): WeekPlanDay {
-    return {
-        id: 1,
-        date: '2026-01-05',
-        phase: 'build',
-        session_type: 'easy',
-        segments: [
-            {
-                key: 'main',
-                minutes: 48,
-                zone: 'Z2',
-                pace_label: 'easy',
-                km: 5.2,
-                pace_sec_per_km: 360,
-            },
-        ],
-        distance_km: 8,
-        asked_km: 8,
-        pinned: false,
-        skipped: false,
-        status: 'planned',
-        compliance_score: null,
-        ran_anyway: false,
-        prescribed_km: null,
-        prescription_why: null,
-        budget_change: null,
-        fall_off_tilt: null,
-        goal_pace: null,
-        stepping_stone: false,
-        closes_at_goal_pace: false,
-        fast_finish: null,
-        race_long: null,
-        time_trial: null,
-        pacing: null,
-        purpose: null,
-        hr_cap_bpm: null,
-        advice_note: null,
-        eased_from: null,
-        pace_eased_from: null,
-        dropped_from: null,
-        hard_day_why: null,
-        credit_note: null,
-        ran_hot: false,
-        result_note: null,
-        ran_pace_sec_per_km: null,
-        ran_label: null,
-        actual_km: null,
-        credited_km: null,
-        activities: [],
-        override: null,
-        ...overrides,
-    };
-}
 
 function weekOf(
     days: WeekPlanDay[],
     overrides: Partial<WeekPlan> = {},
 ): WeekPlan {
-    return {
-        sessions_this_week: 5,
-        phase: 'build',
-        planned_km_this_week: 32,
-        planned_km_eased_from: null,
-        credited_this_week: 2,
-        extra_this_week: 0,
-        hard_budget: null,
-        hard_bookings: [],
-        days,
-        ...overrides,
-    };
-}
-
-const MON_TO_SUN = [
-    '2026-01-05',
-    '2026-01-06',
-    '2026-01-07',
-    '2026-01-08',
-    '2026-01-09',
-    '2026-01-10',
-    '2026-01-11',
-];
-
-function expectWeekKm(actual: string, planned: string) {
-    expect(
-        screen.getByText(actual, { selector: '.text-stat' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(`/ ${planned} km`)).toBeInTheDocument();
+    return makeWeekPlan({}, { days, ...overrides });
 }
 
 describe('WeekPlanWidget', () => {
@@ -137,121 +47,57 @@ describe('WeekPlanWidget', () => {
         expect(screen.getByRole('button', { name: line })).toBeInTheDocument();
     });
 
-    it("reads the week's sessions, actual against planned km, trimp and phase", async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
-        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+    it('leads with the km run against the km planned, and the phase', async () => {
+        render(
+            <WeekPlanWidget weekPlan={makeWeekPlan()} snapshot={snapshot} />,
+        );
 
         await waitFor(() => {
-            expect(screen.getByText('2/5')).toBeInTheDocument();
-            expectWeekKm('18.2', '32.0');
-            expect(screen.getByText('214')).toBeInTheDocument();
+            expect(
+                screen.getByRole('heading', { name: '18.2 km this week' }),
+            ).toBeInTheDocument();
         });
-        expect(screen.getByText('sessions')).toBeInTheDocument();
-        expect(screen.getByText('trimp')).toBeInTheDocument();
-        expect(screen.getByText('build')).toBeInTheDocument();
+        expect(screen.getByText('of 32.0 · build')).toBeInTheDocument();
+        expect(screen.queryByText(/sessions|trimp/)).not.toBeInTheDocument();
+        expect(screen.queryByText('eased')).not.toBeInTheDocument();
     });
 
-    it('notes rest-day runs beside the sessions figure only in a week that has them', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
-        const { rerender } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
-        await waitFor(() => {
-            expect(screen.getByText('2/5')).toBeInTheDocument();
-        });
-        expect(screen.queryByText(/extra$/)).not.toBeInTheDocument();
-
-        rerender(
-            <WeekPlanWidget
-                weekPlan={weekOf(days, { extra_this_week: 1 })}
-                snapshot={snapshot}
-            />,
-        );
-        expect(screen.getByText('+1 extra')).toBeInTheDocument();
-    });
-
-    it('totals an eased week at the eased km and names the original beside it', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
+    it('calls a general-zone week what Plan calls it', () => {
         render(
             <WeekPlanWidget
-                weekPlan={weekOf(days, {
-                    planned_km_this_week: 24.6,
-                    planned_km_eased_from: 26.9,
-                })}
+                weekPlan={weekOf([], { zone: 'general' })}
                 snapshot={snapshot}
             />,
         );
 
-        await waitFor(() => {
-            expectWeekKm('18.2', '24.6');
-        });
+        expect(screen.getByText('of 32.0 · maintain')).toBeInTheDocument();
+    });
+
+    it('states a week with nothing run yet as a plain zero', () => {
+        render(<WeekPlanWidget weekPlan={makeWeekPlan()} snapshot={null} />);
+
         expect(
-            screen.getByText('km', { selector: '.text-text-3' }),
+            screen.getByRole('heading', { name: '0 km this week' }),
         ).toBeInTheDocument();
+    });
+
+    it('names the original total beside an eased week', () => {
+        render(
+            <WeekPlanWidget
+                weekPlan={makeWeekPlan(
+                    {},
+                    { planned_km_this_week: 24.6, planned_km_eased_from: 26.9 },
+                )}
+                snapshot={snapshot}
+            />,
+        );
+
+        expect(screen.getByText('of 24.6 · build')).toBeInTheDocument();
         expect(screen.getByText('26.9')).toBeInTheDocument();
-        expect(screen.getByText('24.6')).toBeInTheDocument();
         expect(screen.getByText('eased')).toBeInTheDocument();
     });
 
-    it('names no original on a week nothing eased', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
-        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
-
-        await waitFor(() => {
-            expectWeekKm('18.2', '32.0');
-        });
-        expect(screen.queryByText(/eased from/)).not.toBeInTheDocument();
-    });
-
-    it('states a week with nothing run yet as a plain zero, not 0.0', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
-        render(
-            <WeekPlanWidget
-                weekPlan={weekOf(days)}
-                snapshot={{ ...snapshot, distance_km: 0, weekly_trimp: null }}
-            />,
-        );
-
-        await waitFor(() => {
-            expectWeekKm('0', '32.0');
-        });
-        expect(screen.getByText('—')).toBeInTheDocument();
-    });
-
-    it('falls back to dashes when no snapshot has been written for the week', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date, id: date.length }));
-        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={null} />);
-
-        await waitFor(() => {
-            expectWeekKm('0', '32.0');
-        });
-        expect(screen.getByText('—')).toBeInTheDocument();
-    });
-
-    it('renders a day glyph icon by session type, not by status', () => {
-        const days = MON_TO_SUN.map((date, i) =>
-            day({
-                date,
-                session_type:
-                    ['tempo', 'easy', 'long', 'rest'][i % 4] ?? 'easy',
-            }),
-        );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
-
-        expect(
-            container.querySelector('[data-icon="Flame"]'),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[data-icon="Feather"]'),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[data-icon="Bed"]'),
-        ).toBeInTheDocument();
-    });
-
-    it('tells overreached apart from a plain done day by glyph, never by color', () => {
+    it('tells overreached apart from a plain done day in its name', () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
                 date,
@@ -259,17 +105,24 @@ describe('WeekPlanWidget', () => {
                 compliance_score: i === 0 ? 154 : 100,
             }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(
-            container.querySelector(
-                '[title^="overreached"] [data-icon="ArrowUp"]',
-            ),
+            screen.getByRole('link', { name: /^mon · overreached/ }),
         ).toBeInTheDocument();
         expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^tue · done/ }),
+        ).toBeInTheDocument();
+    });
+
+    it('names a day skipped before it passed as skipped, not upcoming', () => {
+        const days = MON_TO_SUN.map((date) =>
+            day({ date, skipped: date === TODAY }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^wed · skipped/ }),
         ).toBeInTheDocument();
     });
 
@@ -281,30 +134,15 @@ describe('WeekPlanWidget', () => {
                       session_type: 'rest',
                       status: 'done',
                       ran_anyway: true,
-                      prescribed_km: null,
-                      prescription_why: null,
-                      budget_change: null,
-                      fall_off_tilt: null,
-                      goal_pace: null,
-                      stepping_stone: false,
-                      closes_at_goal_pace: false,
-                      fast_finish: null,
-                      race_long: null,
-                      time_trial: null,
-                      pacing: null,
-                      purpose: null,
-                      hr_cap_bpm: null,
                       actual_km: 4.2,
                   })
                 : day({ date }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('4.2')).toBeInTheDocument();
         expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^tue · done/ }),
         ).toBeInTheDocument();
     });
 
@@ -331,22 +169,29 @@ describe('WeekPlanWidget', () => {
                 ? day({ date, status: 'done', actual_km: 9.4 })
                 : day({ date }),
         );
-        const { container } = render(
-            <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
-        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('9.4')).toBeInTheDocument();
-        expect(screen.getByText('of 8.0')).toBeInTheDocument();
-        expect(screen.getAllByText('8.0')).toHaveLength(6);
+        expect(screen.getAllByText('8.0')).toHaveLength(5);
         expect(
-            screen.getByRole('link', { name: /ran 9\.4 km/ }),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector('[title^="done"] [data-icon="Check"]'),
+            screen.getByRole('link', { name: /^mon · done · .*ran 9\.4 km/ }),
         ).toBeInTheDocument();
     });
 
-    it('leaves a run rest day showing the actual alone, with nothing to be "of"', () => {
+    it('calls a kept rest day rest, as the plan page does', () => {
+        const days = MON_TO_SUN.map((date) =>
+            date === '2026-01-05'
+                ? day({ date, session_type: 'rest', status: 'done' })
+                : day({ date }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^mon · rest/ }),
+        ).toBeInTheDocument();
+    });
+
+    it('leaves a run rest day showing the actual alone', () => {
         const days = MON_TO_SUN.map((date) =>
             date === '2026-01-05'
                 ? day({
@@ -361,17 +206,6 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('4.2')).toBeInTheDocument();
-        expect(screen.queryByText(/^of /)).not.toBeInTheDocument();
-    });
-
-    it('links out to the full plan, which states today once, on the today card', () => {
-        const days = MON_TO_SUN.map((date) => day({ date }));
-        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
-
-        expect(
-            screen.getByRole('link', { name: 'see the plan' }),
-        ).toHaveAttribute('href', '/plan');
-        expect(screen.queryByText(/today ·/)).not.toBeInTheDocument();
     });
 
     it('states every day distance to one decimal, never a bare integer with a k', () => {
@@ -388,42 +222,41 @@ describe('WeekPlanWidget', () => {
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
         expect(screen.getByText('5.0')).toBeInTheDocument();
-        expect(screen.getByText('of 9.1')).toBeInTheDocument();
         expect(screen.queryByText('5k')).not.toBeInTheDocument();
-        expect(screen.queryByText('of 9.1k')).not.toBeInTheDocument();
+    });
+
+    it('names the same planned km the bar shows when the ask differs from the plan', () => {
+        const days = MON_TO_SUN.map((date) =>
+            date === TODAY
+                ? day({ date, distance_km: 9, prescribed_km: 6 })
+                : day({ date }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^wed · .*planned 6\.0 km/ }),
+        ).toHaveTextContent('6.0');
     });
 
     it('links each day into the plan at that day', () => {
         const days = MON_TO_SUN.map((date) => day({ date }));
         render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
 
-        expect(screen.getByRole('link', { name: /^Mon ·/ })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /^mon ·/ })).toHaveAttribute(
             'href',
             '/plan?day=2026-01-05',
         );
-        expect(screen.getByRole('link', { name: /^Sun ·/ })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: /^sun ·/ })).toHaveAttribute(
             'href',
             '/plan?day=2026-01-11',
         );
     });
 
-    it('leads with the week km as the hero number and tiles sessions beside trimp', async () => {
-        const days = MON_TO_SUN.map((date) => day({ date }));
-        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
-
-        await waitFor(() => {
-            expectWeekKm('18.2', '32.0');
-        });
-        const tiles = screen.getByText('sessions').closest('.grid-cols-2');
-        expect(tiles).toHaveClass('grid-cols-2');
-        expect(tiles?.children).toHaveLength(2);
-        expect(tiles?.contains(screen.getByText('trimp'))).toBe(true);
-    });
-
-    it("colors each day cell's edge by its session-type effort", () => {
+    it("colors each day's bar by its session-type effort", () => {
         const days = MON_TO_SUN.map((date, i) =>
             day({
                 date,
+                actual_km: i < 2 ? 8 : null,
                 session_type:
                     ['tempo', 'easy', 'rest', 'long'][i % 4] ?? 'easy',
             }),
@@ -432,11 +265,15 @@ describe('WeekPlanWidget', () => {
             <WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />,
         );
 
-        expect(container.querySelector('.border-citrus')).not.toBeNull();
-        expect(container.querySelector('.border-leaf')).not.toBeNull();
-        expect(
-            container.querySelector('.border-dashed.border-border'),
-        ).not.toBeNull();
+        const fills = [
+            ...container.querySelectorAll(
+                'li [data-bar="day"], li [data-bar="rest"]',
+            ),
+        ].map((bar) => bar.firstElementChild?.className ?? bar.className);
+        expect(fills[0]).toContain('bg-citrus');
+        expect(fills[1]).toContain('bg-leaf');
+        expect(fills[2]).toContain('bg-border');
+        expect(fills[3]).toContain('bg-citrus');
     });
 
     it('renders one cell per day and rings today', () => {
@@ -446,7 +283,7 @@ describe('WeekPlanWidget', () => {
         );
 
         expect(
-            screen.getAllByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/),
+            screen.getAllByText(/^(mon|tue|wed|thu|fri|sat|sun)$/),
         ).toHaveLength(7);
         expect(container.querySelectorAll('li a.ring-inset')).toHaveLength(1);
     });

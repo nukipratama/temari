@@ -71,13 +71,13 @@ export function EffortChip({
         <Chip
             className={cn(CHIP_TINT[band], EFFORT_ICON_CLASS[band], className)}
         >
-            <span className="font-mono font-bold tabular-nums">{score}/10</span>
+            <span className="font-bold tabular-nums">{score}/10</span>
             {` · ${effortWord(score)}`}
         </Chip>
     );
 }
 
-/** The saved score as a chip; tapping it reopens the picker. */
+/** The saved score on one row; tapping it reopens the picker. */
 export function EffortSaved({
     score,
     onChange,
@@ -85,10 +85,11 @@ export function EffortSaved({
     return (
         <button
             type="button"
-            className="focus-ring pressable rounded-full"
+            className="pad-card pressable focus-ring flex w-full items-center justify-between gap-3 rounded-panel bg-card text-left transition-colors hover:bg-muted"
             aria-label={`change effort score, ${score} of 10, ${effortWord(score)}`}
             onClick={onChange}
         >
+            <span className="type-body font-bold">how it felt</span>
             <EffortChip score={score} />
         </button>
     );

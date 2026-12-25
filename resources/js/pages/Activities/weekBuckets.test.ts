@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { weeklySnapshot } from '@/components/catalogue/fixtures';
 import { defined } from '@/test/defined';
 
 import { run } from './runFixture';
-import { groupByWeek, type RunWithDetail } from './weekBuckets';
+import {
+    groupByWeek,
+    runsLabel,
+    weekTotals,
+    type RunWithDetail,
+} from './weekBuckets';
 
 describe('groupByWeek', () => {
     it('buckets runs by ISO week, Monday-start', () => {
@@ -20,7 +26,6 @@ describe('groupByWeek', () => {
         expect(defined(buckets[0]).weekEnding).toBe('2026-05-24');
         expect(defined(buckets[0]).runs.length).toBe(2);
         expect(defined(buckets[0]).totalKm).toBeCloseTo(10);
-        expect(defined(buckets[0]).totalTrimp).toBe(100);
     });
 
     it('collects dateless runs into one bucket at the end', () => {
@@ -32,48 +37,68 @@ describe('groupByWeek', () => {
         expect(buckets[buckets.length - 1]).toMatchObject({
             weekStart: 'orphans',
             weekEnding: 'orphans',
-            label: 'No date',
+            label: 'no date',
             totalKm: 5,
-            totalTrimp: 50,
         });
     });
 
     it('skips a row with no detail rather than throwing', () => {
         const headless = {
             id: 1,
-            user_id: 1,
-            analyzed_at: null,
             detail: null,
         } as unknown as RunWithDetail;
 
         expect(groupByWeek([headless])).toEqual([]);
     });
 
-    it('leaves TRIMP unknown when a week ran but nothing scored', () => {
+    it('counts a run with no distance as a run of zero km', () => {
         const bare = run(101, 'No metrics', '2026-05-19T06:00:00');
         bare.detail.distance = null;
-        bare.detail.trimp_edwards = null;
 
-        const [maybeBucket] = groupByWeek([bare]);
-        const bucket = defined(maybeBucket);
+        const bucket = defined(groupByWeek([bare])[0]);
+
+        expect(bucket.runs).toHaveLength(1);
         expect(bucket.totalKm).toBe(0);
-        expect(bucket.totalTrimp).toBeNull();
     });
+});
 
-    it('keeps a summary-only week apart from the scored week beside it', () => {
-        const scored = run(101, 'With HR', '2026-05-19T06:00:00');
-        const unscored = run(102, 'No HR', '2026-05-12T06:00:00');
-        unscored.detail.trimp_edwards = null;
+describe('weekTotals', () => {
+    const bucket = defined(
+        groupByWeek([run(101, 'Tuesday', '2026-05-19T06:00:00')])[0],
+    );
 
-        const [maybeScoredWeek, maybeUnscoredWeek] = groupByWeek([
-            scored,
-            unscored,
-        ]);
-        const scoredWeek = defined(maybeScoredWeek);
-        const unscoredWeek = defined(maybeUnscoredWeek);
+    it.each([
+        ['no snapshot', null, { runs: 1, km: 5 }],
+        [
+            'the running week, whose snapshot may be stale',
+            weeklySnapshot({ is_current_week: true, runs: 9, distance_km: 90 }),
+            { runs: 1, km: 5 },
+        ],
+        [
+            'a closed week',
+            weeklySnapshot({
+                is_current_week: false,
+                runs: 4,
+                distance_km: 35.5,
+            }),
+            { runs: 4, km: 35.5 },
+        ],
+        [
+            'a closed week with an empty snapshot',
+            weeklySnapshot({
+                is_current_week: false,
+                runs: null,
+                distance_km: null,
+            }),
+            { runs: 1, km: 5 },
+        ],
+    ])('totals %s', (_, snapshot, totals) => {
+        expect(weekTotals(bucket, snapshot)).toEqual(totals);
+    });
+});
 
-        expect(scoredWeek.totalTrimp).toBe(50);
-        expect(unscoredWeek.totalTrimp).toBeNull();
-        expect(unscoredWeek.runs.length).toBe(1);
+describe('runsLabel', () => {
+    it('counts one run without an s', () => {
+        expect([0, 1, 2].map(runsLabel)).toEqual(['0 runs', '1 run', '2 runs']);
     });
 });

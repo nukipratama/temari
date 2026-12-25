@@ -1,44 +1,22 @@
 import type { EditablePlanDay, PlanDay } from '@/lib/plan';
 
-import { planDay } from '@/components/catalogue/fixtures';
-import DayDetail, { DayHeadline } from '@/components/plan/DayDetail';
+import { editablePlanDay } from '@/components/catalogue/fixtures';
+import DayDetail from '@/components/plan/DayDetail';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
-function editable(day: PlanDay): EditablePlanDay {
-    return {
-        ...day,
-        actions: { move: true, skip: true, restore: false },
-        move_targets: [],
-        move_warnings: {},
-        made_up_on: null,
-        pending_drop: null,
-    };
-}
-
 const dropped = (override: PlanDay['override']) =>
-    editable(
-        planDay({
-            date: '2026-11-19',
-            distance_km: 8,
-            asked_km: 8,
-            dropped_from: { session_type: 'tempo', time_trial: false },
-            override,
-        }),
-    );
+    editablePlanDay({
+        date: '2026-11-19',
+        distance_km: 8,
+        asked_km: 8,
+        dropped_from: { session_type: 'tempo', time_trial: false },
+        override,
+    });
 
 function Panel({ day }: Readonly<{ day: EditablePlanDay }>) {
     return (
         <div className="max-w-sm">
-            <DayHeadline day={day} />
-            <div className="mt-3">
-                <DayDetail
-                    day={day}
-                    weekDays={[day]}
-                    onMove={() => {}}
-                    onSkip={() => {}}
-                    onUnskip={() => {}}
-                />
-            </div>
+            <DayDetail day={day} />
         </div>
     );
 }
@@ -49,8 +27,8 @@ const REASON =
 export default {
     name: 'DayDetail',
     description:
-        'A changed day leads with was → now, one line of why, and its bring-back or the rule that locks it; the full reason opens from a "why" link on that line, move and skip behind "more actions".',
-    usage: `<DayDetail day={day} weekDays={days} onMove={move} onSkip={skip} onUnskip={unskip} />`,
+        'Everything behind a day\'s "full session": how it went, was → now with one line of why, what the session is for, its shape and its runs. The edits themselves sit in the hero.',
+    usage: `<DayDetail day={day} />`,
     states: [
         {
             name: 'dropped, can bring back',
@@ -86,21 +64,17 @@ export default {
             name: 'next week, drop set',
             render: () => (
                 <Panel
-                    day={{
-                        ...editable(
-                            planDay({
-                                date: '2026-11-25',
-                                distance_km: 3.7,
-                                asked_km: 3.7,
-                            }),
-                        ),
+                    day={editablePlanDay({
+                        date: '2026-11-25',
+                        distance_km: 3.7,
+                        asked_km: 3.7,
                         pending_drop: {
                             session_type: 'interval',
                             time_trial: true,
                             why: "friday's long run went 18 min over your heart-rate cap",
                             blocker: null,
                         },
-                    }}
+                    })}
                 />
             ),
         },
@@ -108,21 +82,17 @@ export default {
             name: 'next week, drop set near the race',
             render: () => (
                 <Panel
-                    day={{
-                        ...editable(
-                            planDay({
-                                date: '2026-11-25',
-                                distance_km: 3.7,
-                                asked_km: 3.7,
-                            }),
-                        ),
+                    day={editablePlanDay({
+                        date: '2026-11-25',
+                        distance_km: 3.7,
+                        asked_km: 3.7,
                         pending_drop: {
                             session_type: 'interval',
                             time_trial: true,
                             why: "friday's long run went 18 min over your heart-rate cap",
                             blocker: 'race week',
                         },
-                    }}
+                    })}
                 />
             ),
         },

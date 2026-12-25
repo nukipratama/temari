@@ -31,6 +31,7 @@ export default function FlagWrong({
     label,
     flagged = false,
     compact = false,
+    className,
 }: Readonly<{
     subjectType: FeedbackSubject;
     subjectId: number;
@@ -40,6 +41,7 @@ export default function FlagWrong({
     flagged?: boolean;
     /** Draw on a small box, keeping the 44px target — see {@link COMPACT_BUTTON_CLASS}. */
     compact?: boolean;
+    className?: string;
 }>) {
     const isDemo = useSharedProps().auth.user?.is_demo === true;
     const [open, setOpen] = useState(false);
@@ -64,6 +66,7 @@ export default function FlagWrong({
                     className={cn(
                         box,
                         'focus-ring pressable text-text-3 transition-colors hover:text-foreground',
+                        className,
                     )}
                 >
                     <Icon icon={Flag} className="size-5" aria-hidden />

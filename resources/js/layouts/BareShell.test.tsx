@@ -94,7 +94,7 @@ describe('BareShell', () => {
         render(<BareShell>content</BareShell>);
 
         expect(
-            screen.queryByText(/catching her breath/),
+            screen.queryByText(/catching our breath/),
         ).not.toBeInTheDocument();
         expect(
             screen.queryByText(/still reading through your runs/),

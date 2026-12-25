@@ -3,7 +3,6 @@ import { ChevronRight, LoaderCircle } from 'lucide-react';
 import type { ForecastWeek, PlanWeek, SeasonSummaryWeek } from '@/lib/plan';
 
 import Chip from '@/components/ui/Chip';
-import Eyebrow from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { formatKm, weekRangeLabel } from '@/lib/pace';
@@ -81,7 +80,7 @@ export default function WeeksList({
                         </span>
                     )}
                 </span>
-                <span className="flex-none text-right font-mono text-xs tabular-nums text-text-2">
+                <span className="flex-none text-right text-xs tabular-nums text-text-2">
                     <WeekKm week={week} forecast={forecast} />
                     {week.adherence_pct !== null && (
                         <span className="block">{week.adherence_pct}%</span>
@@ -124,9 +123,6 @@ export default function WeeksList({
 
     return (
         <div>
-            <Eyebrow as="h2" token="small" className="mb-2.5 text-foreground">
-                Season weeks
-            </Eyebrow>
             <ol
                 aria-label="season weeks"
                 className="divide-y divide-dashed divide-border"

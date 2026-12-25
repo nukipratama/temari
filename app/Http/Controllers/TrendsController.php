@@ -6,14 +6,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Enums\PlanPhase;
-use App\Enums\SessionType;
 use App\Models\AI\Analysis;
+use App\Models\PersonalRecord;
 use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\AI\AnalysisType;
 use App\Services\Run\Metrics\TrainingLoad;
-use App\Services\Run\Plan\RacePresenter;
 use App\Services\Run\Plan\SupportedTimeHistory;
 use App\Services\Run\Story\BriefingContext;
 use Illuminate\Http\Request;
@@ -23,10 +22,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * /trends — Temari's read up top, then three stacked comparisons:
- * this week against last (the gain and the cost), long-term load (the CTL
- * chart lives here), and the race target against the time recent runs
- * support — or, with no race set, the athlete's own year.
+ * /trends: long-term load as the hero with Temari's line, this week against
+ * last, what the load is made of, the race-distance records, and the time
+ * recent runs support over the race's season.
  */
 class TrendsController extends Controller
 {
@@ -35,7 +33,6 @@ class TrendsController extends Controller
     public function __invoke(
         Request $request,
         TrainingLoad $trainingLoad,
-        RacePresenter $racePresenter,
         ResolveActiveRaceAction $activeRace,
         SupportedTimeHistory $history,
     ): Response {
@@ -49,7 +46,7 @@ class TrendsController extends Controller
             'ctlTrend' => Inertia::defer(fn (): array => $trainingLoad->ctlTrend($user, 365)),
             'chartAnnotations' => Inertia::defer(fn (): array => $this->chartAnnotations($user, $today)),
             'narration' => Inertia::defer(fn (): array => $this->narration($user)),
-            'raceOutlook' => Inertia::defer(fn (): ?array => $this->raceOutlook($user, $racePresenter)),
+            'records' => Inertia::defer(fn (): array => PersonalRecord::raceDistanceBests($user->id)),
             'supportedHistory' => Inertia::defer(fn (): ?array => $this->supportedHistory($user, $today, $activeRace, $history)),
         ]);
     }
@@ -65,23 +62,6 @@ class TrendsController extends Controller
     }
 
     /**
-     * The active race's ambition and support, from the same presenter /race
-     * uses, so the two pages show one supported time.
-     *
-     * @return array{ambition: array<string, mixed>, support: array<string, mixed>}|null
-     */
-    private function raceOutlook(User $user, RacePresenter $racePresenter): ?array
-    {
-        $race = RaceGoal::query()->where('user_id', $user->id)->active()->first();
-        if ($race === null) {
-            return null;
-        }
-        $presented = $racePresenter->present($user, $race);
-
-        return ['ambition' => $presented['ambition'], 'support' => $presented['support']];
-    }
-
-    /**
      * @return array{target_time_sec: int, points: list<array{date: string, supported_time_sec: int, source: array{distance_m: int, date: string}|null, new_source: bool}>}|null
      */
     private function supportedHistory(User $user, Carbon $today, ResolveActiveRaceAction $activeRace, SupportedTimeHistory $history): ?array
@@ -92,8 +72,8 @@ class TrendsController extends Controller
     }
 
     /**
-     * The gain half of "vs last week" — km and runs this week against last week
-     * through the same weekday, reusing BriefingContext's own comparison.
+     * Km and runs this week against last week through the same weekday, reusing
+     * BriefingContext's own comparison.
      *
      * @return array{
      *     this_week_km: float|null,
@@ -101,8 +81,7 @@ class TrendsController extends Controller
      *     this_week_runs: int|null,
      *     last_week_runs: int|null,
      *     date_ranges: array{
-     *         this_week: array{start: string, end: string},
-     *         last_week: array{start: string, end: string},
+     *         this_week: array{end: string},
      *         load: array{start: string, end: string}
      *     }
      * }
@@ -110,7 +89,6 @@ class TrendsController extends Controller
     private function weekComparison(User $user, Carbon $today): array
     {
         $context = BriefingContext::forUser($user, $today);
-        $weekRanges = BriefingContext::weekToDateRanges($today);
 
         return [
             'this_week_km' => $context->thisWeekKm,
@@ -118,14 +96,7 @@ class TrendsController extends Controller
             'this_week_runs' => $context->thisWeekRuns,
             'last_week_runs' => $context->lastWeekRuns,
             'date_ranges' => [
-                'this_week' => [
-                    'start' => $weekRanges['this_week_start']->toDateString(),
-                    'end' => $today->toDateString(),
-                ],
-                'last_week' => [
-                    'start' => $weekRanges['last_week_start']->toDateString(),
-                    'end' => $weekRanges['last_week_through']->toDateString(),
-                ],
+                'this_week' => ['end' => $today->toDateString()],
                 'load' => [
                     'start' => $today->copy()->subDays(6)->toDateString(),
                     'end' => $today->toDateString(),
@@ -135,29 +106,21 @@ class TrendsController extends Controller
     }
 
     /**
-     * Deload weeks and race day, read off the athlete's plan history rather
-     * than guessed from the fitness curve — the fitness chart's markers.
+     * Deload weeks, read off the athlete's plan history rather than guessed
+     * from the fitness curve — the fitness chart's markers.
      *
-     * @return array{deload: array<int, string>, race: array<int, string>}
+     * @return array{deload: array<int, string>}
      */
     private function chartAnnotations(User $user, Carbon $today): array
     {
         $start = $today->copy()->subDays(TrainingLoad::CONVERGED_LOOKBACK_DAYS - 1);
 
-        $sessions = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
-            ->where(fn ($query) => $query
-                ->where('phase', PlanPhase::Deload)
-                ->orWhere('session_type', SessionType::Race))
-            ->get(['date', 'phase', 'session_type']);
-
         return [
-            'deload' => $sessions->where('phase', PlanPhase::Deload)
-                ->map(fn (PlannedSession $session): string => $session->date->toDateString())
-                ->values()
-                ->all(),
-            'race' => $sessions->where('session_type', SessionType::Race)
+            'deload' => PlannedSession::query()
+                ->where('user_id', $user->id)
+                ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
+                ->where('phase', PlanPhase::Deload)
+                ->get(['date'])
                 ->map(fn (PlannedSession $session): string => $session->date->toDateString())
                 ->values()
                 ->all(),
@@ -165,7 +128,7 @@ class TrendsController extends Controller
     }
 
     /**
-     * The verdict card's own Analysis payload — the single `arc` row.
+     * The hero's Analysis payload, the single `arc` row.
      *
      * @return array<string, mixed>
      */

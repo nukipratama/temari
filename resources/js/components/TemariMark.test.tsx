@@ -40,7 +40,7 @@ describe('TemariMark', () => {
         expect(svg?.getAttribute('height')).toBe('56');
     });
 
-    it('recolours only the inner arc, so the brand hue never flips', () => {
+    it('recolours only the inner arc unless told otherwise', () => {
         const { container } = render(<TemariMark color="var(--color-cream)" />);
         const [outer, inner] = arcsOf(container);
 
@@ -50,6 +50,16 @@ describe('TemariMark', () => {
         expect(defined(inner).getAttribute('stroke')).toBe(
             'var(--color-cream)',
         );
+    });
+
+    it('draws in one color where lime would not show', () => {
+        const { container } = render(
+            <TemariMark color="currentColor" outerColor="var(--color-sky)" />,
+        );
+        const [outer, inner] = arcsOf(container);
+
+        expect(defined(outer).getAttribute('stroke')).toBe('var(--color-sky)');
+        expect(defined(inner).getAttribute('stroke')).toBe('currentColor');
     });
 
     it('is decorative, so it carries no accessible name', () => {

@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import type {
     HardSecondsKm,
@@ -8,17 +8,21 @@ import type {
     StreamSummaryPerKm,
 } from '@/types/inertia';
 
-import Eyebrow from '@/components/ui/Eyebrow';
+import FoldToggle from '@/components/temari/FoldToggle';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 import { formatHardMinutes } from '@/lib/hardMinutes';
 import { lazyIsland } from '@/lib/lazyIsland';
-import { formatKm, formatPace } from '@/lib/pace';
+import { formatKm } from '@/lib/pace';
 import { computeBarWidth, paceScale, paceSecOf } from '@/lib/splits';
 
-const CHART_HEIGHT = 116;
-/** Padding inside the HR band so the polyline never touches the chart edges. */
-const HR_TRACK_TOP = 12;
+const CHART_HEIGHT = 104;
+const HR_HEIGHT = 44;
+/** Padding inside the HR strip so the polyline never touches its edges. */
+const HR_TRACK_TOP = 4;
+/** Past this many bars the axis counts in fives. */
+const EVERY_KM_TICKS = 12;
+const CROWDED_BARS = 21;
 
 interface SplitTip {
     key: string;
@@ -41,6 +45,18 @@ interface Bar {
     cost: HardSecondsKm | null;
 }
 
+/** A pace printed above every bar only where the column is wide enough to hold them all. */
+function paceLabelClass(bars: number): string {
+    if (bars <= 8) {
+        return 'block';
+    }
+    if (bars <= 10) {
+        return 'hidden @min-[22rem]:block';
+    }
+
+    return bars <= CROWDED_BARS ? 'hidden @min-[40rem]:block' : 'hidden';
+}
+
 const HardMinuteHeatLine = lazyIsland(
     () => import('@/components/run/HardMinuteHeatLine'),
 );
@@ -53,7 +69,7 @@ function LegendSwatch({
     children,
 }: Readonly<{ fill: string; children: string }>) {
     return (
-        <span className="flex items-center gap-1 text-label-micro text-text-3">
+        <span className="type-label flex items-center gap-1.5 text-text-2">
             <i aria-hidden className={cn('size-2.5 rounded-full', fill)} />
             {children}
         </span>
@@ -87,11 +103,10 @@ function CostFill({ cost }: Readonly<{ cost: HardSecondsKm }>) {
 }
 
 /**
- * Per-km splits as a bar chart — taller bar, faster km — with heart rate
- * traced over it as a dashed line and a tap-to-read tooltip, the way the
- * prototype's `SplitsChartCard` draws them. Given the run's hard minutes, the
- * header states what the run spent from the week's budget and each bar is
- * coloured by what its seconds cost.
+ * The km splits as bars, taller for a faster km, with its pace above it. A run
+ * whose hard minutes are known colors each bar by what its seconds cost. A tap
+ * on a bar reads that km out; `read more` opens the heart rate under the bars,
+ * the color key and the heat behind a high heart rate.
  */
 export default function SplitsChart({
     rows,
@@ -99,18 +114,18 @@ export default function SplitsChart({
     hardMinutes = null,
     feelsLikeC = null,
     dewPointC = null,
-    className,
 }: Readonly<{
     rows: StreamSummaryPerKm[];
     partial?: StreamSummaryPartial | null;
     hardMinutes?: RunHardMinutes | null;
     feelsLikeC?: number | null;
     dewPointC?: number | null;
-    className?: string;
 }>) {
     const chartRef = useRef<HTMLDivElement>(null);
     const tipRef = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState<SplitTip | null>(null);
+    const [open, setOpen] = useState(false);
+    const detailsId = useId();
 
     useLayoutEffect(() => {
         if (!tip || !tipRef.current || !chartRef.current) return;
@@ -139,7 +154,7 @@ export default function SplitsChart({
         pace: row.pace ?? null,
         hr: row.avg_hr ?? null,
         cadence: row.avg_cadence_spm ?? null,
-        fastest: fastest != null && paceSecOf(row) === fastest,
+        fastest: row === fastestRow,
         partial: false,
         cost: costByKm.get(row.km) ?? null,
     }));
@@ -188,55 +203,25 @@ export default function SplitsChart({
         );
     }
 
+    const crowded = bars.length > CROWDED_BARS;
+    const labelClass = paceLabelClass(bars.length);
+
     return (
-        <section className={className}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <Eyebrow as="h2" token="small" tone="ink-2">
-                    Splits per km
-                </Eyebrow>
+        <section className="@container">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className="type-title">splits</h2>
                 {hardMinutes && (
-                    <span
+                    <p
                         className={cn(
-                            'font-mono text-xs tabular-nums',
+                            'type-label',
                             hardMinutes.minutes > 0
                                 ? 'text-ember-ink'
-                                : 'text-foreground',
+                                : 'text-text-2',
                         )}
                     >
                         {formatHardMinutes(hardMinutes.minutes)} hard min
-                    </span>
+                    </p>
                 )}
-            </div>
-            <p className="mb-1.5 mt-0.5 font-sans text-xs text-text-3">
-                {costed
-                    ? 'taller bar, faster km · colour is what each minute cost · dashed line tracks heart rate. tap a bar for its pace.'
-                    : 'taller bar, faster km · dashed line tracks heart rate — tap a bar for its pace.'}
-            </p>
-            <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                {costed ? (
-                    <>
-                        <LegendSwatch fill="bg-leaf">easy</LegendSwatch>
-                        <LegendSwatch fill={HIGH_HR_EASY_PACE_FILL}>
-                            high HR, easy pace
-                        </LegendSwatch>
-                        <LegendSwatch fill="bg-ember">hard</LegendSwatch>
-                    </>
-                ) : (
-                    <span className="flex items-center gap-1 text-label-micro text-text-3">
-                        <i
-                            aria-hidden
-                            className="h-[3px] w-3 rounded-full bg-horizon"
-                        />
-                        Pace
-                    </span>
-                )}
-                <span className="flex items-center gap-1 text-label-micro text-text-3">
-                    <i
-                        aria-hidden
-                        className="h-[3px] w-3 rounded-full bg-[repeating-linear-gradient(90deg,var(--color-foreground)_0_3px,transparent_3px_5px)]"
-                    />
-                    Heart rate
-                </span>
             </div>
 
             <div ref={chartRef} className="relative">
@@ -247,10 +232,10 @@ export default function SplitsChart({
                         className="absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-sm bg-ink px-2.5 py-1.5 text-center shadow-e2"
                         style={{ top: -8, left: tip.x }}
                     >
-                        <div className="font-mono text-xs font-bold tabular-nums text-cream">
+                        <div className="text-xs font-bold tabular-nums text-cream">
                             {tip.pace}/km
                         </div>
-                        <div className="mt-0.5 font-mono text-xs tabular-nums text-cream/80">
+                        <div className="mt-0.5 text-xs tabular-nums text-cream/80">
                             ♡ {tip.hr ?? '—'} · {tip.cadence ?? '—'} spm
                         </div>
                         <span
@@ -259,11 +244,7 @@ export default function SplitsChart({
                         />
                     </div>
                 )}
-                <HrTrace bars={bars} />
-                <div
-                    className="flex items-end gap-[5px]"
-                    style={{ height: CHART_HEIGHT }}
-                >
+                <div className={cn('flex', crowded ? 'gap-0.5' : 'gap-1')}>
                     {bars.map((bar) => (
                         <button
                             key={bar.key}
@@ -275,7 +256,7 @@ export default function SplitsChart({
                             type="button"
                             onClick={(event) => selectBar(event, bar)}
                             aria-label={`Km ${bar.tick}, ${bar.pace ?? 'no'} pace`}
-                            className="pressable focus-ring flex h-full flex-1 flex-col items-center justify-end gap-1 rounded-xs"
+                            className="pressable focus-ring flex min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-sm"
                         >
                             {bar.fastest && (
                                 <Icon
@@ -286,9 +267,18 @@ export default function SplitsChart({
                                     className="flex-none fill-current text-icon-accent"
                                 />
                             )}
+                            <span
+                                aria-hidden
+                                className={cn(
+                                    'type-label whitespace-nowrap text-foreground',
+                                    labelClass,
+                                )}
+                            >
+                                {bar.pace}
+                            </span>
                             <div
                                 className={cn(
-                                    'flex w-full flex-col overflow-hidden rounded-t-xs transition-opacity',
+                                    'flex w-full flex-col overflow-hidden rounded-sm transition-opacity',
                                     bar.partial
                                         ? 'border border-dashed border-border-strong'
                                         : bar.cost
@@ -302,54 +292,74 @@ export default function SplitsChart({
                             >
                                 {bar.cost && <CostFill cost={bar.cost} />}
                             </div>
-                            <span className="font-mono text-xs tabular-nums text-text-3">
-                                {bar.tick}
+                            <span className="type-label h-[1.35em] whitespace-nowrap text-text-2">
+                                {(bars.length <= EVERY_KM_TICKS ||
+                                    Number(bar.tick) % 5 === 0) &&
+                                    bar.tick}
                             </span>
                         </button>
                     ))}
                 </div>
             </div>
 
-            {hardMinutes && (
-                <HardMinuteHeatLine
-                    hardMinutes={hardMinutes}
-                    feelsLikeC={feelsLikeC}
-                    dewPointC={dewPointC}
-                />
-            )}
-
-            {fastestRow?.pace != null && fastest != null && (
-                <div className="mt-4 flex items-center justify-between gap-3 rounded-sm bg-muted px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                        <Icon
-                            icon={Star}
-                            width={14}
-                            height={14}
-                            aria-hidden
-                            className="flex-none fill-current text-icon-accent"
-                        />
-                        <span className="font-sans text-xs font-bold text-foreground">
-                            km {fastestRow.km} · fastest
-                            {fastestRow.avg_hr != null &&
-                                ` · ${fastestRow.avg_hr} bpm`}
-                        </span>
-                    </div>
-                    <span className="font-mono text-sm font-bold tabular-nums text-icon-accent">
-                        {formatPace(fastest)}/km
-                    </span>
-                </div>
-            )}
+            <FoldToggle
+                expanded={open}
+                onClick={() => setOpen((was) => !was)}
+                controls={detailsId}
+                className="hit-area mt-2"
+            />
+            <div id={detailsId}>
+                {open && (
+                    <>
+                        <HrTrace bars={bars} />
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span className="type-label text-text-2">
+                                taller is faster
+                            </span>
+                            {costed && (
+                                <>
+                                    <LegendSwatch fill="bg-leaf">
+                                        easy
+                                    </LegendSwatch>
+                                    <LegendSwatch fill={HIGH_HR_EASY_PACE_FILL}>
+                                        high HR, easy pace
+                                    </LegendSwatch>
+                                    <LegendSwatch fill="bg-ember">
+                                        hard
+                                    </LegendSwatch>
+                                </>
+                            )}
+                        </div>
+                        {fastestRow?.pace != null && (
+                            <p className="type-body mt-3 font-bold">
+                                km {fastestRow.km} was fastest,{' '}
+                                {fastestRow.pace}/km
+                                {fastestRow.avg_hr != null &&
+                                    ` at ${fastestRow.avg_hr} bpm`}
+                            </p>
+                        )}
+                        {hardMinutes && (
+                            <HardMinuteHeatLine
+                                hardMinutes={hardMinutes}
+                                feelsLikeC={feelsLikeC}
+                                dewPointC={dewPointC}
+                            />
+                        )}
+                    </>
+                )}
+            </div>
         </section>
     );
 }
 
 /**
- * The heart-rate overlay. Drawn only when at least two bars carry a reading —
- * one point is not a line, and a run with no HR gets no trace at all.
+ * Heart rate km by km, on its own strip under the bars it lines up with. Drawn
+ * only when at least two bars carry a reading: one point is not a line.
  */
 function HrTrace({ bars }: Readonly<{ bars: Bar[] }>) {
-    const readings = bars.map((b) => b.hr);
-    const present = readings.filter((hr): hr is number => hr != null);
+    const present = bars
+        .map((bar) => bar.hr)
+        .filter((hr): hr is number => hr != null);
     if (present.length < 2) {
         return null;
     }
@@ -357,7 +367,7 @@ function HrTrace({ bars }: Readonly<{ bars: Bar[] }>) {
     const min = Math.min(...present);
     const max = Math.max(...present);
     const span = max - min || 1;
-    const band = CHART_HEIGHT - HR_TRACK_TOP * 2;
+    const band = HR_HEIGHT - HR_TRACK_TOP * 2;
     const points = bars
         .map((bar, i) =>
             bar.hr == null
@@ -370,24 +380,27 @@ function HrTrace({ bars }: Readonly<{ bars: Bar[] }>) {
         .join(' ');
 
     return (
-        <svg
-            viewBox={`0 0 100 ${CHART_HEIGHT}`}
-            preserveAspectRatio="none"
-            aria-hidden
-            className="pointer-events-none absolute inset-0 w-full"
-            style={{ height: CHART_HEIGHT }}
-        >
-            <polyline
-                points={points}
-                fill="none"
-                stroke="var(--color-foreground)"
-                strokeWidth="1.5"
-                strokeDasharray="3 2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity=".55"
-                vectorEffect="non-scaling-stroke"
-            />
-        </svg>
+        <div className="mt-3">
+            <p className="type-label text-text-2">
+                heart rate, {min === max ? min : `${min} to ${max}`} bpm
+            </p>
+            <svg
+                viewBox={`0 0 100 ${HR_HEIGHT}`}
+                preserveAspectRatio="none"
+                aria-hidden
+                className="mt-1 w-full"
+                style={{ height: HR_HEIGHT }}
+            >
+                <polyline
+                    points={points}
+                    fill="none"
+                    stroke="var(--color-foreground)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                />
+            </svg>
+        </div>
     );
 }

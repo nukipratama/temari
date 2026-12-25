@@ -6,7 +6,7 @@ import {
     MessageCircle,
     RefreshCw,
 } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import type {
     AnalysisPayload,
@@ -18,10 +18,10 @@ import type {
 import AnalysisStatus, {
     rendersNothing,
 } from '@/components/temari/AnalysisStatus';
-import FoldToggle from '@/components/temari/FoldToggle';
 import TemariMascot, { writingPose } from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import Eyebrow from '@/components/ui/Eyebrow';
+import FoldCard from '@/components/ui/FoldCard';
 import { Icon, IconComponent } from '@/components/ui/Icon';
 import PillButton from '@/components/ui/PillButton';
 import { triggerAnalysis } from '@/hooks/useAnalysisTrigger';
@@ -56,7 +56,6 @@ interface RunLensesProps {
      */
     isChainHead?: boolean;
     inertiaReloadProps?: string[];
-    className?: string;
 }
 
 const DEFAULT_RELOAD_PROPS = ['speechAnalysis', 'runInsight'];
@@ -186,38 +185,6 @@ function ClaimList({
     );
 }
 
-function ClaimDetails({
-    claims,
-    drawn,
-}: Readonly<{
-    claims: RunClaim[];
-    drawn: ReadonlySet<string>;
-}>) {
-    const [open, setOpen] = useState(false);
-    const listId = useId();
-
-    return (
-        <div className="mt-3.5 border-t border-dashed border-border pt-3.5">
-            <FoldToggle
-                expanded={open}
-                onClick={() => setOpen((wasOpen) => !wasOpen)}
-                more="details"
-                less="hide details"
-                controls={listId}
-            />
-            <div id={listId}>
-                {open && (
-                    <ClaimList
-                        claims={claims}
-                        drawn={drawn}
-                        className="mt-2.5"
-                    />
-                )}
-            </div>
-        </div>
-    );
-}
-
 function LensLabel({
     icon,
     children,
@@ -233,10 +200,9 @@ function LensLabel({
 }
 
 /**
- * "What temari says" — the run's story and what stood out, in one voice card.
- * A merged story is one block: its headline, its body at prose width, then its
- * claims. An old run keeps its two `Analysis` rows, separated by a hairline
- * rather than split into two cards.
+ * Temari's read of the run: its headline on the row, the whole of it behind a
+ * tap. A merged story is one block, its body at prose width then its claims; an
+ * old run keeps its two `Analysis` rows, separated by a hairline.
  */
 export default function RunLenses({
     mood,
@@ -245,7 +211,6 @@ export default function RunLenses({
     isChainHead = false,
     inertiaReloadProps = DEFAULT_RELOAD_PROPS,
     drawnAnchors = new Set<string>(),
-    className,
 }: Readonly<RunLensesProps>) {
     const [bulkPending, setBulkPending] = useState(false);
     const paused = useSharedProps().aiPaused ?? false;
@@ -270,120 +235,109 @@ export default function RunLenses({
         return null;
     }
 
+    const headline = story.title ?? '';
+    const pose = writingPose(mood, story, showInsight ? insight : undefined);
+
     return (
-        <section className={className}>
-            <header className="flex items-center gap-3">
-                <TemariMascot
-                    pose={writingPose(
-                        mood,
-                        story,
-                        showInsight ? insight : undefined,
-                    )}
-                    size={40}
-                />
-                <div className="min-w-0 flex-1">
-                    <Eyebrow as="h2" token="small" tone="ink-2">
-                        What temari says
-                    </Eyebrow>
-                    <p className="mt-0.5 text-sm text-text-2">
-                        the story of this run, and what stood out.
-                    </p>
-                </div>
-            </header>
-
-            <div className="mt-3">
-                {showStory && merged && (
-                    <div className="[&_p]:max-w-prose">
-                        <AnalysisStatus
-                            analysis={story}
-                            inertiaReloadProps={inertiaReloadProps}
-                            chained
-                            isChainHead={isChainHead}
-                            allowReanalyze={!isChainHead}
-                            foldAfterSentences={2}
-                            renderContent={(text) => (
-                                <p className="narration">{renderBold(text)}</p>
-                            )}
-                            renderDetails={() =>
-                                (story.claims?.length ?? 0) > 0 && (
-                                    <ClaimDetails
-                                        claims={story.claims ?? []}
-                                        drawn={drawnAnchors}
-                                    />
-                                )
-                            }
-                        />
-                    </div>
-                )}
-
-                {showStory && !merged && (
-                    <>
-                        <LensLabel icon={MessageCircle}>
-                            This run&apos;s story
-                        </LensLabel>
-                        <AnalysisStatus
-                            analysis={story}
-                            inertiaReloadProps={inertiaReloadProps}
-                            chained
-                            isChainHead={isChainHead}
-                            allowReanalyze={!isChainHead}
-                            renderContent={(text) => (
-                                <p className="narration">{renderBold(text)}</p>
-                            )}
-                        />
-                    </>
-                )}
-
-                {showInsight && (
-                    <div
-                        className={cn(
-                            showStory &&
-                                'mt-3.5 border-t border-dashed border-border pt-3.5',
+        <FoldCard
+            title={headline === '' ? 'what temari says' : renderBold(headline)}
+            detail={
+                headline === '' ? 'the story of this run' : 'what temari says'
+            }
+            mark={<TemariMascot pose={pose} size={44} />}
+            voice={headline !== ''}
+            findable
+        >
+            {showStory && merged && (
+                <div className="[&_p]:max-w-prose">
+                    <AnalysisStatus
+                        analysis={{ ...story, title: null }}
+                        inertiaReloadProps={inertiaReloadProps}
+                        chained
+                        isChainHead={isChainHead}
+                        allowReanalyze={!isChainHead}
+                        renderContent={(text) => (
+                            <p className="narration">{renderBold(text)}</p>
                         )}
-                    >
-                        <LensLabel icon={Lightbulb}>What stood out</LensLabel>
-                        <AnalysisStatus
-                            analysis={insight}
-                            inertiaReloadProps={inertiaReloadProps}
-                            chained
-                            isChainHead={isChainHead}
-                            allowReanalyze={false}
-                            renderContent={(text) => (
+                        renderDetails={() =>
+                            (story.claims?.length ?? 0) > 0 && (
                                 <ClaimList
-                                    claims={parseClaims(text)}
+                                    claims={story.claims ?? []}
                                     drawn={drawnAnchors}
+                                    className="mt-3.5 border-t border-border pt-3.5"
                                 />
-                            )}
-                        />
-                    </div>
-                )}
+                            )
+                        }
+                    />
+                </div>
+            )}
 
-                {/* Regenerate is head-only (chained kind); historical runs
-                    resume per-block instead. */}
-                {isChainHead && !paused && (
-                    <div className="mt-3 flex justify-end">
-                        <PillButton
-                            onClick={() => void triggerAll()}
-                            disabled={bulkPending || cooling}
-                            aria-label={cooldownAriaLabel(
-                                cooldownRemaining,
-                                'rereading all',
-                            )}
-                            tone="muted"
-                            size="xs"
-                        >
-                            <Icon
-                                icon={cooling ? Clock : RefreshCw}
-                                width={12}
-                                height={12}
-                                className={cn(bulkPending && 'animate-spin')}
-                                aria-hidden
+            {showStory && !merged && (
+                <>
+                    <LensLabel icon={MessageCircle}>
+                        This run&apos;s story
+                    </LensLabel>
+                    <AnalysisStatus
+                        analysis={story}
+                        inertiaReloadProps={inertiaReloadProps}
+                        chained
+                        isChainHead={isChainHead}
+                        allowReanalyze={!isChainHead}
+                        renderContent={(text) => (
+                            <p className="narration">{renderBold(text)}</p>
+                        )}
+                    />
+                </>
+            )}
+
+            {showInsight && (
+                <div
+                    className={cn(
+                        showStory && 'mt-3.5 border-t border-border pt-3.5',
+                    )}
+                >
+                    <LensLabel icon={Lightbulb}>What stood out</LensLabel>
+                    <AnalysisStatus
+                        analysis={insight}
+                        inertiaReloadProps={inertiaReloadProps}
+                        chained
+                        isChainHead={isChainHead}
+                        allowReanalyze={false}
+                        renderContent={(text) => (
+                            <ClaimList
+                                claims={parseClaims(text)}
+                                drawn={drawnAnchors}
                             />
-                            {rereadLabel(bulkPending, cooldownRemaining)}
-                        </PillButton>
-                    </div>
-                )}
-            </div>
-        </section>
+                        )}
+                    />
+                </div>
+            )}
+
+            {/* Regenerate is head-only (chained kind); historical runs
+                    resume per-block instead. */}
+            {isChainHead && !paused && (
+                <div className="mt-3 flex justify-end">
+                    <PillButton
+                        onClick={() => void triggerAll()}
+                        disabled={bulkPending || cooling}
+                        aria-label={cooldownAriaLabel(
+                            cooldownRemaining,
+                            'rereading all',
+                        )}
+                        tone="muted"
+                        size="xs"
+                    >
+                        <Icon
+                            icon={cooling ? Clock : RefreshCw}
+                            width={12}
+                            height={12}
+                            className={cn(bulkPending && 'animate-spin')}
+                            aria-hidden
+                        />
+                        {rereadLabel(bulkPending, cooldownRemaining)}
+                    </PillButton>
+                </div>
+            )}
+        </FoldCard>
     );
 }

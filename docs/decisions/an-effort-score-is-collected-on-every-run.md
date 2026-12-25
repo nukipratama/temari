@@ -17,6 +17,8 @@ code_refs:
 
 > **Amended (2026-10-02):** the Today prompt was removed and the run-page picker moved to the top of the page, above the hero, while the run is unscored (#1581).
 
+> **Placement superseded (2026-12-24)** by [[the-run-page-leads-with-the-run]]: the picker sits open under the splits, and a saved score is one row there.
+
 **Status:** Accepted (2026-10-02). Built in #1554 after the owner's scope change on that issue. Leaves [[unscored-load-is-null-not-zero]] unchanged: a run without heart rate is still unscored for load.
 
 ## Context

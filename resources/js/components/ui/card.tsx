@@ -6,8 +6,8 @@ export type CardTone = 'default' | 'empty';
 export type CardPadding = 'none' | 'panel' | 'card' | 'hero';
 
 const TONE_CLASS: Record<CardTone, string> = {
-    default: 'border-border',
-    empty: 'border-border-strong',
+    default: '',
+    empty: 'border border-dashed border-border-strong',
 };
 
 const PADDING_CLASS: Record<CardPadding, string> = {
@@ -41,7 +41,7 @@ function Card({
             'data-slot': 'card',
             'data-tone': tone,
             className: cn(
-                'rounded-panel border bg-card text-card-foreground shadow-e1',
+                'rounded-panel bg-card text-card-foreground',
                 TONE_CLASS[tone],
                 PADDING_CLASS[padding],
                 className,

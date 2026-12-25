@@ -9,22 +9,20 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * Builds the season read models shared by the Plan tab and the Profile page. Purely a read:
- * {@see \App\Services\Run\Plan\PlanPageAssembler} passes the {@see Season} its own
- * `ensureCurrent()` call created, {@see \App\Http\Controllers\ProfileController} passes whatever
- * `peekCurrent()` finds (possibly `null`), so a second page load never triggers season creation.
+ * Builds the season read model for the Plan tab from the {@see Season} that
+ * {@see \App\Services\Run\Plan\PlanPageAssembler} ensured.
  */
 final readonly class SeasonPayloadBuilder
 {
     public function __construct(
-        private SeasonGoalResolver $seasonGoalResolver,
+        private SeasonGoalResolver $goals,
     ) {
     }
 
     /**
-     * @return array{starts_at: string, ends_at: string, week_index: int, total_weeks: int}|null
+     * @return array{starts_at: string, ends_at: string, week_index: int, total_weeks: int, goals: list<array{id: int, title: string, current: int|float, target: int|float, unit: string, is_completed: bool}>}|null
      */
-    public function seasonPayload(?Season $season, Carbon $today): ?array
+    public function seasonPayload(User $user, ?Season $season, Carbon $today): ?array
     {
         if (!$season instanceof Season) {
             return null;
@@ -39,22 +37,7 @@ final readonly class SeasonPayloadBuilder
             'ends_at' => $season->ends_at->toDateString(),
             'week_index' => $weekIndex,
             'total_weeks' => $totalWeeks,
-        ];
-    }
-
-    /**
-     * @return array{starts_at: string, ends_at: string, goals: list<array{id: int, title: string, current: int|float, target: int|float, unit: string, is_completed: bool}>}|null
-     */
-    public function profileSeasonPayload(User $user, ?Season $season, Carbon $today): ?array
-    {
-        if (!$season instanceof Season) {
-            return null;
-        }
-
-        return [
-            'starts_at' => $season->starts_at->toDateString(),
-            'ends_at' => $season->ends_at->toDateString(),
-            'goals' => $this->seasonGoalResolver->forSeason($user, $season, today: $today),
+            'goals' => $this->goals->forSeason($user, $season, today: $today),
         ];
     }
 }

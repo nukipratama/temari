@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Plan;
 
 use Illuminate\Support\Collection;
+use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
@@ -30,6 +31,7 @@ final readonly class SeasonSummaryBuilder
     public function __construct(
         private TrainingBaseline $baseline,
         private CurrentWeekPlanBuilder $currentWeekPlan,
+        private ResolvePlannedSessionsAction $plannedSessions,
     ) {
     }
 
@@ -41,14 +43,9 @@ final readonly class SeasonSummaryBuilder
      */
     public function adherencePct(User $user, Season $season): ?int
     {
-        /** @var Collection<int, int> $complianceScores */
-        $complianceScores = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$season->starts_at->toDateString(), $season->ends_at->toDateString()])
-            ->whereNotNull('compliance_score')
-            ->pluck('compliance_score');
-        $scores = $complianceScores
-            ->map(fn (int $score): int => min(100, $score));
+        $scores = $this->scoredSessions($user, $season)
+            ->filter(static fn (PlannedSession $s): bool => $s->date->gte($season->starts_at))
+            ->map(static fn (PlannedSession $s): int => min(100, (int) $s->compliance_score));
 
         return $scores->isEmpty() ? null : (int) round((float) $scores->avg());
     }
@@ -72,12 +69,8 @@ final readonly class SeasonSummaryBuilder
             ->all();
 
         $currentWeekKey = $today->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-        $adherenceByWeekStart = PlannedSession::query()
-            ->where('user_id', $user->id)
-            ->whereBetween('date', [$season->starts_at->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), $season->ends_at->toDateString()])
-            ->where('date', '<', $currentWeekKey)
-            ->whereNotNull('compliance_score')
-            ->get(['date', 'compliance_score'])
+        $adherenceByWeekStart = $this->scoredSessions($user, $season)
+            ->filter(static fn (PlannedSession $s): bool => $s->date->toDateString() < $currentWeekKey)
             ->groupBy(fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString())
             ->map(fn ($week): int => (int) round((float) $week->avg(fn (PlannedSession $s): int => min(100, (int) $s->compliance_score))))
             ->all();
@@ -106,6 +99,13 @@ final readonly class SeasonSummaryBuilder
         return $result;
     }
 
+    /** @return Collection<int, PlannedSession> from the Monday of the season's first week on */
+    private function scoredSessions(User $user, Season $season): Collection
+    {
+        return ($this->plannedSessions)($user->id, $season->starts_at->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), $season->ends_at->toDateString())
+            ->filter(static fn (PlannedSession $s): bool => $s->compliance_score !== null);
+    }
+
     /**
      * The figure the current week came down from: the arc's own km when the
      * week runs as a reactive deload the arc did not schedule, else the km
@@ -131,14 +131,8 @@ final readonly class SeasonSummaryBuilder
         $race = $season->raceGoal;
         $isSelfScaled = $race === null;
 
-        if ($race !== null) {
-            $raceDistanceM = (float) $race->distance_m;
-            $weeks = PhaseSchedule::forRace($season->starts_at, $race->race_date, $raceDistanceM);
-        } else {
-            $raceDistanceM = null;
-            $totalWeeks = max(1, (int) $season->starts_at->diffInWeeks($season->ends_at) + 1);
-            $weeks = PhaseSchedule::selfScaled($season->starts_at, $totalWeeks);
-        }
+        $raceDistanceM = $race === null ? null : (float) $race->distance_m;
+        $weeks = PhaseSchedule::forSeason($season);
 
         $multipliers = PhaseSchedule::volumeMultipliers(array_column($weeks, 'phase'), $isSelfScaled || $season->increases_held, array_column($weeks, 'zone'));
         $baselineData = $this->baseline->forUser($user, $season->starts_at);

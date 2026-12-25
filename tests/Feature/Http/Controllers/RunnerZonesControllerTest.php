@@ -41,7 +41,7 @@ it('creates a manual runner_profiles row and bumps hr_zones_changed_at', functio
     $this->actingAs($user)
         ->patch('/settings/zones', validZonesPayload())
         ->assertRedirect()
-        ->assertSessionHas('success');
+        ->assertSessionMissing('success');
 
     $profile = RunnerProfile::query()->where('user_id', $user->id)->firstOrFail();
 

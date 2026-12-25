@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActivityDetail } from '@/types/inertia';
 
-import HardMinuteWallet from '@/components/plan/HardMinuteWallet';
-import PlanHeading from '@/components/plan/PlanHeading';
 import VitalsCard from '@/components/run/VitalsCard';
-import { Stat } from '@/components/ui/StatTile';
 
 const TITLE = /\btext-eyebrow-(micro|small|hero)\b/;
 const CAPTION = /\btext-label-(micro|small|hero)\b/;
@@ -24,12 +21,6 @@ const detail: ActivityDetail = {
     trimp_edwards: 70,
 };
 
-function expectTitle(text: string) {
-    const className = screen.getByText(text).className;
-    expect(className).toMatch(TITLE);
-    expect(className).not.toMatch(CAPTION);
-}
-
 function expectCaption(text: string) {
     const className = screen.getByText(text).className;
     expect(className).toMatch(CAPTION);
@@ -37,38 +28,10 @@ function expectCaption(text: string) {
 }
 
 describe('label classification', () => {
-    it('sets a page eyebrow in sans, through the Eyebrow component', () => {
-        render(<PlanHeading action={null} />);
-
-        expectTitle('Plan');
-    });
-
-    it('sets a block title that used a raw utility in sans', () => {
-        render(
-            <HardMinuteWallet
-                budget={{
-                    cap_minutes: 60,
-                    spent_minutes: 29,
-                    booked_minutes: 15,
-                    left_minutes: 16,
-                }}
-            />,
-        );
-
-        expectTitle('Hard min this week');
-    });
-
-    it('splits one card by meaning, a title above its figures and captions beside them', () => {
+    it('sets the labels beside the figures of a card as captions', () => {
         render(<VitalsCard detail={detail} summary={{}} />);
 
-        expectTitle('Vitals');
         expectCaption('Heart rate');
         expectCaption('avg bpm');
-    });
-
-    it('keeps the caption beside a raw-utility figure mono', () => {
-        render(<Stat label="km this week" value="12.0" />);
-
-        expectCaption('km this week');
     });
 });

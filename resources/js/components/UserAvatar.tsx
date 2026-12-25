@@ -5,13 +5,11 @@ import { cn } from '@/lib/cn';
 const SIZE_CLASS = {
     sm: 'h-8 w-8',
     md: 'h-9 w-9',
-    lg: 'h-11 w-11',
 } as const;
 
 const FONT_CLASS = {
     sm: 'text-[0.9375rem]',
     md: 'text-[1.0625rem]',
-    lg: 'text-xl',
 } as const;
 
 const FALLBACK_DELAY_MS = 600;
@@ -19,8 +17,8 @@ const FALLBACK_DELAY_MS = 600;
 interface UserAvatarProps {
     name: string;
     avatarUrl: string | null;
-    /** `sm` is the mobile top bar (h-8), `md` the default (h-9), `lg` Profile's own header circle (h-11). */
-    size?: 'sm' | 'md' | 'lg';
+    /** `sm` is the mobile top bar (h-8) and `md` the default (h-9). */
+    size?: 'sm' | 'md';
     className?: string;
 }
 

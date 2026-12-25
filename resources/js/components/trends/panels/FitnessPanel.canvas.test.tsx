@@ -56,14 +56,11 @@ async function mountedChart(container: HTMLElement): Promise<Chart<'line'>> {
 
 function drawAndRecord(chart: Chart<'line'>) {
     const ctx = chart.ctx as unknown as {
-        fillRect: { mock: { calls: number[][] } };
         moveTo: { mock: { calls: number[][] } };
     };
-    vi.mocked(chart.ctx.fillRect).mockClear();
     vi.mocked(chart.ctx.moveTo).mockClear();
     act(() => chart.draw());
     return {
-        fillRectXs: ctx.fillRect.mock.calls.map((call) => call[0]),
         moveToXs: ctx.moveTo.mock.calls
             .filter((call) => call[1] === chart.chartArea.top)
             .map((call) => call[0]),
@@ -71,14 +68,13 @@ function drawAndRecord(chart: Chart<'line'>) {
 }
 
 describe('FitnessPanel on a real Chart.js canvas', () => {
-    it('draws the highlight band, deload marks and cursor from the live range, cursor and ground', async () => {
+    it('draws the deload marks and cursor from the live range, in the colors of the dark block on a light ground', async () => {
         const trend = trendOverDays(365);
         const deloadDate = defined(trend.at(-10)).date;
         const { container } = render(
             <FitnessPanel
                 trend={trend}
-                annotations={{ deload: [deloadDate], race: [] }}
-                highlightDays={30}
+                annotations={{ deload: [deloadDate] }}
             />,
         );
         const chart = await mountedChart(container);
@@ -88,13 +84,8 @@ describe('FitnessPanel on a real Chart.js canvas', () => {
 
         const x = defined(chart.scales.x);
         const afterRange = drawAndRecord(chart);
-        expect(afterRange.fillRectXs).toContain(x.getPixelForValue(335));
         expect(afterRange.moveToXs).toContain(x.getPixelForValue(355));
 
-        // eslint-disable-next-line @typescript-eslint/require-await -- async act flushes the effects and promises the callback queues
-        await act(async () => {
-            document.documentElement.setAttribute('data-theme', 'dark');
-        });
         expect(chart.options.scales!.x!.ticks!.color).toBe('#c1c2c8');
 
         act(() => {

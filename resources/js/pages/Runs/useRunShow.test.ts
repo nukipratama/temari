@@ -35,7 +35,6 @@ const runCard: RunCardDetail = {
     activity_id: 99,
     rarity: 'epic',
     special_move: 'Iron Lungs',
-    badges: ['negative_split'],
     edition: { index: 3, total: 5 },
     facts: makeCardFacts(),
     public_share_url: '/activities/255',
@@ -74,12 +73,9 @@ describe('useRunShow', () => {
         expect(result.current.mood).toBe('wobbly');
     });
 
-    it('formats km, pace, hr, and trimp from the detail', () => {
+    it('reads the average heart rate from the detail', () => {
         const { result } = renderHook(() => useRunShow(hookProps()));
-        expect(result.current.km).toBe('10.00');
-        expect(result.current.pace).not.toBe('—');
         expect(result.current.hr).toBe(150);
-        expect(result.current.trimp).toBe(70);
     });
 
     it('derives split data from the stream summary', () => {
@@ -124,25 +120,6 @@ describe('useRunShow', () => {
         expect(result.current.partialSplit).toBeNull();
     });
 
-    it('caps the share-card badge tags at 3', () => {
-        const { result } = renderHook(() =>
-            useRunShow(
-                hookProps({
-                    card: {
-                        ...runCard,
-                        badges: [
-                            'negative_split',
-                            'negative_split',
-                            'negative_split',
-                            'negative_split',
-                        ],
-                    },
-                }),
-            ),
-        );
-        expect(result.current.cardBadges).toHaveLength(3);
-    });
-
     it('builds share data from the card, or null when there is no card', () => {
         const { result: withCard } = renderHook(() => useRunShow(hookProps()));
         // The browser draws the card, so the page hands the modal the facts
@@ -151,7 +128,7 @@ describe('useRunShow', () => {
             name: 'Iron Lungs',
             shareUrl: '/activities/255',
         });
-        expect(withCard.current.shareData?.facts?.km).toBe('5.28');
+        expect(withCard.current.shareData?.facts?.km).toBe('5.3');
 
         const { result: withLine } = renderHook(() =>
             useRunShow(

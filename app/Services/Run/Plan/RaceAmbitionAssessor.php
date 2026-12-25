@@ -32,7 +32,7 @@ final readonly class RaceAmbitionAssessor
             : null;
 
         if ($estimate === null || $supportedSec === null) {
-            return new RaceAmbition(RaceAmbitionState::Unknown, $race->goal_time_sec, $targetPace, null, null, null, null);
+            return new RaceAmbition(RaceAmbitionState::Unknown, $race->goal_time_sec, $targetPace, null, null, null);
         }
 
         $supportedSec = (int) round($supportedSec);
@@ -52,7 +52,6 @@ final readonly class RaceAmbitionAssessor
             $race->goal_time_sec,
             $targetPace,
             $supportedSec,
-            (int) round($supportedSec / $distanceKm),
             round($gap * 100, 1),
             $estimate['confidence'],
             $basisM === null ? null : ['distance_m' => $basisM, 'performed_on' => $estimate['set_at']->toDateString(), 'activity_id' => $estimate['source_activity_id'] ?? null],

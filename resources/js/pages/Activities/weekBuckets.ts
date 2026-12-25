@@ -6,7 +6,7 @@ import type {
 
 import { isoDateLocal, mondayOf, sundayOf, weekRangeLabel } from '@/lib/pace';
 
-export type RunWithDetail = Activity & { detail: ActivityDetail };
+export type RunWithDetail = Pick<Activity, 'id'> & { detail: ActivityDetail };
 
 export interface WeekBucket {
     weekStart: string;
@@ -15,13 +15,11 @@ export interface WeekBucket {
     label: string;
     runs: RunWithDetail[];
     totalKm: number;
-    /** Null when the week's runs carried no heart rate: unknown, not zero. */
-    totalTrimp: number | null;
 }
 
 /**
  * Bucket activities by ISO week (Monday-start). Activities without a
- * start_date_local fall into a single "No date" bucket at the end.
+ * start_date_local fall into a single "no date" bucket at the end.
  */
 export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
     const byKey = new Map<string, WeekBucket>();
@@ -45,7 +43,6 @@ export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
                 label: weekRangeLabel(key),
                 runs: [],
                 totalKm: 0,
-                totalTrimp: null,
             };
             byKey.set(key, bucket);
             ordered.push(key);
@@ -53,9 +50,6 @@ export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
         bucket.runs.push(row);
         if (row.detail.distance !== null)
             bucket.totalKm += row.detail.distance / 1000;
-        if (row.detail.trimp_edwards !== null)
-            bucket.totalTrimp =
-                (bucket.totalTrimp ?? 0) + row.detail.trimp_edwards;
     }
 
     const buckets = ordered.map((k) => byKey.get(k)!);
@@ -64,18 +58,11 @@ export function groupByWeek(rows: ReadonlyArray<RunWithDetail>): WeekBucket[] {
         buckets.push({
             weekStart: 'orphans',
             weekEnding: 'orphans',
-            label: 'No date',
+            label: 'no date',
             runs: orphans,
             totalKm: orphans.reduce(
                 (acc, r) => acc + (r.detail.distance ?? 0) / 1000,
                 0,
-            ),
-            totalTrimp: orphans.reduce<number | null>(
-                (acc, r) =>
-                    r.detail.trimp_edwards === null
-                        ? acc
-                        : (acc ?? 0) + r.detail.trimp_edwards,
-                null,
             ),
         });
     }
@@ -91,3 +78,22 @@ export function snapshotsByWeekEnding(
     for (const snap of snapshots) map.set(snap.week_ending.slice(0, 10), snap);
     return map;
 }
+
+/**
+ * What a week added up to. A closed week reads its snapshot, since the page may
+ * hold only some of its runs; the running week counts the runs themselves.
+ */
+export function weekTotals(
+    bucket: WeekBucket,
+    snapshot: WeeklySnapshotWithRecap | null,
+): { runs: number; km: number } {
+    const closed = snapshot?.is_current_week === false ? snapshot : null;
+
+    return {
+        runs: closed?.runs ?? bucket.runs.length,
+        km: closed?.distance_km ?? bucket.totalKm,
+    };
+}
+
+export const runsLabel = (runs: number): string =>
+    `${runs} run${runs === 1 ? '' : 's'}`;

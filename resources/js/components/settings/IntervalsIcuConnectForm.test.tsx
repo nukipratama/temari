@@ -18,7 +18,7 @@ beforeEach(() => {
 
 describe('IntervalsIcuConnectForm', () => {
     it('asks for the athlete ID and a hidden key, and says where to find them', () => {
-        render(<IntervalsIcuConnectForm athleteId="" onConnected={vi.fn()} />);
+        render(<IntervalsIcuConnectForm athleteId="" />);
 
         expect(screen.getByLabelText('athlete ID')).toBeInTheDocument();
         expect(screen.getByLabelText(/^API key/)).toHaveAttribute(
@@ -32,7 +32,7 @@ describe('IntervalsIcuConnectForm', () => {
     });
 
     it('posts the ID and key and clears the key whatever the outcome', () => {
-        render(<IntervalsIcuConnectForm athleteId="" onConnected={vi.fn()} />);
+        render(<IntervalsIcuConnectForm athleteId="" />);
 
         fireEvent.change(screen.getByLabelText(/^API key/), {
             target: { value: 'secret' },
@@ -55,7 +55,7 @@ describe('IntervalsIcuConnectForm', () => {
         Object.assign(formMock, {
             errors: { api_key: "intervals.icu didn't accept that ID and key." },
         });
-        render(<IntervalsIcuConnectForm athleteId="" onConnected={vi.fn()} />);
+        render(<IntervalsIcuConnectForm athleteId="" />);
 
         expect(screen.getByRole('alert')).toHaveTextContent(
             "intervals.icu didn't accept that ID and key.",
@@ -68,25 +68,8 @@ describe('IntervalsIcuConnectForm', () => {
 
     it('says it is checking while the key is verified', () => {
         Object.assign(formMock, { processing: true });
-        render(<IntervalsIcuConnectForm athleteId="" onConnected={vi.fn()} />);
+        render(<IntervalsIcuConnectForm athleteId="" />);
 
         expect(screen.getByRole('button', { name: /checking/ })).toBeDisabled();
-    });
-
-    it('folds away once intervals.icu accepts the key', () => {
-        const onConnected = vi.fn();
-        render(
-            <IntervalsIcuConnectForm
-                athleteId="i1"
-                onConnected={onConnected}
-            />,
-        );
-        fireEvent.click(screen.getByRole('button', { name: /connect/ }));
-
-        const options = defined(formMock.post.mock.calls[0])[1] as {
-            onSuccess: () => void;
-        };
-        options.onSuccess();
-        expect(onConnected).toHaveBeenCalled();
     });
 });

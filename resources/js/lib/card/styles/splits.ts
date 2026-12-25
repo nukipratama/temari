@@ -1,6 +1,7 @@
 import type { PrintFacts } from '@/lib/card/facts';
+import type { SplitsPayload } from '@/lib/card/types';
 
-import { CREAM, HORIZON, INK_ON_SKY, SKY_DEEP } from '@/lib/card/palette';
+import { PRINT_TONES, type PrintTone } from '@/lib/card/palette';
 import {
     averageStrength,
     bars,
@@ -9,49 +10,54 @@ import {
     printedRows,
     rowPace,
     rowSize,
-    rowText,
+    sessionName,
     type Bar,
     type PrintedRow,
 } from '@/lib/card/splits';
 import {
-    CARD_FOOT,
-    CARD_TOP,
-    FIGURE,
-    headingOf,
-    heroCells,
-    heroOf,
-    MONO_BOLD,
-    placeLine,
-    statRow,
+    CARD_HEIGHT,
+    figureBlock,
+    FINE,
+    FINE_SIZE,
+    header,
+    INNER,
+    lowPill,
+    onGround,
+    PAD,
+    pill,
+    pillWidth,
+    RIGHT,
+    SOFT,
 } from '@/lib/card/styles/parts';
 import {
     cardDoc,
     fitSize,
     line,
-    lockup,
     measure,
     num,
     rect,
     text,
-    truncate,
     type CardDrawing,
     type Font,
 } from '@/lib/card/svg';
-import { CARD_WIDTH, type SplitsPayload } from '@/lib/card/types';
+import { CARD_WIDTH } from '@/lib/card/types';
 
-/**
- * Splits: the run's km splits or its reps as a skyline on the sky ground.
- * Each bar's height is its speed, the fastest in lime, warm-up and cool-down
- * dimmed; each printed number stands on its bar, flat when it fits and turned
- * up when it doesn't. A long run's chunk paces hang on brackets under the axis,
- * and a session of more than ten reps lists its numbers in two columns.
- */
+const HEADING_Y = 276;
+const HEADING_SIZE = 88;
+const HEADING: Font = { weight: 800, tracking: -0.03 };
+const PACE: Font = { weight: 800 };
+const PACE_SIZE = 37;
+const MIN_PACE_SIZE = 28;
+const AXIS_SIZE = 30;
+const BASELINE = 975;
+const CHART = 490;
+const FIGURE_SIZE = { figure: 216, unit: 67, fact: 47 };
+const LIST_ROW = 62;
 
-const M = 80;
-const W = CARD_WIDTH;
-const LABEL: Font = { weight: 500, tracking: 3 };
-const HEAD: Font = { weight: 700, tracking: 4 };
-const QUIET_OPACITY = 0.32;
+const REST_OPACITY = 0.2;
+const QUIET_OPACITY = 0.12;
+const BAR_OPACITY = 0.32;
+const QUIET_TEXT = 0.7;
 
 export interface Column {
     x: number;
@@ -60,25 +66,33 @@ export interface Column {
     bar: Bar;
 }
 
-/** Columns as wide as their distance, with a floor so a recovery stays visible. */
+/** A warm-up or cool-down is a little wider than a rep or a km, and the part km as narrow as it was short. */
+function weightOf(bar: Bar): number {
+    if (isQuiet(bar.kind)) return 1.25;
+
+    return bar.kind === 'partial' ? Math.max(0.4, bar.metres / 1000) : 1;
+}
+
 export function layoutColumns(
     list: Bar[],
     x: number,
     baseline: number,
     width: number,
     height: number,
-    gap: number,
 ): Column[] {
-    const minW = 6;
-    const room = width - gap * (list.length - 1);
-    const total = list.reduce((sum, bar) => sum + bar.metres, 0);
-    const narrow = list.filter((bar) => (bar.metres * room) / total < minW);
-    const narrowMetres = narrow.reduce((sum, bar) => sum + bar.metres, 0);
-    const unit = (room - narrow.length * minW) / (total - narrowMetres);
+    const rest = list.length > 16 ? 8 : 16;
+    const gap = list.length > 16 ? 5 : 13;
+    const rests = list.filter((bar) => bar.kind === 'recovery').length;
+    const room = width - gap * (list.length - 1) - rests * rest;
+    const total = list.reduce(
+        (sum, bar) => sum + (bar.kind === 'recovery' ? 0 : weightOf(bar)),
+        0,
+    );
     let cx = x;
 
     return list.map((bar) => {
-        const w = Math.max(minW, bar.metres * unit);
+        const w =
+            bar.kind === 'recovery' ? rest : (weightOf(bar) * room) / total;
         const column = { x: cx, w, top: baseline - bar.strength * height, bar };
         cx += w + gap;
 
@@ -86,342 +100,269 @@ export function layoutColumns(
     });
 }
 
-function heading(facts: PrintFacts, y: number): string {
-    const size = 30;
-    const dateSize = 26;
-    const label = headingOf(facts);
-    const tag = facts.form === 'pr' ? newBest(size) : null;
-    const room =
-        W -
-        2 * M -
-        measure(facts.dateLong, dateSize, { tracking: 2 }) -
-        40 -
-        (tag === null ? 0 : tag.width + 24);
-    const shown = truncate(label, size, room, HEAD);
+/** The session by its reps or blocks, else what the run was, with the pill a race name kept out of the header. */
+function heading(facts: PrintFacts, tone: PrintTone): string {
+    const value =
+        facts.shape ??
+        (facts.splits === null ? null : sessionName(facts.splits)) ??
+        facts.kind;
+    const tag = lowPill(facts);
+    const room = INNER - (tag === null ? 0 : pillWidth(tag) + 40);
 
     return (
-        text(shown, M, y, size, CREAM, HEAD) +
-        (tag === null ? '' : tag.draw(M + measure(shown, size, HEAD) + 24, y)) +
-        text(facts.dateLong, W - M, y, dateSize, INK_ON_SKY, {
-            tracking: 2,
-            anchor: 'end',
-        })
-    );
-}
-
-/** The lime "new best" tag a PR sets beside its heading. */
-function newBest(size: number): {
-    width: number;
-    draw: (x: number, y: number) => string;
-} {
-    const font: Font = { weight: 700, tracking: 3 };
-    const label = 'NEW BEST';
-    const textSize = size * 0.8;
-    const pad = size * 0.4;
-    const width = measure(label, textSize, font) + 2 * pad;
-
-    return {
-        width,
-        draw: (x, y) =>
-            rect(x, y - size, width, size * 1.4, { fill: HORIZON, radius: 6 }) +
-            text(label, x + pad, y, textSize, SKY_DEEP, font),
-    };
-}
-
-/** The distance, or a PR's finish time with no unit. */
-function hero(
-    facts: PrintFacts,
-    top: number,
-    nominal: number,
-): { svg: string; bottom: number } {
-    const figure = heroOf(facts, facts.form === 'pr');
-    const size = fitSize(figure.value, nominal, W - 2 * M - 160, FIGURE);
-    const baseline = top + size * 0.78;
-
-    return {
-        svg:
-            text(figure.value, M, baseline, size, CREAM, FIGURE) +
-            (figure.km
-                ? text(
-                      'KM',
-                      M + measure(figure.value, size, FIGURE) + 18,
-                      baseline,
-                      size * 0.2,
-                      HORIZON,
-                      MONO_BOLD,
-                  )
-                : ''),
-        bottom: baseline + size * 0.06,
-    };
-}
-
-/** A race's average pace as a dashed lime line across its km bars, on their own scale. */
-function evenPace(
-    facts: PrintFacts,
-    splits: SplitsPayload,
-    baseline: number,
-    height: number,
-): string {
-    const y = baseline - averageStrength(splits) * height;
-
-    return (
-        line(M, y, W - M, y, HORIZON, { width: 3, dash: '10 8' }) +
-        text(`AVG ${facts.pace}`, M, y - 12, 22, HORIZON, {
-            weight: 700,
-            tracking: 3,
-        })
-    );
-}
-
-function foot(facts: PrintFacts, y: number): string {
-    const mark = lockup(M, y, 52, CREAM);
-    const size = 22;
-
-    return (
-        mark.svg +
         text(
-            placeLine(facts, [facts.serial], size, W - 2 * M - mark.width - 40),
-            W - M,
-            y + 10,
-            size,
-            INK_ON_SKY,
-            { anchor: 'end', tracking: 2 },
-        )
+            value,
+            PAD,
+            HEADING_Y,
+            fitSize(value, HEADING_SIZE, room, HEADING),
+            tone.ink,
+            HEADING,
+        ) +
+        (tag === null
+            ? ''
+            : pill(
+                  tag,
+                  RIGHT - pillWidth(tag),
+                  HEADING_Y - HEADING_SIZE * 0.35,
+                  tone.accent,
+                  tone.accentInk,
+              ))
     );
 }
 
-function inkOf(row: { fastest: boolean; kind: PrintedRow['kind'] }): string {
-    if (row.fastest) return HORIZON;
-
-    return isQuiet(row.kind) ? INK_ON_SKY : CREAM;
+/** Where a race's average pace lies across its km bars, on their own scale. */
+function averageOf(facts: PrintFacts, splits: SplitsPayload): number | null {
+    return facts.form === 'race' && splits.mode === 'splits'
+        ? BASELINE - averageStrength(splits) * CHART
+        : null;
 }
 
-function skyline(
-    columns: Column[],
-    splits: SplitsPayload,
-    baseline: number,
-    axisLabels: boolean,
-): string {
-    let svg = '';
-    for (const { x, w, top, bar } of columns) {
-        const quiet = isQuiet(bar.kind);
-        svg += rect(x, top, w, baseline - top, {
-            fill: bar.fastest
-                ? HORIZON
-                : bar.kind === 'recovery'
-                  ? INK_ON_SKY
-                  : CREAM,
-            opacity: quiet ? QUIET_OPACITY : undefined,
-            stroke: bar.fastest ? HORIZON : undefined,
-            strokeWidth: bar.fastest ? 3 : undefined,
-        });
+function averageLine(y: number, tone: PrintTone): string {
+    return line(PAD, y, RIGHT, y, tone.accent, { width: 5, dash: '14 12' });
+}
+
+function fillOf(bar: Bar, tone: PrintTone): { fill: string; opacity?: number } {
+    if (bar.fastest) return { fill: tone.accent };
+    if (bar.kind === 'recovery') {
+        return { fill: tone.ink, opacity: REST_OPACITY };
     }
-    const first = columns[0];
-    const last = columns.at(-1);
-    if (first === undefined || last === undefined) return svg;
-    svg += line(first.x, baseline, last.x + last.w, baseline, INK_ON_SKY, {
-        width: 3,
+
+    return {
+        fill: tone.ink,
+        opacity: isQuiet(bar.kind) ? QUIET_OPACITY : BAR_OPACITY,
+    };
+}
+
+function skyline(columns: Column[], tone: PrintTone): string {
+    return columns
+        .map(({ x, w, top, bar }) =>
+            rect(x, top, w, BASELINE - top, {
+                ...fillOf(bar, tone),
+                radius: Math.min(w / 2, 27),
+            }),
+        )
+        .join('');
+}
+
+/** What stands under a bar: the rep or km number, a rep's own length when they differ, or the stretch's name. */
+function axisLabel(row: PrintedRow, lengths: boolean): string {
+    if (row.kind === 'warmup') return 'warm';
+    if (row.kind === 'cooldown') return 'cool';
+
+    return lengths && row.kind === 'rep' ? rowSize(row) : row.label;
+}
+
+/** A pace turned up over a bar too narrow for it. */
+function turnedPace(row: PrintedRow, column: Column, ink: string): string {
+    const x = column.x + column.w / 2 + PACE_SIZE * 0.35;
+    const y = column.top - 18;
+
+    return text(rowPace(row), x, y, PACE_SIZE, ink, {
+        ...PACE,
+        opacity: isQuiet(row.kind) ? QUIET_TEXT : undefined,
+        transform: `rotate(-90 ${num(x)} ${num(y)})`,
     });
-    if (!axisLabels) return svg;
-
-    const size = 20;
-    const y = baseline + size + 12;
-    let unit = 0;
-    for (const { x, w, bar } of columns) {
-        if (bar.kind === 'recovery' || bar.kind === 'partial') continue;
-        if (bar.kind === 'rep' || bar.kind === 'km') unit += 1;
-        const label =
-            bar.kind === 'warmup'
-                ? 'WU'
-                : bar.kind === 'cooldown'
-                  ? 'CD'
-                  : String(unit);
-        if (splits.mode === 'reps' && measure(label, size, LABEL) > w + 4)
-            continue;
-        svg += text(label, x + w / 2, y, size, INK_ON_SKY, {
-            ...LABEL,
-            anchor: 'middle',
-        });
-    }
-
-    return svg;
 }
 
-/** Each printed row on its bar, flat when it fits and turned up when it doesn't; a chunk's pace hangs under the axis on a bracket. */
-function standingLabels(
+/** Each row's pace on its bar, turned up when the bars are too narrow for it, over what the bar was. */
+function barLabels(
     rows: PrintedRow[],
     columns: Column[],
-    size: number,
-    baseline: number,
+    tone: PrintTone,
+    lengths: boolean,
+    average: number | null,
 ): string {
-    let svg = '';
-    for (const row of rows) {
-        const ink = inkOf(row);
-        const from = columns[row.from];
-        const to = columns[row.to];
-        if (from === undefined || to === undefined) continue;
-        if (row.kind === 'chunk') {
-            const x1 = from.x + 3;
-            const x2 = to.x + to.w - 3;
-            const y = baseline + 34;
+    const main = columns.filter(({ bar }) => bar.kind !== 'recovery');
+    const narrowest = Math.min(
+        ...main
+            .filter(({ bar }) => bar.kind !== 'partial')
+            .map(({ w }) => w + 8),
+    );
+    const size = Math.min(
+        ...rows.map((row) => fitSize(rowPace(row), PACE_SIZE, narrowest, PACE)),
+    );
+    const turned = size < MIN_PACE_SIZE;
+    const clear = (y: number) =>
+        average !== null && average < y + 12 && average > y - size
+            ? average - 14
+            : y;
+    const axis = Math.min(
+        ...rows
+            .filter((row) => row.kind !== 'partial')
+            .map((row) =>
+                fitSize(axisLabel(row, lengths), AXIS_SIZE, narrowest, FINE),
+            ),
+    );
+
+    return rows
+        .map((row) => {
+            const column = columns[row.from];
+            if (column === undefined) return '';
+            const cx = column.x + column.w / 2;
             const pace = rowPace(row);
-            svg += line(x1, y, x2, y, ink, { width: 2 });
-            svg += line(x1, y - 8, x1, y, ink, { width: 2 });
-            svg += line(x2, y - 8, x2, y, ink, { width: 2 });
-            svg += text(
-                pace,
-                (x1 + x2) / 2,
-                y + size + 6,
-                fitSize(pace, size * 0.9, x2 - x1, MONO_BOLD),
-                ink,
-                { ...MONO_BOLD, anchor: 'middle' },
-            );
-            continue;
-        }
-        const value = rowText(row);
-        const cx = from.x + from.w / 2;
-        const cy = from.top - 14;
-        if (measure(value, size, MONO_BOLD) <= from.w + 6) {
-            svg += text(value, cx, cy, size, ink, {
-                ...MONO_BOLD,
-                anchor: 'middle',
-            });
-        } else {
-            const x = cx + size * 0.36;
-            svg += text(value, x, cy, size, ink, {
-                ...MONO_BOLD,
-                transform: `rotate(-90 ${num(x)} ${num(cy)})`,
-            });
-        }
-    }
+            const opacity = isQuiet(row.kind) ? QUIET_TEXT : undefined;
+            const upright =
+                !turned && measure(pace, size, PACE) <= column.w + 14;
 
-    return svg;
+            return (
+                (upright
+                    ? text(pace, cx, clear(column.top - 18), size, tone.ink, {
+                          ...PACE,
+                          opacity,
+                          anchor: 'middle',
+                      })
+                    : turnedPace(row, column, tone.ink)) +
+                (row.kind === 'partial'
+                    ? ''
+                    : text(
+                          axisLabel(row, lengths),
+                          cx,
+                          BASELINE + 42,
+                          axis,
+                          tone.ink,
+                          { ...FINE, opacity: SOFT, anchor: 'middle' },
+                      ))
+            );
+        })
+        .join('');
 }
 
-/** Above ten reps: the rows in two columns of rep, length and pace, the fastest on lime. */
-function repList(
+/** A long race's chunk paces on brackets under its km bars. */
+function chunkLabels(
     rows: PrintedRow[],
-    top: number,
-    rowH: number,
-    size: number,
+    columns: Column[],
+    tone: PrintTone,
 ): string {
-    const gutter = 40;
-    const colWidth = (W - 2 * M - gutter) / 2;
-    const perColumn = Math.ceil(rows.length / 2);
-    const fields = [
-        { head: 'REP', x: 0, value: (row: PrintedRow) => row.label },
-        {
-            head: rows.some((row) => row.kind === 'rep' && row.by === 'time')
-                ? 'TIME'
-                : 'LENGTH',
-            x: colWidth * 0.16,
-            value: rowSize,
-        },
-        {
-            head: 'PACE',
-            x: colWidth * 0.44,
-            value: (row: PrintedRow) => `${rowPace(row)}/km`,
-        },
-    ];
-    let svg = '';
+    return rows
+        .map((row) => {
+            const from = columns[row.from];
+            const to = columns[row.to];
+            if (from === undefined || to === undefined) return '';
+            if (row.kind !== 'chunk') return turnedPace(row, from, tone.ink);
+            const x1 = from.x;
+            const x2 = to.x + to.w;
+            const pace = rowPace(row);
 
-    for (let c = 0; c < 2; c++) {
-        const cx = M + c * (colWidth + gutter);
-        for (const field of fields) {
-            svg += text(
-                field.head,
-                cx + field.x + 12,
-                top,
-                size * 0.62,
-                INK_ON_SKY,
-                LABEL,
+            return (
+                rect(x1, BASELINE + 18, x2 - x1, 6, {
+                    fill: row.fastest ? tone.accent : tone.ink,
+                    opacity: row.fastest ? undefined : BAR_OPACITY,
+                    radius: 3,
+                }) +
+                text(
+                    pace,
+                    (x1 + x2) / 2,
+                    BASELINE + 66,
+                    fitSize(pace, PACE_SIZE, x2 - x1 + 6, PACE),
+                    tone.ink,
+                    { ...PACE, anchor: 'middle' },
+                )
             );
-        }
-        rows.slice(c * perColumn, (c + 1) * perColumn).forEach((row, i) => {
-            const y = top + 16 + i * rowH;
-            if (row.fastest) {
-                svg += rect(cx, y + 3, colWidth, rowH - 6, {
-                    fill: HORIZON,
-                    radius: 8,
-                });
-            }
-            const ink = row.fastest ? SKY_DEEP : inkOf(row);
-            fields.forEach((field, f) => {
-                const font = f === 2 ? MONO_BOLD : { weight: 500 };
-                const room = (fields[f + 1]?.x ?? colWidth) - field.x - 12;
-                const value = field.value(row);
-                svg += text(
-                    value,
-                    cx + field.x + 12,
-                    y + rowH * 0.5 + size * 0.36,
-                    fitSize(value, size, room, font),
-                    ink,
-                    font,
-                );
-            });
-        });
-    }
-
-    return svg;
+        })
+        .join('');
 }
 
-const CHART = 600;
+/** Above ten reps: the rows in two columns of name, length and pace, the fastest on the accent. */
+function repList(rows: PrintedRow[], top: number, tone: PrintTone): string {
+    const gutter = 40;
+    const width = (INNER - gutter) / 2;
+    const perColumn = Math.ceil(rows.length / 2);
 
+    return rows
+        .map((row, i) => {
+            const x = PAD + Math.floor(i / perColumn) * (width + gutter);
+            const y = top + (i % perColumn) * LIST_ROW;
+            const baseline = y + LIST_ROW / 2 + FINE_SIZE * 0.35;
+            const ink = row.fastest ? tone.accentInk : tone.ink;
+            const opacity = isQuiet(row.kind) ? QUIET_TEXT : undefined;
+            const inset = 20;
+
+            return (
+                (row.fastest
+                    ? rect(x, y + 2, width, LIST_ROW - 4, {
+                          fill: tone.accent,
+                          radius: (LIST_ROW - 4) / 2,
+                      })
+                    : '') +
+                text(
+                    isQuiet(row.kind)
+                        ? row.label
+                        : `${row.label} · ${rowSize(row)}`,
+                    x + inset,
+                    baseline,
+                    FINE_SIZE,
+                    ink,
+                    { ...FINE, opacity },
+                ) +
+                text(
+                    rowPace(row),
+                    x + width - inset,
+                    baseline,
+                    FINE_SIZE,
+                    ink,
+                    { ...PACE, opacity, anchor: 'end' },
+                )
+            );
+        })
+        .join('');
+}
+
+/** The run's reps or a race's kms as a skyline on the run's colour, the fastest bar in the accent. */
 export function renderSplits(facts: PrintFacts): CardDrawing {
+    const tone = PRINT_TONES[facts.tone];
     const splits = facts.splits ?? { mode: 'splits', segments: [] };
     const rows = printedRows(splits);
     const wrapped = isWrapped(splits);
-    const chunked = rows.some((row) => row.kind === 'chunk');
+    const columns = layoutColumns(bars(splits), PAD, BASELINE, INNER, CHART);
+    const listed = wrapped ? Math.ceil(rows.length / 2) * LIST_ROW : 0;
+    const height = CARD_HEIGHT + listed;
+    const average = averageOf(facts, splits);
 
-    const headingY = CARD_TOP + 60;
-    let out = heading(facts, headingY);
-    let y = CARD_TOP + 100;
-    const figure = hero(facts, y, 220);
-    out += figure.svg;
-    y = figure.bottom + 60;
-    out += statRow(
-        heroCells(facts, facts.form === 'pr'),
-        M,
-        y,
-        W - 2 * M,
-        { label: 22, value: 50 },
-        { label: INK_ON_SKY, value: CREAM },
-    );
-    y += 90;
-
-    const rowH = 46;
-    const listH = wrapped ? 16 + Math.ceil(rows.length / 2) * rowH + 40 : 0;
-    const underAxis = chunked ? 90 : 50;
-    const labelSize = 26;
-    const labelRoom = wrapped
-        ? 20
-        : Math.max(
-              0,
-              ...rows.map((row) => measure(rowText(row), labelSize, MONO_BOLD)),
-          ) + 24;
-    const baseline = y + labelRoom + CHART;
-    const columns = layoutColumns(
-        bars(splits),
-        M,
-        baseline,
-        W - 2 * M,
-        CHART,
-        8,
-    );
-
-    out += skyline(columns, splits, baseline, !chunked);
-    if (facts.form === 'race' && splits.mode === 'splits') {
-        out += evenPace(facts, splits, baseline, CHART);
+    let out = header(facts, facts.date, onGround(tone)) + heading(facts, tone);
+    out += skyline(columns, tone);
+    if (average !== null) out += averageLine(average, tone);
+    if (wrapped) {
+        out += repList(rows, BASELINE + 40, tone);
+    } else if (rows.some((row) => row.kind === 'chunk')) {
+        out += chunkLabels(rows, columns, tone);
+    } else if (rows.length > 0) {
+        out += barLabels(
+            rows,
+            columns,
+            tone,
+            splits.mode === 'reps' && sessionName(splits) === null,
+            average,
+        );
     }
-    out += wrapped
-        ? repList(rows, baseline + underAxis + 30, rowH, 28)
-        : standingLabels(rows, columns, labelSize, baseline);
-    const lockupY = baseline + underAxis + listH + 86;
-    out += foot(facts, lockupY);
-    const height = Math.round(lockupY + 24 + CARD_FOOT);
+    out += figureBlock(
+        facts,
+        { left: PAD, right: RIGHT, y: height - 76 },
+        tone.ink,
+        FIGURE_SIZE,
+    );
 
     return cardDoc(
-        { x: 0, y: 0, width: W, height },
-        rect(0, 0, W, height, { fill: SKY_DEEP }) + out,
+        height,
+        rect(0, 0, CARD_WIDTH, height, { fill: tone.ground }) + out,
     );
 }

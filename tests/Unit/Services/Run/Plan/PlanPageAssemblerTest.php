@@ -166,12 +166,32 @@ it('explains the current week in the adapter\'s own words', function (): void {
     ]);
 
     expect(planPageAssembler()->adaptation($user, Carbon::today()))->toBe([
-        'reason' => AdaptationReason::MissedWeek->value,
         'headline' => AdaptationReason::MissedWeek->headline(),
         'detail' => AdaptationReason::MissedWeek->detail(0),
-        'deload' => true,
+        'changed' => true,
     ]);
 });
+
+it('marks a week the plan left as written, unless something else moved it', function (array $overrides, bool $changed): void {
+    $user = assemblerAthlete();
+    PlanAdaptation::query()->create([
+        'user_id' => $user->id,
+        'week_start' => Carbon::today()->startOfWeek(Carbon::MONDAY)->toDateString(),
+        'reason' => AdaptationReason::Steady,
+        'deload' => false,
+        'quality_delta' => 0,
+        'adherence_pct' => 100,
+        ...$overrides,
+    ]);
+
+    expect(nonNull(planPageAssembler()->adaptation($user, Carbon::today()))['changed'])->toBe($changed);
+})->with([
+    'on plan' => [[], false],
+    'ahead of race pace' => [['reason' => AdaptationReason::AheadOfRacePace], false],
+    'ran too hard' => [['reason' => AdaptationReason::RanTooHard], true],
+    'under the volume floor' => [['volume_floor_km' => 20.0], true],
+    'increases held' => [['increases_held' => true], true],
+]);
 
 it('says where the week\'s time trial went when the adaptation left it no slot', function (): void {
     $user = assemblerAthlete();

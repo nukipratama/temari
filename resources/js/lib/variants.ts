@@ -83,6 +83,10 @@ export const iconButtonVariants = cva(
     },
 );
 
+/** A bare icon in the top bar, in the ink `.top-bar` gives it. */
+export const TOP_BAR_ICON_CLASS =
+    'pressable focus-ring-top-bar relative inline-flex size-11 items-center justify-center rounded-full hover:opacity-70';
+
 /**
  * Bordered action pill — the hairline outline for an inline action that is
  * not a choice (AskAboutRun's suggested questions). A "pick one" control is
@@ -111,7 +115,7 @@ export const inputVariants = cva(
     },
 );
 
-/** Eyebrow's type tier: `title` is a sentence-case sans section label (`.text-eyebrow-*`), `caption` a mono caps data caption (`.text-label-*`). */
+/** Eyebrow's type tier: `title` is a sentence-case sans section label (`.text-eyebrow-*`), `caption` a caps data caption (`.text-label-*`). */
 export const eyebrowVariantMap = {
     kind: {
         title: '',
@@ -143,47 +147,3 @@ export const eyebrowVariants = cva('', {
     ],
     defaultVariants: { kind: 'title' },
 });
-
-/**
- * Rarity → border + flag + corner scale, the one source of truth for the card
- * surfaces. `border` backs card/Card.tsx and card/RunCardMini.tsx; `flag` and
- * `corner` are the remaining two slots a card surface can opt into.
- */
-export const rarityVariants = {
-    border: cva('', {
-        variants: {
-            rarity: {
-                common: 'border-rarity-common',
-                uncommon: 'border-rarity-uncommon',
-                rare: 'border-rarity-rare',
-                epic: 'border-rarity-epic',
-                legendary: 'border-rarity-legendary',
-            },
-        },
-        defaultVariants: { rarity: 'epic' },
-    }),
-    flag: cva('', {
-        variants: {
-            rarity: {
-                common: 'bg-rarity-common text-ink-on-rarity',
-                uncommon: 'bg-rarity-uncommon text-ink-on-rarity',
-                rare: 'bg-rarity-rare text-ink-on-rarity',
-                epic: 'bg-rarity-epic text-ink-on-rarity',
-                legendary: 'bg-rarity-legendary text-ink-on-rarity',
-            },
-        },
-        defaultVariants: { rarity: 'epic' },
-    }),
-    corner: cva('', {
-        variants: {
-            rarity: {
-                common: 'border-t-rarity-common',
-                uncommon: 'border-t-rarity-uncommon',
-                rare: 'border-t-rarity-rare',
-                epic: 'border-t-rarity-epic',
-                legendary: 'border-t-rarity-legendary',
-            },
-        },
-        defaultVariants: { rarity: 'epic' },
-    }),
-};

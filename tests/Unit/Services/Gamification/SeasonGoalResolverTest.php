@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Enums\SessionType;
+use App\Models\PlannedSession;
+use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\SeasonGoal;
 use App\Models\User;
 use App\Services\Gamification\SeasonGamificationContext;
 use App\Services\Gamification\SeasonGoalResolver;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -102,4 +107,47 @@ it('marks a goal incomplete when current is below target', function (): void {
 
     expect($goals[0]['is_completed'])->toBeFalse()
         ->and($goals[0]['current'])->toBe(3);
+});
+
+it('leaves the race-time goal out and lists the rest in the order they were created', function (): void {
+    $user = User::factory()->create();
+    $season = Season::factory()->for($user)->create();
+    foreach (['season_rest_honored', 'season_race_goal_met', 'season_longest_long_run_km', 'season_sessions_completed'] as $metric) {
+        SeasonGoal::factory()->for($season)->create(['title' => $metric, 'metric' => $metric]);
+    }
+
+    expect(array_column(seasonGoalResolver()->forSeason($user, $season, seasonCtx()), 'title'))
+        ->toBe(['season_rest_honored', 'season_longest_long_run_km', 'season_sessions_completed']);
+});
+
+it('reads neither the race result nor the load history when no listed goal needs them', function (?string $raceDate): void {
+    $user = User::factory()->create();
+    $race = $raceDate === null ? null : RaceGoal::factory()->for($user)->create(['race_date' => $raceDate]);
+    $season = Season::factory()->for($user)->create(['race_goal_id' => $race?->id, 'starts_at' => '2026-07-27', 'ends_at' => '2026-10-26']);
+    SeasonGoal::factory()->for($season)->create(['metric' => 'season_sessions_completed']);
+    SeasonGoal::factory()->for($season)->create(['metric' => 'season_race_goal_met']);
+    $reads = [];
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        $reads[] = $query->sql;
+    });
+
+    seasonGoalResolver()->forSeason($user, $season);
+
+    expect(array_filter($reads, static fn (string $sql): bool => str_contains($sql, 'race_goals') || str_contains($sql, 'elapsed_time') || str_contains($sql, 'trimp')))->toBe([])
+        ->and($reads)->not->toBe([]);
+})->with(['race season' => ['2026-10-26'], 'no race' => [null]]);
+
+it('counts planned days from the season start through yesterday, and again after a write', function (): void {
+    $user = User::factory()->create();
+    $season = Season::factory()->for($user)->create(['race_goal_id' => null, 'starts_at' => '2026-08-05', 'ends_at' => '2026-10-28']);
+    SeasonGoal::factory()->for($season)->create(['metric' => 'season_rest_honored', 'target' => 9]);
+    foreach (['2026-08-04', '2026-08-05', '2026-08-09', '2026-08-10'] as $date) {
+        PlannedSession::factory()->for($user)->create(['date' => $date, 'session_type' => SessionType::Rest]);
+    }
+
+    expect(array_column(seasonGoalResolver()->forSeason($user, $season), 'current'))->toBe([2]);
+
+    PlannedSession::factory()->for($user)->create(['date' => '2026-08-06', 'session_type' => SessionType::Rest]);
+
+    expect(array_column(seasonGoalResolver()->forSeason($user, $season), 'current'))->toBe([3]);
 });

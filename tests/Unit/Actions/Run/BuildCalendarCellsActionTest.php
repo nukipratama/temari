@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 uses(RefreshDatabase::class);
 
 /**
- * @return array<int, array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, trimp: float|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}>
+ * @return array<int, array{date: string, day: int, is_current_month: bool, is_today: bool, distance_km: float|null, pace_sec_per_km: float|null, avg_hr: int|null, mood: string|null, rarity: string|null, activity_id: int|null, effort: string|null, runs: array<int, array{activity_id: int, name: string|null, distance_km: float|null, pace_sec_per_km: float|null, effort: string, mood: string|null}>}>
  */
 function calendarCellsFor(User $user): array
 {
@@ -61,7 +61,6 @@ it('aggregates multiple runs on the same day into one cell with weighted HR', fu
             'moving_time' => $mt,
             'elapsed_time' => $mt,
             'average_heartrate' => $hr,
-            'trimp_edwards' => 20.0,
         ]);
     }
 
@@ -73,7 +72,6 @@ it('aggregates multiple runs on the same day into one cell with weighted HR', fu
 
     expect($cell['distance_km'])->toBe(7.0)
         ->and($cell['avg_hr'])->toBe($expectedHr)
-        ->and($cell['trimp'])->toBe(40.0)
         ->and($cell['activity_id'])->toBeNull(); // multi-run days don't link
 });
 

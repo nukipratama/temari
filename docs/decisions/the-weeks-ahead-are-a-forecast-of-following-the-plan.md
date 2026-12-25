@@ -18,6 +18,8 @@ code_refs:
 
 > **Superseded fact (2026-12-19):** next week's day that a set run-too-hard drop names is now shown as Monday will plan it, so a pending drop no longer leaves next week's day rows above its forecast (see [[plan-periodizer]], "The week warns before it costs").
 
+> **Superseded fact (2026-12-25):** answers are now cached under a fingerprint of the rows they were worked out from, so a run or an edit is a new key and never finds the old answer; storing the forecast in the plan's own rows stays rejected.
+
 # The weeks ahead are a forecast of following the plan
 
 **Status:** Accepted (2026-12-17). Decision #2685, built in #2692.

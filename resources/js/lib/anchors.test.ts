@@ -164,6 +164,25 @@ describe('revealAnchor', () => {
         expect(() => revealAnchor('https://example.com')).not.toThrow();
     });
 
+    it('opens the folded row an element sits in before scrolling to it', () => {
+        const panel = document.createElement('div');
+        panel.setAttribute('hidden', 'until-found');
+        const target = document.createElement('div');
+        target.id = 'anchor-metric-decoupling';
+        const steps: string[] = [];
+        panel.addEventListener('beforematch', () => {
+            steps.push('open');
+            panel.removeAttribute('hidden');
+        });
+        target.scrollIntoView = () => steps.push('scroll');
+        panel.append(target);
+        document.body.append(panel);
+
+        revealAnchor('metric:decoupling');
+
+        expect(steps).toEqual(['open', 'scroll']);
+    });
+
     it('clears the mark once the reader has had time to look', () => {
         vi.useFakeTimers();
         const target = document.createElement('div');

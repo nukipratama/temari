@@ -43,7 +43,7 @@ export default function InlineNote({
                 className="shrink-0 text-text-3"
                 aria-hidden
             />
-            <p className="font-sans text-sm text-text-2">{children}</p>
+            <p className="type-label min-w-0 text-text-2">{children}</p>
             {action}
         </Card>
     );
@@ -76,7 +76,7 @@ export function WeekFocusNote({
     return (
         <InlineNote
             icon={CalendarDays}
-            className="mb-6 flex-wrap"
+            className="flex-wrap"
             action={
                 <BackLink href="/history" tone="accent">
                     View all runs

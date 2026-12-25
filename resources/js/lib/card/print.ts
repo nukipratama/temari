@@ -1,14 +1,12 @@
-import frauncesItalicUrl from '@fontsource-variable/fraunces/files/fraunces-latin-standard-italic.woff2?url';
-import jetbrainsMonoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import plusJakartaUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
 
 import { hasRoute, hasSplits, printFacts } from '@/lib/card/facts';
-import { DISPLAY, MONO, SANS } from '@/lib/card/palette';
-import { renderBroadsheet } from '@/lib/card/styles/broadsheet';
+import { SANS } from '@/lib/card/palette';
+import { renderMap } from '@/lib/card/styles/map';
+import { renderPass } from '@/lib/card/styles/pass';
+import { renderRun } from '@/lib/card/styles/run';
 import { renderSplits } from '@/lib/card/styles/splits';
 import { renderSticker, STICKER_BOX } from '@/lib/card/styles/stickers';
-import { renderTicket } from '@/lib/card/styles/ticket';
-import { renderTopoPlate } from '@/lib/card/styles/topo';
 import { type CardDrawing } from '@/lib/card/svg';
 import {
     ALL_FACTS,
@@ -41,15 +39,15 @@ export interface Print {
 }
 
 const RENDERERS = {
-    broadsheet: renderBroadsheet,
-    ticket: renderTicket,
-    topo: renderTopoPlate,
+    run: renderRun,
+    pass: renderPass,
+    map: renderMap,
     splits: renderSplits,
 } as const;
 
 /** Facts a style leaves off, so the popup hides their chips there. */
 const UNPRINTED: Partial<Record<CardStyle, Array<keyof CardOptions>>> = {
-    splits: ['badges'],
+    splits: ['elevation', 'weather'],
 };
 
 export function printsFact(
@@ -61,12 +59,10 @@ export function printsFact(
     return !(UNPRINTED[target.style] ?? []).includes(key);
 }
 
-const ROUTE_LED: ReadonlyArray<StickerStyle> = ['route', 'trace'];
-
 /**
- * Every print of one kind in the current ink, in picker order. A
- * sticker whose route or line the run lacks is left out, and so is the splits
- * style of either kind when the run has no splits: the popup greys that one
+ * Every print of one kind in the current ink, in picker order. The map card
+ * and any sticker whose route or line the run lacks are left out, and so is the
+ * splits style of either kind when the run has no splits: the popup greys that one
  * out instead when `splits_unavailable` gives a reason.
  */
 export function printTargets(
@@ -74,23 +70,27 @@ export function printTargets(
     kind: PrintKind,
     ink: StickerInk,
 ): PrintTarget[] {
-    const split = hasSplits(payload);
-    if (kind === 'card') {
-        return CARD_STYLES.filter((style) => split || style !== 'splits').map(
-            (style) => ({ kind, style }),
-        );
-    }
-    const routed = hasRoute(payload);
+    const has = (style: CardStyle | StickerStyle): boolean => {
+        switch (style) {
+            case 'map':
+            case 'trace':
+                return hasRoute(payload);
+            case 'splits':
+            case 'splitbars':
+                return hasSplits(payload);
+            case 'line':
+                return payload.flavor !== null;
+            default:
+                return true;
+        }
+    };
 
-    return STICKER_STYLES.filter((style) => {
-        if (style === 'line') return payload.flavor !== null;
-        if (style === 'splitbars') return split;
-
-        return routed || !ROUTE_LED.includes(style);
-    }).map((style) => ({ kind, style, ink }));
+    return kind === 'card'
+        ? CARD_STYLES.filter(has).map((style) => ({ kind, style }))
+        : STICKER_STYLES.filter(has).map((style) => ({ kind, style, ink }));
 }
 
-/** The card a style draws for these facts, without the embedded font faces. */
+/** The card a style draws for these facts, without the embedded font face. */
 export function buildCardSvg(
     payload: CardFactsPayload,
     options: CardOptions,
@@ -101,11 +101,11 @@ export function buildCardSvg(
 
 /**
  * An SVG loaded into an `Image` renders in its own document, which cannot see
- * the page's web fonts — naming the families is not enough, so the faces ride
- * along inside the file as data URLs. Fetched once and held, since the same
- * three faces serve every print.
+ * the page's web fonts — naming the family is not enough, so the face rides
+ * along inside the file as a data URL. Fetched once and held, since the same
+ * face serves every print.
  */
-let embeddedFaces: Promise<string> | null = null;
+let embeddedFace: Promise<string> | null = null;
 
 async function dataUrl(url: string): Promise<string> {
     const response = await fetch(url);
@@ -117,44 +117,26 @@ async function dataUrl(url: string): Promise<string> {
     return `data:font/woff2;base64,${btoa(binary)}`;
 }
 
-function face(
-    family: string,
-    style: 'normal' | 'italic',
-    weight: string,
-    src: string,
-): string {
-    return `@font-face{font-family:'${family}';font-style:${style};font-weight:${weight};src:url(${src}) format('woff2');}`;
-}
-
-async function fontFaces(): Promise<string> {
-    embeddedFaces ??= (async () => {
-        const [display, sans, mono] = await Promise.all([
-            dataUrl(frauncesItalicUrl),
-            dataUrl(plusJakartaUrl),
-            dataUrl(jetbrainsMonoUrl),
-        ]);
-
-        return (
-            face(DISPLAY, 'italic', '100 900', display) +
-            face(SANS, 'normal', '200 800', sans) +
-            face(MONO, 'normal', '100 800', mono)
-        );
-    })();
+async function fontFace(): Promise<string> {
+    embeddedFace ??= dataUrl(plusJakartaUrl).then(
+        (src) =>
+            `@font-face{font-family:'${SANS}';font-style:normal;font-weight:200 800;src:url(${src}) format('woff2');}`,
+    );
 
     try {
-        return await embeddedFaces;
+        return await embeddedFace;
     } catch {
-        embeddedFaces = null;
+        embeddedFace = null;
         return '';
     }
 }
 
-/** Test seam: forget the held faces between tests. */
+/** Test seam: forget the held face between tests. */
 export function resetEmbeddedFonts(): void {
-    embeddedFaces = null;
+    embeddedFace = null;
 }
 
-function withFonts(svg: string, css: string): string {
+function withFont(svg: string, css: string): string {
     if (css === '') return svg;
 
     const open = svg.indexOf('>') + 1;
@@ -319,7 +301,7 @@ async function rasteriseCard(card: CardDrawing): Promise<Print> {
 
 /**
  * The PNG for one print. Waits on `document.fonts.ready` first: the measurement
- * the styles fit their boxes with reads the page's faces, and asking before
+ * the styles fit their boxes with reads the page's face, and asking before
  * they load silently measures a fallback.
  */
 export async function renderPrint(
@@ -328,7 +310,7 @@ export async function renderPrint(
     target: PrintTarget,
 ): Promise<Print> {
     await document.fonts?.ready;
-    const faces = await fontFaces();
+    const face = await fontFace();
 
     if (target.kind === 'sticker') {
         const svg = renderSticker(
@@ -339,20 +321,20 @@ export async function renderPrint(
         );
 
         return rasteriseSticker(
-            withFonts(svg, faces),
+            withFont(svg, face),
             STICKER_BOX * STICKER_SCALE,
         );
     }
 
     const card = buildCardSvg(payload, options, target.style);
 
-    return rasteriseCard({ ...card, svg: withFonts(card.svg, faces) });
+    return rasteriseCard({ ...card, svg: withFont(card.svg, face) });
 }
 
 /** The memo key: a print is fully described by its target and the facts it prints. */
 export function printKey(target: PrintTarget, options: CardOptions): string {
-    const facts = (['hr', 'elevation', 'weather', 'badges'] as const).map(
-        (key) => (options[key] && printsFact(target, key) ? '1' : '0'),
+    const facts = (['hr', 'elevation', 'weather'] as const).map((key) =>
+        options[key] && printsFact(target, key) ? '1' : '0',
     );
 
     return [

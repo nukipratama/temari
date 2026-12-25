@@ -6,24 +6,18 @@ import { setMockPage } from '@/test/setup';
 import PlanSkeleton from './PlanSkeleton';
 
 describe('PlanSkeleton', () => {
-    it('keeps the real title above the placeholders', () => {
-        render(<PlanSkeleton />);
+    it('waits on the dark hero with the week bars held under it', () => {
+        const { container } = render(<PlanSkeleton />);
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'the weeks ahead.',
+            'plan',
         );
-    });
-
-    it('holds the regenerate pill and the race line at their own size', () => {
-        const { container } = render(<PlanSkeleton />);
-        const heading = screen.getByRole('heading', { level: 1 });
-
-        expect(heading.parentElement?.querySelector('.skeleton')).toHaveClass(
-            'h-8',
-            'w-9.5',
-            'rounded-full',
+        expect(
+            container.querySelector('.page-hero > [data-tone]'),
+        ).toHaveAttribute('data-tone', 'unknown');
+        expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(
+            2,
         );
-        expect(container.querySelector('.mt-1.mb-4.h-4')).not.toBeNull();
     });
 
     it('appears at once rather than through the page entrance', () => {
@@ -44,7 +38,7 @@ describe('PlanSkeleton outage banner', () => {
         render(<PlanSkeleton />);
 
         expect(
-            screen.queryByText(/catching her breath/),
+            screen.queryByText(/catching our breath/),
         ).not.toBeInTheDocument();
     });
 });

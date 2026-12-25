@@ -1,13 +1,9 @@
 import { Clock } from 'lucide-react';
-import { useState } from 'react';
 
 import SettingsRow from '@/components/ui/SettingsRow';
 import { cn } from '@/lib/cn';
+import { snapToSlot } from '@/lib/settingsDraft';
 import { inputVariants } from '@/lib/variants';
-
-const QUIET_HOURS_START_MINUTE = 22 * 60;
-
-const SLOT_MINUTES = 15;
 
 function minuteToClock(minute: number | null): string {
     if (minute === null) {
@@ -20,32 +16,24 @@ function minuteToClock(minute: number | null): string {
 }
 
 function clockToMinute(clock: string): number | null {
-    if (clock === '') {
-        return null;
-    }
-
-    const minute = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
-
-    return minute - (minute % SLOT_MINUTES);
+    return clock === ''
+        ? null
+        : Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 }
 
-/**
- * Saved when the field is left rather than on every change, since a native
- * time field reports each completed segment as it is typed. A time inside the
- * evening quiet hours is put back, as the server refuses it.
- */
+/** Snaps to the quarter hour once the field is left, so a half-typed time is not rewritten. */
 export default function BriefingSendTime({
     minute,
     disabled,
+    problem,
     onChange,
 }: Readonly<{
     minute: number | null;
     disabled: boolean;
+    /** Why the server would refuse this time, or null when it is fine. */
+    problem: string | null;
     onChange: (minute: number | null) => void;
 }>) {
-    const [draft, setDraft] = useState(() => minuteToClock(minute));
-    const [reverted, setReverted] = useState(false);
-
     return (
         <SettingsRow
             icon={Clock}
@@ -53,15 +41,11 @@ export default function BriefingSendTime({
             description="empty = follows your runs"
             control={
                 <span className="flex shrink-0 items-center gap-2">
-                    {draft !== '' && (
+                    {minute !== null && (
                         <button
                             type="button"
                             disabled={disabled}
-                            onClick={() => {
-                                setDraft('');
-                                setReverted(false);
-                                onChange(null);
-                            }}
+                            onClick={() => onChange(null)}
                             className="focus-ring rounded-sm font-sans text-xs text-text-2 underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             clear
@@ -71,38 +55,32 @@ export default function BriefingSendTime({
                         type="time"
                         step={900}
                         aria-label="send the morning briefing at"
-                        value={draft}
+                        aria-invalid={problem === null ? undefined : true}
+                        value={minuteToClock(minute)}
                         disabled={disabled}
-                        onChange={(event) => {
-                            setDraft(event.target.value);
-                            setReverted(false);
-                        }}
+                        onChange={(event) =>
+                            onChange(clockToMinute(event.target.value))
+                        }
                         onBlur={() => {
-                            const next = clockToMinute(draft);
-                            if (
-                                next !== null &&
-                                next >= QUIET_HOURS_START_MINUTE
-                            ) {
-                                setDraft(minuteToClock(minute));
-                                setReverted(true);
-                            } else {
-                                setDraft(minuteToClock(next));
-                                if (next !== minute) {
-                                    onChange(next);
-                                }
+                            const snapped = snapToSlot(minute);
+                            if (snapped !== minute) {
+                                onChange(snapped);
                             }
                         }}
                         className={cn(
                             inputVariants({ size: 'sm' }),
-                            'w-auto font-mono tabular-nums disabled:cursor-not-allowed disabled:opacity-50',
+                            'w-auto tabular-nums disabled:cursor-not-allowed disabled:opacity-50',
                         )}
                     />
                 </span>
             }
         >
-            {reverted && (
-                <p className="text-right font-sans text-xs text-text-2">
-                    before 22:00 only
+            {problem !== null && (
+                <p
+                    role="alert"
+                    className="type-label text-right text-ember-ink"
+                >
+                    {problem}
                 </p>
             )}
         </SettingsRow>

@@ -1,21 +1,27 @@
+import type { ReactNode } from 'react';
+
 import { Link } from '@inertiajs/react';
 
 import type { SeasonSummaryWeek } from '@/lib/plan';
-import type { PlanRaceCard } from '@/types/inertia';
+import type { PlanRaceCard as PlanRaceCardPayload } from '@/types/inertia';
 
 import AddRacePrompt from '@/components/plan/AddRacePrompt';
 import PhaseRibbon from '@/components/plan/PhaseRibbon';
-import Eyebrow from '@/components/ui/Eyebrow';
+import { leadsWithRace } from '@/components/plan/PlanRaceCard';
+import SeasonGoalsRow, {
+    type SeasonGoal,
+} from '@/components/plan/SeasonGoalsRow';
+import { Card } from '@/components/ui/card';
 import { formatNaiveMonthDayId, formatRaceTime } from '@/lib/pace';
 import { nextPhaseOf, weeksLabel } from '@/lib/plan';
 import { PHASE_LABEL, seasonPhaseKey } from '@/lib/planPhases';
 import { raceDistanceLabel } from '@/lib/raceGoal';
 
-function RaceSlot({ raceCard }: Readonly<{ raceCard: PlanRaceCard | null }>) {
+function RaceSlot({
+    raceCard,
+}: Readonly<{ raceCard: PlanRaceCardPayload | null }>) {
     if (raceCard === null) {
-        return (
-            <AddRacePrompt className="mt-3 border-t border-dashed border-border pt-3" />
-        );
+        return <AddRacePrompt className="mt-2" />;
     }
 
     if (
@@ -26,7 +32,7 @@ function RaceSlot({ raceCard }: Readonly<{ raceCard: PlanRaceCard | null }>) {
     }
 
     return (
-        <p className="mt-1 font-mono text-xs text-text-2 tabular-nums">
+        <p className="type-label mt-1 text-text-2">
             {formatNaiveMonthDayId(raceCard.race_date)} ·{' '}
             {raceDistanceLabel(raceCard.distance_m)}{' '}
             {formatRaceTime(raceCard.finish_time_sec)}
@@ -45,9 +51,9 @@ function RaceSlot({ raceCard }: Readonly<{ raceCard: PlanRaceCard | null }>) {
 }
 
 /**
- * The season at a glance: the phase the athlete is in as a headline, what
- * comes next and how closely the plan has been followed, over the phase
- * ribbon, then the under-ready line.
+ * The race and the season it closes, in one card: the race with its countdown
+ * and goal, or the current phase when no race leads, over the phase ribbon,
+ * then where the season stands and its goals.
  */
 export default function SeasonHeaderCard({
     weekIndex,
@@ -55,56 +61,50 @@ export default function SeasonHeaderCard({
     adherencePct,
     weeks,
     raceCard,
+    race,
     underReadyLine = null,
+    goals,
 }: Readonly<{
     weekIndex: number;
     totalWeeks: number;
     adherencePct: number | null;
     weeks: SeasonSummaryWeek[];
-    /** No race, or a result recorded this past week, shows under the meta line. */
-    raceCard: PlanRaceCard | null;
+    /** No race, or a result recorded this past week, shows under the headline. */
+    raceCard: PlanRaceCardPayload | null;
+    /** The goal race still to run or to confirm, as the caller draws it. */
+    race?: ReactNode;
     /** Served once, when the season opened with less than a full race block left. */
     underReadyLine?: string | null;
+    goals: SeasonGoal[];
 }>) {
     const currentWeek = weeks.find((w) => w.type === 'current');
-    const currentGroupKey =
-        currentWeek === undefined ? undefined : seasonPhaseKey(currentWeek);
+    const phaseKey = currentWeek && seasonPhaseKey(currentWeek);
+    const phase = phaseKey && (PHASE_LABEL[phaseKey] ?? phaseKey);
     const next = nextPhaseOf(weeks);
-    const nextLine =
-        next &&
-        `next: ${PHASE_LABEL[next.key] ?? next.key} in ${weeksLabel(next.inWeeks)}`;
+    const raceLeads = leadsWithRace(raceCard);
+    const place = `week ${weekIndex} of ${totalWeeks}`;
 
     return (
-        <section>
-            <Eyebrow token="small" tone="ink-2">
-                Season · week {weekIndex} of {totalWeeks}
-            </Eyebrow>
-            {currentGroupKey && (
-                <h2 className="mt-2 font-serif text-quote-lg text-foreground italic">
-                    {PHASE_LABEL[currentGroupKey] ?? currentGroupKey}{' '}
-                    <em className="text-horizon-ink">week.</em>
-                </h2>
-            )}
-            {(nextLine || adherencePct != null) && (
-                <p className="mt-1 font-mono text-xs text-text-2">
-                    {nextLine}
-                    {nextLine && adherencePct != null && ' · '}
-                    {adherencePct != null && (
-                        <>
-                            <span className="font-bold tabular-nums text-horizon-ink">
-                                {adherencePct}%
-                            </span>{' '}
-                            adherence
-                        </>
-                    )}
-                </p>
-            )}
+        <Card render={<section aria-label="season" />}>
+            {raceLeads
+                ? race
+                : phase && <h2 className="type-title">{phase} week</h2>}
             <RaceSlot raceCard={raceCard} />
             <PhaseRibbon weeks={weeks} />
-
+            <p className="type-label mt-3 text-text-2">
+                {[
+                    raceLeads && phase ? `${phase}, ${place}` : place,
+                    next &&
+                        `${PHASE_LABEL[next.key] ?? next.key} in ${weeksLabel(next.inWeeks)}`,
+                    adherencePct != null && `${adherencePct}% adherence`,
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </p>
             {underReadyLine && (
-                <p className="mt-3 text-xs text-text-2">{underReadyLine}</p>
+                <p className="type-label mt-2 text-text-2">{underReadyLine}</p>
             )}
-        </section>
+            <SeasonGoalsRow goals={goals} />
+        </Card>
     );
 }

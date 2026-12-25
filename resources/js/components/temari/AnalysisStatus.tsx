@@ -1,19 +1,11 @@
 import { Clock, HeartPulse, RefreshCw } from 'lucide-react';
-import {
-    useId,
-    useLayoutEffect,
-    useState,
-    type CSSProperties,
-    type ReactNode,
-} from 'react';
+import { useId, type ReactNode } from 'react';
 
 import type {
     AnalysisPayload,
     AnalysisStatus as AnalysisStatusValue,
 } from '@/types/inertia';
 
-import FoldToggle from '@/components/temari/FoldToggle';
-import TemariMascot from '@/components/temari/TemariMascot';
 import Chip from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import {
@@ -27,7 +19,7 @@ import {
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { cn } from '@/lib/cn';
 import { formatDurationHMS, formatRelativeId } from '@/lib/pace';
-import { leadingSentences, renderBold } from '@/lib/richText';
+import { renderBold } from '@/lib/richText';
 
 import FlagWrong from './FlagWrong';
 import UnavailableNote from './UnavailableNote';
@@ -84,13 +76,10 @@ interface Props {
     allowReanalyze?: boolean;
     /**
      * There is a known reason this block has no text yet, so say it instead of
-     * rendering nothing: the in-progress period whose recap waits for the
-     * scheduler, or an athlete's very first briefing. The manual trigger is
-     * suppressed and the wording is set via {@link awaitingScheduleLabel}.
+     * rendering nothing: the current week's recap waits for the scheduler. The
+     * manual trigger is suppressed.
      */
     awaitingSchedule?: boolean;
-    /** Empty-state copy shown when {@link awaitingSchedule}. Defaults to the weekly wording. */
-    awaitingScheduleLabel?: string;
     /**
      * This block belongs to a connected + chained narration kind. The trigger
      * still POSTs to this row, but the server resumes the chain from the
@@ -106,94 +95,11 @@ interface Props {
      * block that referenced its old narrative. Ignored unless `chained`.
      */
     isChainHead?: boolean;
-    /** Show Temari thinking beside the skeleton, for a block no mascot sits near. */
-    thinkingMark?: boolean;
-    /**
-     * A body taller than {@link CLAMP_LINES} lines shows its headline and those
-     * lines, faded out, behind a `read more` toggle. Every mount starts collapsed.
-     */
-    collapsible?: boolean;
-    /**
-     * Shows only the headline and the first N sentences of the body, the rest
-     * behind the same `read more` toggle. Every mount starts folded.
-     */
-    foldAfterSentences?: number;
-    /** Drawn under the meta row once the block is done, outside the fold. */
+    /** Drawn under the meta row once the block is done. */
     renderDetails?: () => ReactNode;
 }
 
-const CLAMP_LINES = 4;
-
-/** Room inside the clipped box for a citation's 4px `focus-ring`, given back by a matching negative margin. */
-const RING_ROOM = 4;
-
-interface Clamp {
-    collapsedHeight: number;
-    fullHeight: number;
-}
-
-/**
- * Measures an unclamped body against {@link CLAMP_LINES} of its first block's
- * line height; null while it fits.
- */
-function useClamp(enabled: boolean, content: string) {
-    const [body, setBody] = useState<HTMLDivElement | null>(null);
-    const [clamp, setClamp] = useState<Clamp | null>(null);
-
-    useLayoutEffect(() => {
-        if (!enabled || !body) {
-            return;
-        }
-        const measure = () => {
-            const lineSource = body.firstElementChild ?? body;
-            const lineHeight = Number.parseFloat(
-                getComputedStyle(lineSource).lineHeight,
-            );
-            const collapsedHeight = Math.round(lineHeight * CLAMP_LINES);
-            const fullHeight = body.offsetHeight;
-            const overflows =
-                Number.isFinite(collapsedHeight) &&
-                fullHeight > collapsedHeight + 1;
-            setClamp((previous) => {
-                if (!overflows) {
-                    return null;
-                }
-                const unchanged =
-                    previous?.collapsedHeight === collapsedHeight &&
-                    previous.fullHeight === fullHeight;
-
-                return unchanged ? previous : { collapsedHeight, fullHeight };
-            });
-        };
-        // observe() delivers the first measure, so none runs synchronously here.
-        const observer = new ResizeObserver(measure);
-        observer.observe(body);
-
-        return () => observer.disconnect();
-    }, [enabled, body, content]);
-
-    return { ref: setBody, clamp: enabled ? clamp : null };
-}
-
-function clampStyle(
-    clamp: Clamp | null,
-    expanded: boolean,
-): CSSProperties | undefined {
-    if (clamp === null) {
-        return undefined;
-    }
-    if (expanded) {
-        return { maxHeight: clamp.fullHeight + 2 * RING_ROOM };
-    }
-    const opaque =
-        RING_ROOM + clamp.collapsedHeight * ((CLAMP_LINES - 1.5) / CLAMP_LINES);
-    const fade = `linear-gradient(to bottom, #000 ${opaque}px, transparent)`;
-
-    return {
-        maxHeight: clamp.collapsedHeight + 2 * RING_ROOM,
-        maskImage: fade,
-    };
-}
+const AWAITING_SCHEDULE_LABEL = "this week's recap isn't available yet.";
 
 const TEXT_SIZE: Record<AnalysisStatusSize, string> = {
     sm: 'text-sm leading-relaxed',
@@ -202,16 +108,13 @@ const TEXT_SIZE: Record<AnalysisStatusSize, string> = {
 
 /**
  * The prototype's narration-card trigger: a filled pill in the bottom-right
- * corner of the card, identical on Trends and Activity, the only two screens
- * that draw it. `self-end` is `justify-end` by another name inside the flex
- * column each state already renders into. Exported so other Analysis-adjacent
- * buttons (the Trends verdict's empty-state retry, "set a race") share the
- * same recipe instead of hand-copying the class string.
+ * corner of the card. `self-end` is `justify-end` by another name inside the
+ * flex column each state already renders into.
  */
-export const TRIGGER_CLASS =
+const TRIGGER_CLASS =
     'focus-ring pad-chip text-label-micro pressable inline-flex items-center self-end gap-1 rounded-full transition-colors disabled:pointer-events-none disabled:opacity-60';
 
-export const TRIGGER_TONE = 'bg-muted text-foreground hover:bg-accent';
+const TRIGGER_TONE = 'bg-muted text-foreground hover:bg-accent';
 
 /** Widths of the stacked skeleton bars shown while a block is queued/processing. */
 const SKELETON_WIDTHS = ['w-full', 'w-[70%]', 'w-[85%]'];
@@ -257,12 +160,8 @@ export default function AnalysisStatus({
     renderContent,
     allowReanalyze = true,
     awaitingSchedule = false,
-    awaitingScheduleLabel = "this week's recap isn't available yet.",
     chained = false,
     isChainHead = false,
-    thinkingMark = false,
-    collapsible = false,
-    foldAfterSentences,
     renderDetails,
 }: Readonly<Props>) {
     const {
@@ -288,20 +187,9 @@ export default function AnalysisStatus({
     const rateLimited = error === RATE_LIMITED_ERROR;
     const unreadWhileAway = analysis.unread_while_away === true;
     const awayDescriptionId = useId();
-    const storyId = useId();
-    const [expanded, setExpanded] = useState(false);
-    const { ref: bodyRef, clamp } = useClamp(collapsible, content ?? '');
-    const lead =
-        foldAfterSentences === undefined
-            ? ''
-            : leadingSentences(content ?? '', foldAfterSentences);
-    const folds =
-        foldAfterSentences !== undefined &&
-        lead.length < (content ?? '').trim().length;
 
     if (effectiveStatus === 'done' && content !== null) {
         const cooling = cooldownRemaining > 0;
-        const shown = folds && !expanded ? lead : content;
         const generatedAt = analysis.generated_at ?? null;
         const staleZones = hasStaleZones(
             analysis.is_zone_dependent,
@@ -343,7 +231,6 @@ export default function AnalysisStatus({
         return (
             <div className="reveal flex flex-col gap-1">
                 <div
-                    id={storyId}
                     className={`${TEXT_SIZE[size]} whitespace-pre-line text-foreground`}
                 >
                     {title !== null && title !== '' && (
@@ -351,38 +238,17 @@ export default function AnalysisStatus({
                             {renderBold(title)}
                         </h3>
                     )}
-                    <div
-                        style={clampStyle(clamp, expanded)}
-                        onFocus={() => clamp !== null && setExpanded(true)}
-                        className={cn(
-                            clamp !== null &&
-                                '-m-1 overflow-hidden p-1 transition-[max-height] duration-200 ease-out motion-reduce:transition-none',
-                        )}
-                    >
-                        <div ref={bodyRef}>
-                            {renderContent
-                                ? renderContent(shown)
-                                : renderBold(shown)}
-                        </div>
-                    </div>
+                    {renderContent
+                        ? renderContent(content)
+                        : renderBold(content)}
                 </div>
                 {analysis.is_stale === true ? (
                     <StalePlanBadge />
                 ) : (
                     staleZones && <StaleZonesBadge />
                 )}
-                {(clamp !== null ||
-                    folds ||
-                    generatedAt !== null ||
-                    analysis.id !== null) && (
+                {(generatedAt !== null || analysis.id !== null) && (
                     <div className="flex items-center gap-3">
-                        {(clamp !== null || folds) && (
-                            <FoldToggle
-                                expanded={expanded}
-                                onClick={() => setExpanded((open) => !open)}
-                                controls={storyId}
-                            />
-                        )}
                         <div className="ml-auto flex items-center gap-1.5">
                             {generatedAt !== null && (
                                 <span className="text-xs text-text-3">
@@ -416,7 +282,7 @@ export default function AnalysisStatus({
         // Polling gave up without the block settling: drop the fake "working"
         // skeleton for an honest, quiet reload affordance.
         if (awaitingSchedule) {
-            return <WaitingNote label={awaitingScheduleLabel} />;
+            return <WaitingNote label={AWAITING_SCHEDULE_LABEL} />;
         }
         if (pollingRetired && !pending) {
             return (
@@ -430,17 +296,14 @@ export default function AnalysisStatus({
                 aria-live="polite"
             >
                 <span className="sr-only">temari&apos;s thinking it over…</span>
-                <div className="flex items-start gap-2.5">
-                    {thinkingMark && <TemariMascot pose="thinking" size={40} />}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        {SKELETON_WIDTHS.map((width) => (
-                            <div
-                                key={width}
-                                className={`h-[1.625em] rounded-xs ${width} skeleton`}
-                                aria-hidden
-                            />
-                        ))}
-                    </div>
+                <div className="flex flex-col gap-1.5">
+                    {SKELETON_WIDTHS.map((width) => (
+                        <div
+                            key={width}
+                            className={`h-[1.625em] rounded-xs ${width} skeleton`}
+                            aria-hidden
+                        />
+                    ))}
                 </div>
                 {attempts > 1 && (
                     <span className="text-xs text-text-3">
@@ -487,5 +350,5 @@ export default function AnalysisStatus({
         return null;
     }
 
-    return <WaitingNote label={awaitingScheduleLabel} />;
+    return <WaitingNote label={AWAITING_SCHEDULE_LABEL} />;
 }

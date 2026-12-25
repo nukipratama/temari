@@ -1,53 +1,75 @@
-import { router } from '@inertiajs/react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { type TrainingPreferences } from '@/lib/settingsDraft';
 import { defined } from '@/test/defined';
-import { nudgeDialog, preloadIslands } from '@/test/preloadIslands';
 
 import TrainingPreferencesCard, {
-    type TrainingPreferencesPayload,
+    trainingSummary,
 } from './TrainingPreferencesCard';
 
-preloadIslands(nudgeDialog);
-
-const EMPTY_PAYLOAD: TrainingPreferencesPayload = {
+const EMPTY: TrainingPreferences = {
     experience_level: null,
     sessions_per_week: null,
     run_days: null,
     long_run_day: null,
 };
 
-const SET_PAYLOAD: TrainingPreferencesPayload = {
+const SET: TrainingPreferences = {
     experience_level: 'experienced',
     sessions_per_week: 5,
     run_days: [0, 1, 3, 5, 6],
     long_run_day: 6,
 };
 
-async function saveAndConfirm() {
-    fireEvent.click(screen.getByRole('button', { name: /save changes/ }));
-    fireEvent.click(
-        await screen.findByRole('button', { name: 'save and replan' }),
-    );
+function renderCard(initial: TrainingPreferences) {
+    const onChange = vi.fn();
+    function Harness() {
+        const [value, setValue] = useState(initial);
+
+        return (
+            <TrainingPreferencesCard
+                value={value}
+                onChange={(next) => {
+                    onChange(next);
+                    setValue(next);
+                }}
+            />
+        );
+    }
+    render(<Harness />);
+
+    return onChange;
 }
 
-describe('TrainingPreferencesCard', () => {
-    // The prototype draws this as an always-open card, not a disclosure: every
-    // control is reachable without a trigger click.
-    it('renders every control without needing to be expanded', () => {
-        render(<TrainingPreferencesCard trainingPreferences={EMPTY_PAYLOAD} />);
+const tap = (name: string) =>
+    fireEvent.click(defined(screen.getAllByRole('button', { name })[0]));
 
-        expect(screen.getByText('Training preferences')).toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'experienced' }),
-        ).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: '5x' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Mon' })).toBeInTheDocument();
+describe('trainingSummary', () => {
+    it.each([
+        [SET, '5x a week · long run sunday'],
+        [{ ...SET, long_run_day: null }, '5x a week'],
+        [EMPTY, 'temari picks your days'],
+    ])('says what is saved', (training, summary) => {
+        expect(trainingSummary(training)).toBe(summary);
+    });
+});
+
+describe('TrainingPreferencesCard', () => {
+    it('shows every current preference as picked', () => {
+        renderCard(SET);
+
+        for (const name of ['experienced', '5x']) {
+            expect(screen.getByRole('button', { name })).toHaveAttribute(
+                'aria-pressed',
+                'true',
+            );
+        }
     });
 
     it('says the experience level only sets the first weeks', () => {
-        render(<TrainingPreferencesCard trainingPreferences={EMPTY_PAYLOAD} />);
+        renderCard(EMPTY);
 
         expect(
             screen.getByText(
@@ -56,185 +78,144 @@ describe('TrainingPreferencesCard', () => {
         ).toBeInTheDocument();
     });
 
-    it('seeds every control from the current stored preferences', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
+    it('asks how often before it takes any days', () => {
+        renderCard(EMPTY);
 
+        expect(screen.getByRole('button', { name: 'Mon' })).toBeDisabled();
         expect(
-            screen.getByRole('button', { name: 'experienced' }),
-        ).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByRole('button', { name: '5x' })).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-    });
+            screen.getByText('pick how many times a week first.'),
+        ).toBeInTheDocument();
 
-    it('caps day selection at the chosen session count', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-
-        // Five of seven are already picked, so the two unpicked days are shut.
+        tap('3x');
+        expect(screen.getByRole('button', { name: 'Mon' })).toBeEnabled();
         expect(
-            screen.getAllByRole('button', { name: 'Wed' })[0],
-        ).toBeDisabled();
-    });
-
-    it('hides the long-run picker when no run days are set', () => {
-        render(<TrainingPreferencesCard trainingPreferences={EMPTY_PAYLOAD} />);
-        expect(
-            screen.queryByText(/Which one.s the long run/),
-        ).not.toBeInTheDocument();
-    });
-
-    it('shows the long-run picker once run days exist', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-        expect(
-            screen.getByText(/Which one.s the long run/),
+            screen.getByText('pick 3, or leave them empty and temari picks.'),
         ).toBeInTheDocument();
     });
 
-    it('keeps the long-run day when a different run day is swapped out', async () => {
-        vi.mocked(router.patch).mockReset();
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
+    it('takes no more days than runs a week', () => {
+        renderCard(SET);
 
-        // Mon is a run day but not the long run; swapping it for Wed leaves
-        // Sun as the long run.
-        fireEvent.click(
-            defined(screen.getAllByRole('button', { name: 'Mon' })[0]),
-        );
-        fireEvent.click(
-            defined(screen.getAllByRole('button', { name: 'Wed' })[0]),
-        );
-        await saveAndConfirm();
-
-        expect(router.patch).toHaveBeenCalledOnce();
-        expect(router.patch).toHaveBeenCalledWith(
-            '/settings/training-preferences',
-            expect.objectContaining({ long_run_day: 6 }),
-            expect.objectContaining({ preserveScroll: true }),
-        );
+        expect(screen.getByRole('button', { name: 'Wed' })).toBeDisabled();
     });
 
-    it('drops the long-run day from both rows when that day is unpicked', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-
-        // Sun appears twice: once in the run-day row, once in the long-run row.
-        expect(screen.getAllByRole('button', { name: 'Sun' })).toHaveLength(2);
-
-        fireEvent.click(
-            defined(screen.getAllByRole('button', { name: 'Sun' })[0]),
-        );
-
-        expect(screen.queryAllByRole('button', { name: 'Sun' })).toHaveLength(
-            1,
-        );
-        expect(screen.getByText(/4 of 5 selected/)).toBeInTheDocument();
-    });
-
-    it('disables Save until something actually changed', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-
+    it('asks for the long run only once there are days', () => {
+        renderCard({ ...SET, run_days: null, long_run_day: null });
         expect(
-            screen.getByRole('button', { name: /save changes/ }),
-        ).toBeDisabled();
-
-        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
-        expect(
-            screen.getByRole('button', { name: /save changes/ }),
-        ).toBeEnabled();
-    });
-
-    it('resets the day picks when the session count changes', () => {
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-
-        fireEvent.click(screen.getByRole('button', { name: '3x' }));
-
-        expect(
-            screen.queryByText(/Which one.s the long run/),
+            screen.queryByText("which one's the long run?"),
         ).not.toBeInTheDocument();
-        expect(screen.getByText(/0 of 3 selected/)).toBeInTheDocument();
-    });
 
-    it('asks before a save that rebuilds the plan, and cancel sends nothing', async () => {
-        vi.mocked(router.patch).mockReset();
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
-
-        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
-        fireEvent.click(screen.getByRole('button', { name: /save changes/ }));
-
+        tap('Mon');
         expect(
-            await screen.findByRole('dialog', { name: 'save and replan?' }),
+            screen.getByText("which one's the long run?"),
         ).toBeInTheDocument();
-        expect(router.patch).not.toHaveBeenCalled();
-
-        fireEvent.click(screen.getByRole('button', { name: 'not now' }));
-        expect(router.patch).not.toHaveBeenCalled();
     });
 
-    it('patches the full preference payload once on confirm', async () => {
-        vi.mocked(router.patch).mockReset();
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
+    it('keeps the long run when another day is swapped', () => {
+        const onChange = renderCard(SET);
 
-        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
-        await saveAndConfirm();
+        tap('Mon');
+        tap('Wed');
 
-        expect(router.patch).toHaveBeenCalledWith(
-            '/settings/training-preferences',
-            {
-                experience_level: 'new_to_running',
-                sessions_per_week: 5,
-                run_days: [0, 1, 3, 5, 6],
-                long_run_day: 6,
-            },
-            expect.objectContaining({ preserveScroll: true }),
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...SET,
+            run_days: [1, 2, 3, 5, 6],
+        });
+    });
+
+    it('drops the long run with its day, and says how many are missing', () => {
+        const onChange = renderCard(SET);
+
+        tap('Sun');
+
+        expect(onChange).toHaveBeenCalledWith({
+            ...SET,
+            run_days: [0, 1, 3, 5],
+            long_run_day: null,
+        });
+        expect(
+            screen.getByText('pick 1 more day to match 5x a week'),
+        ).toHaveClass('text-ember-ink');
+        expect(screen.getAllByRole('button', { name: 'Sun' })).toHaveLength(1);
+    });
+
+    it('keeps the days when the count goes down, and asks to take some away', () => {
+        const onChange = renderCard(SET);
+
+        tap('3x');
+
+        expect(onChange).toHaveBeenCalledWith({ ...SET, sessions_per_week: 3 });
+        expect(
+            screen.getByText('take 2 days away to match 3x a week'),
+        ).toBeInTheDocument();
+    });
+
+    it('keeps all six days when six runs a week become three', () => {
+        const six = {
+            ...SET,
+            sessions_per_week: 6,
+            run_days: [0, 1, 2, 3, 5, 6],
+        };
+        const onChange = renderCard(six);
+
+        tap('3x');
+
+        expect(onChange).toHaveBeenCalledWith({ ...six, sessions_per_week: 3 });
+        expect(
+            screen.getByText('take 3 days away to match 3x a week'),
+        ).toBeInTheDocument();
+    });
+
+    it('asks for a new long run when its day is taken away, until one is picked', () => {
+        const onChange = renderCard(SET);
+
+        tap('4x');
+        expect(
+            screen.queryByText('pick the long run day'),
+        ).not.toBeInTheDocument();
+
+        tap('Sun');
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...SET,
+            sessions_per_week: 4,
+            run_days: [0, 1, 3, 5],
+            long_run_day: null,
+        });
+        expect(screen.getByText('pick the long run day')).toHaveClass(
+            'text-ember-ink',
         );
+
+        fireEvent.click(
+            defined(screen.getAllByRole('button', { name: 'Sat' })[1]),
+        );
+        expect(
+            screen.queryByText('pick the long run day'),
+        ).not.toBeInTheDocument();
     });
 
-    it('flashes Saved once the patch succeeds', async () => {
-        vi.mocked(router.patch).mockReset();
-        render(<TrainingPreferencesCard trainingPreferences={SET_PAYLOAD} />);
+    it('moves the long run', () => {
+        const onChange = renderCard(SET);
 
-        fireEvent.click(screen.getByRole('button', { name: 'new to running' }));
-        await saveAndConfirm();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        fireEvent.click(
+            defined(screen.getAllByRole('button', { name: /Sat/ })[1]),
+        );
 
-        const [, , options] = vi.mocked(router).patch.mock.calls[0] as [
-            string,
-            unknown,
-            {
-                onStart?: () => void;
-                onSuccess?: () => void;
-                onFinish?: () => void;
-            },
-        ];
-        act(() => {
-            options.onStart?.();
-            options.onSuccess?.();
-            options.onFinish?.();
+        expect(onChange).toHaveBeenCalledWith({ ...SET, long_run_day: 5 });
+    });
+
+    it('unpicks the experience level on a second tap', () => {
+        const onChange = renderCard(SET);
+
+        tap('experienced');
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...SET,
+            experience_level: null,
         });
 
-        expect(screen.getByRole('status')).toHaveTextContent('saved');
-    });
-
-    it('sends null run_days when every day has been cleared', async () => {
-        vi.mocked(router.patch).mockReset();
-        render(
-            <TrainingPreferencesCard
-                trainingPreferences={{
-                    ...EMPTY_PAYLOAD,
-                    sessions_per_week: 2,
-                    run_days: [0],
-                }}
-            />,
-        );
-
-        fireEvent.click(
-            defined(screen.getAllByRole('button', { name: 'Mon' })[0]),
-        );
-        await saveAndConfirm();
-
-        expect(router.patch).toHaveBeenCalledWith(
-            '/settings/training-preferences',
-            expect.objectContaining({ run_days: null }),
-            expect.objectContaining({ preserveScroll: true }),
-        );
+        tap('new to running');
+        expect(onChange).toHaveBeenLastCalledWith({
+            ...SET,
+            experience_level: 'new_to_running',
+        });
     });
 });

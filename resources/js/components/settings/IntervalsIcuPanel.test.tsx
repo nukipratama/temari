@@ -11,12 +11,10 @@ vi.mock('@/hooks/useToast', () => ({ showToast: vi.fn() }));
 import IntervalsIcuPanel, {
     INTERVALS_ICU_DEMO_BLOCKED,
     type IntervalsIcuPayload,
+    watchSummary,
 } from './IntervalsIcuPanel';
 
-preloadIslands(
-    nudgeDialog,
-    () => import('@/components/settings/IntervalsIcuConnectForm'),
-);
+preloadIslands(nudgeDialog);
 
 const notConnected: IntervalsIcuPayload = {
     connected: false,
@@ -36,25 +34,27 @@ beforeEach(() => {
     vi.mocked(showToast).mockClear();
 });
 
-function openRow() {
-    fireEvent.click(screen.getByRole('button', { name: /intervals\.icu/ }));
-}
+describe('watchSummary', () => {
+    it.each([
+        [notConnected, 'intervals.icu · not connected'],
+        [healthy, 'intervals.icu · connected'],
+        [{ ...healthy, broken: true }, 'intervals.icu · needs a new key'],
+    ])('says how the connection stands', (payload, summary) => {
+        expect(watchSummary(payload)).toBe(summary);
+    });
+});
 
 describe('IntervalsIcuPanel', () => {
-    it('keeps the connect form folded until the row is opened', async () => {
+    it('asks for the ID and key straight away when nothing is connected', () => {
         render(<IntervalsIcuPanel intervalsIcu={notConnected} />);
 
-        const row = screen.getByRole('button', { name: /intervals\.icu/ });
-        expect(row).toHaveAttribute('aria-expanded', 'false');
         expect(
             screen.getByText('send your next run to your watch.'),
         ).toBeInTheDocument();
-        expect(screen.queryByLabelText(/^API key/)).not.toBeInTheDocument();
-
-        openRow();
-
-        expect(row).toHaveAttribute('aria-expanded', 'true');
-        expect(await screen.findByLabelText('athlete ID')).toBeInTheDocument();
+        expect(screen.getByLabelText('athlete ID')).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /disconnect/i }),
+        ).not.toBeInTheDocument();
     });
 
     it('shows a healthy connection as a static row with a disconnect beneath it', () => {
@@ -63,6 +63,7 @@ describe('IntervalsIcuPanel', () => {
         expect(
             screen.getByText('connected · athlete i123456'),
         ).toBeInTheDocument();
+        expect(screen.queryByLabelText(/^API key/)).not.toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: /intervals\.icu/ }),
         ).not.toBeInTheDocument();
@@ -112,7 +113,7 @@ describe('IntervalsIcuPanel', () => {
         );
     });
 
-    it('offers to reconnect a broken key from the same form', async () => {
+    it('offers to reconnect a broken key from the same form', () => {
         render(
             <IntervalsIcuPanel
                 intervalsIcu={{
@@ -132,16 +133,14 @@ describe('IntervalsIcuPanel', () => {
             screen.getByRole('button', { name: /disconnect/i }),
         ).toBeInTheDocument();
 
-        openRow();
-
-        expect(await screen.findByLabelText(/^API key/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/^API key/)).toBeInTheDocument();
     });
 
     it('opens the demo notice instead of the form for the demo account', async () => {
         setMockPage({ auth: { user: makeUser({ is_demo: true }) } });
         render(<IntervalsIcuPanel intervalsIcu={notConnected} />);
 
-        openRow();
+        fireEvent.click(screen.getByRole('button', { name: /intervals\.icu/ }));
 
         expect(
             await screen.findByText(INTERVALS_ICU_DEMO_BLOCKED.title),

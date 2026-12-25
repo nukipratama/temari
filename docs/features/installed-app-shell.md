@@ -150,8 +150,8 @@ shells also carry `env(safe-area-inset-left/right)` on their outermost box
 ([AppShell.tsx](resources/js/layouts/AppShell.tsx),
 [BareShell.tsx](resources/js/layouts/BareShell.tsx)) — one place rather than on
 each gutter, since the top bar and `PageContainer` sit inside it and inherit the
-inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so its
-track pads itself. `<main>`'s clearance for that nav adds
+inset. `MobileBottomNav` is `fixed` and therefore outside that flow, so it
+insets itself on all three edges. `<main>`'s clearance for that nav adds
 `env(safe-area-inset-bottom)` to its 7rem, so the last row of content clears the
 home indicator the way the no-nav branch beside it already did.
 
@@ -173,7 +173,13 @@ identity, pushes show a way out. Which screens count is decided in
 prefix: exactly five components carry the bottom nav (Today, Plan, Race, Trends,
 History — Race lights the `plan` tab, being a sub-page of Plan), and **everything
 else routed through `AppShell` is pushed**. That inversion is what moved Profile, Settings, Inbox and activity
-detail onto the back-chevron treatment.
+detail onto the back-chevron treatment. Race keeps the nav and still takes the chevron, to Plan, in place of
+the wordmark, and slides like a pushed screen.
+
+**A page's name shares the bar's row** beside the back chevron. A page without a hero uses
+[PageTitle](../../resources/js/components/ui/PageTitle.tsx) for it, at every width; a run, Race and Profile
+lift their hero's heading there on a phone (`.hero-bar-row` in [app.css](../../resources/css/app.css)) and keep
+it in the card from 900px. With a banner above the page the name stays in the page.
 
 Two details worth keeping:
 
@@ -250,7 +256,7 @@ taken, and three changes target the client side instead:
 
 - **Boot shell.** For a signed-in athlete,
   [boot-shell.blade.php](resources/views/partials/boot-shell.blade.php) paints the
-  top bar, nav pill and a few content blocks as skeletons straight from the HTML,
+  top bar, tab bar and a few content blocks as skeletons straight from the HTML,
   so the launch image hands off to something app-shaped instead of a bare ground.
   `body:has(#app > *) #boot-shell` in `app.css` hides it the moment React renders.
   It is generic rather than Today's skeleton because a home-screen shortcut can open
@@ -284,15 +290,29 @@ cannot parse fails the suite instead of dropping out of the sweep.
 
 ## Floating top bar
 
-What used to be a single translucent bar is a row of separate pill chips (the
-wordmark or back button on the left, Strava/bell/avatar on the right), each
-carrying its own `bg-muted` backing. The *floating* half is gone — see
-above; the bar is in normal flow and scrolls away, which is what stopped content
-passing under the iOS status bar. `AppShell`
-no longer reserves clearance for it at all. `MobileBottomNav` keeps the floating
-treatment — a `rounded-full` pill inset from the screen edges rather than a
-full-width bar flush to them — because the bottom of the screen has no status
-bar to collide with.
+The bar's controls (the wordmark or back button on the left, the gear, bell and
+avatar on the right) sit bare on the page: no pill, glass or ring, a 44px tap
+area each, and a 32px avatar whose edge lines up with the content column. The
+*floating* half is gone — see above; the bar is in normal flow and scrolls away,
+which is what stopped content passing under the iOS status bar. A page that opens
+on a color block wraps it in `.page-hero`
+([app.css](../../resources/css/app.css)), which on a phone pulls the block up
+behind the bar and the status bar, with the controls drawn over it; from 900px
+the block sits in the column under the bar.
+
+The bar lives in the layout and the block in the page, so `.top-bar` in the same
+stylesheet reads the block's `data-tone` with `:has()` and sets the `--bar-*`
+colors the logo, icons, unread badge, avatar and focus ring draw in. It applies
+under the conditions the block is pulled up on, so a page without a block, a
+banner above the block and any width from 900px keep the page's own colors. It
+skips a page that is still mounted but `hidden` behind its loading skeleton. A
+new block tone needs a rule there;
+[topBarTone.test.tsx](../../resources/js/test/topBarTone.test.tsx) fails until it
+has one.
+
+`AppShell` no longer reserves clearance for the bar at all. `MobileBottomNav` is a floating glass
+pill above the home indicator, with all four tabs named and a lime glass capsule
+around the open one.
 
 ## Edge-swipe back
 
@@ -327,7 +347,10 @@ Three things carry it, and all three are invisible on a desktop browser:
   overlay one history entry, so Android/browser Back closes only the topmost
   overlay and never reaches Inertia or the contextual back. Closing by button,
   Escape or backdrop pops that entry again, and a visit that does not preserve
-  state pops every entry before the new page is pushed. Only
+  state pops every entry before the new page is pushed. Pops go one at a time,
+  and an overlay opened during one waits for it before it gets its entry. A page
+  with unsaved changes ([[settings]]) holds an entry that stays through Back, so
+  Back asks before the page is left. Only
   [Sheet](resources/js/components/ui/Sheet.tsx) has a drag grip, and a draft
   lives in its caller's state, so dismissal never asks to discard it.
 
@@ -364,8 +387,8 @@ its page's real static header and reuses the fallbacks that page shows while
 its deferred props load (`TrendsSkeleton`, `PlanSkeleton`, `HistorySkeleton`,
 `RaceSkeleton`, `TodaySkeleton` under `resources/js/components/`), so the first
 response causes no jump. Today has no deferred fallback, so its shapes
-approximate the three sections and shift by roughly the length of that day's
-narration; Plan's weeks arrive with its first response, so `PlanSkeleton`
+approximate the hero, the week and one card, and the hero waits in the dark tone
+until the day's color is known; Plan's weeks arrive with its first response, so `PlanSkeleton`
 approximates them the same way. A tap on the current tab never shows one, except on a sub-page
 such as Race, where it leaves for the tab's root (Race lights Plan, so a Plan
 tap there shows `PlanSkeleton`).
@@ -378,7 +401,7 @@ Two visits besides a tab tap arm the same state. The feed/calendar pill
 ([HistoryNav](../../resources/js/components/history/HistoryNav.tsx)) arms the
 history tab when the other half is tapped, so `HistorySkeleton` draws that half
 from the visit's `?view=`. And any GET visit into `/race`, from wherever the link
-is (Plan, Home's outcome prompt, the Trends comparison, the profile race card),
+is (Plan, Home's outcome prompt, Trends' race line),
 turns pending under the `plan` tab with no tap: `pendingTab` reads the page on
 screen from `useTabSkeleton`, and `AppShell` renders `RaceSkeleton` for an href
 on `/race` instead of the plan tab's. A visit to `/race` from Race itself shows
@@ -421,7 +444,7 @@ going back slides it out. `navDirection` in
 target (where its chevron goes, a run's being the tab or record page it was opened from) is a
 pop; any other visit to a pushed screen is a push, from any screen, so the bell
 from Plan, the avatar menu from any tab and a run from Inbox all push. Everything
-else, a tab switch included, keeps the cross-fade, and so does a GET visit that
+else, a tab switch included (even one that reopens Race), keeps the cross-fade, and so does a GET visit that
 stays on the same path, such as a pull-to-refresh reload.
 
 All of it lives in a lazy chunk, [pushStack](../../resources/js/lib/pushStack.tsx),
@@ -444,7 +467,7 @@ same `start` listener takes the view transition off the visit, after every
 inside the slide's live new frame if the slide is still running. A cancelled or failed
 visit skips the slide and hands the page back the way a tab skeleton does. A
 History row's morph is dropped for that push.
-`RunShowSkeleton` holds the effort picker's space unless the tapped History row
+`RunShowSkeleton` holds the effort picker's space under the splits unless the tapped History row
 says the run already has a saved effort: the feed ships that as
 `has_perceived_effort`, never the score, and the row carries it as
 `data-effort-saved` for the chunk to read on the tap.
@@ -506,7 +529,7 @@ motion the content does not slide.
 Chrome and Edge fire `beforeinstallprompt` once, early, on whichever page is open, so
 [captureInstallPrompt](../../resources/js/lib/installPrompt.ts) holds it from boot and
 [InstallAppSection](../../resources/js/components/settings/InstallAppSection.tsx) offers
-it as an "App" section in Settings. The section renders nothing while there is no offer,
+it as a row on Settings' "the app" card. The row renders nothing while there is no offer,
 which covers iOS (Safari never fires the event; the push explainer covers Add to Home
 Screen there), an already-installed app, and a spent prompt. There is no install nag on
 Today.

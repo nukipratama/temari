@@ -3,7 +3,7 @@ title: Flag this as wrong
 description: A per-row "this is wrong" control on plan days and narrations, read by the owner in tinker.
 tags: [feature, feedback]
 status: living
-reviewed: 2026-09-16
+reviewed: 2026-12-24
 code_refs:
   - app/Models/Feedback.php
   - app/Enums/FeedbackSubject.php
@@ -15,7 +15,7 @@ code_refs:
   - resources/js/components/temari/FlagWrong.tsx
   - resources/js/components/temari/FlagSheet.tsx
   - resources/js/components/temari/AnalysisStatus.tsx
-  - resources/js/components/plan/WeekView.tsx
+  - resources/js/components/plan/DayHero.tsx
   - routes/web.php
   - app/Services/AI/AnalysisRowState.php
   - app/Http/Controllers/DevtoolsFeedbackController.php
@@ -28,7 +28,7 @@ The two things the app asserts that a runner can disagree with are a day the pla
 
 ## What a row is
 
-[Feedback](../../app/Models/Feedback.php) is deliberately thin: who, what they flagged, why, an optional note, when, and whether the thing it was about has since been replaced. There is no reply and no `updated_at` — nothing else is read at runtime, so anything more would be a field that only ever rots.
+[Feedback](../../app/Models/Feedback.php) is deliberately thin: who, what they flagged, why, an optional note, when, the commit that was running (`build_commit`, null on older rows and outside a deployed image), and whether the thing it was about has since been replaced. There is no reply and no `updated_at` — nothing else is read at runtime, so anything more would be a field that only ever rots.
 
 `reason` is a [FeedbackReason](../../app/Enums/FeedbackReason.php), and each case belongs to exactly one subject: `facts wrong` / `tone off` / `too long` / `ignores my plan` read a narration, `wrong day` / `too hard` / `too easy` / `wrong pace` read a prescription. The request validates the pair, not the value alone, so `tone_off` on a plan day is a 422. It is nullable because the rows written before reasons existed keep their null.
 
@@ -57,7 +57,7 @@ Ownership lives in [StoreFeedbackRequest::authorize()](../../app/Http/Requests/S
 [FlagWrong](../../resources/js/components/temari/FlagWrong.tsx) is one icon-only ghost button that opens a bottom sheet titled `something off?`: the subject's four reasons as single-select chips, an optional note, `send` (disabled until a reason is chosen) and `never mind`. There is no toast — the control itself goes away, which is the confirmation: an answered question stops being asked. It is mounted twice:
 
 - On every `done` narration block, from inside [AnalysisStatus](../../resources/js/components/temari/AnalysisStatus.tsx), at the end of the `generated …` meta line under the paragraph, so it follows narration wherever it renders (home, run detail, trends, plan, the recaps). It is drawn whether or not that block may be reread, and the `reread` pill keeps its own line below. A block that has no row yet (`analysis.id === null`) has nothing to flag, so it draws none; a `done` block with no `generated_at` draws the flag alone, right-aligned, on the line the meta text would have occupied. A meta line is ~16px and the tap target is 44px, so this placement passes `compact`: the icon draws on a 20px box and the 44px target is pushed back out with a pseudo-element.
-- At the right edge of the day panel's header in [WeekView](../../resources/js/components/plan/WeekView.tsx), beside the selected day's headline, since a plan day carries no narration meta line of its own. It keeps the full 44px box there. Labelled `flag this day` against the narration's `flag this read` — a wrong prescription and a wrong reading of it are different complaints.
+- At the right edge of the first line of Plan's hero in [DayHero](../../resources/js/components/plan/DayHero.tsx), beside the selected day's name, since a plan day carries no narration meta line of its own. It is drawn compact there and keeps its 44px target. Labelled `flag this day` against the narration's `flag this read` — a wrong prescription and a wrong reading of it are different complaints.
 
 It posts through `router.post` with `preserveState`, so the confirmation survives the redirect back.
 
@@ -73,7 +73,7 @@ No flag is drawn at all on a subject this athlete has already flagged, which mea
 
 ## Reading the rows
 
-[DevtoolsFeedbackController](../../app/Http/Controllers/DevtoolsFeedbackController.php), behind the `devtools` middleware group in [web.php](../../routes/web.php) alongside `/devtools/design` and `/devtools/narration`, lists the last 200 rows newest first as [DevtoolsFeedback](../../resources/js/pages/DevtoolsFeedback.tsx): when, the runner's name, the flagged subject, the reason (lowercase, marked `superseded` when the narration has since been replaced), and the note (truncated, full text on hover). The athlete narration page carries the same mark on its own flag chip. It is read-only — no reply, no status change, matching the row shape above.
+[DevtoolsFeedbackController](../../app/Http/Controllers/DevtoolsFeedbackController.php), behind the `devtools` middleware group in [web.php](../../routes/web.php) alongside `/devtools/design` and `/devtools/narration`, lists the last 200 rows newest first as [DevtoolsFeedback](../../resources/js/pages/DevtoolsFeedback.tsx): when, the runner's name, the flagged subject, the reason (lowercase, marked `superseded` when the narration has since been replaced), the note (truncated, full text on hover), and the short commit it was filed on. The athlete narration page carries the same mark on its own flag chip. It is read-only — no reply, no status change, matching the row shape above.
 
 The subject link reuses [AnalysisMessagePresenter::url()](../../app/Services/Telegram/AnalysisMessagePresenter.php), the same resolver the tap-through notification already uses, rather than a second URL map: a `plan_day` subject links to `/plan`, a `narration` subject links through to the run/recap/month page when the presenter knows that analysis type, and reads as label-only text otherwise. A narration whose `Analysis` row is gone reads as "narration (deleted)".
 

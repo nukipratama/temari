@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\RaceIntent;
 use App\Enums\RaceOutcome;
+use App\Jobs\Run\PrepareForecastJob;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PerformanceEvidence;
 use App\Models\RaceGoal;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PacingStrategy;
@@ -17,6 +19,7 @@ use App\Services\Run\Plan\RaceGoalService;
 use App\Services\Run\Plan\RacePresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -136,12 +139,37 @@ function racePresenterShortRace(int $weeks): RaceGoal
 it('offers a later race while the longest run falls short and there is still a choice to make', function (): void {
     $race = racePresenterShortRace(8);
 
-    $later = nonNull(racePresenter()->laterRace($race->user, $race));
+    $later = racePresenter()->laterRace($race->user, $race);
 
     expect(racePresenter()->longestRun($race->user, $race))->not->toBeNull()
-        ->and($later['race_date'])->toBeGreaterThan($race->race_date->toDateString())
-        ->and($later['long_run_km'])->toBe(10.0);
+        ->and($later)->toMatchArray(['long_run_km' => 10.0])
+        ->and(data_get($later, 'race_date'))->toBeGreaterThan($race->race_date->toDateString());
 });
+
+it('has a later race worked out in a job when none is ready, and says it is pending', function (): void {
+    $race = racePresenterShortRace(8);
+    $race->update(['name' => 'another name']);
+    Queue::fake();
+
+    expect(racePresenter()->laterRace($race->user, $race))->toBe('pending');
+    Queue::assertPushed(PrepareForecastJob::class, fn (PrepareForecastJob $job): bool => $job->userId === $race->user_id);
+
+    app()->call(new PrepareForecastJob($race->user_id)->handle(...));
+
+    expect(racePresenter()->laterRace($race->user, $race))->toMatchArray(['long_run_km' => 10.0]);
+});
+
+it('queues nothing for a race the longest run is never held against', function (int $distanceM, bool $increasesHeld): void {
+    $race = racePresenterShortRace(8);
+    $race->update(['distance_m' => $distanceM]);
+    Season::query()->where('user_id', $race->user_id)->update(['increases_held' => $increasesHeld]);
+    app()->forgetScopedInstances();
+    Queue::fake();
+
+    expect(racePresenter()->laterRace($race->user, $race))->toBeNull()
+        ->and(racePresenter()->longestRun($race->user, $race))->toBeNull();
+    Queue::assertNothingPushed();
+})->with(['a marathon' => [42_195, false], 'a season holding its increases' => [10_000, true]]);
 
 it('keeps the figure and drops the offer once the athlete keeps the date, or race week is here', function (int $weeks, bool $kept): void {
     $race = racePresenterShortRace($weeks);

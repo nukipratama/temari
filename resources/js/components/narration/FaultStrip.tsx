@@ -92,7 +92,7 @@ export default function FaultStrip({
                                 {fault.head}
                             </div>
                             {fault.value !== '' && (
-                                <div className="mt-0.5 font-mono text-xs text-ember-ink">
+                                <div className="mt-0.5 text-xs text-ember-ink tabular-nums">
                                     {fault.value}
                                 </div>
                             )}

@@ -12,6 +12,7 @@ use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RunnerZonesController extends Controller
 {
@@ -32,18 +33,21 @@ class RunnerZonesController extends Controller
             ];
         }
 
-        $user->runnerProfile()->updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'max_hr' => $request->safe()->integer('max_hr'),
-                'resting_hr' => $request->safe()->integer('resting_hr'),
-                'hr_zones' => $hrZones,
-                'source' => 'manual',
-            ],
-        );
+        DB::transaction(function () use ($user, $request, $hrZones): void {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $user->runnerProfile()->lockForUpdate()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'max_hr' => $request->safe()->integer('max_hr'),
+                    'resting_hr' => $request->safe()->integer('resting_hr'),
+                    'hr_zones' => $hrZones,
+                    'source' => 'manual',
+                ],
+            );
+        });
         PlanRecalibrationDispatch::forUserId($user->id);
 
-        return back()->with('success', 'Your HR zones are saved, and will apply to every run from here on.');
+        return back();
     }
 
     /**

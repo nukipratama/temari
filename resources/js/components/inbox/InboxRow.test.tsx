@@ -14,8 +14,6 @@ const item = (overrides: Partial<InboxItem> = {}): InboxItem => ({
     created_at: '2026-08-13T07:30:00+07:00',
     read_at: null,
     url: null,
-    run_card_id: null,
-    rarity: null,
     distance_m: null,
     elapsed_time_s: null,
     ...overrides,
@@ -39,7 +37,7 @@ describe('InboxRow', () => {
     it('renders the kind label, title and body', () => {
         renderRow();
 
-        expect(screen.getByText('Post-run')).toBeInTheDocument();
+        expect(screen.getByText('post-run')).toBeInTheDocument();
         expect(screen.getByText('Your run is in')).toBeInTheDocument();
         expect(
             screen.getByText('nice and steady out there.'),
@@ -122,16 +120,16 @@ describe('InboxRow', () => {
     });
 
     it.each([
-        ['weekly_recap', 'Weekly Recap'],
-        ['monthly_recap', 'Monthly Recap'],
-        ['streak_reminder', 'Streak'],
-        ['plan_clamp', 'Plan'],
+        ['weekly_recap', 'weekly recap'],
+        ['monthly_recap', 'monthly recap'],
+        ['streak_reminder', 'streak'],
+        ['plan_clamp', 'plan'],
         ['strava_disconnected', 'Strava'],
-        ['race_tomorrow', 'Race'],
-        ['race_outcome', 'Race'],
-        ['fitness_improved', 'Race'],
-        ['time_trial', 'Plan'],
-        ['test', 'Test'],
+        ['race_tomorrow', 'race'],
+        ['race_outcome', 'race'],
+        ['fitness_improved', 'race'],
+        ['time_trial', 'plan'],
+        ['test', 'test'],
     ] as const)('labels the %s kind', (kind, label) => {
         renderRow({ kind, body: null });
 
@@ -142,16 +140,16 @@ describe('InboxRow', () => {
         renderRow({ kind: 'post_run', distance_m: 6400, elapsed_time_s: 1868 });
 
         expect(screen.getByText('6.4 km')).toBeInTheDocument();
-        expect(screen.getByText('Distance')).toBeInTheDocument();
+        expect(screen.getByText('distance')).toBeInTheDocument();
         expect(screen.getByText('4:52/km')).toBeInTheDocument();
-        expect(screen.getByText('Pace')).toBeInTheDocument();
+        expect(screen.getByText('pace')).toBeInTheDocument();
     });
 
     it('drops the pace chip when the run carries no moving time', () => {
         renderRow({ kind: 'post_run', distance_m: 6400, elapsed_time_s: null });
 
         expect(screen.getByText('6.4 km')).toBeInTheDocument();
-        expect(screen.queryByText('Pace')).not.toBeInTheDocument();
+        expect(screen.queryByText('pace')).not.toBeInTheDocument();
     });
 
     it('draws no stat chips on a row that is not a run', () => {
@@ -161,7 +159,7 @@ describe('InboxRow', () => {
             elapsed_time_s: 1868,
         });
 
-        expect(screen.queryByText('Distance')).not.toBeInTheDocument();
+        expect(screen.queryByText('distance')).not.toBeInTheDocument();
     });
 
     it('presses the whole row through its link, not through the timestamp', () => {

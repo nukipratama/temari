@@ -12,6 +12,8 @@ use Illuminate\Support\Carbon;
 
 final class PlannedSessionTypes
 {
+    private const array SETTLED_TYPE_FIELDS = ['date', 'session_type', 'skipped', 'race_moved_ran_km', 'clamped_km', 'eased_pace_sec_per_km', 'readiness_assessment', 'prescribed_hard_minutes', 'prescribed_pace_band', 'prescribed_pace_sec_per_km', 'prescription_race_context', 'intent_evidence'];
+
     /**
      * The type each such day effectively asked for, so an eased session reads as what it was eased to.
      *
@@ -23,6 +25,42 @@ final class PlannedSessionTypes
             EffectiveSession::settledTypeOf(...),
             self::sessionsByDate($userId, $from, $to),
         );
+    }
+
+    /**
+     * {@see self::byDate()} for these days alone.
+     *
+     * @param  list<string>  $dates  Y-m-d
+     * @return array<string, SessionType> keyed by local run date
+     */
+    public static function onDates(int $userId, array $dates): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $loneRunDates = Activity::analyzedJoinConstraint(ActivityDetail::query()->join('activities', 'activities.id', '=', 'activity_details.activity_id'))
+            ->where('activities.user_id', $userId)
+            ->whereBetween('activity_details.start_date_local', [min($dates).' 00:00:00', max($dates).' 23:59:59'])
+            ->selectRaw('DATE(activity_details.start_date_local) AS run_date')
+            ->groupBy('run_date')
+            ->havingRaw('COUNT(*) = 1')
+            ->toBase()
+            ->pluck('run_date')
+            ->intersect($dates);
+
+        $types = [];
+        foreach (PlannedSession::query()
+            ->where('user_id', $userId)
+            ->where('session_type', '!=', SessionType::Rest->value)
+            ->whereIn('date', $loneRunDates->values())
+            ->get(self::SETTLED_TYPE_FIELDS) as $session) {
+            if (! $session->isExcused()) {
+                $types[$session->day()] = EffectiveSession::settledTypeOf($session);
+            }
+        }
+
+        return $types;
     }
 
     public static function forRun(int $userId, ?Carbon $startedAt): ?SessionType

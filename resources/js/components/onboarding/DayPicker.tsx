@@ -1,27 +1,30 @@
 import { Flag, Footprints } from 'lucide-react';
-import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/cn';
 
 /**
- * Lays out a row of `DayCell`s connected by a stepper-style line. Each item
- * must carry its own `key` (as every call site's `DayCell key={...}`
- * already does) so the connector wrapper can reuse it.
+ * Lays out up to seven days in equal columns, so two rows stay aligned day for
+ * day. `connected` joins neighbouring cells with a stepper-style line. Each
+ * item must carry its own `key` so its column can reuse it.
  */
-export function DayRow({ items }: Readonly<{ items: ReactElement[] }>) {
+export function DayRow({
+    items,
+    connected = true,
+}: Readonly<{ items: ReactElement[]; connected?: boolean }>) {
     return (
-        <div className="flex items-start">
+        <div className="grid grid-cols-7">
             {items.map((item, index) => (
-                <Fragment key={item.key}>
+                <div key={item.key} className="relative flex justify-center">
                     {item}
-                    {index < items.length - 1 && (
+                    {connected && index < items.length - 1 && (
                         <div
                             aria-hidden
-                            className="mt-[22px] h-0.5 flex-1 rounded-full bg-border-strong"
+                            className="absolute top-[22px] left-[calc(50%+1rem)] h-0.5 w-[calc(100%-2rem)] rounded-full bg-border-strong"
                         />
                     )}
-                </Fragment>
+                </div>
             ))}
         </div>
     );
@@ -51,9 +54,9 @@ export function DayCell({
     let circleTone = 'border-border-strong bg-card text-foreground';
     let icon: ReactNode = null;
     if (longRun) {
-        circleSize = 'size-10';
+        circleSize = 'size-10 max-[359px]:size-9';
         circleTone =
-            'border-icon-accent bg-icon-accent text-btn-primary-fg ring-4 ring-horizon/20';
+            'border-icon-accent bg-icon-accent text-btn-primary-fg ring-4 ring-horizon/20 max-[359px]:ring-2';
         icon = <Icon icon={Flag} width={14} height={14} aria-hidden />;
     } else if (active) {
         circleSize = 'size-8';

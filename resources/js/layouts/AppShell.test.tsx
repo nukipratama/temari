@@ -120,7 +120,7 @@ describe('AppShell', () => {
             </AppShell>,
         );
         expect(
-            screen.queryByText(/catching her breath/),
+            screen.queryByText(/catching our breath/),
         ).not.toBeInTheDocument();
     });
 
@@ -366,9 +366,9 @@ describe('AppShell tab skeleton', () => {
 
     it.each([
         ['Today', '/', 'today'],
-        ['Plan', '/plan', 'the weeks ahead.'],
-        ['Trends', '/trends', 'am i getting fitter,and at what cost?'],
-        ['History', '/history', 'every runhas a story.'],
+        ['Plan', '/plan', 'plan'],
+        ['Trends', '/trends', 'trends'],
+        ['History', '/history', 'history'],
     ])(
         'shows the %s skeleton in place of the page the moment its tab is tapped',
         (label, href, title) => {
@@ -414,7 +414,7 @@ describe('AppShell tab skeleton', () => {
         startVisit(pageVisit('/race'));
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'your race.',
+            'your race',
         );
         expect(screen.getByText('current page')).not.toBeVisible();
     });
@@ -448,7 +448,7 @@ describe('AppShell tab skeleton', () => {
         });
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'every runhas a story.',
+            'history',
         );
         expect(document.getElementById('main-content')).toHaveAttribute(
             'aria-busy',
@@ -490,7 +490,7 @@ describe('AppShell tab skeleton', () => {
         );
 
         expect(screen.getByText('trends page')).toBeVisible();
-        expect(screen.queryByText('am i getting fitter,')).toBeNull();
+        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     });
 
     it('shows no skeleton when the current tab is tapped', () => {
@@ -585,7 +585,8 @@ describe('AppShell pushed-screen skeleton', () => {
 
         pushVisit(pageVisit('/activities/12'));
 
-        expect(screen.getByText('Activity')).toBeInTheDocument();
+        expect(document.querySelector('.page-hero')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'today' })).toBeNull();
         expect(screen.getByText('current page')).not.toBeVisible();
         expect(document.getElementById('main-content')).toHaveAttribute(
             'aria-busy',
@@ -603,12 +604,12 @@ describe('AppShell pushed-screen skeleton', () => {
     });
 
     it.each([
-        ['Inbox', '/', 'Home', '/inbox'],
-        ['Profile', '/', 'Home', '/profile'],
-        ['Settings', '/profile', 'Profile', '/settings'],
+        ['Inbox', 'inbox', '/', 'Home', '/inbox'],
+        ['Profile', 'Andi', '/', 'Home', '/profile'],
+        ['Settings', 'settings', '/profile', 'Profile', '/settings'],
     ])(
         'shows the %s skeleton the moment it is pushed',
-        (title, url, from, href) => {
+        (_, title, url, from, href) => {
             renderPhoneShell(url, from);
 
             pushVisit(pageVisit(href));
@@ -636,7 +637,9 @@ describe('AppShell pushed-screen skeleton', () => {
 
         pushVisit(pageVisit('/inbox'));
 
-        expect(screen.getByText('Inbox')).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { level: 1, name: 'inbox' }),
+        ).toBeInTheDocument();
         expect(screen.getByText('current page')).not.toBeVisible();
         window.history.replaceState(null, '', '/');
     });
@@ -647,7 +650,7 @@ describe('AppShell pushed-screen skeleton', () => {
         pushVisit(pageVisit('/history'));
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'every runhas a story.',
+            'history',
         );
         expect(
             screen.getByRole('navigation', { name: 'Primary' }),
@@ -663,7 +666,7 @@ describe('AppShell pushed-screen skeleton', () => {
         endVisit(visit);
 
         expect(screen.getByText('current page')).toBeVisible();
-        expect(screen.queryByText('Activity')).toBeNull();
+        expect(document.querySelector('.page-hero')).toBeNull();
         expect(
             screen.getByRole('navigation', { name: 'Primary' }),
         ).toBeInTheDocument();

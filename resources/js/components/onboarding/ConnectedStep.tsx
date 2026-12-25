@@ -3,6 +3,7 @@ import { Download, RotateCcwClock, Scale } from 'lucide-react';
 import type { IconComponent } from '@/components/ui/Icon';
 
 import TemariMascot from '@/components/temari/TemariMascot';
+import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import PageHero from '@/components/ui/PageHero';
 import PillButton from '@/components/ui/PillButton';
@@ -39,27 +40,25 @@ export default function ConnectedStep({
                 />
                 <TemariMascot pose="blazing" size={96} drawIn />
             </div>
-            <PageHero size="quote-lg" italic className="text-center">
-                you&rsquo;re connected, <br />
-                <em className="text-icon-accent">{firstName}.</em>
-            </PageHero>
+            <PageHero italic>you&rsquo;re connected, {firstName}.</PageHero>
 
-            <div className="flex w-full flex-col divide-y divide-dashed divide-border text-left [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+            <Card className="flex w-full flex-col gap-4 text-left">
                 {WHAT_LANDS.map((item) => (
                     <div key={item.text} className="flex items-start gap-3">
-                        <Icon
-                            icon={item.icon}
-                            width={18}
-                            height={18}
-                            aria-hidden
-                            className="mt-0.5 shrink-0 text-text-3"
-                        />
-                        <span className="font-sans text-xs leading-relaxed text-text-2">
+                        <span className="flex size-9 flex-none items-center justify-center rounded-full bg-secondary text-foreground">
+                            <Icon
+                                icon={item.icon}
+                                width={18}
+                                height={18}
+                                aria-hidden
+                            />
+                        </span>
+                        <span className="type-body text-text-2">
                             {item.text}
                         </span>
                     </div>
                 ))}
-            </div>
+            </Card>
 
             <PillButton
                 tone="horizon"

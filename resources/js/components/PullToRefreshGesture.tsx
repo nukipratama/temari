@@ -90,7 +90,7 @@ export default function PullToRefreshGesture({
     return (
         <div
             role="status"
-            className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center overflow-hidden"
+            className="pointer-events-none absolute inset-x-0 top-0 z-1 flex items-center justify-center overflow-hidden"
             style={{ height: reducedMotion ? HOLD : offset }}
         >
             {phase === 'failed' ? (

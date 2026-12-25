@@ -176,3 +176,8 @@ EXPOSE 7001
 
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
     CMD wget -qO- http://127.0.0.1:7001/ready || exit 1
+
+# Last, so a new commit reuses every layer above.
+ARG BUILD_VERSION=
+ARG BUILD_COMMIT=
+ENV BUILD_VERSION=$BUILD_VERSION BUILD_COMMIT=$BUILD_COMMIT

@@ -5,7 +5,7 @@ import { type CatalogueEntry } from '@/lib/catalogue';
 export default {
     name: 'WeeklyStatLine',
     description:
-        "A week's numbers as one mono line under its narration. Tapping a word explains it inline; a metric past its alarm opens by default.",
+        "A week's numbers as one line under its narration. Tapping a word explains it inline; a metric past its alarm opens by default.",
     usage: `<WeeklyStatLine snapshot={week} />`,
     states: [
         {

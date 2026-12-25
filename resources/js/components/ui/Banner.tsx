@@ -38,11 +38,11 @@ export default function Banner({
     children,
 }: Readonly<BannerProps>) {
     return (
-        <div className="px-4 pt-4 min-[900px]:px-6">
+        <div className="mx-auto w-full px-4 pt-4 min-[900px]:max-w-column min-[900px]:px-6 min-[1280px]:max-w-column-wide">
             <div
                 role={tone === 'error' ? 'alert' : role}
                 className={cn(
-                    'mx-auto flex items-start gap-3 rounded-lg border px-4 py-3 min-[900px]:max-w-column min-[1280px]:max-w-column-wide',
+                    'flex items-start gap-3 rounded-lg border px-4 py-3',
                     TONE[tone].frame,
                 )}
             >

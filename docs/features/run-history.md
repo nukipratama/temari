@@ -1,9 +1,9 @@
 ---
 title: Run history (Feed & Calendar)
-description: The activity archive — weekly snapshots on the Feed view, a weekly bar-chart grid on the Calendar view, both behind one /history route. Filters and the journey strip were cut in the mobile-UX port; the screen was ported to prototype parity; the Calendar grid was redesigned as bar charts.
+description: The activity archive — runs by week on the Feed view, a weekly bar-chart grid on the Calendar view, both behind one /history route and both opening on a dark block with one big number.
 tags: [feature, runs]
 status: living
-reviewed: 2026-09-28
+reviewed: 2026-12-24
 code_refs:
   - resources/js/pages/History.tsx
   - resources/js/pages/Activities/Feed.tsx
@@ -14,14 +14,14 @@ code_refs:
   - app/Services/Run/FeedFilters.php
   - resources/js/pages/Activities/weekBuckets.ts
   - resources/js/pages/Activities/useCalendar.ts
-  - resources/js/components/history/HistoryHeader.tsx
+  - resources/js/components/history/WeekHero.tsx
   - resources/js/components/history/HistoryNav.tsx
   - resources/js/components/history/RecapCard.tsx
+  - resources/js/components/history/RecapStory.tsx
   - resources/js/components/history/WeekSection.tsx
   - resources/js/components/history/WeeklyStatLine.tsx
   - resources/js/components/history/CalendarGrid.tsx
   - resources/js/components/history/DayRunsSheet.tsx
-  - resources/js/components/history/ConsistencyLine.tsx
   - resources/js/components/history/EffortLegend.tsx
   - resources/js/pages/Activities/calendarBars.ts
   - app/Actions/Run/BuildCalendarCellsAction.php
@@ -31,7 +31,7 @@ code_refs:
 # Run history (Feed & Calendar)
 
 The run-history area is the user's whole running archive, split into two views
-that share a header tab strip. Both views are one destination, `/history`
+that share a tab strip. Both views are one destination, `/history`
 (`HistoryController::index`), not two routes: `?view=calendar` selects the
 month grid, any other value (including absent) renders the chronological list.
 Each view's props are built independently server-side, so switching never pays
@@ -39,13 +39,11 @@ for the other view's queries. [History.tsx](../../resources/js/pages/History.tsx
 is a thin switch between the real [Feed.tsx](../../resources/js/pages/Activities/Feed.tsx)
 and [Calendar.tsx](../../resources/js/pages/Activities/Calendar.tsx) page
 components based on the `activeView` prop the controller ships.
-[HistoryHeader](../../resources/js/components/history/HistoryHeader.tsx) is the
-top fold both views render: the lifetime-count eyebrow, the two-line headline,
-and [HistoryNav](../../resources/js/components/history/HistoryNav.tsx) — the
-Feed⇄Calendar switcher (a real `Link` pill, not client-side state) linking
-`/history` and `/history?view=calendar`. The prototype draws one header above
-its tab switch, so both pages share this one rather than composing their own;
-they had drifted apart while each owned a copy.
+
+Each view opens on a dark [EffortHero](../../resources/js/components/temari/EffortHero.tsx) with one
+number and no ring: the newest week's km on the Feed, the viewed month's km on the Calendar. Under it sits
+[HistoryNav](../../resources/js/components/history/HistoryNav.tsx) — the Feed⇄Calendar switcher (a real
+`Link` pill, not client-side state) linking `/history` and `/history?view=calendar`.
 
 **Navigation:** `route('history')` → `/history` (list by default);
 `route('history', ['view' => 'calendar'])` → `/history?view=calendar`. Named
@@ -90,31 +88,36 @@ logic) moved out of the deleted `useFeedFilters.ts` into their own module,
 [Feed.tsx](../../resources/js/pages/Activities/Feed.tsx) (default export
 `RunsIndex`) groups every run **by ISO week** (`groupByWeek` in
 [weekBuckets.ts](../../resources/js/pages/Activities/weekBuckets.ts),
-Monday-start; undated runs fall into a trailing "No date" bucket). Matching the
+Monday-start; undated runs fall into a trailing "no date" bucket). Matching the
 prototype's own structure, only the two most recent run-bearing weeks render up
 front. "Load older weeks" is a **real page**, not a reveal: it is an Inertia
 visit carrying `?weeks=` two higher, and the server ships exactly that many week
-sections. Each [WeekSection](../../resources/js/components/history/WeekSection.tsx)
-renders a plain mono meta line (runs / km / TRIMP), then the week's
-[RecapCard](../../resources/js/components/history/RecapCard.tsx) (mood-ringed
-Temari, narration, a tappable `WeeklyStatLine` — drift/decoupling and the
-load balance word), then the runs via
-[RunListRow](../../resources/js/components/run/RunListRow.tsx) (the title, km and
-card sparkle own the first line; the date and time sit at the right of the
-time/pace/bpm line and drop to their own line on narrow screens). The stat line
-itself lives in [WeeklyStatLine](../../resources/js/components/history/WeeklyStatLine.tsx),
-shared with the Calendar's week disclosure below. Tapping a metric word
-reveals a plain explanation inline (no popover, so nothing gets clipped by
-`RecapCard`'s `overflow-hidden`); a metric past its alarm threshold opens by
-default with a deterministic, rule-based read instead of the general
-explanation.
+sections.
 
-The Feed draws no legend. Each run row names its own effort and, when it has
-one, its mood on a line of their own (`steady · overloaded`) above the
-time/pace/bpm line, so a phone-width wrap never strands a separator,
-coloured with the effort's and mood's `-ink` class; an unscored run says
-`unscored`. The effort colour sits on the row's left border only, so the dashed
-divider between rows stays neutral.
+[WeekHero](../../resources/js/components/history/WeekHero.tsx) names the newest of them ("this week", or its
+dates when the newest run is older) with its km, runs and load balance. `weekTotals` in weekBuckets.ts reads
+a closed week from its snapshot and counts the running week from its runs. Every later
+[WeekSection](../../resources/js/components/history/WeekSection.tsx) opens with its dates and totals.
+Each section then has the week's [RecapCard](../../resources/js/components/history/RecapCard.tsx), closed
+on arrival, and one card of [RunListRow](../../resources/js/components/run/RunListRow.tsx)s.
+
+**The run row is two lines**: a tile in the effort color with the weekday and date, the name and km, then
+the place, the effort word and the pace. The place is a pill holding the most local part of
+`location_name` (`placeName` in [location.ts](../../resources/js/lib/location.ts)); a long one is cut short
+and a run without one says "no place". Below 360px the pace gives its room to the place. Heart rate, time,
+mood, the earned card and Temari's line are on the run's own page.
+
+**The recap** row names the week's load balance, plus drift when it is past its alarm (`weekHeadline`).
+Behind it, [RecapStory](../../resources/js/components/history/RecapStory.tsx) puts the tappable
+[WeeklyStatLine](../../resources/js/components/history/WeeklyStatLine.tsx) (drift and load balance, each
+word opening a plain explanation; one past its alarm starts open) above the story. The running week gets
+the row only once it has a story or a number past its alarm. The `?week=` deep link opens it on arrival,
+since that visitor came to read it.
+
+With no runs at all the hero is Home's
+[EmptyRunsState](../../resources/js/components/run/EmptyRunsState.tsx), polling History's own props while a
+sync runs. A `?week=` link to a week without runs, from someone who has other runs, says "no runs that
+week." instead.
 
 The data comes from `HistoryController`'s list branch in
 [HistoryController.php](../../app/Http/Controllers/HistoryController.php). It
@@ -123,12 +126,11 @@ not in the controller: [FeedFilterRequest](../../app/Http/Requests/FeedFilterReq
 normalises `range`/`week` off the query string, [FeedQuery](../../app/Services/Run/FeedQuery.php)
 resolves them into a [FeedFilters](../../app/Services/Run/FeedFilters.php) DTO
 and builds the `Activity` query (always newest-first), and the controller hands
-`Inertia::defer()` closures over it — `runs`, `notes`, `moods` and
-`weeklySnapshots` all arrive after the shell paints, in one follow-up request.
+`Inertia::defer()` closures over it — `runs` and
+`weeklySnapshots` arrive after the shell paints, in one follow-up request.
 The calendar branch defers `cells`, `weeklySnapshots` and `monthlyRecap` the
 same way. Both branches send only what the page reads: each run is limited to
-`RUN_FIELDS` plus its `detail` and `run_card`, `lifetime` to `LIFETIME_FIELDS`,
-and the weekly snapshots drop their timestamps.
+`RUN_FIELDS` plus its `detail`, and the weekly snapshots drop their timestamps.
 [HistoryController::attachEfforts()](app/Http/Controllers/HistoryController.php)
 resolves the page's run efforts in one batch through
 [RunEffort::forDetails()](app/Services/Run/Metrics/RunEffort.php) and stamps each
@@ -156,28 +158,23 @@ that names why the list below is not the plain full history.
 
 The **weekly recap** under each week is a `WeeklySnapshot.recap_analysis`
 payload rendered through `RecapCard`, with a rule-based fallback
-(`ruleBasedFallback`) so a week always reads even before the LLM fills it. Only
+(`weekFallback`) so a week always reads even before the LLM fills it. Only
 `is_chain_head` (the latest *completed* week) may regenerate; the in-progress
 week (`is_current_week`) waits for the scheduler. See [[recaps]] and
 [[ai-pipeline]].
 
 ## Calendar — the weekly bar-chart grid
 
-[Calendar.tsx](../../resources/js/pages/Activities/Calendar.tsx) renders in this order:
-month nav → consistency line → monthly recap card → grid
-(the grid has a rounded outer frame, without day-column borders).
-(This replaced the former bordered-box + mood-dot grid, prototype variant C
-on `prototype/calendar-redesign`). The consistency line (`consistencyOf` in
-[calendarBars.ts](../../resources/js/pages/Activities/calendarBars.ts)) shows runs,
-km, days run and the longest **consecutive-run-day streak within the visible
-month**, derived client-side from `cells`; TRIMP does not appear here.
+[Calendar.tsx](../../resources/js/pages/Activities/Calendar.tsx) opens on the month's hero: the month
+arrows (none past the current month, which a link to a later one also opens), its km, and its runs, days run and longest **consecutive-run-day streak within the visible month**
+(`consistencyOf` in [calendarBars.ts](../../resources/js/pages/Activities/calendarBars.ts), derived
+client-side from `cells`). Then the monthly recap row, then the grid in one card. The recap row is left out
+while the month is still running, and for a closed month with nothing written or under way.
 
 [CalendarGrid.tsx](../../resources/js/components/history/CalendarGrid.tsx)
-draws one small bar chart per Mon–Sun week: a roomy, borderless week column on
-the left (`week N`, that week's km and run count, a full-height tap target
-that opens the weekly recap disclosure) beside seven day bars, weeks separated
-by MASTER.md's dashed lane lines. A single-run day's bar height is its
-distance relative to the month's tallest day (`barHeightPct`/`gridMaxKm` in
+draws one small bar chart per Mon–Sun week, under a row with the week's dates, km and runs that opens the
+weekly recap. A single-run day's bar height is its distance
+relative to the month's tallest day (`barHeightPct`/`gridMaxKm` in
 calendarBars.ts, with a minimum visible height), its colour is effort. A
 day with 2+ runs stacks one segment per run instead (`barSegments` in
 calendarBars.ts): bottom-up in the order `cell.runs` arrives — the backend
@@ -187,13 +184,12 @@ run's own effort, with a small gap between segments and each floored at the
 same minimum visible height, so a multi-run day is never collapsed to one
 hardest-effort colour. Either way the day's summed distance prints above the
 bar and the date below it; today's date carries a lime ring. A planned rest
-day with no run gets a dashed marker instead of a bar; a day with neither a
-run nor a plan shows only the baseline and a muted date. **Mood left the
+day with no run gets a dashed line instead of a bar; a day with neither a
+run nor a plan gets a flat one. **Mood left the
 grid** — it now appears only as a word in the multi-run sheet and the run
 detail page. The effort key (words, not colour alone) is
 [EffortLegend](../../resources/js/components/history/EffortLegend.tsx), a
-lazy-loaded bottom sheet opened by the ⓘ button in the grid's empty top-left
-corner, on the `mon … sun` weekday row.
+lazy-loaded bottom sheet opened by the `effort key` button under the grid.
 
 Tap behaviour is per-day: one run links straight to [[run-detail]], 2+ runs
 opens [DayRunsSheet](../../resources/js/components/history/DayRunsSheet.tsx)
@@ -210,16 +206,13 @@ and the multi-run sheet's header, not for the bar's colour anymore.
 Week rows total the **whole** Mon–Sun week, padding days included, because the
 row sits beside that week's own ISO-week recap and would otherwise contradict
 the sentence next to it. The month also carries a `monthlyRecap`, rendered
-through the same `RecapCard` used by the Feed — Temari wears the month's
-**dominant run mood** (`dominantMoodOf`) — and a `lifetime` eyebrow (a
-separate, all-time stat, not the viewed month's). `RecapCard`'s `fallback`
-prop is omitted here: there is no rule-based fallback for monthly recaps.
+through the same `RecapCard` used by the Feed, with no `fallback`: there is no rule-based one for a month.
+A week's panel in the grid does show the Feed's `weekFallback` until its recap is written.
 
-**Per-week narration inside the grid** is the tap-to-expand week column, and
-pressing it reveals its recap through `AnalysisStatus` (`collapsible`: a story taller than four lines fades out behind a `read more` / `show less` toggle that starts closed on every open, see [[recaps]]), the shared
-`WeeklyStatLine`, and — the one Card surface this screen keeps — a badge for the week's **rarest** earned card, tinted by rarity. A week
-with no snapshot leaves the column disabled. The badge lives here and nowhere
-else on the screen; it is not a day-cell affordance.
+**Per-week narration inside the grid** opens from the week's own row and is the same `RecapStory` the Feed
+shows, plus a badge for the week's **rarest** earned card, tinted by rarity. A week with no snapshot has no
+chevron and nothing to open. The badge lives here and nowhere else on the screen; it is not a day-cell
+affordance.
 
 **Month nav** is prev/next `Link`s; there is no swipe, so a horizontal drag
 while scrolling never changes the month. They do a **partial reload** (`only: [month, monthLabel,
@@ -231,4 +224,3 @@ doesn't flash, while still pushing one URL per month so Back works.
 - [[data-model]] — `Activity`, `ActivityDetail`, `WeeklySnapshot` shapes
 - [[run-ingest-pipeline]] — how a run becomes a row these pages read
 - [[recaps]] — weekly/monthly narrative generation
-- [[temari-mascot]] — the face that fronts each recap card

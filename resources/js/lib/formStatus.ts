@@ -33,18 +33,6 @@ export function formStatusWord(status: FormStatus): string {
     return BALANCE[status];
 }
 
-export type FormStatusTone = 'positive' | 'neutral' | 'warning';
-
-const TONE: Record<LoadBalance, FormStatusTone> = {
-    fresh: 'positive',
-    steady: 'neutral',
-    heavy: 'warning',
-};
-
-export function formStatusTone(status: FormStatus): FormStatusTone {
-    return TONE[BALANCE[status]];
-}
-
 /** `+18.5` / `-18.5` — a load balance value keeps its own sign, never a bare number. */
 export function formatSignedForm(form: number): string {
     return form >= 0 ? `+${form.toFixed(1)}` : form.toFixed(1);

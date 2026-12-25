@@ -68,6 +68,22 @@ final readonly class ComparableRun
         );
     }
 
+    public function withPlannedSessionType(?SessionType $plannedSessionType): self
+    {
+        return new self(
+            activityId: $this->activityId,
+            startedAt: $this->startedAt,
+            distanceM: $this->distanceM,
+            elapsedTimeSec: $this->elapsedTimeSec,
+            paceSecPerKm: $this->paceSecPerKm,
+            averageHeartrate: $this->averageHeartrate,
+            elevationGainM: $this->elevationGainM,
+            ingestState: $this->ingestState,
+            plannedSessionType: $plannedSessionType,
+            weatherTempC: $this->weatherTempC,
+        );
+    }
+
     public function distanceKm(): float
     {
         return $this->distanceM / 1000;

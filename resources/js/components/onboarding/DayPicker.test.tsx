@@ -29,6 +29,22 @@ describe('DayPicker', () => {
         );
     });
 
+    it('keeps one equal column per item and no line when unconnected', () => {
+        const { container } = render(
+            <DayRow
+                connected={false}
+                items={[
+                    <div key="mon" />,
+                    <DayCell key="tue" label="Tue" active onClick={vi.fn()} />,
+                ]}
+            />,
+        );
+
+        expect(container.firstElementChild).toHaveClass('grid-cols-7');
+        expect(container.firstElementChild?.children).toHaveLength(2);
+        expect(container.querySelector('.absolute')).toBeNull();
+    });
+
     it('calls onClick when a cell is tapped', () => {
         const onClick = vi.fn();
         render(<DayCell label="Mon" active={false} onClick={onClick} />);

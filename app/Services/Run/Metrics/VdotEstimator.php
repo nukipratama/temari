@@ -37,6 +37,8 @@ use Illuminate\Support\Collection;
  * @phpstan-import-type TrainingRun from ResolveHardEffortsAction
  * @phpstan-type Effort array{date: Carbon, known_on: Carbon, distance_m: float, time_sec: float, activity_id: int|null, evidence: PerformanceEvidence|null, basis: string}
  * @phpstan-type Projection array{vdot: float, time_sec: float, k: float, k_fitted: bool, sources: non-empty-list<Effort>, dominant: Effort, stale: bool, confirmed_only: bool, floor: TrainingRun|null}
+ * @phpstan-type TimedEffort array{effort: Effort, at: int, known_at: int, replaced_at: int}
+ * @phpstan-type TimedRun array{run: TrainingRun, at: int, confirmed: bool}
  */
 class VdotEstimator
 {
@@ -45,6 +47,15 @@ class VdotEstimator
 
     /** @var array<int, array<string, Projection|null>> */
     private array $projections = [];
+
+    /** @var array<int, array<string, Projection|null>> */
+    private array $effortProjections = [];
+
+    /** @var array<int, list<TimedEffort>> */
+    private array $effortsByUser = [];
+
+    /** @var array<int, array<array-key, list<TimedRun>>> */
+    private array $longRunsByUser = [];
 
     /** @var array<int, Collection<int, PerformanceEvidence>> */
     private array $evidenceByUser = [];
@@ -57,6 +68,9 @@ class VdotEstimator
 
     /** @var array<int, Collection<int, PlannedSession>> */
     private array $qualitySessionsByUser = [];
+
+    /** @var array<string, float> */
+    private array $raceTimes = [];
 
     public function __construct(
         private readonly ResolveDistanceRecordsAction $distanceRecords,
@@ -123,6 +137,9 @@ class VdotEstimator
     {
         unset($this->estimates[$user->id]);
         unset($this->projections[$user->id]);
+        unset($this->effortProjections[$user->id]);
+        unset($this->effortsByUser[$user->id]);
+        unset($this->longRunsByUser[$user->id]);
         unset($this->evidenceByUser[$user->id]);
         unset($this->anchorsByUser[$user->id]);
         unset($this->racesByUser[$user->id]);
@@ -242,11 +259,9 @@ class VdotEstimator
                 $eventDates[$effort['known_on']->toDateString()] = $effort['known_on'];
             }
         }
-        foreach (($this->hardEfforts)($user->id)['runs'] as $run) {
-            $day = $run['date']->copy()->startOfDay();
-            if ($run['distance_m'] >= $distance && $day->gt($capture) && $day->lt($today)) {
-                $eventDates[$day->toDateString()] = $day;
-            }
+        foreach ($this->longRunsBetween($user, $distance, $capture->copy()->addDay()->getTimestamp(), $today->getTimestamp() - 1) as $long) {
+            $day = $long['run']['date'];
+            $eventDates[$day->toDateString()] ??= $day->copy()->startOfDay();
         }
         ksort($eventDates);
 
@@ -287,8 +302,11 @@ class VdotEstimator
             return $this->projections[$user->id][$key];
         }
 
-        $projection = $this->project($this->efforts($user, $now), $now, $distance);
-        $floor = $projection === null ? null : $this->trainingFloor($user, $now, $distance, $projection['k']);
+        $startOfDay = $now->copy()->startOfDay();
+        $levelFrom = $startOfDay->copy()->subWeeks(self::LEVEL_WEEKS)->getTimestamp();
+        $until = $now->copy()->endOfDay()->getTimestamp();
+        $projection = $this->effortProjection($user, $startOfDay, $levelFrom, $until, $distance);
+        $floor = $projection === null ? null : $this->trainingFloor($user, $levelFrom, $until, $distance, $projection['k']);
         if ($projection !== null && $floor !== null && $floor['vdot'] > $projection['vdot']) {
             $projection = [...$projection, 'vdot' => $floor['vdot'], 'floor' => $floor['run'], 'confirmed_only' => false];
         }
@@ -297,24 +315,46 @@ class VdotEstimator
     }
 
     /**
-     * @param list<Effort> $efforts newest first
+     * {@see project()} on the efforts known by the given day, worked out once for each set of efforts.
+     *
      * @return Projection|null
      */
-    private function project(array $efforts, Carbon $now, float $distance): ?array
+    private function effortProjection(User $user, Carbon $startOfDay, int $levelFrom, int $until, float $distance): ?array
     {
-        if ($efforts === []) {
+        $known = $this->knownEfforts($user, $until);
+        if ($known === []) {
             return null;
         }
 
-        $levelFrom = $now->copy()->startOfDay()->subWeeks(self::LEVEL_WEEKS);
-        $level = array_values(array_filter($efforts, static fn (array $effort): bool => $effort['date']->gte($levelFrom)));
+        $shapeFrom = $startOfDay->copy()->subMonths(self::SHAPE_MONTHS)->getTimestamp();
+        $levelCount = 0;
+        $shapeCount = 0;
+        foreach ($known as $timed) {
+            $levelCount += $timed['at'] >= $levelFrom ? 1 : 0;
+            $shapeCount += $timed['at'] >= $shapeFrom ? 1 : 0;
+        }
+
+        $key = implode(',', array_keys($known))."|{$levelCount}|{$shapeCount}|{$distance}";
+        if (! array_key_exists($key, $this->effortProjections[$user->id] ?? [])) {
+            $this->effortProjections[$user->id][$key] = $this->project(array_column($known, 'effort'), $levelCount, $shapeCount, $distance);
+        }
+
+        return $this->effortProjections[$user->id][$key];
+    }
+
+    /**
+     * @param non-empty-list<Effort> $efforts newest first
+     * @param int $levelCount how many of the newest are recent enough to set the level
+     * @param int $shapeCount how many of the newest are recent enough to fit the fall-off
+     * @return Projection|null
+     */
+    private function project(array $efforts, int $levelCount, int $shapeCount, float $distance): ?array
+    {
+        $level = array_slice($efforts, 0, $levelCount);
         $stale = $level === [];
         $pool = $level === [] ? [$efforts[0]] : $this->newestPerBand($level);
 
-        $shapeFrom = $now->copy()->startOfDay()->subMonths(self::SHAPE_MONTHS);
-        $fittedK = FallOffExponent::fit(
-            array_values(array_filter($efforts, static fn (array $effort): bool => $effort['date']->gte($shapeFrom))),
-        );
+        $fittedK = FallOffExponent::fit(array_slice($efforts, 0, $shapeCount));
         $k = $fittedK ?? FallOffExponent::default($distance);
 
         $weighted = $this->select($pool, $distance);
@@ -394,15 +434,12 @@ class VdotEstimator
      *
      * @return array{vdot: float, run: TrainingRun}|null
      */
-    private function trainingFloor(User $user, Carbon $now, float $distance, float $k): ?array
+    private function trainingFloor(User $user, int $from, int $until, float $distance, float $k): ?array
     {
-        $from = $now->copy()->startOfDay()->subWeeks(self::LEVEL_WEEKS);
-        $until = $now->copy()->endOfDay();
-        $confirmed = $this->evidenceForUser($user)->pluck('activity_id')->filter()->flip()->all();
         $best = null;
         $bestTime = null;
-        foreach (($this->hardEfforts)($user->id)['runs'] as $run) {
-            if ($run['distance_m'] < $distance || isset($confirmed[$run['activity_id']]) || ! $run['date']->betweenIncluded($from, $until)) {
+        foreach ($this->longRunsBetween($user, $distance, $from, $until) as ['run' => $run, 'confirmed' => $confirmed]) {
+            if ($confirmed) {
                 continue;
             }
             $time = $run['time_sec'] * ($distance / $run['distance_m']) ** $k;
@@ -418,52 +455,135 @@ class VdotEstimator
     }
 
     /**
+     * The runs of at least the given distance that started between two moments, both included, oldest first.
+     *
+     * @return list<TimedRun>
+     */
+    private function longRunsBetween(User $user, float $distance, int $from, int $until): array
+    {
+        $runs = $this->longRuns($user, $distance);
+        $first = self::firstFrom($runs, $from);
+
+        return array_slice($runs, $first, max(0, self::firstFrom($runs, $until + 1) - $first));
+    }
+
+    /**
+     * The runs of at least the given distance, oldest first.
+     *
+     * @return list<TimedRun>
+     */
+    private function longRuns(User $user, float $distance): array
+    {
+        $key = (string) $distance;
+        if (isset($this->longRunsByUser[$user->id][$key])) {
+            return $this->longRunsByUser[$user->id][$key];
+        }
+
+        $confirmed = $this->evidenceForUser($user)->pluck('activity_id')->filter()->flip()->all();
+        $longRuns = [];
+        foreach (($this->hardEfforts)($user->id)['runs'] as $run) {
+            if ($run['distance_m'] >= $distance) {
+                $longRuns[] = ['run' => $run, 'at' => $run['date']->getTimestamp(), 'confirmed' => isset($confirmed[$run['activity_id']])];
+            }
+        }
+
+        return $this->longRunsByUser[$user->id][$key] = $longRuns;
+    }
+
+    /** @param list<TimedRun> $runs oldest first */
+    private static function firstFrom(array $runs, int $from): int
+    {
+        $low = 0;
+        $high = count($runs);
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($runs[$middle]['at'] < $from) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
+    }
+
+    /**
      * Confirmed evidence and unconfirmed hard efforts known by the given day, newest first.
      *
      * @return list<Effort>
      */
     private function efforts(User $user, Carbon $now): array
     {
-        $endOfDay = $now->copy()->endOfDay();
+        return array_column($this->knownEfforts($user, $now->copy()->endOfDay()->getTimestamp()), 'effort');
+    }
+
+    /** @return array<int, TimedEffort> newest first, keyed by position in {@see timedEfforts()} */
+    private function knownEfforts(User $user, int $until): array
+    {
+        return array_filter(
+            $this->timedEfforts($user),
+            static fn (array $timed): bool => $timed['known_at'] <= $until && $timed['replaced_at'] > $until,
+        );
+    }
+
+    /**
+     * Every effort the athlete ever had, newest first. A hard effort counts until evidence confirms its run.
+     *
+     * @return list<TimedEffort>
+     */
+    private function timedEfforts(User $user): array
+    {
+        if (isset($this->effortsByUser[$user->id])) {
+            return $this->effortsByUser[$user->id];
+        }
+
         $efforts = [];
-        $confirmedActivities = [];
+        $confirmedAt = [];
         foreach ($this->evidenceForUser($user) as $row) {
-            if ($row->performed_on->gt($endOfDay) || $row->confirmed_at->gt($endOfDay)
-                || $row->distance_m < ResolveHardEffortsAction::MIN_METERS || $row->distance_m > self::MAX_EVIDENCE_METERS) {
+            if ($row->distance_m < ResolveHardEffortsAction::MIN_METERS || $row->distance_m > self::MAX_EVIDENCE_METERS) {
                 continue;
             }
+            $knownAt = max($row->performed_on->getTimestamp(), $row->confirmed_at->getTimestamp());
             if ($row->activity_id !== null) {
-                $confirmedActivities[$row->activity_id] = true;
+                $confirmedAt[$row->activity_id] = min($confirmedAt[$row->activity_id] ?? $knownAt, $knownAt);
             }
             $efforts[] = [
-                'date' => $row->performed_on,
-                'known_on' => $row->confirmed_at->copy()->startOfDay()->max($row->performed_on),
-                'distance_m' => (float) $row->distance_m,
-                'time_sec' => (float) $row->elapsed_time_sec,
-                'activity_id' => $row->activity_id,
-                'evidence' => $row,
-                'basis' => 'confirmed_'.$row->kind->value,
+                'effort' => [
+                    'date' => $row->performed_on,
+                    'known_on' => $row->confirmed_at->copy()->startOfDay()->max($row->performed_on),
+                    'distance_m' => (float) $row->distance_m,
+                    'time_sec' => (float) $row->elapsed_time_sec,
+                    'activity_id' => $row->activity_id,
+                    'evidence' => $row,
+                    'basis' => 'confirmed_'.$row->kind->value,
+                ],
+                'at' => $row->performed_on->getTimestamp(),
+                'known_at' => $knownAt,
+                'replaced_at' => PHP_INT_MAX,
             ];
         }
 
         foreach (($this->hardEfforts)($user->id)['efforts'] as $effort) {
-            if ($effort['date']->gt($endOfDay) || isset($confirmedActivities[$effort['activity_id']])) {
-                continue;
-            }
+            $at = $effort['date']->getTimestamp();
             $efforts[] = [
-                'date' => $effort['date'],
-                'known_on' => $effort['date']->copy()->startOfDay(),
-                'distance_m' => $effort['distance_m'],
-                'time_sec' => $effort['time_sec'],
-                'activity_id' => $effort['activity_id'],
-                'evidence' => null,
-                'basis' => $effort['basis'],
+                'effort' => [
+                    'date' => $effort['date'],
+                    'known_on' => $effort['date']->copy()->startOfDay(),
+                    'distance_m' => $effort['distance_m'],
+                    'time_sec' => $effort['time_sec'],
+                    'activity_id' => $effort['activity_id'],
+                    'evidence' => null,
+                    'basis' => $effort['basis'],
+                ],
+                'at' => $at,
+                'known_at' => $at,
+                'replaced_at' => $confirmedAt[$effort['activity_id']] ?? PHP_INT_MAX,
             ];
         }
 
-        usort($efforts, static fn (array $a, array $b): int => $b['date'] <=> $a['date']);
+        usort($efforts, static fn (array $a, array $b): int => $b['at'] <=> $a['at']);
 
-        return $efforts;
+        return $this->effortsByUser[$user->id] = $efforts;
     }
 
     /**
@@ -740,6 +860,11 @@ class VdotEstimator
             return null;
         }
 
+        return $this->raceTimes[pack('d2', $vdot, $distanceMeters)] ??= $this->solveRaceTime($vdot, $distanceMeters);
+    }
+
+    private function solveRaceTime(float $vdot, float $distanceMeters): float
+    {
         $fastest = 60.0;
         $slowest = 604_800.0;
         for ($i = 0; $i < 60; $i++) {

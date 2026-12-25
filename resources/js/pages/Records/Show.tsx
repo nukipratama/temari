@@ -5,16 +5,18 @@ import RecordStaircase, {
     type FormWeek,
     type RecordStep,
 } from '@/components/records/RecordStaircase';
-import Eyebrow from '@/components/ui/Eyebrow';
+import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
-import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
+import PageTitle from '@/components/ui/PageTitle';
 import { SkeletonChart } from '@/components/ui/Skeleton';
 import { appLayout } from '@/layouts/appLayout';
+import { cn } from '@/lib/cn';
 import { formatShortDateId, useTodayIso } from '@/lib/pace';
 import {
     formatRecord,
     RECORD_CATEGORIES,
+    RECORD_ROW_CLASS,
     type RecordCategoryKey,
     type RecordKind,
 } from '@/lib/records';
@@ -43,88 +45,70 @@ export default function RecordsShow({
     return (
         <>
             <Head title={title} />
-            <PageContainer>
-                <Eyebrow token="hero" tone="ink-2">
-                    {title}
-                </Eyebrow>
-
-                {current === undefined ? (
-                    <header className="mt-2">
-                        <p className="font-mono text-display-lg text-text-3">
-                            not yet
-                        </p>
-                        <p className="mt-2 text-sm text-text-2">
-                            {meta.sets} to set it.
-                        </p>
-                    </header>
-                ) : (
-                    <>
-                        <header className="mt-2">
-                            <p className="font-mono text-display-lg font-bold whitespace-nowrap tabular-nums text-foreground">
+            <PageContainer className="flex flex-col gap-4">
+                <header>
+                    <PageTitle>{title}</PageTitle>
+                    {current === undefined ? (
+                        <>
+                            <p className="type-figure mt-4 text-text-3">
+                                not yet
+                            </p>
+                            <p className="type-body mt-3 text-text-2">
+                                {meta.sets} to set it.
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <p className="type-hero mt-4 whitespace-nowrap">
                                 {formatRecord(current.value_sec, meta.kind)}
                                 {meta.kind === 'pace' && (
-                                    <span className="ml-1 text-sm font-normal text-text-3">
+                                    <span className="type-title ml-1">
+                                        {' '}
                                         /km
                                     </span>
                                 )}
                             </p>
-                            <p className="mt-2 text-sm text-text-2">
+                            <p className="type-body mt-3 text-text-2">
                                 set {formatShortDateId(current.set_at)}
-                                {current.gain_sec !== null && (
-                                    <>
-                                        {' · '}
-                                        <span className="font-mono tabular-nums">
-                                            {formatRecord(
-                                                current.gain_sec,
-                                                'pace',
-                                            )}
-                                            {meta.kind === 'pace' && '/km'}
-                                        </span>{' '}
-                                        faster than the one before
-                                    </>
-                                )}
+                                {current.gain_sec !== null &&
+                                    ` · ${formatRecord(current.gain_sec, 'pace')}${meta.kind === 'pace' ? '/km' : ''} faster than the one before`}
                             </p>
-                        </header>
+                        </>
+                    )}
+                </header>
 
-                        <LaneStack className="mt-8">
-                            <section>
-                                <Eyebrow as="h2" token="small" tone="ink-2">
-                                    How it came down
-                                </Eyebrow>
-                                <div className="mt-4">
-                                    <Deferred
-                                        data="form"
-                                        fallback={<SkeletonChart />}
-                                    >
-                                        {() => (
-                                            <RecordStaircase
-                                                steps={steps}
-                                                form={form ?? []}
-                                                goalSec={goalSec}
-                                                kind={meta.kind}
-                                                today={today}
-                                            />
-                                        )}
-                                    </Deferred>
-                                </div>
-                            </section>
+                {current !== undefined && (
+                    <>
+                        <Card>
+                            <h2 className="type-title">how it came down</h2>
+                            <div className="mt-4">
+                                <Deferred
+                                    data="form"
+                                    fallback={<SkeletonChart />}
+                                >
+                                    {() => (
+                                        <RecordStaircase
+                                            steps={steps}
+                                            form={form ?? []}
+                                            goalSec={goalSec}
+                                            kind={meta.kind}
+                                            today={today}
+                                        />
+                                    )}
+                                </Deferred>
+                            </div>
+                        </Card>
 
-                            <section>
-                                <Eyebrow as="h2" token="small" tone="ink-2">
-                                    Every record run
-                                </Eyebrow>
-                                <ul className="mt-3 divide-y divide-dashed divide-border">
-                                    {[...steps].reverse().map((step) => (
-                                        <li key={step.set_at + step.value_sec}>
-                                            <StepRow
-                                                step={step}
-                                                kind={meta.kind}
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        </LaneStack>
+                        <Card>
+                            <h2 className="type-title">every record run</h2>
+                            <ul className="mt-2">
+                                {[...steps].reverse().map((step) => (
+                                    <li key={step.set_at + step.value_sec}>
+                                        <StepRow step={step} kind={meta.kind} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
                     </>
                 )}
             </PageContainer>
@@ -142,37 +126,33 @@ function StepRow({
 }: Readonly<{ step: RecordStep; kind: RecordKind }>) {
     const body = (
         <>
-            <span className="text-sm text-foreground">
+            <span className="type-body flex-1 font-bold">
                 {formatShortDateId(step.set_at)}
             </span>
-            <span className="flex items-center gap-3">
-                <span className="font-mono text-xs tabular-nums text-text-3">
-                    {step.gain_sec === null
-                        ? 'first'
-                        : gainLabel(step.gain_sec, kind)}
-                </span>
-                <span className="font-mono text-base font-bold whitespace-nowrap tabular-nums text-foreground">
-                    {formatRecord(step.value_sec, kind)}
-                </span>
-                {step.activity_id !== null && (
-                    <Icon
-                        icon={ChevronRight}
-                        className="size-4 text-text-3"
-                        aria-hidden
-                    />
-                )}
+            <span className="type-label text-text-3">
+                {step.gain_sec === null
+                    ? 'first'
+                    : gainLabel(step.gain_sec, kind)}
             </span>
+            <span className="type-body min-w-18 text-right font-extrabold whitespace-nowrap">
+                {formatRecord(step.value_sec, kind)}
+            </span>
+            {step.activity_id !== null && (
+                <Icon
+                    icon={ChevronRight}
+                    className="size-4 flex-none text-text-3"
+                    aria-hidden
+                />
+            )}
         </>
     );
 
     return step.activity_id === null ? (
-        <div className="flex items-center justify-between gap-3 py-3">
-            {body}
-        </div>
+        <div className={RECORD_ROW_CLASS}>{body}</div>
     ) : (
         <Link
             href={`/activities/${step.activity_id}`}
-            className="pressable focus-ring flex items-center justify-between gap-3 py-3"
+            className={cn(RECORD_ROW_CLASS, 'pressable focus-ring rounded-xs')}
         >
             {body}
         </Link>

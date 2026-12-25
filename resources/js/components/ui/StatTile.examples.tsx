@@ -1,12 +1,12 @@
 import { HeartPulse, Route, Timer, TrendingUp } from 'lucide-react';
 
-import StatTile, { Stat, StatDelta } from '@/components/ui/StatTile';
+import StatTile, { StatDelta } from '@/components/ui/StatTile';
 import { type CatalogueEntry } from '@/lib/catalogue';
 
 export default {
     name: 'StatTile',
     description:
-        "MASTER's stat tile: a secondary-filled block with the icon and label on top and the number big below, only once two or more sit side by side. The number is up to 24px on a phone, fitted to its tile, and 30px from tablet up; a unit sits beside it and drops to its own line when the tile is too narrow. Stat is the bare labelled number, StatDelta its signed change.",
+        "MASTER's stat tile: a secondary-filled block with the icon and label on top and the number below in the title style, only once two or more sit side by side. A unit sits beside the number and drops to its own line when the tile is too narrow. StatDelta is a signed change beside the number.",
     usage: `<StatTile icon={Route} label="distance" value="31.2" delta={<StatDelta value={4.1} unit=" km" />} />`,
     states: [
         {
@@ -71,16 +71,6 @@ export default {
                         delta={<StatDelta value={0} />}
                     />
                 </div>
-            ),
-        },
-        {
-            name: 'bare stat',
-            render: () => (
-                <Stat
-                    label="load balance"
-                    value="-8.4"
-                    sub="heavy for a few days."
-                />
             ),
         },
     ],

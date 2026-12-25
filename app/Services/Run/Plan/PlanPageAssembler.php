@@ -77,7 +77,7 @@ final class PlanPageAssembler
         private readonly WeekHardBudget $weekHardBudget,
         private readonly NextWeekOutlook $nextWeekOutlook,
         private readonly WeekSizeExplainer $weekSize,
-        private readonly PlanForecast $planForecast,
+        private readonly ForecastStore $forecasts,
         private readonly LongRunReach $longRunReach,
         private readonly PlanInputsGatherer $gatherer,
         private readonly Periodizer $periodizer,
@@ -154,7 +154,7 @@ final class PlanPageAssembler
     public function season(User $user, Carbon $today): ?array
     {
         $season = $this->currentSeason($user, $today);
-        $payload = $this->seasonPayloadBuilder->seasonPayload($season, $today);
+        $payload = $this->seasonPayloadBuilder->seasonPayload($user, $season, $today);
 
         return $payload === null ? null : [...$payload, 'under_ready_line' => $this->seasonService->takeUnderReadyLine($season)];
     }
@@ -199,7 +199,7 @@ final class PlanPageAssembler
     {
         if (! $this->followingResolved) {
             $this->followingResolved = true;
-            $this->following = $this->planForecast->following($user, $this->currentSeason($user, $today), $today);
+            $this->following = $this->forecasts->following($user, $this->currentSeason($user, $today), $today);
         }
 
         return $this->following;
@@ -215,7 +215,7 @@ final class PlanPageAssembler
      * so, with the floor it set aside, and a block holding its increases for
      * unscored load says that too.
      *
-     * @return array{reason: string, headline: string, detail: string, deload: bool}|null
+     * @return array{headline: string, detail: string, changed: bool}|null
      */
     public function adaptation(User $user, Carbon $today): ?array
     {
@@ -240,10 +240,12 @@ final class PlanPageAssembler
         }
 
         return [
-            'reason' => $adaptation->reason->value,
             'headline' => $adaptation->reason->headline(),
             'detail' => $detail,
-            'deload' => $adaptation->deload,
+            'changed' => $adaptation->reason->changesWeek()
+                || $adaptation->volume_floor_km !== null
+                || $adaptation->increases_held
+                || $adaptation->deferred_time_trial !== null,
         ];
     }
 

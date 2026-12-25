@@ -1,8 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { defined } from '@/test/defined';
-
 import PaceTargetsCard, { type WeekSession } from './PaceTargetsCard';
 
 const PACES = { easy: 370, marathon: 320, threshold: 292, interval: 268 };
@@ -24,12 +22,6 @@ const WEEK_OFF_PLAN: WeekSession[] = WEEK.map((session) => ({
     ...session,
     is_today: false,
 }));
-
-function fills(container: HTMLElement): number[] {
-    return [
-        ...container.querySelectorAll<HTMLElement>('div[style*="width"]'),
-    ].map((bar) => Number.parseFloat(bar.style.width));
-}
 
 describe('PaceTargetsCard', () => {
     it('lists the four targets slowest first, with their formatted pace', () => {
@@ -85,30 +77,21 @@ describe('PaceTargetsCard', () => {
         expect(screen.getByText('tue')).toBeInTheDocument();
     });
 
-    it('accents the rung today is run at, and only that one', () => {
-        const { container } = render(
-            <PaceTargetsCard paces={PACES} weekSessions={WEEK} />,
-        );
+    it('marks the pace today is run at, and only that one', () => {
+        render(<PaceTargetsCard paces={PACES} weekSessions={WEEK} />);
 
-        const accented =
-            container.querySelectorAll<HTMLElement>('.bg-icon-accent');
-
-        expect(accented).toHaveLength(1);
-        expect(screen.getAllByRole('listitem')[2]).toContainElement(
-            defined(accented[0]),
-        );
+        expect(screen.getAllByText('today')).toHaveLength(1);
+        expect(screen.getAllByRole('listitem')[2]).toHaveTextContent('today');
     });
 
-    it('accents nothing when today is off the plan', () => {
-        const { container } = render(
-            <PaceTargetsCard paces={PACES} weekSessions={WEEK_OFF_PLAN} />,
-        );
+    it('marks nothing when today is off the plan', () => {
+        render(<PaceTargetsCard paces={PACES} weekSessions={WEEK_OFF_PLAN} />);
 
-        expect(container.querySelectorAll('.bg-icon-accent')).toHaveLength(0);
+        expect(screen.queryByText('today')).not.toBeInTheDocument();
     });
 
-    it('accents nothing when today prescribes a session no pace answers to', () => {
-        const { container } = render(
+    it('marks nothing when today prescribes a session no pace answers to', () => {
+        render(
             <PaceTargetsCard
                 paces={PACES}
                 weekSessions={[
@@ -122,37 +105,10 @@ describe('PaceTargetsCard', () => {
             />,
         );
 
-        expect(container.querySelectorAll('.bg-icon-accent')).toHaveLength(0);
+        expect(screen.queryByText('today')).not.toBeInTheDocument();
     });
 
-    it('fills each bar by where its pace sits between the slowest and the fastest', () => {
-        const { container } = render(<PaceTargetsCard paces={PACES} />);
-
-        const [easy, marathon, tempo, interval] = fills(container);
-
-        expect(easy).toBe(12);
-        expect(interval).toBe(100);
-        expect(marathon).toBeGreaterThan(defined(easy));
-        expect(tempo).toBeGreaterThan(defined(marathon));
-        expect(tempo).toBeLessThan(defined(interval));
-    });
-
-    it('fills every bar equally when all four paces are identical', () => {
-        const { container } = render(
-            <PaceTargetsCard
-                paces={{
-                    easy: 300,
-                    marathon: 300,
-                    threshold: 300,
-                    interval: 300,
-                }}
-            />,
-        );
-
-        expect(fills(container)).toEqual([50, 50, 50, 50]);
-    });
-
-    it('names the PR the targets came from, and when it was set', () => {
+    it('names the record the paces came from, and when it was set', () => {
         render(
             <PaceTargetsCard
                 paces={PACES}
@@ -174,12 +130,14 @@ describe('PaceTargetsCard', () => {
         );
 
         expect(
-            screen.getByText('from half marathon pr · may 19'),
+            screen.getByText(
+                'per km, from your half marathon record on may 19',
+            ),
         ).toBeInTheDocument();
-        expect(screen.queryByText('stale')).not.toBeInTheDocument();
+        expect(screen.queryByText('old result')).not.toBeInTheDocument();
     });
 
-    it('marks the source stale when no PR is recent enough to stand behind it', () => {
+    it('says the record is old when none is recent enough to stand behind the paces', () => {
         render(
             <PaceTargetsCard
                 paces={PACES}
@@ -200,8 +158,10 @@ describe('PaceTargetsCard', () => {
             />,
         );
 
-        expect(screen.getByText('from 5 km pr · jan 8')).toBeInTheDocument();
-        expect(screen.getByText('stale')).toBeInTheDocument();
+        expect(
+            screen.getByText('per km, from your 5 km record on jan 8'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('old result')).toBeInTheDocument();
     });
 
     it('names both records when tempo and interval read a fresher one', () => {
@@ -226,11 +186,39 @@ describe('PaceTargetsCard', () => {
         );
 
         expect(
-            screen.getByText('tempo + interval from 5 km pr · aug 29'),
+            screen.getByText(
+                'tempo and interval from your 5 km record on aug 29',
+            ),
         ).toBeInTheDocument();
     });
 
-    it('falls back to the raw category when the PR has no label', () => {
+    it('names a confirmed effort behind tempo and interval by its distance', () => {
+        render(
+            <PaceTargetsCard
+                paces={PACES}
+                source={{
+                    category: 'half_marathon',
+                    set_at: '2026-05-17',
+                    stale: false,
+                    confidence: 'confirmed',
+                    evidence_id: null,
+                    evidence_kind: null,
+                    distance_m: null,
+                    corroborating_quality_count: 0,
+                    quality_category: 'confirmed_time_trial',
+                    quality_set_at: '2026-08-29',
+                    quality_evidence_kind: 'time_trial',
+                    quality_distance_m: 5_000,
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText('tempo and interval from your 5K on aug 29'),
+        ).toBeInTheDocument();
+    });
+
+    it('falls back to the raw category when the record has no label', () => {
         render(
             <PaceTargetsCard
                 paces={PACES}
@@ -252,7 +240,7 @@ describe('PaceTargetsCard', () => {
         );
 
         expect(
-            screen.getByText('from best_90min pr · may 17'),
+            screen.getByText('per km, from your best_90min record on may 17'),
         ).toBeInTheDocument();
     });
 
@@ -277,12 +265,14 @@ describe('PaceTargetsCard', () => {
             />,
         );
 
-        expect(screen.getByText('from your 10K · sep 20')).toBeInTheDocument();
+        expect(
+            screen.getByText('per km, from your 10K on sep 20'),
+        ).toBeInTheDocument();
     });
 
-    it('renders no chips at all when nothing is known about the source', () => {
+    it('says only what the numbers are when nothing is known about the source', () => {
         render(<PaceTargetsCard paces={PACES} />);
 
-        expect(screen.queryByText(/pr ·/)).not.toBeInTheDocument();
+        expect(screen.getByText('per km')).toBeInTheDocument();
     });
 });

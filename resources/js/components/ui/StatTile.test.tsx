@@ -1,50 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { HeartPulse } from 'lucide-react';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import StatTile, { Stat, StatDelta } from './StatTile';
-
-describe('Stat', () => {
-    it('renders the label and value, each labelled on its own', () => {
-        render(<Stat label="km this week" value="18.4" />);
-
-        expect(screen.getByText('km this week')).toBeInTheDocument();
-        expect(screen.getByText('18.4')).toBeInTheDocument();
-    });
-
-    it('renders the sub line when given one', () => {
-        render(
-            <Stat
-                label="km this week"
-                value="18.4"
-                sub="22.1 km by wednesday last week"
-            />,
-        );
-
-        expect(
-            screen.getByText('22.1 km by wednesday last week'),
-        ).toBeInTheDocument();
-    });
-
-    it('omits the sub line when none is given', () => {
-        render(<Stat label="km this week" value="18.4" />);
-
-        expect(screen.queryByText(/last week/)).not.toBeInTheDocument();
-    });
-
-    it('renders a delta node beside the value', () => {
-        render(
-            <Stat
-                label="km this week"
-                value="18.4"
-                delta={<StatDelta value={-3.7} unit=" km" />}
-            />,
-        );
-
-        expect(screen.getByText('−3.7 km')).toBeInTheDocument();
-    });
-});
+import StatTile, { StatDelta } from './StatTile';
 
 describe('StatDelta', () => {
     it('signs a positive change with + and the positive tone', () => {
@@ -77,6 +35,45 @@ describe('StatDelta', () => {
 });
 
 describe('StatTile', () => {
+    it('renders the label and value, each labelled on its own', () => {
+        render(<StatTile label="km this week" value="18.4" />);
+
+        expect(screen.getByText('km this week')).toBeInTheDocument();
+        expect(screen.getByText('18.4')).toBeInTheDocument();
+    });
+
+    it('renders the sub line when given one', () => {
+        render(
+            <StatTile
+                label="km this week"
+                value="18.4"
+                sub="22.1 km by wednesday last week"
+            />,
+        );
+
+        expect(
+            screen.getByText('22.1 km by wednesday last week'),
+        ).toBeInTheDocument();
+    });
+
+    it('omits the sub line when none is given', () => {
+        render(<StatTile label="km this week" value="18.4" />);
+
+        expect(screen.queryByText(/last week/)).not.toBeInTheDocument();
+    });
+
+    it('renders a delta node beside the value', () => {
+        render(
+            <StatTile
+                label="km this week"
+                value="18.4"
+                delta={<StatDelta value={-3.7} unit=" km" />}
+            />,
+        );
+
+        expect(screen.getByText('−3.7 km')).toBeInTheDocument();
+    });
+
     it('draws the one tile MASTER specifies: secondary fill, small corner, the panel padding', () => {
         const { container } = render(<StatTile label="trimp" value="412" />);
 
@@ -85,33 +82,17 @@ describe('StatTile', () => {
             'bg-secondary',
             'pad-panel',
         );
-        expect(screen.getByText('trimp')).toHaveClass('text-label-micro');
-        expect(screen.getByText('412')).toHaveClass('md:text-stat-tile');
+        expect(screen.getByText('trimp')).toHaveClass('type-label');
+        expect(screen.getByText('412')).toHaveClass('type-title');
     });
 
     it('sets every tile number at the one tile step, whatever row it sits in', () => {
         render(<StatTile label="spm avg" value="172" />);
 
-        expect(screen.getByText('172').parentElement).toHaveClass('@container');
         expect(screen.getByText('172')).toHaveClass(
-            'text-stat-tile-fit',
-            'md:text-stat-tile',
+            'type-title',
             'whitespace-nowrap',
-            'tabular-nums',
         );
-    });
-
-    it('steps the tile number from at most 24px, fitted to the tile, on a phone to 30px from tablet up', () => {
-        const css = readFileSync('resources/css/app.css', 'utf8');
-
-        expect(css).toMatch(/--text-stat-tile:\s*1\.875rem;/);
-        expect(css).toMatch(/--text-stat-tile-fit:\s*min\(1\.5rem,\s*28cqi\);/);
-    });
-
-    it('keeps text-stat-tile a font size: no colour token shares its name', () => {
-        const css = readFileSync('resources/css/app.css', 'utf8');
-
-        expect(css).not.toMatch(/--color-stat-tile(-fit)?:/);
     });
 
     it('lets a unit beside the number drop to its own line rather than squeeze it', () => {

@@ -21,6 +21,9 @@ code_refs:
 > 28px gutter tag, are replaced by a watermark on every hero and recap card and a 40px tag; see
 > [[mascot-watermark-replaces-the-corner-peek]]. The rest of the decision below stands.
 
+> **Fact update, 2026-12-23.** The watermark is gone in turn, and the arcs are the day's progress
+> rings; see [[temari-is-the-gauge-not-a-watermark]].
+
 ## Context
 
 After `PP2` the character was one flat `FaceIcon`: a ring, a face disc and a fixed smile, drawn on about ten surfaces at 18–72px. It smiled the same way after a PR and after a gassed run, since a mood could only tint its ring, and only RecapCard did even that. It read as a generic emoji next to the Pewter, Fraunces and mono-telemetry UI, and it shared nothing with the brand mark, two nested open arcs. Taking a column on every card also made it read as wallpaper rather than a presence. The redesign was grilled on #1128 and shipped as the #1128–#1127 stack.

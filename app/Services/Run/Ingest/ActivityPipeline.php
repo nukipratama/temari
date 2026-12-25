@@ -25,6 +25,7 @@ use App\Services\Run\Metrics\StreamSummary;
 use App\Services\Run\Metrics\TrainingLoad;
 use App\Services\Run\Metrics\WeeklyAggregator;
 use App\Services\Run\Plan\PlanRecalibrationDispatch;
+use App\Services\Run\Plan\RecalibratedSummaries;
 use App\Services\Run\Story\RunCardFactory;
 use App\Services\Run\Story\Temari;
 use App\Services\Strava\Exceptions\StravaCircuitOpenException;
@@ -38,6 +39,7 @@ use App\Support\Config\AppConfig;
 use App\Support\Config\AppConfigKey;
 use App\Services\Weather\OpenMeteoClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
@@ -125,9 +127,10 @@ class ActivityPipeline
         $streams = $this->fetchStreams($activity, $connection, $source, $priority);
         if ($streams !== null) {
             $this->storeStreams($activity, $streams);
+            RecalibratedSummaries::forget($activity->id);
+            $this->computeAndStoreSummary($activity, $detailModel);
         }
 
-        $this->computeAndStoreSummary($activity, $detailModel, $streams);
         $this->lookupWeather($detailModel);
 
         // A run whose older history (within past-you's reach) hasn't hydrated
@@ -246,10 +249,22 @@ class ActivityPipeline
      */
     private function storeDetail(Activity $activity, array $detail): ActivityDetail
     {
-        return ActivityDetail::query()->updateOrCreate(
-            ['activity_id' => $activity->id],
-            StravaDetailMapper::detail($detail),
-        );
+        $store = static fn (): ActivityDetail => DB::transaction(static function () use ($activity, $detail): ActivityDetail {
+            $stored = ActivityDetail::query()->updateOrCreate(
+                ['activity_id' => $activity->id],
+                StravaDetailMapper::detail($detail),
+            );
+            RecalibratedSummaries::forget($activity->id);
+
+            return $stored;
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
+
+        try {
+            return $store();
+        } catch (UniqueConstraintViolationException) {
+            // A sync inserted the row after this transaction's snapshot; only a new transaction can see it.
+            return $store();
+        }
     }
 
     /**
@@ -340,45 +355,42 @@ class ActivityPipeline
         $user = $activity->user;
         $observed = $this->highestPlausibleMaxHr($user);
 
-        if ($observed === null) {
+        if ($observed === null || $observed <= $user->unsetRelation('runnerProfile')->hrProfile()['max_hr']) {
             return;
         }
 
-        $profile = $user->runnerProfile;
+        $raised = DB::transaction(function () use ($user, $observed): bool {
+            if (! User::query()->whereKey($user->id)->lockForUpdate()->exists()) {
+                return false;
+            }
 
-        // Most athletes have no profile row (one only exists after a manual edit
-        // or a Strava sync with custom zones), so compare against the effective
-        // default too — keying off the row alone would leave that majority
-        // never corrected.
-        $currentMax = $profile->max_hr ?? config()->integer('runner.max_hr');
-        if ($observed <= $currentMax) {
-            return;
-        }
+            $profile = $user->runnerProfile()->lockForUpdate()->first();
+            if ($observed <= ($profile->max_hr ?? config()->integer('runner.max_hr'))) {
+                return false;
+            }
 
-        $restingHr = $profile->resting_hr ?? config()->integer('runner.resting_hr');
+            $restingHr = $profile->resting_hr ?? config()->integer('runner.resting_hr');
 
-        if ($profile === null) {
-            $user->runnerProfile()->create([
-                'source' => 'observed',
-                'max_hr' => $observed,
-                'resting_hr' => $restingHr,
-                'hr_zones' => HeartRateZones::derive($observed, $restingHr),
-                'optimal_cadence_spm' => config()->integer('runner.optimal_cadence_spm'),
-            ]);
+            if ($profile === null) {
+                $user->runnerProfile()->create([
+                    'source' => 'observed',
+                    'max_hr' => $observed,
+                    'resting_hr' => $restingHr,
+                    'hr_zones' => HeartRateZones::derive($observed, $restingHr),
+                    'optimal_cadence_spm' => config()->integer('runner.optimal_cadence_spm'),
+                ]);
 
-            // The relation cached a null before the row existed.
-            $user->unsetRelation('runnerProfile');
+                return true;
+            }
+
+            return $profile->update($profile->hasExplicitZones()
+                ? ['max_hr' => $observed]
+                : ['max_hr' => $observed, 'hr_zones' => HeartRateZones::derive($observed, $restingHr)]);
+        });
+
+        if ($raised) {
             PlanRecalibrationDispatch::forUserId($user->id);
-
-            return;
         }
-
-        // Updating in place keeps the loaded relation current, so the zone read
-        // that follows sees the new bands without another query.
-        $profile->update($profile->hasExplicitZones()
-            ? ['max_hr' => $observed]
-            : ['max_hr' => $observed, 'hr_zones' => HeartRateZones::derive($observed, $restingHr)]);
-        PlanRecalibrationDispatch::forUserId($user->id);
     }
 
     /**
@@ -397,41 +409,50 @@ class ActivityPipeline
         return $max === null ? null : (int) round((float) $max);
     }
 
-    /**
-     * @param  array<string, mixed>|null  $streams
-     */
-    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail, ?array $streams, bool $reconcileMaxHeartRate = true): void
+    private function computeAndStoreSummary(Activity $activity, ActivityDetail $detail): void
     {
-        if ($streams === null) {
-            return;
-        }
+        $this->reconcileMaxHeartRate($activity);
 
-        if ($reconcileMaxHeartRate) {
-            $this->reconcileMaxHeartRate($activity);
-        }
+        DB::transaction(function () use ($activity, $detail): void {
+            $current = ActivityDetail::query()->whereKey($detail->id)->lockForUpdate()->first();
+            $stream = ActivityStream::query()->where('activity_id', $activity->id)->first();
+            if ($current === null || $stream === null) {
+                return;
+            }
+            $detail->setRawAttributes($current->getAttributes(), sync: true);
+            $activity->user->unsetRelation('runnerProfile');
 
-        // Not $detail->activity: during ingest the row is still a stub, and
-        // AnalyzedScope would resolve that belongsTo to null.
-        $profile = $activity->user->hrProfile();
-        $hrZones = $profile['hr_zones'];
-        $optimalCadence = $profile['optimal_cadence_spm'];
+            // Not $detail->activity: during ingest the row is still a stub, and
+            // AnalyzedScope would resolve that belongsTo to null.
+            $detail->update($this->summaryFor($activity->user, $detail, $stream->data));
+        }, RecalibratedSummaries::DEADLOCK_ATTEMPTS);
+    }
+
+    /**
+     * What the run's streams say under the athlete's current heart-rate zones. Writes nothing.
+     *
+     * @param  array<string, mixed>  $streams
+     * @return array{stream_summary: array<string, mixed>|null, trimp_edwards: float|null}
+     */
+    public function summaryFor(User $user, ActivityDetail $detail, array $streams): array
+    {
+        $profile = $user->hrProfile();
 
         $summary = $this->streamAnalysis->compute(
             $streams,
-            $hrZones,
+            $profile['hr_zones'],
             is_array($detail->splits_metric) ? $detail->splits_metric : null,
-            $optimalCadence,
+            $profile['optimal_cadence_spm'],
             $detail->distance,
             $detail->laps(),
         );
 
         $minutesInZone = StreamSummary::fromArray($summary)->zoneMinutes();
-        $trimp = $minutesInZone !== null ? $this->trainingLoad->edwardsTrimp($minutesInZone) : null;
 
-        $detail->update([
+        return [
             'stream_summary' => $summary === [] ? null : $summary,
-            'trimp_edwards' => $trimp,
-        ]);
+            'trimp_edwards' => $minutesInZone !== null ? $this->trainingLoad->edwardsTrimp($minutesInZone) : null,
+        ];
     }
 
     /**
@@ -441,15 +462,14 @@ class ActivityPipeline
      *
      * `$rebuildAggregates` is for batch callers to switch off and roll the snapshots once at the end.
      */
-    public function recomputeSummary(Activity $activity, bool $rebuildAggregates = true, bool $reconcileMaxHeartRate = true): void
+    public function recomputeSummary(Activity $activity, bool $rebuildAggregates = true): void
     {
         $detail = $activity->detail;
-        $stream = $activity->stream;
-        if ($detail === null || $stream === null || $stream->data === []) {
+        if ($detail === null || $activity->stream()->where('data', '!=', '[]')->doesntExist()) {
             return;
         }
 
-        $this->computeAndStoreSummary($activity, $detail, $stream->data, $reconcileMaxHeartRate);
+        $this->computeAndStoreSummary($activity, $detail);
 
         if ($rebuildAggregates && $detail->start_date_local !== null) {
             $this->weeklyAggregator->rebuildForwardFrom($activity->user, $detail->start_date_local);

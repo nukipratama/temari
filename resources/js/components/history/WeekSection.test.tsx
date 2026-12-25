@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AnalysisPayload, WeeklySnapshotWithRecap } from '@/types/inertia';
@@ -41,7 +41,6 @@ function bucket(runs: RunWithDetail[] = [run(101, 'Morning')]): WeekBucket {
         label: 'may 18–24',
         runs,
         totalKm: runs.length * 5,
-        totalTrimp: runs.length * 50,
     };
 }
 
@@ -79,247 +78,142 @@ beforeEach(() => {
     });
 });
 
+const openRecap = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^how the week/ }));
+
 describe('WeekSection', () => {
-    it('falls back to the bucket totals when the week has no snapshot', async () => {
+    it('totals the runs themselves when the week has no snapshot, and offers no recap', () => {
         render(
             <WeekSection
                 bucket={bucket([run(101, 'Morning'), run(102, 'Evening')])}
                 snapshot={null}
-                notes={{}}
-                moods={{}}
             />,
         );
 
-        // Header stats count up from 0, so wait for them to settle.
-        await waitFor(() =>
-            expect(screen.getByText(/2 runs/)).toBeInTheDocument(),
-        );
-        expect(screen.getByText(/10\.0 km/)).toBeInTheDocument();
-        expect(screen.getByText(/100 TRIMP/)).toBeInTheDocument();
-        expect(screen.getAllByTestId('run-row').length).toBe(2);
+        expect(
+            screen.getByRole('heading', { level: 2, name: 'may 18–24' }),
+        ).toBeInTheDocument();
+        expect(screen.getByText('10.0 km · 2 runs')).toBeInTheDocument();
+        expect(screen.getAllByTestId('run-row')).toHaveLength(2);
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('shows the snapshot totals (not the range-truncated bucket count) when a snapshot exists', async () => {
+    it('reads a closed week from its snapshot, since the page may hold only some of its runs', () => {
+        render(<WeekSection bucket={bucket()} snapshot={snapshot()} />);
+
+        expect(screen.getByText('35.5 km · 4 runs')).toBeInTheDocument();
+    });
+
+    it('leaves the label and the totals to the hero when the hero holds this week', () => {
+        render(<WeekSection bucket={bucket()} snapshot={snapshot()} inHero />);
+
+        expect(screen.queryByText('may 18–24')).not.toBeInTheDocument();
+        expect(screen.queryByText('35.5 km · 4 runs')).not.toBeInTheDocument();
+        expect(screen.getByTestId('run-row')).toBeInTheDocument();
+    });
+
+    it('keeps the recap of a closed week behind a tap that says how the load sits', () => {
+        render(<WeekSection bucket={bucket()} snapshot={snapshot()} />);
+
+        expect(screen.queryByText('Consistent week.')).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('button', {
+                name: 'how the week went load balance steady',
+            }),
+        ).toHaveAttribute('aria-expanded', 'false');
+
+        openRecap();
+
+        expect(screen.getByText('Consistent week.')).toBeVisible();
+        expect(
+            screen.getByRole('button', { name: 'drift' }),
+        ).toBeInTheDocument();
+    });
+
+    it('opens the recap on arrival for a visitor sent to read it', () => {
+        render(
+            <WeekSection bucket={bucket()} snapshot={snapshot()} recapOpen />,
+        );
+
+        expect(screen.getByText('Consistent week.')).toBeVisible();
+    });
+
+    it('offers the running week no recap while there is nothing to read', () => {
         render(
             <WeekSection
                 bucket={bucket()}
-                snapshot={snapshot()}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-
-        await waitFor(() =>
-            expect(screen.getByText(/4 runs/)).toBeInTheDocument(),
-        );
-        expect(screen.getByText(/35\.5 km/)).toBeInTheDocument();
-        expect(screen.getByText(/Consistent week/)).toBeInTheDocument();
-    });
-
-    it('shows the live bucket totals (not a stale snapshot) for the in-progress week', async () => {
-        render(
-            <WeekSection
-                bucket={bucket([run(101, 'Morning'), run(102, 'Evening')])}
                 snapshot={snapshot({
-                    distance_km: 5,
-                    runs: 1,
-                    weekly_trimp: 50,
                     is_current_week: true,
+                    recap_analysis: recapAnalysis({
+                        status: 'pending',
+                        content: null,
+                    }),
                 })}
-                notes={{}}
-                moods={{}}
             />,
         );
 
-        await waitFor(() =>
-            expect(screen.getByText(/2 runs/)).toBeInTheDocument(),
-        );
-        expect(screen.getByText(/10\.0 km/)).toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('renders "1 run" without an s for a single run', async () => {
-        render(
-            <WeekSection
-                bucket={bucket([run(101, 'Morning')])}
-                snapshot={null}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-
-        await waitFor(() =>
-            expect(screen.getByText(/1 run\b/)).toBeInTheDocument(),
-        );
-        expect(screen.queryByText(/1 runs/)).not.toBeInTheDocument();
-    });
-
-    it('renders no metric stat line when the snapshot carries no metrics', () => {
+    it('still raises a number past its alarm in the running week', () => {
         render(
             <WeekSection
                 bucket={bucket()}
                 snapshot={snapshot({
-                    atl_7d: null,
-                    ctl_42d: null,
+                    is_current_week: true,
+                    avg_decoupling_v2: 13.4,
+                    recap_analysis: recapAnalysis({
+                        status: 'pending',
+                        content: null,
+                    }),
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByRole('button', {
+                name: 'how the week is going drift 13.4% · load balance steady',
+            }),
+        ).toBeInTheDocument();
+    });
+
+    describe('a closed week whose narration is not written', () => {
+        const pending = { status: 'pending', content: null } as const;
+
+        it.each([
+            [
+                'its numbers',
+                {},
+                /^You ran 4x this week for 35.5 km\. Load balance -2\.5, steady\.$/,
+            ],
+            [
+                'one lowercase sentence without a load',
+                { form: null, form_status: null },
+                'you ran 4x this week for 35.5 km.',
+            ],
+            [
+                'a nudge without any numbers',
+                {
+                    runs: null,
+                    distance_km: null,
                     form: null,
                     form_status: null,
-                    avg_decoupling_v2: null,
-                    monotony: null,
-                    strain: null,
-                })}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-
-        expect(
-            screen.queryByRole('button', { name: 'variety' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', { name: 'drift' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', { name: 'short-term load' }),
-        ).not.toBeInTheDocument();
-    });
-
-    // The alert-tone thresholds themselves belong to WeeklyStatLine; this
-    // only pins that the section keeps handing it the week's numbers.
-    it('renders the stat line metrics past the alarm thresholds', () => {
-        render(
-            <WeekSection
-                bucket={bucket()}
-                snapshot={snapshot({ avg_decoupling_v2: 13.4 })}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-
-        expect(screen.getByText('13.4%')).toBeInTheDocument();
-    });
-
-    describe('weekly recap fallback', () => {
-        it('keeps the rule-based fallback visible while the narration is pending so the block is not empty', () => {
+                },
+                'no data for this week yet, hang tight.',
+            ],
+        ])('falls back to %s', (_, overrides, text) => {
             render(
                 <WeekSection
                     bucket={bucket()}
                     snapshot={snapshot({
-                        is_current_week: true,
-                        recap_analysis: recapAnalysis({
-                            status: 'pending',
-                            content: null,
-                        }),
+                        ...overrides,
+                        recap_analysis: recapAnalysis(pending),
                     })}
-                    notes={{}}
-                    moods={{}}
                 />,
             );
+            openRecap();
 
-            expect(
-                screen.getByText(
-                    /^You ran 4x this week for 35.5 km\. Load balance -2\.5, /,
-                ),
-            ).toBeInTheDocument();
+            expect(screen.getByText(text)).toBeInTheDocument();
         });
-
-        it('writes a one-sentence fallback in lowercase', () => {
-            render(
-                <WeekSection
-                    bucket={bucket()}
-                    snapshot={snapshot({
-                        form: null,
-                        form_status: null,
-                        is_current_week: true,
-                        recap_analysis: recapAnalysis({
-                            status: 'pending',
-                            content: null,
-                        }),
-                    })}
-                    notes={{}}
-                    moods={{}}
-                />,
-            );
-
-            expect(
-                screen.getByText('you ran 4x this week for 35.5 km.'),
-            ).toBeInTheDocument();
-        });
-
-        it('falls back to a plain nudge when the snapshot has no numbers to quote', () => {
-            render(
-                <WeekSection
-                    bucket={bucket()}
-                    snapshot={snapshot({
-                        runs: null,
-                        distance_km: null,
-                        form: null,
-                        form_status: null,
-                        is_current_week: true,
-                        recap_analysis: recapAnalysis({
-                            status: 'pending',
-                            content: null,
-                        }),
-                    })}
-                    notes={{}}
-                    moods={{}}
-                />,
-            );
-
-            expect(
-                screen.getByText(/no data for this week yet, hang tight/),
-            ).toBeInTheDocument();
-        });
-    });
-
-    it('shows an unknown TRIMP, not a zero, for a summary-only week', () => {
-        render(
-            <WeekSection
-                bucket={{ ...bucket(), totalTrimp: null }}
-                snapshot={snapshot({
-                    weekly_trimp: null,
-                    monotony: null,
-                    strain: null,
-                    is_current_week: false,
-                })}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-        expect(screen.getByText(/— TRIMP/)).toBeInTheDocument();
-        expect(screen.queryByText(/\b0 TRIMP\b/)).not.toBeInTheDocument();
-    });
-
-    it('keeps the week label and the stats line from wrapping', () => {
-        render(
-            <WeekSection
-                bucket={bucket([run(101, 'Morning')])}
-                snapshot={null}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-        expect(screen.getByText('may 18–24').className).toContain(
-            'whitespace-nowrap',
-        );
-        expect(screen.getByText(/TRIMP/).className).toContain(
-            'whitespace-nowrap',
-        );
-    });
-
-    it('keeps the dashed divider off the rows themselves, so it cannot dash their effort stripe', () => {
-        render(
-            <WeekSection
-                bucket={bucket([run(101, 'Morning'), run(102, 'Evening')])}
-                snapshot={null}
-                notes={{}}
-                moods={{}}
-            />,
-        );
-
-        for (const row of screen.getAllByTestId('run-row')) {
-            expect(row.parentElement).not.toHaveClass('divide-dashed');
-            expect(row.parentElement?.parentElement).toHaveClass(
-                'divide-dashed',
-            );
-        }
     });
 });

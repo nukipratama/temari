@@ -25,6 +25,7 @@ use App\Services\Run\Story\PastYouDuelBuilder;
 use App\Services\Run\Story\PastYouMatcher;
 use App\Services\Run\Story\SameRouteBuilder;
 use App\Services\Run\Story\Temari;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -141,7 +142,7 @@ class RunController extends Controller
             // promising "it fills itself in" is never shown to a run nothing is
             // coming for (demo data, a revoked connection, an already-detailed row).
             'awaitingDetail' => $awaitingDetail,
-            'card' => fn (): ?array => $this->cardPayload($cards, $activity->runCard, $user, $loadAnalyses()->get(AnalysisType::PostRunSpeech->value)?->narration()),
+            'card' => fn (): ?array => $this->cardPayload($cards, $activity->runCard, $user, $effortFor, $loadAnalyses()->get(AnalysisType::PostRunSpeech->value)?->narration()),
             'storyLine' => fn (): ?StoryLine => StoryLine::query()
                 ->where('activity_id', $activity->id)
                 ->where('kind', StoryLine::KIND_POST_RUN)
@@ -209,9 +210,10 @@ class RunController extends Controller
     }
 
     /**
+     * @param  Closure(): Effort  $effortFor
      * @return array<string, mixed>|null
      */
-    private function cardPayload(CardPresenter $cards, ?RunCard $card, User $user, ?NarrationContent $speech): ?array
+    private function cardPayload(CardPresenter $cards, ?RunCard $card, User $user, Closure $effortFor, ?NarrationContent $speech): ?array
     {
         if (!$card instanceof RunCard) {
             return null;
@@ -219,7 +221,7 @@ class RunController extends Controller
 
         return [
             ...$cards->base($card),
-            'facts' => CardFacts::from($card, $speech?->shareLine())->toArray(),
+            'facts' => CardFacts::from($card, $effortFor(), $speech?->shareLine())->toArray(),
             'edition' => $cards->edition($card, $user->id),
             'public_share_url' => route('activities.show', ['activity' => $card->activity_id]),
         ];

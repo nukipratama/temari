@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -69,6 +70,18 @@ it('forgets the shared hr-zones-changed-at cache prop on every save', function (
     Cache::put($cacheKey, 'stale-value');
 
     $profile->update(['optimal_cadence_spm' => 175]);
+
+    expect(Cache::has($cacheKey))->toBeFalse();
+});
+
+it('forgets a shared hr-zones-changed-at cache prop stored before the save commits', function (): void {
+    $profile = RunnerProfile::factory()->create();
+    $cacheKey = SharedPropCacheKey::HrZonesChangedAt->key($profile->user_id);
+
+    DB::transaction(function () use ($profile, $cacheKey): void {
+        $profile->update(['max_hr' => 185]);
+        Cache::put($cacheKey, 'read before the commit');
+    });
 
     expect(Cache::has($cacheKey))->toBeFalse();
 });

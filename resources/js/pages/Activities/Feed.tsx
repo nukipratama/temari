@@ -2,29 +2,25 @@ import { Deferred, Head, Link, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import { useMemo } from 'react';
 
-import type {
-    Mood,
-    StravaSyncState,
-    WeeklySnapshotWithRecap,
-} from '@/types/inertia';
+import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
 import AiOutageBanner from '@/components/AiOutageBanner';
-import HistoryHeader from '@/components/history/HistoryHeader';
-import { FeedRunsSkeleton } from '@/components/history/HistorySkeleton';
+import HistoryNav from '@/components/history/HistoryNav';
+import {
+    FeedHeroSkeleton,
+    FeedRunsSkeleton,
+} from '@/components/history/HistorySkeleton';
 import {
     RangeWidenedNote,
     WeekFocusNote,
     type RangeFilterValue,
 } from '@/components/history/InlineNote';
+import WeekHero from '@/components/history/WeekHero';
 import WeekSection from '@/components/history/WeekSection';
-import { type RunNote } from '@/components/run/RunListRow';
-import StravaSyncButton from '@/components/StravaSyncButton';
-import BackLink from '@/components/ui/BackLink';
-import EmptyPanel from '@/components/ui/EmptyPanel';
+import EmptyRunsState from '@/components/run/EmptyRunsState';
+import EffortHero from '@/components/temari/EffortHero';
 import { Icon } from '@/components/ui/Icon';
-import LaneStack from '@/components/ui/LaneStack';
 import PageContainer from '@/components/ui/PageContainer';
-import { useSharedProps } from '@/hooks/useSharedProps';
 import { appLayout } from '@/layouts/appLayout';
 import { revealDelay } from '@/lib/styles';
 import { pillButtonVariants } from '@/lib/variants';
@@ -34,22 +30,28 @@ import {
     groupByWeek,
     snapshotsByWeekEnding,
     type RunWithDetail,
+    type WeekBucket,
 } from './weekBuckets';
 
-interface LifetimeStats {
-    total_runs: number;
-}
+const DEFERRED = ['runs', 'weeklySnapshots'];
+const EMPTY_RELOAD = [
+    ...DEFERRED,
+    'stravaSync',
+    'hasOlderWeeks',
+    'hasRunsElsewhere',
+    'rangeFilter',
+    'rangeAutoWidened',
+];
 
 interface RunsIndexProps {
     runs?: ReadonlyArray<RunWithDetail>;
-    notes?: Record<number, RunNote>;
-    moods?: Record<number, Mood>;
     rangeFilter: RangeFilterValue;
     /** Week deep link (that week's Sunday, YYYY-MM-DD), or null. */
     weekFilter?: string | null;
+    /** The deep-linked week is empty, but the athlete has runs in other weeks. */
+    hasRunsElsewhere?: boolean;
     /** Server widened the requested range to reach an older run. */
     rangeAutoWidened?: boolean;
-    lifetime?: LifetimeStats;
     /** Week sections this page asked the server for. */
     weeksShown?: number;
     /** A run exists behind the oldest week on the page. */
@@ -59,12 +61,10 @@ interface RunsIndexProps {
 
 export default function RunsIndex({
     runs = [],
-    notes = {},
-    moods = {},
     rangeFilter,
     weekFilter = null,
+    hasRunsElsewhere = false,
     rangeAutoWidened = false,
-    lifetime,
     weeksShown = FEED_WEEKS_PER_PAGE,
     hasOlderWeeks = false,
     weeklySnapshots = [],
@@ -74,66 +74,78 @@ export default function RunsIndex({
         () => snapshotsByWeekEnding(weeklySnapshots),
         [weeklySnapshots],
     );
-    const hasRuns = runs.length > 0;
+    const snapshotOf = (bucket: WeekBucket) =>
+        snapshotsByWeek.get(bucket.weekEnding) ?? null;
+    const [newest] = buckets;
 
     return (
         <>
             <Head title="History · Log" />
-            <AiOutageBanner />
-            <PageContainer>
-                <HistoryHeader
-                    active="feed"
-                    activityCount={lifetime?.total_runs}
-                />
-
-                {weekFilter !== null && (
-                    <div className="mt-8">
-                        <WeekFocusNote weekEnding={weekFilter} />
-                    </div>
-                )}
-
-                <Deferred
-                    data={['runs', 'notes', 'moods', 'weeklySnapshots']}
-                    fallback={<FeedRunsSkeleton />}
-                >
+            <div className="page-hero">
+                <Deferred data={DEFERRED} fallback={<FeedHeroSkeleton />}>
                     {() =>
-                        hasRuns ? (
-                            <div key={weekFilter ?? 'all'}>
-                                {rangeAutoWidened && (
-                                    <RangeWidenedNote
-                                        rangeFilter={rangeFilter}
+                        newest ? (
+                            <WeekHero
+                                bucket={newest}
+                                snapshot={snapshotOf(newest)}
+                            />
+                        ) : (
+                            <>
+                                <h1 className="sr-only">history</h1>
+                                {hasRunsElsewhere ? (
+                                    <EffortHero
+                                        tone="rest"
+                                        day={null}
+                                        week={null}
+                                        pose="sleepy"
+                                        voice="no runs that week."
+                                    />
+                                ) : (
+                                    <EmptyRunsState
+                                        reloadProps={EMPTY_RELOAD}
                                     />
                                 )}
-                                <LaneStack className="mt-8">
-                                    {buckets.map((bucket, index) => (
-                                        <div
-                                            key={bucket.weekStart}
-                                            className="reveal"
-                                            style={revealDelay(index)}
-                                        >
-                                            <WeekSection
-                                                bucket={bucket}
-                                                snapshot={
-                                                    snapshotsByWeek.get(
-                                                        bucket.weekEnding,
-                                                    ) ?? null
-                                                }
-                                                notes={notes}
-                                                moods={moods}
-                                            />
-                                        </div>
-                                    ))}
-                                    {hasOlderWeeks && (
-                                        <LoadOlderWeeks
-                                            weeksShown={weeksShown}
-                                        />
-                                    )}
-                                </LaneStack>
-                            </div>
-                        ) : (
-                            <EmptyState />
+                            </>
                         )
                     }
+                </Deferred>
+            </div>
+            <AiOutageBanner />
+            <PageContainer className="flex flex-col gap-4">
+                <HistoryNav active="feed" />
+
+                {weekFilter !== null && (
+                    <WeekFocusNote weekEnding={weekFilter} />
+                )}
+
+                <Deferred data={DEFERRED} fallback={<FeedRunsSkeleton />}>
+                    {() => (
+                        <div
+                            key={weekFilter ?? 'all'}
+                            className="flex flex-col gap-6"
+                        >
+                            {rangeAutoWidened && (
+                                <RangeWidenedNote rangeFilter={rangeFilter} />
+                            )}
+                            {buckets.map((bucket, index) => (
+                                <div
+                                    key={bucket.weekStart}
+                                    className="reveal"
+                                    style={revealDelay(index)}
+                                >
+                                    <WeekSection
+                                        bucket={bucket}
+                                        snapshot={snapshotOf(bucket)}
+                                        inHero={index === 0}
+                                        recapOpen={weekFilter !== null}
+                                    />
+                                </div>
+                            ))}
+                            {hasOlderWeeks && (
+                                <LoadOlderWeeks weeksShown={weeksShown} />
+                            )}
+                        </div>
+                    )}
                 </Deferred>
             </PageContainer>
         </>
@@ -158,8 +170,6 @@ function LoadOlderWeeks({ weeksShown }: Readonly<{ weeksShown: number }>) {
                 preserveState
                 only={[
                     'runs',
-                    'notes',
-                    'moods',
                     'weeklySnapshots',
                     'weeksShown',
                     'hasOlderWeeks',
@@ -170,59 +180,6 @@ function LoadOlderWeeks({ weeksShown }: Readonly<{ weeksShown: number }>) {
                 <Icon icon={ChevronDown} width={12} height={12} aria-hidden />
             </Link>
         </div>
-    );
-}
-
-const EMPTY_COPY: Record<StravaSyncState, { line: string; sub: string }> = {
-    disconnected: {
-        line: 'connect Strava first',
-        sub: 'i read your runs from Strava. connect it to fill in your history.',
-    },
-    revoked: {
-        line: 'Strava connection dropped',
-        sub: "your Strava connection isn't active anymore. reconnect so new runs get picked up.",
-    },
-    syncing: {
-        line: 'pulling in your runs',
-        sub: 'hang tight, your history shows up as soon as the first run finishes processing.',
-    },
-    failed: {
-        line: "that sync didn't make it through",
-        sub: 'something went wrong pulling your runs from Strava. try syncing again.',
-    },
-    ready: {
-        line: 'no runs to show yet',
-        sub: "new runs appear here once they're processed. try syncing again if you just finished a run.",
-    },
-};
-
-function EmptyState() {
-    const { stravaSync } = useSharedProps();
-    const state: StravaSyncState = stravaSync?.state ?? 'disconnected';
-    const { line, sub } = EMPTY_COPY[state];
-
-    // The page auto-widens to show any run the user has, so reaching the empty
-    // state means there is genuinely nothing to show yet. The copy explains why
-    // per connection state; the sync button is hidden while a sync is already
-    // running (nothing for the user to do but wait).
-    return (
-        <EmptyPanel
-            face
-            layout="horizontal"
-            title={line}
-            body={sub}
-            action={
-                <>
-                    {state !== 'syncing' && (
-                        <StravaSyncButton state={state} className="mt-4" />
-                    )}
-                    <BackLink href="/" tone="accent" className="mt-4">
-                        Back to Today
-                    </BackLink>
-                </>
-            }
-            className="mt-8 flex flex-col items-center"
-        />
     );
 }
 

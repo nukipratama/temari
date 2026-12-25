@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Effort;
 use App\Enums\PlannedSessionStatus;
 use App\Enums\PrCategory;
 use App\Enums\Rarity;
@@ -381,7 +382,7 @@ it('seeds a complete, login-ready demo dataset', function (): void {
     expect($raceDetail->workout_type)->toBe(1);
 
     $raceCard = RunCard::query()->where('activity_id', $raceDetail->activity_id)->firstOrFail();
-    expect(CardFacts::from($raceCard)->form)->toBe(RunForm::Race);
+    expect(CardFacts::from($raceCard, Effort::Hard)->form)->toBe(RunForm::Race);
 
     $preference = TrainingPreference::query()->where('user_id', $user->id)->firstOrFail();
     expect($preference->run_days)->not->toBeEmpty()

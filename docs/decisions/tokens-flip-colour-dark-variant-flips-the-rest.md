@@ -17,6 +17,8 @@ code_refs:
 
 > **Fact changed (2026-10-03).** `card.tsx` no longer carries a `dark:` utility, and `button.tsx` and `toggle.tsx` are deleted; the decision stands, and its live example is now `MascotWatermark.tsx`'s `dark:opacity-20`.
 
+> **Fact changed (2026-12-23).** That component is deleted too, so no component carries a `dark:` utility today; the rule stands for the next one that needs it.
+
 ## Context
 
 Two mechanisms in this codebase can make a value depend on the ground.

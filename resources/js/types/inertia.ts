@@ -56,8 +56,6 @@ export interface InboxItem {
     created_at: string | null;
     read_at: string | null;
     url: string | null;
-    run_card_id: number | null;
-    rarity: Rarity | null;
     /** Post-run rows only: the stat chips the prototype's row draws. */
     distance_m: number | null;
     elapsed_time_s: number | null;
@@ -93,7 +91,6 @@ export interface RaceAmbition {
     target_time_sec: number;
     target_pace_sec_per_km: number;
     supported_time_sec: number | null;
-    supported_pace_sec_per_km: number | null;
     prescribed_time_sec: number;
     /** Percent the target pace is faster than the supported pace; negative when slower. */
     gap_pct: number | null;
@@ -306,7 +303,6 @@ export interface BriefingResult {
     mascotVoice: AnalysisPayload;
     /** No briefing has ever been narrated for this athlete — a pending one says so on the Today card. */
     firstRead: boolean;
-    mood: Mood;
 }
 
 export interface StreamSummaryPerKm {
@@ -412,11 +408,11 @@ export interface ActivityDetail {
     distance: number | null;
     elapsed_time: number | null;
     total_elevation_gain?: number | null;
-    average_heartrate: number | null;
+    average_heartrate?: number | null;
     max_heartrate?: number | null;
     /** Strava ships rpm (one leg); doubled for the spm the UI shows. */
     average_cadence?: number | null;
-    trimp_edwards: number | null;
+    trimp_edwards?: number | null;
     /** CR-10 effort score (1–10) the athlete entered; feeds no load. */
     perceived_effort?: number | null;
     /** Whether `perceived_effort` is saved, where a list ships that instead of the score. */
@@ -464,7 +460,6 @@ export interface RunCard {
     activity_id: number;
     rarity: Rarity;
     special_move: string;
-    badges: string[] | null;
     edition?: CardEdition | null;
     activity?: Activity;
 }
@@ -510,13 +505,12 @@ export interface WeekComparison {
     this_week_runs: number | null;
     last_week_runs: number | null;
     date_ranges: {
-        this_week: { start: string; end: string };
-        last_week: { start: string; end: string };
+        this_week: { end: string };
         load: { start: string; end: string };
     };
 }
 
-export type TrendVerdict =
+type TrendVerdict =
     'improving' | 'plateaued' | 'slipped' | 'mixed' | 'not_enough_history';
 
 export type TrendDirection = 'better' | 'flat' | 'worse';
@@ -839,19 +833,23 @@ export interface HardBooking {
 /** `CurrentWeekPlanBuilder::forUser()` — Home's compact pull of the current
  *  week's plan, null once a user has no plan yet. */
 export interface WeekPlan {
-    /** Training (non-rest) days this week actually holds, not the baseline's
-     *  weekly target — a plan that began mid-week has fewer. */
-    sessions_this_week: number;
     phase: string;
+    /** `general` before the race block opens, `block` inside it. */
+    zone: 'general' | 'block';
     planned_km_this_week: number;
     /** The week's total before a recorded ease took km off it, null when none did. */
     planned_km_eased_from: number | null;
-    credited_this_week: number;
-    /** Rest days this week that have a logged run. */
-    extra_this_week: number;
     /** Null before the week's cap is locked. */
     hard_budget: HardBudget | null;
     hard_bookings: HardBooking[];
+    /** Yesterday's date while its missed session can still move within the week. */
+    missed_yesterday: string | null;
+    /** The race run today; null on every other day. */
+    race_today: {
+        name: string | null;
+        distance_km: number;
+        goal_time_sec: number | null;
+    } | null;
     days: WeekPlanDay[];
 }
 

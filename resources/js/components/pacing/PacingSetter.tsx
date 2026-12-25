@@ -96,7 +96,7 @@ export default function PacingSetter({
                 </span>
                 <output
                     htmlFor={inputId}
-                    className="font-mono text-sm font-bold text-foreground tabular-nums"
+                    className="text-sm font-bold text-foreground tabular-nums"
                 >
                     {spreadLabel(shown)}
                 </output>

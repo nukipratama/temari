@@ -3,7 +3,7 @@ title: Legal pages (terms, privacy, training disclaimer)
 description: The three public documents a stranger can read before connecting Strava, and the two code constants they are assembled from.
 tags: [feature, legal]
 status: living
-reviewed: 2026-09-29
+reviewed: 2026-12-25
 code_refs:
   - app/Http/Controllers/LegalController.php
   - app/Support/LegalDocuments.php
@@ -15,9 +15,9 @@ code_refs:
 
 # Legal pages
 
-Three documents, all public and all unauthenticated, because the person who most needs to read them has not connected a Strava account yet: `/terms`, `/privacy`, `/training-disclaimer` ([web.php](../../routes/web.php), named `legal.*`). The old `/ai-use` page is folded into `/privacy` as the "How temari writes your notes" section; the route is a 301 to `/privacy#notes` (`LegalDocuments::NOTES_SECTION_ID`), which the page renders as the section's `id`. They sit outside both the `guest` and the `auth` group, so a signed-in user reading the privacy policy is not bounced to the dashboard the way `/login` bounces them.
+Three documents, all public and all unauthenticated, because the person who most needs to read them has not connected a Strava account yet: `/terms`, `/privacy`, `/training-disclaimer` ([web.php](../../routes/web.php), named `legal.*`). The old `/ai-use` page is folded into `/privacy` as the "how temari writes your notes" section; the route is a 301 to `/privacy#notes` (`LegalDocuments::NOTES_SECTION_ID`), which the page renders as the section's `id`. They sit outside both the `guest` and the `auth` group, so a signed-in user reading the privacy policy is not bounced to the dashboard the way `/login` bounces them.
 
-One controller, one page component. [LegalController](../../app/Http/Controllers/LegalController.php) has a thin method per document and renders all three through [Legal/Document.tsx](../../resources/js/pages/Legal/Document.tsx) with the same payload shape (`slug`, `title`, `updated`, `intro`, `summary`, `sections`, each section with an optional `id` anchor). `summary` is the 3–5 line "The short version" block rendered above the sections; section headings are sentence case like the app's section labels, and the prose speaks as "we"/Temari with a single explicit "Temari is run by one person" line. The page carries `bareLayout`, not the app shell, whose [BareShell](../../resources/js/layouts/BareShell.tsx) supplies the one `main` landmark; the document title is the page's `h1` and each section heading an `h2`. The page imports nothing animated: `/login` and these pages are what an unauthenticated visitor loads, and the entry-chunk guard ([scripts/check-entry-chunks.mjs](../../scripts/check-entry-chunks.mjs)) polices that closure.
+One controller, one page component. [LegalController](../../app/Http/Controllers/LegalController.php) has a thin method per document and renders all three through [Legal/Document.tsx](../../resources/js/pages/Legal/Document.tsx) with the same payload shape (`slug`, `title`, `updated`, `intro`, `summary`, `sections`, each section with an optional `id` anchor). `summary` is the 3–5 line "the short version" card, always in view; each section under it is one row of a second card that opens on a tap. The rows are native `<details>`, so the browser's find still reaches the closed text, and an address with a section's `id` opens that row. Titles and section headings are lowercase like the app's chrome, `Strava` excepted, and the prose speaks as "we"/Temari with a single explicit "Temari is run by one person" line. The page carries `bareLayout`, not the app shell, whose [BareShell](../../resources/js/layouts/BareShell.tsx) supplies the one `main` landmark; the document title is the page's `h1`, beside a back arrow with a fixed target (`backTarget`: login for a stranger, Settings or Plan for a signed-in reader), over the date the document last changed, and each section heading an `h2`. The page imports nothing animated: `/login` and these pages are what an unauthenticated visitor loads, and the entry-chunk guard ([scripts/check-entry-chunks.mjs](../../scripts/check-entry-chunks.mjs)) polices that closure.
 
 ## Two statements the copy is not allowed to re-word
 
@@ -40,7 +40,7 @@ Every claim has to be one the code keeps. Two places where that bit:
 ## Where they are linked from
 
 - Login page footer, as plain `<a>` elements rather than Inertia links, so they resolve even if the SPA runtime never boots ([Login.tsx](../../resources/js/pages/Auth/Login.tsx)).
-- A "The fine print" section on [Settings](../../resources/js/pages/Settings/Index.tsx), above account deletion.
+- The "your data" row on [Settings](../../resources/js/pages/Settings/Index.tsx).
 - Each document links to the other two, minus itself.
 
 Related: [[strava-connect]] for the OAuth path these gate, [[settings]] for the in-app data-use blurb, [[plan-periodizer]] for the disclaimer's other rendering site.

@@ -8,22 +8,15 @@ import HeaderBrandMark from '@/components/HeaderBrandMark';
 import NotificationBell from '@/components/NotificationBell';
 import { Icon } from '@/components/ui/Icon';
 import UserAvatarLink from '@/components/UserAvatarLink';
-import { cn } from '@/lib/cn';
 import { backTargetFor } from '@/lib/nav';
 import {
     contextualOriginSnapshot,
     parseContextualOrigin,
     subscribeToContextualOrigin,
 } from '@/lib/navigationMemory';
+import { RACE_PATH } from '@/lib/navRoutes';
 import { pendingTabSnapshot, subscribePendingTab } from '@/lib/pendingTab';
-import { iconButtonVariants } from '@/lib/variants';
-
-// A shared chip backdrop for the icon-only buttons: muted over a blur, so the
-// chips read as glass against whatever scrolls beneath them.
-// Unsized on purpose: it hugs whichever of the two differently-sized controls
-// it wraps.
-const CHIP =
-    'inline-flex items-center justify-center overflow-hidden rounded-full bg-muted/70 shadow-e1 backdrop-blur-md';
+import { TOP_BAR_ICON_CLASS } from '@/lib/variants';
 
 /** Pushed screens whose prototype topbar keeps the bell beside the back chevron. */
 const PUSHED_WITH_BELL: ReadonlySet<string> = new Set([
@@ -33,11 +26,13 @@ const PUSHED_WITH_BELL: ReadonlySet<string> = new Set([
 
 /**
  * The app's top bar: the wordmark or a back chevron on the left, the bell and
- * avatar on the right, each in its own pill.
+ * avatar on the right, bare on whatever is behind them. `.top-bar` (app.css)
+ * colors all of it from the block a page opens on.
  *
- * In normal flow, not `fixed`, so page content never scrolls underneath it. It
- * shares PageContainer's column so the chips do not pin to the screen edges at
- * desktop widths; `max()` keeps the row clear of the notch.
+ * In normal flow, not `fixed`, so page content never scrolls underneath it; it
+ * is raised so a page's `.page-hero` can paint up behind it. It
+ * shares PageContainer's column so its ends line up with the content at every
+ * width; `max()` keeps the row clear of the notch.
  */
 export default function MobileTopBar() {
     const page = usePage<SharedProps>();
@@ -53,7 +48,10 @@ export default function MobileTopBar() {
         () => null,
     );
     const screen =
-        pending === null ? page.component : (pending.pushed?.screen ?? null);
+        pending === null
+            ? page.component
+            : (pending.pushed?.screen ??
+              (pending.href.split('?')[0] === RACE_PATH ? 'Race' : null));
     const back =
         screen === null
             ? null
@@ -66,62 +64,51 @@ export default function MobileTopBar() {
     return (
         <header
             data-testid="mobile-top-bar"
-            className="mx-auto flex w-full min-[900px]:max-w-column items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] min-[900px]:px-6 min-[1280px]:max-w-column-wide"
+            className="top-bar relative z-10 mx-auto flex w-full min-[900px]:max-w-column items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] min-[900px]:px-6 min-[1280px]:max-w-column-wide"
         >
             {back ? (
                 // Real href, not history.back(): a deep link can open this cold with nothing behind it.
                 <Link
                     href={back.href}
                     aria-label={`Back to ${back.label}`}
-                    className={cn(
-                        CHIP,
-                        iconButtonVariants(),
-                        'text-foreground',
-                    )}
+                    className={TOP_BAR_ICON_CLASS}
                 >
-                    <Icon icon={ArrowLeft} width={18} height={18} aria-hidden />
+                    <Icon icon={ArrowLeft} width={20} height={20} aria-hidden />
                 </Link>
             ) : (
                 <Link
                     href="/"
                     aria-label="Home"
-                    className="pressable focus-ring inline-flex items-center gap-2.5 rounded-full bg-muted/70 py-1.75 pr-3.25 pl-2.5 shadow-e1 backdrop-blur-md"
+                    className="pressable focus-ring-top-bar inline-flex min-h-11 min-w-11 items-center rounded-sm"
                 >
                     <HeaderBrandMark wordmarkClassName="hidden min-[350px]:inline" />
                 </Link>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
                 {screen === 'Profile' && (
                     <Link
                         href="/settings"
                         aria-label="Settings"
-                        className={cn(
-                            CHIP,
-                            'pressable focus-ring size-9 text-text-3',
-                        )}
+                        className={TOP_BAR_ICON_CLASS}
                     >
                         <Icon
                             icon={Settings}
-                            width={18}
-                            height={18}
+                            width={20}
+                            height={20}
                             aria-hidden
                         />
                     </Link>
                 )}
                 {user &&
                     (back === null || PUSHED_WITH_BELL.has(screen ?? '')) && (
-                        <span className={CHIP}>
-                            <NotificationBell density="compact" />
-                        </span>
+                        <NotificationBell />
                     )}
                 {user && back === null && (
-                    <span className={CHIP}>
-                        <UserAvatarLink
-                            name={user.name}
-                            avatarUrl={user.avatar_url}
-                        />
-                    </span>
+                    <UserAvatarLink
+                        name={user.name}
+                        avatarUrl={user.avatar_url}
+                    />
                 )}
             </div>
         </header>

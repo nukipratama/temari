@@ -1,124 +1,95 @@
 import { memo } from 'react';
 
-import type { Mood, WeeklySnapshotWithRecap } from '@/types/inertia';
+import type { WeeklySnapshotWithRecap } from '@/types/inertia';
 
-import RunListRow, { type RunNote } from '@/components/run/RunListRow';
-import Eyebrow from '@/components/ui/Eyebrow';
-import { useCountUp } from '@/hooks/useCountUp';
-import { formStatusLabel } from '@/lib/formStatus';
-import { dominantMood } from '@/lib/mood';
-import { type WeekBucket } from '@/pages/Activities/weekBuckets';
+import RunListRow from '@/components/run/RunListRow';
+import { Card } from '@/components/ui/card';
+import {
+    runsLabel,
+    weekTotals,
+    type WeekBucket,
+} from '@/pages/Activities/weekBuckets';
 
 import RecapCard from './RecapCard';
-import WeeklyStatLine from './WeeklyStatLine';
+import WeeklyStatLine, {
+    hasFlaggedMetric,
+    weekFallback,
+    weekHeadline,
+} from './WeeklyStatLine';
+
+const RELOAD_PROPS = ['weeklySnapshots'];
 
 interface WeekSectionProps {
     bucket: WeekBucket;
     snapshot: WeeklySnapshotWithRecap | null;
-    notes: Record<number, RunNote>;
-    moods: Record<number, Mood>;
+    /** The page's hero already names this week and its totals. */
+    inHero?: boolean;
+    /** The visitor came for this week's recap. */
+    recapOpen?: boolean;
 }
 
+/** One week of runs: its totals, Temari's recap behind a tap, then the runs. */
 const WeekSection = memo(function WeekSection({
     bucket,
     snapshot,
-    notes,
-    moods,
+    inHero = false,
+    recapOpen = false,
 }: Readonly<WeekSectionProps>) {
-    const useSnapshotTotals = snapshot !== null && !snapshot.is_current_week;
-    const runCount =
-        useSnapshotTotals && snapshot.runs !== null
-            ? snapshot.runs
-            : bucket.runs.length;
-    const totalKm =
-        useSnapshotTotals && snapshot.distance_km !== null
-            ? snapshot.distance_km
-            : bucket.totalKm;
-    const weekTrimp =
-        useSnapshotTotals && snapshot.weekly_trimp !== null
-            ? snapshot.weekly_trimp
-            : bucket.totalTrimp;
-
-    const countedRunCount = useCountUp(runCount);
-    const countedTotalKm = useCountUp(totalKm);
-    const countedTrimp = useCountUp(weekTrimp ?? 0);
-
-    const weekMood = dominantMood(
-        bucket.runs.map((activity) => moods[activity.id] ?? null),
-    );
+    const { runs, km } = weekTotals(bucket, snapshot);
 
     return (
-        <div>
-            <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 px-0.5">
-                <Eyebrow
-                    kind="caption"
-                    as="h2"
-                    token="small"
-                    className="whitespace-nowrap text-foreground"
-                >
-                    {bucket.label}
-                </Eyebrow>
-                <div className="ml-auto font-mono text-xs leading-[1.2] whitespace-nowrap tabular-nums text-text-3">
-                    {Math.round(countedRunCount)} run
-                    {Math.round(countedRunCount) === 1 ? '' : 's'} ·{' '}
-                    {countedTotalKm.toFixed(1)} km ·{' '}
-                    {weekTrimp === null
-                        ? '— TRIMP'
-                        : `${Math.round(countedTrimp)} TRIMP`}
+        <section className="flex flex-col gap-3">
+            {!inHero && (
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+                    <h2 className="type-title whitespace-nowrap">
+                        {bucket.label}
+                    </h2>
+                    <p className="type-label whitespace-nowrap text-text-2">
+                        {km.toFixed(1)} km · {runsLabel(runs)}
+                    </p>
                 </div>
-            </div>
+            )}
 
-            {snapshot && (
+            {snapshot && hasRecap(snapshot) && (
                 <RecapCard
-                    mood={weekMood}
+                    title={
+                        snapshot.is_current_week
+                            ? 'how the week is going'
+                            : 'how the week went'
+                    }
+                    detail={weekHeadline(snapshot)}
+                    defaultOpen={recapOpen}
                     analysis={snapshot.recap_analysis}
-                    fallback={ruleBasedFallback(snapshot)}
+                    fallback={weekFallback(snapshot)}
                     awaitingSchedule={snapshot.is_current_week}
                     isChainHead={snapshot.is_chain_head}
-                    chips={<WeeklyStatLine snapshot={snapshot} />}
-                    className="mb-2.5"
+                    inertiaReloadProps={RELOAD_PROPS}
+                    stats={<WeeklyStatLine snapshot={snapshot} />}
                 />
             )}
 
-            <div className="divide-y divide-dashed divide-border">
+            <Card
+                render={<ul />}
+                padding="none"
+                className="divide-y divide-border px-(--pad-card) py-1.5"
+            >
                 {bucket.runs.map((activity) => (
-                    <div key={activity.id}>
-                        <RunListRow
-                            detail={activity.detail}
-                            note={notes[activity.id] ?? null}
-                            mood={moods[activity.id] ?? null}
-                            runCard={activity.run_card ?? null}
-                        />
-                    </div>
+                    <li key={activity.id}>
+                        <RunListRow detail={activity.detail} />
+                    </li>
                 ))}
-            </div>
-        </div>
+            </Card>
+        </section>
     );
 });
 
 export default WeekSection;
 
-function ruleBasedFallback(snap: WeeklySnapshotWithRecap): string {
-    const parts: string[] = [];
-    if (snap.runs !== null && snap.distance_km !== null) {
-        parts.push(
-            `you ran ${snap.runs}x this week for ${snap.distance_km.toFixed(1)} km.`,
-        );
-    }
-    if (snap.form !== null && snap.form_status) {
-        const formLabel = formStatusLabel(snap.form_status);
-        parts.push(
-            `load balance ${snap.form >= 0 ? '+' : ''}${snap.form.toFixed(1)}, ${formLabel.toLowerCase()}.`,
-        );
-    }
-    if (parts.length === 0) {
-        return 'no data for this week yet, hang tight.';
-    }
-    return parts
-        .map((part) =>
-            parts.length > 1
-                ? part.charAt(0).toUpperCase() + part.slice(1)
-                : part,
-        )
-        .join(' ');
+/** The running week has nothing to open until it closes, unless a number needs attention. */
+function hasRecap(snapshot: WeeklySnapshotWithRecap): boolean {
+    return (
+        !snapshot.is_current_week ||
+        snapshot.recap_analysis.status === 'done' ||
+        hasFlaggedMetric(snapshot)
+    );
 }

@@ -1,18 +1,20 @@
-import BackLink from '@/components/ui/BackLink';
-import Eyebrow from '@/components/ui/Eyebrow';
+/** The race the hero is about, in the top bar's row on a phone. */
+export default function RaceHeading({
+    name,
+    line,
+}: Readonly<{
+    /** Left out when there is no race to name. */
+    name?: string;
+    line?: string;
+}>) {
+    if (name === undefined) {
+        return <h1 className="sr-only">your race</h1>;
+    }
 
-export default function RaceHeading() {
     return (
-        <>
-            <BackLink href="/plan" className="mb-3">
-                plan
-            </BackLink>
-            <Eyebrow token="hero" tone="ink-2">
-                Race
-            </Eyebrow>
-            <h1 className="mt-2 font-serif text-quote-lg text-foreground italic">
-                your <em className="text-horizon-ink">race.</em>
-            </h1>
-        </>
+        <header className="hero-bar-row mb-3 min-h-11 px-12 text-center">
+            <h1 className="type-title text-balance break-words">{name}</h1>
+            {line && <p className="type-label">{line}</p>}
+        </header>
     );
 }

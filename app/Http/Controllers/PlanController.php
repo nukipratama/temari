@@ -158,7 +158,7 @@ class PlanController extends Controller
                     }
 
                     return [$session, $occupant, $makeUpTarget];
-                }),
+                }, Periodizer::DEADLOCK_ATTEMPTS),
                 Periodizer::REQUEST_LOCK_WAIT_SECONDS,
             );
         } catch (LockTimeoutException) {

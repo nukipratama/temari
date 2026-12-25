@@ -12,10 +12,22 @@ const theme = globalThis.process.argv[2] ?? 'dark';
 const AUDIT = `(() => {
   ${HELPERS}
 
+  const flatten = (stack, base) => stack.reduceRight((out, layer) => over(layer, out), base);
+
+  // What a black and a white page become behind glass, after its contrast() and brightness().
+  const throughGlass = (filter) => {
+    const amount = (name) => +(filter.match(new RegExp(name + '\\\\(([\\\\d.]+)'))?.[1] ?? 1);
+    return [0, 255].map((v) => {
+      const lit = ((v - 127.5) * amount('contrast') + 127.5) * amount('brightness');
+      return Array(3).fill(Math.max(0, Math.min(255, lit)));
+    });
+  };
+
+  // Every backdrop the text can sit on: one colour, or two extremes for glass.
   // Null means "cannot be resolved to a flat colour" -- a gradient, image, map
   // tile or video behind the text. Scoring those against an ancestor's colour
   // invents a failure that is not on screen, so they are skipped instead.
-  const bgOf = (el) => {
+  const bgsOf = (el) => {
     const box = el.getBoundingClientRect();
     // A box paints only behind what it overlaps, except the root and body, which fill the canvas.
     const isBehind = (node) => {
@@ -37,12 +49,15 @@ const AUDIT = `(() => {
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       const c = rgb(cs.backgroundColor);
       if (c && c.a > 0) {
-        if (c.a === 1) return stack.reverse().reduce((out, layer) => over(layer, out), c.c);
+        if (c.a === 1) return [flatten(stack, c.c)];
         stack.push(c);
+      }
+      if (cs.backdropFilter && cs.backdropFilter !== 'none') {
+        return throughGlass(cs.backdropFilter).map((page) => flatten(stack, page));
       }
       node = node.parentElement;
     }
-    return stack.reverse().reduce((out, layer) => over(layer, out), [255, 255, 255]);
+    return [flatten(stack, [255, 255, 255])];
   };
 
   const out = [];
@@ -58,9 +73,9 @@ const AUDIT = `(() => {
 
     const fg = rgb(cs.color);
     if (!fg) continue;
-    const bg = bgOf(el);
-    if (bg === null) continue;
-    const score = ratio(fg.a === 1 ? fg.c : over(fg, bg), bg);
+    const bgs = bgsOf(el);
+    if (bgs === null) continue;
+    const score = Math.min(...bgs.map((bg) => ratio(fg.a === 1 ? fg.c : over(fg, bg), bg)));
 
     const px = parseFloat(cs.fontSize);
     const bold = +cs.fontWeight >= 700;
