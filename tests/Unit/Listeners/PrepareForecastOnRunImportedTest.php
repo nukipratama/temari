@@ -32,7 +32,7 @@ function forecastsPreparedAfterImports(): array
     });
     DB::table('jobs')->where('payload', 'not like', '%PrepareForecastOnRunImported%')->delete();
     test()->travel(PrepareForecastOnRunImported::SETTLE_SECONDS + 1)->seconds();
-    test()->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true])->assertSuccessful();
+    test()->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--memory' => 2048, '--sleep' => 0.01])->assertSuccessful();
 
     return $prepared;
 }
