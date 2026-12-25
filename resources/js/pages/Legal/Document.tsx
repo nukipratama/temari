@@ -62,7 +62,6 @@ function linkify(text: string): ReactNode {
     });
 }
 
-/** Where the arrow goes: signed in, the screen that links to this document. */
 function backTarget(slug: string, signedIn: boolean) {
     if (!signedIn) return { href: '/login', label: 'Login' };
 
