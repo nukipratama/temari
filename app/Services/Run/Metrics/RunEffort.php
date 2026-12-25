@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Run\Metrics;
 
 use App\Enums\Effort;
+use App\Enums\SessionType;
 use App\Models\ActivityDetail;
 use App\Services\Run\Plan\PlannedSessionTypes;
 use Illuminate\Support\Collection;
@@ -40,12 +41,16 @@ final class RunEffort
 
         $efforts = [];
         foreach ($runs as [$detail, $startedAt]) {
-            $type = $planned[$startedAt->toDateString()] ?? null;
-            $efforts[$detail->activity_id] = $type !== null
-                ? Effort::fromSessionType($type)
-                : Effort::fromIntent(SessionIntent::forDetail($detail)['intent'], (int) $detail->elapsed_time);
+            $efforts[$detail->activity_id] = self::of($detail, $planned[$startedAt->toDateString()] ?? null);
         }
 
         return $efforts;
+    }
+
+    public static function of(ActivityDetail $detail, ?SessionType $planned): Effort
+    {
+        return $planned instanceof SessionType
+            ? Effort::fromSessionType($planned)
+            : Effort::fromIntent(SessionIntent::forDetail($detail)['intent'], (int) $detail->elapsed_time);
     }
 }

@@ -48,7 +48,7 @@ final readonly class QualityOverrideService
             $week->update(['override_kind' => $kind, 'override_date' => $session->date->toDateString(), 'overridden_at' => Carbon::now('UTC')]);
 
             if ($kind === PlanOverrideKind::ReadinessEase) {
-                $session->update(['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null]);
+                $session->fresh()?->update(['clamped_km' => null, 'eased_pace_sec_per_km' => null, 'readiness_assessment' => null]);
 
                 return;
             }
@@ -63,7 +63,7 @@ final readonly class QualityOverrideService
             if (! $brought) {
                 throw self::refusal("this day can't be overridden.");
             }
-        });
+        }, Periodizer::DEADLOCK_ATTEMPTS);
 
         return $kind;
     }
@@ -84,7 +84,7 @@ final readonly class QualityOverrideService
             }
 
             return $kind;
-        }), Periodizer::REQUEST_LOCK_WAIT_SECONDS);
+        }, Periodizer::DEADLOCK_ATTEMPTS), Periodizer::REQUEST_LOCK_WAIT_SECONDS);
 
         if ($kind === PlanOverrideKind::ReadinessEase) {
             $this->restClampRecorder->record($user, $today, notify: false);

@@ -72,6 +72,15 @@ class WeeklySnapshot extends Model
         static::deleted($markStreakDirty);
     }
 
+    /** {@see self::$week_ending} as Y-m-d, read without building a Carbon. */
+    public function weekEndingDay(): string
+    {
+        $day = $this->attributes['week_ending'];
+        assert(is_string($day));
+
+        return substr($day, 0, 10);
+    }
+
     /**
      * @return BelongsTo<User, $this>
      */

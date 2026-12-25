@@ -124,6 +124,16 @@ final readonly class PlanInputs
         ]);
     }
 
+    /**
+     * The inputs of the same day once the race has moved, with what the move changes replaced.
+     *
+     * @param  array<string, mixed>  $changed
+     */
+    public function withMovedRace(array $changed): self
+    {
+        return clone($this, $changed);
+    }
+
     public function bringBackDate(): ?string
     {
         return $this->budgetOverrideDate ?? $this->hardDayOverrideDate;

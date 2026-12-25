@@ -80,12 +80,6 @@ final readonly class PlanInputsGatherer
         ]);
     }
 
-    /** The same gathering under another reading of the active race, for {@see self::forSeason()} alone. */
-    public function withRace(ResolveActiveRaceAction $activeRace): self
-    {
-        return clone($this, ['activeRace' => $activeRace, 'baseline' => $this->baseline->withRace($activeRace)]);
-    }
-
     public function forUser(User $user, Carbon $today, bool $growAnchor = false): PlanInputs
     {
         $this->plannedSessions->forget($user->id);
@@ -167,6 +161,22 @@ final readonly class PlanInputsGatherer
         );
     }
 
+    /** `$known` for the same day as if its race had just moved, under the season's level for that race. */
+    public function withMovedRace(User $user, Season $season, PlanInputs $known, RaceGoal $race): PlanInputs
+    {
+        $activeRace = new ResolveActiveRaceAction();
+        $activeRace->remember($user->id, $race);
+        $baseline = $this->baseline->withRace($activeRace);
+        $revisedAt = $this->raceRevisedAt($race);
+
+        return $known->withMovedRace([
+            ...$this->fromHistory($user, $known->today, $season, $baseline->forSeason($user, $known->today, $season), $baseline->weekLayout($user, $known->today), $race, $known->paces, $revisedAt),
+            'seasonEnd' => $season->ends_at,
+            'raceDate' => $race->race_date,
+            'raceRevisedAt' => $revisedAt,
+        ]);
+    }
+
     /** @return Collection<int, PlannedSession> every row the rules read: from the season's start, or six weeks back, to the horizon's end */
     public function seasonRows(User $user, Carbon $today, Season $season): Collection
     {
@@ -215,10 +225,11 @@ final readonly class PlanInputsGatherer
         $currentWeekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
         // A day that already carries a verdict is the record of what was run, not a slot left to plan.
         ['pinned' => $pinnedDates, 'settled' => $settledDates, 'fixed' => $fixedSessions] = $this->fixedPlanDaysIn($user, $currentWeekStart->copy()->subWeek(), $today, self::horizonEnd($today), $baseline, $paces);
+        $sixWeeksBack = $currentWeekStart->copy()->subWeeks(6)->toDateString();
         $weeks = ($this->trailingWeeks)($user->id, $currentWeekStart->copy()->subDay()->toDateString(), 6)
-            ->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->gte($currentWeekStart->copy()->subWeeks(6)));
+            ->filter(static fn (WeeklySnapshot $week): bool => $week->weekEndingDay() >= $sixWeeksBack);
         $taperWeeksRun = $race instanceof RaceGoal ? $this->taperWeeksRun($user, $currentWeekStart) : 0;
-        $taperStart = $currentWeekStart->copy()->subWeeks($taperWeeksRun);
+        $taperStart = $currentWeekStart->copy()->subWeeks($taperWeeksRun)->toDateString();
 
         return [
             'sessionsPerWeek' => $baseline['sessions_per_week'],
@@ -233,7 +244,7 @@ final readonly class PlanInputsGatherer
             'recentPrescriptions' => $this->recentPrescriptions($user, $today),
             'fixedSessions' => $fixedSessions,
             'twoRunQualityEligible' => $layout['two_run_quality_eligible'],
-            'resumeTrailingMeanKm' => self::resumeTrailingMeanKm($raceRevisedAt, $weeks->filter(static fn (WeeklySnapshot $week): bool => $week->week_ending->lt($taperStart)), $currentWeekStart),
+            'resumeTrailingMeanKm' => self::resumeTrailingMeanKm($raceRevisedAt, $weeks->filter(static fn (WeeklySnapshot $week): bool => $week->weekEndingDay() < $taperStart), $currentWeekStart),
             'lastBuildQualityHardMinutes' => $this->lastBuildQualityHardMinutes($user, $today),
             'lastPeakGoalPaceHardMinutes' => $race instanceof RaceGoal ? $this->lastPeakGoalPaceHardMinutes($user, $today, GoalPaceWork::kindFor((float) $race->distance_m)) : null,
             'longestRunSoFarKm' => $this->longestRunSoFarKm($user, $today, $season->starts_at, $baseline),
@@ -245,8 +256,8 @@ final readonly class PlanInputsGatherer
     private function taperWeeksRun(User $user, Carbon $currentWeekStart): int
     {
         $phaseByWeek = ($this->plannedSessions)($user->id, $currentWeekStart->copy()->subWeeks(self::RESUME_TRAILING_WEEKS)->toDateString(), $currentWeekStart->copy()->subDay()->toDateString())
-            ->sortByDesc('date')
-            ->mapWithKeys(static fn (PlannedSession $session): array => [$session->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => $session->phase]);
+            ->sortByDesc(static fn (PlannedSession $session): string => $session->day())
+            ->mapWithKeys(static fn (PlannedSession $session): array => [$session->weekStartDay() => $session->phase]);
 
         $run = 0;
         while (($phaseByWeek[$currentWeekStart->copy()->subWeeks($run + 1)->toDateString()] ?? null) === PlanPhase::Taper) {
@@ -412,19 +423,20 @@ final readonly class PlanInputsGatherer
      */
     private function fixedPlanDaysIn(User $user, Carbon $weekStart, Carbon $today, Carbon $to, array $baseline, ?array $paces): array
     {
+        $todayDay = $today->toDateString();
         $sessions = ($this->plannedSessions)($user->id, $weekStart->toDateString(), $to->toDateString());
-        $rows = $sessions->filter(static fn (PlannedSession $session): bool => $session->pinned || $session->skipped || $session->race_moved_ran_km !== null || $session->status !== PlannedSessionStatus::Planned || $session->date->lt($today));
+        $rows = $sessions->filter(static fn (PlannedSession $session): bool => $session->pinned || $session->skipped || $session->race_moved_ran_km !== null || $session->status !== PlannedSessionStatus::Planned || $session->day() < $todayDay);
         $easyDaysByWeek = $sessions
             ->filter(static fn (PlannedSession $session): bool => $session->session_type === SessionType::Easy && $session->race_moved_ran_km === null)
-            ->countBy(static fn (PlannedSession $session): string => $session->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
+            ->countBy(static fn (PlannedSession $session): string => $session->weekStartDay());
 
         $pinned = [];
         $settled = [];
         $fixed = [];
         foreach ($rows as $row) {
-            $date = $row->date->toDateString();
-            if ($row->skipped || in_array($row->status, [PlannedSessionStatus::Skip, PlannedSessionStatus::Missed], true) || (($row->race_moved_ran_km !== null || $row->date->lt($today)) && $row->status === PlannedSessionStatus::Planned)) {
-                if (! $row->date->lt($today)) {
+            $date = $row->day();
+            if ($row->skipped || in_array($row->status, [PlannedSessionStatus::Skip, PlannedSessionStatus::Missed], true) || (($row->race_moved_ran_km !== null || $date < $todayDay) && $row->status === PlannedSessionStatus::Planned)) {
+                if ($date >= $todayDay) {
                     $settled[$date] = true;
                     if ($row->pinned) {
                         $pinned[$date] = true;
@@ -432,7 +444,7 @@ final readonly class PlanInputsGatherer
                 }
                 continue;
             }
-            if ($row->date->lt($today) || $row->pinned || $row->status !== PlannedSessionStatus::Planned) {
+            if ($date < $todayDay || $row->pinned || $row->status !== PlannedSessionStatus::Planned) {
                 $fixed[$date] = $row->status->isCredited()
                     ? EffectiveSession::budgetProfileOf($row)
                     : [
@@ -448,7 +460,7 @@ final readonly class PlanInputsGatherer
                     $fixed[$date]['hard_minutes'] = null;
                 }
                 if ($row->status === PlannedSessionStatus::Planned && $paces !== null) {
-                    $km = SegmentGenerator::coreKmFor($row->session_type, $easyDaysByWeek->get($row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), 0), $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, IntensityPrescription::fromSession($row), $baseline['easy_floor_km'], $row->phase);
+                    $km = SegmentGenerator::coreKmFor($row->session_type, $easyDaysByWeek->get($row->weekStartDay(), 0), $baseline['long_run_km'], (float) $row->volume_multiplier, $baseline['long_run_cap_km'], $row->race_distance_m === null ? null : (float) $row->race_distance_m, $baseline['long_run_progression_cap_km'], $row->fall_off_tilt, IntensityPrescription::fromSession($row), $baseline['easy_floor_km'], $row->phase);
                     $km = $row->clamped_km === null ? $km : min($km, (float) $row->clamped_km);
                     $prescription = new IntensityPrescription($row->prescribed_hard_minutes ?? 0, $row->prescribed_pace_band, $row->prescribed_pace_sec_per_km ?? ($row->prescribed_pace_band === null ? null : $paces[$row->prescribed_pace_band->value]), null, $row->prescription_race_context);
                     $segments = SegmentGenerator::forPrescription($row->session_type, $row->phase, $km, $paces, $prescription);
@@ -458,7 +470,7 @@ final readonly class PlanInputsGatherer
                     }
                 }
             }
-            if (! $row->date->lt($today)) {
+            if ($date >= $todayDay) {
                 if ($row->pinned) {
                     $pinned[$date] = true;
                 }
@@ -499,7 +511,7 @@ final readonly class PlanInputsGatherer
     {
         return ($this->plannedSessions)($user->id, $today->copy()->subDays(42)->toDateString(), $today->copy()->subDay()->toDateString())
             ->filter(static fn (PlannedSession $session): bool => ($session->prescribed_hard_minutes ?? 0) > 0)
-            ->sortByDesc('date');
+            ->sortByDesc(static fn (PlannedSession $session): string => $session->day());
     }
 
     /**
@@ -521,11 +533,13 @@ final readonly class PlanInputsGatherer
 
     private function lastFastFinishDate(User $user, Carbon $today): ?string
     {
+        $since = $today->copy()->subDays(21)->toDateString();
+
         return $this->recentHardSessions($user, $today)
             ->first(static fn (PlannedSession $session): bool => $session->session_type === SessionType::Long
-                && $session->date->gte($today->copy()->subDays(21))
+                && $session->day() >= $since
                 && FastFinishLongRun::isFastFinish($session->prescription_race_context))
-            ?->date->toDateString();
+            ?->day();
     }
 
     /** @return array<string, array{verdict: IntentVerdict, hard_minutes: int}> */

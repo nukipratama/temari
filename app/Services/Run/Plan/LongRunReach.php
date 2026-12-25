@@ -62,7 +62,8 @@ final readonly class LongRunReach
     public function laterRace(User $user, Season $season, RaceGoal $race, Carbon $today): ?array
     {
         $aimKm = $this->aimKm($user, $race, $today);
-        $reaches = fn (int $weeks): bool => ($this->forecast->following($user, $season, $today, self::movedBy($race, $weeks))['longest_run_km'] ?? 0.0) >= $aimKm;
+        $reachesOn = $this->forecast->reaching($user, $season, $today, $aimKm);
+        $reaches = static fn (int $weeks): bool => $reachesOn(self::movedBy($race, $weeks));
 
         $tooSoon = 0;
         $farEnough = self::LATEST_WEEKS;
@@ -79,6 +80,12 @@ final readonly class LongRunReach
         }
 
         return ['race_date' => self::movedBy($race, $farEnough)->race_date->toDateString(), 'long_run_km' => $aimKm];
+    }
+
+    /** Whether the athlete still has a choice of race day. */
+    public static function mayMove(RaceGoal $race, Carbon $today): bool
+    {
+        return $race->date_kept_at === null && ! $race->inRaceWeek($today);
     }
 
     private static function movedBy(RaceGoal $race, int $weeks): RaceGoal

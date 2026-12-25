@@ -6,9 +6,7 @@ namespace App\Services\Run\Story;
 
 use App\Models\Activity;
 use App\Models\ActivityDetail;
-use App\Services\Run\Plan\PlannedSessionTypes;
 use App\Support\Numeric;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,10 +42,7 @@ class SameRouteBuilder
             return null;
         }
 
-        $comparable = array_values(array_filter(
-            $runs,
-            fn (ComparableRun $past): bool => $this->matcher->isSameKindOfRun($current, $past),
-        ));
+        $comparable = $this->matcher->sameKindOfRuns($activity->user_id, $current, $runs);
         if ($comparable === []) {
             return null;
         }
@@ -95,21 +90,7 @@ class SameRouteBuilder
             ])
             ->toBase()
             ->get();
-        if ($rows->isEmpty()) {
-            return [];
-        }
 
-        $plannedTypes = PlannedSessionTypes::byDate(
-            $userId,
-            Carbon::parse((string) $rows->first()->start_date_local)->startOfDay(),
-            Carbon::parse((string) $rows->last()->start_date_local)->endOfDay(),
-        );
-
-        return array_values(array_filter($rows->map(static function (object $row) use ($plannedTypes): ?ComparableRun {
-            $values = (array) $row;
-            $values['planned_session_type'] = ($plannedTypes[Carbon::parse($values['start_date_local'])->toDateString()] ?? null)?->value;
-
-            return ComparableRun::fromRow($values);
-        })->all()));
+        return array_values(array_filter($rows->map(static fn (object $row): ?ComparableRun => ComparableRun::fromRow((array) $row))->all()));
     }
 }

@@ -438,6 +438,25 @@ it('requires the same planned session type when both runs have one', function (?
     'no plan for the past run' => [null, true],
 ]);
 
+it('loads the planned sessions of the runs that could match alone, however long the history', function (int $otherRuns): void {
+    $user = User::factory()->create();
+    $shared = ['weather_temp_c' => 27, 'total_elevation_gain' => 20.0];
+    foreach (range(1, $otherRuns) as $i) {
+        seedRun($user, Carbon::today()->subDays(60 + $i), 3_000, 1_260, $shared);
+        seedPlanned($user, Carbon::today()->subDays(60 + $i), SessionType::Easy);
+    }
+    seedRun($user, Carbon::today()->subDays(60), 10_000, 4_200, $shared);
+    seedPlanned($user, Carbon::today()->subDays(60), SessionType::Easy);
+    $current = seedRun($user, Carbon::today(), 10_000, 4_200, $shared);
+    seedPlanned($user, Carbon::today(), SessionType::Easy);
+    $loaded = 0;
+    PlannedSession::retrieved(function () use (&$loaded): void {
+        $loaded++;
+    });
+
+    expect(app(PastYouMatcher::class)->findMatch($current->activity, $current))->not->toBeNull()->and($loaded)->toBe(2);
+})->with([2, 40]);
+
 it('skips an older run that fails the rules for a newer one that passes', function (): void {
     $user = User::factory()->create();
     $temp = ['weather_temp_c' => 27];

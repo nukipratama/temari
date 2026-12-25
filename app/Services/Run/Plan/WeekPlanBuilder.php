@@ -8,6 +8,7 @@ use App\Enums\FallOffTilt;
 use App\Enums\PlanPhase;
 use App\Enums\RaceSupport;
 use App\Enums\SessionType;
+use App\Support\IsoWeek;
 use Illuminate\Support\Carbon;
 
 /**
@@ -102,9 +103,12 @@ final class WeekPlanBuilder
         // keeps two hard sessions from landing on consecutive training days.
         $nonLongOffsets = array_values(array_diff($trainingOffsets, [$longOffset]));
         $qualityPool = self::awayFromLongRun($nonLongOffsets, $longOffset);
+        $dates = IsoWeek::daysFrom($weekStart->toDateString());
+        $raceDay = $raceDate?->toDateString();
+        $raceWeekTypes = array_map(static fn (string $date): ?SessionType => self::raceWeekType($date, $raceDay), $dates);
         $qualityPool = array_values(array_filter(
             $qualityPool,
-            static fn (int $offset): bool => !self::raceWeekType($weekStart->copy()->addDays($offset), $raceDate) instanceof SessionType,
+            static fn (int $offset): bool => !$raceWeekTypes[$offset] instanceof SessionType,
         ));
 
         $qualitySlots = self::withQualityDelta(
@@ -125,15 +129,14 @@ final class WeekPlanBuilder
         }
 
         $rows = [];
+        $begun = $notBefore instanceof Carbon && $weekStart->lt($notBefore);
 
-        foreach (range(0, 6) as $offset) {
-            $dayDate = $weekStart->copy()->addDays($offset);
-            $date = $dayDate->toDateString();
-            if (isset($fixedDates[$date]) || ($notBefore instanceof Carbon && $dayDate->lt($notBefore))) {
+        foreach ($dates as $offset => $date) {
+            if (isset($fixedDates[$date]) || ($begun && $weekStart->copy()->addDays($offset)->lt($notBefore))) {
                 continue;
             }
 
-            $raceWeekType = self::raceWeekType($dayDate, $raceDate);
+            $raceWeekType = $raceWeekTypes[$offset];
             if ($raceWeekType instanceof SessionType) {
                 $rows[$date] = ['session_type' => $raceWeekType];
 
@@ -176,18 +179,12 @@ final class WeekPlanBuilder
      * Race day is the session; the day before it is rest, and so is every day after it, since the
      * arc ends there.
      */
-    private static function raceWeekType(Carbon $dayDate, ?Carbon $raceDate): ?SessionType
+    private static function raceWeekType(string $date, ?string $raceDay): ?SessionType
     {
-        if (!$raceDate instanceof Carbon) {
-            return null;
-        }
-
-        $raceDay = $raceDate->copy()->startOfDay();
-
         return match (true) {
-            $dayDate->isSameDay($raceDay) => SessionType::Race,
-            $dayDate->gt($raceDay) => SessionType::Rest,
-            $dayDate->isSameDay($raceDay->copy()->subDay()) => SessionType::Rest,
+            $raceDay === null => null,
+            $date === $raceDay => SessionType::Race,
+            $date > $raceDay, IsoWeek::dayAfter($date) === $raceDay => SessionType::Rest,
             default => null,
         };
     }

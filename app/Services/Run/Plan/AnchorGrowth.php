@@ -7,6 +7,7 @@ namespace App\Services\Run\Plan;
 use App\Actions\Run\Plan\ResolveActiveRaceAction;
 use App\Actions\Run\Plan\ResolvePlannedSessionsAction;
 use App\Actions\Run\Plan\ResolveTrailingWeeksAction;
+use App\Enums\FallOffTilt;
 use App\Enums\PlanPhase;
 use App\Enums\SessionType;
 use App\Models\PlannedSession;
@@ -14,6 +15,7 @@ use App\Models\RaceGoal;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
+use App\Support\IsoWeek;
 use App\Support\Numeric;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,6 +26,8 @@ use Illuminate\Support\Collection;
  * that level before the thirty-minute floors, so running a Build ramp
  * exactly as written is never mistaken for outgrowing it. See
  * `docs/decisions/the-anchor-grows-after-three-steady-weeks.md`.
+ *
+ * @phpstan-import-type WeekLayout from TrainingBaseline
  */
 final readonly class AnchorGrowth
 {
@@ -67,12 +71,20 @@ final readonly class AnchorGrowth
 
         $capKm = self::MAX_STEP * Numeric::float(collect($weeks)->median('ran_km'));
         $levelKm = round($currentKm * Numeric::float(collect($weeks)->median('share_of_level')), 2);
+        if ($levelKm <= $currentKm) {
+            return null;
+        }
+        $race = ($this->activeRace)($user->id);
+        $week = $this->nextTrainingWeek($race, $season, $today->copy()->startOfWeek(Carbon::MONDAY));
+        if ($week === null) {
+            return null;
+        }
+
+        $days = null;
         while ($levelKm > $currentKm) {
-            $nextWeekKm = $this->nextTrainingWeekKm($user, self::at($season, $levelKm), $today);
-            if ($nextWeekKm === null) {
-                return null;
-            }
-            if ($nextWeekKm <= $capKm) {
+            $baseline = $this->baseline->forSeason($user, $today, self::at($season, $levelKm));
+            $days ??= $this->daysOf($week, $baseline, $this->baseline->weekLayout($user, $today), $race);
+            if (self::weekKm($days, $week['multiplier'], $baseline, $race) <= $capKm) {
                 return $levelKm;
             }
             $levelKm = round($levelKm - self::LEVEL_SEARCH_STEP_KM, 2);
@@ -81,23 +93,30 @@ final readonly class AnchorGrowth
         return null;
     }
 
-    /** What the season's next Base, Build or Peak week asks for, or null once only recovery and taper are left. */
-    private function nextTrainingWeekKm(User $user, Season $season, Carbon $today): ?float
+    /**
+     * The sessions of the season's next training week, the same at every level.
+     *
+     * @param  array{week_start: Carbon, phase: PlanPhase, zone: string, ...}  $week
+     * @param  array{sessions_per_week: int, self_scaled: bool, ...}  $baseline
+     * @param  WeekLayout  $layout
+     * @return array<string, array{phase: PlanPhase, session_type: SessionType, fall_off_tilt?: FallOffTilt}>
+     */
+    private function daysOf(array $week, array $baseline, array $layout, ?RaceGoal $race): array
     {
-        $race = ($this->activeRace)($user->id);
-        $week = $this->nextTrainingWeek($race, $season, $today->copy()->startOfWeek(Carbon::MONDAY));
-        if ($week === null) {
-            return null;
-        }
+        return WeekPlanBuilder::build($week['week_start'], $week['phase'], $baseline['sessions_per_week'], [], $race instanceof RaceGoal ? (float) $race->distance_m : null, $baseline['self_scaled'], preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, zone: $week['zone'], twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
+    }
 
-        $baseline = $this->baseline->forSeason($user, $today, $season);
-        $layout = $this->baseline->weekLayout($user, $today);
+    /**
+     * @param  array<string, array{phase: PlanPhase, session_type: SessionType, fall_off_tilt?: FallOffTilt}>  $days
+     * @param  array{long_run_km: float, long_run_cap_km: LongRunCap, long_run_progression_cap_km: float, easy_floor_km: float|null, ...}  $baseline
+     */
+    private static function weekKm(array $days, float $multiplier, array $baseline, ?RaceGoal $race): float
+    {
         $raceDistanceM = $race instanceof RaceGoal ? (float) $race->distance_m : null;
-        $days = WeekPlanBuilder::build($week['week_start'], $week['phase'], $baseline['sessions_per_week'], [], $raceDistanceM, $baseline['self_scaled'], preferredOffsets: $layout['run_days'], preferredLongOffset: $layout['long_run_day'], projectedRaceSeconds: $layout['projected_race_seconds'], raceDate: $race?->race_date, zone: $week['zone'], twoRunQualityEligible: $layout['two_run_quality_eligible'], fallOffTilt: $layout['fall_off_tilt']);
         $easyDays = count(array_filter($days, static fn (array $day): bool => $day['session_type'] === SessionType::Easy));
 
         return round(array_sum(array_map(
-            static fn (array $day): float => SegmentGenerator::coreKmFor($day['session_type'], $easyDays, $baseline['long_run_km'], $week['multiplier'], $baseline['long_run_cap_km'], $raceDistanceM, $baseline['long_run_progression_cap_km'], $day['fall_off_tilt'] ?? null, easyFloorKm: $baseline['easy_floor_km'], phase: $day['phase']),
+            static fn (array $day): float => SegmentGenerator::coreKmFor($day['session_type'], $easyDays, $baseline['long_run_km'], $multiplier, $baseline['long_run_cap_km'], $raceDistanceM, $baseline['long_run_progression_cap_km'], $day['fall_off_tilt'] ?? null, easyFloorKm: $baseline['easy_floor_km'], phase: $day['phase']),
             $days,
         )), 2);
     }
@@ -137,9 +156,9 @@ final readonly class AnchorGrowth
 
         $from = $currentWeek->copy()->subWeeks(self::STEADY_WEEKS * 2)->max($since);
         $rowsByWeek = ($this->plannedSessions)($user->id, $from->toDateString(), $currentWeek->copy()->subDay()->toDateString())
-            ->groupBy(static fn (PlannedSession $row): string => $row->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
+            ->groupBy(static fn (PlannedSession $row): string => $row->weekStartDay());
         $ranKmByWeek = ($this->trailingWeeks)($user->id, $today->toDateString(), ResolveTrailingWeeksAction::MAX_WEEKS)
-            ->mapWithKeys(static fn (WeeklySnapshot $week): array => [$week->week_ending->copy()->startOfWeek(Carbon::MONDAY)->toDateString() => (float) $week->distance_km]);
+            ->mapWithKeys(static fn (WeeklySnapshot $week): array => [IsoWeek::mondayOf($week->weekEndingDay()) => (float) $week->distance_km]);
         [$phaseByWeek] = PlanRenderer::weekPhasesAndMultipliers($rowsByWeek, $season->race_goal_id === null);
 
         $steady = [];

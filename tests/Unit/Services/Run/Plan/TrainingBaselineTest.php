@@ -685,7 +685,7 @@ function volumeFloorKmFor(TrainingBaseline $baseline, RaceGoal $race, array $blo
 {
     $method = new ReflectionMethod(TrainingBaseline::class, 'volumeFloorKm');
 
-    return Numeric::float($method->invoke($baseline, $race, $block, $season, $sessionsPerWeek, $longRunCapKm, $progressionCapKm, ['projected_race_seconds' => null, 'fall_off_tilt' => null, 'run_days' => null, 'long_run_day' => null, 'two_run_quality_eligible' => false]));
+    return Numeric::float($method->invoke($baseline, $race, $block, 'block', $season, $sessionsPerWeek, $longRunCapKm, $progressionCapKm, ['projected_race_seconds' => null, 'fall_off_tilt' => null, 'run_days' => null, 'long_run_day' => null, 'two_run_quality_eligible' => false]));
 }
 
 it('never solves the floor past what the session ceilings let the block reach', function (): void {
@@ -693,7 +693,7 @@ it('never solves the floor past what the session ceilings let the block reach', 
     $user = User::factory()->create();
     $season = flooredRaceSeason($user, 20.0, 27.0);
     $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
-    $block = arrayOf(new ReflectionMethod(TrainingBaseline::class, 'block')->invoke($trainingBaseline, $race, $season));
+    $block = arrayOf(new ReflectionMethod(TrainingBaseline::class, 'buildBlock')->invoke($trainingBaseline, $race, $season));
     $floorFor = function (float $floorKm, float $progressionCapKm) use ($trainingBaseline, $race, $block, $season): float {
         $season->volume_floor_km = $floorKm;
 
@@ -710,7 +710,7 @@ it('solves a capped floor to the smallest tenth that reaches it', function (): v
     $user = User::factory()->create();
     $season = flooredRaceSeason($user, 20.0, 27.0);
     $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
-    $block = arrayOf(new ReflectionMethod(TrainingBaseline::class, 'block')->invoke($trainingBaseline, $race, $season));
+    $block = arrayOf(new ReflectionMethod(TrainingBaseline::class, 'buildBlock')->invoke($trainingBaseline, $race, $season));
     $floorFor = function (float $floorKm) use ($trainingBaseline, $race, $block, $season): float {
         $season->volume_floor_km = $floorKm;
 
@@ -735,20 +735,18 @@ it('does not rebuild the race block on a second forUser() call in the same scope
         ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toBe($solves);
 });
 
-it('recomputes the block and floor when a key input changes', function (): void {
+it('recomputes the floor when a key input changes', function (): void {
     $trainingBaseline = baselineWithEasyPace(null);
     $user = User::factory()->create();
     $season = flooredRaceSeason($user, 20.0, 27.0);
     $race = RaceGoal::query()->where('user_id', $user->id)->firstOrFail();
 
-    $blockMethod = new ReflectionMethod(TrainingBaseline::class, 'block');
-    $block = arrayOf($blockMethod->invoke($trainingBaseline, $race, $season));
+    $block = arrayOf(new ReflectionMethod(TrainingBaseline::class, 'buildBlock')->invoke($trainingBaseline, $race, $season));
 
     $first = volumeFloorKmFor($trainingBaseline, $race, $block, $season, 4);
     $repeat = volumeFloorKmFor($trainingBaseline, $race, $block, $season, 4);
 
     expect($repeat)->toBe($first)
-        ->and(trainingBaselineMemo($trainingBaseline, 'blockMemo'))->toHaveCount(1)
         ->and(trainingBaselineMemo($trainingBaseline, 'volumeFloorMemo'))->toHaveCount(1);
 
     volumeFloorKmFor($trainingBaseline, $race, $block, $season, 5);

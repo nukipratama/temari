@@ -10,7 +10,6 @@ use App\Services\Run\Metrics\DistanceFormatter;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Services\Run\Plan\PlannedSessionTypes;
-use Illuminate\Support\Carbon;
 
 /**
  * Every comparison this class makes is between two runs of the same user.
@@ -148,26 +147,15 @@ class PastYouMatcher
             return null;
         }
 
-        $plannedTypes = PlannedSessionTypes::byDate(
-            $activity->user_id,
-            Carbon::parse((string) $rows->first()->start_date_local)->startOfDay(),
-            $startDate->copy()->endOfDay(),
-        );
-        $withPlannedType = static fn (ComparableRun $run): ComparableRun => $run->withPlannedSessionType(
-            $plannedTypes[$run->startedAt->toDateString()] ?? null,
-        );
-        $current = $withPlannedType($current);
-
         $currentKm = $currentDistance / 1000;
-
-        foreach ($rows as $row) {
+        $candidates = array_values($rows->map(static function (object $row): ComparableRun {
             $candidate = ComparableRun::fromRow((array) $row);
             assert($candidate instanceof ComparableRun);
 
-            if (! $this->isSameKindOfRun($current, $withPlannedType($candidate))) {
-                continue;
-            }
+            return $candidate;
+        })->all());
 
+        foreach ($this->sameKindOfRuns($activity->user_id, $current, $candidates) as $candidate) {
             $past = ActivityDetail::query()->where('activity_id', $candidate->activityId)->firstOrFail();
             $pastPace = $candidate->paceSecPerKm;
 
@@ -343,6 +331,30 @@ class PastYouMatcher
             && ($currentElevation === null
                 || $pastElevation === null
                 || abs($currentElevation - $pastElevation) <= self::ELEVATION_TOLERANCE_M_PER_KM);
+    }
+
+    /**
+     * The runs of `$pasts` that are {@see self::isSameKindOfRun()} as `$current` once each carries its
+     * planned type, reading the plan only for the days every other rule lets through.
+     *
+     * @param  list<ComparableRun>  $pasts
+     * @return list<ComparableRun>
+     */
+    public function sameKindOfRuns(int $userId, ComparableRun $current, array $pasts): array
+    {
+        $pasts = array_values(array_filter($pasts, fn (ComparableRun $past): bool => $this->isSameKindOfRun($current, $past)));
+        if ($pasts === []) {
+            return [];
+        }
+
+        $day = static fn (ComparableRun $run): string => $run->startedAt->toDateString();
+        $types = PlannedSessionTypes::onDates($userId, array_map($day, [$current, ...$pasts]));
+        $current = $current->withPlannedSessionType($types[$day($current)] ?? null);
+
+        return array_values(array_filter(
+            $pasts,
+            fn (ComparableRun $past): bool => $this->isSameKindOfRun($current, $past->withPlannedSessionType($types[$day($past)] ?? null)),
+        ));
     }
 
     /** Minutes apart on the clock, wrapping midnight, so 23:30 and 00:30 read as an hour. */

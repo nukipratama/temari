@@ -23,6 +23,7 @@ use App\Services\Run\Plan\EffectiveSession;
 use App\Services\Run\Plan\FastFinishLongRun;
 use App\Services\Run\Plan\PlannedSessionTypes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class Temari
 {
@@ -61,9 +62,60 @@ class Temari
         }
     }
 
+    /**
+     * Re-reads the mood of every run that already has a post-run line, reading the plan once for
+     * all of them.
+     *
+     * @param  Collection<int, Activity>  $activities  each with `detail`, `runCard` and `postRunStoryLine` loaded
+     * @return int how many moods changed
+     */
+    public function refreshPostRunMoods(int $userId, Collection $activities): int
+    {
+        $details = [];
+        $dates = [];
+        foreach ($activities as $activity) {
+            if ($activity->detail !== null) {
+                $details[] = $activity->detail;
+                $dates[] = $activity->detail->start_date_local;
+            }
+        }
+        $dates = array_filter($dates);
+        $efforts = RunEffort::forDetails($userId, collect($details));
+        $planDays = $dates === [] ? [] : PlannedSessionTypes::sessionsByDate(
+            $userId,
+            min($dates)->copy()->startOfDay(),
+            max($dates)->copy()->endOfDay(),
+        );
+
+        $changed = 0;
+        foreach ($activities as $activity) {
+            $detail = $activity->detail;
+            $line = $activity->postRunStoryLine;
+            if ($detail === null || $line === null) {
+                continue;
+            }
+
+            $before = $line->mood;
+            $line->update([
+                'mood' => self::moodForActivity(
+                    $detail,
+                    $activity->runCard?->pr_set === true,
+                    $efforts[$activity->id] ?? Effort::Unknown,
+                    $planDays[(string) $detail->start_date_local?->toDateString()] ?? null,
+                ),
+                'speech' => null,
+            ]);
+            $changed += (int) ($line->mood !== $before);
+        }
+
+        return $changed;
+    }
+
     private static function moodOf(Activity $activity, ActivityDetail $detail): Mood
     {
-        return self::moodForActivity($detail, self::hasPr($activity), self::effortOf($activity, $detail), self::planDayOf($activity, $detail));
+        $planDay = self::planDayOf($activity, $detail);
+
+        return self::moodForActivity($detail, self::hasPr($activity), self::effortOf($detail, $planDay), $planDay);
     }
 
     public function dailyGreeting(User $user, string $vibe, ?Carbon $forDate = null): StoryLine
@@ -164,9 +216,11 @@ class Temari
     }
 
     /** The same effort the run's colour shows, from {@see RunEffort}. */
-    private static function effortOf(Activity $activity, ActivityDetail $detail): Effort
+    private static function effortOf(ActivityDetail $detail, ?PlannedSession $planDay): Effort
     {
-        return RunEffort::forDetails($activity->user_id, collect([$detail]))[$activity->id] ?? Effort::Unknown;
+        return $detail->start_date_local === null
+            ? Effort::Unknown
+            : RunEffort::of($detail, $planDay instanceof PlannedSession ? EffectiveSession::settledTypeOf($planDay) : null);
     }
 
     public function moodForVibe(string $vibe): Mood

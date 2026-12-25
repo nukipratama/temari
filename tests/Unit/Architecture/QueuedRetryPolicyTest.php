@@ -21,11 +21,13 @@ use App\Jobs\Notifications\RetryStaleWebPushNotificationJob;
 use App\Jobs\Run\CheckFitnessImprovementJob;
 use App\Jobs\Run\FreezePeakWeekGoalJob;
 use App\Jobs\Run\MatchRouteJob;
+use App\Jobs\Run\PrepareForecastJob;
 use App\Jobs\Run\RebuildTrendSnapshotsJob;
 use App\Jobs\Run\RecalibrateTrainingHistoryJob;
 use App\Jobs\Run\ReconcilePlanJob;
 use App\Jobs\Run\ReconcileScheduledTrendSnapshotsJob;
 use App\Jobs\Run\RegeneratePlanJob;
+use App\Jobs\Run\RegenerateWeekPlanJob;
 use App\Jobs\Run\RollWeeklySnapshotsForwardJob;
 use App\Jobs\Strava\CleanupDeletedActivityJob;
 use App\Jobs\Strava\HydrateBacklogForUserJob;
@@ -135,11 +137,13 @@ $expectedRetryPolicies = [
     CheckFitnessImprovementJob::class => [3, '30,120', 60, null, 3600],
     FreezePeakWeekGoalJob::class => [3, '30,120', 120, null, 3600],
     MatchRouteJob::class => [3, '30,120', 60, null, null],
+    PrepareForecastJob::class => [3, '30,120', 60, null, 60],
     RebuildTrendSnapshotsJob::class => [3, '30,120', 60, null, 3600],
     RecalibrateTrainingHistoryJob::class => [null, '30,120', 120, 3, 3600],
     ReconcilePlanJob::class => [10, '30,120', 60, 3, 3600],
     ReconcileScheduledTrendSnapshotsJob::class => [3, '30,120', 60, null, 3600],
     RegeneratePlanJob::class => [null, '30,120', 120, null, 3600],
+    RegenerateWeekPlanJob::class => [null, '30,120', 120, 3, 3600],
     RollWeeklySnapshotsForwardJob::class => [3, '30,120', 60, null, 900],
     CleanupDeletedActivityJob::class => [null, '60,300,900,3600', 60, null, null],
     HydrateBacklogForUserJob::class => [3, null, 60, null, null],

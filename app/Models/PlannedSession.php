@@ -14,6 +14,7 @@ use App\Enums\PrescriptionReason;
 use App\Enums\SessionType;
 use App\Enums\TimeTrialOutcome;
 use App\Services\Run\Story\PastYouTrendBuilder;
+use App\Support\IsoWeek;
 use Database\Factories\PlannedSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -201,6 +202,21 @@ class PlannedSession extends Model
     public function isExcused(): bool
     {
         return $this->skipped === true;
+    }
+
+    /** {@see self::$date} as Y-m-d, read without building a Carbon. */
+    public function day(): string
+    {
+        $day = $this->attributes['date'];
+        assert(is_string($day));
+
+        return substr($day, 0, 10);
+    }
+
+    /** The Y-m-d of the Monday this day's week starts on. */
+    public function weekStartDay(): string
+    {
+        return IsoWeek::mondayOf($this->day());
     }
 
     /** @return array<string, string> */
