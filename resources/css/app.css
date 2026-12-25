@@ -902,7 +902,7 @@ body:has(#app > *) #boot-shell {
 
     /* Focus ring on cream surfaces (the app default). */
     .focus-ring {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream;
+        @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream;
     }
     /* Invisible tap area: 44px tall (or --hit-h where a neighbour is closer), never narrower than 24px, centred on the control. */
     .hit-area,
@@ -921,7 +921,7 @@ body:has(#app > *) #boot-shell {
     }
     /* Focus ring on dark sky panels (offset color flips to sky). */
     .focus-ring-on-sky {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
+        @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sky;
     }
     /* The top bar's colors. It sits in the layout while the block behind it
        belongs to the page, so below 900px it reads that block's tone, under the
@@ -1008,11 +1008,13 @@ body:has(#app > *) #boot-shell {
        read, numbers included, Fraunces italic = Temari's voice, mono =
        code and the wordmark. Mirror in docs/design-tokens.md. */
 
-    /* The settings save bar covers the page's end: toasts sit above it and a
-       focused field scrolls clear of it. */
+    /* The settings save bar covers the page's end, so toasts sit above it. */
     :root:has([data-save-bar]) {
         --dock: 6.25rem;
-        scroll-padding-bottom: 7rem;
+    }
+    /* A focused control scrolls clear of either floating bar. */
+    :root:has([data-save-bar], [data-bottom-nav]) {
+        scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
     }
 
     /* The six text styles. Numbers are sans with tabular figures; the serif

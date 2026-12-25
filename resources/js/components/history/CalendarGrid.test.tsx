@@ -179,6 +179,39 @@ describe('CalendarGrid', () => {
         ).toBeInTheDocument();
     });
 
+    it('draws a run that logged no distance as a run, not as an empty day', () => {
+        const week = weekFor([
+            {
+                date: '2026-05-04',
+                day: 4,
+                activity_id: 91,
+                effort: 'easy',
+                runs: [
+                    {
+                        activity_id: 91,
+                        name: 'treadmill',
+                        distance_km: null,
+                        pace_sec_per_km: null,
+                        effort: 'easy',
+                        mood: null,
+                    },
+                ],
+            },
+        ]);
+        render(
+            <CalendarGrid
+                weeks={[week]}
+                snapshotsByWeek={new Map()}
+                onOpenKey={vi.fn()}
+                onOpenDay={vi.fn()}
+            />,
+        );
+        const cell = screen.getByRole('link', { name: 'may 4: 0.0 km, easy' });
+        expect(cell).toHaveTextContent('0.0');
+        expect(cell.querySelector('.bg-leaf')).toBeInTheDocument();
+        expect(cell.querySelector('.bg-border')).not.toBeInTheDocument();
+    });
+
     it('gives a day with no run and no plan just a muted date, no marker', () => {
         render(
             <CalendarGrid
