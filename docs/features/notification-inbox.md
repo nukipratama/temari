@@ -226,7 +226,7 @@ is a reason to look up, not a second way in. It carries the *unread dot's* own t
 bell badge's: `ember-deep` is a fixed-identity fill built to sit under `text-cream`, and bare on the
 pill it falls under 3:1 on the dark ground, while `icon-accent` — what
 [InboxRow](../../resources/js/components/inbox/InboxRow.tsx) already dots an unread row with —
-is ground-reactive. On the active tab's lime pill the dot turns dark, so it still shows.
+is ground-reactive. On the active tab's lime pill the dot takes the text color, so it still shows.
 
 `/inbox?item={id}` is the per-row deep link. The controller widens the window far enough to contain
 that row ([InboxController](../../app/Http/Controllers/InboxController.php)) so the target is on

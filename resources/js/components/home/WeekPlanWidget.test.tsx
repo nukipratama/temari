@@ -178,6 +178,19 @@ describe('WeekPlanWidget', () => {
         ).toBeInTheDocument();
     });
 
+    it('calls a kept rest day rest, as the plan page does', () => {
+        const days = MON_TO_SUN.map((date) =>
+            date === '2026-01-05'
+                ? day({ date, session_type: 'rest', status: 'done' })
+                : day({ date }),
+        );
+        render(<WeekPlanWidget weekPlan={weekOf(days)} snapshot={snapshot} />);
+
+        expect(
+            screen.getByRole('link', { name: /^mon · rest/ }),
+        ).toBeInTheDocument();
+    });
+
     it('leaves a run rest day showing the actual alone', () => {
         const days = MON_TO_SUN.map((date) =>
             date === '2026-01-05'

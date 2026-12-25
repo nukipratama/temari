@@ -2,6 +2,8 @@ import { router } from '@inertiajs/react';
 import { LoaderCircle, RefreshCw, RotateCcw } from 'lucide-react';
 import { useId, useState } from 'react';
 
+import type { SharedProps } from '@/types/inertia';
+
 import DemoBlockedModal from '@/components/DemoBlockedModal';
 import StravaAction from '@/components/StravaAction';
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
@@ -79,7 +81,7 @@ export function zoneValues({ profile }: HrZonesPayload): ZoneValues {
 const SOURCE_SUMMARY: Record<ZoneSource, string> = {
     default: 'estimated',
     observed: 'estimated',
-    strava: 'from Strava',
+    strava: 'zones from Strava',
     manual: 'set by you',
 };
 
@@ -141,7 +143,14 @@ export default function HrZonesPanel({
 
     const [resyncing, resyncFromStrava] = usePendingPost(
         '/settings/zones/resync-strava',
-        { preserveScroll: true, onSuccess: replaced },
+        {
+            preserveScroll: true,
+            onSuccess: ({ props }) => {
+                if (!(props as Partial<SharedProps>).flash?.info) {
+                    replaced();
+                }
+            },
+        },
     );
 
     const {

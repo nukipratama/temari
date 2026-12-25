@@ -68,7 +68,7 @@ export default function RaceOutcomeCard({
                             <span className="type-body">
                                 {suggestion.name ?? 'run'}
                                 {' · '}
-                                {formatKm(suggestion.distance_m)} km
+                                {formatKm(suggestion.distance_m, 1)} km
                                 {' · '}
                                 {formatDurationHMS(suggestion.elapsed_time_sec)}
                             </span>

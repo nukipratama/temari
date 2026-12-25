@@ -58,8 +58,9 @@ fingers. The chart zooms as the records chart does ([[records]]): 1M and 3M chip
 The `narration` prop is a single `AnalysisPayload` for the `trend_read` / `arc` row, not a per-range map. A `done`
 row speaks its `title` in the hero; an untitled row (the rule-based fallback) speaks its first paragraph. The rest
 opens under the hero through `read more`, inside [AnalysisStatus](resources/js/components/temari/AnalysisStatus.tsx),
-which carries flag-wrong and reread. Any other status (Pending, Queued, Processing or Failed) reads "not written
-yet" with "try again", which calls [useAnalysisTrigger](resources/js/hooks/useAnalysisTrigger.ts), since every
+which carries flag-wrong and reread. A queued or processing read says temari is thinking it over; a
+pending or failed one reads "not written yet" with "try again", which calls
+[useAnalysisTrigger](resources/js/hooks/useAnalysisTrigger.ts) and hides while narration is paused, since every
 number on the page is current regardless of whether the sentence has been written.
 
 [TrendReadNarrator](app/Services/AI/Narrators/TrendReadNarrator.php) picks its read from the data

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AnalysisPayload } from '@/types/inertia';
 
+import { setMockPage } from '@/test/setup';
+
 import TrendsHero from './TrendsHero';
 
 const TREND = Array.from({ length: 30 }, (_, i) => ({
@@ -100,7 +102,7 @@ describe('TrendsHero', () => {
         ).not.toBeInTheDocument();
     });
 
-    it.each(['pending', 'queued', 'processing', 'failed'] as const)(
+    it.each(['pending', 'failed'] as const)(
         'keeps the figure and offers a retry when the read is %s',
         (status) => {
             render(<TrendsHero trend={TREND} analysis={payload({ status })} />);
@@ -112,6 +114,28 @@ describe('TrendsHero', () => {
             ).toBeInTheDocument();
         },
     );
+
+    it.each(['queued', 'processing'] as const)(
+        'says the read is being written, with nothing to press, while it is %s',
+        (status) => {
+            render(<TrendsHero trend={TREND} analysis={payload({ status })} />);
+
+            expect(screen.getByText(/thinking it over/)).toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: 'try again' }),
+            ).not.toBeInTheDocument();
+        },
+    );
+
+    it('offers no retry while narration is paused', () => {
+        setMockPage({ aiPaused: true });
+        render(<TrendsHero trend={TREND} analysis={payload()} />);
+
+        expect(screen.getByText(/not written yet/)).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'try again' }),
+        ).not.toBeInTheDocument();
+    });
 
     it('posts the trigger once on try again', async () => {
         const fetchMock = vi.fn().mockResolvedValue({

@@ -554,6 +554,7 @@ describe('Plan', () => {
                 'longestRun',
                 'seasonAdherencePct',
                 'adaptation',
+                'nextWeek',
                 'weekSize',
                 'flash',
             ]);

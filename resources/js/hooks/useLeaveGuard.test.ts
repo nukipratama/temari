@@ -216,6 +216,22 @@ describe('useLeaveGuard', () => {
         expect(closePage().defaultPrevented).toBe(false);
     });
 
+    it('stops asking when the changes are saved while the question is open', () => {
+        const { result, rerender } = renderHook(
+            ({ active }: { active: boolean }) =>
+                useLeaveGuard(active, '/profile'),
+            { initialProps: { active: true } },
+        );
+        tryVisit('/profile');
+        expect(result.current.asking).toBe(true);
+
+        rerender({ active: false });
+        expect(result.current.asking).toBe(false);
+
+        rerender({ active: true });
+        expect(result.current.asking).toBe(false);
+    });
+
     it('gives Back to the page again once the changes are gone', async () => {
         const { rerender } = renderHook(
             ({ active }: { active: boolean }) =>

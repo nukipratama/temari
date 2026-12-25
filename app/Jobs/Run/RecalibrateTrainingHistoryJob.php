@@ -84,6 +84,8 @@ final class RecalibrateTrainingHistoryJob implements ShouldBeUniqueUntilProcessi
             self::dispatch($this->userId)->afterCommit();
         } elseif (Cache::pull(self::dirtyMarkerKey($this->userId))) {
             self::dispatch($this->userId)->delay(5)->afterCommit();
+        } else {
+            PrepareForecastJob::dispatch($this->userId)->afterCommit();
         }
     }
 }

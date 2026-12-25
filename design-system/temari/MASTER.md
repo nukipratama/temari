@@ -8,7 +8,7 @@
 
 **Project:** Temari, a running companion that compares every run with your own past runs
 **Style:** Pewter, editorial + track
-**Stack:** Inertia 2, React 19, TypeScript, Tailwind v4, lucide-react icons
+**Stack:** Inertia 3, React 19, TypeScript, Tailwind v4, lucide-react icons
 
 This file owns **composition**: how screens are laid out, which face speaks, how a run row reads.
 Token **values and mechanics** (the palette, fill/`-ink` split, derived grounds, contrast guards,

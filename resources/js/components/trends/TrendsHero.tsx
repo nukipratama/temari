@@ -47,10 +47,14 @@ export default function TrendsHero({
     annotations?: FitnessChartAnnotations;
     analysis: AnalysisPayload;
 }>) {
-    const { status, pending, retryAfterSeconds, trigger } = useAnalysisTrigger(
-        analysis,
-        RELOAD_PROPS,
-    );
+    const {
+        status,
+        pending,
+        pollingRetired,
+        paused,
+        retryAfterSeconds,
+        trigger,
+    } = useAnalysisTrigger(analysis, RELOAD_PROPS);
     const cooldown = useCooldownCountdown(retryAfterSeconds);
     const [open, setOpen] = useState(false);
     const storyId = useId();
@@ -59,6 +63,12 @@ export default function TrendsHero({
         !pending && status === 'done' && analysis.content !== null
             ? splitRead(analysis)
             : null;
+    const writing =
+        !paused && (pending || status === 'queued' || status === 'processing');
+    const waitingLine =
+        pollingRetired && !pending
+            ? 'still processing, check back in a bit.'
+            : "temari's thinking it over…";
     const hasStory = read !== null && read.story !== '';
 
     return (
@@ -72,18 +82,22 @@ export default function TrendsHero({
                         read === null ? (
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <p className="type-body min-w-0 flex-1 basis-40">
-                                    temari&apos;s read is not written yet.
+                                    {writing
+                                        ? waitingLine
+                                        : "temari's read is not written yet."}
                                 </p>
-                                <button
-                                    type="button"
-                                    onClick={() => void trigger()}
-                                    disabled={pending || cooldown > 0}
-                                    className="type-label pressable focus-ring-on-sky hit-area inline-flex min-h-9 items-center rounded-full border-[1.5px] border-current px-3.5 disabled:pointer-events-none disabled:opacity-60"
-                                >
-                                    {cooldown > 0
-                                        ? `next in ${formatDurationHMS(cooldown)}`
-                                        : 'try again'}
-                                </button>
+                                {!writing && !paused && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void trigger()}
+                                        disabled={cooldown > 0}
+                                        className="type-label pressable focus-ring-on-sky hit-area inline-flex min-h-9 items-center rounded-full border-[1.5px] border-current px-3.5 disabled:pointer-events-none disabled:opacity-60"
+                                    >
+                                        {cooldown > 0
+                                            ? `next in ${formatDurationHMS(cooldown)}`
+                                            : 'try again'}
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             hasStory && (

@@ -88,6 +88,7 @@ const PLAN_WRITE_PROPS = [
     'longestRun',
     'seasonAdherencePct',
     'adaptation',
+    'nextWeek',
     'weekSize',
     'flash',
 ];
