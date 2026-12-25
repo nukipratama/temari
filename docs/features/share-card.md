@@ -188,7 +188,7 @@ rate, climb and weather, all on when the sheet opens. A chip is hidden rather th
 fact the run lacks and for one the chosen print leaves off (`printsFact` in
 [print.ts](../../resources/js/lib/card/print.ts)): climb and weather on the splits card, and every
 chip on a sticker. An action bar is
-pinned to the sheet's foot: share leads (the PNG as a file, falling back to the run's URL), with copy
+pinned to the sheet's foot: share leads (the PNG as a file, or the run's URL only where the browser cannot share one), with copy
 image and download as icon buttons beside it.
 
 A sticker previews over a checkerboard, dark under white ink and light under black. The popup
@@ -213,7 +213,7 @@ The run page never shows it. A speech stored before the caption, or a rule-based
 the headline stands in for it: the speech's title, or its first sentence when it has none.
 `CardFacts` ships it as `flavor` ([RunController](../../app/Http/Controllers/RunController.php)
 `cardPayload()`), null until the speech is generated. Only the sticker of temari's line prints it; no card
-does, and there is no chip for it. The share sheet's text is the same caption (`quote` in
+does, and there is no chip for it. A shared link carries the same caption (`quote` in
 [useRunShow](../../resources/js/pages/Runs/useRunShow.ts)).
 
 ## The lockup
