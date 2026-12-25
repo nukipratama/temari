@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
@@ -45,6 +46,18 @@ function runRestorePick(string $backupDir, array $env): array
 
     return [$process, $written];
 }
+
+it('builds the rehearsal image with the version and commit CI gives the same commit', function (): void {
+    $stepsOf = static fn (string $workflow): Collection => collect(arrayOf(data_get(Yaml::parseFile(base_path(".github/workflows/{$workflow}.yml")), 'jobs.build.steps')));
+    $rehearsal = $stepsOf('data-restore-dry-run');
+    $ci = $stepsOf('ci-image');
+    $checkout = $rehearsal->first();
+    $build = $rehearsal->firstWhere('name', 'Build and push the rehearsal image');
+
+    expect(data_get($checkout, 'with.fetch-depth'))->toBe(0)
+        ->and(restoreDryRunStepRun($rehearsal->firstWhere('id', 'release')))->toBe(restoreDryRunStepRun($ci->firstWhere('id', 'release')))
+        ->and(data_get($build, 'with.build-args'))->toBe("BUILD_VERSION=\${{ steps.release.outputs.version }}\nBUILD_COMMIT=\${{ steps.resolve.outputs.sha }}\n");
+});
 
 function restoreBackupFixture(): string
 {

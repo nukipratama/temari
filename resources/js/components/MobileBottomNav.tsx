@@ -98,6 +98,7 @@ export default function MobileBottomNav() {
         <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))] z-30 pr-[max(0.875rem,env(safe-area-inset-right))] pl-[max(0.875rem,env(safe-area-inset-left))]">
             <nav
                 aria-label="Primary"
+                data-bottom-nav
                 className="glass pointer-events-auto mx-auto flex gap-0.5 rounded-full p-1.5 min-[900px]:max-w-column min-[1280px]:max-w-column-wide"
             >
                 {ITEMS.map((item) => {

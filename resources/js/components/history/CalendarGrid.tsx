@@ -15,7 +15,6 @@ import {
     describeDay,
     EFFORT_FILL,
     gridMaxKm,
-    hasRun,
     kmLabel,
     runCount,
 } from '@/pages/Activities/calendarBars';
@@ -181,7 +180,7 @@ function DayBar({
     maxKm: number;
     onOpenDay: (cell: CalendarCell) => void;
 }>) {
-    const ran = hasRun(cell);
+    const ran = runCount(cell) > 0;
     const segments = ran ? barSegments(cell, maxKm) : [];
     const heightPct = Math.min(
         100,
