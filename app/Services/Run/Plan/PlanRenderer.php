@@ -91,7 +91,7 @@ final class PlanRenderer
      */
     private static function weekRow(Collection $weekSessions): PlannedSession
     {
-        $byDate = $weekSessions->sortBy(fn (PlannedSession $s): string => $s->date->toDateString());
+        $byDate = $weekSessions->sortBy(fn (PlannedSession $s): string => $s->day());
         $row = $byDate->last(fn (PlannedSession $s): bool => ! $s->pinned) ?? $byDate->last();
         if ($row === null) {
             // groupBy never produces an empty group; this only guards the type.
@@ -126,7 +126,7 @@ final class PlanRenderer
     public static function plannedKmByDate(Collection $sessions, float $longRunBaselineKm, float|LongRunCap $longRunCapKm, bool $selfScaled, float $longRunProgressionCapKm = INF, ?float $easyFloorKm = null): array
     {
         $sessionsByWeek = $sessions->groupBy(
-            fn (PlannedSession $s): string => $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
+            fn (PlannedSession $s): string => $s->weekStartDay(),
         );
         [, $multiplierByWeek] = self::weekPhasesAndMultipliers($sessionsByWeek, $selfScaled);
         $easyDaysByWeek = $sessionsByWeek->map(
@@ -135,8 +135,8 @@ final class PlanRenderer
 
         $plannedKmByDate = [];
         foreach ($sessions as $s) {
-            $weekKey = $s->date->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-            $plannedKmByDate[$s->date->toDateString()] = $s->race_moved_ran_km ?? SegmentGenerator::coreKmFor(
+            $weekKey = $s->weekStartDay();
+            $plannedKmByDate[$s->day()] = $s->race_moved_ran_km ?? SegmentGenerator::coreKmFor(
                 $s->session_type,
                 $easyDaysByWeek->get($weekKey, 0),
                 $longRunBaselineKm,
@@ -170,7 +170,7 @@ final class PlanRenderer
 
         $kmByDate = [];
         foreach ($sessions as $session) {
-            $date = $session->date->toDateString();
+            $date = $session->day();
             $sessionKm = SegmentGenerator::sessionKm($session->session_type, $session->phase, IntensityPrescription::fromSession($session), $baseline['easy_floor_km']);
             $kmByDate[$date] = max($atLevel[$date], $pulled[$date], min($sessionKm, $baseline['long_run_progression_cap_km']));
         }

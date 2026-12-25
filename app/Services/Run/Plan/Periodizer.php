@@ -559,7 +559,7 @@ final readonly class Periodizer
     {
         $sessions = [];
         foreach ($this->rowsFor($inputs, 1) as $date => $row) {
-            $sessions[$date] = new PlannedSession(['user_id' => $inputs->userId, 'date' => $date, ...self::sessionValues($inputs, $row)]);
+            $sessions[$date] = new ProjectedSession(['user_id' => $inputs->userId, 'date' => $date, ...self::sessionValues($inputs, $row)]);
         }
 
         return $sessions;

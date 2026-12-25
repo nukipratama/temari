@@ -77,7 +77,7 @@ final class PlanPageAssembler
         private readonly WeekHardBudget $weekHardBudget,
         private readonly NextWeekOutlook $nextWeekOutlook,
         private readonly WeekSizeExplainer $weekSize,
-        private readonly PlanForecast $planForecast,
+        private readonly ForecastStore $forecasts,
         private readonly LongRunReach $longRunReach,
         private readonly PlanInputsGatherer $gatherer,
         private readonly Periodizer $periodizer,
@@ -199,7 +199,7 @@ final class PlanPageAssembler
     {
         if (! $this->followingResolved) {
             $this->followingResolved = true;
-            $this->following = $this->planForecast->following($user, $this->currentSeason($user, $today), $today);
+            $this->following = $this->forecasts->following($user, $this->currentSeason($user, $today), $today);
         }
 
         return $this->following;

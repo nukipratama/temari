@@ -55,6 +55,19 @@ it('ignores rest days, excused sessions and dates without an analyzed run', func
     expect(plannedTypesWindow($user))->toBe([]);
 });
 
+it('reads the days asked for as the whole range does', function (): void {
+    $user = User::factory()->create();
+    foreach (['2026-09-10' => SessionType::Tempo, '2026-09-11' => SessionType::Easy, '2026-09-12' => SessionType::Rest, '2026-09-13' => SessionType::Long, '2026-09-14' => SessionType::Long] as $date => $type) {
+        PlannedSession::factory()->for($user)->create(['date' => $date, 'session_type' => $type, 'skipped' => $date === '2026-09-14']);
+        plannedTypesRun($user, "{$date} 07:00:00");
+    }
+    plannedTypesRun($user, '2026-09-11 18:00:00');
+
+    expect(PlannedSessionTypes::onDates($user->id, array_keys(plannedTypesWindow($user))))->toBe(plannedTypesWindow($user))
+        ->and(PlannedSessionTypes::onDates($user->id, ['2026-09-11', '2026-09-12', '2026-09-13', '2026-09-14', '2026-09-15']))->toBe(['2026-09-13' => SessionType::Long])
+        ->and(PlannedSessionTypes::onDates($user->id, []))->toBe([]);
+});
+
 it('only reads the given user', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();

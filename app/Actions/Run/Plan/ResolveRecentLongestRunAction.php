@@ -55,4 +55,9 @@ class ResolveRecentLongestRunAction
 
         return $this->memo[$key] = $distanceM === null ? null : (float) $distanceM;
     }
+
+    public function forget(): void
+    {
+        $this->memo = [];
+    }
 }
