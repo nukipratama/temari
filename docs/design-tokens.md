@@ -2,7 +2,7 @@
 
 Single source of truth for the design system. All values are declared in the
 `@theme static` block of [resources/css/app.css](../resources/css/app.css); this file is the
-human-readable index. When a token moves, reflect it here. CLAUDE.md and the README point here
+human-readable index. When a token moves, reflect it here. CLAUDE.md points here
 instead of re-describing the palette so they do not drift again.
 
 **Composition lives elsewhere.** How screens use these tokens (the colour hero, soft cards, which
