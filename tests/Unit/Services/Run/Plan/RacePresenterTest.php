@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PerformanceEvidence;
 use App\Models\RaceGoal;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\WeeklySnapshot;
 use App\Services\Run\Plan\PacingStrategy;
@@ -157,6 +158,18 @@ it('has a later race worked out in a job when none is ready, and says it is pend
 
     expect(racePresenter()->laterRace($race->user, $race))->toMatchArray(['long_run_km' => 10.0]);
 });
+
+it('queues nothing for a race the longest run is never held against', function (int $distanceM, bool $increasesHeld): void {
+    $race = racePresenterShortRace(8);
+    $race->update(['distance_m' => $distanceM]);
+    Season::query()->where('user_id', $race->user_id)->update(['increases_held' => $increasesHeld]);
+    app()->forgetScopedInstances();
+    Queue::fake();
+
+    expect(racePresenter()->laterRace($race->user, $race))->toBeNull()
+        ->and(racePresenter()->longestRun($race->user, $race))->toBeNull();
+    Queue::assertNothingPushed();
+})->with(['a marathon' => [42_195, false], 'a season holding its increases' => [10_000, true]]);
 
 it('keeps the figure and drops the offer once the athlete keeps the date, or race week is here', function (int $weeks, bool $kept): void {
     $race = racePresenterShortRace($weeks);

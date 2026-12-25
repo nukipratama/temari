@@ -81,6 +81,7 @@ const NON_BILLING = [
     'exceptions:digest' => 'reads cached exception fingerprints and pushes one maintainer summary, touches no user',
     'briefing:morning-push' => 'sends a briefing ai:daily-briefing already generated and never generates one, no LLM and no Strava call; the demo identity has no outbound channel anyway',
     'plan:score-compliance' => 'scores settled sessions and reconciles the plan, no LLM and no Strava call',
+    'plan:prepare-forecasts' => 'works out and caches the season forecast, no LLM and no Strava call',
     'plan:regenerate' => 'rewrites plans and starts the regenerate cooldown, no LLM and no Strava call',
 ];
 

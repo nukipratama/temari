@@ -12,6 +12,7 @@ use App\Services\Run\Plan\SeasonService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
@@ -43,6 +44,22 @@ it('leaves the later race alone once the athlete keeps the date', function (): v
     app()->call(new PrepareForecastJob($user->id)->handle(...));
 
     expect(app(ForecastStore::class)->knownLaterRace($user, nonNull(app(SeasonService::class)->peekCurrent($user, Carbon::today())), $race, Carbon::today()))->toBeNull();
+});
+
+it('works out the weeks ahead that Plan shows for a marathon too, though Race asks nothing of them', function (): void {
+    $user = forecastAthlete(array_fill(0, 20, 45.0), 5, 42_195, '2026-12-20');
+    app(Periodizer::class)->regenerate($user, Carbon::today());
+    app()->forgetScopedInstances();
+
+    app()->call(new PrepareForecastJob($user->id)->handle(...));
+
+    app()->forgetScopedInstances();
+    $season = nonNull(app(SeasonService::class)->peekCurrent($user, Carbon::today()));
+    DB::enableQueryLog();
+    $following = app(ForecastStore::class)->following($user, $season, Carbon::today());
+
+    expect(implode(' ', array_column(DB::getQueryLog(), 'query')))->not->toContain('max(`distance`)')
+        ->and(nonNull($following)['km_by_week'])->not->toBeEmpty();
 });
 
 it('has nothing to prepare without an athlete, a race or a season', function (): void {
