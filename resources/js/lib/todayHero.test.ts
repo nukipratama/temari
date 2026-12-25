@@ -35,14 +35,13 @@ describe('todayHero', () => {
             pose: 'neutral',
             figure: '8.0',
             unit: 'km',
-            facts: ['easy day', 'to run', '6:00/km'],
+            facts: ['easy day', '6:00/km'],
         });
     });
 
     it('gives the work of a hard day without its range or approximate distance', () => {
         expect(heroFor(makeTempoDay()).facts).toEqual([
             'tempo day',
-            'to run',
             '20 min at 5:00/km',
         ]);
         expect(heroFor({ session_type: 'interval' }).tone).toBe('hard');
@@ -198,7 +197,7 @@ describe('todayHero', () => {
             ).toMatchObject({
                 figure: '21.1',
                 unit: 'km',
-                facts: ['Jakarta Half', 'race day', 'to race'],
+                facts: ['Jakarta Half', 'race day'],
             });
         });
 
@@ -392,10 +391,10 @@ describe('sessionDetails', () => {
 });
 
 describe('dayHero', () => {
-    it('says where an unrun distance stands, as the page words it', () => {
+    it('words an unrun day only when the page asks for it', () => {
         const day = makeDay({});
 
-        expect(dayHero(day, null).facts).toContain('to run');
+        expect(dayHero(day, null).facts).toEqual(['easy day', '6:00/km']);
         expect(dayHero(day, null, 'planned').facts).toContain('planned');
     });
 });

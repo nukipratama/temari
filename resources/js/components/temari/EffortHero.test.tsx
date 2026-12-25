@@ -14,7 +14,7 @@ describe('EffortHero', () => {
                 {...base}
                 tone="hard"
                 figure="8.0"
-                facts={['interval day', 'to run']}
+                facts={['interval day', '5 × 1 km']}
             />,
         );
 
@@ -24,7 +24,7 @@ describe('EffortHero', () => {
         expect(screen.getByText('8.0')).toHaveClass('type-hero');
         expect(
             screen.getAllByRole('listitem').map((li) => li.textContent),
-        ).toEqual(['interval day', 'to run']);
+        ).toEqual(['interval day', '5 × 1 km']);
         expect(screen.getByText('keep it easy.')).toHaveClass('type-voice');
     });
 

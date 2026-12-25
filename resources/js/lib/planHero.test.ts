@@ -120,7 +120,7 @@ describe('planHero', () => {
         ).toBe('goal-pace long');
     });
 
-    it('counts a day that has gone by as planned, not to run', () => {
+    it('counts only a day that has gone by as planned', () => {
         expect(
             hero({
                 date: '2026-06-16',
@@ -128,7 +128,7 @@ describe('planHero', () => {
                 status: 'missed',
             }).facts,
         ).toContain('planned');
-        expect(hero().facts).toContain('to run');
+        expect(hero().facts).not.toContain('planned');
     });
 
     it('invites a move only while a missed day can still take one', () => {

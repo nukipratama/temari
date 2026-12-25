@@ -90,14 +90,12 @@ function raceHero(
         facts: present([
             race.name,
             'race day',
-            goal === null
-                ? 'to race'
-                : `${formatPace(goal / race.distance_km)}/km`,
+            goal === null ? null : `${formatPace(goal / race.distance_km)}/km`,
         ]),
     };
 }
 
-function sessionHero(day: WeekPlanDay, unrun: string): DayHero {
+function sessionHero(day: WeekPlanDay, unrun: string | null): DayHero {
     const ran = ranKm(day);
     const tone = sessionTypeEffort(day.session_type);
 
@@ -140,7 +138,7 @@ function sessionHero(day: WeekPlanDay, unrun: string): DayHero {
 export function dayHero(
     day: WeekPlanDay,
     race: WeekPlan['race_today'],
-    unrun = 'to run',
+    unrun: string | null = null,
 ): DayHero {
     return race === null ? sessionHero(day, unrun) : raceHero(race, ranKm(day));
 }

@@ -127,7 +127,7 @@ export function planHero(
     const { tone, figure, unit, facts } = dayHero(
         day,
         race,
-        day.date < today ? 'planned' : 'to run',
+        day.date < today ? 'planned' : null,
     );
 
     return { tone, eyebrow, figure, unit, facts, voice };
