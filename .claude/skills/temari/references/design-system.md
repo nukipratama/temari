@@ -110,7 +110,7 @@ underneath but are fixed to the light value:
 
 Three families (self-hosted via
 [fonts.css](../../../../resources/css/fonts.css)): **Fraunces** italic is
-`font-serif` (page titles and Temari's one- or two-line voice lines; multi-sentence narrator prose is sans; renamed from
+`font-serif` (onboarding titles and Temari's one- or two-line voice lines; multi-sentence narrator prose is sans; renamed from
 `font-display` in F3 to match the prototype's own token name); **Plus Jakarta Sans** is `font-sans`, the default
 family for everything read, **numbers included**; **JetBrains Mono** is `font-mono`, for code in the
 catalogue, the wordmark, the share-card prints and the operator's Pulse cards only. Keep `tabular-nums` on numeric / stat
@@ -123,7 +123,7 @@ The scale is fluid `clamp()` tokens in `app.css` (`text-display-*`, `text-headli
 | Role | Class |
 |---|---|
 | In-app hero title | `font-serif italic text-display-2xl text-foreground` |
-| Page title (`<h1>`) | `font-serif text-display-lg text-foreground` (compact/devtools header: `text-headline-xs`) |
+| Page name (`<h1>`) | `PageTitle` (`type-title`, in the back arrow's row) (compact/devtools header: `text-headline-xs`) |
 | Section heading (`<h2>`) | `font-serif text-headline-sm text-foreground` |
 | Temari voice line (one-liner, verdict headline) | `font-serif italic text-headline-sm text-foreground` |
 | Narrator prose | `.narration` (`font-sans text-[14px] leading-[1.45] text-foreground`) |
