@@ -110,6 +110,16 @@ describe('planHero', () => {
         });
     });
 
+    it('keeps the short name of a skipped marathon race long', () => {
+        expect(
+            hero({
+                session_type: 'long',
+                skipped: true,
+                race_long: { pace_kind: 'marathon', pace_source: 'goal' },
+            }).facts[0],
+        ).toBe('goal-pace long');
+    });
+
     it('counts a day that has gone by as planned, not to run', () => {
         expect(
             hero({

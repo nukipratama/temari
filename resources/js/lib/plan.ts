@@ -476,7 +476,7 @@ export function workLabel(
     return goalPaceLabel(day);
 }
 
-export const RACE_PACE_LABEL = 'race pace';
+const RACE_PACE_LABEL = 'race pace';
 
 /** The pace a day's hard segments name in its session graph, if it has one of its own. */
 export function workPaceLabel(

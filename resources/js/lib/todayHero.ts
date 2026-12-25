@@ -192,7 +192,10 @@ export function todayHero(
             week,
             pose: 'sleepy',
             figure: 'rest',
-            facts: [`${sessionLabel(today)} skipped`, ...weekFacts],
+            facts: [
+                `${briefLongLabel(today) ?? sessionLabel(today)} skipped`,
+                ...weekFacts,
+            ],
         };
     }
 

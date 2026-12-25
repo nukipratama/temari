@@ -4,6 +4,7 @@ import type { PlanRaceCard } from '@/types/inertia';
 import { type HeroTone } from '@/lib/effort';
 import { formatKm, formatNaiveMonthDayId } from '@/lib/pace';
 import {
+    briefLongLabel,
     dayVerdict,
     safetyAdvice,
     sessionLabel,
@@ -116,7 +117,7 @@ export function planHero(
             eyebrow,
             figure: 'rest',
             facts: [
-                sessionLabel(day),
+                briefLongLabel(day) ?? sessionLabel(day),
                 `${formatKm(askedKm * 1000, 1)} km planned`,
             ],
             voice: VERDICT_VOICE.skipped ?? null,

@@ -148,6 +148,18 @@ describe('todayHero', () => {
         });
     });
 
+    it('keeps the short name of a skipped fast-finish long run', () => {
+        expect(
+            heroFor(
+                makeTempoDay({
+                    session_type: 'long',
+                    skipped: true,
+                    fast_finish: { pace_kind: '10k', pace_source: 'goal' },
+                }),
+            ).facts[0],
+        ).toBe('fast finish skipped');
+    });
+
     it('shows the run on a skipped day that was run after all', () => {
         expect(
             heroFor(makeTempoDay({ skipped: true, actual_km: 5 })),
