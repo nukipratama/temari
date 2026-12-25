@@ -225,7 +225,7 @@ class HistoryController extends Controller
             'month' => $discriminator,
             'monthLabel' => $this->formatMonthLabel($monthStart),
             'prevMonth' => $monthStart->copy()->subMonthNoOverflow()->format('Y-m'),
-            'nextMonth' => $monthStart->copy()->addMonthNoOverflow()->format('Y-m'),
+            'nextMonth' => $monthStart->isSameMonth(Carbon::today()) ? null : $monthStart->copy()->addMonthNoOverflow()->format('Y-m'),
             'todayMonth' => Carbon::today()->format('Y-m'),
             'cells' => Inertia::defer(fn (): array => ($this->calendarBuilder)($user, $gridStart, $gridEnd, $monthStart, $monthEnd)),
             // The grid's own weeks, so each week row can disclose Temari's
@@ -294,15 +294,16 @@ class HistoryController extends Controller
 
     private function resolveMonth(mixed $raw): Carbon
     {
+        $current = Carbon::today()->startOfMonth();
         if (is_string($raw) && preg_match('/^\d{4}-\d{2}$/', $raw) === 1) {
             try {
-                return Carbon::parse($raw.'-01')->startOfMonth();
+                return Carbon::parse($raw.'-01')->startOfMonth()->min($current);
             } catch (Throwable) {
                 // fall through to today
             }
         }
 
-        return Carbon::today()->startOfMonth();
+        return $current;
     }
 
     private function formatMonthLabel(Carbon $month): string

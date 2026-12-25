@@ -236,6 +236,23 @@ describe('calendar', () => {
         ).toHaveAttribute('href', '/history?view=calendar&month=2026-06');
     });
 
+    it('offers no way past the month today is in', () => {
+        render(
+            <Calendar
+                {...BASE_PROPS}
+                nextMonth={null}
+                cells={TWO_WEEK_CELLS}
+            />,
+        );
+
+        expect(
+            screen.getByRole('link', { name: 'previous month' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('link', { name: 'next month' }),
+        ).not.toBeInTheDocument();
+    });
+
     it('swaps the month blocks for their skeletons while a month reload is in flight', () => {
         render(
             <Calendar
