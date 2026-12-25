@@ -92,7 +92,7 @@ export default function LegalDocument({
     return (
         <>
             <Head title={title} />
-            <PageContainer className="max-w-[46rem] pt-0 pb-12">
+            <PageContainer className="max-w-[46rem] pt-0 pb-12 min-[900px]:max-w-[46rem] min-[1280px]:max-w-[46rem]">
                 <header className="relative flex min-h-11 items-center justify-center px-12">
                     <Link
                         href={back.href}
