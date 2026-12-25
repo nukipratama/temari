@@ -72,7 +72,7 @@ recolors the outer one (`outerColor`), to a single dark mark on the amber and li
 built from its geometry, but the mark itself **never reacts** to mood. It is drawn by
 [HeaderBrandMark](../../resources/js/components/HeaderBrandMark.tsx), in the top bar and on the
 [[landing]] page, and every share-card print, which
-signs off with its own lockup (the mark plus "temari" in JetBrains Mono 700) built from the same
+signs off with its own lockup (the mark plus "temari" in Plus Jakarta Sans 800, in one ink) built from the same
 `MARK_ARCS` path data (see [[share-card]]).
 
 ## See also

@@ -29,7 +29,7 @@ class CardPresenter
     }
 
     /**
-     * @return array{id: int, activity_id: int, rarity: string, special_move: string, badges: array<int, string>|null}
+     * @return array{id: int, activity_id: int, rarity: string, special_move: string}
      */
     public function base(RunCard $card): array
     {
@@ -40,7 +40,6 @@ class CardPresenter
             'activity_id' => $card->activity_id,
             'rarity' => $card->rarity->value,
             'special_move' => $card->special_move,
-            'badges' => $card->badges,
         ];
     }
 }

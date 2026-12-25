@@ -27,25 +27,6 @@ export const RARITY_ORDER: Rarity[] = [
     'legendary',
 ];
 
-// Escalating "set symbol" glyph per rarity (circle to star), TCG-style.
-export const RARITY_SYMBOL: Record<Rarity, string> = {
-    common: '●',
-    uncommon: '◆',
-    rare: '★',
-    epic: '✦',
-    legendary: '✺',
-};
-
-// Loot-ladder rarity hex — mirrors the --color-rarity-* tokens in app.css.
-// Lives here for the share-card SVG, where a CSS var can't reach.
-export const RARITY_HEX: Record<Rarity, string> = {
-    common: '#7d8694',
-    uncommon: '#2fb350',
-    rare: '#2f81f7',
-    epic: '#a855f7',
-    legendary: '#f5a623',
-};
-
 // The only rarity colours allowed to carry text or an icon on paper.
 export const RARITY_INK: Record<Rarity, string> = {
     common: 'text-rarity-common-ink',

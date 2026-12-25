@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Effort;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\PlannedSession;
@@ -18,7 +19,7 @@ uses(RefreshDatabase::class);
  * @param  array<string, mixed>  $detailAttrs
  * @param  array<string, mixed>  $cardAttrs
  */
-function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavor = null, int $userId = 1): CardFacts
+function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavor = null, int $userId = 1, Effort $effort = Effort::Easy): CardFacts
 {
     $detail = ActivityDetail::factory()->make(array_merge([
         'activity_id' => 1,
@@ -47,21 +48,39 @@ function factsFor(array $detailAttrs = [], array $cardAttrs = [], ?string $flavo
     $card->id = 418;
     $card->setRelation('activity', $activity);
 
-    return CardFacts::from($card, $flavor);
+    return CardFacts::from($card, $effort, $flavor);
 }
 
-it('reads distance at the app\'s two decimals, not the one-decimal copy precision', function (): void {
-    expect(factsFor()->km)->toBe('5.28');
+it('reads distance at the one decimal the rest of the app prints', function (): void {
+    expect(factsFor()->km)->toBe('5.3');
 });
 
-it('stamps the date the way the app writes it, cased up for a mono label', function (): void {
-    $facts = factsFor();
-
-    expect($facts->dateLong)->toBe('SUN 13 SEP 2026')
-        ->and(mb_strtolower($facts->dateLong))->toContain('13 sep 2026')
-        ->and($facts->dateShort)->toBe('13.09.26')
-        ->and($facts->clock)->toBe('05:41');
+it('stamps the day in lowercase with no year, and the start clock beside it', function (): void {
+    expect(factsFor()->date)->toBe('sun 13 sep')
+        ->and(factsFor()->clock)->toBe('05:41');
 });
+
+it('ships the effort the run page paints its hero with', function (): void {
+    expect(factsFor(effort: Effort::Steady)->toArray()['effort'])->toBe('steady');
+});
+
+it('marks a new best apart from the form, so a race that set one still says so', function (): void {
+    expect(factsFor()->newBest)->toBeFalse()
+        ->and(factsFor([], ['pr_set' => true])->toArray()['new_best'])->toBeTrue()
+        ->and(factsFor(['workout_type' => 1], ['pr_set' => true])->newBest)->toBeTrue();
+});
+
+it('names the run without claiming an easy day the effort does not show', function (array $detail, Effort $effort, bool $prSet, string $kind): void {
+    expect(factsFor($detail, ['pr_set' => $prSet], effort: $effort)->kind)->toBe($kind);
+})->with([
+    'easy' => [[], Effort::Easy, false, 'easy run'],
+    'hard, no workout found' => [[], Effort::Hard, false, 'run'],
+    'unknown' => [[], Effort::Unknown, false, 'run'],
+    'long' => [['distance' => 18_400.0], Effort::Steady, false, 'long run'],
+    'a long record' => [['distance' => 18_400.0], Effort::Steady, true, 'long run'],
+    'race' => [['workout_type' => 1], Effort::Hard, false, 'race day'],
+    'no gps' => [['summary_polyline' => null], Effort::Easy, false, 'easy run'],
+]);
 
 it('resolves the run form, race first and easy last', function (): void {
     expect(factsFor()->form)->toBe(RunForm::Easy)
@@ -82,75 +101,60 @@ it('separates having a route from the run\'s form', function (): void {
         ->and($facts->polyline)->toBeNull();
 });
 
-it('strips the emoji emblem off a badge name and caps the row at three', function (): void {
-    $facts = factsFor([], ['badges' => ['heat_tamer', 'speedster', 'night_owl', 'climber']]);
-
-    expect($facts->badges)->toBe(['Heat Tamer', 'Speedster', 'Night Owl']);
-});
-
-it('drops an unknown badge slug rather than printing it raw', function (): void {
-    expect(factsFor([], ['badges' => ['not_a_badge', 'climber']])->badges)->toBe(['Climber']);
-});
-
 it('carries every optional fact, since the chips that hide them live in the browser', function (): void {
-    $facts = factsFor([], ['badges' => ['climber']]);
+    $facts = factsFor();
 
     expect($facts->heartRate)->toBe('142')
         ->and($facts->elevation)->toBe('18')
-        ->and($facts->weather)->toBe('29°C · wind 8 km/h')
-        ->and($facts->badges)->toBe(['Climber']);
+        ->and($facts->weather)->toBe('29°C');
+});
+
+it('ships no badges: no print reads them', function (): void {
+    expect(factsFor([], ['badges' => ['climber']])->toArray())->not->toHaveKey('badges');
 });
 
 it('ships the whole print as one payload the client can draw without a round trip', function (): void {
-    $payload = factsFor([], ['badges' => ['climber']])->toArray();
+    $payload = factsFor()->toArray();
 
     expect($payload['form'])->toBe('easy')
         ->and($payload['rarity'])->toBe('common')
-        ->and($payload['km'])->toBe('5.28')
+        ->and($payload['km'])->toBe('5.3')
         ->and($payload['time'])->toBe('32:18')
         ->and($payload['pace'])->toBe('6:07')
         ->and($payload['heart_rate'])->toBe('142')
         ->and($payload['elevation'])->toBe('18')
-        ->and($payload['place_short'])->toBe('SENAYAN')
-        ->and($payload['date_long'])->toBe('SUN 13 SEP 2026')
+        ->and($payload['place'])->toBe('Senayan, Jakarta Pusat, Indonesia')
+        ->and($payload['date'])->toBe('sun 13 sep')
         ->and($payload['serial'])->toBe('TMR-0418')
-        ->and($payload['badges'])->toBe(['Climber'])
         ->and($payload['polyline'])->not->toBeNull();
 });
 
-it('names a race by its title and its round distance', function (): void {
-    $facts = factsFor(['workout_type' => 1, 'distance' => 10_010.0, 'name' => 'Jakarta City 10K']);
-
-    expect($facts->raceName)->toBe('JAKARTA CITY 10K')
-        ->and($facts->raceDistance)->toBe('10K')
-        ->and(factsFor(['workout_type' => 1, 'distance' => 21_097.5])->raceDistance)->toBe('HALF')
-        ->and(factsFor(['workout_type' => 1, 'distance' => 8_000.0])->raceDistance)->toBe('8K');
+it('names a race the way the athlete wrote it', function (): void {
+    expect(factsFor(['workout_type' => 1, 'name' => ' Jakarta City 10K '])->raceName)->toBe('Jakarta City 10K')
+        ->and(factsFor(['workout_type' => 1, 'name' => ''])->raceName)->toBe('race')
+        ->and(factsFor(['name' => 'Morning Run'])->raceName)->toBeNull();
 });
 
-it('normalises the pace profile, and skips it below three splits', function (): void {
-    $perKm = [
-        ['km' => 1, 'elapsed_sec' => 400],
-        ['km' => 2, 'elapsed_sec' => 300],
-        ['km' => 3, 'elapsed_sec' => 350],
+it('ships the paces the run page draws its ring from, with the last part km apart', function (): void {
+    $summary = [
+        'per_km' => [['km' => 1, 'pace' => '6:40'], ['km' => 2, 'pace' => '5:00']],
+        'partial_split' => ['distance_m' => 284, 'pace' => '5:50', 'avg_hr' => 150],
     ];
+    $facts = factsFor(['stream_summary' => $summary]);
 
-    expect(factsFor(['stream_summary' => ['per_km' => $perKm]])->paceProfile)->toBe([0.0, 1.0, 0.5])
-        ->and(factsFor(['stream_summary' => ['per_km' => array_slice($perKm, 0, 2)]])->paceProfile)->toBe([]);
+    expect($facts->toArray()['km_paces'])->toBe(['6:40', '5:00'])
+        ->and($facts->toArray()['partial_km'])->toBe(['distance_m' => 284, 'pace' => '5:50'])
+        ->and(factsFor()->kmPaces)->toBe([])
+        ->and(factsFor()->partialKm)->toBeNull();
 });
 
-it('falls back to a readable place when the run was never geocoded', function (): void {
-    $facts = factsFor(['location_name' => null]);
-
-    expect($facts->place)->toBe('no location')
-        ->and($facts->placeShort)->toBe('NO LOCATION');
+it('leaves out what the run does not have rather than printing a stand-in', function (): void {
+    expect(factsFor(['location_name' => null])->place)->toBeNull()
+        ->and(factsFor(['distance' => 0.0])->pace)->toBeNull()
+        ->and(factsFor(['weather_temp_c' => null])->weather)->toBeNull();
 });
 
-it('shortens a geocoded place to its first segment for the tight labels', function (): void {
-    expect(factsFor()->placeShort)->toBe('SENAYAN')
-        ->and(factsFor()->place)->toBe('Senayan, Jakarta Pusat, Indonesia');
-});
-
-it('numbers the print from the card', function (): void {
+it('seeds the map from the card', function (): void {
     expect(factsFor()->serial)->toBe('TMR-0418');
 });
 
@@ -477,7 +481,7 @@ it('names no workout on a quality day the judge did not find done', function (st
     $facts = factsFor(['distance' => 8_000.0, 'stream_summary' => splitsSummary(array_fill(0, 8, 410))], userId: $user->id);
 
     expect($facts->workout)->toBeNull()
-        ->and($facts->kind)->toBe('EASY RUN');
+        ->and($facts->kind)->toBe('easy run');
 })->with([
     'interval, missed' => ['interval', 'missed'],
     'interval, unknown' => ['interval', 'unknown'],

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Run\Story\Card;
 
-use App\Enums\Badge;
+use App\Enums\Effort;
 use App\Enums\IntentVerdict;
 use App\Enums\Rarity;
 use App\Enums\SessionType;
@@ -27,8 +27,8 @@ use App\Support\Numeric;
  * can draw any print without a round trip. Every optional fact is resolved whether or not the
  * athlete has it switched on; the chips are the client's.
  *
- * Distance is the app's own 2-decimal reading and the date stamp is the app's
- * own `j M Y`, cased up for the mono labels the styles set them in.
+ * Distance is the app's own 1-decimal copy reading, and every label is lowercase app copy; the race
+ * name keeps the athlete's own casing.
  */
 final readonly class CardFacts
 {
@@ -41,33 +41,31 @@ final readonly class CardFacts
     private const float ROUND_REP_LENGTH_SHARE = 0.02;
 
     /**
-     * @param  list<string>  $badges  emoji-stripped display names
-     * @param  list<float>  $paceProfile  per-km effort, 0 slowest to 1 fastest
+     * @param  list<string>  $kmPaces  every full km's "M:SS"
+     * @param  array{distance_m: int, pace: string}|null  $partialKm
      * @param  array{mode: string, by?: string, segments: list<array{kind: string, metres: int, seconds: int}>}|null  $splits
      * @param  array{type: string, blocks: array{count: int, minutes: int}|null}|null  $workout
      */
     public function __construct(
         public RunForm $form,
+        public Effort $effort,
         public Rarity $rarity,
+        public bool $newBest,
         public string $kind,
         public string $km,
-        public float $distanceKm,
         public string $time,
-        public string $pace,
+        public ?string $pace,
         public ?string $heartRate,
         public ?string $elevation,
-        public string $place,
-        public string $placeShort,
+        public ?string $place,
         public ?string $weather,
-        public string $dateLong,
-        public string $dateShort,
+        public string $date,
         public string $clock,
-        public array $badges,
         public string $serial,
         public ?string $polyline,
         public ?string $raceName,
-        public ?string $raceDistance,
-        public array $paceProfile,
+        public array $kmPaces,
+        public ?array $partialKm,
         public ?string $flavor = null,
         public ?array $splits = null,
         public ?string $splitsUnavailable = null,
@@ -75,7 +73,7 @@ final readonly class CardFacts
     ) {
     }
 
-    public static function from(RunCard $card, ?string $flavor = null): self
+    public static function from(RunCard $card, Effort $effort, ?string $flavor = null): self
     {
         $card->loadMissing('activity.detail');
         $detail = $card->activity->detail ?? null;
@@ -95,30 +93,31 @@ final readonly class CardFacts
 
         return new self(
             form: $form,
+            effort: $effort,
             rarity: $card->rarity,
-            kind: self::kindLabel($form),
-            km: DistanceFormatter::kmString($distance, DistanceFormatter::EXACT) ?? '0.00',
-            distanceKm: $distance / 1000,
+            newBest: $card->pr_set,
+            kind: self::kindLabel($isRace, $distance, $effort),
+            km: DistanceFormatter::kmString($distance) ?? '0.0',
             time: DurationFormatter::hms($elapsed),
-            pace: $secPerKm === null ? '—' : PaceFormatter::format($secPerKm),
+            pace: $secPerKm === null ? null : PaceFormatter::format($secPerKm),
             heartRate: $detail?->average_heartrate !== null
                 ? (string) (int) round($detail->average_heartrate)
                 : null,
             elevation: $detail?->total_elevation_gain !== null
                 ? (string) (int) round($detail->total_elevation_gain)
                 : null,
-            place: $detail->location_name ?? 'no location',
-            placeShort: mb_strtoupper(self::firstSegment($detail?->location_name) ?? 'no location'),
-            weather: self::weather($detail),
-            dateLong: mb_strtoupper($detail?->start_date_local?->format('D j M Y') ?? ''),
-            dateShort: $detail?->start_date_local?->format('d.m.y') ?? '',
+            place: $detail?->location_name,
+            weather: $detail?->weather_temp_c === null ? null : "{$detail->weather_temp_c}°C",
+            date: mb_strtolower($detail?->start_date_local?->format('D j M') ?? ''),
             clock: $detail?->start_date_local?->format('H:i') ?? '',
-            badges: self::badgeNames($card->badges ?? []),
             serial: sprintf('TMR-%04d', Numeric::int($card->getKey())),
             polyline: $polyline,
-            raceName: $isRace ? mb_strtoupper(trim($detail->name ?? '') ?: 'race') : null,
-            raceDistance: $isRace ? self::raceDistanceLabel($distance) : null,
-            paceProfile: self::paceProfile($detail),
+            raceName: $isRace ? (trim($detail->name ?? '') ?: 'race') : null,
+            kmPaces: array_map(
+                static fn (array $row): string => is_string($row['pace'] ?? null) ? $row['pace'] : '',
+                self::perKm($detail),
+            ),
+            partialKm: self::partialKm($detail),
             flavor: self::flavorLine($flavor),
             splits: $charted && $splitsUnavailable === null ? self::splits($detail, $reps) : null,
             splitsUnavailable: $splitsUnavailable,
@@ -136,26 +135,24 @@ final readonly class CardFacts
     {
         return [
             'form' => $this->form->value,
+            'effort' => $this->effort->value,
             'rarity' => $this->rarity->value,
+            'new_best' => $this->newBest,
             'kind' => $this->kind,
             'km' => $this->km,
-            'distance_km' => $this->distanceKm,
             'time' => $this->time,
             'pace' => $this->pace,
             'heart_rate' => $this->heartRate,
             'elevation' => $this->elevation,
             'place' => $this->place,
-            'place_short' => $this->placeShort,
             'weather' => $this->weather,
-            'date_long' => $this->dateLong,
-            'date_short' => $this->dateShort,
+            'date' => $this->date,
             'clock' => $this->clock,
-            'badges' => $this->badges,
             'serial' => $this->serial,
             'polyline' => $this->polyline,
             'race_name' => $this->raceName,
-            'race_distance' => $this->raceDistance,
-            'pace_profile' => $this->paceProfile,
+            'km_paces' => $this->kmPaces,
+            'partial_km' => $this->partialKm,
             'flavor' => $this->flavor,
             'splits' => $this->splits,
             'splits_unavailable' => $this->splitsUnavailable,
@@ -174,47 +171,14 @@ final readonly class CardFacts
         };
     }
 
-    private static function kindLabel(RunForm $form): string
+    private static function kindLabel(bool $isRace, float $distance, Effort $effort): string
     {
-        return match ($form) {
-            RunForm::Easy => 'EASY RUN',
-            RunForm::Long => 'LONG RUN',
-            RunForm::Race => 'RACE',
-            RunForm::Pr => 'PERSONAL RECORD',
-            RunForm::NoGps => 'NO GPS',
+        return match (true) {
+            $isRace => 'race day',
+            $distance >= BadgeEvaluator::LONG_SLOW_DISTANCE_THRESHOLD_M => 'long run',
+            $effort === Effort::Easy => 'easy run',
+            default => 'run',
         };
-    }
-
-    /**
-     * The names of the known badges among the first three slugs, with their
-     * emoji emblem removed.
-     *
-     * @param  array<int, string>  $slugs
-     * @return list<string>
-     */
-    private static function badgeNames(array $slugs): array
-    {
-        $names = [];
-        foreach (array_slice(array_values($slugs), 0, 3) as $slug) {
-            $label = Badge::tryFrom($slug)?->label();
-            if ($label === null) {
-                continue;
-            }
-            $names[] = self::stripEmoji($label);
-        }
-
-        return $names;
-    }
-
-    private static function stripEmoji(string $value): string
-    {
-        $stripped = preg_replace(
-            '/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0E}\x{FE0F}\x{200D}]/u',
-            '',
-            $value,
-        ) ?? $value;
-
-        return trim($stripped);
     }
 
     private static function flavorLine(?string $flavor): ?string
@@ -224,68 +188,16 @@ final readonly class CardFacts
         return $line === '' ? null : $line;
     }
 
-    private static function firstSegment(?string $location): ?string
-    {
-        if ($location === null) {
-            return null;
-        }
-
-        $first = trim(explode(',', $location)[0]);
-
-        return $first === '' ? null : $first;
-    }
-
-    /** "29°C · WIND 15 KM/H", dropping either half that has no reading. */
-    private static function weather(?ActivityDetail $detail): ?string
-    {
-        if ($detail?->weather_temp_c === null) {
-            return null;
-        }
-
-        $label = "{$detail->weather_temp_c}°C";
-        if ($detail->weather_wind_speed_kmh !== null) {
-            $label .= " · wind {$detail->weather_wind_speed_kmh} km/h";
-        }
-
-        return $label;
-    }
-
-    private static function raceDistanceLabel(float $meters): string
-    {
-        return match (true) {
-            abs($meters - 42_195) < 600 => 'FULL',
-            abs($meters - 21_097.5) < 400 => 'HALF',
-            abs($meters - 10_000) < 250 => '10K',
-            abs($meters - 5_000) < 150 => '5K',
-            default => (int) round($meters / 1000).'K',
-        };
-    }
-
     /**
-     * Per-km effort normalised across the run, so a style can draw the shape of
-     * the run itself instead of inventing terrain. Empty below three splits,
-     * where a profile would read as noise.
-     *
-     * @return list<float>
+     * @return array{distance_m: int, pace: string}|null
      */
-    private static function paceProfile(?ActivityDetail $detail): array
+    private static function partialKm(?ActivityDetail $detail): ?array
     {
-        $seconds = array_values(array_map(
-            fn (array $row): int => Numeric::int($row['elapsed_sec'] ?? 0),
-            array_filter(self::perKm($detail), fn (array $row): bool => Numeric::int($row['elapsed_sec'] ?? 0) > 0),
-        ));
-        if (count($seconds) < 3) {
-            return [];
-        }
+        $partial = StreamSummary::fromArray($detail->stream_summary ?? [])->partialSplit();
+        $metres = Numeric::int($partial['distance_m'] ?? 0);
+        $pace = $partial['pace'] ?? null;
 
-        $slowest = max($seconds);
-        $fastest = min($seconds);
-        $span = $slowest - $fastest;
-
-        return array_map(
-            fn (int $value): float => $span === 0 ? 0.5 : round(($slowest - $value) / $span, 3),
-            $seconds,
-        );
+        return $metres > 0 && is_string($pace) ? ['distance_m' => $metres, 'pace' => $pace] : null;
     }
 
     private static function splitsUnavailable(?ActivityDetail $detail, float $distance): ?string
@@ -478,11 +390,10 @@ final readonly class CardFacts
             }
         }
 
-        $partial = StreamSummary::fromArray($detail->stream_summary ?? [])->partialSplit();
-        $metres = Numeric::int($partial['distance_m'] ?? 0);
-        $pace = PaceFormatter::parse(is_string($partial['pace'] ?? null) ? $partial['pace'] : '');
-        if ($metres > 0 && $pace !== null) {
-            $segments[] = ['kind' => 'partial', 'metres' => $metres, 'seconds' => (int) round($pace * $metres / 1000)];
+        $partial = self::partialKm($detail);
+        $pace = $partial === null ? null : PaceFormatter::parse($partial['pace']);
+        if ($partial !== null && $pace !== null) {
+            $segments[] = ['kind' => 'partial', 'metres' => $partial['distance_m'], 'seconds' => (int) round($pace * $partial['distance_m'] / 1000)];
         }
 
         return $segments;

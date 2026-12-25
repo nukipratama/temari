@@ -14,13 +14,8 @@ describe('card shapes', () => {
     });
 
     it('offers four styles, and opens the popup with every fact on', () => {
-        expect(CARD_STYLES).toEqual(['broadsheet', 'ticket', 'topo', 'splits']);
+        expect(CARD_STYLES).toEqual(['run', 'pass', 'map', 'splits']);
         expect(Object.values(ALL_FACTS).every(Boolean)).toBe(true);
-        expect(Object.keys(ALL_FACTS)).toEqual([
-            'hr',
-            'elevation',
-            'weather',
-            'badges',
-        ]);
+        expect(Object.keys(ALL_FACTS)).toEqual(['hr', 'elevation', 'weather']);
     });
 });

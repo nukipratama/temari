@@ -1,17 +1,17 @@
-import type { Rarity } from '@/types/inertia';
+import type { Effort, Rarity } from '@/types/inertia';
 
 /** Which composition the run earns, resolved server-side in `CardFacts`. */
 export type RunForm = 'easy' | 'long' | 'race' | 'pr' | 'nogps';
 
-export const CARD_STYLES = ['broadsheet', 'ticket', 'topo', 'splits'] as const;
+export const CARD_STYLES = ['run', 'pass', 'map', 'splits'] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
 
 export const PRINT_KINDS = ['card', 'sticker'] as const;
 export type PrintKind = (typeof PRINT_KINDS)[number];
 
 export const STICKER_STYLES = [
+    'ring',
     'stats',
-    'route',
     'figure',
     'trace',
     'line',
@@ -39,9 +39,6 @@ export interface WorkoutPayload {
     blocks: { count: number; minutes: number } | null;
 }
 
-/** A label + value pair a ruled row prints. */
-export type Cell = [string, string];
-
 export type SplitKind =
     'km' | 'partial' | 'warmup' | 'rep' | 'recovery' | 'cooldown';
 
@@ -63,26 +60,25 @@ export interface SplitsPayload {
 /** The card payload the run page ships, straight off `CardFacts::toArray()`. */
 export interface CardFactsPayload {
     form: RunForm;
+    effort: Effort;
     rarity: Rarity;
+    new_best: boolean;
     kind: string;
     km: string;
-    distance_km: number;
     time: string;
-    pace: string;
+    pace: string | null;
     heart_rate: string | null;
     elevation: string | null;
-    place: string;
-    place_short: string;
+    place: string | null;
     weather: string | null;
-    date_long: string;
-    date_short: string;
+    date: string;
     clock: string;
-    badges: string[];
     serial: string;
     polyline: string | null;
     race_name: string | null;
-    race_distance: string | null;
-    pace_profile: number[];
+    /** Every full km's "M:SS"; the part km the run ended on is `partial_km`. */
+    km_paces: string[];
+    partial_km: { distance_m: number; pace: string } | null;
     /** The run's share caption, null until the speech is generated. */
     flavor: string | null;
     workout: WorkoutPayload | null;
@@ -100,7 +96,6 @@ export interface CardOptions {
     hr: boolean;
     elevation: boolean;
     weather: boolean;
-    badges: boolean;
 }
 
 /** What the share popup opens with: every fact on. */
@@ -108,5 +103,4 @@ export const ALL_FACTS: CardOptions = {
     hr: true,
     elevation: true,
     weather: true,
-    badges: true,
 };

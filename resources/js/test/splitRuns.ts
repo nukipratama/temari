@@ -208,9 +208,8 @@ export function splitFacts(
 
     return makeCardFacts({
         form: run === 'long' ? 'long' : 'easy',
-        kind: run === 'long' ? 'LONG RUN' : 'EASY RUN',
-        km: (metres / 1000).toFixed(2),
-        distance_km: metres / 1000,
+        kind: run === 'long' ? 'long run' : 'easy run',
+        km: (metres / 1000).toFixed(1),
         splits,
         ...overrides,
     });

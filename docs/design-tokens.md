@@ -51,11 +51,11 @@ Three families, one job each:
 |---|---|---|
 | `font-serif` | Fraunces (italic) | Onboarding titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
 | `font-sans` | Plus Jakarta Sans | Everything read, **numbers included** (the **default** family). Numbers carry `tabular-nums` |
-| `font-mono` | JetBrains Mono | Code in the catalogue, the "temari" wordmark, the share-card prints and the operator's Pulse cards |
+| `font-mono` | JetBrains Mono | Code in the catalogue, the app's "temari" wordmark and the operator's Pulse cards |
 
 There used to be a fourth, Oswald, scoped to the collectible Card. It was the single biggest
 reason the collection read as a different product from the rest of the app, so it is retired
-and the card chrome uses the same families, the server-rendered [[share-card]] included.
+and the [[share-card]] prints use the same sans as the app.
 
 `font-sans` is Tailwind's default family, so numbers and prose resolve to Plus Jakarta Sans
 without a class. Its `tabular-nums` figures share one advance at every weight the app uses, so keep
@@ -63,13 +63,11 @@ that utility on any number that changes or lines up in a column. Rule of thumb: 
 read · serif italic = Temari's lines and onboarding titles · mono = code**. Why numbers left mono:
 [[numbers-are-set-in-plus-jakarta-sans]].
 
-**Exemption — the card art layer.** The share card is art, not UI chrome: its type is composed
-into the print rather than tokenised. The exemption has one shape — the print styles in
-[resources/js/lib/card/styles/](../resources/js/lib/card/styles/)
-set every label in mono and the big figures in mono or Fraunces italic; the lockup's wordmark is
-mono. No sans is drawn on a card at all; the one sans on any print is the one-liner sticker's
-caption paragraph, in Plus Jakarta Sans 600.
-Only the operator's Pulse cards set numbers in mono besides.
+**Exemption — the card art layer.** The share prints are composed as SVG, so the styles in
+[resources/js/lib/card/styles/](../resources/js/lib/card/styles/) set their own sizes and weights
+rather than the `.type-*` tokens. The face is the app's: every word and number on a print is
+Plus Jakarta Sans with tabular figures ([[share-prints-follow-the-run-page]]).
+Only the operator's Pulse cards set numbers in mono.
 
 All three are **self-hosted**: [fonts.css](../resources/css/fonts.css) declares the faces and
 Vite fingerprints the `.woff2` into `/build/assets`, which
@@ -467,10 +465,8 @@ Text floor is **11px** in app chrome — no `text-[9px]` / `text-[10px]`, and no
 `text-[0.6875rem]`, which renders under 11px on the 16px phone root. Prefer a role utility over a raw
 size. `npm run check:palette` enforces the rem floor everywhere outside `resources/js/components/card/`.
 
-**Card-scoped exception:** the collectible **card** (the share-image
-renderers) is a deliberate TCG artifact, where a sub-11px nameplate, `km` unit and edition number
-are part of the trading-card look, not app chrome. Sub-11px is allowed **only inside the card
-art**; everywhere else the 11px floor holds.
+**Card-scoped exception:** the share prints are drawn 1080 units wide and shown smaller, so their
+sizes are in print units and the 11px floor does not apply inside them.
 
 ## Variant maps (cva)
 
@@ -545,6 +541,6 @@ plain `Record` lookups; do **not** fold those into cva.
 - **Raw Tailwind colors, default shadows, off-scale radii.** Every utility must resolve to a token. Enforced in CI by [scripts/check-raw-palette.mjs](../scripts/check-raw-palette.mjs).
 - **`text-text-3` on body prose.** The `ink-3` tier is for labels/timestamps/metadata only, never wrapping a `<p>` of running text. Sweep `grep text-text-3` before merging.
 - **Missing `tabular-nums` on stat displays.** Any big-number display must carry it so digits don't jitter as they change. The `.text-stat` / `.text-stat-sm` utilities include it, and so do the six `.type-*` styles.
-- **`font-mono` on a number.** Numbers are sans everywhere outside the share-card prints and the operator's Pulse cards.
+- **`font-mono` on a number.** Numbers are sans everywhere outside the operator's Pulse cards.
 - **Lime text on an effort block.** It measures 3.9:1 on green. Text on a block is `cream` or `sky`, from `EFFORT_BLOCK_CLASS` in [effort.ts](../resources/js/lib/effort.ts).
 - **Reaching for gradient text.** There is no `GradientText` primitive; it was swept once no screen used one. A display-sized number carries its own weight.

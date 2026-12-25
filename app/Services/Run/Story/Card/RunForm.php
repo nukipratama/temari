@@ -6,8 +6,8 @@ namespace App\Services\Run\Story\Card;
 
 /**
  * Which composition the run earns. Resolved in {@see CardFacts::from()} and
- * read by all three styles, so "form follows the run" means the same thing on
- * a broadsheet, a ticket and a survey plate.
+ * read by every print, so "form follows the run" means the same thing on all of
+ * them.
  */
 enum RunForm: string
 {

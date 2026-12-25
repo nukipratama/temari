@@ -66,7 +66,7 @@ Three faces, one job each. No fourth face.
 |------|-------|--------|
 | Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **onboarding titles** |
 | Plus Jakarta Sans | `font-sans` | Everything else, **numbers included**, always with `tabular-nums` |
-| JetBrains Mono | `font-mono` | Code in the catalogue, the wordmark, the share-card prints, the operator's Pulse cards |
+| JetBrains Mono | `font-mono` | Code in the catalogue, the app's wordmark, the operator's Pulse cards |
 
 - **Six text styles** ([design-tokens.md § Type scale](../../docs/design-tokens.md)): `.type-hero`,
   `.type-figure`, `.type-title`, `.type-voice`, `.type-body`, `.type-label`. New UI uses no other
@@ -247,7 +247,8 @@ Popovers, sheets and modals keep `surface-elev` + `shadow-e2`…`e4`
   ring and race day's hero.
 - One atmospheric is sanctioned: the soft
   lime halo behind Temari on Onboarding's "you're connected" step, an earned moment.
-- The share card art is exempt from these rules (see the card-art exemption in design-tokens.md).
+- The share prints follow the run page: the run's effort colour, its ring and the same sans. Their sizes
+  are their own (see the card-art exemption in design-tokens.md).
 
 ### Page Pattern
 

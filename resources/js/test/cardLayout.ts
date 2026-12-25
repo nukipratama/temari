@@ -159,10 +159,8 @@ function textBox(element: Element, value: string): Box {
     const y = numberOf(element, 'y');
     const size = numberOf(element, 'font-size');
     const width = measure(value, size, {
-        family: element.getAttribute('font-family') ?? undefined,
         weight: numberOf(element, 'font-weight'),
-        italic: element.getAttribute('font-style') === 'italic',
-        tracking: numberOf(element, 'letter-spacing'),
+        tracking: numberOf(element, 'letter-spacing') / size,
     });
     const anchor = element.getAttribute('text-anchor');
     const left =
@@ -295,4 +293,25 @@ export function offCard(svg: string): string[] {
     return items
         .filter((item) => !holds(box, item.box))
         .map((item) => item.label);
+}
+
+function crosses(a: Box, b: Box): boolean {
+    return (
+        a.x0 < b.x1 - SLACK &&
+        b.x0 < a.x1 - SLACK &&
+        a.y0 < b.y1 - SLACK &&
+        b.y0 < a.y1 - SLACK
+    );
+}
+
+/** Every pair of texts a print sets one over the other. */
+export function overlaps(svg: string): string[] {
+    const texts = drawn(svg).items.filter((item) => item.label.startsWith('"'));
+
+    return texts.flatMap((a, i) =>
+        texts
+            .slice(i + 1)
+            .filter((b) => crosses(a.box, b.box))
+            .map((b) => `${a.label} over ${b.label}`),
+    );
 }

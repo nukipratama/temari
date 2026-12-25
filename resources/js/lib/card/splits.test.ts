@@ -12,7 +12,8 @@ import {
     MIN_STRENGTH,
     printedRows,
     RECOVERY_STRENGTH,
-    rowText,
+    rowPace,
+    rowSize,
     sessionName,
     stickerColumns,
     strengthOf,
@@ -122,7 +123,7 @@ describe('splits maths', () => {
             'partial',
         ]);
         expect(rows.find((row) => row.fastest)?.label).toBe('1');
-        expect(rowText(rows[6]!)).toBe('6:20');
+        expect(rowPace(rows[6]!)).toBe('6:20');
     });
 
     it('merges a run over ten full km into whole-km chunks, the partial km apart', () => {
@@ -155,7 +156,7 @@ describe('splits maths', () => {
             to: 21,
             fastest: false,
         });
-        expect(rowText(rows[0]!)).toBe('5:44');
+        expect(rowPace(rows[0]!)).toBe('5:44');
     });
 
     it('sizes a chunk to print at most ten, the last chunk taking what is left', () => {
@@ -183,17 +184,23 @@ describe('splits maths', () => {
         const rows = printedRows(SPLIT_RUNS.eight);
 
         expect(rows.map((row) => row.label)).toEqual([
-            'WU',
+            'warm-up',
             '1',
             '2',
             '3',
             '4',
             '5',
             '6',
-            'CD',
+            'cool-down',
         ]);
-        expect(rowText(rows[1]!)).toBe('800 m · 4:07/km');
-        expect(rowText(rows[0]!)).toBe('2.0 km · 5:55/km');
+        expect([rowSize(rows[1]!), rowPace(rows[1]!)]).toEqual([
+            '800 m',
+            '4:07',
+        ]);
+        expect([rowSize(rows[0]!), rowPace(rows[0]!)]).toEqual([
+            '2.0 km',
+            '5:55',
+        ]);
         expect(rows.find((row) => row.fastest)?.label).toBe('6');
     });
 
@@ -230,9 +237,7 @@ describe('splits maths', () => {
         expect(formatDuration(115)).toBe('115 s');
         expect(formatDuration(150)).toBe('2:30');
         expect(formatDuration(197)).toBe('3:17');
-        expect(rowText(printedRows(SPLIT_RUNS.timed)[1]!)).toBe(
-            '4 min · 3:52/km',
-        );
+        expect(rowSize(printedRows(SPLIT_RUNS.timed)[1]!)).toBe('4 min');
     });
 
     it('sets a sticker in three columns above twenty reps', () => {
@@ -276,7 +281,7 @@ describe('splits maths', () => {
         );
     });
 
-    it('formats lengths for the mono labels', () => {
+    it('prints a length in metres below a km and in km above it', () => {
         expect(formatLength(800)).toBe('800 m');
         expect(formatLength(1500)).toBe('1.5 km');
     });
