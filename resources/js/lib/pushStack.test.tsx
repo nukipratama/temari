@@ -257,6 +257,35 @@ describe('startPushStack', () => {
         writeContextualOrigin(null);
     });
 
+    it('fades a tab tap that reopens Race, as every tab switch does', () => {
+        fakeSlide();
+        component = 'Trends';
+        window.history.replaceState(null, '', '/trends');
+        const nav = document.createElement('nav');
+        nav.dataset.bottomNav = '';
+        document.body.append(nav);
+        nav.click();
+        nav.remove();
+
+        fire('start', visit('/race'));
+
+        expect(document.startViewTransition).not.toHaveBeenCalled();
+        expect(pendingTabSnapshot()).toMatchObject({
+            tab: 'plan',
+            href: '/race',
+        });
+    });
+
+    it('slides Race in from a link', () => {
+        fakeSlide();
+        component = 'Trends';
+        window.history.replaceState(null, '', '/trends');
+
+        fire('start', visit('/race'));
+
+        expect(document.documentElement.dataset.navSlide).toBe('push');
+    });
+
     it('shows the pushed screen at once, without a slide, under reduced motion', () => {
         fakeSlide();
         onPhone({ reduced: true });

@@ -4,9 +4,9 @@ import { type CatalogueEntry } from '@/lib/catalogue';
 export default {
     name: 'PageHero',
     description:
-        "A page's top fold: one serif headline in Temari's quote register.",
+        "An onboarding step's top fold: one serif headline in Temari's quote register.",
     usage: `<PageHero italic>
-    tune it your way.
+    got a race in mind?
 </PageHero>`,
     states: [
         {

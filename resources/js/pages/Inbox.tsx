@@ -102,23 +102,21 @@ export default function Inbox({
         <>
             <Head title="Inbox" />
             <PageContainer className="flex flex-col gap-4">
-                <header>
-                    <PageTitle>inbox</PageTitle>
-                    {unread > 0 && (
-                        <div className="mt-2 flex items-baseline justify-between gap-3">
-                            <p className="type-label text-text-2">
-                                {unread} unread
-                            </p>
-                            <button
-                                type="button"
-                                onClick={markAllRead}
-                                className="type-label pressable focus-ring hit-area shrink-0 rounded-xs text-text-2 transition hover:text-foreground"
-                            >
-                                mark all read
-                            </button>
-                        </div>
-                    )}
-                </header>
+                <PageTitle>inbox</PageTitle>
+                {unread > 0 && (
+                    <div className="flex items-baseline justify-between gap-3">
+                        <p className="type-label text-text-2">
+                            {unread} unread
+                        </p>
+                        <button
+                            type="button"
+                            onClick={markAllRead}
+                            className="type-label pressable focus-ring hit-area shrink-0 rounded-xs text-text-2 transition hover:text-foreground"
+                        >
+                            mark all read
+                        </button>
+                    </div>
+                )}
 
                 <Deferred
                     data={['notifications', 'shown', 'hasOlder']}

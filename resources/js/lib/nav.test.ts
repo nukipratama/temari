@@ -89,8 +89,12 @@ describe('nav', () => {
     });
 
     describe('backTargetFor', () => {
-        it('gives no back target to a bottom-nav screen', () => {
+        it("gives no back target to a tab's own screen", () => {
             expect(backTargetFor('Home')).toBeNull();
+            expect(backTargetFor('Plan')).toBeNull();
+        });
+
+        it('sends Race back to Plan, though it keeps the bottom nav', () => {
             expect(backTargetFor('Race')).toEqual({
                 href: '/plan',
                 label: 'Plan',

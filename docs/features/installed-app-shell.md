@@ -444,7 +444,7 @@ going back slides it out. `navDirection` in
 target (where its chevron goes, a run's being the tab or record page it was opened from) is a
 pop; any other visit to a pushed screen is a push, from any screen, so the bell
 from Plan, the avatar menu from any tab and a run from Inbox all push. Everything
-else, a tab switch included, keeps the cross-fade, and so does a GET visit that
+else, a tab switch included (even one that reopens Race), keeps the cross-fade, and so does a GET visit that
 stays on the same path, such as a pull-to-refresh reload.
 
 All of it lives in a lazy chunk, [pushStack](../../resources/js/lib/pushStack.tsx),

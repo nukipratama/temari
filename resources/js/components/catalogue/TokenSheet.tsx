@@ -264,7 +264,7 @@ export default function TokenSheet() {
 
             <Section
                 title="Type"
-                note="Three families: Plus Jakarta Sans for everything read, numbers included, Fraunces italic for page titles and Temari's voice, JetBrains Mono for code, the wordmark and the share-card prints."
+                note="Three families: Plus Jakarta Sans for everything read, numbers included, Fraunces italic for onboarding titles and Temari's voice, JetBrains Mono for code, the wordmark and the share-card prints."
             >
                 <div className="flex flex-col gap-4">
                     {TYPE_SPECIMENS.map(([label, classes, sample, unit]) => (

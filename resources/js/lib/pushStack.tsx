@@ -67,19 +67,21 @@ export function startPushStack(currentComponent: () => string): () => void {
         transition: ViewTransition | null;
     } | null = null;
     let tappedRow: string | undefined;
+    let tappedTab = false;
 
     const onClick = (event: MouseEvent) => {
-        tappedRow =
-            event.target instanceof Element
-                ? event.target.closest<HTMLElement>('[data-effort-saved]')
-                      ?.dataset.effortSaved
-                : undefined;
+        const target = event.target instanceof Element ? event.target : null;
+        tappedRow = target?.closest<HTMLElement>('[data-effort-saved]')?.dataset
+            .effortSaved;
+        tappedTab = target?.closest('[data-bottom-nav]') != null;
     };
 
     const offStart = router.on('start', (event) => {
         const { visit } = event.detail;
         const row = tappedRow;
+        const fromTab = tappedTab;
         tappedRow = undefined;
+        tappedTab = false;
         if (visit.async || visit.prefetch || visit.method !== 'get') {
             return;
         }
@@ -87,7 +89,11 @@ export function startPushStack(currentComponent: () => string): () => void {
         const from = currentComponent();
         const direction = visitDirection(from, visit.url);
         const screen = screenForPath(visit.url.pathname);
-        if (direction === null || screen === null) {
+        if (
+            direction === null ||
+            screen === null ||
+            (fromTab && direction === 'push')
+        ) {
             return;
         }
 
