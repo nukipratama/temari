@@ -842,6 +842,16 @@ body:has(#app > *) #boot-shell {
             height: 8rem;
             background: inherit;
         }
+        /* A heading that shares the top bar's row, on a page whose bar holds only the back chevron. */
+        main:first-child .page-hero > [data-tone] > .hero-bar-row {
+            position: relative;
+            z-index: 20;
+            margin-top: -3.75rem;
+            pointer-events: none;
+        }
+        main:first-child .page-hero > [data-tone] > .hero-bar-row > * {
+            pointer-events: auto;
+        }
     }
 }
 
