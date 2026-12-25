@@ -107,7 +107,8 @@ and effort that have not landed.
 effort color: the name, the as-recorded date and time with the mood as a word, the ring,
 the distance to one decimal with its "km" beside it as the big figure, then time, pace and average heart rate.
 The run's place captions the ring, its region on a second line; a run with no place
-has no caption. A figure the run did not record is left out. Load and climb sit with the vitals, as does
+has no caption. On a phone the name and the share button share the top bar's row with the back chevron
+(`.hero-bar-row` in [app.css](../../resources/css/app.css)). A figure the run did not record is left out. Load and climb sit with the vitals, as does
 the exact distance.
 
 [RunRing](../../resources/js/components/run/RunRing.tsx) draws one arc per km, a faster km

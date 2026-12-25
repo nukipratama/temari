@@ -13,7 +13,7 @@ interface PageHeroProps {
 }
 
 /**
- * The shared headline top-fold shell used across page headers, set in the
+ * The shared headline top-fold shell of the onboarding steps, set in the
  * Temari-voice quote register. Headline markup is fully caller-composed as
  * children.
  */

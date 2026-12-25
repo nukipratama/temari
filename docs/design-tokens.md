@@ -49,7 +49,7 @@ Three families, one job each:
 
 | Token | Family | Use |
 |---|---|---|
-| `font-serif` | Fraunces (italic) | Page titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
+| `font-serif` | Fraunces (italic) | Onboarding titles and Temari's voice lines (a one-liner or verdict headline, two lines at most). Multi-sentence narrator prose is sans. Renamed from `font-display` to match the prototype's own token name. |
 | `font-sans` | Plus Jakarta Sans | Everything read, **numbers included** (the **default** family). Numbers carry `tabular-nums` |
 | `font-mono` | JetBrains Mono | Code in the catalogue, the "temari" wordmark, the share-card prints and the operator's Pulse cards |
 
@@ -60,7 +60,7 @@ and the card chrome uses the same families, the server-rendered [[share-card]] i
 `font-sans` is Tailwind's default family, so numbers and prose resolve to Plus Jakarta Sans
 without a class. Its `tabular-nums` figures share one advance at every weight the app uses, so keep
 that utility on any number that changes or lines up in a column. Rule of thumb: **sans = everything
-read · serif italic = Temari's lines and page titles · mono = code**. Why numbers left mono:
+read · serif italic = Temari's lines and onboarding titles · mono = code**. Why numbers left mono:
 [[numbers-are-set-in-plus-jakarta-sans]].
 
 **Exemption — the card art layer.** The share card is art, not UI chrome: its type is composed

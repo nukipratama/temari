@@ -44,7 +44,7 @@ export default function RunHero({
             heading={
                 <header
                     data-run-morph={detail.activity_id}
-                    className="mb-3 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-start gap-2 text-center"
+                    className="hero-bar-row mb-3 grid min-h-11 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-start gap-2 text-center"
                 >
                     <div className="col-start-2">
                         <h1 className="type-body font-bold text-balance break-words">
@@ -60,7 +60,7 @@ export default function RunHero({
                             type="button"
                             onClick={onShare}
                             aria-label="Share"
-                            className="pressable focus-ring-on-sky -mt-2.5 inline-flex size-11 items-center justify-center rounded-full"
+                            className="pressable focus-ring-on-sky -mr-1 inline-flex size-11 items-center justify-center rounded-full"
                         >
                             <Icon
                                 icon={Share2}

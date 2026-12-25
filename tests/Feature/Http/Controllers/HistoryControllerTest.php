@@ -379,6 +379,21 @@ it('exposes prev / next month strings for navigation', function (): void {
             ->where('nextMonth', '2026-06'));
 });
 
+it('stops at the current month', function (?string $month): void {
+    $this->travelTo('2026-06-15 10:00:00');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get('/history?view=calendar'.($month === null ? '' : "&month={$month}"))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('month', '2026-06')
+            ->where('prevMonth', '2026-05')
+            ->where('nextMonth', null));
+})->with([
+    'opened on it' => null,
+    'asked for the month after it' => '2026-07',
+    'asked for a far month' => '2030-01',
+]);
+
 it('passes the MonthlyRecap analysis for the viewed month as the monthlyRecap prop', function (): void {
     $user = User::factory()->create();
     Analysis::factory()->done('May was dense and you held the rhythm.')->create([

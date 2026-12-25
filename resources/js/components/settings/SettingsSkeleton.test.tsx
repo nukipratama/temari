@@ -8,7 +8,7 @@ describe('SettingsSkeleton', () => {
         render(<SettingsSkeleton />);
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'tune it your way.',
+            'settings',
         );
         expect(
             screen.getAllByRole('status', { name: 'Loading' }).length,

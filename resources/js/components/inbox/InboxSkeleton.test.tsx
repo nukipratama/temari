@@ -10,7 +10,7 @@ describe('InboxSkeleton', () => {
         expect(
             screen.getByRole('heading', {
                 level: 1,
-                name: 'everything i told you, still here.',
+                name: 'inbox',
             }),
         ).toBeInTheDocument();
         expect(

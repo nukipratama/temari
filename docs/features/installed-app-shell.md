@@ -173,7 +173,13 @@ identity, pushes show a way out. Which screens count is decided in
 prefix: exactly five components carry the bottom nav (Today, Plan, Race, Trends,
 History — Race lights the `plan` tab, being a sub-page of Plan), and **everything
 else routed through `AppShell` is pushed**. That inversion is what moved Profile, Settings, Inbox and activity
-detail onto the back-chevron treatment.
+detail onto the back-chevron treatment. Race keeps the nav and still takes the chevron, to Plan, in place of
+the wordmark, and slides like a pushed screen.
+
+**A page's name shares the bar's row** beside the back chevron. A page without a hero uses
+[PageTitle](../../resources/js/components/ui/PageTitle.tsx) for it, at every width; a run, Race and Profile
+lift their hero's heading there on a phone (`.hero-bar-row` in [app.css](../../resources/css/app.css)) and keep
+it in the card from 900px. With a banner above the page the name stays in the page.
 
 Two details worth keeping:
 
@@ -438,7 +444,7 @@ going back slides it out. `navDirection` in
 target (where its chevron goes, a run's being the tab or record page it was opened from) is a
 pop; any other visit to a pushed screen is a push, from any screen, so the bell
 from Plan, the avatar menu from any tab and a run from Inbox all push. Everything
-else, a tab switch included, keeps the cross-fade, and so does a GET visit that
+else, a tab switch included (even one that reopens Race), keeps the cross-fade, and so does a GET visit that
 stays on the same path, such as a pull-to-refresh reload.
 
 All of it lives in a lazy chunk, [pushStack](../../resources/js/lib/pushStack.tsx),

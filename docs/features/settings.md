@@ -33,7 +33,7 @@ code_refs:
 
 `/settings` is the one home for user settings. They were once scattered on Profile (`/profile`), then reached via a single row at the bottom of that page. The legacy `/pengaturan` redirect was deleted along with every other legacy redirect ([routes/web.php](../../routes/web.php)).
 
-**Navigation:** one entry point, two hops. The avatar in [MobileTopBar](../../resources/js/components/MobileTopBar.tsx) links to `/profile` from every bottom-nav screen; that screen's own topbar carries a gear to `/settings`. Settings is a **pushed screen** — a back chevron to Profile, no bottom nav — so it has no in-page nav of its own. `route('settings')` → `/settings` (GET). Named route: `settings`.
+**Navigation:** one entry point, two hops. The avatar in [MobileTopBar](../../resources/js/components/MobileTopBar.tsx) links to `/profile` from every bottom-nav screen but Race; that screen's own topbar carries a gear to `/settings`. Settings is a **pushed screen** — a back chevron to Profile, no bottom nav — so it has no in-page nav of its own. `route('settings')` → `/settings` (GET). Named route: `settings`.
 
 Server entry is [SettingsController](../../app/Http/Controllers/SettingsController.php) (`__invoke`), rendering [Settings/Index](../../resources/js/pages/Settings/Index.tsx). It resolves the same Telegram payload the profile page used to (`resolveTelegram()`), including a fresh signed deep-link token per render.
 
@@ -54,7 +54,7 @@ Three cards, **your running**, **the app** and **you**, each a list of [Settings
 
 Inside the notifications and watch rows every line is one primitive. [SettingsRow](../../resources/js/components/ui/SettingsRow.tsx) takes an optional `control` slot that replaces its chevron, so toggle rows and navigation rows share a layout instead of each inventing padding and type; a row carrying a control is never itself tappable, since a row that both navigates and holds a switch gives two different outcomes for taps a few pixels apart. The switch itself is [Switch](../../resources/js/components/ui/Switch.tsx), promoted out of this page once more than one place needed it. Renamed from `Toggle.tsx` when shadcn's own `toggle.tsx` (an unrelated pressed-button control, since deleted) would have collided with it by case.
 
-The page opens with [PageHero](../../resources/js/components/ui/PageHero.tsx) and carries **no back affordance in its body**: Settings is a pushed screen, and the top bar's back chevron (to Profile) is the way out. See [[installed-app-shell]] for how the top bar decides what gets a back button.
+The page opens with its [PageTitle](../../resources/js/components/ui/PageTitle.tsx) and carries **no back affordance in its body**: Settings is a pushed screen, and the top bar's back chevron (to Profile) is the way out. See [[installed-app-shell]] for how the top bar decides what gets a back button.
 
 Under the last card, one centred line names the running build (`v0.8.0 · eaca792`): the latest release in the commit's history, then the short commit ([RunningBuild](../../app/Support/RunningBuild.php)). [ci-image.yml](../../.github/workflows/ci-image.yml) bakes both into the image, so the line is absent anywhere else. A release is published after its build is live, so its number shows from the next deploy.
 

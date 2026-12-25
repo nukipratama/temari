@@ -604,9 +604,9 @@ describe('AppShell pushed-screen skeleton', () => {
     });
 
     it.each([
-        ['Inbox', 'everything i told you, still here.', '/', 'Home', '/inbox'],
+        ['Inbox', 'inbox', '/', 'Home', '/inbox'],
         ['Profile', 'Andi', '/', 'Home', '/profile'],
-        ['Settings', 'tune it your way.', '/profile', 'Profile', '/settings'],
+        ['Settings', 'settings', '/profile', 'Profile', '/settings'],
     ])(
         'shows the %s skeleton the moment it is pushed',
         (_, title, url, from, href) => {
@@ -638,7 +638,7 @@ describe('AppShell pushed-screen skeleton', () => {
         pushVisit(pageVisit('/inbox'));
 
         expect(
-            screen.getByText('everything i told you, still here.'),
+            screen.getByRole('heading', { level: 1, name: 'inbox' }),
         ).toBeInTheDocument();
         expect(screen.getByText('current page')).not.toBeVisible();
         window.history.replaceState(null, '', '/');

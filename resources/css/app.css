@@ -822,6 +822,11 @@ body:has(#app > *) #boot-shell {
             max-width: var(--container-column-wide);
         }
     }
+    /* A page without a hero lifts its title into the top bar's row, over PageContainer's own top padding. */
+    main:first-child .page-title {
+        margin-top: -3.75rem;
+        pointer-events: none;
+    }
     @media (width < 900px) {
         main:first-child .page-hero {
             margin-top: calc(-1 * var(--top-bar));
@@ -841,6 +846,16 @@ body:has(#app > *) #boot-shell {
             bottom: calc(100% - 1px);
             height: 8rem;
             background: inherit;
+        }
+        /* A heading that shares the top bar's row, on a page whose bar holds only the back chevron. */
+        main:first-child .page-hero > [data-tone] > .hero-bar-row {
+            position: relative;
+            z-index: 20;
+            margin-top: -3.75rem;
+            pointer-events: none;
+        }
+        main:first-child .page-hero > [data-tone] > .hero-bar-row > * {
+            pointer-events: auto;
         }
     }
 }

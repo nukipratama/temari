@@ -1,6 +1,6 @@
 import { Card } from '@/components/ui/card';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
+import PageTitle from '@/components/ui/PageTitle';
 import Skeleton, { SkeletonRows } from '@/components/ui/Skeleton';
 
 const CARDS = [
@@ -12,7 +12,7 @@ const CARDS = [
 export default function SettingsSkeleton() {
     return (
         <PageContainer reveal={false} className="flex flex-col gap-4">
-            <PageHero italic>tune it your way.</PageHero>
+            <PageTitle>settings</PageTitle>
             {CARDS.map(({ name, rows }) => (
                 <Card key={name}>
                     <Skeleton className="h-6 w-28" />

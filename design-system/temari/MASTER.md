@@ -64,7 +64,7 @@ Three faces, one job each. No fourth face.
 
 | Face | Class | Speaks |
 |------|-------|--------|
-| Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **page titles** |
+| Fraunces italic | `font-serif` | **Temari's voice lines** (the one-liner, the verdict headline) and **onboarding titles** |
 | Plus Jakarta Sans | `font-sans` | Everything else, **numbers included**, always with `tabular-nums` |
 | JetBrains Mono | `font-mono` | Code in the catalogue, the wordmark, the share-card prints, the operator's Pulse cards |
 
@@ -251,7 +251,7 @@ Popovers, sheets and modals keep `surface-elev` + `shadow-e2`…`e4`
 
 ### Page Pattern
 
-1. The colour hero, or one page title (Fraunces italic) on a page without a day to show
+1. The colour hero, or a short page name beside the back arrow on a page without a day to show
 2. Soft cards, each: title → number or voice line → tiles / rows
 3. Bottom nav
 
@@ -289,7 +289,7 @@ Before delivering any UI code, verify:
 - [ ] A new or changed reusable component has its `*.examples.tsx` up to date
 - [ ] One hero or title at the top; soft cards below; no nested cards
 - [ ] Every number in sans with `tabular-nums`; no number wraps at 375px
-- [ ] Serif only on voice lines and page titles
+- [ ] Serif only on voice lines and onboarding titles
 - [ ] Every run row / plan bar shows its effort; verdicts and statuses are words or glyphs
 - [ ] At most one `horizon` CTA in view
 - [ ] `-ink` tokens for colored text; contrast guards pass (`composer gate`)

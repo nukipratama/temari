@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
+import PageTitle from '@/components/ui/PageTitle';
 import { appLayout } from '@/layouts/appLayout';
 import { cn } from '@/lib/cn';
 import { formatShortDateId } from '@/lib/pace';
@@ -34,7 +34,7 @@ export default function RecordsIndex({
         <>
             <Head title="Records" />
             <PageContainer className="flex flex-col gap-4">
-                <PageHero italic>every best, and how it came down.</PageHero>
+                <PageTitle>records</PageTitle>
 
                 {groups.map((group) => (
                     <Card key={group.key}>

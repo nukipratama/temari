@@ -442,6 +442,7 @@ describe('pushSlide directions', () => {
             ['Settings/Index', 'Profile'],
             ['Records/Index', 'Trends'],
             ['Records/Show', 'Records/Index'],
+            ['Race', 'Plan'],
         ])('pops from %s back to its back target %s', (from, to) => {
             expect(navDirection(from, to)).toBe('pop');
         });
@@ -491,7 +492,8 @@ describe('pushSlide directions', () => {
         ['Profile', true],
         ['Settings/Index', true],
         ['Home', false],
-        ['Race', false],
+        ['Race', true],
+        ['Plan', false],
     ])('counts %s as pushed: %s', (component, pushed) => {
         expect(isPushedScreen(component)).toBe(pushed);
     });

@@ -99,7 +99,7 @@ describe('Inbox', () => {
         const { container } = renderInbox([item()]);
 
         expect(
-            screen.getByText('everything i told you, still here.'),
+            screen.getByRole('heading', { level: 1, name: 'inbox' }),
         ).toBeInTheDocument();
         expect(screen.queryByText('Your run is in')).not.toBeInTheDocument();
         expect(screen.queryByText('nothing here yet.')).not.toBeInTheDocument();

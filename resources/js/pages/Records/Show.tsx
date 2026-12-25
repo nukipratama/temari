@@ -8,6 +8,7 @@ import RecordStaircase, {
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
+import PageTitle from '@/components/ui/PageTitle';
 import { SkeletonChart } from '@/components/ui/Skeleton';
 import { appLayout } from '@/layouts/appLayout';
 import { cn } from '@/lib/cn';
@@ -46,7 +47,7 @@ export default function RecordsShow({
             <Head title={title} />
             <PageContainer className="flex flex-col gap-4">
                 <header>
-                    <h1 className="type-title">{title}</h1>
+                    <PageTitle>{title}</PageTitle>
                     {current === undefined ? (
                         <>
                             <p className="type-figure mt-4 text-text-3">

@@ -97,7 +97,7 @@ describe('Settings', () => {
 
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'tune it your way.',
+            'settings',
         );
     });
 

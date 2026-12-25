@@ -16,7 +16,7 @@ export default function RunShowSkeleton({
             <div className="page-hero">
                 <EffortHero
                     tone="unknown"
-                    heading={<div className="h-13" />}
+                    heading={<div className="hero-bar-row mb-3 h-11" />}
                     action={<div className="h-32" />}
                 />
             </div>

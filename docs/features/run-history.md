@@ -166,7 +166,7 @@ week (`is_current_week`) waits for the scheduler. See [[recaps]] and
 ## Calendar — the weekly bar-chart grid
 
 [Calendar.tsx](../../resources/js/pages/Activities/Calendar.tsx) opens on the month's hero: the month
-arrows, its km, and its runs, days run and longest **consecutive-run-day streak within the visible month**
+arrows (none past the current month, which a link to a later one also opens), its km, and its runs, days run and longest **consecutive-run-day streak within the visible month**
 (`consistencyOf` in [calendarBars.ts](../../resources/js/pages/Activities/calendarBars.ts), derived
 client-side from `cells`). Then the monthly recap row, then the grid in one card. The recap row is left out
 while the month is still running, and for a closed month with nothing written or under way.

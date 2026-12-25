@@ -50,7 +50,8 @@ interface CalendarProps {
     month: string;
     monthLabel: string;
     prevMonth: string;
-    nextMonth: string;
+    /** Null on the month today is in. */
+    nextMonth: string | null;
     todayMonth: string;
     weeklySnapshots?: ReadonlyArray<WeeklySnapshotWithRecap>;
     monthlyRecap?: MonthlyRecap;
@@ -227,7 +228,7 @@ function MonthNav({
 }: Readonly<{
     label: string;
     prevMonth: string;
-    nextMonth: string;
+    nextMonth: string | null;
 }>) {
     return (
         <div className="-mx-3 -mt-2 flex items-center justify-between gap-2">
@@ -237,11 +238,15 @@ function MonthNav({
                 label="previous month"
             />
             <h1 className="type-title text-center">{label}</h1>
-            <NavButton
-                month={nextMonth}
-                icon={ChevronRight}
-                label="next month"
-            />
+            {nextMonth === null ? (
+                <span aria-hidden="true" className="size-11 flex-none" />
+            ) : (
+                <NavButton
+                    month={nextMonth}
+                    icon={ChevronRight}
+                    label="next month"
+                />
+            )}
         </div>
     );
 }
