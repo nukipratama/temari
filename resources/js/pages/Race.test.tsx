@@ -150,7 +150,6 @@ describe('Race', () => {
         );
 
         const headings = [
-            'plan',
             'Jakarta 10K',
             'your target',
             'supported',
@@ -593,20 +592,6 @@ describe('Race', () => {
         expect(screen.getByLabelText('Name (optional)')).toHaveValue(
             'Jakarta 10K, take two',
         );
-    });
-
-    it('opens with a back link to the plan instead of drawing the schedule tabs', () => {
-        render(<Race has_race={false} race={null} projection={null} />);
-
-        const back = screen.getByRole('link', { name: 'plan' });
-        expect(back).toHaveAttribute('href', '/plan');
-        expect(
-            back.compareDocumentPosition(
-                screen.getByRole('heading', { level: 1 }),
-            ),
-        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(screen.getAllByRole('link', { name: 'plan' })).toHaveLength(1);
-        expect(screen.queryByText('race goal')).not.toBeInTheDocument();
     });
 
     it('gives clear race a padded hit area', () => {

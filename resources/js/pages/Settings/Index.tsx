@@ -39,7 +39,7 @@ import TrainingPreferencesCard, {
 import TemariNudgeModal from '@/components/temari/TemariNudgeModal';
 import { Card } from '@/components/ui/card';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
+import PageTitle from '@/components/ui/PageTitle';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { appLayout } from '@/layouts/appLayout';
 import {
@@ -132,7 +132,7 @@ export default function Settings({
         <>
             <Head title="Settings" />
             <PageContainer className="flex flex-col gap-4">
-                <PageHero italic>tune it your way.</PageHero>
+                <PageTitle>settings</PageTitle>
 
                 <Card>
                     <h2 className="type-title mb-1">your running</h2>

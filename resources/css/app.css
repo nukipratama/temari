@@ -822,6 +822,11 @@ body:has(#app > *) #boot-shell {
             max-width: var(--container-column-wide);
         }
     }
+    /* A page without a hero lifts its title into the top bar's row, over PageContainer's own top padding. */
+    main:first-child .page-title {
+        margin-top: -3.75rem;
+        pointer-events: none;
+    }
     @media (width < 900px) {
         main:first-child .page-hero {
             margin-top: calc(-1 * var(--top-bar));

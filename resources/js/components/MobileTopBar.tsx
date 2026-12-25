@@ -14,6 +14,7 @@ import {
     parseContextualOrigin,
     subscribeToContextualOrigin,
 } from '@/lib/navigationMemory';
+import { RACE_PATH } from '@/lib/navRoutes';
 import { pendingTabSnapshot, subscribePendingTab } from '@/lib/pendingTab';
 import { TOP_BAR_ICON_CLASS } from '@/lib/variants';
 
@@ -47,7 +48,10 @@ export default function MobileTopBar() {
         () => null,
     );
     const screen =
-        pending === null ? page.component : (pending.pushed?.screen ?? null);
+        pending === null
+            ? page.component
+            : (pending.pushed?.screen ??
+              (pending.href.split('?')[0] === RACE_PATH ? 'Race' : null));
     const back =
         screen === null
             ? null

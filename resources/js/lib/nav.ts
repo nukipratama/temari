@@ -70,6 +70,7 @@ export const BACK_TARGETS: Readonly<Record<string, BackTarget>> = {
     'Runs/Show': { href: '/history', label: 'History' },
     Inbox: TODAY,
     Profile: TODAY,
+    Race: { href: '/plan', label: 'Plan' },
     'Settings/Index': { href: '/profile', label: 'Profile' },
     'Records/Index': { href: '/trends', label: 'Trends' },
     'Records/Show': { href: '/records', label: 'Records' },
@@ -128,7 +129,7 @@ export function defaultTabHrefFor(
 }
 
 /**
- * Where a pushed screen's back chevron goes, or null on a bottom-nav screen.
+ * Where a pushed screen's back chevron goes, or null on a tab's own screen.
  * A fixed parent, not `history.back()`: a deep link from a notification or a
  * shared URL opens these cold with nothing behind them.
  */
@@ -137,7 +138,7 @@ export function backTargetFor(
     origin: ContextualOrigin | null = null,
 ): BackTarget | null {
     if (navTabFor(component) !== null) {
-        return null;
+        return BACK_TARGETS[component] ?? null;
     }
 
     if (component === 'Runs/Show' && origin !== null) {

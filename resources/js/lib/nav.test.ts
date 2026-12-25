@@ -91,7 +91,10 @@ describe('nav', () => {
     describe('backTargetFor', () => {
         it('gives no back target to a bottom-nav screen', () => {
             expect(backTargetFor('Home')).toBeNull();
-            expect(backTargetFor('Race')).toBeNull();
+            expect(backTargetFor('Race')).toEqual({
+                href: '/plan',
+                label: 'Plan',
+            });
         });
 
         it('sends each pushed screen to its fixed parent', () => {

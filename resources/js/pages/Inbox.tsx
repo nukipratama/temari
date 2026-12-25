@@ -10,7 +10,7 @@ import TemariMascot from '@/components/temari/TemariMascot';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/Icon';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
+import PageTitle from '@/components/ui/PageTitle';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useSharedProps } from '@/hooks/useSharedProps';
 import { appLayout } from '@/layouts/appLayout';
@@ -103,9 +103,7 @@ export default function Inbox({
             <Head title="Inbox" />
             <PageContainer className="flex flex-col gap-4">
                 <header>
-                    <PageHero italic>
-                        everything i told you, still here.
-                    </PageHero>
+                    <PageTitle>inbox</PageTitle>
                     {unread > 0 && (
                         <div className="mt-2 flex items-baseline justify-between gap-3">
                             <p className="type-label text-text-2">

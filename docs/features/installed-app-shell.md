@@ -173,7 +173,13 @@ identity, pushes show a way out. Which screens count is decided in
 prefix: exactly five components carry the bottom nav (Today, Plan, Race, Trends,
 History — Race lights the `plan` tab, being a sub-page of Plan), and **everything
 else routed through `AppShell` is pushed**. That inversion is what moved Profile, Settings, Inbox and activity
-detail onto the back-chevron treatment.
+detail onto the back-chevron treatment. Race keeps the nav and still takes the chevron, to Plan, in place of
+the wordmark, and slides like a pushed screen.
+
+**A page's name shares the bar's row** beside the back chevron. A page without a hero uses
+[PageTitle](../../resources/js/components/ui/PageTitle.tsx) for it, at every width; a run, Race and Profile
+lift their hero's heading there on a phone (`.hero-bar-row` in [app.css](../../resources/css/app.css)) and keep
+it in the card from 900px. With a banner above the page the name stays in the page.
 
 Two details worth keeping:
 

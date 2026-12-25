@@ -5,7 +5,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { writeContextualOrigin } from '@/lib/navigationMemory';
-import { trackTabVisits } from '@/lib/pendingTab';
+import { showPending, trackTabVisits } from '@/lib/pendingTab';
 import { startPushStack } from '@/lib/pushStack';
 import { makeUser, setMockPage } from '@/test/setup';
 
@@ -36,6 +36,7 @@ describe('MobileTopBar', () => {
         ['Inbox', '/', 'Today'],
         ['Profile', '/', 'Today'],
         ['Settings/Index', '/profile', 'Profile'],
+        ['Race', '/plan', 'Plan'],
         ['Collection/Accessories', '/', 'Today'],
     ])(
         'replaces the brand mark with a back button on %s',
@@ -49,7 +50,7 @@ describe('MobileTopBar', () => {
         },
     );
 
-    it.each(['Home', 'History', 'Trends', 'Plan', 'Race'])(
+    it.each(['Home', 'History', 'Trends', 'Plan'])(
         'keeps the brand mark and shows no back button on %s',
         (component) => {
             setMockPage({}, '/x', component);
@@ -59,6 +60,25 @@ describe('MobileTopBar', () => {
             expect(screen.queryByLabelText(/^Back to/)).not.toBeInTheDocument();
         },
     );
+
+    it('shows the way back to Plan while Race is still loading', () => {
+        setMockPage({}, '/', 'Home');
+        render(<MobileTopBar />);
+
+        act(() =>
+            showPending({
+                tab: 'plan',
+                from: 'Home',
+                href: '/race',
+                scrollY: 0,
+                visit: {} as PendingVisit,
+            }),
+        );
+        expect(screen.getByLabelText('Back to Plan')).toBeInTheDocument();
+
+        act(() => showPending(null));
+        expect(screen.getByLabelText('Home')).toBeInTheDocument();
+    });
 
     it('carries the gear to Settings on Profile, as the prototype does', () => {
         setMockPage({ auth: { user: makeUser() } }, '/profile', 'Profile');

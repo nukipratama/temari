@@ -15,16 +15,12 @@ const ACTIVE_RACE = {
 };
 
 describe('RaceSkeleton', () => {
-    it('titles the page and links back to the plan before a race is known', () => {
+    it('titles the page before a race is known', () => {
         render(<RaceSkeleton />);
 
         expect(
             screen.getByRole('heading', { level: 1, name: 'your race' }),
         ).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'plan' })).toHaveAttribute(
-            'href',
-            '/plan',
-        );
     });
 
     it('names the race and its day, in the color of race day when it is today', () => {

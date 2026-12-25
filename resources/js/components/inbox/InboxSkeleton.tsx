@@ -1,12 +1,12 @@
 import { Card } from '@/components/ui/card';
 import PageContainer from '@/components/ui/PageContainer';
-import PageHero from '@/components/ui/PageHero';
+import PageTitle from '@/components/ui/PageTitle';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 
 export default function InboxSkeleton() {
     return (
         <PageContainer reveal={false} className="flex flex-col gap-4">
-            <PageHero italic>everything i told you, still here.</PageHero>
+            <PageTitle>inbox</PageTitle>
             <Card>
                 <SkeletonRows count={5} />
             </Card>

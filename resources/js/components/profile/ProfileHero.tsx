@@ -25,10 +25,12 @@ export function ProfileHeading({
     firstRunAt = null,
 }: Readonly<{ name: string; firstRunAt?: string | null }>) {
     return (
-        <header className="mb-3 text-center">
+        <header className="hero-bar-row mb-3 min-h-11 text-center max-[900px]:px-22">
             <h1 className="type-title text-balance break-words">{name}</h1>
             {firstRunAt && (
-                <p className="type-label">{runningSince(firstRunAt)}</p>
+                <p className="type-label text-balance">
+                    {runningSince(firstRunAt)}
+                </p>
             )}
         </header>
     );
