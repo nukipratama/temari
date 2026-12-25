@@ -286,7 +286,7 @@ describe('stickers', () => {
                 );
 
                 expect(rows.map((row) => row.value).join(' ')).toBe(EIGHT);
-                expect(rows[0]?.size).toBe(62);
+                expect(rows[0]?.size).toBe(50);
             }
         });
 

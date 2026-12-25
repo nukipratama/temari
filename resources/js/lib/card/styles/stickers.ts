@@ -151,7 +151,7 @@ function routePlace(f: PrintFacts, ink: string): string {
 }
 
 const LINE_WIDTH = 1088;
-const LINE_SIZE = 62;
+const LINE_SIZE = 50;
 const LINE_HEIGHT = 1100;
 const LINE_FONT: Font = { weight: 650 };
 const LINE_LEADING = 1.42;
