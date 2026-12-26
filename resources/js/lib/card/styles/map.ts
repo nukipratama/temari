@@ -65,6 +65,8 @@ export function renderMap(facts: PrintFacts): CardDrawing {
                   })) +
             header(facts, facts.date, paint) +
             summary(facts, paint).svg,
-        `<clipPath id="map"><rect x="0" y="0" width="${CARD_WIDTH}" height="${num(MAP_HEIGHT)}"/></clipPath>`,
+        {
+            defs: `<clipPath id="map"><rect x="0" y="0" width="${CARD_WIDTH}" height="${num(MAP_HEIGHT)}"/></clipPath>`,
+        },
     );
 }

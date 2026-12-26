@@ -242,6 +242,22 @@ describe('every card at its natural height', () => {
         },
     );
 
+    it.each(CARD_STYLES)(
+        'cuts the whole %s export to the shared corner, however tall it is',
+        (style) => {
+            walk((svg, name) => {
+                const height = /viewBox="0 0 1080 (\d+)"/.exec(svg)?.[1];
+
+                expect(svg, name).toContain(
+                    `<mask id="card"><rect x="0" y="0" width="1080" height="${height}" rx="88"`,
+                );
+                expect(svg, name).toMatch(
+                    /<\/defs><g mask="url\(#card\)">.*<\/g><\/svg>$/,
+                );
+            }, style);
+        },
+    );
+
     it('makes a card taller than 4:5 only for a long list of reps', () => {
         for (const style of CARD_STYLES) {
             for (const [name, payload] of runs) {

@@ -639,7 +639,7 @@ function PrintSlot({
                 src={showing.url}
                 alt={`${label} print`}
                 className={cn(
-                    'block max-h-full max-w-full rounded-panel transition-opacity',
+                    'block max-h-full max-w-full transition-opacity',
                     state.print === null ? 'opacity-[0.34]' : '',
                 )}
             />

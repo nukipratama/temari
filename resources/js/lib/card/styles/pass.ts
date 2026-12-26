@@ -33,7 +33,6 @@ import {
     cardDoc,
     circle,
     fitRows,
-    group,
     line,
     path,
     rect,
@@ -43,7 +42,6 @@ import {
 import { CARD_WIDTH } from '@/lib/card/types';
 import { computeBarWidth, paceScale, paceSecOf } from '@/lib/splits';
 
-const CORNER = 88;
 const NOTCH = 37;
 const BAND = 170;
 const FIGURE_Y = 446;
@@ -74,12 +72,10 @@ export function renderPass(facts: PrintFacts): CardDrawing {
         bars +
         foot(rows, tone, tear + FOOT_PAD, footHeight, bars === '');
     const cut =
-        `<mask id="pass">${rect(0, 0, CARD_WIDTH, CARD_HEIGHT, { fill: '#fff', radius: CORNER })}` +
         circle(0, tear, NOTCH, { fill: '#000' }) +
-        circle(CARD_WIDTH, tear, NOTCH, { fill: '#000' }) +
-        '</mask>';
+        circle(CARD_WIDTH, tear, NOTCH, { fill: '#000' });
 
-    return cardDoc(CARD_HEIGHT, group(body, { mask: 'url(#pass)' }), cut);
+    return cardDoc(CARD_HEIGHT, body, { cut });
 }
 
 function routeWindow(

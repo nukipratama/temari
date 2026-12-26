@@ -65,7 +65,7 @@ because a shared image has no ground to follow. Only the popup's own chrome is g
 | Card | Composition | No route |
 |---|---|---|
 | Run | The run page's hero: the ring of kms round the route, the big figure with its facts beside it, one line of what and where | Temari's face in the ring |
-| Pass | A boarding pass: a band in the run's colour, the figure, the route in a window, and a tear-off foot with a bar per km. Its corners and notches are see-through | Temari's face in the window |
+| Pass | A boarding pass: a band in the run's colour, the figure, the route in a window, and a tear-off foot with a bar per km. Its notches are see-through | Temari's face in the window |
 | Map | The route over contours in the run's colour, the figure and its facts on paper under it | Not offered |
 | Splits | A bar per stretch of a workout, or per km of a race, its height the stretch's speed, the fastest in the accent; warm-up and cool-down are faint, recoveries thin and unnumbered | Draws no route |
 
@@ -74,6 +74,10 @@ the same geometry as the page's `RunRing`: one arc per km, a faster km thicker, 
 past 12 km.
 
 Every card is 1080×1350. Only the splits card grows, for the list of a session of more than ten reps.
+
+Every card's corners are rounded and see-through, cut by one mask in `cardDoc()`
+([svg.ts](../../resources/js/lib/card/svg.ts)), and the popup rounds nothing itself, so the preview
+shows the file's own corners. An app that saves the PNG as a JPEG fills them with a solid colour.
 
 **What the figure is.** [RunForm](../../app/Services/Run/Story/Card/RunForm.php) resolves to race
 (Strava `workout_type` 1), then PR, then long, then no-GPS, then easy. A race and a PR lead with the

@@ -42,7 +42,9 @@ const paces = (svg: string) =>
     values(svg).filter((value) => /^\d:\d\d$/.test(value));
 
 function rects(svg: string) {
-    return [...svg.matchAll(/<rect([^>]*)\/>/g)].map((match) => ({
+    const body = svg.replace(/<defs>.*<\/defs>/, '');
+
+    return [...body.matchAll(/<rect([^>]*)\/>/g)].map((match) => ({
         fill: /fill="([^"]+)"/.exec(match[1] ?? '')?.[1] ?? '',
         opacity: /fill-opacity="([^"]+)"/.exec(match[1] ?? '')?.[1] ?? null,
         height: Number(/height="([^"]+)"/.exec(match[1] ?? '')?.[1] ?? 0),

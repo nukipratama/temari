@@ -61,13 +61,28 @@ describe('svg primitives', () => {
     });
 
     it('exports a card 1080 wide, as tall as it is asked to be', () => {
-        const card = cardDoc(1620, '<g/>', '<mask/>');
+        const card = cardDoc(1620, '<g/>');
 
         expect(card.height).toBe(1620);
         expect(card.svg).toContain(
             'width="1080" height="1620" viewBox="0 0 1080 1620"',
         );
-        expect(card.svg).toContain('<defs><mask/></defs>');
+    });
+
+    it('cuts every card to one corner, with its own defs and cuts beside it', () => {
+        const corner =
+            '<rect x="0" y="0" width="1080" height="1620" rx="88" fill="#fff"/>';
+
+        const plain = cardDoc(1620, '<path/>').svg;
+        expect(plain).toContain(
+            `<defs><mask id="card">${corner}</mask></defs>`,
+        );
+        expect(plain).toContain('<g mask="url(#card)"><path/></g>');
+        expect(
+            cardDoc(1620, '', { defs: '<clipPath/>', cut: '<circle/>' }).svg,
+        ).toContain(
+            `<defs><mask id="card">${corner}<circle/></mask><clipPath/></defs>`,
+        );
     });
 
     it("draws TemariMark's own arcs in the one ink it is given", () => {
