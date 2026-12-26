@@ -229,6 +229,18 @@ describe('every card at its natural height', () => {
     });
 
     it.each(CARD_STYLES)(
+        'is checked by guards that see inside the masked %s export',
+        (style) => {
+            const { svg } = buildCardSvg(splitFacts('eight'), ALL_FACTS, style);
+            const stray = '<text x="1070" y="700" font-size="40">stray</text>';
+            const broken = svg.replace(/<\/g><\/svg>$/, `${stray}${stray}$&`);
+
+            expect(offCard(broken)).toEqual(['"stray"', '"stray"']);
+            expect(overlaps(broken)).toContain('"stray" over "stray"');
+        },
+    );
+
+    it.each(CARD_STYLES)(
         'draws nothing past the edge of the %s export, for every run, effort and set of chips',
         (style) => {
             walk((svg, name) => expect(offCard(svg), name).toEqual([]), style);

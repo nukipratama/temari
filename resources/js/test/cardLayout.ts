@@ -208,13 +208,13 @@ function shapeBox(element: Element): Box {
 }
 
 function isMark(group: Element): boolean {
-    const paths = [...group.querySelectorAll('path')].map((path) =>
-        path.getAttribute('d'),
+    const shapes = [...group.querySelectorAll(':not(g)')].map((shape) =>
+        shape.getAttribute('d'),
     );
 
     return (
-        paths.length > 0 &&
-        paths.every((d) => d === MARK_ARCS.outer || d === MARK_ARCS.inner)
+        shapes.length > 0 &&
+        shapes.every((d) => d === MARK_ARCS.outer || d === MARK_ARCS.inner)
     );
 }
 
