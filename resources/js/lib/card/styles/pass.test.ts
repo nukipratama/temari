@@ -23,11 +23,12 @@ const bars = (svg: string) =>
     ].map((match) => Number(match[2]));
 
 describe('pass card', () => {
-    it("cuts its corners and notches out, under a band in the run's colour", () => {
+    it("cuts its notches out, under a band in the run's colour", () => {
         const svg = render();
 
-        expect(svg).toContain('mask="url(#pass)"');
-        expect(svg.match(/<circle[^>]*fill="#000"/g)).toHaveLength(2);
+        expect(svg).toMatch(
+            /<mask id="card"><rect[^>]*\/>(<circle[^>]*fill="#000"\/>){2}<\/mask>/,
+        );
         expect(svg).toContain(`height="170" fill="${LEAF_DEEP}"`);
         expect(render({ form: 'race' })).toContain(
             `height="170" fill="${HORIZON}"`,

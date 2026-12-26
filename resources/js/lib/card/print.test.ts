@@ -229,6 +229,18 @@ describe('every card at its natural height', () => {
     });
 
     it.each(CARD_STYLES)(
+        'is checked by guards that see inside the masked %s export',
+        (style) => {
+            const { svg } = buildCardSvg(splitFacts('eight'), ALL_FACTS, style);
+            const stray = '<text x="1070" y="700" font-size="40">stray</text>';
+            const broken = svg.replace(/<\/g><\/svg>$/, `${stray}${stray}$&`);
+
+            expect(offCard(broken)).toEqual(['"stray"', '"stray"']);
+            expect(overlaps(broken)).toContain('"stray" over "stray"');
+        },
+    );
+
+    it.each(CARD_STYLES)(
         'draws nothing past the edge of the %s export, for every run, effort and set of chips',
         (style) => {
             walk((svg, name) => expect(offCard(svg), name).toEqual([]), style);
@@ -239,6 +251,22 @@ describe('every card at its natural height', () => {
         'sets no text or pill of the %s export over another, for every run, effort and set of chips',
         (style) => {
             walk((svg, name) => expect(overlaps(svg), name).toEqual([]), style);
+        },
+    );
+
+    it.each(CARD_STYLES)(
+        'cuts the whole %s export to the shared corner, however tall it is',
+        (style) => {
+            walk((svg, name) => {
+                const height = /viewBox="0 0 1080 (\d+)"/.exec(svg)?.[1];
+
+                expect(svg, name).toContain(
+                    `<mask id="card"><rect x="0" y="0" width="1080" height="${height}" rx="88"`,
+                );
+                expect(svg, name).toMatch(
+                    /<\/defs><g mask="url\(#card\)">.*<\/g><\/svg>$/,
+                );
+            }, style);
         },
     );
 

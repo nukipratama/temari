@@ -142,8 +142,28 @@ export interface CardDrawing {
     height: number;
 }
 
-export function cardDoc(height: number, body: string, defs = ''): CardDrawing {
-    return { svg: doc(CARD_WIDTH, height, body, defs), height };
+const CORNER = 88;
+
+/** Every card's corners are see-through; `cut` takes out more, drawn in black. */
+export function cardDoc(
+    height: number,
+    body: string,
+    { defs = '', cut = '' }: { defs?: string; cut?: string } = {},
+): CardDrawing {
+    const shape = rect(0, 0, CARD_WIDTH, height, {
+        fill: '#fff',
+        radius: CORNER,
+    });
+
+    return {
+        svg: doc(
+            CARD_WIDTH,
+            height,
+            group(body, { mask: 'url(#card)' }),
+            `<mask id="card">${shape}${cut}</mask>${defs}`,
+        ),
+        height,
+    };
 }
 
 export interface TextOptions extends Font {
