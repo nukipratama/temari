@@ -58,10 +58,13 @@ final readonly class GoalPaceWork
     public static function forWeek(PlanInputs $inputs, Carbon $weekStart, PlanPhase $phase): ?self
     {
         $distanceM = $inputs->raceDistanceM;
-        $goalTimeSec = in_array($inputs->raceAmbitionState, self::STEPPING_STONE_BANDS, true)
-            ? $inputs->raceSteppingStoneTimeSec
-            : $inputs->raceGoalTimeSec;
-        if (!$inputs->raceDate instanceof Carbon || $distanceM === null || $goalTimeSec === null || $goalTimeSec <= 0
+        $goalPace = $distanceM === null || $inputs->raceGoalTimeSec === null || $inputs->raceGoalTimeSec <= 0
+            ? null
+            : (int) round($inputs->raceGoalTimeSec / ($distanceM / 1000));
+        $workPace = in_array($inputs->raceAmbitionState, self::STEPPING_STONE_BANDS, true)
+            ? $inputs->raceSteppingStonePaceSecPerKm
+            : $goalPace;
+        if (!$inputs->raceDate instanceof Carbon || $distanceM === null || $workPace === null
             || ! RaceSupport::forDistance($distanceM)->dedicatedPreparation()
             || ! in_array($inputs->raceAmbitionState, self::BANDS, true)
             || ($inputs->raceAmbitionGapPct ?? 0.0) < -RaceAmbitionAssessor::ON_TRACK_WITHIN * 100
@@ -73,11 +76,9 @@ final readonly class GoalPaceWork
         return new self(
             self::kindFor($distanceM),
             (int) round($distanceM),
-            (int) round($goalTimeSec / ($distanceM / 1000)),
+            $workPace,
             $inputs->raceAmbitionState,
-            $inputs->raceAmbitionState === RaceAmbitionState::Ambitious && $inputs->raceGoalTimeSec !== null && $inputs->raceGoalTimeSec > 0
-                ? (int) round($inputs->raceGoalTimeSec / ($distanceM / 1000))
-                : null,
+            $inputs->raceAmbitionState === RaceAmbitionState::Ambitious && $goalPace !== null && $goalPace < $workPace ? $goalPace : null,
             $phase === PlanPhase::Taper && self::formFor(self::kindFor($distanceM)) === SessionType::Interval
                 ? SegmentGenerator::workUnitMinutes(SessionType::Interval, PlanPhase::Peak, 0)
                 : null,

@@ -55,7 +55,7 @@ class VdotEstimator
     private array $effortsByUser = [];
 
     /** @var array<int, array<array-key, list<TimedRun>>> */
-    private array $longRunsByUser = [];
+    private array $floorRunsByUser = [];
 
     /** @var array<int, Collection<int, PerformanceEvidence>> */
     private array $evidenceByUser = [];
@@ -68,6 +68,9 @@ class VdotEstimator
 
     /** @var array<int, Collection<int, PlannedSession>> */
     private array $qualitySessionsByUser = [];
+
+    /** @var array<int, array<string, bool>> */
+    private array $raceDaysByUser = [];
 
     /** @var array<string, float> */
     private array $raceTimes = [];
@@ -121,6 +124,8 @@ class VdotEstimator
 
     private const string TRAINING_RUN_CATEGORY = 'training_run';
 
+    private const float RACE_ATTEMPT_MIN_SHARE = 0.5;
+
     /** @return VdotEstimate|null */
     public function estimate(User $user, ?Carbon $asOf = null): ?array
     {
@@ -139,11 +144,12 @@ class VdotEstimator
         unset($this->projections[$user->id]);
         unset($this->effortProjections[$user->id]);
         unset($this->effortsByUser[$user->id]);
-        unset($this->longRunsByUser[$user->id]);
+        unset($this->floorRunsByUser[$user->id]);
         unset($this->evidenceByUser[$user->id]);
         unset($this->anchorsByUser[$user->id]);
         unset($this->racesByUser[$user->id]);
         unset($this->qualitySessionsByUser[$user->id]);
+        unset($this->raceDaysByUser[$user->id]);
         $this->hardEfforts->forget($user->id);
     }
 
@@ -259,7 +265,7 @@ class VdotEstimator
                 $eventDates[$effort['known_on']->toDateString()] = $effort['known_on'];
             }
         }
-        foreach ($this->longRunsBetween($user, $distance, $capture->copy()->addDay()->getTimestamp(), $today->getTimestamp() - 1) as $long) {
+        foreach ($this->floorRunsBetween($user, $distance, $capture->copy()->addDay()->getTimestamp(), $today->getTimestamp() - 1) as $long) {
             $day = $long['run']['date'];
             $eventDates[$day->toDateString()] ??= $day->copy()->startOfDay();
         }
@@ -418,7 +424,7 @@ class VdotEstimator
         return $belowWeight >= 0.5 ? $pair : array_reverse($pair);
     }
 
-    /** @param Effort $effort */
+    /** @param  array{distance_m: float, time_sec: float, ...}  $effort */
     private function projectedTime(array $effort, float $distance, float $k): float
     {
         $powerLaw = $effort['time_sec'] * ($distance / $effort['distance_m']) ** $k;
@@ -438,11 +444,13 @@ class VdotEstimator
     {
         $best = null;
         $bestTime = null;
-        foreach ($this->longRunsBetween($user, $distance, $from, $until) as ['run' => $run, 'confirmed' => $confirmed]) {
+        foreach ($this->floorRunsBetween($user, $distance, $from, $until) as ['run' => $run, 'confirmed' => $confirmed]) {
             if ($confirmed) {
                 continue;
             }
-            $time = $run['time_sec'] * ($distance / $run['distance_m']) ** $k;
+            $time = $run['distance_m'] < $distance
+                ? $this->projectedTime($run, $distance, $k)
+                : $run['time_sec'] * ($distance / $run['distance_m']) ** $k;
             if ($bestTime === null || $time < $bestTime) {
                 $bestTime = $time;
                 $best = $run;
@@ -455,39 +463,41 @@ class VdotEstimator
     }
 
     /**
-     * The runs of at least the given distance that started between two moments, both included, oldest first.
+     * The runs that can floor the given distance and started between two moments, both included, oldest first.
      *
      * @return list<TimedRun>
      */
-    private function longRunsBetween(User $user, float $distance, int $from, int $until): array
+    private function floorRunsBetween(User $user, float $distance, int $from, int $until): array
     {
-        $runs = $this->longRuns($user, $distance);
+        $runs = $this->floorRuns($user, $distance);
         $first = self::firstFrom($runs, $from);
 
         return array_slice($runs, $first, max(0, self::firstFrom($runs, $until + 1) - $first));
     }
 
     /**
-     * The runs of at least the given distance, oldest first.
+     * The runs that can floor the given distance, oldest first: any at least that long, and on a race day any at least half as long.
      *
      * @return list<TimedRun>
      */
-    private function longRuns(User $user, float $distance): array
+    private function floorRuns(User $user, float $distance): array
     {
         $key = (string) $distance;
-        if (isset($this->longRunsByUser[$user->id][$key])) {
-            return $this->longRunsByUser[$user->id][$key];
+        if (isset($this->floorRunsByUser[$user->id][$key])) {
+            return $this->floorRunsByUser[$user->id][$key];
         }
 
         $confirmed = $this->evidenceForUser($user)->pluck('activity_id')->filter()->flip()->all();
-        $longRuns = [];
+        $floorRuns = [];
+        $raceDays = $this->raceDaysForUser($user);
         foreach (($this->hardEfforts)($user->id)['runs'] as $run) {
-            if ($run['distance_m'] >= $distance) {
-                $longRuns[] = ['run' => $run, 'at' => $run['date']->getTimestamp(), 'confirmed' => isset($confirmed[$run['activity_id']])];
+            $needed = isset($raceDays[$run['date']->toDateString()]) ? $distance * self::RACE_ATTEMPT_MIN_SHARE : $distance;
+            if ($run['distance_m'] >= $needed) {
+                $floorRuns[] = ['run' => $run, 'at' => $run['date']->getTimestamp(), 'confirmed' => isset($confirmed[$run['activity_id']])];
             }
         }
 
-        return $this->longRunsByUser[$user->id][$key] = $longRuns;
+        return $this->floorRunsByUser[$user->id][$key] = $floorRuns;
     }
 
     /** @param list<TimedRun> $runs oldest first */
@@ -759,6 +769,19 @@ class VdotEstimator
         return $this->racesByUser[$user->id] ??= RaceGoal::query()->where('user_id', $user->id)
             ->orderByDesc('created_at')->orderByDesc('id')
             ->get(['id', 'user_id', 'distance_m', 'goal_time_sec', 'created_at', 'completed_at']);
+    }
+
+    /** @return array<string, bool> */
+    private function raceDaysForUser(User $user): array
+    {
+        return $this->raceDaysByUser[$user->id] ??= PlannedSession::query()
+            ->where('user_id', $user->id)
+            ->where(fn (Builder $query): Builder => $query
+                ->where('session_type', SessionType::Race)
+                ->orWhere('race_moved_ran_km', '>', 0))
+            ->get(['id', 'date'])
+            ->mapWithKeys(fn (PlannedSession $session): array => [$session->date->toDateString() => true])
+            ->all();
     }
 
     /** @return Collection<int, PlannedSession> */

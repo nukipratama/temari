@@ -72,9 +72,9 @@ function goalPaceInputs(
         longRunCapKm: 32.0,
         recentPrescriptions: $recent,
         raceAmbitionState: $band,
-        raceSteppingStoneTimeSec: match ($band) {
-            RaceAmbitionState::Unsupported => RaceAmbitionAssessor::steppingStoneTimeSec($goalTimeSec),
-            RaceAmbitionState::Ambitious => RaceAmbitionAssessor::steppingStoneTimeSec((int) round($goalTimeSec * GOAL_PACE_AMBITIOUS_SUPPORTED)),
+        raceSteppingStonePaceSecPerKm: match ($band) {
+            RaceAmbitionState::Unsupported => (int) round(RaceAmbitionAssessor::steppingStoneTimeSec($goalTimeSec) / ($distanceM / 1000)),
+            RaceAmbitionState::Ambitious => (int) round(RaceAmbitionAssessor::steppingStoneTimeSec((int) round($goalTimeSec * GOAL_PACE_AMBITIOUS_SUPPORTED)) / ($distanceM / 1000)),
             default => null,
         },
         timeTrialEvidenceDates: [$raceDate->toDateString()],

@@ -62,7 +62,7 @@ function baselineWithEasyPace(?int $easySecPerKm): TrainingBaseline
         new ResolveRecentLongestRunAction(),
         new ResolveRecentEasyPaceAction(),
         new ResolveSeasonAction(),
-        new RaceAmbitionAssessor($vdot),
+        new RaceAmbitionAssessor($vdot, $paces),
     );
 }
 

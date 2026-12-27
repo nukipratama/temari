@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Enums\SessionType;
 use App\Models\Activity;
 use App\Models\ActivityDetail;
 use App\Models\FitnessAnchor;
 use App\Models\PerformanceEvidence;
 use App\Models\PersonalRecord;
+use App\Models\PlannedSession;
 use App\Models\RaceGoal;
 use App\Models\User;
 use App\Services\Run\Metrics\FallOffExponent;
@@ -258,6 +260,83 @@ it('never lets a training run lower the supported time or stand in for an effort
     vdotEstimator()->forget($user);
 
     expect(nonNull(vdotEstimator()->estimate($user))['source_category'])->toBe('10km');
+});
+
+function plainRun(User $user, string $date, int $meters, int $seconds): Activity
+{
+    $run = Activity::factory()->for($user)->create();
+    ActivityDetail::factory()->for($run)->create([
+        'start_date_local' => $date.' 06:00:00', 'distance' => $meters, 'elapsed_time' => $seconds, 'workout_type' => 0, 'stream_summary' => null,
+    ]);
+
+    return $run;
+}
+
+it('counts a race attempt cut short at half the distance or more, projected with the athlete\'s fall-off', function (array $raceDay): void {
+    $user = User::factory()->create();
+    recordRun($user, '2026-08-20', 10_000, 3_900);
+    $attempt = plainRun($user, '2026-09-25', 7_000, 2_520);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-25', ...$raceDay]);
+
+    $estimate = nonNull(vdotEstimator()->estimate($user));
+    $powerLaw = 2_520 * (10 / 7) ** Numeric::float(data_get($estimate, 'k'));
+    $equivalent = nonNull(vdotEstimator()->raceTimeForVdot(nonNull(vdotEstimator()->vdotFromTimeAndDistance(2_520, 7_000)), 10_000));
+
+    expect(supportedTime(vdotEstimator(), $estimate))->toEqualWithDelta(max($powerLaw, $equivalent), 6.0)->toBeLessThan(3_850.0)
+        ->and($estimate['source_category'])->toBe('training_run')
+        ->and(data_get($estimate, 'source_activity_id'))->toBe($attempt->id)
+        ->and(data_get($estimate, 'distance_m'))->toBe(7_000)
+        ->and($estimate['confidence'])->toBe('provisional');
+})->with([
+    'on race day' => [['session_type' => SessionType::Race, 'race_distance_m' => 10_000]],
+    'after the race moved away' => [['session_type' => SessionType::Easy, 'race_moved_ran_km' => 7.0]],
+]);
+
+it('ignores a cut-short run that says nothing about race fitness', function (string $raceDate, int $meters, int $seconds): void {
+    $user = User::factory()->create();
+    recordRun($user, '2026-08-20', 10_000, 3_900);
+    $before = nonNull(vdotEstimator()->estimate($user));
+    plainRun($user, '2026-09-25', $meters, $seconds);
+    PlannedSession::factory()->for($user)->create(['date' => $raceDate, 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    vdotEstimator()->forget($user);
+
+    $after = nonNull(vdotEstimator()->estimate($user));
+
+    expect($after['vdot'])->toBe($before['vdot'])
+        ->and($after['source_category'])->toBe('10km');
+})->with([
+    'slower than the supported time' => ['2026-09-25', 7_000, 3_200],
+    'under half the race distance' => ['2026-09-25', 4_900, 1_500],
+    'not on a race day' => ['2026-09-26', 7_000, 2_520],
+]);
+
+it('ignores another athlete\'s race day', function (): void {
+    $user = User::factory()->create();
+    recordRun($user, '2026-08-20', 10_000, 3_900);
+    plainRun($user, '2026-09-25', 7_000, 2_520);
+    PlannedSession::factory()->create(['date' => '2026-09-25', 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+
+    expect(nonNull(vdotEstimator()->estimate($user))['source_category'])->toBe('10km');
+});
+
+it('caps a rise from a cut-short race attempt like any unconfirmed record', function (): void {
+    $user = User::factory()->create();
+    recordRun($user, '2026-08-01', 10_000, 3_900);
+    FitnessAnchor::query()->create([
+        'user_id' => $user->id, 'vdot' => 1, 'quality_vdot' => 1, 'source_category' => 'race', 'source_value_sec' => 3900,
+        'set_at' => '2026-08-01', 'captured_at' => '2026-08-02 08:00:00',
+    ]);
+    $baseline = nonNull(vdotEstimator()->estimate($user, Carbon::parse('2026-09-09')))['vdot'];
+    plainRun($user, '2026-09-10', 7_000, 2_200);
+    PlannedSession::factory()->for($user)->create(['date' => '2026-09-10', 'session_type' => SessionType::Race, 'race_distance_m' => 10_000]);
+    vdotEstimator()->forget($user);
+
+    $sameDay = nonNull(vdotEstimator()->estimate($user, Carbon::parse('2026-09-10')));
+    $weekLater = nonNull(vdotEstimator()->estimate($user, Carbon::parse('2026-09-18')));
+
+    expect($sameDay['vdot'])->toBe(round($baseline + 1.0, 1))
+        ->and($weekLater['vdot'])->toBe(round($baseline + 2.0, 1))
+        ->and($sameDay['source_category'])->toBe('training_run');
 });
 
 it('lifts on unconfirmed records by at most one VDOT a week, and a confirmed slower effort drops it at once', function (): void {

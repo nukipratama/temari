@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\PerformanceEvidence;
 use App\Models\RaceGoal;
 use App\Models\User;
+use App\Services\Run\Metrics\TrainingPaceCalculator;
 use App\Services\Run\Metrics\VdotEstimator;
 use App\Services\Run\Plan\RaceAmbitionAssessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -158,6 +159,48 @@ it('sets the stepping stone 3 percent faster than supported for an unsupported o
     'ambitious' => [4000, true],
     'on track' => [4200, false],
 ]);
+
+function olderTenKAndFasterFiveK(User $user, int $tenKSec, int $fiveKSec): void
+{
+    foreach ([[10_000, $tenKSec, 15], [5_000, $fiveKSec, 2]] as [$meters, $seconds, $weeksAgo]) {
+        PerformanceEvidence::query()->create([
+            'user_id' => $user->id, 'activity_id' => Activity::factory()->for($user)->create()->id, 'kind' => 'test', 'distance_m' => $meters, 'elapsed_time_sec' => $seconds,
+            'performed_on' => Carbon::today()->subWeeks($weeksAgo), 'confirmed_at' => now(),
+        ]);
+    }
+}
+
+it('never sets the stepping-stone pace slower than threshold for a goal of about an hour or less', function (): void {
+    $user = User::factory()->create();
+    olderTenKAndFasterFiveK($user, 3_840, 1_700);
+    $estimate = nonNull(app(VdotEstimator::class)->estimate($user));
+    $threshold = nonNull(app(TrainingPaceCalculator::class)->fromVdotResult($estimate))['threshold'];
+
+    $ambition = raceAmbitionAssessor()->assess($user, tenKRace($user, 3_300));
+
+    expect($ambition->state)->toBe(RaceAmbitionState::Unsupported)
+        ->and($threshold)->toBeLessThan((int) round(nonNull($ambition->steppingStoneTimeSec) / 10))
+        ->and($ambition->steppingStonePaceSecPerKm)->toBe($threshold)
+        ->and($ambition->steppingStoneTimeSec)->toBe(RaceAmbitionAssessor::steppingStoneTimeSec(nonNull($ambition->supportedTimeSec)));
+});
+
+it('never sets the stepping-stone pace faster than the goal pace', function (): void {
+    $user = User::factory()->create();
+    olderTenKAndFasterFiveK($user, 3_840, 1_500);
+
+    $ambition = raceAmbitionAssessor()->assess($user, tenKRace($user, 3_580));
+
+    expect($ambition->steppingStonePaceSecPerKm)->toBe($ambition->targetPaceSecPerKm);
+});
+
+it('leaves the stepping-stone pace at 3 percent for a goal longer than an hour', function (): void {
+    $user = User::factory()->create();
+    olderTenKAndFasterFiveK($user, 4_200, 1_700);
+
+    $ambition = raceAmbitionAssessor()->assess($user, tenKRace($user, 3_700));
+
+    expect($ambition->steppingStonePaceSecPerKm)->toBe((int) round(nonNull($ambition->steppingStoneTimeSec) / 10));
+});
 
 it('gives a low-evidence or unknown goal no stepping stone', function (): void {
     $user = User::factory()->create();

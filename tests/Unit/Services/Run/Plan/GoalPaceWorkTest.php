@@ -11,7 +11,7 @@ use App\Services\Run\Plan\GoalPaceWork;
 use App\Services\Run\Plan\PlanInputs;
 use Illuminate\Support\Carbon;
 
-function goalPaceWorkInputs(float $distanceM, ?RaceAmbitionState $band, ?int $goalTimeSec = 3000, ?int $steppingStoneSec = null): PlanInputs
+function goalPaceWorkInputs(float $distanceM, ?RaceAmbitionState $band, ?int $goalTimeSec = 3000, ?int $steppingStonePace = null): PlanInputs
 {
     return new PlanInputs(
         userId: 1,
@@ -30,7 +30,7 @@ function goalPaceWorkInputs(float $distanceM, ?RaceAmbitionState $band, ?int $go
         projectedRaceSeconds: null,
         raceGoalTimeSec: $goalTimeSec,
         raceAmbitionState: $band,
-        raceSteppingStoneTimeSec: $steppingStoneSec,
+        raceSteppingStonePaceSecPerKm: $steppingStonePace,
     );
 }
 
@@ -83,18 +83,25 @@ it('carries the goal pace, kind and band it was generated with', function (): vo
 });
 
 it('runs an unsupported goal at its stepping-stone pace, never the goal or the supported pace', function (): void {
-    $work = GoalPaceWork::forWeek(goalPaceWorkInputs(10_000.0, RaceAmbitionState::Unsupported, 3200, 3104), Carbon::parse('2026-11-16'), PlanPhase::Peak);
+    $work = GoalPaceWork::forWeek(goalPaceWorkInputs(10_000.0, RaceAmbitionState::Unsupported, 3200, 310), Carbon::parse('2026-11-16'), PlanPhase::Peak);
 
     expect($work?->context())->toBe(['distance_m' => 10_000, 'goal_pace_sec_per_km' => 310, 'kind' => '10k', 'band' => 'unsupported'])
         ->and(GoalPaceWork::isSteppingStone($work?->context()))->toBeTrue();
 });
 
 it('runs an ambitious goal at its stepping-stone pace with the real goal pace for the final work unit', function (): void {
-    $work = GoalPaceWork::forWeek(goalPaceWorkInputs(10_000.0, RaceAmbitionState::Ambitious, 3000, 3104), Carbon::parse('2026-11-16'), PlanPhase::Peak);
+    $work = GoalPaceWork::forWeek(goalPaceWorkInputs(10_000.0, RaceAmbitionState::Ambitious, 3000, 310), Carbon::parse('2026-11-16'), PlanPhase::Peak);
 
     expect($work?->context())->toBe(['distance_m' => 10_000, 'goal_pace_sec_per_km' => 310, 'kind' => '10k', 'band' => 'ambitious', 'final_pace_sec_per_km' => 300])
         ->and(GoalPaceWork::isSteppingStone($work?->context()))->toBeTrue()
         ->and(GoalPaceWork::finalPaceOf($work?->context()))->toBe(300);
+});
+
+it('runs an ambitious goal wholly at goal pace once its stepping-stone pace reaches it', function (): void {
+    $work = GoalPaceWork::forWeek(goalPaceWorkInputs(10_000.0, RaceAmbitionState::Ambitious, 3000, 300), Carbon::parse('2026-11-16'), PlanPhase::Peak);
+
+    expect($work?->context())->toBe(['distance_m' => 10_000, 'goal_pace_sec_per_km' => 300, 'kind' => '10k', 'band' => 'ambitious'])
+        ->and(GoalPaceWork::isSteppingStone($work?->context()))->toBeFalse();
 });
 
 it('carries the peak rep length into taper reps, and only there', function (float $distanceM, PlanPhase $phase, string $monday, ?int $repMinutes): void {

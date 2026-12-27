@@ -974,7 +974,7 @@ it('persists an endurance tilt on the Build and Peak long runs, and nowhere outs
         'fallOffTilt' => FallOffTilt::Endurance,
         'raceAmbitionState' => RaceAmbitionState::Unsupported,
         'raceAmbitionGapPct' => 10.1,
-        'raceSteppingStoneTimeSec' => 3_238,
+        'raceSteppingStonePaceSecPerKm' => 324,
         'timeTrialAimSec' => 1_607,
         'timeTrialEvidenceDates' => ['2026-07-20'],
     ]);

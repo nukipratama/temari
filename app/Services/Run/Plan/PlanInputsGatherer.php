@@ -144,7 +144,7 @@ final readonly class PlanInputsGatherer
             fallOffTilt: $layout['fall_off_tilt'],
             raceAmbitionState: $ambition?->state,
             raceAmbitionGapPct: $ambition?->gapPct,
-            raceSteppingStoneTimeSec: $ambition?->steppingStoneTimeSec,
+            raceSteppingStonePaceSecPerKm: $ambition?->steppingStonePaceSecPerKm,
             timeTrialAimSec: $trialReadings[$trialDistanceM]['aim_sec'],
             timeTrials: $this->timeTrials($user, $season->starts_at->copy()->startOfWeek(Carbon::MONDAY), $today),
             timeTrialEvidenceDates: $trialReadings[$trialDistanceM]['evidence_dates'],

@@ -9,6 +9,7 @@ use App\Enums\RaceSupport;
 use App\Enums\PrCategory;
 use App\Models\RaceGoal;
 use App\Models\User;
+use App\Services\Run\Metrics\TrainingPaceCalculator;
 use App\Services\Run\Metrics\VdotEstimator;
 use Illuminate\Support\Carbon;
 
@@ -18,7 +19,9 @@ final readonly class RaceAmbitionAssessor
 
     public const float AMBITIOUS_WITHIN = 0.06;
 
-    public function __construct(private VdotEstimator $vdotEstimator)
+    private const int THRESHOLD_GOAL_MAX_SEC = 3_600;
+
+    public function __construct(private VdotEstimator $vdotEstimator, private TrainingPaceCalculator $paceCalculator)
     {
     }
 
@@ -56,8 +59,23 @@ final readonly class RaceAmbitionAssessor
             $estimate['confidence'],
             $basisM === null ? null : ['distance_m' => $basisM, 'performed_on' => $estimate['set_at']->toDateString(), 'activity_id' => $estimate['source_activity_id'] ?? null],
             $steppingStoneSec,
-            $steppingStoneSec === null ? null : (int) round($steppingStoneSec / $distanceKm),
+            $steppingStoneSec === null ? null : $this->steppingStonePace($race, (int) round($steppingStoneSec / $distanceKm), $targetPace, $estimate),
         );
+    }
+
+    /**
+     * Threshold is about the pace of an hour's race, so work for a shorter one never runs slower.
+     *
+     * @param  array{vdot: float, quality_vdot: float, ...}  $estimate
+     */
+    private function steppingStonePace(RaceGoal $race, int $steppingStonePace, int $targetPace, array $estimate): int
+    {
+        if ($race->goal_time_sec > self::THRESHOLD_GOAL_MAX_SEC) {
+            return $steppingStonePace;
+        }
+        $threshold = $this->paceCalculator->fromVdot($estimate['vdot'], $estimate['quality_vdot'])['threshold'];
+
+        return max($targetPace, min($steppingStonePace, $threshold));
     }
 
     /** The edge of on track: the supported time made faster by the on-track margin. */
