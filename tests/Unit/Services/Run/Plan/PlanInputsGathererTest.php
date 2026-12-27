@@ -109,16 +109,14 @@ it('looks trial evidence up at 5K for a half marathon goal while there is no sup
         ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-09-01']);
 });
 
-it('aims a half marathon athlete with no quality slot at the supported 5K, and one with a slot at the supported 10K', function (int $sessions, int $distanceM): void {
+it('aims a half marathon athlete with no quality slot at a 5K, and one with a slot at the supported 10K', function (int $sessions, int $distanceM): void {
     $user = gathererAthlete();
     ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create(['start_date_local' => '2026-08-30 07:00:00', 'distance' => 12_000.0]);
     TrainingPreference::query()->create(['user_id' => $user->id, 'sessions_per_week' => $sessions]);
     RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 21_098, 'goal_time_sec' => 7_200]);
     seedConfirmedEffort($user, 5_000, 1_500, Carbon::today()->subWeeks(2));
-    $estimate = nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()));
 
-    expect(planInputsGatherer()->forUser($user, Carbon::today())->timeTrialAimSec)
-        ->toBe((int) round((float) app(VdotEstimator::class)->raceTimeForVdot($estimate['vdot'], $distanceM)));
+    expect(planInputsGatherer()->forUser($user, Carbon::today())->timeTrialAimSec)->toBe(trialAimAt($user, $distanceM));
 })->with([
     'two runs, no quality slot' => [2, 5_000],
     'four runs' => [4, 10_000],
@@ -141,17 +139,40 @@ function supportedTimeAt(User $user, int $distanceM): int
     return (int) round((float) app(VdotEstimator::class)->raceTimeForVdot(nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()))['vdot'], $distanceM));
 }
 
+function trialAimAt(User $user, int $distanceM): int
+{
+    $estimate = nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()));
+
+    return $distanceM === 5_000
+        ? (int) round((float) app(VdotEstimator::class)->raceTimeForVdot($estimate['quality_vdot'], $distanceM))
+        : supportedTimeAt($user, $distanceM);
+}
+
 it('aims a half marathon athlete\'s trial at 5K, and looks its evidence up there, until the single-run cap holds a 10K', function (float $longestKm, int $distanceM, string $evidenceOn): void {
     $user = halfAthleteWithLongestRun($longestKm);
 
     $inputs = planInputsGatherer()->forUser($user, Carbon::today());
 
-    expect($inputs->timeTrialAimSec)->toBe(supportedTimeAt($user, $distanceM))
+    expect($inputs->timeTrialAimSec)->toBe(trialAimAt($user, $distanceM))
         ->and($inputs->timeTrialEvidenceDates)->toBe([$evidenceOn]);
 })->with([
     'longest run 9 km, cap 9.9 km' => [9.0, 5_000, '2026-08-24'],
     'longest run 9.1 km, cap 10 km' => [9.1, 10_000, '2026-08-27'],
 ]);
+
+it('aims a 5K trial at the fitness the interval and threshold paces use when a slow 10K holds the supported time down', function (): void {
+    $user = gathererAthlete();
+    RaceGoal::factory()->for($user)->create(['race_date' => '2026-12-13', 'distance_m' => 10_000, 'goal_time_sec' => 3_540]);
+    seedConfirmedEffort($user, 10_000, 3_817, Carbon::today()->subWeeks(15));
+    seedConfirmedEffort($user, 5_000, 1_740, Carbon::today()->subWeeks(8));
+    $estimate = nonNull(app(VdotEstimator::class)->estimate($user, Carbon::today()));
+
+    $inputs = planInputsGatherer()->forUser($user, Carbon::today());
+
+    expect($estimate['quality_vdot'])->toBeGreaterThan($estimate['vdot'])
+        ->and($inputs->timeTrialAimSec)->toEqualWithDelta(1_740, 5)
+        ->and($inputs->timeTrialAimSec)->toBeLessThan(supportedTimeAt($user, 5_000));
+});
 
 it('re-aims a later week\'s trial at the 10K, with its evidence, once that week\'s single-run cap holds it', function (): void {
     $user = halfAthleteWithLongestRun(8.0);
@@ -162,7 +183,7 @@ it('re-aims a later week\'s trial at the 10K, with its evidence, once that week\
 
     $later = planInputsGatherer()->atWeek($user, Carbon::parse('2026-09-14'), $season, $known);
 
-    expect($known->timeTrialAimSec)->toBe(supportedTimeAt($user, 5_000))
+    expect($known->timeTrialAimSec)->toBe(trialAimAt($user, 5_000))
         ->and($known->timeTrialEvidenceDates)->toBe(['2026-08-24'])
         ->and($later->timeTrialAimSec)->toBe(supportedTimeAt($user, 10_000))
         ->and($later->timeTrialEvidenceDates)->toBe(['2026-08-27']);

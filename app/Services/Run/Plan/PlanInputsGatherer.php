@@ -150,7 +150,7 @@ final readonly class PlanInputsGatherer
             timeTrialEvidenceDates: $trialReadings[$trialDistanceM]['evidence_dates'],
             timeTrialReadings: $trialReadings,
             raceSupportedTimeSec: $ambition?->supportedTimeSec,
-            supportedTenKTimeSec: $this->supportedTimeSec($estimate, 10_000),
+            supportedTenKTimeSec: $this->raceTimeSec($estimate['vdot'] ?? null, 10_000),
             qualityRestored: $restoredDay instanceof Carbon,
             restoredDayOpen: $refundableDay instanceof Carbon && ! $refundableDay->lt($today) && $this->sessionMatcher->activityByDate($user, $refundableDay, $refundableDay) === [],
             lockedHardCapMinutes: $currentWeekAdaptation?->hard_cap_minutes,
@@ -304,10 +304,9 @@ final readonly class PlanInputsGatherer
         return null;
     }
 
-    /** @param  array{vdot: float, ...}|null  $estimate */
-    private function supportedTimeSec(?array $estimate, int $distanceM): ?int
+    private function raceTimeSec(?float $vdot, int $distanceM): ?int
     {
-        $seconds = $estimate === null ? null : $this->vdotEstimator->raceTimeForVdot($estimate['vdot'], $distanceM);
+        $seconds = $vdot === null ? null : $this->vdotEstimator->raceTimeForVdot($vdot, $distanceM);
 
         return $seconds === null ? null : (int) round($seconds);
     }
@@ -351,7 +350,7 @@ final readonly class PlanInputsGatherer
     }
 
     /**
-     * @param  array{vdot: float, ...}|null  $estimate
+     * @param  array{vdot: float, quality_vdot: float, ...}|null  $estimate
      * @return array<int, array{aim_sec: int|null, evidence_dates: list<string>}>
      */
     private function timeTrialReadings(User $user, ?array $estimate, Carbon $currentWeekStart): array
@@ -370,8 +369,9 @@ final readonly class PlanInputsGatherer
 
         $readings = [];
         foreach ([TimeTrial::SHORT_DISTANCE_M, TimeTrial::LONG_DISTANCE_M] as $distanceM) {
+            $vdotKey = $distanceM === TimeTrial::SHORT_DISTANCE_M ? 'quality_vdot' : 'vdot';
             $readings[$distanceM] = [
-                'aim_sec' => $this->supportedTimeSec($estimate, $distanceM),
+                'aim_sec' => $this->raceTimeSec($estimate[$vdotKey] ?? null, $distanceM),
                 'evidence_dates' => array_values($done
                     ->filter(static fn (array $effort): bool => abs($effort['distance_m'] - $distanceM) / $distanceM <= TimeTrial::DISTANCE_TOLERANCE)
                     ->map(static fn (array $effort): string => $effort['date'])->unique()->sort()->all()),
