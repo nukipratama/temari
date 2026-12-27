@@ -250,7 +250,7 @@ describe('LoadBalanceCard', () => {
             ).toBeInTheDocument();
             expect(
                 screen.getByText(
-                    '59 below your jan 1 peak, and your legs are rested.',
+                    '59 below your jan 1 peak, with recent load lighter than your longer-term load.',
                 ),
             ).toBeInTheDocument();
             expect(screen.queryByRole('img')).not.toBeInTheDocument();

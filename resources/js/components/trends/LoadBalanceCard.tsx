@@ -215,7 +215,7 @@ function balanceDetail(
     }
 
     return below !== null && loadBalanceOf(load.form_status) === 'fresh'
-        ? `${below}, and your legs are rested.`
+        ? `${below}, with recent load lighter than your longer-term load.`
         : formStatusMeaning(load.form_status);
 }
 
