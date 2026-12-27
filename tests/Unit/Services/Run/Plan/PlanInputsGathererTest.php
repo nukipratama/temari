@@ -554,7 +554,7 @@ it('carries the trial aim, the season\'s fixed trials read as run or skipped, an
         ->and($inputs->timeTrialEvidenceDates)->toBe(['2026-08-20', '2026-08-28']);
 });
 
-it('carries an unsupported goal\'s stepping-stone time for its goal-pace work', function (): void {
+it('carries an unsupported goal\'s stepping-stone pace for its goal-pace work', function (): void {
     $user = gathererAthlete();
     PerformanceEvidence::query()->create([
         'user_id' => $user->id, 'activity_id' => Activity::factory()->for($user)->create()->id, 'kind' => 'test', 'distance_m' => 10_000, 'elapsed_time_sec' => 3_000,
@@ -569,8 +569,8 @@ it('carries an unsupported goal\'s stepping-stone time for its goal-pace work', 
     $ambition = app(RaceAmbitionAssessor::class)->assess($user, $race, Carbon::today());
 
     expect($inputs->raceAmbitionState)->toBe(RaceAmbitionState::Unsupported)
-        ->and($inputs->raceSteppingStoneTimeSec)->toBe($ambition->steppingStoneTimeSec)
-        ->and($inputs->raceSteppingStoneTimeSec)->toBe(RaceAmbitionAssessor::steppingStoneTimeSec(nonNull($ambition->supportedTimeSec)))
+        ->and($inputs->raceSteppingStonePaceSecPerKm)->not->toBeNull()
+        ->and($inputs->raceSteppingStonePaceSecPerKm)->toBe($ambition->steppingStonePaceSecPerKm)
         ->and($inputs->raceGoalTimeSec)->toBe($ambition->supportedTimeSec);
 });
 
@@ -590,7 +590,7 @@ it('carries the last build quality session the season prescribed, skipping trial
     expect(planInputsGatherer()->forUser($user, Carbon::today())->lastBuildQualityHardMinutes)->toBe(9);
 });
 
-it('carries an ambitious goal\'s stepping-stone time for its goal-pace work, the one the race payload shows', function (): void {
+it('carries an ambitious goal\'s stepping-stone pace for its goal-pace work, the one the race payload shows', function (): void {
     $user = gathererAthlete();
     PerformanceEvidence::query()->create([
         'user_id' => $user->id, 'activity_id' => Activity::factory()->for($user)->create()->id, 'kind' => 'test', 'distance_m' => 10_000, 'elapsed_time_sec' => 3_000,
@@ -605,8 +605,8 @@ it('carries an ambitious goal\'s stepping-stone time for its goal-pace work, the
     $ambition = app(RaceAmbitionAssessor::class)->assess($user, $race, Carbon::today());
 
     expect($inputs->raceAmbitionState)->toBe(RaceAmbitionState::Ambitious)
-        ->and($inputs->raceSteppingStoneTimeSec)->toBe(RaceAmbitionAssessor::steppingStoneTimeSec(nonNull($ambition->supportedTimeSec)))
-        ->and($ambition->steppingStoneTimeSec)->toBe($inputs->raceSteppingStoneTimeSec)
+        ->and($inputs->raceSteppingStonePaceSecPerKm)->not->toBeNull()
+        ->and($inputs->raceSteppingStonePaceSecPerKm)->toBe($ambition->steppingStonePaceSecPerKm)
         ->and($inputs->raceGoalTimeSec)->toBe(2_880);
 });
 

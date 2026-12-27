@@ -20,6 +20,8 @@ code_refs:
 
 > **Partly superseded (2026-10-05) by [[a-time-trial-every-six-weeks]].** A time trial whose run misses the trial's gate now asks the athlete once whether it was all-out; the engine still never asks about any other run.
 
+> **Partly superseded (2026-12-27) by [[a-race-attempt-cut-short-raises-the-supported-time]].** Rule 4: a run on a scheduled race day floors the supported time from half the race distance.
+
 **Status:** Accepted (2026-10-05). Supersedes the "lowest VDOT across 12 months" rule in [VdotEstimator](app/Services/Run/Metrics/VdotEstimator.php) and the frozen provisional anchor. Partly supersedes [[race-ambition-is-shown-and-capacity-is-prescribed]] and [[one-race-model-drives-the-plan]].
 
 ## Context

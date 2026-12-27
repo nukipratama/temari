@@ -266,6 +266,19 @@ describe('supportedBasisLine', () => {
         expect(supportedBasisLine(ambition)).toBe('based on your 5K on aug 26');
     });
 
+    it('names a race attempt cut short by its own distance', () => {
+        expect(
+            supportedBasisLine({
+                ...ambition,
+                basis: {
+                    distance_m: 7_010,
+                    performed_on: '2026-12-06',
+                    activity_id: 8,
+                },
+            }),
+        ).toBe('based on your 7.0 km on dec 6');
+    });
+
     it('says nothing without a supported time or a basis', () => {
         expect(
             supportedBasisLine({ ...ambition, supported_time_sec: null }),

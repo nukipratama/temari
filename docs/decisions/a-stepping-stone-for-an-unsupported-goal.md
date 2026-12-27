@@ -21,6 +21,8 @@ code_refs:
 
 > **Partly superseded (2026-12-18) by [[a-goal-out-of-reach-is-said-with-a-way-forward]].** An unsupported goal's card now says that race day still runs the target and offers this time as the target; a target at or slower than the stepping-stone time is on track.
 
+> **Partly superseded (2026-12-27) by [[race-pace-work-for-an-hour-or-less-is-never-slower-than-threshold]].** For a goal of an hour or less, race-pace work runs at threshold pace when that is faster than the stepping stone.
+
 # A stepping stone for an unsupported goal
 
 **Status:** Accepted (2026-10-05). Decision #1803, layer 6 of #1804. Partly supersedes rule 5 of [[goal-pace-work-in-the-last-weeks]]: an `unsupported` goal now gets goal-pace work at its stepping-stone pace. It also narrows decision 3 of [[one-race-model-drives-the-plan]] and the supported-effort rule of [[race-ambition-is-shown-and-capacity-is-prescribed]] for that work only.

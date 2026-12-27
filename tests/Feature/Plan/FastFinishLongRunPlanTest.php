@@ -60,7 +60,7 @@ function fastFinishInputs(
         longRunBaselineKm: 18.0,
         longRunCapKm: 32.0,
         raceAmbitionState: $band,
-        raceSteppingStoneTimeSec: in_array($band, [RaceAmbitionState::Ambitious, RaceAmbitionState::Unsupported], true) ? RaceAmbitionAssessor::steppingStoneTimeSec($supportedSec) : null,
+        raceSteppingStonePaceSecPerKm: in_array($band, [RaceAmbitionState::Ambitious, RaceAmbitionState::Unsupported], true) ? (int) round(RaceAmbitionAssessor::steppingStoneTimeSec($supportedSec) / ($distanceM / 1000)) : null,
         timeTrialEvidenceDates: [$raceDate->toDateString()],
         raceSupportedTimeSec: $band === RaceAmbitionState::Unknown ? null : $supportedSec,
         longestRunSoFarKm: $longestSoFarKm,

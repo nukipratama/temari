@@ -94,14 +94,17 @@ describe('SteppingStoneCard', () => {
         ).toBeInTheDocument();
     });
 
-    it('tells an ambitious goal its race-pace work runs here, and offers nothing', () => {
+    it('tells an ambitious goal its next step and race pace, and offers nothing', () => {
         show({ ambition: { ...UNSUPPORTED, state: 'ambitious' } });
         openRow();
 
         expect(
             screen.getByText(
-                '3% faster than your supported time: where your race-pace work runs.',
+                '3% faster than your supported time: the next step to your goal.',
             ),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('race-pace work runs at 5:20/km'),
         ).toBeInTheDocument();
         expect(screen.getAllByRole('button')).toHaveLength(1);
     });

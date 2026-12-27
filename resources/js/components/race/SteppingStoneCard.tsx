@@ -15,8 +15,8 @@ interface SteppingStoneCardProps {
 }
 
 /**
- * The stepping stone of an unsupported or ambitious goal: the edge of on track, where its goal-pace
- * work runs. An unsupported one also says what race day does, and offers this time or a later race.
+ * The stepping stone of an unsupported or ambitious goal: the edge of on track. Its race-pace work runs
+ * here or at threshold pace, whichever is faster. An unsupported one also says what race day does, and offers this time or a later race.
  */
 export default function SteppingStoneCard({
     ambition,
@@ -44,7 +44,7 @@ export default function SteppingStoneCard({
         >
             <p className="type-body text-text-2">
                 {ambition.state === 'ambitious'
-                    ? '3% faster than your supported time: where your race-pace work runs.'
+                    ? '3% faster than your supported time: the next step to your goal.'
                     : `training uses paces you can hold, with race-pace work at ${formatPace(paceSec)}/km. race day still runs at your ${target}${offering ? ', unless you change it' : ''}.`}
             </p>
             {offering && (

@@ -102,8 +102,10 @@ export interface RaceAmbition {
         activity_id: number | null;
     } | null;
     /** The edge of on track, 3% faster than supported; set only for an
-     *  unsupported goal, where goal-pace work runs at it. */
+     *  unsupported or ambitious goal. */
     stepping_stone_time_sec: number | null;
+    /** The pace race-pace work runs at: that time's, or threshold pace when
+     *  faster and the goal takes an hour or less. */
     stepping_stone_pace_sec_per_km: number | null;
 }
 

@@ -15,6 +15,8 @@ code_refs:
 
 > **Superseded in part (2026-10-12) by [[race-specific-sessions-name-the-pace-they-run-at]].** Rules 3 and 4: the race payload and the Race page now carry an ambitious goal's stepping stone, and its purpose line says the session closes at goal pace.
 
+> **Partly superseded (2026-12-27) by [[race-pace-work-for-an-hour-or-less-is-never-slower-than-threshold]].** For a goal of an hour or less, race-pace work runs at threshold pace when that is faster than the stepping stone.
+
 # An ambitious goal trains at the stepping stone and rehearses the goal
 
 **Status:** Accepted (2026-10-12). Decision 2 of #2116, layer 2. Partly supersedes rules 3, 4 and 6 of [[goal-pace-work-in-the-last-weeks]] for an `ambitious` goal, and extends the stepping-stone pace of [[a-stepping-stone-for-an-unsupported-goal]] to the plan work of that band.
