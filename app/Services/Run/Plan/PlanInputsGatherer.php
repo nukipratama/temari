@@ -546,7 +546,8 @@ final readonly class PlanInputsGatherer
     private function recentPrescriptions(User $user, Carbon $today): array
     {
         $rows = $this->recentHardSessions($user, $today)
-            ->filter(static fn (PlannedSession $session): bool => in_array($session->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Long], true)
+            ->filter(static fn (PlannedSession $session): bool => $session->phase !== PlanPhase::Taper
+                && in_array($session->session_type, [SessionType::Tempo, SessionType::Interval, SessionType::Long], true)
                 && ($session->intent_evidence['quality_progression'] ?? null) === 'eligible');
 
         $recent = [];

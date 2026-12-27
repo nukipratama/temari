@@ -319,6 +319,26 @@ it('does not progress hard minutes from a hit without shown-advice history', fun
     expect($inputs->recentPrescriptions)->not->toHaveKey('tempo');
 });
 
+it('reads progression from the last session before the taper, not from a taper session', function (): void {
+    $user = gathererAthlete();
+    $session = static fn (int $daysAgo, PlanPhase $phase, int $minutes, IntentVerdict $verdict): PlannedSession => PlannedSession::factory()->for($user)->create([
+        'date' => Carbon::today()->subDays($daysAgo),
+        'phase' => $phase,
+        'session_type' => 'tempo',
+        'status' => PlannedSessionStatus::Done,
+        'intent_verdict' => $verdict,
+        'intent_evidence' => ['advice_history' => 'shown', 'quality_progression' => 'eligible'],
+        'prescribed_hard_minutes' => $minutes,
+        'prescription_race_context' => ['kind' => '10k', 'distance_m' => 10_000, 'goal_pace_sec_per_km' => 370, 'band' => 'unsupported'],
+    ]);
+    $session(17, PlanPhase::Peak, 16, IntentVerdict::Hit);
+    $session(10, PlanPhase::Taper, 8, IntentVerdict::TooHard);
+
+    $inputs = planInputsGatherer()->forUser($user, Carbon::today());
+
+    expect($inputs->recentPrescriptions['goal_pace'])->toBe(['verdict' => IntentVerdict::Hit, 'hard_minutes' => 16]);
+});
+
 it('ignores a newer unknown-history overreach and keeps the latest shown quality grade', function (): void {
     $user = gathererAthlete();
 

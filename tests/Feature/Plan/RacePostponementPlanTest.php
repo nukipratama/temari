@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\IntentVerdict;
 use App\Enums\NotificationKind;
 use App\Enums\PlanPhase;
 use App\Enums\PlannedSessionStatus;
@@ -230,6 +231,29 @@ it('rebuilds for a week at the pre-taper level before tapering again when a race
         ->and(weekKm($user, '2026-12-07'))->toBeGreaterThan(40.0)
         ->and(weekKm($user, '2026-12-07'))->toBeLessThanOrEqual(40.0 * 1.10 + 0.1)
         ->and(weekKm($user, '2026-12-14'))->toBeLessThan(weekKm($user, '2026-12-07'));
+});
+
+it('keeps goal-pace work in the rebuild week after a short taper session was run too hard', function (): void {
+    $user = athleteThroughTaper();
+    ActivityDetail::factory()->for(Activity::factory()->for($user)->analyzed()->create())->create([
+        'start_date_local' => '2026-11-14 07:00:00', 'distance' => 10_000, 'elapsed_time' => 3050, 'moving_time' => 3050, 'whole_run_record_sec' => 3050,
+    ]);
+    PlannedSession::query()->where('user_id', $user->id)->whereDate('date', '2026-11-26')->firstOrFail()->update([
+        'session_type' => SessionType::Tempo,
+        'status' => PlannedSessionStatus::Done,
+        'intent_verdict' => IntentVerdict::TooHard,
+        'intent_evidence' => ['advice_history' => 'shown', 'quality_progression' => 'eligible'],
+        'prescribed_hard_minutes' => 8,
+        'prescription_race_context' => ['kind' => '10k', 'distance_m' => 10_000, 'goal_pace_sec_per_km' => 300, 'band' => 'on_track', 'rep_minutes' => 4],
+    ]);
+
+    postponeOnRaceDayTo($user, '2026-12-20');
+
+    $goalPace = PlannedSession::query()->where('user_id', $user->id)->whereBetween('date', ['2026-12-07', '2026-12-13'])->get()
+        ->first(static fn (PlannedSession $session): bool => ($session->prescription_race_context['kind'] ?? null) === '10k');
+
+    expect($goalPace?->phase)->toBe(PlanPhase::Peak)
+        ->and($goalPace?->prescribed_hard_minutes)->toBeGreaterThanOrEqual(8);
 });
 
 it('bounds the rebuild of a race postponed three weeks past its taper by the weeks before the taper', function (): void {

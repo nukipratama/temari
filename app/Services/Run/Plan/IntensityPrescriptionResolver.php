@@ -74,10 +74,10 @@ final class IntensityPrescriptionResolver
             $coldStart = $shape === SessionType::Interval ? $minimum : ($raceContext === null ? 20 : 15);
             $minutes = $previousHardMinutes === null
                 ? min($target, $coldStart)
-                : self::progressed($previousHardMinutes, $previousVerdict, $shape, $unit);
+                : self::progressed($previousHardMinutes, $previousVerdict, $shape, $unit, $minimum);
             $reason = $previousHardMinutes === null ? PrescriptionReason::ConservativeStart : match ($previousVerdict) {
                 IntentVerdict::Hit => PrescriptionReason::Progressed,
-                IntentVerdict::TooHard => PrescriptionReason::SteppedDown,
+                IntentVerdict::TooHard => $minutes < $previousHardMinutes ? PrescriptionReason::SteppedDown : PrescriptionReason::Held,
                 default => PrescriptionReason::Held,
             };
             if ($carriedHardMinutes !== null) {
@@ -144,19 +144,19 @@ final class IntensityPrescriptionResolver
         return [self::THRESHOLD_TARGETS[$phase->value] ?? 0, PaceBand::Threshold, null];
     }
 
-    private static function progressed(int $minutes, ?IntentVerdict $verdict, SessionType $type, int $unit): int
+    private static function progressed(int $minutes, ?IntentVerdict $verdict, SessionType $type, int $unit, int $minimum): int
     {
         if ($type === SessionType::Interval) {
             return match ($verdict) {
                 IntentVerdict::Hit => $minutes + $unit,
-                IntentVerdict::TooHard => max($unit, $minutes - $unit),
+                IntentVerdict::TooHard => max($minimum, $minutes - $unit),
                 default => $minutes,
             };
         }
 
         return match ($verdict) {
             IntentVerdict::Hit => (int) round($minutes * 1.1),
-            IntentVerdict::TooHard => max(0, $minutes - $unit),
+            IntentVerdict::TooHard => max($minimum, $minutes - $unit),
             default => $minutes,
         };
     }
