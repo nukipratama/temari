@@ -310,6 +310,24 @@ it('ignores a cut-short run that says nothing about race fitness', function (str
     'not on a race day' => ['2026-09-26', 7_000, 2_520],
 ]);
 
+it('counts a cut-short race attempt that set a record at a shorter distance', function (int $raceMeters, int $recordMeters, int $ranMeters, bool $raceDay, string $category): void {
+    $user = User::factory()->create();
+    RaceGoal::factory()->for($user)->create(['distance_m' => $raceMeters, 'race_date' => '2026-12-01']);
+    recordRun($user, '2026-08-20', $raceMeters, (int) round($raceMeters * 0.39));
+    $attempt = recordRun($user, '2026-09-25', $ranMeters, (int) round($ranMeters * 0.33));
+    PlannedSession::factory()->for($user)->create(['date' => $raceDay ? '2026-09-25' : '2026-09-26', 'session_type' => SessionType::Race, 'race_distance_m' => $raceMeters]);
+
+    $estimate = nonNull(vdotEstimator()->estimate($user));
+
+    expect($estimate['source_category'])->toBe($category)
+        ->and(data_get($estimate, 'source_activity_id') === $attempt->id)->toBe($raceDay)
+        ->and(data_get($estimate, 'distance_m'))->toBe($raceDay ? $recordMeters : $raceMeters);
+})->with([
+    'a 5K record in a 10K' => [10_000, 5_000, 5_200, true, 'training_run'],
+    'a 10K record past half of a half marathon' => [21_098, 10_000, 10_800, true, 'training_run'],
+    'the same 5K record on another day' => [10_000, 5_000, 5_200, false, '10km'],
+]);
+
 it('ignores another athlete\'s race day', function (): void {
     $user = User::factory()->create();
     recordRun($user, '2026-08-20', 10_000, 3_900);

@@ -435,7 +435,7 @@ class VdotEstimator
     }
 
     /**
-     * The fastest recent run of at least the race distance, scaled to it: a
+     * The fastest recent run of {@see floorRuns()}, scaled to the distance: a
      * floor under the supported VDOT, never a source that sets it on its own.
      *
      * @return array{vdot: float, run: TrainingRun}|null
@@ -476,7 +476,8 @@ class VdotEstimator
     }
 
     /**
-     * The runs that can floor the given distance, oldest first: any at least that long, and on a race day any at least half as long.
+     * The runs that can floor the given distance, oldest first: any
+     * at least that long, and on a race day any at least half as long, a record at a shorter distance included.
      *
      * @return list<TimedRun>
      */
@@ -488,14 +489,19 @@ class VdotEstimator
         }
 
         $confirmed = $this->evidenceForUser($user)->pluck('activity_id')->filter()->flip()->all();
-        $floorRuns = [];
         $raceDays = $this->raceDaysForUser($user);
-        foreach (($this->hardEfforts)($user->id)['runs'] as $run) {
-            $needed = isset($raceDays[$run['date']->toDateString()]) ? $distance * self::RACE_ATTEMPT_MIN_SHARE : $distance;
-            if ($run['distance_m'] >= $needed) {
-                $floorRuns[] = ['run' => $run, 'at' => $run['date']->getTimestamp(), 'confirmed' => isset($confirmed[$run['activity_id']])];
+        ['runs' => $runs, 'efforts' => $efforts] = ($this->hardEfforts)($user->id);
+        $counted = array_filter($runs, static fn (array $run): bool => $run['distance_m'] >= (isset($raceDays[$run['date']->toDateString()]) ? $distance * self::RACE_ATTEMPT_MIN_SHARE : $distance));
+        foreach ($efforts as $effort) {
+            if ($effort['distance_m'] < $distance && $effort['run_distance_m'] >= $distance * self::RACE_ATTEMPT_MIN_SHARE && isset($raceDays[$effort['date']->toDateString()])) {
+                $counted[] = ['activity_id' => $effort['activity_id'], 'date' => $effort['date'], 'distance_m' => $effort['distance_m'], 'time_sec' => $effort['time_sec']];
             }
         }
+        $floorRuns = array_values(array_map(
+            static fn (array $run): array => ['run' => $run, 'at' => $run['date']->getTimestamp(), 'confirmed' => isset($confirmed[$run['activity_id']])],
+            $counted,
+        ));
+        usort($floorRuns, static fn (array $a, array $b): int => $a['at'] <=> $b['at']);
 
         return $this->floorRunsByUser[$user->id][$key] = $floorRuns;
     }

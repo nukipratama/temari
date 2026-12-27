@@ -107,7 +107,7 @@ function scannedHardEfforts(User $user): array
         if ($recordEffort === null) {
             $runs[] = ['activity_id' => $detail->activity_id, 'date' => $date, 'distance_m' => $distance, 'time_sec' => $time];
         } else {
-            $efforts[] = ['activity_id' => $detail->activity_id, 'date' => $date, ...$recordEffort];
+            $efforts[] = ['activity_id' => $detail->activity_id, 'date' => $date, ...$recordEffort, 'run_distance_m' => $distance];
         }
     }
 
@@ -168,7 +168,7 @@ it('keeps a whole-run record at its record distance and a Race-tagged run withou
 
     expect($efforts)->toHaveCount(1)
         ->and(array_column($resolved['runs'], 'activity_id'))->toBe([$race->id])
-        ->and($efforts[0])->toMatchArray(['activity_id' => $record->id, 'distance_m' => 5_000.0, 'time_sec' => 1_500.0, 'basis' => '5km']);
+        ->and($efforts[0])->toMatchArray(['activity_id' => $record->id, 'distance_m' => 5_000.0, 'time_sec' => 1_500.0, 'basis' => '5km', 'run_distance_m' => 5_200.0]);
 });
 
 it('judges a record against every earlier run, embedded segments included', function (): void {

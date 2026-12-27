@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * record covers essentially the whole run; a fast segment inside a longer run
  * never counts, and neither the Strava workout tag nor heart rate plays a part.
  *
- * @phpstan-type HardEffort array{activity_id: int, date: Carbon, distance_m: float, time_sec: float, basis: string}
+ * @phpstan-type HardEffort array{activity_id: int, date: Carbon, distance_m: float, time_sec: float, basis: string, run_distance_m: float}
  * @phpstan-type TrainingRun array{activity_id: int, date: Carbon, distance_m: float, time_sec: float}
  * @phpstan-type Efforts array{efforts: list<HardEffort>, runs: list<TrainingRun>}
  */
@@ -92,7 +92,7 @@ class ResolveHardEffortsAction
             if (! $category instanceof PrCategory) {
                 $runs[] = ['activity_id' => $activityId, 'date' => $date, 'distance_m' => $distance, 'time_sec' => $time];
             } else {
-                $efforts[] = ['activity_id' => $activityId, 'date' => $date, 'distance_m' => (float) $category->distanceMeters(), 'time_sec' => Numeric::float($row->whole_run_record_sec), 'basis' => $category->value];
+                $efforts[] = ['activity_id' => $activityId, 'date' => $date, 'distance_m' => (float) $category->distanceMeters(), 'time_sec' => Numeric::float($row->whole_run_record_sec), 'basis' => $category->value, 'run_distance_m' => $distance];
             }
         }
 

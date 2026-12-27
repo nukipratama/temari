@@ -22,7 +22,7 @@ An athlete who stops a 10K attempt at 7 km got no credit for it. An unconfirmed 
 
 ## Decision
 
-1. **A run on a race day counts from half the distance.** In [VdotEstimator](app/Services/Run/Metrics/VdotEstimator.php) `floorRuns()`, a run on a race day joins the floor when it covers at least half the distance the estimate is read at. Any other day still needs the whole distance.
+1. **A run on a race day counts from half the distance.** In [VdotEstimator](app/Services/Run/Metrics/VdotEstimator.php) `floorRuns()`, a run on a race day joins the floor when it covers at least half the distance the estimate is read at. Any other day still needs the whole distance. An attempt that set a record at a shorter distance counts too, at that distance and time.
 2. **A race day is a plan day.** It is a day planned as a race, or one whose race moved away after the athlete had run, so the attempt keeps counting once the race has a new date. Neither heart rate nor a Strava tag classifies the run, and the athlete is asked nothing.
 3. **The projection is the cautious one.** A shorter run is projected as an effort is, by the slower of the VDOT equivalence and the athlete's own fall-off, from elapsed time, so stops count against it. A longer run is scaled as before.
 4. **The rest of the floor is unchanged.** It never lowers the supported time or creates one alone, it is unconfirmed, and a rise from it is capped at 1.0 VDOT a week. The Race page names it, "based on your 7.0 km on dec 6".
