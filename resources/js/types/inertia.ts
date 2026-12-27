@@ -728,8 +728,8 @@ export interface WeekPlanDay {
         pace_source: 'goal' | 'stepping_stone' | 'supported';
     } | null;
     /** The time trial this session is, set only while the session shown is
-     *  that trial: its distance and the supported time to aim around, null
-     *  on a baseline trial with no supported time yet. */
+     *  that trial: its distance and the time to aim around, null on a
+     *  baseline trial with no supported time yet. */
     time_trial: { distance_m: number; aim_time_sec: number | null } | null;
     /** A race or time-trial day's pacing position and the per-km splits it
      *  spreads the goal time or the trial's aim over; null on any other day. */

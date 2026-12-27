@@ -1,6 +1,6 @@
 ---
 title: A 5K trial aims at the fitness behind the interval pace
-description: A 5K time trial's aim is the quality VDOT read at 5K, the fitness threshold and interval paces already use, so one slow 10K no longer sets an easy aim; a 10K trial keeps the supported time.
+description: A 5K time trial's aim is the quality VDOT read at 5K, the fitness threshold and interval paces already use, so a slow 10K outside that recent short work no longer sets an easy aim; a 10K trial keeps the supported time.
 tags: [decision, run, plan]
 status: accepted
 reviewed: 2026-12-27
@@ -21,7 +21,7 @@ The aim was the supported VDOT read at the trial distance. That VDOT is read at 
 
 ## Decision
 
-1. **A 5K trial aims at the quality VDOT.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) `timeTrialReadings()` reads `quality_vdot` at 5K. It is the larger of the supported VDOT and the recent short efforts (3 months, at most 10K), so the aim is never slower than before.
+1. **A 5K trial aims at the quality VDOT.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) `timeTrialReadings()` reads `quality_vdot` at 5K. It is never below the supported VDOT, so the aim is never slower than before. Above it, the slowest of the newest recent short efforts (3 months, at most 10K) holds it down, so a slow 10K inside that window still sets the aim. It stops setting it once it is older than the window, or when it was never confirmed and confirmed results exist.
 2. **A 10K trial keeps the supported time.** Reading a 5K's VDOT at 10K ignores the athlete's own fall-off and would ask for too much.
 3. **The gate follows the aim.** A run still counts at the aim plus 5%, now a tighter pace, or on heart rate, or by the one ask.
 
