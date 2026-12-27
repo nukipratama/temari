@@ -23,16 +23,16 @@ it('starts conservatively then progresses or steps down from comparable evidence
 
     expect($cold->hardMinutes)->toBe(20)
         ->and($hit->hardMinutes)->toBe(22)
-        ->and($tooHard->isEasy())->toBeTrue();
+        ->and($tooHard->hardMinutes)->toBe(10);
 });
 
-it('steps tempo down by one phase-shaped work block', function (): void {
+it('steps tempo down by one phase-shaped work block, to ten minutes at least', function (): void {
     $base = IntensityPrescriptionResolver::resolve(SessionType::Tempo, PlanPhase::Base, null, null, PRESCRIPTION_PACES, IntentVerdict::TooHard, 20);
     $build = IntensityPrescriptionResolver::resolve(SessionType::Tempo, PlanPhase::Build, null, null, PRESCRIPTION_PACES, IntentVerdict::TooHard, 20);
     $taper = IntensityPrescriptionResolver::resolve(SessionType::Tempo, PlanPhase::Taper, null, null, PRESCRIPTION_PACES, IntentVerdict::TooHard, 20);
 
     expect($base->hardMinutes)->toBe(13)
-        ->and($build->isEasy())->toBeTrue()
+        ->and($build->hardMinutes)->toBe(10)
         ->and($taper->hardMinutes)->toBe(10);
 });
 
@@ -164,6 +164,26 @@ it('starts and steps 5K and 10K goal pace in whole reps, whatever the day\'s typ
 
     expect($cold->hardMinutes)->toBe(8)
         ->and($stepped->hardMinutes)->toBe(12);
+});
+
+it('holds the shortest session after a too-hard one instead of dropping quality', function (SessionType $type, ?GoalPaceWork $work, int $minimum): void {
+    $held = IntensityPrescriptionResolver::resolve($type, PlanPhase::Peak, 10_000, 3000, PRESCRIPTION_PACES, IntentVerdict::TooHard, $minimum, goalPace: $work);
+
+    expect($held->hardMinutes)->toBe($minimum)
+        ->and($held->reason)->toBe(PrescriptionReason::Held);
+})->with([
+    'goal-pace reps' => [SessionType::Tempo, new GoalPaceWork(GoalPaceWork::KIND_10K, 10_000, 300, RaceAmbitionState::Unsupported), 8],
+    'intervals' => [SessionType::Interval, null, 8],
+    'tempo' => [SessionType::Tempo, null, 10],
+    'marathon race tempo' => [SessionType::Tempo, new GoalPaceWork(GoalPaceWork::KIND_MARATHON, 42_195, 300, RaceAmbitionState::OnTrack), 10],
+    'marathon race long' => [SessionType::Long, new GoalPaceWork(GoalPaceWork::KIND_MARATHON, 42_195, 300, RaceAmbitionState::OnTrack), 10],
+]);
+
+it('still drops a too-hard session at the minimum when the week has no room for it', function (): void {
+    $prescription = IntensityPrescriptionResolver::resolve(SessionType::Interval, PlanPhase::Peak, null, null, PRESCRIPTION_PACES, IntentVerdict::TooHard, 8, 7);
+
+    expect($prescription->isEasy())->toBeTrue()
+        ->and($prescription->reason)->toBe(PrescriptionReason::NoSafeRoom);
 });
 
 it('keeps goal-pace history in its own family and the marathon in its race families', function (): void {
