@@ -45,6 +45,8 @@ interface EffortHeroProps {
     unit?: ReactNode;
     /** Up to three short lines beside the figure. */
     facts?: readonly string[];
+    /** The facts are phrases, so they drop under the figure where they cannot fit beside it. */
+    longFacts?: boolean;
     /** Temari's line; left out while there is nothing to say yet. */
     voice?: ReactNode;
     /** Something still open from another day, such as a missed session. */
@@ -65,6 +67,7 @@ export default function EffortHero({
     figure,
     unit,
     facts = [],
+    longFacts = false,
     voice,
     row,
     action,
@@ -98,7 +101,14 @@ export default function EffortHero({
                         )}
                     </p>
                     {facts.length > 0 && (
-                        <ul className="type-body min-w-0 flex-1 basis-18 text-right font-bold break-words">
+                        <ul
+                            className={cn(
+                                'type-body min-w-0 flex-1 font-bold break-words',
+                                longFacts
+                                    ? 'basis-44 sm:text-right'
+                                    : 'basis-18 text-right',
+                            )}
+                        >
                             {facts.map((fact) => (
                                 <li key={fact}>{fact}</li>
                             ))}

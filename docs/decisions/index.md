@@ -228,7 +228,8 @@ _Design_
 - [[ink-grounds-derived-not-listed]] — the `-ink` tier is derived and audited against grounds read from the stylesheet and the components, and an unclassified background fails the build
 - [[tokens-flip-colour-dark-variant-flips-the-rest]] — a ground difference in a colour value is a semantic token; opacity, ring width and whole-property differences may use `dark:`, now wired to `data-theme` rather than the OS setting
 - [[the-run-page-leads-with-the-run]] — the run page opens on the ring of its kms and four figures, then past you, splits and the rating; everything else is a row until tapped
-- [[trends-leads-with-long-term-load]] — Trends opens on the long-term load line and one figure on a dark block, states each figure once, holds the records two taps from Home, and names the race in one line
+- [[trends-leads-with-fitness]] — Trends opens on the supported time over the race's season, folds load into one card, and falls back to the load hero without a season
+- [[trends-leads-with-long-term-load]] — Trends opens on the long-term load line and one figure on a dark block, states each figure once, holds the records two taps from Home, and names the race in one line *(hero and load balance superseded by [[trends-leads-with-fitness]])*
 - [[race-and-profile-lead-with-one-comparison-each]] — Race opens on the target facing the supported time over a line with the gap, Profile on the all-time distance ringed by heart rate zones, and neither repeats a block Plan shows *(partly supersedes [[the-race-page-sets-the-target-beside-supported-time]])*
 - [[settings-save-through-one-bar]] — Settings is three cards of rows that state what is saved and open in place, and every setting waits in one save bar that keeps a failed save and asks before it is left
 

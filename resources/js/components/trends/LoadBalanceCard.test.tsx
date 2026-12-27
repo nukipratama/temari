@@ -229,4 +229,58 @@ describe('LoadBalanceCard', () => {
             expect(screen.queryByText('-18.5')).not.toBeInTheDocument();
         },
     );
+
+    describe('holding the long-term load', () => {
+        const falling = days(Array<FormStatus>(60).fill('fresh')).map(
+            (day, i) => ({ ...day, ctl: 100 - i }),
+        );
+
+        it('names the load and its distance from the peak, with the line behind a tap', () => {
+            render(
+                <LoadBalanceCard
+                    load={load({ form: 12.4, form_status: 'fresh' })}
+                    window={WINDOW}
+                    trend={falling}
+                    withLongTerm
+                />,
+            );
+
+            expect(
+                screen.getByText('training load 41: fresh'),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByText(
+                    '59 below your jan 1 peak, and your legs are rested.',
+                ),
+            ).toBeInTheDocument();
+            expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+            fireEvent.click(
+                screen.getByRole('button', { name: /training load/ }),
+            );
+
+            expect(
+                screen.getByRole('img', { name: /Long-term load over/ }),
+            ).toBeInTheDocument();
+        });
+
+        it.each([
+            ['heavy, below the peak', 'fatigued', falling],
+            ['fresh, on the peak', 'fresh', days(['fresh', 'fresh'])],
+        ] as const)('keeps the plain meaning when %s', (_, status, trend) => {
+            render(
+                <LoadBalanceCard
+                    load={load({ form_status: status })}
+                    window={WINDOW}
+                    trend={trend}
+                    withLongTerm
+                />,
+            );
+
+            expect(
+                screen.getByText(/your longer-term load/),
+            ).toBeInTheDocument();
+            expect(screen.queryByText(/peak/)).not.toBeInTheDocument();
+        });
+    });
 });

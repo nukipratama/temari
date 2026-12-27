@@ -15,6 +15,8 @@ code_refs:
 
 # Trends leads with long-term load
 
+> **Partly superseded, 2026-12-27.** The hero, the load balance row and the supported time's place are now decided by [[trends-leads-with-fitness]].
+
 Supersedes the Trends half (point 5) of [[the-race-page-sets-the-target-beside-supported-time]] and the placement half (point 3) of [[supported-time-history-from-daily-trend-snapshots]].
 
 ## Context

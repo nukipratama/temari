@@ -7,19 +7,22 @@ import {
     useRef,
     useState,
     type KeyboardEvent as ReactKeyboardEvent,
+    type ReactNode,
 } from 'react';
 
 import ChartRangeChips from '@/components/collection/ChartRangeChips';
 import DeferredLine from '@/components/collection/DeferredLine';
-import FoldCard from '@/components/ui/FoldCard';
+import EffortHero from '@/components/temari/EffortHero';
 import { useChartZoom } from '@/hooks/useChartZoom';
-import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
 import { formatDurationHMS, formatNaiveMonthDayId } from '@/lib/pace';
 import { raceDistanceLabel } from '@/lib/raceGoal';
 
 const MIN_SPAN_DAYS = 7;
+
+/** The hero block is dark on both grounds, so its chart is too. */
+const GROUND = CHART_GROUND.dark;
 
 export interface SupportedHistoryPoint {
     date: string;
@@ -41,56 +44,55 @@ export interface StepLabel {
     text: string;
 }
 
-/** "10K · oct 1" at each day whose source effort changed. */
+/** The supported time on the first day and on each day whose source effort changed it. */
 export function stepLabels(
     points: ReadonlyArray<SupportedHistoryPoint>,
 ): StepLabel[] {
     return points.flatMap((point, index) =>
-        point.new_source && point.source !== null
-            ? [
-                  {
-                      index,
-                      text: `${raceDistanceLabel(point.source.distance_m)} · ${formatNaiveMonthDayId(point.source.date)}`,
-                  },
-              ]
+        index === 0 ||
+        (point.new_source &&
+            point.supported_time_sec !== points[index - 1]?.supported_time_sec)
+            ? [{ index, text: formatDurationHMS(point.supported_time_sec) }]
             : [],
     );
 }
 
 /** "3:15 faster since aug 3", "… slower since …", or "no change since …". */
-export function changeLine(points: ReadonlyArray<SupportedHistoryPoint>): {
-    text: string;
-    tone: 'faster' | 'slower' | 'same';
-} {
+export function changeLine(
+    points: ReadonlyArray<SupportedHistoryPoint>,
+): string {
     const first = points[0];
     const latest = points.at(-1);
     if (first === undefined || latest === undefined) {
-        return { text: '', tone: 'same' };
+        return '';
     }
-    const since = formatNaiveMonthDayId(first.date);
+    const since = `since ${formatNaiveMonthDayId(first.date)}`;
     const gain = first.supported_time_sec - latest.supported_time_sec;
-
-    if (gain > 0) {
-        return {
-            text: `${formatDurationHMS(gain)} faster since ${since}`,
-            tone: 'faster',
-        };
-    }
-    if (gain < 0) {
-        return {
-            text: `${formatDurationHMS(-gain)} slower since ${since}`,
-            tone: 'slower',
-        };
+    if (gain === 0) {
+        return `no change ${since}`;
     }
 
-    return { text: `no change since ${since}`, tone: 'same' };
+    return `${formatDurationHMS(Math.abs(gain))} ${gain > 0 ? 'faster' : 'slower'} ${since}`;
 }
 
-const TONE_CLASS = {
-    faster: 'text-leaf-ink',
-    slower: 'text-ember-ink',
-    same: 'text-text-3',
-} as const;
+/** "1:45 to your target", or how far past it the supported time already is. */
+export function targetLine(supportedSec: number, targetSec: number): string {
+    const gap = supportedSec - targetSec;
+    if (gap === 0) {
+        return 'right on your target';
+    }
+
+    return gap > 0
+        ? `${formatDurationHMS(gap)} to your target`
+        : `${formatDurationHMS(-gap)} faster than your target`;
+}
+
+/** Whether there is a race and enough of its season to lead the page with. */
+export function hasSupportedSeason(
+    history: SupportedHistory | null | undefined,
+): history is SupportedHistory {
+    return (history?.points.length ?? 0) >= 2;
+}
 
 interface SupportedLabelsOptions {
     steps: StepLabel[];
@@ -109,11 +111,13 @@ function labelsOf(chart: Chart): SupportedLabelsOptions | undefined {
 }
 
 const LABEL_HEIGHT = 12;
+const LABEL_GAP = 6;
 
 /**
- * Draws "your target m:ss" over the dashed target and each step's effort
- * above its point, or below and to the right where it would cross the target,
- * then the scrub cursor: a dashed line and a dot on the picked day.
+ * Draws "your target m:ss" over the dashed target and each step's time above
+ * its point, or below and to the right where it would cross the target, then
+ * the scrub cursor: a dashed line and a dot on the picked day. The latest step
+ * wins where two labels would touch.
  */
 const supportedLabelsPlugin: Plugin<'line'> = {
     id: 'supportedLabels',
@@ -131,15 +135,15 @@ const supportedLabelsPlugin: Plugin<'line'> = {
         );
 
         ctx.save();
-        ctx.font = `10px ${family}`;
+        ctx.font = `600 11px ${family}`;
         ctx.textBaseline = 'bottom';
         ctx.fillStyle = labels.targetColor;
         ctx.textAlign = 'left';
         ctx.fillText(labels.targetText, chartArea.left + 2, targetY - 3);
 
-        ctx.font = `600 10px ${family}`;
         ctx.fillStyle = labels.stepColor;
-        for (const step of labels.steps) {
+        let nextLeft = Infinity;
+        for (const step of labels.steps.toReversed()) {
             const value = supported[step.index];
             if (value === undefined) continue;
             const x = xScale.getPixelForValue(step.index);
@@ -149,26 +153,19 @@ const supportedLabelsPlugin: Plugin<'line'> = {
             const crossesTarget =
                 targetY > above - LABEL_HEIGHT - 2 && targetY < above + 2;
 
-            if (crossesTarget) {
-                ctx.textBaseline = 'top';
-                ctx.textAlign =
-                    x + 4 + width > chartArea.right ? 'right' : 'left';
-                ctx.fillText(
-                    step.text,
-                    ctx.textAlign === 'left' ? x + 4 : x - 4,
-                    y + 4,
-                );
-                continue;
-            }
+            const half = width / 2;
+            const left = crossesTarget
+                ? Math.min(x + 4, chartArea.right - width)
+                : Math.min(
+                      Math.max(x - half, chartArea.left),
+                      chartArea.right - width,
+                  );
+            if (left + width + LABEL_GAP > nextLeft) continue;
+            nextLeft = left;
 
-            ctx.textBaseline = 'bottom';
-            ctx.textAlign =
-                x + width / 2 > chartArea.right
-                    ? 'right'
-                    : x - width / 2 < chartArea.left
-                      ? 'left'
-                      : 'center';
-            ctx.fillText(step.text, x, above);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = crossesTarget ? 'top' : 'bottom';
+            ctx.fillText(step.text, left, crossesTarget ? y + 4 : above);
         }
         ctx.restore();
 
@@ -195,57 +192,57 @@ const supportedLabelsPlugin: Plugin<'line'> = {
     },
 };
 
-const TICK_STEPS_SEC = [30, 60, 120, 300, 600, 900, 1800, 3600];
-
-/** A whole-minute (or half-minute) tick step giving at most four ticks across the values. */
-export function tickStepSec(values: ReadonlyArray<number>): number {
-    const span = Math.max(...values) - Math.min(...values);
-
-    return TICK_STEPS_SEC.find((step) => span / step <= 4) ?? 3600;
-}
-
 const CHART_PLUGINS = [supportedLabelsPlugin];
 
 /**
- * The supported time across the current race's season: the time and its change
- * as one row, and behind it a stepped line where faster is up, with the target
- * as a dashed reference and a label wherever the effort it rests on changed.
- * Absent without a supported time or two days of history.
+ * Trends' hero while a race has a season to show: the time recent runs support
+ * now, its change since the season began and the gap to the target, under a
+ * stepped line where faster is up.
  */
-export default function SupportedOverTime({
+export default function SupportedPanel({
     history,
     distanceM,
-}: Readonly<{ history: SupportedHistory | null; distanceM: number }>) {
-    const latest = history?.points.at(-1);
-    if (history === null || latest === undefined || history.points.length < 2) {
-        return null;
-    }
-    const change = changeLine(history.points);
+    voice,
+    action,
+}: Readonly<{
+    history: SupportedHistory;
+    distanceM: number;
+    /** Temari's line, under the figure. */
+    voice?: ReactNode;
+    action?: ReactNode;
+}>) {
+    const now = history.points.at(-1)!.supported_time_sec;
 
     return (
-        <FoldCard
-            title={`${formatDurationHMS(latest.supported_time_sec)} for ${raceDistanceLabel(distanceM)}`}
-            detail={
-                <>
-                    what your recent runs support,{' '}
-                    <span className={TONE_CLASS[change.tone]}>
-                        {change.text}
-                    </span>
-                </>
+        <EffortHero
+            tone="rest"
+            gauge={
+                <div data-theme="dark">
+                    <SupportedChart
+                        history={history}
+                        distanceM={distanceM}
+                        now={now}
+                    />
+                </div>
             }
-        >
-            <SupportedChart history={history} latest={latest} />
-        </FoldCard>
+            figure={formatDurationHMS(now)}
+            longFacts
+            facts={[
+                changeLine(history.points),
+                targetLine(now, history.target_time_sec),
+            ]}
+            voice={voice}
+            action={action}
+        />
     );
 }
 
 /** 1M/3M/all chips, pinch and ctrl + wheel zoom the season (see useChartZoom). */
 function SupportedChart({
     history,
-    latest,
-}: Readonly<{ history: SupportedHistory; latest: SupportedHistoryPoint }>) {
-    const isDark = useIsDarkGround();
-    const ground = isDark ? CHART_GROUND.dark : CHART_GROUND.light;
+    distanceM,
+    now,
+}: Readonly<{ history: SupportedHistory; distanceM: number; now: number }>) {
     const reducedMotion = useReducedMotion();
     const { points, target_time_sec: target } = history;
     const chartRef = useRef<HTMLDivElement>(null);
@@ -274,6 +271,7 @@ function SupportedChart({
         zoom.window.start > full.start ? Math.floor(zoom.window.start) + 1 : 0;
     const to = Math.floor(zoom.window.end) + 1;
     const visible = useMemo(() => points.slice(from, to), [points, from, to]);
+    const endsToday = to >= points.length;
     const tipRef = useRef<HTMLDivElement>(null);
     const hoverEventRef = useRef<ChartEvent | null>(null);
     const [picked, setPicked] = useState<number | null>(null);
@@ -288,19 +286,23 @@ function SupportedChart({
                 {
                     label: 'supported',
                     data: visible.map((p) => p.supported_time_sec),
-                    borderColor: PALETTE.leaf,
-                    backgroundColor: 'transparent',
-                    borderWidth: 2,
-                    pointRadius: visible.map((p) => (p.new_source ? 3 : 0)),
-                    pointBackgroundColor: PALETTE.leaf,
-                    pointBorderColor: ground.pointBorder,
+                    borderColor: GROUND.line,
+                    backgroundColor: `${PALETTE.horizon}22`,
+                    borderWidth: 3,
+                    pointRadius: visible.map((_, index) =>
+                        endsToday && index === visible.length - 1 ? 5 : 0,
+                    ),
+                    pointBackgroundColor: GROUND.line,
+                    pointBorderColor: GROUND.pointBorder,
+                    pointBorderWidth: 2,
                     stepped: true,
-                    fill: false,
+                    fill: 'start',
+                    clip: 8,
                 },
                 {
                     label: 'your target',
                     data: visible.map(() => target),
-                    borderColor: ground.secondaryLine,
+                    borderColor: GROUND.secondaryLine,
                     borderDash: [4, 4],
                     borderWidth: 1.5,
                     pointRadius: 0,
@@ -308,15 +310,10 @@ function SupportedChart({
                 },
             ],
         }),
-        [visible, target, ground],
+        [visible, target, endsToday],
     );
 
     const steps = useMemo(() => stepLabels(visible), [visible]);
-    const yStep = useMemo(
-        () =>
-            tickStepSec([...visible.map((p) => p.supported_time_sec), target]),
-        [visible, target],
-    );
 
     const options = useMemo(
         () => ({
@@ -325,7 +322,7 @@ function SupportedChart({
             animation: reducedMotion
                 ? (false as const)
                 : { duration: 900, easing: 'easeOutQuart' as const },
-            layout: { padding: { top: 16 } },
+            layout: { padding: { top: 16, right: 8 } },
             interaction: { mode: 'index' as const, intersect: false },
             onHover: (
                 event: ChartEvent,
@@ -347,50 +344,29 @@ function SupportedChart({
                 tooltip: { enabled: false },
                 supportedLabels: {
                     steps,
-                    stepColor: ground.leafInk,
+                    stepColor: PALETTE.cream,
                     targetText: `your target ${formatDurationHMS(target)}`,
-                    targetColor: ground.secondaryLine,
+                    targetColor: PALETTE.cream,
                     cursorIndex,
-                    cursorColor: ground.border,
+                    cursorColor: GROUND.border,
                 },
             },
             scales: {
                 x: {
                     grid: { display: false },
                     ticks: {
-                        color: ground.tick,
-                        font: { size: 9 },
+                        color: GROUND.tick,
+                        font: { size: 11 },
                         maxRotation: 0,
                         autoSkip: true,
-                        maxTicksLimit: 5,
+                        maxTicksLimit: 4,
                     },
                     border: { display: false },
                 },
-                y: {
-                    reverse: true,
-                    grace: '10%',
-                    grid: { color: ground.grid },
-                    ticks: {
-                        color: ground.tick,
-                        font: { size: 10 },
-                        stepSize: yStep,
-                        callback: (value: number | string) =>
-                            formatDurationHMS(Number(value)),
-                    },
-                    border: { display: false },
-                },
+                y: { display: false, reverse: true, grace: '10%' },
             },
         }),
-        [
-            ground,
-            reducedMotion,
-            steps,
-            target,
-            yStep,
-            cursorIndex,
-            from,
-            isPinching,
-        ],
+        [reducedMotion, steps, target, cursorIndex, from, isPinching],
     );
 
     useEffect(() => {
@@ -463,7 +439,10 @@ function SupportedChart({
 
     return (
         <div>
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2">
+                <p className="type-label min-w-0">
+                    {raceDistanceLabel(distanceM)} your runs support
+                </p>
                 <ChartRangeChips
                     ranges={['1M', '3M']}
                     full={full}
@@ -475,7 +454,7 @@ function SupportedChart({
                 ref={chartRef}
                 tabIndex={0}
                 role="slider"
-                aria-label={`supported time over ${visible.length} days, now ${formatDurationHMS(latest.supported_time_sec)}, against your target of ${formatDurationHMS(target)}. hover, drag or use the arrow keys to read a day; pinch, ctrl + scroll or plus and minus to zoom.`}
+                aria-label={`supported time over ${visible.length} days, now ${formatDurationHMS(now)}, against your target of ${formatDurationHMS(target)}. hover, drag or use the arrow keys to read a day; pinch, ctrl + scroll or plus and minus to zoom.`}
                 aria-valuemin={0}
                 aria-valuemax={points.length - 1}
                 aria-valuenow={picked ?? points.length - 1}
@@ -485,7 +464,7 @@ function SupportedChart({
                         : `${pickedText.date}: ${pickedText.time}${pickedText.source === null ? '' : `, resting on the ${pickedText.source.distance} of ${pickedText.source.date}`}`
                 }
                 onKeyDown={handleKeyDown}
-                className="focus-ring relative mt-2 h-[9.5rem]"
+                className="focus-ring-on-sky relative mt-3 h-[10.5rem]"
                 style={{ touchAction: 'pan-y' }}
                 data-no-pull-refresh
             >
@@ -499,7 +478,7 @@ function SupportedChart({
                     <div
                         ref={tipRef}
                         data-chart-tip
-                        className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-sm bg-sky px-2 py-1 text-meta font-bold whitespace-nowrap text-cream shadow-e2"
+                        className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-sm bg-cream px-2 py-1 text-meta font-bold whitespace-nowrap text-sky shadow-e2"
                     >
                         {`${pickedText.date} · ${pickedText.time}${pickedText.source === null ? '' : ` · ${pickedText.source.distance}, ${pickedText.source.date}`}`}
                     </div>

@@ -17,6 +17,11 @@ function runsLine(runs: number, lastWeek: number | null): string {
     return `${count}, ${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'}`;
 }
 
+/** "last week: 32.4 km in 4 runs by sun.", for a week with no runs yet. */
+function lastWeekLine(km: number, runs: number, weekday: string): string {
+    return `last week: ${km.toFixed(1)} km in ${runs} ${runs === 1 ? 'run' : 'runs'} by ${weekday}.`;
+}
+
 /** This week's km and runs so far, against last week through the same weekday. */
 export default function WeekComparison({
     weekComparison,
@@ -28,6 +33,24 @@ export default function WeekComparison({
         last_week_runs: lastRuns,
         date_ranges: dates,
     } = weekComparison;
+
+    if (!runs) {
+        return (
+            <Card>
+                <h2 className="type-title">this week so far</h2>
+                <p className="type-body mt-3">no runs yet.</p>
+                {lastKm !== null && !!lastRuns && (
+                    <p className="type-label mt-0.5 text-text-2">
+                        {lastWeekLine(
+                            lastKm,
+                            lastRuns,
+                            weekdayLabel(dates.this_week.end),
+                        )}
+                    </p>
+                )}
+            </Card>
+        );
+    }
 
     return (
         <Card>
@@ -46,7 +69,7 @@ export default function WeekComparison({
                             week by {weekdayLabel(dates.this_week.end)}
                         </li>
                     )}
-                    {runs !== null && <li>{runsLine(runs, lastRuns)}</li>}
+                    <li>{runsLine(runs, lastRuns)}</li>
                 </ul>
             </div>
         </Card>

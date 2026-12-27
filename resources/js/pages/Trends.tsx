@@ -4,7 +4,7 @@ import type {
     FitnessChartAnnotations,
     FitnessTrendPoint,
 } from '@/components/trends/panels/FitnessPanel';
-import type { SupportedHistory } from '@/components/trends/SupportedOverTime';
+import type { SupportedHistory } from '@/components/trends/panels/SupportedPanel';
 import type { RaceDistanceRecord } from '@/lib/records';
 import type {
     AnalysisPayload,
@@ -13,9 +13,9 @@ import type {
 } from '@/types/inertia';
 
 import LoadBalanceCard from '@/components/trends/LoadBalanceCard';
+import { hasSupportedSeason } from '@/components/trends/panels/SupportedPanel';
 import RaceLine from '@/components/trends/RaceLine';
 import RecordTiles from '@/components/trends/RecordTiles';
-import SupportedOverTime from '@/components/trends/SupportedOverTime';
 import TrendsHero from '@/components/trends/TrendsHero';
 import {
     LoadBalanceSkeleton,
@@ -39,9 +39,9 @@ interface TrendsProps {
 }
 
 /**
- * Trends: long-term load as the hero with Temari's line, then this week, what
- * the load is made of, the records, and the race in one line. Each figure
- * appears once.
+ * Trends: the time recent runs support over the race's season as the hero with
+ * Temari's line, or long-term load without one, then this week, the load, the
+ * records, and the race in one line. Each figure appears once.
  */
 export default function Trends({
     ctlTrend,
@@ -53,19 +53,29 @@ export default function Trends({
     supportedHistory,
 }: Readonly<TrendsProps>) {
     const { activeRace } = useSharedProps();
+    const season =
+        activeRace && hasSupportedSeason(supportedHistory)
+            ? { history: supportedHistory, distanceM: activeRace.distance_m }
+            : null;
 
     return (
         <>
             <Head title="Trends" />
             <h1 className="sr-only">trends</h1>
             <Deferred
-                data={['ctlTrend', 'chartAnnotations', 'narration']}
+                data={[
+                    'ctlTrend',
+                    'chartAnnotations',
+                    'narration',
+                    'supportedHistory',
+                ]}
                 fallback={<TrendsHeroSkeleton />}
             >
                 {() => (
                     <TrendsHero
                         trend={ctlTrend!}
                         annotations={chartAnnotations}
+                        season={season}
                         analysis={narration!}
                     />
                 )}
@@ -75,7 +85,13 @@ export default function Trends({
                     {() => <WeekComparison weekComparison={weekComparison!} />}
                 </Deferred>
                 <Deferred
-                    data={['load', 'weekComparison', 'ctlTrend']}
+                    data={[
+                        'load',
+                        'weekComparison',
+                        'ctlTrend',
+                        'chartAnnotations',
+                        'supportedHistory',
+                    ]}
                     fallback={<LoadBalanceSkeleton />}
                 >
                     {() => (
@@ -83,6 +99,8 @@ export default function Trends({
                             load={load ?? null}
                             window={weekComparison!.date_ranges.load}
                             trend={ctlTrend!}
+                            annotations={chartAnnotations}
+                            withLongTerm={season !== null}
                         />
                     )}
                 </Deferred>
@@ -90,16 +108,6 @@ export default function Trends({
                     {() => <RecordTiles records={records!} />}
                 </Deferred>
                 <RaceLine race={activeRace ?? null} />
-                <Deferred data="supportedHistory" fallback={<></>}>
-                    {() =>
-                        activeRace && (
-                            <SupportedOverTime
-                                history={supportedHistory ?? null}
-                                distanceM={activeRace.distance_m}
-                            />
-                        )
-                    }
-                </Deferred>
             </PageContainer>
         </>
     );

@@ -100,14 +100,14 @@ describe('FitnessPanel', () => {
         expect(lastOptions!.plugins!.tooltip!.enabled).toBe(false);
     });
 
-    it('leads with the value now, then the change since the range start and the best this year', async () => {
+    it('leads with the value now, and says when it is the best this year', async () => {
         render(<FitnessPanel trend={pointsOverDays(90)} />);
 
         expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
         expect(screen.getByText('49')).toHaveClass('type-hero');
         expect(
             screen.getAllByRole('listitem').map((fact) => fact.textContent),
-        ).toEqual(['+9 since jan', 'best this year']);
+        ).toEqual(['best this year']);
     });
 
     it('opens the long-term load explainer outside any paragraph, where a block is valid', () => {
@@ -120,24 +120,15 @@ describe('FitnessPanel', () => {
         expect(screen.getByRole('dialog').closest('p')).toBeNull();
     });
 
-    it('names the best this year when today is below it, and a level or falling load', async () => {
+    it('says how far below the peak today is, when that was, and the peak', async () => {
         const trend = pointsOverDays(90);
-        trend[40] = { ...defined(trend[40]), ctl: 90 };
-        trend[89] = { ...defined(trend[89]), ctl: 35 };
-        const { rerender } = render(<FitnessPanel trend={trend} />);
+        trend[24] = { ...defined(trend[24]), ctl: 90 };
+        render(<FitnessPanel trend={trend} />);
 
         expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
-        expect(screen.getByText('−5 since jan')).toBeInTheDocument();
-        expect(screen.getByText('best this year 90')).toBeInTheDocument();
-
-        rerender(
-            <FitnessPanel
-                trend={trend.map((point, i) =>
-                    i === 89 ? { ...point, ctl: 40.2 } : point,
-                )}
-            />,
-        );
-        expect(screen.getByText('level since jan')).toBeInTheDocument();
+        expect(
+            screen.getAllByRole('listitem').map((fact) => fact.textContent),
+        ).toEqual(['41 below your jan 25 peak', 'best this year 90']);
     });
 
     it('swaps the label for a per-day readout while scrubbing', async () => {

@@ -126,7 +126,7 @@ component instead of hand-rolling a near copy.
 | No plan | dark, neutral face | this week's km, with a "set up a plan" button |
 | No runs | dark, sleepy face | none, with a "sync now" button |
 | History | dark | the newest week's km, or the viewed month's under its month arrows |
-| Trends | dark, the long-term load line as its gauge | today's long-term load |
+| Trends | dark, the supported time over the race's season as its gauge; the long-term load line without a season | the supported time now, or today's long-term load |
 | Race | dark, the target facing the supported time over a line with the gap; lime on race day | the two times, one size, `type-figure` scaled to fit |
 | A finished race | dark, a whole ring | the finish time |
 | Profile | dark, a ring split by time in each heart rate zone | all-time km |
@@ -139,8 +139,8 @@ component instead of hand-rolling a near copy.
   color keeps its contrast. The run's place captions it, since where a run happened is a highlight.
 - Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
   actions on it. A skipped day is dark, like rest.
-- Trends' hero has no single day, so its block is dark. The long-term load line stands where the ring does, over the
-  value now. Records and one record are pushed pages of Trends: a title or the time, then soft cards, no hero.
+- Trends' hero has no single day, so its block is dark. The season's supported time, or the long-term load line
+  without one, stands where the ring does, over the value now. Records and one record are pushed pages of Trends: a title or the time, then soft cards, no hero.
 - `temari/FaceRing` is the ring for a page with no day to fill: dotted with nothing to show, whole once something is
   done, or split into colored parts. A small part is only a dot, so a card below prints every share.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a

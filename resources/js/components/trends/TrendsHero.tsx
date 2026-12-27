@@ -16,6 +16,7 @@ import FitnessPanel, {
     type FitnessChartAnnotations,
     type FitnessTrendPoint,
 } from './panels/FitnessPanel';
+import SupportedPanel, { type SupportedHistory } from './panels/SupportedPanel';
 
 const RELOAD_PROPS = ['narration'];
 
@@ -37,14 +38,20 @@ function splitRead(analysis: AnalysisPayload): Read {
     return { line: line.trim(), story: rest.join('\n\n').trim() };
 }
 
-/** Trends' opening: long-term load as the hero, Temari's line on it, and the full read behind `read more`. */
+/**
+ * Trends' opening: the supported time over the race's season, or long-term load
+ * without one, with Temari's line on it and the full read behind `read more`.
+ */
 export default function TrendsHero({
     trend,
     annotations,
+    season = null,
     analysis,
 }: Readonly<{
     trend: ReadonlyArray<FitnessTrendPoint>;
     annotations?: FitnessChartAnnotations;
+    /** The active race's season, when there is enough of it to lead with. */
+    season?: { history: SupportedHistory; distanceM: number } | null;
     analysis: AnalysisPayload;
 }>) {
     const {
@@ -71,46 +78,52 @@ export default function TrendsHero({
             : "temari's thinking it over…";
     const hasStory = read !== null && read.story !== '';
 
+    const voice = read && renderBold(read.line);
+    const action =
+        read === null ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="type-body min-w-0 flex-1 basis-40">
+                    {writing
+                        ? waitingLine
+                        : "temari's read is not written yet."}
+                </p>
+                {!writing && !paused && (
+                    <button
+                        type="button"
+                        onClick={() => void trigger()}
+                        disabled={cooldown > 0}
+                        className="type-label pressable focus-ring-on-sky hit-area inline-flex min-h-9 items-center rounded-full border-[1.5px] border-current px-3.5 disabled:pointer-events-none disabled:opacity-60"
+                    >
+                        {cooldown > 0
+                            ? `next in ${formatDurationHMS(cooldown)}`
+                            : 'try again'}
+                    </button>
+                )}
+            </div>
+        ) : (
+            hasStory && (
+                <FoldToggle
+                    expanded={open}
+                    onClick={() => setOpen((was) => !was)}
+                    controls={storyId}
+                    className="hit-area focus-ring-on-sky text-current"
+                />
+            )
+        );
+
     return (
         <>
             <div className="page-hero">
-                <FitnessPanel
-                    trend={trend}
-                    annotations={annotations}
-                    voice={read && renderBold(read.line)}
-                    action={
-                        read === null ? (
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <p className="type-body min-w-0 flex-1 basis-40">
-                                    {writing
-                                        ? waitingLine
-                                        : "temari's read is not written yet."}
-                                </p>
-                                {!writing && !paused && (
-                                    <button
-                                        type="button"
-                                        onClick={() => void trigger()}
-                                        disabled={cooldown > 0}
-                                        className="type-label pressable focus-ring-on-sky hit-area inline-flex min-h-9 items-center rounded-full border-[1.5px] border-current px-3.5 disabled:pointer-events-none disabled:opacity-60"
-                                    >
-                                        {cooldown > 0
-                                            ? `next in ${formatDurationHMS(cooldown)}`
-                                            : 'try again'}
-                                    </button>
-                                )}
-                            </div>
-                        ) : (
-                            hasStory && (
-                                <FoldToggle
-                                    expanded={open}
-                                    onClick={() => setOpen((was) => !was)}
-                                    controls={storyId}
-                                    className="hit-area focus-ring-on-sky text-current"
-                                />
-                            )
-                        )
-                    }
-                />
+                {season === null ? (
+                    <FitnessPanel
+                        trend={trend}
+                        annotations={annotations}
+                        voice={voice}
+                        action={action}
+                    />
+                ) : (
+                    <SupportedPanel {...season} voice={voice} action={action} />
+                )}
             </div>
             <AiOutageBanner />
             {hasStory && open && (
