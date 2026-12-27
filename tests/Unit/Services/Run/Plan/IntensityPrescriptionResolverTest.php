@@ -175,6 +175,8 @@ it('holds the shortest session after a too-hard one instead of dropping quality'
     'goal-pace reps' => [SessionType::Tempo, new GoalPaceWork(GoalPaceWork::KIND_10K, 10_000, 300, RaceAmbitionState::Unsupported), 8],
     'intervals' => [SessionType::Interval, null, 8],
     'tempo' => [SessionType::Tempo, null, 10],
+    'marathon race tempo' => [SessionType::Tempo, new GoalPaceWork(GoalPaceWork::KIND_MARATHON, 42_195, 300, RaceAmbitionState::OnTrack), 10],
+    'marathon race long' => [SessionType::Long, new GoalPaceWork(GoalPaceWork::KIND_MARATHON, 42_195, 300, RaceAmbitionState::OnTrack), 10],
 ]);
 
 it('still drops a too-hard session at the minimum when the week has no room for it', function (): void {

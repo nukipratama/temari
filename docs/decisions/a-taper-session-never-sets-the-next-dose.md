@@ -20,8 +20,8 @@ A race that moves after its taper has started sends the plan back to Peak ([[a-r
 
 ## Decision
 
-1. **Progression skips Taper.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) `recentPrescriptions()` reads the last eligible session outside a Taper week, for every family. Taper doses are bounded by their phase targets and the last Peak session, so they lose nothing.
-2. **A step-down stops at the minimum.** In [IntensityPrescriptionResolver](app/Services/Run/Plan/IntensityPrescriptionResolver.php) `progressed()`, a too-hard verdict never goes under two reps or ten minutes. At the minimum, the day's reason says the dose is held. This also covers threshold tempos, where one 20-minute session run too hard used to remove the next.
+1. **Progression skips Taper.** [PlanInputsGatherer](app/Services/Run/Plan/PlanInputsGatherer.php) `recentPrescriptions()` reads the last eligible session outside a Taper week, for every family. A Taper dose still follows the last session before the taper and its phase target, but a too-hard taper session no longer steps the next one down.
+2. **A step-down stops at the minimum.** In [IntensityPrescriptionResolver](app/Services/Run/Plan/IntensityPrescriptionResolver.php) `progressed()`, a too-hard verdict never goes under two reps or ten minutes. At the minimum, the day's reason says the dose is held. This also covers threshold tempos and the marathon's race Tempo and race Long, whose Peak work is one block: a too-hard session used to remove the next, and now leaves ten minutes.
 
 The weekly hard-minute ceiling, the hard-day budget, readiness, and the session a too-hard week drops can still make the day easy.
 
