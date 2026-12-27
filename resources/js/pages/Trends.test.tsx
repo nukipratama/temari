@@ -105,7 +105,7 @@ describe('Trends', () => {
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('orders the page: hero, week, load balance, records, race, supported time', () => {
+    it('orders the page: fitness hero, week, load, records, race', () => {
         setMockPage({ activeRace: RACE });
         const { container } = render(
             <Trends
@@ -117,19 +117,21 @@ describe('Trends', () => {
 
         const text = container.textContent;
         const order = [
+            '10K your runs support',
+            '51:45',
             'holding steady this week.',
             'this week so far',
-            'load balance: steady',
+            'training load 58: steady',
             'records',
             'Bandung 10K in',
-            '51:45 for 10K',
         ].map((part) => text.indexOf(part));
 
         expect(order).not.toContain(-1);
         expect(order).toEqual([...order].sort((a, b) => a - b));
+        expect(text).not.toContain('long-term load');
     });
 
-    it('states long-term load once, load balance once, and no race target', () => {
+    it('leads with long-term load while the race has no season to show, each figure once', () => {
         setMockPage({ activeRace: RACE });
         const { container } = render(
             <Trends {...BASE_PROPS} ctlTrend={yearOfTrend()} />,
@@ -160,13 +162,21 @@ describe('Trends', () => {
         ).toHaveAttribute('href', '/race');
     });
 
-    it('leaves the supported time out without a race', () => {
-        render(<Trends {...BASE_PROPS} supportedHistory={HISTORY} />);
+    it('leads with long-term load without a race', () => {
+        render(
+            <Trends
+                {...BASE_PROPS}
+                ctlTrend={yearOfTrend()}
+                supportedHistory={HISTORY}
+            />,
+        );
 
         expect(
             screen.getByRole('link', { name: 'set a race' }),
         ).toBeInTheDocument();
-        expect(screen.queryByText(/for 10K/)).not.toBeInTheDocument();
+        expect(screen.getByText('58')).toHaveClass('type-hero');
+        expect(screen.getByText('load balance: steady')).toBeInTheDocument();
+        expect(screen.queryByText(/your runs support/)).not.toBeInTheDocument();
     });
 
     it('holds every block back behind a skeleton until its props land', () => {
@@ -177,6 +187,7 @@ describe('Trends', () => {
             'ctlTrend',
             'chartAnnotations',
             'records',
+            'supportedHistory',
         ]);
 
         const { container } = render(<Trends />);

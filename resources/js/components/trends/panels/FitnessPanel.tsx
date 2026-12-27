@@ -11,10 +11,11 @@ import DeferredLine from '@/components/collection/DeferredLine';
 import MetricExplainer from '@/components/MetricExplainer';
 import EffortHero from '@/components/temari/EffortHero';
 import { useChartZoom } from '@/hooks/useChartZoom';
+import { useIsDarkGround } from '@/hooks/useIsDarkGround';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { CHART_GROUND, PALETTE } from '@/lib/chartTokens';
 import { trailingWindow } from '@/lib/chartZoom';
-import { ID_MONTH_SHORT, formatNaiveMonthDayId } from '@/lib/pace';
+import { formatNaiveMonthDayId } from '@/lib/pace';
 
 export interface FitnessTrendPoint {
     date: string;
@@ -98,51 +99,50 @@ const CHART_PLUGINS = [fitnessOverlayPlugin];
 
 const MIN_SPAN_DAYS = 7;
 
-/** The hero block is dark on both grounds, so its chart is too. */
-const GROUND = CHART_GROUND.dark;
+/** "43 below your nov 15 peak", or null on the year's best; on the numbers as they are shown. */
+export function belowPeakLine(
+    trend: ReadonlyArray<FitnessTrendPoint>,
+): string | null {
+    const latest = trend.at(-1);
+    if (latest === undefined) return null;
+    const peak = trend.reduce((best, point) =>
+        point.ctl > best.ctl ? point : best,
+    );
+    const below = Math.round(peak.ctl) - Math.round(latest.ctl);
 
-/** "jul" — the short month a date falls in, for the headline's "since jul". */
-function monthShort(iso: string): string {
-    const month = Number(iso.slice(5, 7)) - 1;
-    return ID_MONTH_SHORT[month] ?? '';
+    return below > 0
+        ? `${below} below your ${formatNaiveMonthDayId(peak.date)} peak`
+        : null;
 }
 
-/** The change since the window opened and the year's best, on the numbers as they are shown. */
-function loadFacts(
-    trend: ReadonlyArray<FitnessTrendPoint>,
-    now: number,
-    start: FitnessTrendPoint | undefined,
-): string[] {
-    const facts: string[] = [];
-    if (start !== undefined) {
-        const change = Math.round(now) - Math.round(start.ctl);
-        const since = `since ${monthShort(start.date)}`;
-        facts.push(
-            change === 0
-                ? `level ${since}`
-                : `${change > 0 ? '+' : '−'}${Math.abs(change)} ${since}`,
-        );
-    }
+function loadFacts(trend: ReadonlyArray<FitnessTrendPoint>): string[] {
+    const below = belowPeakLine(trend);
+    if (below === null) return ['best this year'];
     const best = Math.round(Math.max(...trend.map((point) => point.ctl)));
-    facts.push(
-        Math.round(now) >= best ? 'best this year' : `best this year ${best}`,
-    );
 
-    return facts;
+    return [below, `best this year ${best}`];
 }
 
 /**
- * Long-term load as Trends' hero: one line over the last 1M, 3M (default) or
- * 1Y, with pinch and ctrl + wheel zoom (see useChartZoom), the value now as the
- * figure, and a scrub cursor that swaps the label for that day's reading. Zoom
- * redraws without a tween, so a pinch tracks the fingers.
+ * The long-term load line over the last 1M, 3M (default) or 1Y, with pinch and
+ * ctrl + wheel zoom (see useChartZoom) and a scrub cursor that swaps the label
+ * for that day's reading. Zoom redraws without a tween, so a pinch tracks the
+ * fingers.
  */
-export default function FitnessPanel({
+export function LoadChart({
     trend,
     annotations = NO_ANNOTATIONS,
-    voice,
-    action,
-}: Readonly<FitnessPanelProps>) {
+    onHero = false,
+}: Readonly<{
+    /** The full 365-day series ({@link FitnessTrendPoint}), oldest first, with at least one day. */
+    trend: ReadonlyArray<FitnessTrendPoint>;
+    annotations?: FitnessChartAnnotations;
+    /** Drawn on the hero block, which is dark on both grounds. */
+    onHero?: boolean;
+}>) {
+    const isDark = useIsDarkGround();
+    const ground = onHero || isDark ? CHART_GROUND.dark : CHART_GROUND.light;
+    const line = onHero ? ground.line : ground.leafInk;
     const reducedMotion = useReducedMotion();
 
     const chartRef = useRef<HTMLDivElement>(null);
@@ -156,7 +156,7 @@ export default function FitnessPanel({
         full,
         minSpan: MIN_SPAN_DAYS,
         rememberKey: 'zoom:fitness',
-        enabled: trend.length > 0,
+        enabled: true,
         initial: trailingWindow(full, RANGE_DAYS['3M']),
         xFraction: (clientX) => {
             const rect = chartRef.current?.getBoundingClientRect();
@@ -201,14 +201,14 @@ export default function FitnessPanel({
                 {
                     label: 'long-term load',
                     data: visible.map((p) => p.ctl),
-                    borderColor: GROUND.line,
-                    backgroundColor: `${PALETTE.horizon}22`,
+                    borderColor: line,
+                    backgroundColor: `${onHero ? PALETTE.horizon : PALETTE.leaf}22`,
                     borderWidth: 3,
                     pointRadius: visible.map((_, index) =>
                         endsToday && index === visible.length - 1 ? 5 : 0,
                     ),
-                    pointBackgroundColor: GROUND.line,
-                    pointBorderColor: GROUND.pointBorder,
+                    pointBackgroundColor: line,
+                    pointBorderColor: ground.pointBorder,
                     pointBorderWidth: 2,
                     tension: 0.25,
                     fill: 'start',
@@ -216,7 +216,7 @@ export default function FitnessPanel({
                 },
             ],
         }),
-        [visible, labels, endsToday],
+        [visible, labels, endsToday, ground, line, onHero],
     );
 
     const options = useMemo(
@@ -251,14 +251,14 @@ export default function FitnessPanel({
                     deloadIndices,
                     deloadColor: PALETTE.stone,
                     cursorIndex: null,
-                    cursorColor: GROUND.border,
+                    cursorColor: ground.border,
                 },
             },
             scales: {
                 x: {
                     grid: { display: false },
                     ticks: {
-                        color: GROUND.tick,
+                        color: ground.tick,
                         font: { size: 11 },
                         maxRotation: 0,
                         autoSkip: true,
@@ -269,9 +269,59 @@ export default function FitnessPanel({
                 y: { display: false, grace: '10%' },
             },
         }),
-        [reducedMotion, deloadIndices, from],
+        [reducedMotion, deloadIndices, from, ground],
     );
 
+    const activePoint =
+        cursor !== null && cursor.from === from ? visible[cursor.index] : null;
+
+    return (
+        <div>
+            <div className="flex items-center justify-between gap-2">
+                <div className="type-label min-w-0">
+                    {activePoint ? (
+                        `${formatNaiveMonthDayId(activePoint.date)} · load ${Math.round(activePoint.ctl)}`
+                    ) : (
+                        <>
+                            long-term load{' '}
+                            <MetricExplainer metricKey="ctl" size="xs" />
+                        </>
+                    )}
+                </div>
+                <ChartRangeChips
+                    ranges={['1M', '3M']}
+                    allLabel="1Y"
+                    full={full}
+                    window={zoom.window}
+                    onChange={zoom.show}
+                />
+            </div>
+            <div
+                ref={chartRef}
+                role="img"
+                aria-label={`Long-term load over ${visible.length} days, now at ${Math.round(trend.at(-1)!.ctl)}.`}
+                className="mt-3 h-[10.5rem]"
+                style={{ touchAction: 'pan-y' }}
+                data-no-pull-refresh
+            >
+                <DeferredLine
+                    data={data}
+                    options={options}
+                    plugins={CHART_PLUGINS}
+                    updateMode="none"
+                />
+            </div>
+        </div>
+    );
+}
+
+/** Trends' hero with no race season to lead with: long-term load now, under its line. */
+export default function FitnessPanel({
+    trend,
+    annotations,
+    voice,
+    action,
+}: Readonly<FitnessPanelProps>) {
     const latest = trend.at(-1);
     if (latest === undefined) {
         return (
@@ -291,55 +341,16 @@ export default function FitnessPanel({
         );
     }
 
-    const activePoint =
-        cursor !== null && cursor.from === from ? visible[cursor.index] : null;
-
     return (
         <EffortHero
             tone="rest"
             gauge={
                 <div data-theme="dark">
-                    <div className="flex items-center justify-between gap-2">
-                        <div className="type-label min-w-0">
-                            {activePoint ? (
-                                `${formatNaiveMonthDayId(activePoint.date)} · load ${Math.round(activePoint.ctl)}`
-                            ) : (
-                                <>
-                                    long-term load{' '}
-                                    <MetricExplainer
-                                        metricKey="ctl"
-                                        size="xs"
-                                    />
-                                </>
-                            )}
-                        </div>
-                        <ChartRangeChips
-                            ranges={['1M', '3M']}
-                            allLabel="1Y"
-                            full={full}
-                            window={zoom.window}
-                            onChange={zoom.show}
-                        />
-                    </div>
-                    <div
-                        ref={chartRef}
-                        role="img"
-                        aria-label={`Long-term load over ${visible.length} days, now at ${Math.round(latest.ctl)}.`}
-                        className="mt-3 h-[10.5rem]"
-                        style={{ touchAction: 'pan-y' }}
-                        data-no-pull-refresh
-                    >
-                        <DeferredLine
-                            data={data}
-                            options={options}
-                            plugins={CHART_PLUGINS}
-                            updateMode="none"
-                        />
-                    </div>
+                    <LoadChart trend={trend} annotations={annotations} onHero />
                 </div>
             }
             figure={String(Math.round(latest.ctl))}
-            facts={loadFacts(trend, latest.ctl, visible[0])}
+            facts={loadFacts(trend)}
             voice={voice}
             action={action}
         />

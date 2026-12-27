@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import SupportedOverTime, {
+import SupportedPanel, {
     changeLine,
+    hasSupportedSeason,
     stepLabels,
-    tickStepSec,
+    targetLine,
     type SupportedHistory,
     type SupportedHistoryPoint,
-} from './SupportedOverTime';
+} from './SupportedPanel';
 
 type ChartData = {
     datasets: Array<{
@@ -67,92 +68,90 @@ describe('changeLine', () => {
     it('reads a faster supported time as a gain since the first point', () => {
         expect(
             changeLine([point('2026-08-03', 3300), point('2026-10-04', 3105)]),
-        ).toEqual({ text: '3:15 faster since aug 3', tone: 'faster' });
+        ).toBe('3:15 faster since aug 3');
     });
 
     it('reads a slower supported time as a loss since the first point', () => {
         expect(
             changeLine([point('2026-08-03', 3300), point('2026-10-04', 3340)]),
-        ).toEqual({ text: '0:40 slower since aug 3', tone: 'slower' });
+        ).toBe('0:40 slower since aug 3');
     });
 
     it('reads an unchanged supported time as no change', () => {
         expect(
             changeLine([point('2026-08-03', 3300), point('2026-10-04', 3300)]),
-        ).toEqual({ text: 'no change since aug 3', tone: 'same' });
+        ).toBe('no change since aug 3');
+    });
+});
+
+describe('targetLine', () => {
+    it.each([
+        [3480, 3375, '1:45 to your target'],
+        [3375, 3375, 'right on your target'],
+        [3300, 3375, '1:15 faster than your target'],
+    ])('reads %s against a %s target as "%s"', (supported, target, line) => {
+        expect(targetLine(supported, target)).toBe(line);
+    });
+});
+
+describe('hasSupportedSeason', () => {
+    it('needs a history of at least two days', () => {
+        expect(hasSupportedSeason(undefined)).toBe(false);
+        expect(hasSupportedSeason(null)).toBe(false);
+        expect(hasSupportedSeason(history([point('2026-10-04', 3105)]))).toBe(
+            false,
+        );
+        expect(
+            hasSupportedSeason(
+                history([point('2026-10-04', 3105), point('2026-10-05', 3105)]),
+            ),
+        ).toBe(true);
     });
 });
 
 describe('stepLabels', () => {
-    it('labels only the points whose source effort changed', () => {
+    it('labels the first day and each day a new effort moved the time', () => {
+        const source = { distance_m: 10_000, date: '2026-10-01' };
+
         expect(
             stepLabels([
                 point('2026-08-03', 3300),
                 point('2026-08-04', 3290),
-                point('2026-10-01', 3200, {
-                    source: { distance_m: 10_000, date: '2026-10-01' },
-                    new_source: true,
-                }),
-                point('2026-10-02', 3200, {
-                    source: { distance_m: 10_000, date: '2026-10-01' },
-                }),
+                point('2026-10-01', 3200, { source, new_source: true }),
+                point('2026-10-02', 3200, { source }),
+                point('2026-10-03', 3200, { new_source: true }),
             ]),
-        ).toEqual([{ index: 2, text: '10K · oct 1' }]);
+        ).toEqual([
+            { index: 0, text: '55:00' },
+            { index: 2, text: '53:20' },
+        ]);
     });
 });
 
-describe('tickStepSec', () => {
-    it('picks a whole-minute step giving at most four ticks', () => {
-        expect(tickStepSec([3480, 4044, 3375])).toBe(300);
-        expect(tickStepSec([1500, 1560])).toBe(30);
-        expect(tickStepSec([10_000, 30_000])).toBe(3600);
-    });
-});
-
-function openRow() {
-    fireEvent.click(screen.getByRole('button', { name: /for 10K/ }));
-}
-
-describe('SupportedOverTime', () => {
-    it('states the supported time and its change in one row, in leaf-ink when faster, with the chart behind a tap', async () => {
+describe('SupportedPanel', () => {
+    it('leads with the supported time, its change and the gap to the target', () => {
         render(
-            <SupportedOverTime
+            <SupportedPanel
                 history={history([
                     point('2026-08-03', 3300),
                     point('2026-10-04', 3105),
                 ])}
                 distanceM={10_000}
+                voice="one step to go."
             />,
         );
 
-        expect(screen.getByText('51:45 for 10K')).toBeInTheDocument();
-        expect(screen.getByText('3:15 faster since aug 3')).toHaveClass(
-            'text-leaf-ink',
-        );
-        expect(screen.queryByTestId('line-chart')).not.toBeInTheDocument();
-        openRow();
-        expect(await screen.findByTestId('line-chart')).toBeInTheDocument();
-    });
-
-    it('marks a slower supported time in ember-ink', () => {
-        render(
-            <SupportedOverTime
-                history={history([
-                    point('2026-08-03', 3300),
-                    point('2026-10-04', 3340),
-                ])}
-                distanceM={10_000}
-            />,
-        );
-
-        expect(screen.getByText('0:40 slower since aug 3')).toHaveClass(
-            'text-ember-ink',
-        );
+        expect(screen.getByText('10K your runs support')).toBeInTheDocument();
+        expect(screen.getByText('51:45')).toHaveClass('type-hero');
+        expect(
+            screen.getAllByRole('listitem').map((fact) => fact.textContent),
+        ).toEqual(['3:15 faster since aug 3', '1:45 to your target']);
+        expect(screen.getByText('one step to go.')).toHaveClass('type-voice');
     });
 
     it('draws a stepped supported line with faster up, a dashed target, and the step labels', async () => {
         render(
-            <SupportedOverTime
+            <SupportedPanel
                 history={history([
                     point('2026-08-03', 3300),
                     point('2026-10-01', 3200, {
@@ -163,8 +162,6 @@ describe('SupportedOverTime', () => {
                 distanceM={10_000}
             />,
         );
-
-        openRow();
 
         await screen.findByTestId('line-chart');
         expect(lastData!.datasets[0]).toMatchObject({
@@ -179,28 +176,12 @@ describe('SupportedOverTime', () => {
         });
         expect(lastOptions!.scales!.y!.reverse).toBe(true);
         expect(lastOptions!.plugins!.supportedLabels).toMatchObject({
-            steps: [{ index: 1, text: '10K · oct 1' }],
+            steps: [
+                { index: 0, text: '55:00' },
+                { index: 1, text: '53:20' },
+            ],
             targetText: 'your target 50:00',
         });
-    });
-
-    it('is absent without a history', () => {
-        const { container } = render(
-            <SupportedOverTime history={null} distanceM={10_000} />,
-        );
-
-        expect(container).toBeEmptyDOMElement();
-    });
-
-    it('is absent with fewer than two days of history', () => {
-        const { container } = render(
-            <SupportedOverTime
-                history={history([point('2026-10-04', 3105)])}
-                distanceM={10_000}
-            />,
-        );
-
-        expect(container).toBeEmptyDOMElement();
     });
 
     it('zooms the season to its last month with the 1M chip, keeping only the step labels in view', async () => {
@@ -211,15 +192,12 @@ describe('SupportedOverTime', () => {
                 { new_source: day === 5 || day === 50 },
             ),
         );
-        render(
-            <SupportedOverTime history={history(season)} distanceM={10_000} />,
-        );
-        openRow();
+        render(<SupportedPanel history={history(season)} distanceM={10_000} />);
         await screen.findByTestId('line-chart');
         expect(lastData!.datasets[0]!.data).toHaveLength(60);
         expect(
             screen.getAllByRole('button').map((button) => button.textContent),
-        ).toEqual([expect.stringContaining('for 10K'), '1M', 'all']);
+        ).toEqual(['1M', 'all']);
 
         fireEvent.click(screen.getByRole('button', { name: '1M' }));
 
@@ -228,7 +206,7 @@ describe('SupportedOverTime', () => {
             lastOptions!.plugins!.supportedLabels!.steps.map(
                 (step) => step.index,
             ),
-        ).toEqual([20]);
+        ).toEqual([0, 20]);
         expect(
             screen.getByRole('slider', { name: /over 30 days/ }),
         ).toHaveAttribute('data-no-pull-refresh');
@@ -247,10 +225,7 @@ describe('SupportedOverTime', () => {
                 3200 - day,
             ),
         );
-        render(
-            <SupportedOverTime history={history(season)} distanceM={10_000} />,
-        );
-        openRow();
+        render(<SupportedPanel history={history(season)} distanceM={10_000} />);
         await screen.findByTestId('line-chart');
         lastOptions!.onHover!({}, [], { chartArea: { left: 40, right: 340 } });
 
@@ -266,7 +241,7 @@ describe('SupportedOverTime', () => {
 
     it('offers no range chips on a season shorter than a month', async () => {
         render(
-            <SupportedOverTime
+            <SupportedPanel
                 history={history([
                     point('2026-10-01', 3200),
                     point('2026-10-02', 3100),
@@ -274,13 +249,12 @@ describe('SupportedOverTime', () => {
                 distanceM={10_000}
             />,
         );
-        openRow();
         await screen.findByTestId('line-chart');
 
         expect(
             screen.queryByRole('group', { name: 'chart range' }),
         ).not.toBeInTheDocument();
-        expect(screen.getAllByRole('button')).toHaveLength(1);
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
     });
 
     describe('scrub', () => {
@@ -295,12 +269,8 @@ describe('SupportedOverTime', () => {
 
         it('shows the day under the pointer in a tooltip, with its cursor on the line', async () => {
             render(
-                <SupportedOverTime
-                    history={history(season)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(season)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
 
             act(() => lastOptions!.onHover!({}, [{ index: 3 }], plot));
@@ -320,12 +290,8 @@ describe('SupportedOverTime', () => {
 
         it('steps through the days with the arrow keys and closes with Escape', async () => {
             render(
-                <SupportedOverTime
-                    history={history(season)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(season)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
             const chart = screen.getByRole('slider');
             expect(chart).toHaveAttribute('aria-valuemax', '9');
@@ -344,12 +310,8 @@ describe('SupportedOverTime', () => {
 
         it('keeps a keyboard pick when the chart replays the last pointer event after an update', async () => {
             render(
-                <SupportedOverTime
-                    history={history(season)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(season)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
             const resting = {};
             act(() => lastOptions!.onHover!(resting, [{ index: 3 }], plot));
@@ -370,12 +332,8 @@ describe('SupportedOverTime', () => {
                 ),
             );
             render(
-                <SupportedOverTime
-                    history={history(long)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(long)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
             fireEvent.click(screen.getByRole('button', { name: '1M' }));
             act(() => lastOptions!.onHover!({}, [{ index: 0 }], plot));
@@ -389,12 +347,8 @@ describe('SupportedOverTime', () => {
 
         it('closes the tooltip on a click outside the chart', async () => {
             render(
-                <SupportedOverTime
-                    history={history(season)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(season)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
             fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
 
@@ -405,12 +359,8 @@ describe('SupportedOverTime', () => {
 
         it('drops the picked day while two fingers pinch', async () => {
             render(
-                <SupportedOverTime
-                    history={history(season)}
-                    distanceM={10_000}
-                />,
+                <SupportedPanel history={history(season)} distanceM={10_000} />,
             );
-            openRow();
             await screen.findByTestId('line-chart');
             const chart = screen.getByRole('slider');
             act(() => lastOptions!.onHover!({}, [{ index: 2 }], plot));

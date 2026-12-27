@@ -27,7 +27,7 @@ _Pages_
 - [[narration-athlete-page]] — one athlete's narration: spend, per-block cost and tool trace, the operator actions, and flag-to-replay (ops-gated)
 - [[race-projection]] — Race, the goal race and fitted-Riegel finish-time projection (the fitness trend chart moved to Trends)
 - [[plan-periodizer]] — Plan, the deterministic periodizer, readiness clamp, and volume redistribution
-- [[trends]] — Trends, long-term load with Temari's read, then this week, the load balance, the records and the race in one line
+- [[trends]] — Trends, the supported time over the race's season with Temari's read, then this week, the load, the records and the race in one line
 
 _Collection_
 - [[cards-collection]] — the Card's reveal + full view (rarities, badges, special moves); browsing/filtering by rarity is inline on [[run-history]]

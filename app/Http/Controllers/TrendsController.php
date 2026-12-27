@@ -22,9 +22,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * /trends: long-term load as the hero with Temari's line, this week against
- * last, what the load is made of, the race-distance records, and the time
- * recent runs support over the race's season.
+ * /trends: the time recent runs support over the race's season as the hero with
+ * Temari's line (long-term load without a season), this week against last, what
+ * the load is made of, and the race-distance records.
  */
 class TrendsController extends Controller
 {

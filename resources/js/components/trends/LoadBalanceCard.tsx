@@ -1,10 +1,17 @@
-import type { FitnessTrendPoint } from '@/components/trends/panels/FitnessPanel';
+import type {
+    FitnessChartAnnotations,
+    FitnessTrendPoint,
+} from '@/components/trends/panels/FitnessPanel';
 import type {
     TrainingLoad,
     WeekComparison as WeekComparisonPayload,
 } from '@/types/inertia';
 
 import MetricExplainer from '@/components/MetricExplainer';
+import {
+    belowPeakLine,
+    LoadChart,
+} from '@/components/trends/panels/FitnessPanel';
 import { Card } from '@/components/ui/card';
 import FoldCard from '@/components/ui/FoldCard';
 import StatTile from '@/components/ui/StatTile';
@@ -198,16 +205,44 @@ function LoadBand({
     );
 }
 
-/** What the last seven days cost: the load balance in one word, its numbers behind a tap. */
+function balanceDetail(
+    load: TrainingLoad,
+    asOf: string,
+    below: string | null,
+): string {
+    if (load.form_status === null) {
+        return warmUpLine(load.form_known_from, asOf);
+    }
+
+    return below !== null && loadBalanceOf(load.form_status) === 'fresh'
+        ? `${below}, with recent load lighter than your longer-term load.`
+        : formStatusMeaning(load.form_status);
+}
+
+/**
+ * What the last seven days cost: the load balance in one word, its numbers
+ * behind a tap. With `withLongTerm` it also holds the long-term load and its
+ * line, for a page whose hero shows something else.
+ */
 export default function LoadBalanceCard({
     load,
     window,
     trend,
+    annotations,
+    withLongTerm = false,
 }: Readonly<{
     load: TrainingLoad | null;
     window: WeekComparisonPayload['date_ranges']['load'];
     trend: ReadonlyArray<FitnessTrendPoint>;
+    annotations?: FitnessChartAnnotations;
+    withLongTerm?: boolean;
 }>) {
+    const latest = withLongTerm ? trend.at(-1) : undefined;
+    const name =
+        latest === undefined
+            ? 'load balance'
+            : `training load ${Math.round(latest.ctl)}`;
+
     if (load === null) {
         return (
             <Card>
@@ -221,14 +256,17 @@ export default function LoadBalanceCard({
 
     return (
         <FoldCard
-            title={`load balance: ${load.form_status === null ? 'learning' : formStatusWord(load.form_status)}`}
-            detail={
-                load.form_status === null
-                    ? warmUpLine(load.form_known_from, window.end)
-                    : formStatusMeaning(load.form_status)
-            }
+            title={`${name}: ${load.form_status === null ? 'learning' : formStatusWord(load.form_status)}`}
+            detail={balanceDetail(
+                load,
+                window.end,
+                latest === undefined ? null : belowPeakLine(trend),
+            )}
         >
             <div className="flex flex-col gap-5">
+                {latest !== undefined && (
+                    <LoadChart trend={trend} annotations={annotations} />
+                )}
                 {load.form_status !== null && (
                     <p className="type-body">
                         <span className="font-bold">

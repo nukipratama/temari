@@ -60,20 +60,48 @@ describe('WeekComparison', () => {
         expect(lines()).toContain(line);
     });
 
-    it('renders a dash with no unit and no comparison when nothing is known', () => {
-        render(
-            <WeekComparison
-                weekComparison={payload({
-                    this_week_km: null,
-                    last_week_km: null,
-                    this_week_runs: null,
-                    last_week_runs: null,
-                })}
-            />,
-        );
+    it.each([
+        [32.4, 4, 'last week: 32.4 km in 4 runs by thu.'],
+        [5, 1, 'last week: 5.0 km in 1 run by thu.'],
+    ])(
+        'says there are no runs yet, beside last week at %s km in %s',
+        (lastKm, lastRuns, line) => {
+            render(
+                <WeekComparison
+                    weekComparison={payload({
+                        this_week_km: null,
+                        last_week_km: lastKm,
+                        this_week_runs: null,
+                        last_week_runs: lastRuns,
+                    })}
+                />,
+            );
 
-        expect(screen.getByText('—')).toBeInTheDocument();
-        expect(screen.queryByText('km')).not.toBeInTheDocument();
-        expect(screen.queryAllByRole('listitem')).toHaveLength(0);
-    });
+            expect(screen.getByText('no runs yet.')).toBeInTheDocument();
+            expect(screen.getByText(line)).toBeInTheDocument();
+            expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+        },
+    );
+
+    it.each([
+        [null, null],
+        [0, 0],
+    ])(
+        'leaves last week out when it had nothing (%s km)',
+        (lastKm, lastRuns) => {
+            render(
+                <WeekComparison
+                    weekComparison={payload({
+                        this_week_km: null,
+                        last_week_km: lastKm,
+                        this_week_runs: null,
+                        last_week_runs: lastRuns,
+                    })}
+                />,
+            );
+
+            expect(screen.getByText('no runs yet.')).toBeInTheDocument();
+            expect(screen.queryByText(/last week/)).not.toBeInTheDocument();
+        },
+    );
 });
