@@ -351,7 +351,7 @@ final readonly class PlanInputsGatherer
     }
 
     /**
-     * @param  array{vdot: float, ...}|null  $estimate
+     * @param  array{vdot: float, quality_vdot: float, ...}|null  $estimate
      * @return array<int, array{aim_sec: int|null, evidence_dates: list<string>}>
      */
     private function timeTrialReadings(User $user, ?array $estimate, Carbon $currentWeekStart): array
@@ -371,7 +371,9 @@ final readonly class PlanInputsGatherer
         $readings = [];
         foreach ([TimeTrial::SHORT_DISTANCE_M, TimeTrial::LONG_DISTANCE_M] as $distanceM) {
             $readings[$distanceM] = [
-                'aim_sec' => $this->supportedTimeSec($estimate, $distanceM),
+                'aim_sec' => $distanceM === TimeTrial::SHORT_DISTANCE_M && $estimate !== null
+                    ? $this->supportedTimeSec(['vdot' => $estimate['quality_vdot']], $distanceM)
+                    : $this->supportedTimeSec($estimate, $distanceM),
                 'evidence_dates' => array_values($done
                     ->filter(static fn (array $effort): bool => abs($effort['distance_m'] - $distanceM) / $distanceM <= TimeTrial::DISTANCE_TOLERANCE)
                     ->map(static fn (array $effort): string => $effort['date'])->unique()->sort()->all()),

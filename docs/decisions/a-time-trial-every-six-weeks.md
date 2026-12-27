@@ -31,6 +31,8 @@ code_refs:
 
 > **Partly superseded (2026-10-08) by [[a-race-block-tapers-two-weeks-and-recovers-in-peak]].** A trial due in a scheduled recovery week now falls due the week before it. Only when that week cannot take it does the trial move to the next week of its cycle. The rest of this decision stands.
 
+> **Partly superseded (2026-12-27) by [[a-5k-trial-aims-at-the-fitness-behind-the-interval-pace]].** Rule 6: a 5K trial aims at the quality VDOT's time, not the supported one; a 10K is unchanged.
+
 # A time trial every six weeks, auto-confirmed as evidence
 
 **Status:** Accepted (2026-10-05). Decision #1803, layer 4 of #1804. Extends [[supported-race-time-from-recent-efforts]], whose supported time now gets fresh confirmed evidence on a schedule, and reuses the ask pattern of [[a-race-outcome-is-confirmed-not-assumed]].
