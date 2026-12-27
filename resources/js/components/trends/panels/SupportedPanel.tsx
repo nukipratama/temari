@@ -117,7 +117,8 @@ const LABEL_GAP = 6;
  * Draws "your target m:ss" over the dashed target and each step's time above
  * its point, or below and to the right where it would cross the target, then
  * the scrub cursor: a dashed line and a dot on the picked day. The latest step
- * wins where two labels would touch.
+ * wins where two labels would touch, and the target's label drops under its
+ * line where a step's time holds the place over it.
  */
 const supportedLabelsPlugin: Plugin<'line'> = {
     id: 'supportedLabels',
@@ -136,10 +137,11 @@ const supportedLabelsPlugin: Plugin<'line'> = {
 
         ctx.save();
         ctx.font = `600 11px ${family}`;
-        ctx.textBaseline = 'bottom';
-        ctx.fillStyle = labels.targetColor;
         ctx.textAlign = 'left';
-        ctx.fillText(labels.targetText, chartArea.left + 2, targetY - 3);
+        const targetLeft = chartArea.left + 2;
+        const targetRight =
+            targetLeft + ctx.measureText(labels.targetText).width;
+        let targetBelow = false;
 
         ctx.fillStyle = labels.stepColor;
         let nextLeft = Infinity;
@@ -155,18 +157,31 @@ const supportedLabelsPlugin: Plugin<'line'> = {
 
             const half = width / 2;
             const left = crossesTarget
-                ? Math.min(x + 4, chartArea.right - width)
+                ? x + 4 + width > chartArea.right
+                    ? x - 4 - width
+                    : x + 4
                 : Math.min(
                       Math.max(x - half, chartArea.left),
                       chartArea.right - width,
                   );
             if (left + width + LABEL_GAP > nextLeft) continue;
             nextLeft = left;
+            targetBelow ||=
+                !crossesTarget &&
+                left < targetRight + LABEL_GAP &&
+                Math.abs(targetY - 3 - above) < LABEL_HEIGHT;
 
-            ctx.textAlign = 'left';
             ctx.textBaseline = crossesTarget ? 'top' : 'bottom';
             ctx.fillText(step.text, left, crossesTarget ? y + 4 : above);
         }
+
+        ctx.fillStyle = labels.targetColor;
+        ctx.textBaseline = targetBelow ? 'top' : 'bottom';
+        ctx.fillText(
+            labels.targetText,
+            targetLeft,
+            targetBelow ? targetY + 3 : targetY - 3,
+        );
         ctx.restore();
 
         const cursor =

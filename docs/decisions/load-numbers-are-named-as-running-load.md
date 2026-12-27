@@ -18,6 +18,9 @@ code_refs:
 > **Fact update, 2026-12-24.** Long-term load is now Trends' hero, and what it counts is in its explainer; see
 > [[trends-leads-with-long-term-load]].
 
+> **Fact update, 2026-12-27.** Long-term load is Trends' hero only without a race season to show; see
+> [[trends-leads-with-fitness]].
+
 ## Context
 
 The CTL, ATL and form numbers are exponentially weighted averages of heart-rate TRIMP over running only. The app called them fitness, fatigue and form, and showed four states including `fatigued` and `overreaching`. Those words claim a physiology the numbers do not measure: overreaching is a performance-based diagnosis that no load number makes ([[coaching-evidence#Meeusen2013]]), the fitness-fatigue model's parameters are unstable across athletes and its numbers do not mean what the names say ([[coaching-evidence#Vermeire2022]]), and monotony and strain carry mixed injury evidence ([[coaching-evidence#Foster1998]], [[coaching-evidence#JonesCM2017]]). Tiredness has causes a load number cannot see, such as low energy availability ([[coaching-evidence#Mountjoy2023]]).

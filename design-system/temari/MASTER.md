@@ -140,7 +140,8 @@ component instead of hand-rolling a near copy.
 - Plan's hero is the selected day: no ring, a first line naming the day and its verdict, and the day's
   actions on it. A skipped day is dark, like rest.
 - Trends' hero has no single day, so its block is dark. The season's supported time, or the long-term load line
-  without one, stands where the ring does, over the value now. Records and one record are pushed pages of Trends: a title or the time, then soft cards, no hero.
+  without one, stands where the ring does, over the value now. Records and one record are pushed pages of Trends: a
+  title or the time, then soft cards, no hero.
 - `temari/FaceRing` is the ring for a page with no day to fill: dotted with nothing to show, whole once something is
   done, or split into colored parts. A small part is only a dot, so a card below prints every share.
 - One hero per page, at the top, inside a `.page-hero` wrapper: full width behind the top bar on a

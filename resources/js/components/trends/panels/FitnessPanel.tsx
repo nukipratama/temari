@@ -156,7 +156,7 @@ export function LoadChart({
         full,
         minSpan: MIN_SPAN_DAYS,
         rememberKey: 'zoom:fitness',
-        enabled: trend.length > 0,
+        enabled: true,
         initial: trailingWindow(full, RANGE_DAYS['3M']),
         xFraction: (clientX) => {
             const rect = chartRef.current?.getBoundingClientRect();

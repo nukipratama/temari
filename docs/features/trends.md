@@ -47,7 +47,8 @@ uses the dark chart colors and its chips sit in a `data-theme="dark"` wrapper.
 race's distance, over its change since the first point ("3:15 faster since aug 3") and the gap to the target ("1:45 to
 your target"). Above it is the season as a stepped line with faster up, and the target as a dashed line labelled "your
 target m:ss". The first day in view and each day a new effort moved the time carry that time as a label; where two
-labels would touch, the later one stays. It zooms with 1M and 3M chips when the season is longer, plus "all" (the
+labels would touch, the later one stays, and the target's label drops under its line where a time holds the place over
+it. It zooms with 1M and 3M chips when the season is longer, plus "all" (the
 default), and the same pinch and ctrl + scroll as the load line.
 
 Like the record chart it is one slider: a hover, a drag or the arrow keys pick a day, drawing a dashed cursor with a
