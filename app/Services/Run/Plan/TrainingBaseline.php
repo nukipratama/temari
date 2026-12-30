@@ -463,7 +463,7 @@ final class TrainingBaseline
 
     private static function clampSessions(float $avgRuns): int
     {
-        return max(self::MIN_SESSIONS_PER_WEEK, min(self::MAX_SESSIONS_PER_WEEK, (int) round($avgRuns)));
+        return clamp((int) round($avgRuns), self::MIN_SESSIONS_PER_WEEK, self::MAX_SESSIONS_PER_WEEK);
     }
 
     /**

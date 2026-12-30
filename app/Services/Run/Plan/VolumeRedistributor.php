@@ -24,7 +24,7 @@ final class VolumeRedistributor
         }
 
         $originalTotalKm = array_sum($trainingDaysKm);
-        $scale = min(self::MAX_SCALE, max(self::MIN_SCALE, max(0.0, $remainingTargetKm) / $originalTotalKm));
+        $scale = clamp(max(0.0, $remainingTargetKm) / $originalTotalKm, self::MIN_SCALE, self::MAX_SCALE);
 
         return array_map(
             static fn (float $km): float => max($scale, min(self::MAX_SCALE, SegmentGenerator::easyFloorKm($easyFloorKm) / $km)),

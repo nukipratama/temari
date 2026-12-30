@@ -61,7 +61,7 @@ final class FallOffExponent
                 continue;
             }
 
-            return max(self::MIN, min(self::MAX, self::slope($cluster)));
+            return clamp(self::slope($cluster), self::MIN, self::MAX);
         }
 
         return null;

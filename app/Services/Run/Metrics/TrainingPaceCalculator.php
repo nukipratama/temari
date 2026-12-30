@@ -85,7 +85,7 @@ class TrainingPaceCalculator
 
     private static function easyMidFraction(float $vdot): float
     {
-        $belowFlat = self::EASY_FLAT_FROM_VDOT - min(self::EASY_FLAT_FROM_VDOT, max(self::EASY_LOW_VDOT, $vdot));
+        $belowFlat = self::EASY_FLAT_FROM_VDOT - clamp($vdot, self::EASY_LOW_VDOT, self::EASY_FLAT_FROM_VDOT);
 
         return self::EASY_MID_FRACTION
             + $belowFlat / (self::EASY_FLAT_FROM_VDOT - self::EASY_LOW_VDOT) * (self::EASY_MID_FRACTION_AT_LOW_VDOT - self::EASY_MID_FRACTION);

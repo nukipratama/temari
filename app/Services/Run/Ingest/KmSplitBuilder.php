@@ -260,7 +260,7 @@ final class KmSplitBuilder
         $previous = $index - 1;
         $span = $cumulative[$index] - $cumulative[$previous];
         $fraction = $span > 0 ? ($target - $cumulative[$previous]) / $span : 0.0;
-        $fraction = max(0.0, min(1.0, $fraction));
+        $fraction = clamp($fraction, 0.0, 1.0);
 
         return Numeric::float($time[$previous]) + $fraction * (Numeric::float($time[$index]) - Numeric::float($time[$previous]));
     }

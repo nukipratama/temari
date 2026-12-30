@@ -57,7 +57,7 @@ class BurnDown extends Card
             'ceiling' => number_format($ceiling),
             'pct' => $pct,
             // A sliver of a bar reads as "some" where a hairline reads as none.
-            'width' => $pct <= 0.0 ? 0.0 : min(100.0, max(2.0, $pct)),
+            'width' => $pct <= 0.0 ? 0.0 : clamp($pct, 2.0, 100.0),
             'tone' => match (true) {
                 $pct >= 100 => 'alert',
                 $pct >= 80 => 'warn',
