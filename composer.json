@@ -9,7 +9,7 @@
     ],
     "license": "AGPL-3.0-only",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "inertiajs/inertia-laravel": "^3.1",
         "laravel-notification-channels/webpush": "^13.0",
         "laravel/framework": "^13.7",

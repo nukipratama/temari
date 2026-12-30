@@ -23,7 +23,7 @@
 
 ## Built with
 
-Laravel 13 and PHP 8.5, Inertia 3, React 19, TypeScript, Tailwind v4, MySQL and Redis, all in Docker. Tested with Pest and Vitest. The why and how live in [docs/](docs/DESIGN.md), with a map of every feature in [docs/features](docs/features/index.md).
+Laravel 13 and PHP 8.6, Inertia 3, React 19, TypeScript, Tailwind v4, MySQL and Redis, all in Docker. Tested with Pest and Vitest. The why and how live in [docs/](docs/DESIGN.md), with a map of every feature in [docs/features](docs/features/index.md).
 
 ## Contributing
 

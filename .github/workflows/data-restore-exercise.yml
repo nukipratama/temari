@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  PHP_VERSION: '8.5'
+  PHP_VERSION: '8.6'
 
 jobs:
   restore-db-exercise:
