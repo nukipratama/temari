@@ -51,7 +51,7 @@ class FeedFilterRequest extends FormRequest
         $raw = $this->query('weeks');
         $candidate = is_numeric($raw) ? (int) $raw : FeedFilters::WEEKS_PER_PAGE;
 
-        return max(FeedFilters::WEEKS_PER_PAGE, min(FeedFilters::MAX_WEEKS, $candidate));
+        return clamp($candidate, FeedFilters::WEEKS_PER_PAGE, FeedFilters::MAX_WEEKS);
     }
 
     /**

@@ -18,7 +18,7 @@ return RectorConfig::configure()
         __DIR__.'/tests',
     ])
     ->withSets([
-        LevelSetList::UP_TO_PHP_85,
+        LevelSetList::UP_TO_PHP_86,
         LaravelSetList::LARAVEL_TESTING,
     ])
     ->withPreparedSets(deadCode: true, codeQuality: true)

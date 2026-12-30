@@ -144,7 +144,7 @@ class RiegelProjector
 
         $exponent = $sumXY / $sumXX;
 
-        return min(self::MAX_EXPONENT, max(self::MIN_EXPONENT, $exponent));
+        return clamp($exponent, self::MIN_EXPONENT, self::MAX_EXPONENT);
     }
 
     /**

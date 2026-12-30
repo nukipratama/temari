@@ -108,8 +108,8 @@ final readonly class PlanAdapter
                 AdaptationReason::MissedStimulus => self::stimulusNeedsReduction($stimulusMissesInWindow) ? -1 : 0,
                 default => 0,
             },
-            'adherence_pct' => min(100, max(0, $adherencePct)),
-            'stimulus_adherence_pct' => min(100, max(0, $stimulusAdherencePct)),
+            'adherence_pct' => clamp($adherencePct, 0, 100),
+            'stimulus_adherence_pct' => clamp($stimulusAdherencePct, 0, 100),
         ];
     }
 

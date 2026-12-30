@@ -92,7 +92,7 @@ final class WeekPlanBuilder
             $longOffset = $preferredLongOffset;
             $sessionsPerWeek = count($trainingOffsets);
         } else {
-            $sessionsPerWeek = max(self::MIN_SESSIONS, min(self::MAX_SESSIONS, $sessionsPerWeek));
+            $sessionsPerWeek = clamp($sessionsPerWeek, self::MIN_SESSIONS, self::MAX_SESSIONS);
             $trainingOffsets = self::DAY_TEMPLATES[$sessionsPerWeek];
             $longOffset = end($trainingOffsets);
         }

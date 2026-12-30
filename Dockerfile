@@ -2,9 +2,9 @@
 
 # FrankenPHP base, digest-pinned so the floating tag can't drift the Caddyfile
 # syntax out from under us (a worker-directive rename took prod down once).
-# = dunglas/frankenphp:1.14.2-php8.5-alpine (PHP 8.5.14). Refresh after a bump with:
-#   docker buildx imagetools inspect dunglas/frankenphp:1-php8.5-alpine --format '{{.Manifest.Digest}}'
-FROM dunglas/frankenphp:1.14.2-php8.5-alpine@sha256:3db26f7b7f3de56365789f71444c63d6d8b334f22bf20cde3e1db7db486c3d88 AS frankenphp-base
+# = dunglas/frankenphp:1.14.3-php8.6-alpine (PHP 8.6.1). Refresh after a bump with:
+#   docker buildx imagetools inspect dunglas/frankenphp:1-php8.6-alpine --format '{{.Manifest.Digest}}'
+FROM dunglas/frankenphp:1.14.3-php8.6-alpine@sha256:0d7884331e3c4f8da1df21c177911524f36b5ffb57716b66fe70f2092e063cbd AS frankenphp-base
 
 # Single pinned Node toolchain reused by the dev stage (copied in) and the
 # assets build, so dev/CI/prod all run the same Node.
@@ -27,17 +27,18 @@ WORKDIR /var/www/html
 # pcov is dev-stage only: local coverage runs need a coverage driver. The
 # runtime stage below stays driver-free. PECL extensions are version-pinned
 # (bundled ones follow the base image's PHP); bump the runtime stage's redis
-# with this one.
+# with this one. imagick and pcov are commits because their latest releases do not support PHP 8.6.
 RUN install-php-extensions \
         pdo_mysql \
-        redis-6.3.0 \
+        redis:6.4.0 \
         intl \
+        mbstring \
         bcmath \
         gmp \
         opcache \
         pcntl \
-        imagick-3.8.1 \
-        pcov-1.0.12
+        gh:Imagick/imagick@6e058f221ce6e51173608b99da6e47e45b621934 \
+        gh:krakjoe/pcov@3795c08561d69ca7f55f693492de59a65a6a182d
 
 # librsvg is ImageMagick's SVG delegate — scripts/build-splash-screens.php
 # (Imagick) and resources/brand/build-og.mjs (the `magick` CLI) rasterise SVG
@@ -100,6 +101,7 @@ EXPOSE 80
 # Composer install (no dev deps), then dump optimized autoloader. The second
 # composer call also fires post-autoload-dump → `php artisan package:discover`,
 # which writes bootstrap/cache/{packages,services}.php.
+# The composer image can trail the runtime's PHP minor, so its own PHP version is not checked.
 FROM composer-src AS vendor-deps
 WORKDIR /var/www/html
 
@@ -108,7 +110,7 @@ RUN --mount=type=cache,target=/tmp/composer-cache,sharing=locked \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
         --no-dev --no-scripts --no-autoloader \
         --prefer-dist --no-interaction --no-progress \
-        --ignore-platform-req=ext-pcntl
+        --ignore-platform-req=ext-pcntl --ignore-platform-req=php
 
 FROM vendor-deps AS vendor
 COPY . .
@@ -145,8 +147,9 @@ ENV SERVER_NAME=:7001
 
 RUN install-php-extensions \
         pdo_mysql \
-        redis-6.3.0 \
+        redis:6.4.0 \
         intl \
+        mbstring \
         bcmath \
         gmp \
         opcache \

@@ -43,6 +43,6 @@ class HorizonRecommendAiProcessesCommand extends Command
     {
         $raw = (int) ceil($athletes / self::ATHLETES_PER_PROCESS);
 
-        return max(self::MIN_PROCESSES, min(self::MAX_PROCESSES, $raw));
+        return clamp($raw, self::MIN_PROCESSES, self::MAX_PROCESSES);
     }
 }
