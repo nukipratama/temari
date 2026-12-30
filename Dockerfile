@@ -6,7 +6,7 @@
 #   docker buildx imagetools inspect dunglas/frankenphp:1-php8.6-alpine --format '{{.Manifest.Digest}}'
 FROM dunglas/frankenphp:1.14.3-php8.6-alpine@sha256:0d7884331e3c4f8da1df21c177911524f36b5ffb57716b66fe70f2092e063cbd AS frankenphp-image
 
-# Replaces the installer bundled in the FrankenPHP image, which calls `pecl`; PHP 8.6 images ship without it.
+# Pins the extension installer on its own, so a FrankenPHP bump can't change it.
 # Refresh after a version bump with:
 #   docker buildx imagetools inspect ghcr.io/mlocati/install-php-extensions:<ver> --format '{{.Manifest.Digest}}'
 FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS extension-installer
