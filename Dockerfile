@@ -4,15 +4,7 @@
 # syntax out from under us (a worker-directive rename took prod down once).
 # = dunglas/frankenphp:1.14.3-php8.6-alpine (PHP 8.6.1). Refresh after a bump with:
 #   docker buildx imagetools inspect dunglas/frankenphp:1-php8.6-alpine --format '{{.Manifest.Digest}}'
-FROM dunglas/frankenphp:1.14.3-php8.6-alpine@sha256:0d7884331e3c4f8da1df21c177911524f36b5ffb57716b66fe70f2092e063cbd AS frankenphp-image
-
-# Pins the extension installer on its own, so a FrankenPHP bump can't change it.
-# Refresh after a version bump with:
-#   docker buildx imagetools inspect ghcr.io/mlocati/install-php-extensions:<ver> --format '{{.Manifest.Digest}}'
-FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS extension-installer
-
-FROM frankenphp-image AS frankenphp-base
-COPY --from=extension-installer /usr/bin/install-php-extensions /usr/local/bin/install-php-extensions
+FROM dunglas/frankenphp:1.14.3-php8.6-alpine@sha256:0d7884331e3c4f8da1df21c177911524f36b5ffb57716b66fe70f2092e063cbd AS frankenphp-base
 
 # Single pinned Node toolchain reused by the dev stage (copied in) and the
 # assets build, so dev/CI/prod all run the same Node.
