@@ -1153,6 +1153,8 @@ it('leaves tool_calls null for a one-shot call that used no tools', function ():
 });
 
 it('trips the gateway budget pause on the first refusal only, recording the trip and alerting with the non-demo athlete count', function (): void {
+    $this->freezeTime();
+
     User::factory()->count(2)->create();
     User::factory()->demo()->create();
     /** @var MaintainerAlerter&MockInterface $alerter */
